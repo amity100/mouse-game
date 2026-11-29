@@ -49,13 +49,14 @@ class Pickups {
     }
     return got;
   }
-  update(dt, focus) {
+  update(dt, focus, clip, s) {
     this.time += dt;
     const t = this.time;
     for (let k = 0; k < this.items.length; k++) {
       const i = this.items[k];
       const far = (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70;
-      let sc = i.taken || far ? 0 : (i.big ? 1.9 : 1) * (1 + 0.08 * Math.sin(t * 6 + i.seed));
+      const behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
+      let sc = i.taken || far ? 0 : (i.big ? 1.9 : 1) * (1 + 0.08 * Math.sin(t * 6 + i.seed)) * behind;
       _e.set(0.25, t * 2.6 + i.seed, 0.12); _q.setFromEuler(_e);
       _p.set(i.x, i.y + Math.sin(t * 3.2 + i.seed) * 0.14, i.z); _s.setScalar(sc);
       _m.compose(_p, _q, _s); this.mesh.setMatrixAt(k, _m);
@@ -339,7 +340,7 @@ export class Game {
     const bs = 1.5 * (1 + h * 0.12) * (this.mouse.root.visible ? 1 : 0);
     this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
-    this.pickups.update(dt, mp);
+    this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
     this.ui.update(dtReal);
     this.audio?.update(dtReal, this.timeScale);

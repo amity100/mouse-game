@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, lerp, clamp } from '../engine/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
-export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9 };
+export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {
   constructor(app) {
@@ -24,7 +24,7 @@ export class Director {
 
   /** authored shot */
   free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0) {
-    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0;
+    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = 72;
   }
   /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height */
   rig(f, px, py, k, dt) {
@@ -36,7 +36,7 @@ export class Director {
     const rxh = -cx, rzh = sx;                       // camera-right for heading h
     this.wantPos.set(bx - sx * k.dist + rxh * k.side, by + k.height, bz - cx * k.dist + rzh * k.side);
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
-    this.wantFov = k.fovH; this.wantRoll = k.roll; this.lag = k.lag;
+    this.wantFov = k.fovH; this.wantRoll = k.roll; this.lag = k.lag; this.wantVmax = k.vmax;
   }
   update(dt, realDt = dt) {
     this.time += realDt;
@@ -64,7 +64,8 @@ export class Director {
     c.lookAt(this.tgt.x, this.tgt.y, this.tgt.z);
     const roll = this.roll + noise1(t * 23 + 70) * sh * 0.06;
     if (roll) c.rotateZ(roll);
-    this.app.setFov(this.fovH + this.kick);
+    this.vmax = damp(this.vmax ?? 72, this.wantVmax ?? 72, 4, realDt);
+    this.app.setFov(this.fovH + this.kick, this.vmax);
     c.updateMatrixWorld();
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }

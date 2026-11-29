@@ -76,7 +76,7 @@ export class Chef {
     this.sayT -= dt;
     if (this.sayT < 0 && near > 0.05 && this.mode === 'rage' && g.state === 'play' && s > 0) {
       this.sayT = 2.3 + Math.random() * 1.2;
-      const hp = h.headPos(_v); g.say(this.lines[this.li++ % this.lines.length], hp.x - 3, hp.y + 2, hp.z, { life: 1.1, size: 0.75 + near * 0.35 });
+      const hp = h.headPos(_v); g.say(this.lines[this.li++ % this.lines.length], hp.x - 3, hp.y + 7, hp.z, { life: 1.1, size: 0.75 + near * 0.35 });
       g.audio?.voice('chef', this.lines[(this.li - 1) % this.lines.length]);
     }
   }

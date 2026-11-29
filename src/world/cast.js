@@ -9,6 +9,6 @@ export const CAST = {
   waiterA: () => new Human({ hat: 'hair', hair: 0x1b1310, brows: 0x1b1310, mustache: 0x1b1310, belly: 1.0, jacket: 0x1b1b20, buttonColor: 0xcaa24a, apron: 0x1b1b20, pants: 0x121214, skin: 0xe8b596, sleeves: 'long', scarf: 0xb8261b }),
   waiterB: () => new Human({ hat: 'hair', hair: 0x7a3d1c, brows: 0x7a3d1c, belly: 1.15, jacket: 0xf3f0ea, apron: 0x121214, pants: 0x121214, skin: 0xf6d2b8, sleeves: 'long', scale: 0.97 }),
   waiterC: () => new Human({ hat: 'bald', hair: 0x55504a, brows: 0x55504a, mustache: 0x55504a, belly: 1.3, jacket: 0x7a1f1a, buttonColor: 0xcaa24a, apron: null, pants: 0x121214, skin: 0xf1c4a6, sleeves: 'long', scale: 1.03 }),
-  handA: () => new Human({ hat: 'bandana', hatColor: 0x2b2e36, hair: 0x1b1310, brows: 0x1b1310, belly: 1.35, jacket: 0x9aa7ad, buttons: false, apron: 0x4a3b2c, pants: 0x30343c, skin: 0xcf9a78, scale: 1.05, nose: 1.15 }),
-  handB: () => new Human({ hat: 'cap', hatColor: 0x30343c, hair: 0x8a3d14, brows: 0x8a3d14, mustache: 0x8a3d14, belly: 0.95, jacket: 0x9aa7ad, buttons: false, apron: 0x4a3b2c, pants: 0x30343c, skin: 0xf6d2b8, scale: 0.98, nose: 0.95 }),
+  handA: () => new Human({ hat: 'bandana', hatColor: 0x2b2e36, hair: 0x1b1310, brows: 0x1b1310, belly: 1.35, jacket: 0xb9c4c9, buttons: false, apron: 0xd8cdb4, pants: 0x65707c, skin: 0xcf9a78, scale: 1.05, nose: 1.15 }),
+  handB: () => new Human({ hat: 'cap', hatColor: 0x30343c, hair: 0x8a3d14, brows: 0x8a3d14, mustache: 0x8a3d14, belly: 0.95, jacket: 0xb9c4c9, buttons: false, apron: 0xd8cdb4, pants: 0x65707c, skin: 0xf6d2b8, scale: 0.98, nose: 0.95 }),
 };

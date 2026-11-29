@@ -324,7 +324,7 @@ export function buildLevel(game) {
   const PAN = [22, 39, 55, 70], END3 = 87;
   const run3 = new RunClip(game, {
     name: 'corridor', path: P3, speed: SPEED, s0: 4, s1: END3,
-    camKeys: [{ s: 0, dist: 7.6, height: 2.3, ahead: 4.5, lookY: 4.6, yaw: Math.PI, fovH: 48, follow: 0.5 }, { s: END3, dist: 7.6, height: 2.3, ahead: 4.5, lookY: 4.6, yaw: Math.PI, fovH: 48, follow: 0.5 }],
+    camKeys: [{ s: 0, dist: 7.4, height: 2.2, ahead: 5, lookY: 6.4, yaw: Math.PI, fovH: 58, follow: 0.5, vmax: 88 }, { s: END3, dist: 7.4, height: 2.2, ahead: 5, lookY: 6.4, yaw: Math.PI, fovH: 58, follow: 0.5, vmax: 88 }],
     onEnter(g) {
       setDoors(0); pin.visible = false; handA.script = null; handB.script = null;
       if (handA.mode !== 'chase') { handA.startChase(P3, this.s - 2, 4.5); handB.startChase(P3, this.s - 2.5, -4.5); }
