@@ -1,0 +1,109 @@
+// All 2D interface: HUD, speech bubbles, swipe hints, title and results screens. Plain DOM over the canvas.
+import '@fontsource/bangers/latin-400.css';
+import '@fontsource/rubik/hebrew-800.css';
+import '@fontsource/rubik/latin-800.css';
+import './style.css';
+
+const HE = (navigator.language || '').toLowerCase().startsWith('he');
+const STR = {
+  tap: HE ? 'געו כדי לשחק' : 'TAP TO PLAY',
+  sub: HE ? 'הבריחה הגדולה מהמטבח' : 'THE GREAT KITCHEN ESCAPE',
+  swipe: HE ? 'החליקו כדי להתחמק' : 'SWIPE TO DODGE',
+  again: HE ? 'שוב!' : 'AGAIN!',
+  share: HE ? 'שיתוף' : 'SHARE',
+  cont: HE ? 'המשך יבוא…' : 'TO BE CONTINUED…',
+  escaped: HE ? 'ברחת!' : 'ESCAPED!',
+  cheese: HE ? 'גבינות' : 'CHEESE',
+  squashed: HE ? 'נמעכת' : 'SPLATS',
+  time: HE ? 'זמן' : 'TIME',
+  close: HE ? '!כמעט' : 'CLOSE!',
+  perfect: HE ? '!מושלם' : 'PERFECT!',
+  shareText: (c, f) => HE ? `ברחתי מהמטבח עם ${c} גבינות${f ? ` ונמעכתי רק ${f} פעמים` : ' בלי להימעך אפילו פעם אחת'}. נראה אותך 🐭🧀` : `I escaped the kitchen with ${c} cheese${f ? ` and got splatted only ${f} times` : ' without a single splat'}. Beat that 🐭🧀`,
+  copied: HE ? 'הקישור הועתק' : 'Link copied',
+  rotate: HE ? 'סובבו את הטלפון לאורך' : 'Rotate your phone upright',
+};
+export const T = STR;
+
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+
+export class UI {
+  constructor(root) {
+    this.root = root; root.dir = 'ltr';
+    if (HE) root.classList.add('he');
+    this.barT = el('div', 'bar top'); this.barB = el('div', 'bar bot');
+    this.hud = el('div', 'hud', `<div class="cheese"><i></i><b>0</b></div>`);
+    this.cheeseNum = this.hud.querySelector('b'); this.cheeseBox = this.hud.querySelector('.cheese');
+    this.bubbles = el('div', 'bubbles');
+    this.hint = el('div', 'hint');
+    this.toastEl = el('div', 'toast');
+    this.title = el('div', 'title', `<div class="logo"><span>TOPO!</span><em>${STR.sub}</em></div><div class="tap">${STR.tap}</div>`);
+    this.results = el('div', 'results');
+    this.fade = el('div', 'fade');
+    root.append(this.barT, this.barB, this.hud, this.bubbles, this.hint, this.toastEl, this.title, this.results, this.fade);
+    this.live = [];
+    this.hintKey = null;
+  }
+  setCheese(n, pop = true) {
+    this.cheeseNum.textContent = n;
+    if (pop) { this.cheeseBox.classList.remove('pop'); void this.cheeseBox.offsetWidth; this.cheeseBox.classList.add('pop'); }
+  }
+  showHud(on) { this.hud.classList.toggle('on', on); }
+  letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); }
+  showTitle(on) { this.title.classList.toggle('on', on); }
+  setFade(a) { this.fade.style.opacity = a; }
+
+  /** dirs: array of 'left' | 'right' | 'up' | 'down' */
+  showHint(dirs) {
+    const key = dirs.join();
+    if (key === this.hintKey) return;
+    this.hintKey = key;
+    this.hint.innerHTML = dirs.map((d) => `<div class="arrow ${d}"><svg viewBox="0 0 100 100"><path d="M50 8 L88 52 H66 V92 H34 V52 H12 Z"/></svg></div>`).join('');
+    this.hint.classList.add('on');
+  }
+  hideHint() { if (this.hintKey === null) return; this.hintKey = null; this.hint.classList.remove('on'); }
+
+  /** comic speech bubble at a screen position (0..1). Returns the element. */
+  bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {
+    const b = el('div', `bubble ${kind}`, `<span>${text}</span>`);
+    b.style.left = (x * 100) + '%'; b.style.top = (y * 100) + '%';
+    b.style.setProperty('--s', size); b.style.setProperty('--r', (tilt ?? (Math.random() * 14 - 7)) + 'deg');
+    this.bubbles.append(b);
+    const rec = { el: b, life, t: 0 };
+    this.live.push(rec);
+    return rec;
+  }
+  toast(text, cls = '') {
+    this.toastEl.className = 'toast ' + cls; this.toastEl.textContent = text;
+    void this.toastEl.offsetWidth; this.toastEl.classList.add('on');
+  }
+  clearBubbles() { for (const r of this.live) r.el.remove(); this.live = []; }
+  update(dt) {
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const r = this.live[i]; r.t += dt;
+      if (r.t > r.life && !r.out) { r.out = true; r.el.classList.add('out'); }
+      if (r.t > r.life + 0.25) { r.el.remove(); this.live.splice(i, 1); }
+    }
+  }
+  showResults(d, onAgain) {
+    const stars = [0, 1, 2].map((i) => `<i class="${i < d.stars ? 'on' : ''}" style="--d:${0.35 + i * 0.22}s">★</i>`).join('');
+    this.results.innerHTML = `
+      <div class="card">
+        <h1>${STR.escaped}</h1>
+        <div class="stars">${stars}</div>
+        <div class="rows">
+          <div><span>${STR.cheese}</span><b>${d.cheese}<small>/${d.total}</small></b></div>
+          <div><span>${STR.squashed}</span><b>${d.fails}</b></div>
+          <div><span>${STR.time}</span><b>${d.time.toFixed(1)}<small>s</small></b></div>
+        </div>
+        <div class="btns"><button class="again" data-ui>${STR.again}</button><button class="share" data-ui>${STR.share}</button></div>
+        <p>${STR.cont}</p>
+      </div>`;
+    this.results.classList.add('on');
+    this.results.querySelector('.again').onclick = () => { this.results.classList.remove('on'); onAgain(); };
+    this.results.querySelector('.share').onclick = async () => {
+      const text = STR.shareText(d.cheese, d.fails), url = location.href.split('?')[0];
+      try { if (navigator.share) await navigator.share({ title: 'TOPO!', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); this.toast(STR.copied); } } catch {}
+    };
+  }
+  hideResults() { this.results.classList.remove('on'); }
+}

@@ -1,0 +1,358 @@
+// The film runner: plays the level's clips in order (interactive "run" clips and scripted "cine" clips),
+// owns the hero, the player input, pickups, slow-motion, failing and check-pointing.
+import * as THREE from 'three';
+import { Mouse } from '../world/mouse.js';
+import { Player } from './player.js';
+import { Director, RIG_DEFAULT } from './director.js';
+import { Fx } from './fx.js';
+import { Builder, G, VPBR } from '../engine/pbr.js';
+import { cheeseWedge } from '../world/props.js';
+import { blob } from '../engine/textures.js';
+import { L } from '../world/layout.js';
+import { damp, clamp, lerp, smooth, mulberry32, ease } from '../engine/util.js';
+import { buildLevel } from './level1.js';
+import { Markers } from './hazards.js';
+import { T as STR } from '../ui/ui.js';
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+
+// ---------------------------------------------------------------- cheese crumbs
+class Pickups {
+  constructor(scene, fx, max = 320) {
+    const b = new Builder(); b.push([0, -0.16, 0], null, 0.42); cheeseWedge(b, { len: 1.3, w: 1.1, h: 0.8 }); b.pop();
+    const g = b.build();
+    g.attributes.aPbr.array.forEach((v, i, a) => { if (i % 3 === 2) a[i] = 0.55; });
+    this.mesh = new THREE.InstancedMesh(g, VPBR, max);
+    this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
+    scene.add(this.mesh);
+    this.items = []; this.fx = fx; this.time = 0; this.max = max;
+  }
+  add(clip, s, lane, y = 0.95, big = false) {
+    if (this.items.length >= this.max) return;
+    const f = clip.path.at(s, {});
+    this.items.push({ clip, s, lane, y: f.y + y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0 });
+    this.mesh.count = this.items.length;
+  }
+  get total() { return this.items.reduce((n, i) => n + (i.big ? 5 : 1), 0); }
+  restore(clip, sFrom) { for (const i of this.items) if (i.clip === clip && i.s >= sFrom) i.taken = false; }
+  restoreAll() { for (const i of this.items) i.taken = false; }
+  collect(clip, s, px, py) {
+    let got = 0;
+    for (const i of this.items) {
+      if (i.taken || i.clip !== clip) continue;
+      const ds = i.s - s; if (ds > 1.1 || ds < -1.1) continue;
+      if (Math.abs(i.lane * L.lane - px) > 1.15) continue;
+      const base = clip.frame.y;
+      if (Math.abs(i.y - (base + py + 0.9)) > 1.7) continue;
+      i.taken = true; i.pop = 1; got += i.big ? 5 : 1;
+      this.fx.sparkle(i.x, i.y, i.z, i.big ? 14 : 6);
+    }
+    return got;
+  }
+  update(dt, focus) {
+    this.time += dt;
+    const t = this.time;
+    for (let k = 0; k < this.items.length; k++) {
+      const i = this.items[k];
+      const far = (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70;
+      let sc = i.taken || far ? 0 : (i.big ? 1.9 : 1) * (1 + 0.08 * Math.sin(t * 6 + i.seed));
+      _e.set(0.25, t * 2.6 + i.seed, 0.12); _q.setFromEuler(_e);
+      _p.set(i.x, i.y + Math.sin(t * 3.2 + i.seed) * 0.14, i.z); _s.setScalar(sc);
+      _m.compose(_p, _q, _s); this.mesh.setMatrixAt(k, _m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// ---------------------------------------------------------------- clips
+const lerpKeys = (keys, s, out) => {
+  let a = keys[0], b = keys[keys.length - 1];
+  if (s <= a.s) b = a; else if (s >= b.s) a = b;
+  else for (let i = 0; i < keys.length - 1; i++) if (s >= keys[i].s && s <= keys[i + 1].s) { a = keys[i]; b = keys[i + 1]; break; }
+  const k = a === b ? 0 : smooth((s - a.s) / (b.s - a.s));
+  for (const key in RIG_DEFAULT) {
+    const va = a[key] ?? RIG_DEFAULT[key], vb = b[key] ?? RIG_DEFAULT[key];
+    out[key] = va + (vb - va) * k;
+  }
+  return out;
+};
+
+export class RunClip {
+  constructor(game, o) {
+    Object.assign(this, { type: 'run', speed: 13.5, s0: 0, hazards: [], events: [], camKeys: [{ s: 0 }], checkpoints: [], name: 'run' }, o);
+    this.game = game; this.s1 = o.s1 ?? this.path.length; this.frame = {}; this.cam = {}; this.s = this.s0; this.ei = 0;
+    this.checkpoints = [{ s: this.s0 }, ...this.checkpoints].sort((a, b) => a.s - b.s);
+    this.events.sort((a, b) => a.s - b.s);
+  }
+  enter(fromS) {
+    const g = this.game;
+    this.s = fromS ?? this.s0;
+    this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++;
+    for (const h of this.hazards) h.reset(this.s, g);
+    g.player.reset(0); g.mouse.setState('run', 0.08); g.mouse.override = null;
+    this.onEnter?.(g, this);
+    this.path.at(this.s, this.frame); g.placeMouse(this.frame);
+    g.ui.showHud(true); g.ui.letterbox(false);
+  }
+  checkpointBefore(s) { let c = this.checkpoints[0]; for (const k of this.checkpoints) if (k.s <= s + 0.01) c = k; return c; }
+  update(dt, dtReal) {
+    const g = this.game, pl = g.player, path = this.path;
+    this.s += this.speed * dt;
+    const locked = path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;
+    if (locked && !pl.locked) { if (pl.lane !== 0) { pl.lane = 0; pl.fromX = pl.x; pl.laneT = 0; } pl.locked = true; }
+    else if (!locked && pl.locked) pl.locked = false;
+    pl.update(dt);
+    const f = path.at(this.s, this.frame);
+    g.placeMouse(f);
+    // animation state
+    const hop = path.yFn?.air ? path.yFn.air(this.s) : null;
+    const m = g.mouse;
+    if (hop) { m.setState('air', 0.07); g.mparams.u = hop.u; g.mparams.vy = hop.vy; this.wasHop = true; }
+    else {
+      if (this.wasHop) { this.wasHop = false; m.land(0.8); g.fx.dust(m.root.position.x, f.y, m.root.position.z, 4, 2.5); g.audio?.sfx('land', 0.6); }
+      if (pl.air) { m.setState('air', 0.06); g.mparams.u = pl.jumpU; g.mparams.vy = pl.vyN; }
+      else if (pl.sliding) { m.setState('slide', 0.05); g.mparams.u = pl.slideU; }
+      else m.setState('run', 0.09);
+    }
+    g.mparams.lateral = -pl.vx; g.mparams.runRate = 20.5;
+    while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
+    // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
+    let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()); blocked.clear();
+    for (const h of this.hazards) {
+      const r = h.update(this.s, dt, g, this);
+      if (g.state !== 'play') return;
+      if (!r) continue;
+      if (r.blocked) for (const l of r.blocked) blocked.add(l);
+      if (r.danger) { need = r.need; if (r.slow < slow) slow = r.slow; }
+    }
+    let hint = null;
+    if (need === 'up' || need === 'down') hint = [need];
+    else if (need === 'lane') {
+      hint = [];
+      if (pl.lane > -1 && !blocked.has(pl.lane - 1)) hint.push('left');
+      if (pl.lane < 1 && !blocked.has(pl.lane + 1)) hint.push('right');
+      if (!hint.length) hint.push(pl.lane <= 0 ? 'right' : 'left');
+    }
+    this.lastHint = hint;
+    g.slowTarget = slow;
+    if (hint && slow < 1) {
+      // hints are drawn in screen space: mirror them when the camera faces him
+      const mirror = g.director.right.x * f.rx + g.director.right.z * f.rz < 0;
+      g.ui.showHint(mirror ? hint.map((d) => (d === 'left' ? 'right' : d === 'right' ? 'left' : d)).reverse() : hint);
+    } else g.ui.hideHint();
+    const got = g.pickups.collect(this, this.s, pl.x, pl.y);
+    if (got) g.addCheese(got);
+    lerpKeys(this.camKeys, this.s, this.cam);
+    this.onCam?.(g, this, this.cam);
+    g.director.rig(f, pl.x, pl.y, this.cam, dt);
+    this.onUpdate?.(g, this, dt);
+    if (this.s >= this.s1 && g.state === 'play') g.nextClip();
+  }
+}
+
+export class CineClip {
+  constructor(game, o) { Object.assign(this, { type: 'cine', dur: 1, name: 'cine', skippable: false }, o); this.game = game; this.t = 0; }
+  enter() { this.t = 0; const g = this.game; g.ui.hideHint(); g.slowTarget = 1; g.ui.showHud(!this.bars); g.ui.letterbox(!!this.bars); this.onEnter?.(g, this); }
+  update(dt, dtReal) {
+    this.t += dt; const g = this.game;
+    this.onUpdate?.(g, this, this.t, dt);
+    if (this.t >= this.dur && g.state === 'play') { this.onExit?.(g, this); g.nextClip(); }
+  }
+}
+
+// ---------------------------------------------------------------- the game
+export class Game {
+  constructor(app) {
+    this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null;
+    this.fx = new Fx(app.particles);
+    this.director = new Director(app);
+    this.mouse = new Mouse(); this.mouse.addTo(this.scene);
+    this.player = new Player();
+    this.mparams = { u: 0, vy: 0, lateral: 0, runRate: 20.5 };
+    this.rng = mulberry32((Math.random() * 1e9) | 0);
+    this.pickups = new Pickups(this.scene, this.fx);
+    this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
+    this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
+    this.flash = 0;
+    // soft contact shadow under the hero
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blob(0, 1.5), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));
+    this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; this.scene.add(this.blob);
+    this.groundY = 0;
+    this.markers = new Markers(this.scene); this.seen = {};
+
+    const lvl = buildLevel(this);
+    this.clips = lvl.clips; this.level = lvl;
+    this.ci = 0; this.clip = null; this.cp = { ci: lvl.firstRun, s: null };
+
+    const pl = this.player, m = this.mouse;
+    pl.on((type, a) => {
+      const p = m.root.position, gy = this.groundY;
+      if (type === 'jump') { this.fx.dust(p.x, gy, p.z, 4, 2.2); this.audio?.sfx('jump'); }
+      else if (type === 'land') { m.land(a); this.fx.dust(p.x, gy, p.z, 5, 3); this.fx.ring(p.x, gy, p.z, 2.2); this.audio?.sfx('land', a); }
+      else if (type === 'lane') { this.audio?.sfx('swish'); const f = this.clip.frame; this.fx.dust(p.x - f.rx * a * 0.4, gy, p.z - f.rz * a * 0.4, 2, 2, 0.5); }
+      else if (type === 'bump') { m.bump(1); this.audio?.sfx('bump'); }
+      else if (type === 'slide') { this.audio?.sfx('slide'); this.fx.dust(p.x, gy, p.z, 4, 3); }
+      else if (type === 'dive') this.audio?.sfx('swish');
+    });
+    app.input.on((type) => this.onInput(type));
+    document.addEventListener('visibilitychange', () => { this.hidden = document.hidden; this.audio?.setPaused(document.hidden); });
+  }
+
+  // ----- flow
+  showTitle() {
+    this.state = 'title'; this.ui.showTitle(true); this.ui.showHud(false); this.ui.letterbox(false);
+    this.level.titleShot(this, 0); this.director.cut();
+    this.mouse.root.visible = this.level.titleMouse?.(this) ?? true;
+  }
+  startRun(skipIntro = false) {
+    this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
+    this.rng = mulberry32((Math.random() * 1e9) | 0);
+    this.seen = {};
+    this.pickups.restoreAll();
+    this.level.reroll?.(this);
+    this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
+    this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
+    this.state = 'play'; this.ci = skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.level.firstRun, s: null };
+    this.clip = this.clips[this.ci]; this.clip.enter();
+    this.director.cut();
+    this.audio?.startMusic();
+  }
+  nextClip() {
+    this.ci++;
+    if (this.ci >= this.clips.length) { this.finish(); return; }
+    this.clip = this.clips[this.ci];
+    this.clip.enter();
+    if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
+  }
+  finish() {
+    this.state = 'results';
+    const total = this.pickups.total, pct = this.cheese / Math.max(1, total);
+    const stars = 1 + (this.fails <= 2 ? 1 : 0) + (this.fails === 0 && pct > 0.6 ? 1 : 0);
+    this.ui.showHud(false); this.ui.hideHint();
+    this.ui.showResults({ cheese: this.cheese, total, fails: this.fails, time: this.playTime, stars }, () => this.startRun(true));
+    this.audio?.sfx('win');
+  }
+  addCheese(n) { this.cheese += n; this.ui.setCheese(this.cheese); this.audio?.sfx('cheese', this.cheese); }
+
+  onInput(type) {
+    if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
+    if (this.state !== 'play') return;
+    if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 0.4) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
+    if (type === 'tap') return;
+    let dir = type;
+    if (type === 'left' || type === 'right') {
+      // swipes are screen-relative: if the camera is looking back at the hero, mirror them
+      const f = this.clip.frame, d = this.director.right.x * f.rx + this.director.right.z * f.rz;
+      if (d < 0) dir = type === 'left' ? 'right' : 'left';
+    }
+    this.player.input(dir);
+  }
+
+  placeMouse(f) {
+    const pl = this.player, r = this.mouse.root;
+    r.position.set(f.x + f.rx * pl.x, f.y + pl.y, f.z + f.rz * pl.x);
+    r.rotation.set(0, f.heading, 0);
+    this.groundY = f.y;
+  }
+  /** called by checkpoints inside a run */
+  setCheckpoint(clip, s) { this.cp = { ci: this.clips.indexOf(clip), s }; this.cheeseAtCp = this.cheese; }
+
+  /** the hero got hit: play the gag, iris out, rewind to the last checkpoint */
+  fail(kind = 'squash', info = {}) {
+    if (this.state !== 'play') return;
+    this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++;
+    this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.09;
+    this.ui.hideHint();
+    this.director.shake(0.75); this.director.punch(5);
+    this.flash = 0.5;
+    const p = this.mouse.root.position;
+    this.fx.stars(p.x, p.y + 1, p.z, 10);
+    this.audio?.sfx('hit', kind); this.audio?.duck(1.2);
+    navigator.vibrate?.(60);
+    this.level.failAnim(this, kind, info);
+  }
+  updateFail(dt, dtReal) {
+    this.failT += dtReal;
+    this.level.failUpdate?.(this, this.failKind, this.failT, dt);
+    const g = this.app.gfx, m = this.mouse.root.position;
+    // iris closes on the hero, then we rewind
+    const sp = _p.set(m.x, m.y + 0.8, m.z).project(this.app.camera);
+    if (this.failT > 1.05 && this.failT < 1.5) {
+      g.iris.x = clamp(sp.x * 0.5 + 0.5, 0.1, 0.9); g.iris.y = clamp(sp.y * 0.5 + 0.5, 0.1, 0.9);
+      g.iris.r = lerp(1.4, 0, ease.inCubic((this.failT - 1.05) / 0.4));
+    } else if (this.failT >= 1.5 && !this.rewound) {
+      this.rewound = true; g.iris.r = 0;
+      this.restoreCheckpoint();
+    } else if (this.failT >= 1.6) {
+      const k = (this.failT - 1.6) / 0.35;
+      const sp2 = _p.set(m.x, m.y + 0.8, m.z).project(this.app.camera);
+      g.iris.x = clamp(sp2.x * 0.5 + 0.5, 0.1, 0.9); g.iris.y = clamp(sp2.y * 0.5 + 0.5, 0.1, 0.9);
+      g.iris.r = lerp(0, 1.5, ease.outCubic(k));
+      if (k >= 1) { g.iris.r = 9; this.rewound = false; this.state = 'play'; }
+    }
+  }
+  restoreCheckpoint() {
+    const cp = this.cp;
+    this.cheese = this.cheeseAtCp; this.ui.setCheese(this.cheese, false);
+    this.ci = cp.ci; this.clip = this.clips[this.ci];
+    this.app.particles.clear(); this.ui.clearBubbles();
+    this.mouse.squashExtra = 1; this.mouse.cheeseVisible = true; this.mouse.root.visible = true; this.mouse.override = null;
+    this.level.failReset?.(this);
+    this.pickups.restore(this.clip, cp.s ?? this.clip.s0);
+    this.clip.enter(cp.s ?? undefined);
+    this.mouse.resetTail();
+    this.director.cut();
+    this.frozen = 0.001;
+  }
+
+  // ----- per frame
+  update(dtReal) {
+    if (this.hidden) return;
+    // time scale: slow motion + hit-stop
+    this.timeScale = damp(this.timeScale, this.slowTarget, this.slowTarget < this.timeScale ? 16 : 7, dtReal);
+    let ts = this.timeScale;
+    if (this.hitstop > 0) { this.hitstop -= dtReal; ts = 0.02; }
+    const dt = dtReal * ts;
+    const look = this.app.gfx.look;
+    const slowK = clamp((1 - this.timeScale) / 0.7);
+    look.focus = damp(look.focus, this.state === 'play' ? slowK : 0, 10, dtReal);
+    look.sat = 1.1 - 0.22 * look.focus; look.ca = 0.012 * look.focus + this.director.trauma * 0.02;
+    this.flash = Math.max(0, this.flash - dtReal * 3.2); look.flash = this.flash * 0.6;
+
+    this.markers.begin(dtReal);
+    if (this.state === 'play') {
+      this.playTime += dtReal;
+      this.clip.update(dt, dtReal);
+    } else if (this.state === 'fail') {
+      this.updateFail(dt, dtReal);
+    } else if (this.state === 'title') {
+      this.titleT = (this.titleT || 0) + dtReal;
+      this.level.titleShot(this, this.titleT);
+    } else if (this.state === 'results') {
+      this.level.resultsShot?.(this, dt);
+    }
+    this.markers.end();
+    this.level.update?.(this, dt, dtReal);
+    this.mouse.update(dt, this.mparams);
+    // contact shadow
+    const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
+    const bs = 1.5 * (1 + h * 0.12) * (this.mouse.root.visible ? 1 : 0);
+    this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
+    this.blob.material.opacity = 0.55 / (1 + h * 0.35);
+    this.pickups.update(dt, mp);
+    this.director.update(dt, dtReal);
+    this.ui.update(dtReal);
+    this.audio?.update(dtReal, this.timeScale);
+    this.app.focus.copy(mp);
+    return dt;
+  }
+
+  // world position -> 0..1 screen coordinates (for speech bubbles)
+  screen(x, y, z, out = {}) {
+    _p.set(x, y, z).project(this.app.camera);
+    out.x = clamp(_p.x * 0.5 + 0.5, 0.16, 0.84); out.y = clamp(1 - (_p.y * 0.5 + 0.5), 0.12, 0.8); out.behind = _p.z > 1;
+    return out;
+  }
+  say(text, x, y, z, opts) { const s = this.screen(x, y, z); return this.ui.bubble(text, s.x, s.y, opts); }
+}
+export { STR };

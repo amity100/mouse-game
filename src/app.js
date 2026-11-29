@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+import { Gfx } from './engine/gfx.js';
+import { Quality } from './engine/quality.js';
+import { Input } from './engine/input.js';
+import { Particles } from './engine/particles.js';
+import * as TX from './engine/textures.js';
+import { buildEnvironment, LightRig } from './world/lighting.js';
+import { buildKitchen } from './world/kitchen.js';
+import { Ambient } from './world/ambient.js';
+import { Mouse } from './world/mouse.js';
+import { UI } from './ui/ui.js';
+import { AudioSys } from './engine/audio.js';
+import { CAST } from './world/cast.js';
+import { HP } from './world/human.js';
+import { Game } from './game/game.js';
+
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+export class App {
+  constructor() {
+    this.params = new URLSearchParams(location.search);
+    this.canvas = document.getElementById('gl');
+    this.ui = document.getElementById('ui');
+    this.bootBar = document.getElementById('bootbar');
+    this.debug = this.params.has('shot') || this.params.has('debug');
+  }
+  progress(p) { if (this.bootBar) this.bootBar.style.width = Math.round(p * 100) + '%'; }
+
+  async init() {
+    const P = this.params;
+    this.gfx = new Gfx(this.canvas);
+    this.quality = new Quality(this.gfx, P.get('q'));
+    if (P.has('pr')) { this.quality.pr = +P.get('pr'); this.quality.locked = true; }
+    TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
+    this.quality.resize();
+    this.progress(0.15); await nextFrame();
+
+    const scene = this.scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1c110b);
+    scene.fog = new THREE.FogExp2(0x2b1a10, 0.0036);
+    scene.environment = buildEnvironment(this.gfx.renderer);
+    scene.environmentIntensity = 1.0;
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.4, 420);
+    this.progress(0.3); await nextFrame();
+
+    this.lights = new LightRig(scene, this.quality.shadowSize);
+    this.quality.onChange = (what) => { if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize); };
+    this.kitchen = buildKitchen();
+    scene.add(this.kitchen.root);
+    this.progress(0.6); await nextFrame();
+
+    this.particles = new Particles(800);
+    this.particles.scale = this.quality.particleScale;
+    scene.add(this.particles.mesh);
+    this.ambient = new Ambient(scene, this.kitchen.fx, this.particles, this.lights);
+    this.input = new Input(document.body);
+    this.uiLayer = new UI(this.ui);
+    this.audio = new AudioSys();
+    this.focus = new THREE.Vector3(0, 0, -40);
+    this.progress(0.8); await nextFrame();
+    if (!P.has('nogame')) this.game = new Game(this);
+    this.progress(0.95); await nextFrame();
+
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    this.resize();
+  }
+
+  resize() {
+    this.quality.resize();
+    const a = window.innerWidth / window.innerHeight;
+    this.camera.aspect = a;
+    this.camera.updateProjectionMatrix();
+  }
+  // keeps the horizontal field of view sensible in portrait and landscape
+  setFov(hDeg = 40, vMax = 72, vMin = 36) {
+    const a = this.camera.aspect;
+    let v = 2 * Math.atan(Math.tan((hDeg * Math.PI) / 360) / a) * 180 / Math.PI;
+    v = Math.min(vMax, Math.max(vMin, v));
+    if (Math.abs(v - this.camera.fov) > 0.01) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
+  }
+
+  frame(dtReal) {
+    let dt = dtReal;
+    if (this.game) dt = this.game.update(dtReal) ?? 0;
+    this.ambient.update(dt, this.camera.position);
+    this.particles.update(dt);
+    this.lights.update(this.focus, dt);
+    this.gfx.render(this.scene, this.camera, dtReal);
+  }
+
+  // debug autopilot: does what the hints would tell a player to do
+  bot() {
+    const g = this.game, c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play') return;
+    if (c.lastHint && c.lastHint.length) g.player.input(c.lastHint[0]);
+  }
+
+  async start() {
+    await this.init();
+    const P = this.params;
+    if (P.has('cam')) {
+      const c = P.get('cam').split(',').map(Number);
+      this.camera.position.set(c[0], c[1], c[2]); this.camera.lookAt(c[3], c[4], c[5]);
+      if (c[6]) { this.camera.fov = c[6]; this.camera.updateProjectionMatrix(); }
+      this.focus.set(c[3], 0, c[5]);
+      if (P.has('focus')) { const f = P.get('focus').split(',').map(Number); this.focus.set(f[0], f[1], f[2]); }
+    }
+    document.getElementById('boot').style.display = 'none';
+    if (P.has('human')) {
+      // ?human=chef,x,z,heading&hshout=1&hwalk=1.2
+      const a = P.get('human').split(','), h = CAST[a[0]]();
+      h.root.position.set(+a[1], 0, +a[2]); h.root.rotation.y = +(a[3] || 0); this.scene.add(h.root);
+      HP.stand(h.pose, 0); if (P.has('hwalk')) HP.walk(h.pose, +P.get('hwalk'), 1); if (P.has('hshout')) HP.shout(h.pose, 0.3, 1);
+      h.apply(); this.focus.set(+a[1], 0, +a[2]); this.human = h;
+    }
+    if (P.has('mouse')) {
+      // character viewer: ?mouse=x,y,z,heading&mstate=run&mphase=1&mu=0.5&mvy=0
+      const m = P.get('mouse').split(',').map(Number);
+      const mouse = this.mouse = new Mouse(); mouse.addTo(this.scene);
+      const hd = m[3] || 0, fx = Math.sin(hd), fz = Math.cos(hd);
+      const st = P.get('mstate') || 'run', moving = st === 'run' || st === 'air' || st === 'slide';
+      mouse.root.rotation.y = hd; mouse.setState(st, 0.001); mouse.phase = +(P.get('mphase') || 0);
+      const par = { u: +(P.get('mu') || 0.5), vy: +(P.get('mvy') || 0), lateral: +(P.get('mlat') || 0), runRate: 0 };
+      for (let i = 60; i >= 0; i--) {
+        const d = moving ? i * (13.5 / 60) : 0;
+        mouse.root.position.set(m[0] - fx * d, m[1], m[2] - fz * d);
+        mouse.update(1 / 60, par);
+      }
+      this.focus.set(m[0], 0, m[2]);
+    }
+    const g = this.game;
+    if (g && !P.has('cam') && !P.has('mouse') && !P.has('human')) {
+      if (P.has('sim')) {
+        // ?sim=clipIndex,value : play the whole film with the autopilot until that point (value = s for runs, t for cines)
+        const [ci, val] = P.get('sim').split(',').map(Number);
+        g.startRun(P.has('skipintro')); let lastCi = -1, fails = 0; const log = [];
+        for (let i = 0; i < 60 * 150; i++) {
+          if (g.ci !== lastCi) { lastCi = g.ci; log.push(`${(i / 60).toFixed(1)}s -> ${g.clip.name}`); }
+          if (g.fails !== fails) { fails = g.fails; log.push(`${(i / 60).toFixed(1)}s FAIL ${g.failKind} in ${g.clip.name} at ${(g.clip.s ?? g.clip.t).toFixed(1)} (${g.failInfo?.hazard?.type})`); }
+          if (g.state === 'results') { log.push(`${(i / 60).toFixed(1)}s results cheese=${g.cheese}/${g.pickups.total} fails=${g.fails}`); break; }
+          if (g.ci === ci && g.state === 'play' && (g.clip.type === 'run' ? g.clip.s : g.clip.t) >= val) break;
+          if (!P.has('nobot')) this.bot();
+          const dt = g.update(1 / 60) ?? 0; this.ambient.update(dt, this.camera.position); this.particles.update(dt); this.lights.update(this.focus, dt);
+        }
+        window.__log = log; console.log('SIM ' + log.join(' | '));
+      } else if (P.has('clip')) {
+        // debug seek: ?clip=1&s=40&lane=1&act=up@0.3   (simulate the run-up so springs / camera settle)
+        g.ui.showTitle(false); g.state = 'play'; g.ci = +P.get('clip'); g.clip = g.clips[g.ci];
+        const target = +(P.get('s') || 0), lead = Math.min(target - (g.clip.s0 || 0), +(P.get('lead') || 26));
+        g.clip.enter(g.clip.type === 'run' ? target - lead : undefined); g.director.cut();
+        const acts = (P.get('act') || '').split(';').filter(Boolean).map((a) => { const [d, t] = a.split('@'); return { d, t: +t, done: false }; });
+        const auto = P.has('auto'), clip0 = g.clip, isRun = clip0.type === 'run';
+        for (let i = 0; i < 9000; i++) {
+          if (isRun ? clip0.s >= target : clip0.t >= target) break;
+          if (g.clip !== clip0) break;
+          const tl = isRun ? (target - clip0.s) / clip0.speed : target - clip0.t;
+          for (const a of acts) if (!a.done && tl <= a.t) { a.done = true; g.onInput(a.d); }
+          if (auto && isRun) this.bot();
+          const dt = g.update(1 / 60) ?? 0; this.ambient.update(dt, this.camera.position); this.particles.update(dt); this.lights.update(this.focus, dt);
+          if (g.state !== 'play' && !P.has('through')) break;
+        }
+      } else {
+        g.showTitle(); for (let i = 0; i < 20; i++) g.update(1 / 60);
+        this.lights.update(this.focus, 0);
+        this.gfxMode = this.gfx.selfTest(this.scene, this.camera);
+        if (this.gfxMode !== 'ok') { this.quality.s.samples = this.gfx.cfg.samples; console.warn('graphics fallback:', this.gfxMode); }
+      }
+    }
+    if (P.has('shot')) {
+      const camOnly = !g || P.has('cam') || P.has('mouse') || P.has('human');
+      for (let i = 0; i < (camOnly ? 90 : 0); i++) { this.ambient.update(1 / 30, this.camera.position); this.particles.update(1 / 30); this.lights.update(this.focus, 1 / 30); }
+      if (camOnly) { this.game = null; this.frame(1 / 60); this.frame(1 / 60); }
+      else { this.lights.update(this.focus, 0); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60); }
+      window.__info = { ...this.gfx.stats, state: g?.state, s: g?.clip?.s && +g.clip.s.toFixed(1) }; window.__ready = true;
+      return;
+    }
+    let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      this.quality.tick(dt);
+      this.frame(dt);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+}

@@ -1,0 +1,247 @@
+// Renderer + cinematic post pipeline:
+//   scene (HDR, MSAA) -> bloom pyramid -> grade / filmic tone map / vignette / grain / iris -> screen
+import * as THREE from 'three';
+
+const VERT = /* glsl */`
+in vec3 position;
+out vec2 vUv;
+void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const FRAG_PREFILTER = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform vec2 texel; uniform float threshold; uniform float knee;
+in vec2 vUv; out vec4 o;
+void main(){
+  vec3 c = texture(tSrc, vUv + texel * vec2(-1.0,-1.0)).rgb + texture(tSrc, vUv + texel * vec2(1.0,-1.0)).rgb
+         + texture(tSrc, vUv + texel * vec2(-1.0, 1.0)).rgb + texture(tSrc, vUv + texel * vec2(1.0, 1.0)).rgb;
+  c = min(c * 0.25, vec3(14.0));
+  float br = max(c.r, max(c.g, c.b));
+  float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee + 1e-4);
+  float k = max(soft, br - threshold) / max(br, 1e-4);
+  o = vec4(c * k, 1.0);
+}`;
+
+const FRAG_DOWN = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform vec2 texel;
+in vec2 vUv; out vec4 o;
+void main(){
+  vec3 c = texture(tSrc, vUv).rgb * 4.0;
+  c += texture(tSrc, vUv + texel * vec2(-1.0,-1.0)).rgb;
+  c += texture(tSrc, vUv + texel * vec2( 1.0,-1.0)).rgb;
+  c += texture(tSrc, vUv + texel * vec2(-1.0, 1.0)).rgb;
+  c += texture(tSrc, vUv + texel * vec2( 1.0, 1.0)).rgb;
+  o = vec4(c * 0.125, 1.0);
+}`;
+
+const FRAG_UP = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform sampler2D tAdd; uniform vec2 texel; uniform float spread;
+in vec2 vUv; out vec4 o;
+void main(){
+  vec2 h = texel * spread;
+  vec3 c = texture(tSrc, vUv + vec2(-h.x * 2.0, 0.0)).rgb + texture(tSrc, vUv + vec2(h.x * 2.0, 0.0)).rgb
+         + texture(tSrc, vUv + vec2(0.0, -h.y * 2.0)).rgb + texture(tSrc, vUv + vec2(0.0, h.y * 2.0)).rgb;
+  c += (texture(tSrc, vUv + vec2(-h.x, h.y)).rgb + texture(tSrc, vUv + vec2(h.x, h.y)).rgb
+      + texture(tSrc, vUv + vec2(-h.x, -h.y)).rgb + texture(tSrc, vUv + vec2(h.x, -h.y)).rgb) * 2.0;
+  o = vec4(c / 12.0 + texture(tAdd, vUv).rgb, 1.0);
+}`;
+
+const FRAG_FINAL = /* glsl */`
+precision highp float;
+uniform sampler2D tScene; uniform sampler2D tBloom;
+uniform vec2 res; uniform float time;
+uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash;
+uniform vec3 shadowTint, highTint, flashColor;
+uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
+in vec2 vUv; out vec4 o;
+vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main(){
+  vec2 uv = vUv; vec2 d = uv - 0.5;
+  float asp = res.x / res.y;
+  vec3 col;
+  if (ca > 0.0001) {
+    vec2 k = d * dot(d, d) * ca;
+    col = vec3(texture(tScene, uv + k).r, texture(tScene, uv).g, texture(tScene, uv - k).b);
+  } else col = texture(tScene, uv).rgb;
+  col += texture(tBloom, uv).rgb * bloom;
+  col *= exposure;
+  vec2 vd = d * vec2(mix(1.0, asp, 0.5), 1.0);
+  float r2 = dot(vd, vd);
+  col *= mix(1.0, smoothstep(0.62, 0.05, r2), vig);
+  col *= 1.0 - focus * smoothstep(0.02, 0.4, r2) * 0.55;   // slow-motion "tunnel"
+  col = aces(col);
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(l), col, sat);
+  col = (col - 0.5) * contrast + 0.5;
+  col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
+  col = mix(col, flashColor, flash);
+  col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
+  if (iris.z < 2.0) {
+    float r = length((uv - iris.xy) * vec2(asp, 1.0));
+    col *= smoothstep(iris.z + 0.004, iris.z - 0.004, r);
+  }
+  o = vec4(col, 1.0);
+}`;
+
+const FRAG_COPY = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; in vec2 vUv; out vec4 o;
+void main(){ o = texture(tSrc, vUv); }`;
+
+function pass(frag, uniforms) {
+  return new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: frag, uniforms,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  });
+}
+
+export class Gfx {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = this.renderer = new THREE.WebGLRenderer({
+      canvas, antialias: false, alpha: false, depth: true, stencil: false,
+      powerPreference: 'high-performance', preserveDrawingBuffer: false,
+    });
+    r.setPixelRatio(1);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.info.autoReset = false;
+    this.floatOK = r.capabilities.isWebGL2 && (r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'));
+    this.maxSamples = r.capabilities.maxSamples || 0;
+
+    // fullscreen triangle
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    this.tri = new THREE.Mesh(g, null); this.tri.frustumCulled = false;
+    this.fsScene = new THREE.Scene(); this.fsScene.add(this.tri);
+    this.fsCam = new THREE.Camera();
+
+    this.mPre = pass(FRAG_PREFILTER, { tSrc: { value: null }, texel: { value: new THREE.Vector2() }, threshold: { value: 1.0 }, knee: { value: 0.6 } });
+    this.mDown = pass(FRAG_DOWN, { tSrc: { value: null }, texel: { value: new THREE.Vector2() } });
+    this.mUp = pass(FRAG_UP, { tSrc: { value: null }, tAdd: { value: null }, texel: { value: new THREE.Vector2() }, spread: { value: 1.0 } });
+    this.mCopy = pass(FRAG_COPY, { tSrc: { value: null } });
+    this.mFinal = pass(FRAG_FINAL, {
+      tScene: { value: null }, tBloom: { value: null }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
+      bloom: { value: 0.6 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
+      sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 },
+      shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
+      flashColor: { value: new THREE.Color(1, 1, 1) },
+      iris: { value: new THREE.Vector3(0.5, 0.5, 9) },
+    });
+    // the "look" the game animates every frame
+    this.look = { bloom: 0.36, exposure: 0.98, vig: 0.55, grain: 0.028, sat: 1.1, contrast: 1.07, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25 };
+    this.iris = { x: 0.5, y: 0.5, r: 9 };
+
+    this.levels = 4;
+    this.rtScene = null; this.rtDown = []; this.rtUp = [];
+    this.cfg = { samples: 4, bloom: true, shadow: 2048 };
+    this.w = 0; this.h = 0; this.time = 0;
+    this.blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.blank.needsUpdate = true;
+  }
+
+  configure({ samples, bloom }) {
+    const s = Math.min(samples ?? this.cfg.samples, this.maxSamples);
+    const changed = s !== this.cfg.samples || (bloom ?? this.cfg.bloom) !== this.cfg.bloom;
+    this.cfg.samples = s; if (bloom !== undefined) this.cfg.bloom = bloom;
+    if (changed && this.w) this._alloc();
+  }
+
+  // w,h are real pixel sizes of the internal render
+  setSize(w, h) {
+    w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
+    this.renderer.setSize(w, h, false);
+    this._alloc();
+  }
+
+  _alloc() {
+    const { w, h } = this;
+    const type = this.floatOK ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    const mk = (ww, hh, samples, depth) => {
+      const rt = new THREE.WebGLRenderTarget(Math.max(2, ww), Math.max(2, hh), {
+        type, format: THREE.RGBAFormat, depthBuffer: depth, stencilBuffer: false, samples,
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+      });
+      rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
+      return rt;
+    };
+    this.rtScene?.dispose(); this.rtDown.forEach((r) => r.dispose()); this.rtUp.forEach((r) => r.dispose());
+    this.rtScene = mk(w, h, this.cfg.samples, true);
+    this.rtDown = []; this.rtUp = [];
+    if (this.cfg.bloom) {
+      let ww = w, hh = h;
+      for (let i = 0; i < this.levels; i++) {
+        ww = Math.max(2, ww >> 1); hh = Math.max(2, hh >> 1);
+        this.rtDown.push(mk(ww, hh, 0, false));
+        if (i < this.levels - 1) this.rtUp.push(mk(ww, hh, 0, false));
+      }
+    }
+  }
+
+  /** Some phones cannot render to a multisampled HDR target. Render one frame, look at a pixel, and step down if it is black. */
+  selfTest(scene, camera) {
+    const gl = this.renderer.getContext(), px = new Uint8Array(4);
+    const probe = () => {
+      this.render(scene, camera, 0);
+      let sum = 0;
+      for (const [u, v] of [[0.5, 0.3], [0.3, 0.2], [0.7, 0.45], [0.5, 0.6]]) { gl.readPixels((this.w * u) | 0, (this.h * v) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px[0] + px[1] + px[2]; }
+      return sum;
+    };
+    if (probe() > 60) return 'ok';
+    this.cfg.samples = 0; this._alloc(); if (probe() > 60) return 'no-msaa';
+    this.floatOK = false; this._alloc(); if (probe() > 60) return 'ldr';
+    return 'failed';
+  }
+
+  _draw(mat, target) {
+    this.tri.material = mat;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.fsScene, this.fsCam);
+  }
+
+  render(scene, camera, dt = 0) {
+    const r = this.renderer;
+    this.time += dt;
+    r.info.reset();
+    r.setRenderTarget(this.rtScene);
+    r.render(scene, camera);
+    this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
+
+    let bloomTex = this.blank;
+    if (this.cfg.bloom && this.rtDown.length) {
+      const L = this.look, D = this.rtDown, U = this.rtUp;
+      this.mPre.uniforms.tSrc.value = this.rtScene.texture;
+      this.mPre.uniforms.texel.value.set(0.5 / D[0].width, 0.5 / D[0].height);
+      this.mPre.uniforms.threshold.value = L.threshold;
+      this._draw(this.mPre, D[0]);
+      for (let i = 1; i < D.length; i++) {
+        this.mDown.uniforms.tSrc.value = D[i - 1].texture;
+        this.mDown.uniforms.texel.value.set(1 / D[i - 1].width, 1 / D[i - 1].height);
+        this._draw(this.mDown, D[i]);
+      }
+      let src = D[D.length - 1];
+      for (let i = D.length - 2; i >= 0; i--) {
+        this.mUp.uniforms.tSrc.value = src.texture;
+        this.mUp.uniforms.tAdd.value = D[i].texture;
+        this.mUp.uniforms.texel.value.set(1 / src.width, 1 / src.height);
+        this._draw(this.mUp, U[i]);
+        src = U[i];
+      }
+      bloomTex = src.texture;
+    }
+    const u = this.mFinal.uniforms, L = this.look;
+    u.tScene.value = this.rtScene.texture; u.tBloom.value = bloomTex;
+    u.res.value.set(this.w, this.h); u.time.value = this.time;
+    u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
+    u.sat.value = L.sat; u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash;
+    u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);
+    this._draw(this.mFinal, null);
+  }
+}

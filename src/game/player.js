@@ -1,0 +1,66 @@
+// The part the player actually controls: three lanes, a jump and a belly-slide.
+import { L } from '../world/layout.js';
+import { clamp, ease } from '../engine/util.js';
+
+export const JUMP_T = 0.6, JUMP_H = 3.0, SLIDE_T = 0.62;
+const G = (8 * JUMP_H) / (JUMP_T * JUMP_T), V0 = (G * JUMP_T) / 2;
+const LANE_T = 0.13, BUFFER = 0.16;
+
+export class Player {
+  constructor() { this.listeners = []; this.reset(); }
+  reset(lane = 0) {
+    this.lane = lane; this.x = lane * L.lane; this.fromX = this.x; this.laneT = 1;
+    this.y = 0; this.vy = 0; this.air = false; this.airT = 0;
+    this.slideT = -1; this.vx = 0; this.buffer = null; this.bufferT = 0;
+    this.locked = false;     // script has taken over (auto-hops etc.)
+    this.hold = false;
+  }
+  on(fn) { this.listeners.push(fn); }
+  emit(type, a) { for (const f of this.listeners) f(type, a); }
+  get sliding() { return this.slideT >= 0; }
+  get height() { return this.sliding ? 0.75 : 1.6; }
+  /** dir: 'left' | 'right' | 'up' | 'down' in the mouse's own frame */
+  input(dir) {
+    if (this.locked) return;
+    if (dir === 'left' || dir === 'right') {
+      const d = dir === 'left' ? -1 : 1, n = this.lane + d;
+      if (n < -1 || n > 1) { this.emit('bump', d); return; }
+      this.lane = n; this.fromX = this.x; this.laneT = 0; this.emit('lane', d);
+    } else if (dir === 'up') {
+      if (!this.air) this._jump(); else { this.buffer = 'up'; this.bufferT = BUFFER; }
+    } else if (dir === 'down') {
+      if (this.air) { this.vy = Math.min(this.vy, -V0 * 1.7); this.buffer = 'down'; this.bufferT = 0.4; this.emit('dive'); }
+      else this._slide();
+    }
+  }
+  _jump() { this.slideT = -1; this.air = true; this.airT = 0; this.vy = V0; this.emit('jump'); }
+  _slide() { this.slideT = 0; this.emit('slide'); }
+  update(dt) {
+    // lane change
+    const tx = this.lane * L.lane, px = this.x;
+    if (this.laneT < 1) { this.laneT = Math.min(1, this.laneT + dt / LANE_T); this.x = this.fromX + (tx - this.fromX) * ease.outCubic(this.laneT); }
+    else this.x = tx;
+    this.vx = dt > 0 ? (this.x - px) / dt : 0;
+    // jump
+    if (this.air) {
+      this.airT += dt; this.vy -= G * dt; this.y += this.vy * dt;
+      if (this.y <= 0) {
+        this.y = 0; this.air = false; const impact = clamp(-this.vy / V0, 0.6, 1.8); this.vy = 0; this.emit('land', impact);
+        if (this.buffer === 'up' && this.bufferT > 0) this._jump();
+        else if (this.buffer === 'down' && this.bufferT > 0) this._slide();
+        this.buffer = null;
+      }
+    }
+    if (this.slideT >= 0) {
+      this.slideT += dt;
+      // while he is under something low he stays flat on his belly
+      if (this.hold && this.slideT > SLIDE_T * 0.55) this.slideT = SLIDE_T * 0.55;
+      if (this.slideT >= SLIDE_T) { this.slideT = -1; this.emit('slideEnd'); }
+    }
+    this.hold = false;
+    if (this.bufferT > 0) this.bufferT -= dt;
+  }
+  get jumpU() { return clamp(this.airT / JUMP_T); }
+  get vyN() { return clamp(this.vy / V0, -1, 1); }
+  get slideU() { return clamp(this.slideT / SLIDE_T); }
+}
