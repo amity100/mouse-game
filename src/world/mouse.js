@@ -1,12 +1,14 @@
-// Nino, the hero: a chubby lilac-grey mouse with huge ears and a red neckerchief, who has just stolen a wedge of cheese.
-// Everything about him is procedural - the body is sculpted from primitives and the animation is computed, not played back.
+// Nino, the hero: a lean grown rat with a red neckerchief who has just stolen a wedge of cheese.
+// His body is one continuous sculpted, skinned mesh with shell fur (built by tools/sculpt); the animation is
+// computed every frame rather than played back - poses for the skeleton plus springs for ears, scarf, whiskers and tail.
 import * as THREE from 'three';
-import { Builder, G, VPBR, makeVPBRPhysical } from '../engine/pbr.js';
-import { cheeseWedge } from './props.js';
+import { Builder, G, VPBR, patchEnv } from '../engine/pbr.js';
+import { makeCharMaterial } from '../engine/charmat.js';
+import { canvas } from '../engine/textures.js';
 import { Spring, clamp, lerp, smooth, noise1, ease, TAU } from '../engine/util.js';
 
-const FUR = new THREE.Color(0xa29fbc), FUR_DARK = new THREE.Color(0x8582a2), BELLY = new THREE.Color(0xf4ecdf);
-const PINK = 0xf3a5a8, PINK_D = 0xe58a92, RED = 0xd62b27, RED_D = 0xa81d1c;
+const HS = 1.16;                 // head scale used by the sculpt
+const PINK = 0xe2a09a, LID = 0x4a4448;
 
 export const POSE_KEYS = [
   'hipY', 'hipZ', 'pitch', 'roll', 'yaw', 'squash', 'lean', 'twist', 'sway', 'headP', 'headY', 'headR',
@@ -30,7 +32,7 @@ export const POSES = {
     p.hipY = 0.44 + 0.055 * Math.cos(ph * 2 + 0.6) * intensity; p.hipZ = 0;
     p.pitch = 0; p.roll = 0; p.yaw = 0; p.squash = 1 + 0.045 * Math.cos(ph * 2 + 2.2);
     p.lean = 0.5; p.twist = 0.16 * s; p.sway = 0.07 * s;
-    p.headP = -0.42 + 0.05 * Math.cos(ph * 2); p.headY = -0.1 * s; p.headR = -0.05 * s;
+    p.headP = -0.62 + 0.05 * Math.cos(ph * 2); p.headY = -0.1 * s; p.headR = -0.05 * s;
     carry(p, Math.cos(ph * 2));
     p.aRp = 0.15 - 1.05 * s; p.aRa = 0.18; p.aRe = 1.55 + 0.25 * s; p.aRt = 0;
     p.lLp = 0.1 + 1.0 * s; p.lLk = 0.35 + 1.15 * Math.max(0, c); p.lLa = -0.25 - 0.45 * s;
@@ -124,136 +126,93 @@ export const POSES = {
 };
 
 // ------------------------------------------------------------------ the character
+function eyeTexture() {
+  // v runs from the back of the eyeball (bottom of the canvas) to the pupil (top)
+  const c = canvas(32, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#040303'); g.addColorStop(0.115, '#060404'); g.addColorStop(0.13, '#2c1708');
+  g.addColorStop(0.19, '#6e4416'); g.addColorStop(0.255, '#4a2a0e'); g.addColorStop(0.29, '#1c0f07'); g.addColorStop(0.305, '#120a06');
+  g.addColorStop(0.32, '#cfc7bc'); g.addColorStop(0.5, '#ddd6cc'); g.addColorStop(0.8, '#d9bdb6'); g.addColorStop(1, '#c79c96');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 export class Mouse {
-  constructor() {
+  constructor(models, { tier = 'high' } = {}) {
     const root = this.root = new THREE.Group(); root.name = 'mouse';
-    this.size = 0.86; root.scale.setScalar(this.size);
-    this.fur = makeVPBRPhysical({ sheen: 1.0, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xcfc9e0) });
+    this.size = 0.96; root.scale.setScalar(this.size);
+    this.pivot = new THREE.Group(); root.add(this.pivot);
     const N = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const put = (node, fn, mat = VPBR) => { const b = new Builder(); fn(b); const m = b.mesh(mat); node.add(m); return m; };
 
-    this.pivot = N(root); this.hips = N(this.pivot, 0, 0.5, 0); this.torso = N(this.hips);
-    // ---- body: a soft pear ----
-    put(this.torso, (b) => {
-      b.add(G.lathe([[0, -0.1], [0.16, -0.09], [0.29, 0.0], [0.345, 0.16], [0.33, 0.32], [0.26, 0.47], [0.18, 0.58], [0.1, 0.65], [0, 0.67]], 22), {
-        scale: [1, 1, 1.06], color: FUR, rough: 0.85,
-        paint: (x, y, z, nx, ny, nz, c) => { const k = smooth((nz - 0.2) / 0.5) * smooth((0.52 - y) / 0.22); c.lerp(BELLY, k); if (nz < -0.3) c.lerp(FUR_DARK, 0.35 * smooth((-nz - 0.3) / 0.5)); },
-      });
-    }, this.fur);
-    // ---- neckerchief ----
-    put(this.torso, (b) => {
-      b.add(G.torus(0.185, 0.062, 8, 18), { pos: [0, 0.56, 0.01], rot: [Math.PI / 2 + 0.12, 0, 0], scale: [1, 1, 0.8], color: RED, rough: 0.6 });
-      b.add(G.sphere(0.075, 10, 8), { pos: [0, 0.52, 0.2], color: RED_D, rough: 0.6 });
-      b.add(G.cone(0.11, 0.22, 8), { pos: [0, 0.44, 0.2], rot: [Math.PI + 0.2, 0, 0], scale: [1, 1, 0.45], color: RED, rough: 0.6 });
-    });
-    this.scarfL = N(this.torso, 0.06, 0.6, -0.17); this.scarfR = N(this.torso, -0.07, 0.6, -0.17);
-    for (const [n, len] of [[this.scarfL, 0.36], [this.scarfR, 0.29]]) put(n, (b) => {
-      b.add(G.cone(0.1, len, 6), { pos: [0, 0, -len / 2], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.3], color: RED, color2: RED_D, rough: 0.6 });
-    });
+    // ---- skeleton + skin (two levels of detail share one skeleton)
+    const mdl = models.get('mouse'), sk = mdl.bones(), B = this.B = sk.byName;
+    sk.roots[0].updateMatrixWorld(true);
+    this.skeleton = new THREE.Skeleton(sk.list);
+    this.pivot.add(sk.roots[0]);
+    this.comb = { value: new THREE.Vector3(0, -0.3, -0.45) };
+    const build = (model, shells, len, density) => {
+      const g = model.geometry(), grp = new THREE.Group(), list = [];
+      for (let i = 0; i <= shells; i++) {
+        const mat = makeCharMaterial({ fur: { shell: i / shells, len, density, comb: this.comb } });
+        const m = new THREE.SkinnedMesh(g, mat); m.bind(this.skeleton, new THREE.Matrix4());
+        m.frustumCulled = false; m.castShadow = i === 0; m.receiveShadow = true; m.renderOrder = i;
+        grp.add(m); list.push(m);
+      }
+      this.pivot.add(grp); return grp;
+    };
+    const low = tier === 'low';
+    this.lodHi = build(mdl, low ? 5 : tier === 'med' ? 8 : 11, 0.05, 170);
+    this.lodLo = build(models.get('mouse.lo'), low ? 4 : 6, 0.056, 88);
+    this.setDetail(false);
 
-    // ---- head ----
-    this.neck = N(this.torso, 0, 0.62, 0.02); this.head = N(this.neck, 0, 0.0, 0);
-    const HC = [0, 0.3, 0.05];   // head centre in head space
-    put(this.head, (b) => {
-      b.add(G.sphere(0.36, 26, 20), {
-        pos: HC, scale: [1.08, 0.96, 1.0], color: FUR, rough: 0.85,
-        paint: (x, y, z, nx, ny, nz, c) => { const k = smooth((z - 0.1) / 0.2) * smooth((0.06 - y) / 0.22); c.lerp(BELLY, k); if (nz < -0.4) c.lerp(FUR_DARK, 0.3); },
-      });
-      // muzzle + cheeks
-      b.add(G.sphere(0.17, 18, 14), { pos: [0, HC[1] - 0.08, HC[2] + 0.3], scale: [1.05, 0.82, 1.1], color: BELLY, rough: 0.85 });
-      for (const s of [-1, 1]) b.add(G.sphere(0.135, 14, 10), { pos: [s * 0.15, HC[1] - 0.13, HC[2] + 0.24], scale: [1.1, 0.9, 1], color: BELLY, rough: 0.85 });
-      // tuft of hair
-      for (let i = 0; i < 3; i++) b.add(G.cone(0.05, 0.16, 6), { pos: [(i - 1) * 0.05, HC[1] + 0.36, HC[2] + 0.06 - Math.abs(i - 1) * 0.02], rot: [0.5, 0, (1 - i) * 0.5], color: FUR_DARK, rough: 0.85 });
-    }, this.fur);
-    put(this.head, (b) => {
-      b.add(G.sphere(0.062, 12, 10), { pos: [0, HC[1] - 0.045, HC[2] + 0.485], scale: [1.15, 0.9, 1], color: PINK_D, rough: 0.2 });
-      // eye whites
-      for (const s of [-1, 1]) b.add(G.sphere(0.112, 18, 14), { pos: [s * 0.145, HC[1] + 0.07, HC[2] + 0.27], scale: [1, 1.12, 0.8], color: 0xffffff, rough: 0.12 });
-    });
-    // mouth (a dark cavity that opens) + buck teeth
-    this.jaw = N(this.head, 0, HC[1] - 0.19, HC[2] + 0.3);
-    put(this.jaw, (b) => {
-      b.add(G.sphere(0.075, 12, 8), { scale: [1.2, 1, 0.8], color: 0x3a1418, rough: 0.6 });
-      b.add(G.sphere(0.05, 8, 6), { pos: [0, -0.03, 0.02], scale: [1.1, 0.5, 0.8], color: 0xe2707a, rough: 0.5 });
-    });
-    put(this.head, (b) => { for (const s of [-1, 1]) b.add(G.rbox(0.042, 0.06, 0.02, 0.012, 1), { pos: [s * 0.024, HC[1] - 0.165, HC[2] + 0.385], color: 0xfffdf4, rough: 0.2 }); });
-    // pupils, lids, brows
-    this.pupils = []; this.lids = []; this.brows = [];
-    for (const s of [-1, 1]) {
-      const eye = N(this.head, s * 0.145, HC[1] + 0.07, HC[2] + 0.27);
-      const pu = N(eye);
-      put(pu, (b) => {
-        b.add(G.sphere(0.08, 16, 12), { pos: [0, -0.004, 0.062], scale: [1, 1.14, 0.5], color: 0x0b0910, rough: 0.04 });
-        b.add(G.sphere(0.026, 8, 6), { pos: [0.028, 0.04, 0.094], scale: [1, 1, 0.5], color: 0xffffff, rough: 1, emit: 1.6 });
-        b.add(G.sphere(0.012, 6, 5), { pos: [-0.026, -0.03, 0.096], scale: [1, 1, 0.5], color: 0xffffff, rough: 1, emit: 1.0 });
-      });
-      const lid = N(eye);
-      put(lid, (b) => { b.add(G.hemi(0.119, 16, 8), { scale: [1, 1.12, 0.84], color: FUR, rough: 0.85 }); }, this.fur);
-      const br = N(this.head, s * 0.15, HC[1] + 0.25, HC[2] + 0.29);
-      put(br, (b) => { b.add(G.capsule(0.017, 0.1, 6, 3), { rot: [0, 0, Math.PI / 2 + s * 0.18], color: 0x5d5870, rough: 0.8 }); });
-      this.pupils.push(pu); this.lids.push(lid); this.brows.push(br);
+    // ---- eyes: glossy eyeballs with iris and pupil, a lid that can blink and narrow
+    const eyeGeo = new THREE.SphereGeometry(0.0635 * HS, 28, 20); eyeGeo.rotateX(Math.PI / 2);
+    const eyeMat = patchEnv(new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5 }));
+    this.eyes = []; this.lids = []; this.lowLids = [];
+    for (const s of [1, -1]) {
+      const socket = N(B.head, s * 0.106 * HS, 0.158 * HS, 0.222 * HS);
+      const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.rotation.order = 'YXZ'; socket.add(eye);
+      const lid = N(socket), low = N(socket);
+      put(lid, (b) => b.add(G.hemi(0.0675 * HS, 20, 10), { color: 0x7a7376, color2: LID, rough: 0.8 }));
+      put(low, (b) => b.add(G.hemi(0.0665 * HS, 20, 10), { rot: [Math.PI, 0, 0], color: LID, color2: 0x7a7376, rough: 0.8 }));
+      this.eyes.push({ eye, s, rest: s * 0.2 }); this.lids.push(lid); this.lowLids.push(low);
     }
-    // whiskers
+    // ---- incisors
+    put(B.head, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.02, 0.04, 0.018, 0.008, 2), { pos: [s * 0.011 * HS, 0.004 * HS, 0.44 * HS], rot: [0.12, 0, 0], color: 0xf7efcf, color2: 0xfffaf0, rough: 0.2 }); });
+    put(B.jaw, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.016, 0.04, 0.016, 0.006, 2), { pos: [s * 0.0095 * HS, -0.052 * HS, 0.262 * HS], color: 0xf7efcf, rough: 0.2 }); });
+    // ---- whiskers
     this.whiskers = [];
-    for (const s of [-1, 1]) {
-      const w = N(this.head, s * 0.17, HC[1] - 0.1, HC[2] + 0.34);
-      put(w, (b) => { for (let i = 0; i < 3; i++) b.add(G.cyl(0.004, 0.008, 0.36, 4), { pos: [s * 0.17, (i - 1) * 0.045, -0.02], rot: [0, 0, s * (Math.PI / 2 - (i - 1) * 0.22)], color: 0xf7f3ff, rough: 0.4 }); });
+    for (const s of [1, -1]) {
+      const w = N(B.head, s * 0.078 * HS, 0.052 * HS, 0.385 * HS);
+      put(w, (b) => {
+        for (let i = 0; i < 6; i++) {
+          const up = (i % 3 - 1) * 0.3, back = Math.floor(i / 3) * 0.035, len = 0.3 + (i % 3 === 1 ? 0.07 : 0) - Math.floor(i / 3) * 0.05;
+          b.push([0, (i % 3 - 1) * 0.014, -back], [0, s * -0.25, s * (Math.PI / 2) * -1 + s * up], 1);
+          b.add(G.cyl(0.0008, 0.0026, len, 4), { pos: [0, len / 2, 0], color: 0xe6e2ea, rough: 0.35 });
+          b.pop();
+        }
+      });
       this.whiskers.push(w);
     }
-    // ears: big soft discs
-    this.ears = [];
-    for (const s of [-1, 1]) {
-      const e = N(this.head, s * 0.25, HC[1] + 0.24, HC[2] - 0.05);
-      e.rotation.order = 'ZXY';
-      put(e, (b) => {
-        b.add(G.sphere(0.3, 22, 16), { pos: [s * 0.06, 0.25, 0], scale: [1, 1, 0.2], color: FUR, rough: 0.85 });
-      }, this.fur);
-      put(e, (b) => { b.add(G.sphere(0.225, 18, 12), { pos: [s * 0.06, 0.25, 0.038], scale: [1, 1, 0.14], color: PINK, color2: 0xf7b9b6, rough: 0.6 }); });
-      this.ears.push(e);
-    }
+    // ---- the cheese (rides in his left paw)
+    this.cheese = N(B.handL);
+    const cg = models.get('cheese').geometry();
+    cg.deleteAttribute('skinIndex'); cg.deleteAttribute('skinWeight');
+    const cm = new THREE.Mesh(cg, makeCharMaterial({}));
+    cm.scale.setScalar(0.62); cm.position.set(0, -0.16, 0.0); cm.castShadow = true; this.cheese.add(cm);
+    this.cheeseGeo = models.get('cheese.lo').geometry(); this.cheeseGeo.deleteAttribute('skinIndex'); this.cheeseGeo.deleteAttribute('skinWeight');
 
-    // ---- arms ----
-    this.arms = [];
-    for (const s of [1, -1]) {                 // +1 = his left (carries the cheese)
-      const sh = N(this.torso, s * 0.235, 0.5, 0.04); sh.rotation.order = 'YZX';
-      put(sh, (b) => { b.add(G.capsule(0.058, 0.15, 10, 4), { pos: [0, -0.09, 0], color: FUR, rough: 0.85 }); }, this.fur);
-      const el = N(sh, 0, -0.19, 0);
-      put(el, (b) => { b.add(G.capsule(0.05, 0.13, 10, 4), { pos: [0, -0.08, 0], color: FUR, rough: 0.85 }); }, this.fur);
-      const hand = N(el, 0, -0.18, 0);
-      put(hand, (b) => {
-        b.add(G.sphere(0.066, 12, 9), { scale: [1, 0.85, 1.05], color: PINK, rough: 0.5 });
-        for (let i = 0; i < 3; i++) b.add(G.sphere(0.03, 7, 5), { pos: [(i - 1) * 0.04, -0.05, 0.035], color: PINK, rough: 0.5 });
-      });
-      this.arms.push({ sh, el, hand, s });
-    }
-    // ---- the cheese (rides in his left paw) ----
-    this.cheese = N(this.arms[0].hand);
-    put(this.cheese, (b) => { b.push([0, -0.22, 0], null, 0.5); cheeseWedge(b, { len: 1.5, w: 1.25, h: 0.9 }); b.pop(); });
-
-    // ---- legs ----
-    this.legs = [];
-    for (const s of [1, -1]) {
-      const hip = N(this.hips, s * 0.17, 0.02, 0);
-      put(hip, (b) => { b.add(G.capsule(0.095, 0.1, 10, 4), { pos: [0, -0.08, 0], color: FUR, rough: 0.85 }); }, this.fur);
-      const knee = N(hip, 0, -0.17, 0);
-      put(knee, (b) => { b.add(G.capsule(0.06, 0.1, 10, 4), { pos: [0, -0.08, 0], color: FUR, rough: 0.85 }); }, this.fur);
-      const ankle = N(knee, 0, -0.16, 0);
-      put(ankle, (b) => {
-        b.add(G.sphere(0.075, 12, 9), { pos: [0, -0.02, 0.09], scale: [1.05, 0.62, 2.2], color: PINK, rough: 0.5 });
-        for (let i = 0; i < 3; i++) b.add(G.sphere(0.034, 7, 5), { pos: [(i - 1) * 0.05, -0.025, 0.25], scale: [1, 0.8, 1.3], color: PINK, rough: 0.5 });
-      });
-      this.legs.push({ hip, knee, ankle, s });
-    }
-
-    // ---- tail: simulated rope, rebuilt every frame ----
-    this.tailN = 14; this.tailSides = 7; this.tailLen = 1.7;
+    // ---- tail: a simulated rope skinned every frame
+    this.tailN = 18; this.tailSides = 8; this.tailLen = 2.15;
     this.tailP = []; for (let i = 0; i < this.tailN; i++) this.tailP.push(new THREE.Vector3());
-    const tg = new THREE.BufferGeometry();
-    const vc = this.tailN * this.tailSides + 1;
+    const tg = new THREE.BufferGeometry(), vc = this.tailN * this.tailSides + 1;
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vc * 3), 3).setUsage(THREE.DynamicDrawUsage));
     tg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(vc * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    const col = new Float32Array(vc * 3), pbr = new Float32Array(vc * 3), c = new THREE.Color(PINK);
-    for (let i = 0; i < vc; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; pbr[i * 3] = 0.5; }
+    const col = new Float32Array(vc * 3), pbr = new Float32Array(vc * 3), c = new THREE.Color();
+    for (let i = 0; i < vc; i++) {
+      const ring = Math.floor(i / this.tailSides), k = 0.86 + 0.14 * (ring % 2);
+      c.set(PINK).multiplyScalar(k); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; pbr[i * 3] = 0.5;
+    }
     tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3));
     const idx = [];
     for (let i = 0; i < this.tailN - 1; i++) for (let j = 0; j < this.tailSides; j++) {
@@ -266,30 +225,31 @@ export class Mouse {
     this.tail = new THREE.Mesh(tg, VPBR); this.tail.frustumCulled = false; this.tail.castShadow = true;
     this.tailReady = false;
 
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-
-    // ---- animation state ----
+    // ---- animation state
     this.pose = makePose(); this.from = makePose(); this.target = makePose();
     POSES.idle(this.pose, 0); copyPose(this.from, this.pose);
     this.blend = 0; this.blendDur = 0.12;
     this.state = 'idle'; this.time = 0; this.phase = 0;
-    this.sq = new Spring(260, 15, 0);                // landing squash
+    this.sq = new Spring(260, 15, 0);
     this.earSp = [new Spring(90, 9, 0), new Spring(90, 9, 0)];
     this.earSide = new Spring(110, 10, 0);
     this.scarf = [new Spring(60, 7, 0), new Spring(52, 6, 0)];
     this.scarfSide = new Spring(50, 6, 0);
     this.whisk = new Spring(180, 9, 0);
     this.bank = new Spring(150, 17, 0);
+    this.combV = new THREE.Vector3();
     this.blinkT = 2; this.blink = 0;
     this.lastPos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.first = true;
-    this.override = null;     // optional (pose, dt, time) => void, runs after the state pose
+    this.override = null;
     this.cheeseVisible = true;
     this.squashExtra = 1;
+    this.apply(0, {});
   }
 
   addTo(scene) { scene.add(this.root); scene.add(this.tail); }
+  /** close-ups get the dense mesh and thick fur; the chase uses the light one */
+  setDetail(hi) { this.detail = hi; this.lodHi.visible = hi; this.lodLo.visible = !hi; }
 
-  /** switch animation state with a short cross-fade */
   setState(name, dur = 0.11) {
     if (name === this.state) return;
     copyPose(this.from, this.pose); this.blend = 1; this.blendDur = Math.max(0.001, dur);
@@ -298,9 +258,6 @@ export class Mouse {
   land(strength = 1) { this.sq.kick(-3.2 * strength); }
   bump(strength = 1) { this.sq.kick(2.0 * strength); this.whisk.kick(8 * strength); }
 
-  /**
-   * params: { u (state progress 0..1), vy (-1..1), lateral (sideways speed, + = to his left), runRate, intensity }
-   */
   update(dt, params = {}) {
     this.time += dt; this.stateTime = (this.stateTime || 0) + dt;
     const P = POSES, t = this.target, st = this.state;
@@ -322,8 +279,7 @@ export class Mouse {
   }
 
   apply(dt, params = {}) {
-    const p = this.pose, lat = params.lateral || 0;
-    // world velocity (for secondary motion)
+    const p = this.pose, lat = params.lateral || 0, B = this.B;
     this.root.updateMatrixWorld(true);
     const wp = _v1.setFromMatrixPosition(this.root.matrixWorld);
     if (this.first) { this.lastPos.copy(wp); this.first = false; }
@@ -336,40 +292,51 @@ export class Mouse {
     const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv));
     this.pivot.scale.set(inv, sqv, inv);
     this.pivot.rotation.set(p.pitch, p.yaw + this.bank.x * 0.5, p.roll - this.bank.x, 'YXZ');
-    this.hips.position.set(0, p.hipY, p.hipZ);
-    this.torso.rotation.set(p.lean, p.twist, p.sway, 'YXZ');
-    this.head.rotation.set(p.headP, p.headY, p.headR + this.bank.x * 0.5, 'YXZ');
+    // trunk: the lean is shared along the spine so the back curves instead of hinging
+    B.hips.position.set(0, 0.62 * (p.hipY / 0.5), p.hipZ * 1.2);
+    B.hips.rotation.set(p.lean * 0.12, p.twist * -0.25, p.sway * -0.3, 'YXZ');
+    B.spine.rotation.set(p.lean * 0.38, p.twist * 0.45, p.sway * 0.6, 'YXZ');
+    B.chest.rotation.set(p.lean * 0.5, p.twist * 0.8, p.sway * 0.7, 'YXZ');
+    B.neck.rotation.set(p.headP * 0.4, p.headY * 0.4, p.headR * 0.4 + this.bank.x * 0.2, 'YXZ');
+    B.head.rotation.set(p.headP * 0.6, p.headY * 0.6, p.headR * 0.6 + this.bank.x * 0.3, 'YXZ');
+    B.jaw.rotation.x = -0.15 + p.mouth * 0.42;
 
-    for (const a of this.arms) {
-      const L = a.s > 0, pitch = L ? p.aLp : p.aRp, abd = L ? p.aLa : p.aRa, elb = L ? p.aLe : p.aRe, tw = L ? p.aLt : p.aRt;
-      a.sh.rotation.set(-pitch, tw, a.s * abd);
-      a.el.rotation.set(-elb, 0, 0);
+    for (const [L, s] of SIDES) {
+      const left = s > 0, pitch = left ? p.aLp : p.aRp, abd = left ? p.aLa : p.aRa, elb = left ? p.aLe : p.aRe, tw = left ? p.aLt : p.aRt;
+      const sh = B['sh' + L]; sh.rotation.order = 'YZX'; sh.rotation.set(-pitch, tw, s * abd);
+      B['el' + L].rotation.set(-elb, 0, 0);
+      B['hand' + L].rotation.set(-0.25, 0, 0);
+      B['hip' + L].rotation.set(-(left ? p.lLp : p.lRp), 0, s * 0.08);
+      B['knee' + L].rotation.x = left ? p.lLk : p.lRk;
+      B['ankle' + L].rotation.x = -(left ? p.lLa : p.lRa);
     }
     this.cheese.visible = this.cheeseVisible;
     this.cheese.position.set(p.chX, p.chY, p.chZ); this.cheese.rotation.set(p.chRx, p.chRy, p.chRz, 'YXZ');
-    for (const l of this.legs) {
-      const L = l.s > 0;
-      l.hip.rotation.x = -(L ? p.lLp : p.lRp); l.knee.rotation.x = L ? p.lLk : p.lRk; l.ankle.rotation.x = -(L ? p.lLa : p.lRa);
-    }
 
-    // ears: flop with vertical motion, splay with sideways motion
+    // ears: flop with vertical motion, splay with sideways motion (on top of their sculpted rest angle)
     this.earSide.target = clamp(lat * 0.03, -0.4, 0.4); this.earSide.step(dt);
     for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? -1 : 1, sp = this.earSp[i];
+      const s = i === 0 ? 1 : -1, sp = this.earSp[i], e = B[i === 0 ? 'earL' : 'earR'];
       sp.target = clamp(-vy * 0.5, -0.5, 0.7); sp.step(dt);
-      const e = this.ears[i];
-      e.rotation.set(-(p.earB + sp.x) + 0.0, s * -0.25, s * (0.42 + p.earS) + this.earSide.x * 0.8);
+      _e.set(-(p.earB + sp.x) * 0.8, 0, s * -p.earS * 0.8 + this.earSide.x * 0.7); _q2.setFromEuler(_e);
+      e.quaternion.copy(e.userData.rest).multiply(_q2);
     }
     // neckerchief tails stream behind
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.scarfSide.target = clamp(lat * 0.06, -0.8, 0.8); this.scarfSide.step(dt);
     for (let i = 0; i < 2; i++) {
-      const sp = this.scarf[i];
+      const sp = this.scarf[i], L = i === 0 ? 'L' : 'R';
       const flap = noise1(this.time * (7 + i * 2) + i * 10) * Math.min(1, speed / 10);
-      sp.target = clamp(speed / 16, 0, 1) * 1.0 - 0.9 + flap * 0.45 - vy * 0.4; sp.step(dt);
-      const n = i === 0 ? this.scarfL : this.scarfR;
-      n.rotation.set(-sp.x - p.lean * 0.6, (i ? -0.25 : 0.25) + this.scarfSide.x, 0, 'YXZ');
+      sp.target = clamp(speed / 16, 0, 1) * 1.0 - 1.15 + flap * 0.45 - vy * 0.4; sp.step(dt);
+      B['scarf' + L].rotation.set(-sp.x - p.lean * 0.7, (i ? -0.3 : 0.3) + this.scarfSide.x, 0, 'YXZ');
+      B['scarf' + L + '1'].rotation.set(-sp.v * 0.03 + flap * 0.4, this.scarfSide.x * 0.6, 0, 'YXZ');
     }
+    // fur lags behind the motion and droops with gravity (in the body's own frame)
+    _v2.copy(this.vel).applyQuaternion(_q.setFromRotationMatrix(this.root.matrixWorld).invert()).multiplyScalar(-0.02);
+    _v2.x = clamp(_v2.x, -0.5, 0.5); _v2.y = clamp(_v2.y, -0.5, 0.5); _v2.z = clamp(_v2.z, -0.5, 0.5);
+    this.combV.lerp(_v2, 1 - Math.exp(-10 * dt));
+    this.comb.value.set(this.combV.x, -0.3 + this.combV.y, -0.4 + this.combV.z);
+
     // face
     this.blinkT -= dt;
     if (this.blinkT < 0) { this.blinkT = 1.6 + Math.random() * 3.2; this.blink = 1; }
@@ -377,56 +344,50 @@ export class Mouse {
     const blinkK = this.blink > 0 ? Math.sin(this.blink * Math.PI) : 0;
     const open = clamp(p.eye * (1 - blinkK), 0, 1.5);
     for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? -1 : 1;
-      this.lids[i].rotation.x = lerp(0.05, -1.25, clamp(open)) - Math.max(0, open - 1) * 1.6;
-      this.lids[i].visible = open < 1.25;
-      const sc = 1 + Math.max(0, open - 1) * 0.3;
-      this.pupils[i].scale.setScalar(lerp(1, 0.78, clamp(open - 1) * 2) * sc);
-      this.pupils[i].rotation.set(-p.lookY * 0.35, p.lookX * 0.4, 0);
-      this.brows[i].rotation.z = s * p.brow * 0.7; this.brows[i].position.y = 0.3 + 0.25 + Math.max(0, open - 1) * 0.07 - Math.max(0, p.brow) * 0.04;
+      const s = i === 0 ? 1 : -1, ey = this.eyes[i];
+      // upper lid: -1.75 = wide open, 0.1 = shut; an angry brow pulls it down at the inner corner
+      this.lids[i].rotation.set(lerp(0.12, -0.86, clamp(open)) - Math.max(0, open - 1) * 1.3, 0, s * -0.14 - s * Math.max(0, p.brow) * 0.32);
+      this.lowLids[i].rotation.set(lerp(-0.1, 0.98, clamp(open)) + Math.max(0, open - 1) * 0.7, 0, 0);
+      ey.eye.rotation.set(-p.lookY * 0.45 - 0.05, ey.rest + p.lookX * 0.5, 0);
+      const br = B[i === 0 ? 'browL' : 'browR'];
+      br.position.copy(br.userData.restPos); br.position.y += Math.max(0, open - 1) * 0.035 - Math.max(0, p.brow) * 0.022 + Math.max(0, -p.brow) * 0.02;
+      br.rotation.set(0, 0, s * p.brow * -0.45);
     }
-    this.jaw.scale.set(0.7 + p.mouth * 0.5, 0.15 + p.mouth * 1.1, 1);
     this.whisk.target = 0; this.whisk.step(dt);
-    for (let i = 0; i < 2; i++) this.whiskers[i].rotation.z = (i ? 1 : -1) * (this.whisk.x * 0.3 + Math.sin(this.time * 23 + i) * 0.03);
+    for (let i = 0; i < 2; i++) this.whiskers[i].rotation.set(0, (i ? 1 : -1) * (this.whisk.x * 0.3 + Math.sin(this.time * 23 + i) * 0.03) - (i ? -1 : 1) * clamp(speed / 30, 0, 0.5), 0);
 
     this.updateTail(dt, p, speed);
   }
 
   updateTail(dt, p, speed) {
     const N = this.tailN, seg = (this.tailLen * this.size) / (N - 1);
-    this.torso.updateWorldMatrix(true, false);
-    const base = _v1.set(0, 0.0, -0.3).applyMatrix4(this.torso.matrixWorld);
-    // rest direction: back and up, in the mouse's heading frame
+    this.B.hips.updateWorldMatrix(true, false);
+    const base = _v1.set(0, -0.03, -0.3).applyMatrix4(this.B.hips.matrixWorld);
     const q = _q.setFromRotationMatrix(this.root.matrixWorld);
     const back = _v2.set(0, 0, -1).applyQuaternion(q), up = _v3.set(0, 1, 0), side = _v4.set(1, 0, 0).applyQuaternion(q);
     const P = this.tailP;
-    if (!this.tailReady) {
-      for (let i = 0; i < N; i++) P[i].copy(base).addScaledVector(back, i * seg);
-      this.tailReady = true;
-    }
+    if (!this.tailReady) { for (let i = 0; i < N; i++) P[i].copy(base).addScaledVector(back, i * seg); this.tailReady = true; }
     P[0].copy(base);
-    const wave = Math.min(1, speed / 9);
+    const wave = Math.min(1, speed / 9), ground = this.groundY ?? -1e9;
     for (let i = 1; i < N; i++) {
       const u = i / (N - 1);
-      // target: an S-curve that lifts towards the tip, plus a travelling wave when running
-      const lift = (p.tailUp * (0.25 + u * 1.1) + 0.12 * Math.sin(u * 3.1)) * this.tailLen * this.size * u;
-      const wag = Math.sin(this.time * 13 - u * 5.5) * 0.16 * u * wave + Math.sin(this.time * 2.3 - u * 3) * 0.1 * u * (1 - wave);
+      const lift = (p.tailUp * (0.25 + u * 1.1) + 0.1 * Math.sin(u * 3.1) - 0.12 * (1 - u)) * this.tailLen * this.size * u;
+      const wag = Math.sin(this.time * 13 - u * 5.5) * 0.13 * u * wave + Math.sin(this.time * 2.3 - u * 3) * 0.1 * u * (1 - wave);
       _v5.copy(base).addScaledVector(back, i * seg * (1 - 0.35 * p.tailUp * u)).addScaledVector(up, lift).addScaledVector(side, wag * this.tailLen * this.size);
       const k = lerp(34, 7, Math.pow(u, 0.7));
       P[i].lerp(_v5, 1 - Math.exp(-k * dt));
-      if (P[i].y < 0.045) P[i].y = 0.045;
+      if (P[i].y < ground + 0.03) P[i].y = ground + 0.03;
     }
     for (let it = 0; it < 2; it++) for (let i = 1; i < N; i++) {
       _v5.copy(P[i]).sub(P[i - 1]); const d = _v5.length() || 1e-4;
       P[i].copy(P[i - 1]).addScaledVector(_v5, seg / d);
     }
-    // skin the rope
     const pos = this.tail.geometry.attributes.position, nor = this.tail.geometry.attributes.normal, S = this.tailSides;
     let nx = _v6.copy(up);
     for (let i = 0; i < N; i++) {
       const tan = _v5.copy(P[Math.min(N - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize();
       const bx = _v7.crossVectors(nx, tan).normalize(); const by = _v8.crossVectors(tan, bx).normalize(); nx = _v6.copy(by);
-      const u = i / (N - 1), r = lerp(0.062, 0.012, Math.pow(u, 0.8)) * this.size;
+      const u = i / (N - 1), r = lerp(0.058, 0.01, Math.pow(u, 0.75)) * this.size;
       for (let j = 0; j < S; j++) {
         const a = (j / S) * TAU, ca = Math.cos(a), sa = Math.sin(a), k = i * S + j;
         const ox = bx.x * ca + by.x * sa, oy = bx.y * ca + by.y * sa, oz = bx.z * ca + by.z * sa;
@@ -439,5 +400,6 @@ export class Mouse {
   }
   resetTail() { this.tailReady = false; this.first = true; }
 }
+const SIDES = [['L', 1], ['R', -1]];
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3(), _v8 = new THREE.Vector3();
-const _q = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();

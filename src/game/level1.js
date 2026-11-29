@@ -4,7 +4,6 @@ import { RunClip, CineClip } from './game.js';
 import { buildRoutes } from './path.js';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from '../world/props.js';
-import { CAST } from '../world/cast.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, damp } from '../engine/util.js';
@@ -24,11 +23,11 @@ export function buildLevel(game) {
   // ------------------------------------------------------------------ cast
   const chef = new Chef(game);
   const cooks = [new LineCook(game, 'cookA', -32, -64.5, 'stir'), new LineCook(game, 'cookB', 4, -64.5, 'toss'), new LineCook(game, 'cookC', 41, -64.5, 'stir')];
-  const spotter = CAST.cookC(); spotter.root.position.set(-108.5, 0, -57.2); spotter.root.rotation.y = 2.1; scene.add(spotter.root);
+  const spotter = game.cast.cookC(); spotter.root.position.set(-108.5, 0, -57.2); spotter.root.rotation.y = 2.1; scene.add(spotter.root);
   const shover = new Shover(game, -60, -18, Math.PI / 2);
   const jumper = new Jumper(game, 'cookB');
   const handA = new Chaser(game, 'handA', 1), handB = new Chaser(game, 'handB', -1);
-  const pin = mesh((b) => PR.rollingPin(b, { len: 5, r: 0.5 })); handA.h.hold(-1, pin, [0, -0.9, 0.4], [0, 0, Math.PI / 2]);
+  const pin = mesh((b) => PR.rollingPin(b, { len: 5, r: 0.5 })); handA.h.hold(-1, pin, [0, 1.3, 0.85], [0, 0, Math.PI / 2]);
 
   // ------------------------------------------------------------------ set pieces that belong to the route
   { // the crate and stool he hops up
@@ -76,7 +75,7 @@ export function buildLevel(game) {
     onEnter(g) {
       mouse.cheeseVisible = false; wedge.visible = true; mouse.root.visible = true; g.player.reset(0);
       mouse.root.position.copy(CRATE_TOP); mouse.root.rotation.set(0, Math.atan2(WEDGE_AT.x - CRATE_TOP.x, WEDGE_AT.z - CRATE_TOP.z), 0);
-      mouse.setState('reach', 0.01); g.groundY = CRATE_TOP.y; dir.cut(); this.cutB = this.cutC = this.cutD = this.said = this.grab = false;
+      mouse.setState('reach', 0.01); g.groundY = CRATE_TOP.y; dir.cut(); this.cutB = this.cutC = this.cutD = this.said = this.grab = false; this.closeup = true;
       g.audio?.scene('intro');
     },
     onUpdate(g, c, t, dt) {
@@ -97,7 +96,7 @@ export function buildLevel(game) {
         const k = (t - 2.75) / 0.7;
         dir.free(-103.2 + 0.25 * k, 5.75, -59.9, CRATE_TOP.x, 5.6, CRATE_TOP.z, 24 - 2 * k);
       } else {                              // D: run for it
-        if (!this.cutD) { this.cutD = true; dir.cut(); mouse.setState('air', 0.08); g.audio?.sfx('jump'); }
+        if (!this.cutD) { this.cutD = true; this.closeup = false; dir.cut(); mouse.setState('air', 0.08); g.audio?.sfx('jump'); }
         const u = clamp((t - 3.45) / 0.62), e = u;
         mouse.root.position.set(lerp(CRATE_TOP.x, START.x, e), lerp(CRATE_TOP.y, 0, u * u) + Math.sin(u * Math.PI) * 1.4, lerp(CRATE_TOP.z, START.z, e));
         mouse.root.rotation.y = lerp(mouse.root.rotation.y, START.heading, 0.2);

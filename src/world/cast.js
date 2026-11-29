@@ -1,14 +1,16 @@
-// Casting: who works in this kitchen.
+// Casting: who works in this kitchen. Each person = a sculpted body + their own sculpted head + a wardrobe.
 import { Human } from './human.js';
 
-export const CAST = {
-  chef: () => new Human({ hat: 'toque', tall: 1.25, mustache: 0x23150e, hair: 0x23150e, brows: 0x23150e, belly: 1.5, scarf: 0xc8231f, apron: 0xf6f3ee, pants: 0x3d4350, skin: 0xf1c4a6, nose: 1.25, scale: 1.08 }),
-  cookA: () => new Human({ hat: 'cap', hair: 0x4a2c16, brows: 0x4a2c16, belly: 1.05, apron: 0x2f6b46, pants: 0x1f2126, skin: 0xe8b596 }),
-  cookB: () => new Human({ hat: 'bandana', hatColor: 0x2f6fb3, hair: 0x1b1310, brows: 0x1b1310, mustache: null, belly: 1.25, apron: 0xb8261b, pants: 0x1f2126, skin: 0xcf9a78, scale: 0.96 }),
-  cookC: () => new Human({ hat: 'cap', hair: 0xb08a4a, brows: 0x8a6a36, belly: 1.0, apron: 0xf3f0ea, pants: 0x2b2e36, skin: 0xf6d2b8, scale: 1.02, nose: 0.9 }),
-  waiterA: () => new Human({ hat: 'hair', hair: 0x1b1310, brows: 0x1b1310, mustache: 0x1b1310, belly: 1.0, jacket: 0x1b1b20, buttonColor: 0xcaa24a, apron: 0x1b1b20, pants: 0x121214, skin: 0xe8b596, sleeves: 'long', scarf: 0xb8261b }),
-  waiterB: () => new Human({ hat: 'hair', hair: 0x7a3d1c, brows: 0x7a3d1c, belly: 1.15, jacket: 0xf3f0ea, apron: 0x121214, pants: 0x121214, skin: 0xf6d2b8, sleeves: 'long', scale: 0.97 }),
-  waiterC: () => new Human({ hat: 'bald', hair: 0x55504a, brows: 0x55504a, mustache: 0x55504a, belly: 1.3, jacket: 0x7a1f1a, buttonColor: 0xcaa24a, apron: null, pants: 0x121214, skin: 0xf1c4a6, sleeves: 'long', scale: 1.03 }),
-  handA: () => new Human({ hat: 'bandana', hatColor: 0x2b2e36, hair: 0x1b1310, brows: 0x1b1310, belly: 1.35, jacket: 0xb9c4c9, buttons: false, apron: 0xd8cdb4, pants: 0x65707c, skin: 0xcf9a78, scale: 1.05, nose: 1.15 }),
-  handB: () => new Human({ hat: 'cap', hatColor: 0x30343c, hair: 0x8a3d14, brows: 0x8a3d14, mustache: 0x8a3d14, belly: 0.95, jacket: 0xb9c4c9, buttons: false, apron: 0xd8cdb4, pants: 0x65707c, skin: 0xf6d2b8, scale: 0.98, nose: 0.95 }),
-};
+const W = 0xf4f1ea;
+export function makeCast(models, people = []) {
+  const H = (o) => { const h = new Human(models, o); people.push(h); return h; };
+  return {
+    chef: () => H({ body: 'chef', head: 'chef', scale: 1.06, skin: 0xf0c9b0, iris: 0x4a2d16, palette: { jacket: W, apron: 0xe2dccd, trousers: 0x3d4350, trim: 0xc8231f, hair: 0x23150e, hat: 0xfaf8f3 } }),
+    cookA: () => H({ body: 'cookSlim', head: 'cookA', skin: 0xe6b494, iris: 0x3a5a36, palette: { jacket: W, apron: 0x2f6b46, trousers: 0x1f2126, hair: 0x4a2c16, hat: W } }),
+    cookB: () => H({ body: 'cookStout', head: 'cookB', scale: 0.97, skin: 0xcc9773, iris: 0x2e1c10, palette: { jacket: W, apron: 0xb8261b, trousers: 0x1f2126, hair: 0x1b1310, hat: 0x2f6fb3 }, buttons: null }),
+    cookC: () => H({ body: 'cookSlim', head: 'cookC', scale: 1.01, skin: 0xf5d0b6, iris: 0x3d6f8f, palette: { jacket: W, apron: 0xe9e4d8, trousers: 0x2b2e36, hair: 0xb08a4a, hat: W } }),
+    waiterA: () => H({ body: 'waiter', head: 'waiter', skin: 0xe6b494, iris: 0x2e1c10, palette: { jacket: W, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair: 0x15100d }, buttons: null }),
+    handA: () => H({ body: 'cookStout', head: 'handA', scale: 1.05, skin: 0xcf9a78, iris: 0x2e1c10, palette: { jacket: 0xb9c4c9, apron: 0xd8cdb4, trousers: 0x65707c, hair: 0x1b1310, hat: 0x2b2e36 }, buttons: null }),
+    handB: () => H({ body: 'cookSlim', head: 'handB', scale: 0.98, skin: 0xf5d0b6, iris: 0x4f7a55, palette: { jacket: 0xb9c4c9, apron: 0xd8cdb4, trousers: 0x65707c, hair: 0x8a3d14, hat: 0x30343c }, buttons: null }),
+  };
+}

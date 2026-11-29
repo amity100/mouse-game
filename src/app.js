@@ -10,7 +10,9 @@ import { Ambient } from './world/ambient.js';
 import { Mouse } from './world/mouse.js';
 import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
-import { CAST } from './world/cast.js';
+import { Models } from './engine/models.js';
+import { makeCharMaterial, updateCharUniforms } from './engine/charmat.js';
+import { makeCast } from './world/cast.js';
 import { HP } from './world/human.js';
 import { Game } from './game/game.js';
 
@@ -34,6 +36,8 @@ export class App {
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
     this.quality.resize();
     this.progress(0.15); await nextFrame();
+    this.models = await new Models().load(new URL('models.pack', document.baseURI).href);
+    this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1c110b);
@@ -86,6 +90,8 @@ export class App {
     this.ambient.update(dt, this.camera.position);
     this.particles.update(dt);
     this.lights.update(this.focus, dt);
+    this.camera.updateMatrixWorld();
+    updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, this.lights.key.intensity * 0.45, this.gfx.time);
     this.gfx.render(this.scene, this.camera, dtReal);
   }
 
@@ -106,17 +112,24 @@ export class App {
       if (P.has('focus')) { const f = P.get('focus').split(',').map(Number); this.focus.set(f[0], f[1], f[2]); }
     }
     document.getElementById('boot').style.display = 'none';
+    if (P.has('sculpt')) {
+      // ?sculpt=name,x,y,z,heading,scale : look at a raw sculpt in its rest pose
+      const a = P.get('sculpt').split(','), mdl = this.models.get(a[0]);
+      const mesh = new THREE.Mesh(mdl.geometry(), makeCharMaterial({ physical: true, sheen: 0.6, sheenColor: 0xd8d2dc }));
+      mesh.position.set(+a[1], +a[2], +a[3]); mesh.rotation.y = +(a[4] || 0); mesh.scale.setScalar(+(a[5] || 1)); mesh.castShadow = true; mesh.receiveShadow = true;
+      this.scene.add(mesh); this.focus.set(+a[1], 0, +a[3]);
+    }
     if (P.has('human')) {
       // ?human=chef,x,z,heading&hshout=1&hwalk=1.2
-      const a = P.get('human').split(','), h = CAST[a[0]]();
+      const a = P.get('human').split(','), h = makeCast(this.models)[a[0]]();
       h.root.position.set(+a[1], 0, +a[2]); h.root.rotation.y = +(a[3] || 0); this.scene.add(h.root);
-      HP.stand(h.pose, 0); if (P.has('hwalk')) HP.walk(h.pose, +P.get('hwalk'), 1); if (P.has('hshout')) HP.shout(h.pose, 0.3, 1);
+      HP.stand(h.pose, 0); if (P.has('hwalk')) HP.walk(h.pose, +P.get('hwalk'), 1); if (P.has('hshout')) HP.shout(h.pose, 0.3, 1); if (P.has('hpose')) Object.assign(h.pose, JSON.parse(P.get('hpose')));
       h.apply(); this.focus.set(+a[1], 0, +a[2]); this.human = h;
     }
     if (P.has('mouse')) {
       // character viewer: ?mouse=x,y,z,heading&mstate=run&mphase=1&mu=0.5&mvy=0
       const m = P.get('mouse').split(',').map(Number);
-      const mouse = this.mouse = new Mouse(); mouse.addTo(this.scene);
+      const mouse = this.mouse = new Mouse(this.models, { tier: this.quality.tier }); mouse.addTo(this.scene); mouse.setDetail(!P.has('mlo'));
       const hd = m[3] || 0, fx = Math.sin(hd), fz = Math.cos(hd);
       const st = P.get('mstate') || 'run', moving = st === 'run' || st === 'air' || st === 'slide';
       mouse.root.rotation.y = hd; mouse.setState(st, 0.001); mouse.phase = +(P.get('mphase') || 0);
@@ -129,7 +142,7 @@ export class App {
       this.focus.set(m[0], 0, m[2]);
     }
     const g = this.game;
-    if (g && !P.has('cam') && !P.has('mouse') && !P.has('human')) {
+    if (g && !P.has('cam') && !P.has('mouse') && !P.has('human') && !P.has('sculpt')) {
       if (P.has('sim')) {
         // ?sim=clipIndex,value : play the whole film with the autopilot until that point (value = s for runs, t for cines)
         const [ci, val] = P.get('sim').split(',').map(Number);
@@ -167,7 +180,7 @@ export class App {
       }
     }
     if (P.has('shot')) {
-      const camOnly = !g || P.has('cam') || P.has('mouse') || P.has('human');
+      const camOnly = !g || P.has('cam') || P.has('mouse') || P.has('human') || P.has('sculpt');
       for (let i = 0; i < (camOnly ? 90 : 0); i++) { this.ambient.update(1 / 30, this.camera.position); this.particles.update(1 / 30); this.lights.update(this.focus, 1 / 30); }
       if (camOnly) { this.game = null; this.frame(1 / 60); this.frame(1 / 60); }
       else { this.lights.update(this.focus, 0); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60); }

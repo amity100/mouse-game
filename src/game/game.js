@@ -6,23 +6,24 @@ import { Player } from './player.js';
 import { Director, RIG_DEFAULT } from './director.js';
 import { Fx } from './fx.js';
 import { Builder, G, VPBR } from '../engine/pbr.js';
-import { cheeseWedge } from '../world/props.js';
+import { makeCharMaterial } from '../engine/charmat.js';
 import { blob } from '../engine/textures.js';
 import { L } from '../world/layout.js';
 import { damp, clamp, lerp, smooth, mulberry32, ease } from '../engine/util.js';
 import { buildLevel } from './level1.js';
 import { Markers } from './hazards.js';
+import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
 
+const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 // ---------------------------------------------------------------- cheese crumbs
 class Pickups {
   constructor(scene, fx, max = 320) {
-    const b = new Builder(); b.push([0, -0.16, 0], null, 0.42); cheeseWedge(b, { len: 1.3, w: 1.1, h: 0.8 }); b.pop();
-    const g = b.build();
-    g.attributes.aPbr.array.forEach((v, i, a) => { if (i % 3 === 2) a[i] = 0.55; });
-    this.mesh = new THREE.InstancedMesh(g, VPBR, max);
+    const g = fx.cheeseGeo.clone(); g.scale(0.55, 0.55, 0.55); g.translate(0, -0.11, 0);
+    const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.5;
+    this.mesh = new THREE.InstancedMesh(g, makeCharMaterial({}), max);
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
     scene.add(this.mesh);
     this.items = []; this.fx = fx; this.time = 0; this.max = max;
@@ -31,7 +32,6 @@ class Pickups {
     if (this.items.length >= this.max) return;
     const f = clip.path.at(s, {});
     this.items.push({ clip, s, lane, y: f.y + y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0 });
-    this.mesh.count = this.items.length;
   }
   get total() { return this.items.reduce((n, i) => n + (i.big ? 5 : 1), 0); }
   restore(clip, sFrom) { for (const i of this.items) if (i.clip === clip && i.s >= sFrom) i.taken = false; }
@@ -52,15 +52,18 @@ class Pickups {
   update(dt, focus, clip, s) {
     this.time += dt;
     const t = this.time;
+    let n = 0;
     for (let k = 0; k < this.items.length; k++) {
       const i = this.items[k];
-      const far = (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70;
+      if (i.taken || (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70) continue;
       const behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
-      let sc = i.taken || far ? 0 : (i.big ? 1.9 : 1) * (1 + 0.08 * Math.sin(t * 6 + i.seed)) * behind;
+      if (behind <= 0) continue;
+      const sc = (i.big ? 1.9 : 1) * (1 + 0.08 * Math.sin(t * 6 + i.seed)) * behind;
       _e.set(0.25, t * 2.6 + i.seed, 0.12); _q.setFromEuler(_e);
       _p.set(i.x, i.y + Math.sin(t * 3.2 + i.seed) * 0.14, i.z); _s.setScalar(sc);
-      _m.compose(_p, _q, _s); this.mesh.setMatrixAt(k, _m);
+      _m.compose(_p, _q, _s); this.mesh.setMatrixAt(n++, _m);
     }
+    this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -166,11 +169,14 @@ export class Game {
   constructor(app) {
     this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null;
     this.fx = new Fx(app.particles);
+    this.people = []; this.cast = makeCast(app.models, this.people);
+    const tier = app.quality.tier; this.lodDist = tier === 'high' ? 44 : tier === 'med' ? 34 : 24; this.shadowDist = tier === 'low' ? 30 : 42;
     this.director = new Director(app);
-    this.mouse = new Mouse(); this.mouse.addTo(this.scene);
+    this.mouse = new Mouse(app.models, { tier: app.quality.tier }); this.mouse.addTo(this.scene);
     this.player = new Player();
     this.mparams = { u: 0, vy: 0, lateral: 0, runRate: 20.5 };
     this.rng = mulberry32((Math.random() * 1e9) | 0);
+    this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx);
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
@@ -334,6 +340,8 @@ export class Game {
     }
     this.markers.end();
     this.level.update?.(this, dt, dtReal);
+    this.mouse.groundY = this.groundY;
+    this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
     this.mouse.update(dt, this.mparams);
     // contact shadow
     const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
@@ -342,6 +350,16 @@ export class Game {
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
+    // level of detail for the cast: light meshes and no shadows when they are far from the camera
+    const cam = this.app.camera, cp = cam.position;
+    _proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frustum.setFromProjectionMatrix(_proj);
+    for (const h of this.people) {
+      if (!h.root.visible) continue;
+      const hp = h.root.position, sc = h.opt.scale, d = Math.hypot(hp.x - cp.x, hp.z - cp.z);
+      _sphere.center.set(hp.x, hp.y + 14 * sc, hp.z); _sphere.radius = 19 * sc;
+      h.skin.visible = _frustum.intersectsSphere(_sphere);
+      h.setLod(d > this.lodDist); h.setShadows(d < this.shadowDist);
+    }
     this.ui.update(dtReal);
     this.audio?.update(dtReal, this.timeScale);
     this.app.focus.copy(mp);

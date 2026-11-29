@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from '../world/props.js';
-import { CAST } from '../world/cast.js';
 import { HP, hPose, hCopy, hMix } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, damp } from '../engine/util.js';
@@ -26,11 +25,11 @@ export function lookAt(h, target, strength = 1) {
 export class Chef {
   constructor(game) {
     this.game = game;
-    const h = this.h = CAST.chef();
+    const h = this.h = game.cast.chef();
     h.root.position.set(L.chef.x, 0, L.chef.z); h.root.rotation.y = -Math.PI / 2; game.scene.add(h.root);
     const b = new Builder(); PR.knife(b, { len: 3.2, handle: 1.6 });
     this.knife = b.mesh(VPBR); this.knife.castShadow = true;
-    h.hold(-1, this.knife, [0, -0.9, 0.2], [Math.PI / 2, 0, Math.PI / 2]);
+    h.hold(-1, this.knife, [0.2, -1.9, 0.85], [0, 0, 0]);
     this.t = 0; this.mode = 'rage'; this.knives = []; this.sayT = 1.2;
     this.hand = new THREE.Vector3(L.chef.x - 5, 24, L.chef.z);
     this.script = null;                      // (pose, t) => void : cinematic override
@@ -85,10 +84,10 @@ export class Chef {
 // --------------------------------------------------------------------- cooks working the stoves
 export class LineCook {
   constructor(game, kind, x, z, style = 'stir') {
-    this.game = game; const h = this.h = CAST[kind]();
+    this.game = game; const h = this.h = game.cast[kind]();
     h.root.position.set(x, 0, z); h.root.rotation.y = Math.PI; game.scene.add(h.root);
     this.t = Math.random() * 10; this.style = style; this.seen = 0; this.said = false; this.base = Math.PI;
-    if (style === 'stir') { const b = new Builder(); PR.ladle(b, 0, 0, 0, { s: 1.4 }); const m = b.mesh(VPBR); h.hold(-1, m, [0, -0.6, 0.4], [0.3, 0, 0]); }
+    if (style === 'stir') { const b = new Builder(); PR.ladle(b, 0, 0, 0, { s: 1.4 }); const m = b.mesh(VPBR); h.hold(-1, m, [0, -1.7, 0.9], [0.25, 0, 0]); }
     this.lines = ['MAMMA MIA!', 'UN TOPO!', 'AIUTO!', 'CHE SCHIFO!'];
   }
   update(dt) {
@@ -96,7 +95,6 @@ export class LineCook {
     const d = Math.hypot(mouse.x - h.root.position.x, mouse.z - h.root.position.z);
     h.root.visible = d < 78;
     if (!h.root.visible) return;
-    if ((d < 40) !== this.casting) { this.casting = d < 40; h.root.traverse((o) => { if (o.isMesh) o.castShadow = this.casting; }); }
     const alarmed = d < 34;
     this.seen = damp(this.seen, alarmed ? 1 : 0, 6, dt);
     HP.stand(p, t);
@@ -124,7 +122,7 @@ export class LineCook {
 // --------------------------------------------------------------------- the waiter who bowls carts down the aisle
 export class Shover {
   constructor(game, x, z, heading) {
-    this.game = game; const h = this.h = CAST.waiterA();
+    this.game = game; const h = this.h = game.cast.waiterA();
     h.root.position.set(x, 0, z); h.root.rotation.y = heading; this.base = heading; game.scene.add(h.root);
     this.t = 0; this.push = 0; this.said = 0;
   }
@@ -144,7 +142,7 @@ export class Shover {
 
 // --------------------------------------------------------------------- someone whose legs get in the way (jumps back and knocks the stool)
 export class Jumper {
-  constructor(game, kind = 'cookB') { this.game = game; const h = this.h = CAST[kind](); h.root.visible = false; game.scene.add(h.root); this.t = 0; }
+  constructor(game, kind = 'cookB') { this.game = game; const h = this.h = game.cast[kind](); h.root.visible = false; game.scene.add(h.root); this.t = 0; }
   place(x, z, heading) { this.h.root.position.set(x, 0, z); this.h.root.rotation.y = heading; this.x0 = x; this.z0 = z; this.heading = heading; }
   /** tti: seconds until the stool lands */
   update(dt, tti, visible) {
@@ -164,7 +162,7 @@ export class Jumper {
 // --------------------------------------------------------------------- the two kitchen hands who chase him with frying pans
 export class Chaser {
   constructor(game, kind, side) {
-    this.game = game; this.side = side; const h = this.h = CAST[kind](); game.scene.add(h.root);
+    this.game = game; this.side = side; const h = this.h = game.cast[kind](); game.scene.add(h.root);
     this.pan = new THREE.Group(); const b = new Builder(); PR.fryingPan(b, 0, 0, 0, { r: 1.35, color: 0x26262a, metal: 0.7, rough: 0.4 });
     const pm = b.mesh(VPBR); pm.castShadow = true; this.pan.add(pm); this.pan.visible = false; game.scene.add(this.pan);
     this.t = Math.random() * 5; this.s = 0; this.lat = side * 4.0; this.mode = 'idle'; this.swing = null; this.phase = Math.random() * 6;
