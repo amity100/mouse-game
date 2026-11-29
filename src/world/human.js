@@ -104,7 +104,7 @@ export class Human {
     for (const s of [1, -1]) {
       const socket = new THREE.Group(); socket.position.set(s * 1.0, 2.84, 2.3); B.head.add(socket);
       const eye = new THREE.Mesh(EYE_GEO, eyeMat(opt.iris)); eye.rotation.order = 'YXZ'; socket.add(eye);
-      const mk = (flip) => { const g = new THREE.Group(); const b = new Builder(); b.add(G.hemi(0.6, 18, 9), { rot: flip ? [Math.PI, 0, 0] : null, color: flip ? lidCol : lidCol2, color2: flip ? lidCol2 : lidCol, rough: 0.55 }); const m = b.mesh(VPBR); m.castShadow = false; g.add(m); socket.add(g); return g; };
+      const mk = (flip) => { const g = new THREE.Group(); const b = new Builder(); b.add(new THREE.SphereGeometry(flip ? 0.592 : 0.6, 20, 9, 0, Math.PI * 2, 0, flip ? 0.95 : 1.2), { rot: flip ? [Math.PI, 0, 0] : null, color: flip ? lidCol : lidCol2, color2: flip ? lidCol2 : lidCol, rough: 0.55 }); const m = b.mesh(VPBR); m.castShadow = false; g.add(m); socket.add(g); return g; };
       this.eyes.push(eye); this.lids.push(mk(false)); this.lowLids.push(mk(true));
     }
     // ---- buttons, placed on the jacket by the sculpt
@@ -177,8 +177,8 @@ export class Human {
       br.position.copy(br.userData.restPos); br.position.y += (p.eye - 1) * 0.5 - Math.max(0, p.brow) * 0.32 + Math.max(0, -p.brow) * 0.2; br.position.x -= s * Math.max(0, p.brow) * 0.12;
       br.rotation.set(0, 0, s * p.brow * 0.42);
       this.eyes[i].rotation.set(-p.lookY * 0.5, p.lookX * 0.6, 0);
-      this.lids[i].rotation.set(lerp(0.12, -0.42, clamp(open)) - Math.max(0, open - 1) * 1.5 + Math.max(0, p.brow) * 0.16, 0, s * Math.max(0, p.brow) * 0.3);
-      this.lowLids[i].rotation.set(lerp(-0.12, 0.62, clamp(open)) + Math.max(0, open - 1) * 0.8, 0, 0);
+      this.lids[i].rotation.set(lerp(1.25, -0.12, clamp(open)) - Math.max(0, open - 1) * 0.9 + Math.max(0, p.brow) * 0.25, 0, s * Math.max(0, p.brow) * 0.28);
+      this.lowLids[i].rotation.set(lerp(-0.95, 0.25, clamp(open)) + Math.max(0, open - 1) * 0.5, 0, 0);
     }
   }
 

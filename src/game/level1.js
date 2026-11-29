@@ -85,16 +85,16 @@ export function buildLevel(game) {
         if (t > 0.98 && !this.grab) { this.grab = true; wedge.visible = false; mouse.cheeseVisible = true; mouse.setState('idle', 0.18); g.fx.sparkle(WEDGE_AT.x, 5.2, WEDGE_AT.z, 8); g.audio?.sfx('cheese', 3); }
         if (this.grab) mouse.override = (p) => { p.eye = 1.15; p.mouth = 0.55; p.brow = -0.2; p.headY = 0; p.lean = 0.0; p.aLp = 1.3; p.aRp = 1.3; p.aLe = 1.6; p.aRe = 1.6; p.aRt = 0.6; p.aLt = -0.6; p.chRy = 1.2; p.chX = -0.1; };
         const k = ease.outQuad(t / 1.55);
-        dir.free(-98.3 - 0.25 * k, 5.55, -64.9 + 0.3 * k, -100.5, 5.25, -62.65, 30 - 3 * k);
+        dir.free(-98.75 - 0.2 * k, 5.75, -64.35 + 0.25 * k, -100.45, 5.5, -62.7, 30 - 3 * k);
       } else if (t < 2.75) {                // B: caught
         if (!this.cutB) { this.cutB = true; dir.cut(); g.audio?.sfx('sting'); }
         const k = clamp((t - 1.55) / 0.3);
-        dir.free(-101.2, 5.4, -61.6, hp.x + 0.5, hp.y - 1.2, hp.z, lerp(54, 44, ease.outCubic(k)));
+        dir.free(-101.2, 5.4, -61.6, hp.x + 0.5, hp.y - 1.2, hp.z, lerp(54, 44, ease.outCubic(k))); g.focusAt(hp.x, hp.y, hp.z);
         if (t > 1.95 && !this.said) { this.said = true; g.ui.bubble('UN TOPO!!!', 0.5, 0.2, { life: 0.72, size: 1.15, kind: 'shout big' }); dir.shake(0.6); g.audio?.voice('cook', 'UN TOPO!!!', 1.4); }
       } else if (t < 3.45) {                // C: saucer eyes
         if (!this.cutC) { this.cutC = true; dir.cut(); mouse.override = null; mouse.setState('freeze', 0.01); mouse.root.rotation.y = Math.atan2(hp.x - CRATE_TOP.x, hp.z - CRATE_TOP.z) + 0.25; g.audio?.sfx('squeak'); }
         const k = (t - 2.75) / 0.7;
-        dir.free(-103.2 + 0.25 * k, 5.75, -59.9, CRATE_TOP.x, 5.6, CRATE_TOP.z, 24 - 2 * k);
+        dir.free(-102.6 + 0.2 * k, 5.95, -60.35, CRATE_TOP.x, 5.72, CRATE_TOP.z, 24 - 2 * k);
       } else {                              // D: run for it
         if (!this.cutD) { this.cutD = true; this.closeup = false; dir.cut(); mouse.setState('air', 0.08); g.audio?.sfx('jump'); }
         const u = clamp((t - 3.45) / 0.62), e = u;
@@ -177,8 +177,8 @@ export function buildLevel(game) {
   function chefBowl(p, tb) {
     // pose while he grabs the bowl, hoists it and brings it down
     const up = smooth((tb + 1.0) / 0.6), slam = tb > 0.06 ? ease.inCubic(clamp((tb - 0.06) / 0.26)) : 0, hold = clamp((tb - 0.32) / 0.2);
-    p.bend = 0.25 * (1 - up) + 0.9 * slam + 0.1; p.lean = -0.12 * up * (1 - slam) + 0.35 * slam; p.y -= 2.2 * slam; p.twist = 0.15 * up * (1 - slam);
-    p.brow = 1; p.mouth = tb > 0.32 ? 0.9 : 0.5 + 0.3 * Math.sin(tb * 30); p.eye = 1.15; p.headP = 0.25 + 0.3 * slam;
+    p.bend = 0.2 * (1 - up) + 0.5 * slam + 0.05; p.lean = -0.12 * up * (1 - slam) + 0.3 * slam; p.y -= 2.6 * slam; p.twist = 0.15 * up * (1 - slam);
+    p.brow = 1; p.mouth = tb > 0.32 ? 0.9 : 0.5 + 0.3 * Math.sin(tb * 30); p.eye = 1.15; p.headP = 0.1 + 0.15 * slam;
     p.aRp = 0.9; p.aRe = 1.2; p.aRa = 0.3;
   }
   const bowlCine = new CineClip(game, {
@@ -221,7 +221,7 @@ export function buildLevel(game) {
         if (u >= 1 && !this.landed) { this.landed = true; mouse.root.rotation.set(0, LAND.heading, 0); mouse.setState('run', 0.08); mouse.land(1.5); g.fx.dust(LAND.x, 0, LAND.z, 8, 4); g.fx.ring(LAND.x, 0, LAND.z, 3); g.audio?.sfx('land', 1.4); }
       }
       // cameras
-      if (t < 1.1) { const k = ease.outCubic(clamp(t / 0.5)); dir.free(M_STOP.x - 10.5 + 1.5 * k, 14.9 - 0.3 * k, L.tableZ + 3.4, M_STOP.x + 3.5, 18.2 - 0.8 * k, L.tableZ - 0.4, 44 - 2 * k); }
+      if (t < 1.1) { const k = ease.outCubic(clamp(t / 0.5)); dir.free(M_STOP.x - 9.5 + 1.2 * k, 14.3 - 0.2 * k, L.tableZ + 6.4, M_STOP.x + 3.2, 17.6 - 0.9 * k, L.tableZ - 0.8, 46 - 2 * k); g.focusAt(M_STOP.x, 14.5, L.tableZ); }
       else if (t < 2.25) { if (!this.cutB) { this.cutB = true; dir.cut(); } dir.free(EDGE.x + 2.2, 13.75, EDGE.z + 3.6, mp.x, T + 1.3, mp.z, 40); }
       else { if (!this.cutC) { this.cutC = true; dir.cut(); } dir.free(LAND.x - 5.5, 1.0, LAND.z + 4.5, mp.x, Math.max(1.2, mp.y * 0.75), mp.z, 48); }
     },
@@ -266,20 +266,25 @@ export function buildLevel(game) {
 
   // =================================================================== THE SILENCE (cine)
   const STOP = P3.at(4, {}), ARG = { ax: 55.2, az: 50.5, bx: 51.2, bz: 50.5 };
-  function arguePose(t, calm) {
-    // A pins B to the wall and waves a rolling pin at him
-    const a = handA.h, b = handB.h, pa = a.pose, pb = b.pose, k = 1 - calm;
-    HP.stand(pa, t); HP.stand(pb, t);
-    pa.bend = 0.25; pa.lean = 0.12; pa.aRp = 2.5 + 0.25 * Math.sin(t * 13) * k; pa.aRe = 0.9; pa.aRa = 0.4; pa.brow = 1; pa.mouth = k * (0.6 + 0.4 * Math.sin(t * 17)); pa.eye = 1.1;
-    pa.aLp = 1.45; pa.aLe = 0.25; pa.aLa = 0.0;
-    pb.aLp = 2.3; pb.aRp = 2.3; pb.aLa = 0.8; pb.aRa = 0.8; pb.aLe = 1.0; pb.aRe = 1.0; pb.brow = -0.8; pb.eye = 1.3; pb.mouth = k * (0.4 + 0.5 * Math.abs(Math.sin(t * 11))); pb.lean = -0.1; pb.headP = -0.15;
-    if (calm > 0) { lookAt(a, mouse.root.position, calm); lookAt(b, mouse.root.position, calm); pa.brow = lerp(1, -0.2, calm); pa.eye = 1 + 0.25 * calm; pb.brow = -0.3; }
-    a.apply(); b.apply();
-  }
+  // A pins B to the wall and waves a rolling pin at him. `argue.calm` goes 0 -> 1 as they notice the mouse.
+  const argue = { calm: 0 };
+  function arguePose(t, calm) { argue.calm = calm; }
+  const poseA = (p, t) => {
+    const calm = argue.calm, k = 1 - calm;
+    p.bend = 0.25; p.lean = 0.12; p.aRp = 2.5 + 0.25 * Math.sin(t * 13) * k; p.aRe = 0.9; p.aRa = 0.4; p.brow = 1; p.mouth = k * (0.6 + 0.4 * Math.sin(t * 17)); p.eye = 1.1;
+    p.aLp = 1.45; p.aLe = 0.25; p.aLa = 0.0; p.gripL = 0.6;
+    if (calm > 0) { lookAt(handA.h, mouse.root.position, calm); p.brow = lerp(1, -0.2, calm); p.eye = 1 + 0.25 * calm; }
+  };
+  const poseB = (p, t) => {
+    const calm = argue.calm, k = 1 - calm;
+    p.aLp = 2.3; p.aRp = 2.3; p.aLa = 0.8; p.aRa = 0.8; p.aLe = 1.0; p.aRe = 1.0; p.brow = -0.8; p.eye = 1.3; p.mouth = k * (0.4 + 0.5 * Math.abs(Math.sin(t * 11))); p.lean = -0.1; p.headP = -0.15;
+    if (calm > 0) { lookAt(handB.h, mouse.root.position, calm); p.brow = -0.3; }
+  };
   const placeArgue = () => {
     handA.h.root.position.set(ARG.ax, 0, ARG.az); handA.h.root.rotation.y = -Math.PI / 2; handB.h.root.position.set(ARG.bx, 0, ARG.bz); handB.h.root.rotation.y = Math.PI / 2;
     handA.mode = 'idle'; handB.mode = 'idle'; handA.pan.visible = false; handB.pan.visible = false; pin.visible = true;
-    handA.script = (p, t) => {}; handB.script = (p, t) => {};
+    handA.h.ikOff(1); handA.h.ikOff(-1); handB.h.ikOff(1); handB.h.ikOff(-1);
+    handA.script = poseA; handB.script = poseB;
   };
   const silence = new CineClip(game, {
     name: 'silence', dur: 2.35, bars: true,
@@ -292,12 +297,12 @@ export function buildLevel(game) {
         if (Math.random() < 0.6) g.fx.dust(mp.x, 0, mp.z + 0.5, 1, 2.5, 0.6);
         if (t > 0.38) mouse.setState('freeze', 0.1);
         arguePose(t, 0);
-        dir.free(58.5, 3.0, STOP.z - 7, 53.6, 12, ARG.az, 50);
+        dir.free(55.5, 3.2, STOP.z - 9, 53.3, 13, ARG.az, 50); g.focusAt(53.4, 16, ARG.az);
       } else if (t < 1.25) {    // two giants, slowly looking down
         if (!this.cut1) { this.cut1 = true; dir.cut(); }
-        arguePose(t, smooth((t - 0.55) / 0.35));
+        arguePose(t, smooth((t - 0.55) / 0.35)); g.focusAt(53.2, 20, ARG.az);
         const k = (t - 0.5) / 0.75;
-        dir.free(54.4, 1.4, ARG.az - 10.5 - 0.5 * k, 53.2, 15.5 - k, ARG.az, 52 - 3 * k);
+        dir.free(55.6, 4.2, ARG.az - 22 - 0.8 * k, 53.0, 15.5 - 0.5 * k, ARG.az, 46 - 3 * k);
       } else if (t < 1.75) {    // one small mouse
         if (!this.cut2) { this.cut2 = true; dir.cut(); mouse.root.rotation.y = Math.atan2(ARG.ax - STOP.x, ARG.az - STOP.z); g.audio?.sfx('gulp'); }
         arguePose(t, 1);
@@ -343,7 +348,7 @@ export function buildLevel(game) {
 
   // =================================================================== THE DOORS (cine)
   const doorsCine = new CineClip(game, {
-    name: 'doors', dur: 1.0, bars: true,
+    name: 'doors', dur: 1.0, bars: true, dof: 0.6,
     onEnter(g) { this.f0 = P3.at(END3, {}); mouse.override = null; mouse.setState('hero', 0.08); g.player.reset(0); dir.cut(); this.bam = false; g.audio?.sfx('jump'); g.audio?.scene('finale'); },
     onUpdate(g, c, t, dt) {
       const f0 = this.f0, mp = mouse.root.position;
@@ -381,7 +386,7 @@ export function buildLevel(game) {
       const tb = bowlT.tb;
       if (c === run1 || tb < 0.32) placeBowl(tb);
       if (tb > -1.0 && !bowlT.salad && c === run1) { bowlT.salad = true; }
-      chef.script = (p) => { lookAt(chef.h, mouse.root.position, 1); chefBowl(p, tb); };
+      chef.script = (p) => { lookAt(chef.h, mouse.root.position, 0.45); chefBowl(p, tb); };
       chef.ik = tb < 0.55 ? V(bowl.position.x + 1.6, bowl.position.y + (tb < -0.3 ? -BOWL_H * 0.5 * (1 - smooth((tb + 1) / 0.7)) : BOWL_H * 0.55), bowl.position.z + 1.2) : null;
       if (tb > -0.75 && tb < -0.4 && Math.random() < 0.6 && play) g.fx.chunks(bowl.position.x, bowl.position.y, bowl.position.z, 2, Math.random() < 0.7 ? [0.25, 0.6, 0.15] : [0.8, 0.1, 0.05], 3, 0.38);
     } else if (c !== bowlCine) { if (chef.script) { chef.script = null; chef.ik = null; } }

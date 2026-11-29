@@ -40,6 +40,7 @@ export class Director {
   }
   update(dt, realDt = dt) {
     this.time += realDt;
+    this.cutFrame = this.doCut;
     if (this.doCut) { this.pos.copy(this.wantPos); this.tgt.copy(this.wantTgt); this.fovH = this.wantFov; this.roll = this.wantRoll; this.doCut = false; this.blendT = 1; }
     else if (this.blendT < 1) {
       this.blendT = Math.min(1, this.blendT + realDt / Math.max(1e-3, this.blendDur));

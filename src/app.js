@@ -183,7 +183,10 @@ export class App {
       const camOnly = !g || P.has('cam') || P.has('mouse') || P.has('human') || P.has('sculpt');
       for (let i = 0; i < (camOnly ? 90 : 0); i++) { this.ambient.update(1 / 30, this.camera.position); this.particles.update(1 / 30); this.lights.update(this.focus, 1 / 30); }
       if (camOnly) { this.game = null; this.frame(1 / 60); this.frame(1 / 60); }
-      else { this.lights.update(this.focus, 0); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60); }
+      else {
+        if (P.has('camo')) { const c = P.get('camo').split(',').map(Number); this.camera.position.set(c[0], c[1], c[2]); this.camera.lookAt(c[3], c[4], c[5]); this.camera.fov = c[6] || 60; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); this.gfx.look.dof = 0; for (const h of g.people) h.skin.visible = true; }
+        this.lights.update(this.focus, 0); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60);
+      }
       window.__info = { ...this.gfx.stats, state: g?.state, s: g?.clip?.s && +g.clip.s.toFixed(1) }; window.__ready = true;
       return;
     }

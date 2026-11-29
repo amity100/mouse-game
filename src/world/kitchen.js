@@ -415,7 +415,7 @@ export function buildKitchen() {
     cor.add(G.box(0.2, 1.4, 0.3), { pos: [K.x1 - 4.6, 14, K.z0 + 6.4 + i * 4.8], color: C.steel, rough: 0.3, metal: 1 });
     for (let j = 0; j < 4; j++) cor.add(G.box(0.12, 0.2, 2.4), { pos: [K.x1 - 4.56, 22 + j * 0.6, K.z0 + 5 + i * 4.8], color: 0x2a3338, rough: 0.6 });
   }
-  PR.mopBucket(cor, K.x0 + 3.2, 0, K.z0 + 8, 2.2);
+  PR.mopBucket(cor, K.x1 - 3.2, 0, K.z0 + 24, 0.8);
   cor.add(G.cyl(1.9, 1.9, 0.5, 20), { pos: [K.x0 + 0.3, 27, K.z0 + 16], rot: [0, 0, H], color: 0xf2efe6, rough: 0.3 });
   cor.add(G.torus(1.9, 0.18, 5, 20), { pos: [K.x0 + 0.5, 27, K.z0 + 16], rot: [0, H, 0], color: 0x1d1d20, rough: 0.4 });
   cor.add(G.rbox(1.6, 4.4, 1.6, 0.6, 2), { pos: [K.x0 + 1.1, 12, K.z0 + 22], color: 0xc4201a, rough: 0.3 });

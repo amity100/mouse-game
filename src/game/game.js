@@ -186,6 +186,7 @@ export class Game {
     this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; this.scene.add(this.blob);
     this.groundY = 0;
     this.markers = new Markers(this.scene); this.seen = {};
+    this.focusPoint = new THREE.Vector3(); this.focusSet = false; this.dofRange = 9;
 
     const lvl = buildLevel(this);
     this.clips = lvl.clips; this.level = lvl;
@@ -350,6 +351,18 @@ export class Game {
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
+    // depth of field: on for the scripted shots, focused on the hero unless the shot says otherwise
+    {
+      const cam = this.app.camera, cine = this.state === 'play' && this.clip.type === 'cine';
+      const want = cine ? (this.clip.dof ?? 1) : (this.state === 'title' || this.state === 'results' ? 0.8 : 0);
+      look.dof = damp(look.dof, want, want > look.dof ? 8 : 5, dtReal);
+      if (!this.focusSet) this.focusPoint.set(mp.x, mp.y + 1, mp.z);
+      this.focusSet = false;
+      const fwd = _p.set(0, 0, -1).transformDirection(cam.matrixWorld);
+      const fd = Math.max(0.5, (this.focusPoint.x - cam.position.x) * fwd.x + (this.focusPoint.y - cam.position.y) * fwd.y + (this.focusPoint.z - cam.position.z) * fwd.z);
+      look.dofFocus = this.director.cutFrame ? fd : damp(look.dofFocus, fd, 12, dtReal);
+      look.dofRange = Math.max(2.5, fd * 0.9) * (this.dofScale ?? 1);
+    }
     // level of detail for the cast: light meshes and no shadows when they are far from the camera
     const cam = this.app.camera, cp = cam.position;
     _proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frustum.setFromProjectionMatrix(_proj);
@@ -372,6 +385,8 @@ export class Game {
     out.x = clamp(_p.x * 0.5 + 0.5, 0.16, 0.84); out.y = clamp(1 - (_p.y * 0.5 + 0.5), 0.12, 0.8); out.behind = _p.z > 1;
     return out;
   }
+  /** keep something other than the hero in focus for this frame */
+  focusAt(x, y, z) { this.focusPoint.set(x, y, z); this.focusSet = true; }
   say(text, x, y, z, opts) { const s = this.screen(x, y, z); return this.ui.bubble(text, s.x, s.y, opts); }
 }
 export { STR };

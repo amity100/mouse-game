@@ -173,8 +173,9 @@ export class Mouse {
       const socket = N(B.head, s * 0.106 * HS, 0.158 * HS, 0.222 * HS);
       const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.rotation.order = 'YXZ'; socket.add(eye);
       const lid = N(socket), low = N(socket);
-      put(lid, (b) => b.add(G.hemi(0.0675 * HS, 20, 10), { color: 0x7a7376, color2: LID, rough: 0.8 }));
-      put(low, (b) => b.add(G.hemi(0.0665 * HS, 20, 10), { rot: [Math.PI, 0, 0], color: LID, color2: 0x7a7376, rough: 0.8 }));
+      // lids are caps (not half spheres), so their edge is a clean curve from any angle
+      put(lid, (b) => b.add(new THREE.SphereGeometry(0.0672 * HS, 22, 10, 0, Math.PI * 2, 0, 1.2), { color: LID, color2: 0x8f888c, rough: 0.8 }));
+      put(low, (b) => b.add(new THREE.SphereGeometry(0.0664 * HS, 22, 8, 0, Math.PI * 2, 0, 0.95), { rot: [Math.PI, 0, 0], color: 0x8f888c, color2: LID, rough: 0.8 }));
       this.eyes.push({ eye, s, rest: s * 0.2 }); this.lids.push(lid); this.lowLids.push(low);
     }
     // ---- incisors
@@ -346,8 +347,9 @@ export class Mouse {
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? 1 : -1, ey = this.eyes[i];
       // upper lid: -1.75 = wide open, 0.1 = shut; an angry brow pulls it down at the inner corner
-      this.lids[i].rotation.set(lerp(0.12, -0.86, clamp(open)) - Math.max(0, open - 1) * 1.3, 0, s * -0.14 - s * Math.max(0, p.brow) * 0.32);
-      this.lowLids[i].rotation.set(lerp(-0.1, 0.98, clamp(open)) + Math.max(0, open - 1) * 0.7, 0, 0);
+      // upper lid: +1.25 = shut, -0.2 = relaxed open, further back when startled; an angry brow drags it down
+      this.lids[i].rotation.set(lerp(1.25, -0.2, clamp(open)) - Math.max(0, open - 1) * 0.9 + Math.max(0, p.brow) * 0.28, 0, s * -0.1 - s * Math.max(0, p.brow) * 0.25);
+      this.lowLids[i].rotation.set(lerp(-0.95, 0.2, clamp(open)) + Math.max(0, open - 1) * 0.5, 0, 0);
       ey.eye.rotation.set(-p.lookY * 0.45 - 0.05, ey.rest + p.lookX * 0.5, 0);
       const br = B[i === 0 ? 'browL' : 'browR'];
       br.position.copy(br.userData.restPos); br.position.y += Math.max(0, open - 1) * 0.035 - Math.max(0, p.brow) * 0.022 + Math.max(0, -p.brow) * 0.02;
