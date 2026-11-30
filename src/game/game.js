@@ -147,6 +147,8 @@ export class RunClip {
     const got = g.pickups.collect(this, this.s, pl.x, pl.y);
     if (got) g.addCheese(got);
     lerpKeys(this.camKeys, this.s, this.cam);
+    // how far the route bends just ahead: the operator leads the turn
+    { const fa = path.at(this.s + 6.5, this._fa || (this._fa = {})); let d = fa.heading - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); this.cam.turn = d; }
     this.onCam?.(g, this, this.cam);
     g.director.rig(f, pl.x, pl.y, this.cam, dt);
     this.onUpdate?.(g, this, dt);
@@ -156,7 +158,7 @@ export class RunClip {
 
 export class CineClip {
   constructor(game, o) { Object.assign(this, { type: 'cine', dur: 1, name: 'cine', skippable: false }, o); this.game = game; this.t = 0; }
-  enter() { this.t = 0; const g = this.game; g.ui.hideHint(); g.slowTarget = 1; g.ui.showHud(!this.bars); g.ui.letterbox(!!this.bars); this.onEnter?.(g, this); }
+  enter() { this.t = 0; const g = this.game; g.ui.hideHint(); g.slowTarget = 1; g.ui.showHud(!this.bars); g.ui.letterbox(!!this.bars); g.director.held(this.held ?? 0.7); g.mouse.lookBack = 0; this.onEnter?.(g, this); }
   update(dt, dtReal) {
     this.t += dt; const g = this.game;
     this.onUpdate?.(g, this, this.t, dt);
@@ -181,6 +183,7 @@ export class Game {
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
     this.flash = 0;
+    this.rampT = 0; this.rampScale = 1; this.dofWant = 0; this.tension = 0;
     // soft contact shadow under the hero
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blob(0, 1.5), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));
     this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; this.scene.add(this.blob);
@@ -269,9 +272,9 @@ export class Game {
   fail(kind = 'squash', info = {}) {
     if (this.state !== 'play') return;
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++;
-    this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.09;
+    this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint();
-    this.director.shake(0.75); this.director.punch(5);
+    this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
     this.flash = 0.5;
     const p = this.mouse.root.position;
     this.fx.stars(p.x, p.y + 1, p.z, 10);
@@ -317,7 +320,9 @@ export class Game {
   update(dtReal) {
     if (this.hidden) return;
     // time scale: slow motion + hit-stop
-    this.timeScale = damp(this.timeScale, this.slowTarget, this.slowTarget < this.timeScale ? 16 : 7, dtReal);
+    let slowWant = this.slowTarget;
+    if (this.rampT > 0) { this.rampT -= dtReal; if (this.state === 'play') slowWant = Math.min(slowWant, this.rampScale); }
+    this.timeScale = damp(this.timeScale, slowWant, slowWant < this.timeScale ? 16 : 7, dtReal);
     let ts = this.timeScale;
     if (this.hitstop > 0) { this.hitstop -= dtReal; ts = 0.02; }
     const dt = dtReal * ts;
@@ -354,7 +359,8 @@ export class Game {
     // depth of field: on for the scripted shots, focused on the hero unless the shot says otherwise
     {
       const cam = this.app.camera, cine = this.state === 'play' && this.clip.type === 'cine';
-      const want = cine ? (this.clip.dof ?? 1) : (this.state === 'title' || this.state === 'results' ? 0.8 : 0);
+      const want = cine ? (this.clip.dof ?? 1) : (this.state === 'title' || this.state === 'results' ? 0.8 : this.dofWant);
+      this.dofWant = 0;
       look.dof = damp(look.dof, want, want > look.dof ? 8 : 5, dtReal);
       if (!this.focusSet) this.focusPoint.set(mp.x, mp.y + 1, mp.z);
       this.focusSet = false;
@@ -373,6 +379,9 @@ export class Game {
       h.skin.visible = _frustum.intersectsSphere(_sphere);
       h.setLod(d > this.lodDist); h.setShadows(d < this.shadowDist);
     }
+    // the frame tightens a little whenever time slows: thin bars creep in
+    this.tension = damp(this.tension, this.state === 'play' && this.clip.type === 'run' ? clamp((1 - this.slowTarget) * 1.6) : 0, 7, dtReal);
+    this.ui.tense?.(this.tension);
     this.ui.update(dtReal);
     this.audio?.update(dtReal, this.timeScale);
     this.app.focus.copy(mp);
@@ -384,6 +393,25 @@ export class Game {
     _p.set(x, y, z).project(this.app.camera);
     out.x = clamp(_p.x * 0.5 + 0.5, 0.16, 0.84); out.y = clamp(1 - (_p.y * 0.5 + 0.5), 0.12, 0.8); out.behind = _p.z > 1;
     return out;
+  }
+  /** a short speed ramp: time drops to `scale` for `dur` real seconds, then eases back */
+  ramp(scale = 0.4, dur = 0.14) { this.rampScale = scale; this.rampT = Math.max(this.rampT, dur); }
+  /** freeze the picture for a few frames on a big hit */
+  stop(sec = 0.05) { this.hitstop = Math.max(this.hitstop, sec); }
+  /** something slammed down at (x, z) right next to the hero: he flinches, the camera takes the knock.
+   *  strength 0..1; big ones get a hit-stop, a speed ramp and a dolly-zoom */
+  nearMiss(x, z, strength = 0.5) {
+    if (this.state !== 'play') return;
+    const m = this.mouse, p = m.root.position, f = this.clip.frame || {};
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d > 9) return;
+    const k = strength * clamp(1.25 - d / 9), lat = dx * (f.rx ?? 1) + dz * (f.rz ?? 0), side = lat > 0.4 ? 1 : lat < -0.4 ? -1 : 0;
+    const facing = this.director.right.x * (f.rx ?? 1) + this.director.right.z * (f.rz ?? 0) < 0 ? -1 : 1;
+    m.flinch?.(0.5 + k, side);
+    this.director.impact(0.14 + 0.3 * k, -side * facing, 0.25 * k);
+    if (k > 0.45) { this.ramp(0.42, 0.1 + 0.1 * k); this.stop(0.03 + 0.03 * k); }
+    if (k > 0.7) this.director.vertigo(7 + 5 * k, 0.7);
+    if (k > 0.3) navigator.vibrate?.(12);
   }
   /** keep something other than the hero in focus for this frame */
   focusAt(x, y, z) { this.focusPoint.set(x, y, z); this.focusSet = true; }

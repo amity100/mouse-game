@@ -45,6 +45,29 @@ export class Fx {
       this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 3 + R() * speed, vz: Math.sin(a) * s, life: 0.7 + R() * 0.6, size: [size, size * 0.7], color: col, alpha: 1, tex: P.CRUMB, grav: 26, drag: 0.6, floor: 0.08, spin: (R() - 0.5) * 12, fadeIn: 0.02 });
     }
   }
+  /** a pot boiling over: a rolling column of steam */
+  steam(x, y, z, count = 10, spread = 1.5) {
+    for (let i = 0, n = this.n(count); i < n; i++) {
+      const a = R() * 6.283, s = spread * R();
+      this.ps.emit({ x: x + Math.cos(a) * s, y: y + R() * 0.6, z: z + Math.sin(a) * s, vx: Math.cos(a) * 1.2, vy: 4 + R() * 6, vz: Math.sin(a) * 1.2, life: 1.1 + R() * 1.2, size: [1.4, 6 + R() * 4], color: [0.95, 0.95, 0.97], alpha: 0.3, tex: R() < 0.6 ? P.SMOKE : P.PUFF, drag: 1.2, spin: (R() - 0.5) * 1.2, fadeIn: 0.12 });
+    }
+  }
+  /** a flambe: a ball of flame that rolls up off the pan */
+  flare(x, y, z, count = 14, size = 1) {
+    for (let i = 0, n = this.n(count); i < n; i++) {
+      const a = R() * 6.283, s = R() * 1.6 * size, hot = R();
+      this.ps.emit({ x: x + Math.cos(a) * s * 0.4, y: y + R() * 0.5, z: z + Math.sin(a) * s * 0.4, vx: Math.cos(a) * s, vy: (5 + R() * 9) * size, vz: Math.sin(a) * s, life: 0.35 + R() * 0.45, size: [2.6 * size, 0.6 * size], color: [4.2, 1.2 + hot * 1.6, 0.25 + hot * 0.5], alpha: 0.85, add: 1, tex: P.PUFF, drag: 1.6, fadeIn: 0.03 });
+    }
+    this.ps.emit({ x, y: y + 1.5, z, life: 0.3, size: [2, 12 * size], color: [3.5, 1.6, 0.4], alpha: 0.4, add: 1, tex: P.PUFF, fadeIn: 0.03 });
+    this.sparks(x, y + 1, z, 8);
+  }
+  /** broken crockery skittering across the floor */
+  shards(x, y, z, count = 14, speed = 8) {
+    for (let i = 0, n = this.n(count); i < n; i++) {
+      const a = R() * 6.283, s = speed * (0.3 + R() * 0.8);
+      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 2 + R() * 6, vz: Math.sin(a) * s, life: 0.8 + R() * 0.7, size: [0.5, 0.4], color: [0.96, 0.95, 0.92], alpha: 1, tex: P.CRUMB, grav: 28, drag: 0.5, floor: 0.08, spin: (R() - 0.5) * 16, fadeIn: 0.02 });
+    }
+  }
   streaks(x, y, z, dx, dz, count = 3, col = [1, 1, 1]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       this.ps.emit({ x: x + (R() - 0.5) * 1.2, y: y + R() * 1.4, z: z + (R() - 0.5) * 1.2, vx: dx * 10, vz: dz * 10, life: 0.18, size: [1.6, 2.4], rot: Math.atan2(-dz, dx), color: col, alpha: 0.25, tex: P.STREAK, stretch: 2 });

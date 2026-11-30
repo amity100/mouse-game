@@ -272,6 +272,8 @@ export class Mouse {
     this.blinkT = 2; this.blink = 0; this.dartT = 1; this.dart = new THREE.Vector2(); this.dartTo = new THREE.Vector2();
     this.lastPos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.first = true;
     this.override = null;
+    this.lookBack = 0; this.lookK = 0;                 // -1..1: glance over a shoulder at whoever is chasing him
+    this.flinchK = 0; this.flinchDir = 0;              // a near miss: ears flat, eyes wide, the body shies away
     this.cheeseVisible = true;
     this.squashExtra = 1;
     this.apply(0, {});
@@ -288,6 +290,8 @@ export class Mouse {
   }
   land(strength = 1) { this.sq.kick(-3.2 * strength); this.nod.kick(4.5 * strength); this.chSp.kick(-0.9 * strength); }
   bump(strength = 1) { this.sq.kick(2.0 * strength); this.whisk.kick(8 * strength); }
+  /** something just missed him. dir: -1 / +1 = which side it came from (he shies the other way) */
+  flinch(strength = 1, dir = 0) { this.flinchK = Math.min(1.2, Math.max(this.flinchK, strength)); this.flinchDir = dir; this.sq.kick(-1.5 * strength); this.whisk.kick(6 * strength); this.nod.kick(2.2 * strength); this.blink = 0; }
 
   update(dt, params = {}) {
     this.time += dt; this.stateTime = (this.stateTime || 0) + dt;
@@ -302,6 +306,19 @@ export class Mouse {
     else if (st === 'hero') P.hero(t, this.time);
     else P.idle(t, this.time);
     if (this.override) this.override(t, dt, this.time);
+    // acting layers on top of whatever he is doing
+    this.lookK += (this.lookBack - this.lookK) * (1 - Math.exp(-(this.lookBack ? 13 : 8) * dt));
+    if (Math.abs(this.lookK) > 0.003 && (st === 'run' || st === 'air')) {
+      const k = this.lookK, a = Math.abs(k);
+      t.headY = t.headY * (1 - a) + k * 1.55; t.twist = t.twist * (1 - 0.5 * a) + k * 0.42; t.headP += 0.42 * a; t.headR += k * 0.12; t.lookX += k * 0.75; t.lookY += 0.12 * a;
+      t.eye += 0.2 * a; t.brow -= 0.3 * a; t.earB -= 0.25 * a; t.mouth += 0.25 * a;
+    }
+    if (this.flinchK > 0) {
+      this.flinchK = Math.max(0, this.flinchK - dt * 2.6);
+      const e = Math.min(1, this.flinchK) ** 2, d = this.flinchDir;
+      t.earB += 0.8 * e; t.earS += 0.35 * e; t.eye += 0.4 * e; t.brow -= 0.55 * e; t.mouth += 0.55 * e; t.squint *= 1 - e;
+      t.sway -= d * 0.45 * e; t.headR -= d * 0.3 * e; t.roll -= d * 0.16 * e; t.headP += 0.18 * e; t.lookX += d * 0.6 * e; t.squash *= 1 - 0.1 * e; t.tailUp += 0.5 * e;
+    }
     if (this.blend > 0) {
       this.blend = Math.max(0, this.blend - dt / this.blendDur);
       mixPose(this.pose, t, this.from, smooth(this.blend));

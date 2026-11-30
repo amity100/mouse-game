@@ -64,9 +64,15 @@ export class Chef {
     p.aRp = 0.9 + 0.2 * Math.sin(t * 7); p.aRa = 0.35; p.aRe = 1.3; p.aRt = 0;
     let showKnife = true;
     if (any) {
-      if (tau < 0) { const w = ease.outCubic((tau + 0.62) / 0.62); p.aRp = lerp(0.9, 3.25, w); p.aRe = lerp(1.3, 1.95, w); p.aRa = lerp(0.35, 0.2, w); p.twist += -0.55 * w; p.lean -= 0.14 * w; p.turn -= 0.25 * w; }
-      else if (tau < 0.15) { const k = tau / 0.15, e = ease.outQuad(k); p.aRp = lerp(3.25, 0.85, e); p.aRe = lerp(1.95, 0.12, e); p.twist += lerp(-0.55, 0.5, e); p.bend += 0.32 * e; p.turn += lerp(-0.25, 0.25, e); showKnife = false; }
-      else { const k = smooth((tau - 0.15) / 0.55); p.aRp = lerp(0.85, 0.9, k); p.aRe = lerp(0.12, 1.3, k); p.twist += 0.5 * (1 - k); p.bend += 0.32 * (1 - k); p.turn += 0.25 * (1 - k); showKnife = k > 0.75; }
+      // anticipation: he rocks back, the knife goes up behind his ear and the free hand comes up to sight down the table;
+      // action: the whole body whips through; follow-through: the arm carries on down across him and he staggers a step before he recovers
+      const fist = p.aLp, fistE = p.aLe, fistA = p.aLa;
+      if (tau < 0) { const w = ease.outCubic((tau + 0.62) / 0.62), dip = Math.sin(clamp((tau + 0.62) / 0.25) * Math.PI) * 0.5; p.aRp = lerp(0.9, 3.25, w); p.aRe = lerp(1.3, 1.95, w); p.aRa = lerp(0.35, 0.2, w); p.twist += -0.55 * w; p.lean -= 0.14 * w + 0.05 * dip; p.turn -= 0.25 * w; p.y -= 0.9 * dip + 0.5 * w;
+        p.aLp = lerp(fist, 1.5, w); p.aLe = lerp(fistE, 0.2, w); p.aLa = lerp(fistA, 0.12, w); p.headR = 0.1 * w; p.eye = 0.85; p.mouth *= 1 - 0.7 * w; }
+      else if (tau < 0.15) { const k = tau / 0.15, e = ease.outQuad(k); p.aRp = lerp(3.25, 0.85, e); p.aRe = lerp(1.95, 0.12, e); p.twist += lerp(-0.55, 0.5, e); p.bend += 0.32 * e; p.turn += lerp(-0.25, 0.25, e); showKnife = false;
+        p.aLp = lerp(1.5, 0.35, e); p.aLe = lerp(0.2, 1.0, e); p.aLa = lerp(0.12, 0.4, e); p.y -= 0.5 + 1.1 * e; p.lean += 0.12 * e; p.mouth = 1.1; p.eye = 1.25; }
+      else { const k = smooth((tau - 0.15) / 0.55), ft = Math.sin(clamp((tau - 0.15) / 0.34) * Math.PI); p.aRp = lerp(0.85, 0.9, k) - 0.45 * ft; p.aRe = lerp(0.12, 1.3, k); p.aRa -= 0.3 * ft; p.twist += 0.5 * (1 - k) + 0.15 * ft; p.bend += 0.32 * (1 - k) + 0.1 * ft; p.turn += 0.25 * (1 - k); showKnife = k > 0.75;
+        p.aLp = lerp(0.35, fist, k); p.aLe = lerp(1.0, fistE, k); p.aLa = lerp(0.4, fistA, k); p.y -= 1.6 * (1 - k); p.lean += 0.12 * (1 - k); }
     }
     this.knife.visible = showKnife;
     h.apply();
@@ -109,6 +115,13 @@ export class LineCook {
       p.headP += 0.5 * k; p.bend += 0.12 * k; p.mouth = lerp(p.mouth, 0.9, k); p.eye = lerp(1, 1.4, k); p.brow = -0.6 * k;
       p.aLp = lerp(p.aLp, 2.6, k); p.aLa = lerp(p.aLa, 0.6, k); p.aLe = lerp(p.aLe, 0.6, k);
       p.y += 0.5 * k * Math.abs(Math.sin(t * 12));
+    }
+    // the take: a start that lifts him off his heels before he settles into the gawp
+    if (alarmed && !this.wasAlarmed) this.takeT = 0;
+    this.wasAlarmed = alarmed;
+    if (this.takeT !== undefined && this.takeT < 0.75) {
+      this.takeT += dt; const u = this.takeT / 0.75, ant = Math.sin(clamp(u / 0.22) * Math.PI), hop = Math.sin(clamp((u - 0.16) / 0.6) * Math.PI);
+      p.y += 1.5 * hop - 0.6 * ant; p.bend += 0.18 * ant - 0.12 * hop; p.lean -= 0.16 * hop; p.aRp = lerp(p.aRp, 2.2, hop * 0.8); p.aRa += 0.35 * hop; p.eye += 0.25 * hop; p.lLk = 0.5 * ant; p.lRk = 0.55 * ant;
     }
     if (alarmed && !this.said && g.state === 'play') {
       this.said = true; const hp = h.headPos(_v); const line = this.lines[(Math.random() * this.lines.length) | 0];

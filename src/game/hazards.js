@@ -45,8 +45,10 @@ export class Hazard {
       type: 'generic', sHit: 0, lead: 30, zone: [0.8, 0.8], kind: 'lane', lanes: [0], aim: 'fixed', lockAt: 0.75, tele: 0.85,
       slow: 'first', slowScale: 0.28, fail: 'squash', h: 1.1, markerSize: [1.9, 1.9], marker: true, failCount: 0,
     }, o);
-    this.baseLanes = this.lanes.slice();
+    this.baseLanes = this.lanes.slice(); this.sBase = this.sHit;
   }
+  /** per-run timing jitter: move the beat a little (range in path units) so no two runs land on the same counts */
+  jitter(rng, range) { this.sHit = this.sBase + (range ? rng.range(-range, range) : 0); }
   /** called once per new game: decide the random side this time */
   roll(rng) { if (this.aim === 'random') this.lanes = this.pickLanes(rng.int(-1, 1), rng); this.rolled = true; }
   pickLanes(lane) { return [lane]; }
@@ -80,6 +82,7 @@ export class Hazard {
   }
   wantsSlow(game) { return this.slow === true || (this.slow === 'first' && !game.seen[this.type]) || this.failCount > 0; }
   update(s, dt, game, clip) {
+    if (this.off) return null;                 // this run plays the alternative gag instead
     const tti = (this.sHit - s) / clip.speed, pl = game.player;
     if (s < this.sHit - this.lead || s > this.sHit + (this.linger ?? 60)) { if (this.active) { this.active = false; this.onHide?.(game); } return null; }
     if (!this.active) { this.active = true; this.onShow?.(game, clip); }
@@ -159,7 +162,8 @@ export class KnifeHazard extends Hazard {
       const k = this.knives[i];
       game.fx.sparks(k.to.x, k.to.y + 0.1, k.to.z, 9); game.fx.ring(k.to.x, k.to.y, k.to.z, 2.4, [1, 0.95, 0.8], 0.6);
     }
-    game.director.shake(0.28); game.audio?.sfx('thunk');
+    game.director.shake(0.2); game.audio?.sfx('thunk');
+    const k = this.knives[0]; game.nearMiss?.(k.to.x, k.to.z, this.lanes.length > 1 ? 0.75 : 0.55);
   }
   onHide() { for (const k of this.knives) k.m.visible = false; }
 }

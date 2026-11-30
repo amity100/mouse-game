@@ -1,9 +1,11 @@
-// The camera operator. The script tells it what shot it wants each frame; it adds weight, follow-through and shake.
+// The camera operator. The script tells it what shot it wants each frame; the operator adds everything a real one would:
+// weight and follow-through, a hand-held drift that breathes, a lean into the turns, a flinch on impacts, the occasional
+// glance at a threat, and the dolly-zoom for the big scares.
 import * as THREE from 'three';
-import { damp, dampAngle, noise1, smoother, lerp, clamp } from '../engine/util.js';
+import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
-const CLOSER = 0.86;
+const _m = new THREE.Matrix4();
+const CLOSER = 0.86, D2R = Math.PI / 180;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {
@@ -13,37 +15,61 @@ export class Director {
     this.wantPos = new THREE.Vector3(); this.wantTgt = new THREE.Vector3(); this.wantFov = 46; this.wantRoll = 0;
     this.fromPos = new THREE.Vector3(); this.fromTgt = new THREE.Vector3(); this.fromFov = 46; this.fromRoll = 0;
     this.blendT = 1; this.blendDur = 0; this.doCut = true;
-    this.trauma = 0; this.time = 0; this.heading = 0; this.headingInit = false;
+    this.trauma = 0; this.time = Math.random() * 50; this.heading = 0; this.headingInit = false;
     this.kick = 0;               // fov punch
     this.right = new THREE.Vector3(1, 0, 0);
+    this.hand = 1; this.handWant = 1;                 // how hand-held the shot is (0 = locked off, 1 = shoulder rig, 2 = running with it)
+    this.rollK = 0; this.rollV = 0;                   // roll knocked by impacts (a damped spring)
+    this.dipK = 0; this.dipV = 0;                     // the whole camera dips on a heavy landing
+    this.latX = 0; this.latV = 0;                     // lane follow with a touch of overshoot
+    this.vt = 1; this.vDur = 1; this.vAmt = 0;        // dolly-zoom
+    this.gt = 1; this.gDur = 1; this.gStr = 0; this.gZoom = 0; this.gPt = new THREE.Vector3(); this.glanceK = 0;      // glance at a threat
   }
   cut() { this.doCut = true; this.headingInit = false; }
   /** ease from wherever the camera is now into the shots that follow */
   blend(dur = 0.6) { this.fromPos.copy(this.pos); this.fromTgt.copy(this.tgt); this.fromFov = this.fovH; this.fromRoll = this.roll; this.blendT = 0; this.blendDur = dur; }
   shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
   punch(amount = 4) { this.kick = Math.max(this.kick, amount); }
+  /** something heavy just landed: shake + a punch-in + the horizon gets knocked (side: -1 / +1) + the camera dips */
+  impact(strength = 0.5, side = 0, dip = 0) {
+    this.shake(strength); this.punch(strength * 5);
+    this.rollV += (side || (Math.random() < 0.5 ? -1 : 1)) * strength * 0.9; this.dipV -= dip * 9;
+  }
+  /** dolly-zoom: the lens widens by `amount` degrees while the camera pushes in to hold the subject's size */
+  vertigo(amount = 12, dur = 0.9) { this.vt = 0; this.vDur = dur; this.vAmt = amount; }
+  /** a quick look at something (whip towards it, hold, come back). strength 0..1 = how far the aim swings */
+  glance(x, y, z, dur = 0.55, strength = 0.5, zoom = 5) { this.gPt.set(x, y, z); this.gt = 0; this.gDur = dur; this.gStr = strength; this.gZoom = zoom; }
+  /** set how hand-held the following shots feel */
+  held(k) { this.handWant = k; }
 
   /** authored shot */
   free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0) {
     this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = 72;
   }
-  /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height */
+  /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height.
+   *  k.turn (optional) = how far the path bends just ahead: the operator leads the turn and banks into it. */
   rig(f, px, py, k, dt) {
-    const yawTarget = f.heading;
-    if (!this.headingInit) { this.heading = yawTarget; this.headingInit = true; } else this.heading = dampAngle(this.heading, yawTarget, 5.5, dt);
+    const turn = k.turn || 0, yawTarget = f.heading + turn * 0.38;
+    if (!this.headingInit) { this.heading = yawTarget; this.headingInit = true; this.latX = px; this.latV = 0; }
+    else this.heading = dampAngle(this.heading, yawTarget, 5.5, dt);
+    // the lane change arrives a beat late and overshoots a little, like a real pan
+    { const n = dt > 0.02 ? 2 : 1, h = dt / n; for (let i = 0; i < n; i++) { this.latV += ((px - this.latX) * 150 - this.latV * 17) * h; this.latX += this.latV * h; } }
+    const lx = this.latX;
     const h = this.heading + k.yaw, sx = Math.sin(h), cx = Math.cos(h);
     // base point: path centre + a share of the lane offset
-    const bx = f.x + f.rx * px * k.follow, bz = f.z + f.rz * px * k.follow, by = f.y + py * k.followY;
+    const bx = f.x + f.rx * lx * k.follow, bz = f.z + f.rz * lx * k.follow, by = f.y + py * k.followY;
     const rxh = -cx, rzh = sx;                       // camera-right for heading h
     const D = k.dist * CLOSER, H = k.height * (0.5 + 0.5 * CLOSER);          // the whole chase is shot a little tighter, so the hero reads on a phone
     this.wantPos.set(bx - sx * D + rxh * k.side, by + H, bz - cx * D + rzh * k.side);
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
-    this.wantFov = k.fovH; this.wantRoll = k.roll; this.lag = k.lag; this.wantVmax = k.vmax;
+    const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
+    this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
+    this.handWant = 1.25;
   }
   update(dt, realDt = dt) {
     this.time += realDt;
     this.cutFrame = this.doCut;
-    if (this.doCut) { this.pos.copy(this.wantPos); this.tgt.copy(this.wantTgt); this.fovH = this.wantFov; this.roll = this.wantRoll; this.doCut = false; this.blendT = 1; }
+    if (this.doCut) { this.pos.copy(this.wantPos); this.tgt.copy(this.wantTgt); this.fovH = this.wantFov; this.roll = this.wantRoll; this.doCut = false; this.blendT = 1; this.hand = this.handWant; this.gt = 1; }
     else if (this.blendT < 1) {
       this.blendT = Math.min(1, this.blendT + realDt / Math.max(1e-3, this.blendDur));
       const e = smoother(this.blendT);
@@ -58,17 +84,43 @@ export class Director {
 
     this.trauma = Math.max(0, this.trauma - realDt * 1.6);
     this.kick = damp(this.kick, 0, 7, realDt);
-    const sh = this.trauma * this.trauma, t = this.time;
+    this.hand = damp(this.hand, this.handWant, 3, realDt);
+    // springs knocked by impacts
+    { const h = Math.min(realDt, 0.033);
+      this.rollV += (-this.rollK * 190 - this.rollV * 11) * h; this.rollK += this.rollV * h;
+      this.dipV += (-this.dipK * 150 - this.dipV * 13) * h; this.dipK += this.dipV * h; }
+    const sh = this.trauma * this.trauma, t = this.time, hk = this.hand;
     const c = this.cam;
-    // a whisper of hand-held drift always, plus real shake on impacts
-    const hx = noise1(t * 0.7) * 0.05 + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 29 + 40) * sh * 0.35;
-    c.position.set(this.pos.x + hx, Math.max(0.35, this.pos.y + hy), this.pos.z + hz);
+    let px = this.pos.x, py = this.pos.y + this.dipK, pz = this.pos.z, tx = this.tgt.x, ty = this.tgt.y + this.dipK * 0.4, tz = this.tgt.z, fov = this.fovH;
+
+    // a glance at a threat: the aim whips towards it, the lens tightens, then it comes back to the hero
+    if (this.gt < 1) {
+      this.gt = Math.min(1, this.gt + realDt / this.gDur);
+      const u = this.gt, e = smooth(u / 0.24) * (1 - smooth((u - 0.62) / 0.38)), s = e * this.gStr;
+      tx = lerp(tx, this.gPt.x, s); ty = lerp(ty, this.gPt.y, s); tz = lerp(tz, this.gPt.z, s); fov -= this.gZoom * e; this.glanceK = e;
+    } else this.glanceK = 0;
+    // dolly-zoom
+    if (this.vt < 1) {
+      this.vt = Math.min(1, this.vt + realDt / this.vDur);
+      const u = this.vt, e = smooth(u / 0.45) * (1 - smooth((u - 0.72) / 0.28)), add = this.vAmt * e;
+      const sc = Math.tan(fov * 0.5 * D2R) / Math.tan((fov + add) * 0.5 * D2R);
+      px = tx + (px - tx) * sc; py = ty + (py - ty) * sc; pz = tz + (pz - tz) * sc; fov += add;
+    }
+    // hand-held: mostly the AIM wanders (a slow sway, a breath, a fine tremor), the body of the camera hardly moves;
+    // scaled by the distance to the subject so the framing error is the same on a close-up and a wide
+    const d = Math.hypot(tx - px, ty - py, tz - pz), a = 0.0052 * hk * d;
+    const ax = (noise1(t * 0.43 + 1) + noise1(t * 1.55 + 11) * 0.42 + noise1(t * 5.9 + 21) * 0.1) * a;
+    const ay = (noise1(t * 0.37 + 31) * 0.8 + noise1(t * 1.3 + 41) * 0.38 + noise1(t * 5.3 + 51) * 0.09) * a + Math.sin(t * 1.6) * 0.0011 * d * hk;
+    const r = this.right;
+    tx += r.x * ax; tz += r.z * ax; ty += ay;
+    const hx = noise1(t * 0.7) * 0.05 * hk + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 * hk + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 0.5 + 60) * 0.04 * hk + noise1(t * 29 + 40) * sh * 0.35;
+    c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
-    c.lookAt(this.tgt.x, this.tgt.y, this.tgt.z);
-    const roll = this.roll + noise1(t * 23 + 70) * sh * 0.06;
+    c.lookAt(tx, ty, tz);
+    const roll = this.roll + this.rollK + noise1(t * 0.31 + 80) * 0.006 * hk + noise1(t * 23 + 70) * sh * 0.06;
     if (roll) c.rotateZ(roll);
     this.vmax = damp(this.vmax ?? 72, this.wantVmax ?? 72, 4, realDt);
-    this.app.setFov(this.fovH + this.kick, this.vmax);
+    this.app.setFov(fov + this.kick, this.vmax);
     c.updateMatrixWorld();
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }

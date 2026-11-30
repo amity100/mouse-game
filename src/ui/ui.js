@@ -48,7 +48,13 @@ export class UI {
     if (pop) { this.cheeseBox.classList.remove('pop'); void this.cheeseBox.offsetWidth; this.cheeseBox.classList.add('pop'); }
   }
   showHud(on) { this.hud.classList.toggle('on', on); }
-  letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); }
+  letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); this.boxed = on; if (on && this.tenseK) { this.tenseK = 0; this.barT.style.transform = ''; this.barB.style.transform = ''; } }
+  /** thin bars creep in while time is slowed (k 0..1); full letterbox always wins */
+  tense(k) {
+    if (this.boxed) return;
+    k = Math.round(k * 40) / 40; if (k === (this.tenseK || 0)) return; this.tenseK = k;
+    this.barT.style.transform = k ? `translateY(${-(101 - 46 * k)}%)` : ''; this.barB.style.transform = k ? `translateY(${101 - 46 * k}%)` : '';
+  }
   showTitle(on) { this.title.classList.toggle('on', on); }
   setFade(a) { this.fade.style.opacity = a; }
 

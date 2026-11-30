@@ -115,7 +115,7 @@ export class CartHazard extends Hazard {
     // rumble on the floor
     if (rat && tti < 1.2 && tti > -0.6 && Math.random() < 0.3) game.fx.dust(this.g.position.x + (Math.random() - 0.5) * U.half * 2, f.y, this.g.position.z, 1, 1.5, 0.6);
   }
-  onImpact(game) { game.director.shake(0.22); game.audio?.sfx('cartPass'); }
+  onImpact(game) { game.director.shake(0.22); game.audio?.sfx('cartPass'); game.nearMiss?.(this.g.position.x, this.g.position.z, 0.5); }
 }
 
 // ---------------------------------------------------------------- things falling off the counter
@@ -175,6 +175,7 @@ export class FallHazard extends Hazard {
     if (this.item === 'tomato') { game.fx.chunks(t.x, 0.4, t.z, 14, [0.75, 0.06, 0.03], 7, 0.4); game.fx.ring(t.x, 0, t.z, 3, [0.9, 0.2, 0.1], 0.6); game.audio?.sfx('splat'); game.director.shake(0.15); }
     else if (this.item === 'crate') { game.fx.flour(t.x, 0.5, t.z, 26, 4.5); game.fx.chunks(t.x, 0.8, t.z, 16, [0.85, 0.7, 0.35], 9, 0.45); game.fx.ring(t.x, 0, t.z, 6, [1, 1, 0.95], 0.7); game.director.shake(0.55); game.audio?.sfx('crash'); }
     else { game.fx.dust(t.x, 0, t.z, 5, 3); game.audio?.sfx('thud'); this.rest.position.x += 1; }
+    game.nearMiss?.(t.x, t.z, this.item === 'crate' ? 1 : 0.5);
   }
 }
 
@@ -225,7 +226,7 @@ export class ChairHazard extends Hazard {
     // tip over sideways, towards the centre of the aisle
     this.pivot.rotation.set(0, this.heading, -this.side * (u * (Math.PI / 2) - bounce + wob));
   }
-  onImpact(game) { const b = this.base; game.fx.dust(b.x, 0, b.z, 8, 5); game.fx.ring(b.x, 0, b.z, 4.5); game.director.shake(0.4); game.audio?.sfx('clatter'); }
+  onImpact(game) { const b = this.base; game.fx.dust(b.x, 0, b.z, 8, 5); game.fx.ring(b.x, 0, b.z, 4.5); game.director.shake(0.4); game.audio?.sfx('clatter'); game.nearMiss?.(b.x, b.z, 0.8); }
 }
 
 // ---------------------------------------------------------------- a frying pan slammed down by one of the kitchen hands
@@ -250,6 +251,7 @@ export class PanHazard extends Hazard {
   }
   onImpact(game) {
     const h = this.H; game.fx.ring(h.x, 0, h.z, 5.5, [1, 0.95, 0.85], 0.8); game.fx.dust(h.x, 0, h.z, 9, 6, 0.9); game.fx.sparks(h.x, 0.2, h.z, 8);
-    game.director.shake(0.5); game.director.punch(2.5); game.audio?.sfx('clang'); navigator.vibrate?.(25);
+    game.director.shake(0.4); game.director.punch(2.5); game.audio?.sfx('clang'); navigator.vibrate?.(25);
+    game.nearMiss?.(h.x, h.z, this.type === 'pan2' ? 0.95 : 0.7);
   }
 }
