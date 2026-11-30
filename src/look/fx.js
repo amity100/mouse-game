@@ -1,0 +1,158 @@
+// Atmosphere of the look: volumetric light rays and glow halos (one instanced draw call), faceted flames, soft blob shadows
+// and the painted view through the window. Everything is additive cards + a few shader lines: cheap enough for a phone.
+import * as THREE from 'three';
+import { rng } from './facet.js';
+
+const NOISE = /* glsl */`
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
+
+/** Rays + glows. A ray is a quad that turns about its own axis to face the camera (a light shaft seen from the side); a glow faces the camera outright. */
+export class Rays {
+  constructor(max = 96) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.a = new Float32Array(max * 3); this.b = new Float32Array(max * 4); this.c = new Float32Array(max * 4); this.d = new Float32Array(max * 2); this.n = 0; this.max = max;
+    g.setAttribute('iA', new THREE.InstancedBufferAttribute(this.a, 3)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(this.b, 4));
+    g.setAttribute('iC', new THREE.InstancedBufferAttribute(this.c, 4)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(this.d, 2));
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, gain: { value: 1 } },
+      vertexShader: /* glsl */`
+        attribute vec3 iA; attribute vec4 iB; attribute vec4 iC; attribute vec2 iD;
+        varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
+        void main(){
+          vUv = position.xy; vCol = iC.rgb; vK = iD; vec3 p;
+          if (iD.y > 0.5) { vec4 mv = viewMatrix * vec4(iA, 1.0); mv.xy += (position.xy - 0.5) * iB.w; gl_Position = projectionMatrix * mv; return; }
+          vec3 c = iA + iB.xyz * position.y, side = normalize(cross(iB.xyz, cameraPosition - c));
+          p = c + side * (position.x - 0.5) * mix(iB.w, iC.a, position.y);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform float time, gain; varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
+        ${NOISE}
+        void main(){
+          float a;
+          if (vK.y > 0.5) { float r = length(vUv - 0.5) * 2.0; a = pow(max(0.0, 1.0 - r), 2.6); }
+          else {
+            float e = sin(vUv.x * 3.14159); e *= e;                                       // soft edges
+            float streak = 0.3 + 0.7 * vn(vec2(vUv.x * 7.0 + vK.x * 31.0, vK.x * 9.0 + time * 0.07));      // dusty bands that drift
+            float breathe = 0.7 + 0.3 * vn(vec2(vUv.y * 2.5 - time * 0.11 + vK.x * 5.0, vUv.x * 2.0 + time * 0.05));
+            a = e * streak * breathe * pow(1.0 - vUv.y, 1.15) * smoothstep(0.0, vK.y < -0.5 ? 0.3 : 0.05, vUv.y);
+          }
+          gl_FragColor = vec4(vCol * a * gain, 1.0);
+        }`,
+      blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; this.geo = g;
+  }
+  _put(a, dir, w0, w1, col, k, kind) {
+    const i = this.n++; if (i >= this.max) { this.n = this.max; return; }
+    this.a.set(a, i * 3); this.b.set([dir[0], dir[1], dir[2], w0], i * 4); this.c.set([col[0] * k, col[1] * k, col[2] * k, w1], i * 4); this.d.set([(i * 0.618) % 1, kind], i * 2);
+    this.geo.instanceCount = this.n;
+  }
+  /** from: start point, dir: direction * length, w0 / w1: width at the start / end, col: linear rgb, k: strength */
+  ray(from, dir, w0, w1, col, k = 1, slowStart = false) { this._put(from, dir, w0, w1, col, k, slowStart ? -1 : 0); }
+  glow(p, size, col, k = 1) { this._put(p, [0, 0, 0], size, size, col, k, 1); }
+}
+
+/** faceted flames: a few 5-sided spikes that lick and flicker */
+export class Flames {
+  constructor(list) {          // [{x, y, z, s}]
+    const fg = new THREE.CylinderGeometry(0.03, 0.34, 1, 5, 3, true).toNonIndexed(); fg.translate(0, 0.5, 0); fg.computeVertexNormals();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      vertexShader: /* glsl */`
+        uniform float time; varying float vH; varying float vSeed; varying float vF;
+        void main(){
+          vH = position.y; vec3 p = position;
+          vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vSeed = fract(ip.x * 0.37 + ip.z * 0.71 + ip.y * 0.13);
+          p.x += (sin(time * 9.0 + vSeed * 40.0 + p.y * 5.0) * 0.12 + sin(time * 17.0 + vSeed * 17.0) * 0.05) * p.y;
+          p.z += cos(time * 12.0 + vSeed * 29.0 + p.y * 4.0) * 0.1 * p.y;
+          p.y *= 1.0 + 0.3 * sin(time * 14.0 + vSeed * 60.0);
+          vF = 0.82 + 0.18 * dot(normal, vec3(0.6, 0.3, 0.74));                             // a tone per facet
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        varying float vH; varying float vSeed; varying float vF;
+        void main(){
+          vec3 c = mix(vec3(7.0, 4.2, 1.2), vec3(5.0, 1.1, 0.12), smoothstep(0.05, 0.75, vH));
+          gl_FragColor = vec4(c * vF * pow(1.0 - vH, 0.8), 1.0);
+        }`,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, transparent: true,
+    });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+    this.mesh = new THREE.InstancedMesh(fg, this.mat, list.length);
+    list.forEach((f, i) => { m4.compose(p.set(f.x, f.y, f.z), q.setFromEuler(e.set(f.tx || 0, i * 1.7, f.tz || 0)), s.set(f.s, f.s * (f.h || 1.6), f.s)); this.mesh.setMatrixAt(i, m4); });
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+  }
+}
+
+/** soft dark discs on the floor under characters and props (contact shadows that cost one draw call) */
+export class Blobs {
+  constructor(list) {          // [{x, y, z, rx, rz, k}]
+    const g = new THREE.CircleGeometry(1, 12); g.rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */`varying vec2 vP; varying float vK; void main(){ vP = position.xz; vK = instanceColor.r; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`varying vec2 vP; varying float vK; void main(){ float a = pow(max(0.0, 1.0 - length(vP)), 1.6) * vK; gl_FragColor = vec4(0.012, 0.008, 0.03, a); }`,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    this.mesh = new THREE.InstancedMesh(g, mat, list.length);
+    list.forEach((b, i) => { m4.compose(p.set(b.x, b.y + 0.12, b.z), q.identity(), s.set(b.rx, 1, b.rz)); this.mesh.setMatrixAt(i, m4); this.mesh.setColorAt(i, c.setRGB(b.k ?? 0.8, 0, 0)); });
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
+  }
+}
+
+/** the view through the window, painted once on a canvas in the same faceted manner: sky, moon or sunset, a hill town with lit windows.
+ *  It hangs close behind the window, so the hero camera sees its middle half: moon / town are composed for that. */
+export function backdrop(M, WIN) {
+  const W = 768, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rd = rng(M.night ? 5 : 9), N = M.night;
+  const sky = x.createLinearGradient(0, 0, 0, H);
+  if (N) { sky.addColorStop(0, '#04092c'); sky.addColorStop(0.3, '#0a1c66'); sky.addColorStop(0.6, '#173a9c'); sky.addColorStop(1, '#0c1a52'); }
+  else { sky.addColorStop(0, '#6f8ad8'); sky.addColorStop(0.22, '#b79ad6'); sky.addColorStop(0.42, '#f6a8a8'); sky.addColorStop(0.6, '#ffc890'); sky.addColorStop(1, '#f4a868'); }
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  const poly = (pts, fill) => { x.fillStyle = fill; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill(); };
+  for (let i = 0; i < 60; i++) { const px = rd() * W, py = rd() * H * 0.6, s = 50 + rd() * 130; poly([[px, py], [px + s, py + (rd() - 0.5) * s], [px + (rd() - 0.5) * s, py + s * 0.6]], N ? `rgba(${30 + rd() * 40},${60 + rd() * 60},255,0.06)` : `rgba(255,${170 + rd() * 60},${150 + rd() * 80},0.1)`); }       // faceted sky: big translucent shards
+  if (N) {
+    for (let i = 0; i < 300; i++) { const s = rd() < 0.12 ? 2.4 : 1.3; x.fillStyle = `rgba(${200 + rd() * 55},${220 + rd() * 35},255,${0.3 + rd() * 0.7})`; x.fillRect(rd() * W, rd() * H * 0.55, s, s); }
+    const mx = W * 0.4, my = H * 0.3, g = x.createRadialGradient(mx, my, 20, mx, my, 250); g.addColorStop(0, 'rgba(150,190,255,0.8)'); g.addColorStop(0.22, 'rgba(80,130,255,0.34)'); g.addColorStop(0.55, 'rgba(50,90,230,0.12)'); g.addColorStop(1, 'rgba(40,80,220,0)');
+    x.fillStyle = g; x.fillRect(mx - 260, my - 260, 520, 520);
+    for (let i = 0; i < 12; i++) { const a0 = i / 12 * 6.283, a1 = (i + 1) / 12 * 6.283, r = 47; poly([[mx, my], [mx + Math.cos(a0) * r, my + Math.sin(a0) * r], [mx + Math.cos(a1) * r, my + Math.sin(a1) * r]], `rgb(${214 + rd() * 36},${230 + rd() * 25},255)`); }
+    for (const [dx, dy, r] of [[-15, -11, 10], [13, 7, 13], [-5, 19, 8], [19, -17, 7], [-22, 12, 6]]) { x.fillStyle = 'rgba(140,172,232,0.55)'; x.beginPath(); x.arc(mx + dx, my + dy, r, 0, 6.3); x.fill(); }
+  } else {
+    const sx = W * 0.3, sy = H * 0.52, g = x.createRadialGradient(sx, sy, 10, sx, sy, 380); g.addColorStop(0, 'rgba(255,236,180,0.75)'); g.addColorStop(0.3, 'rgba(255,196,130,0.32)'); g.addColorStop(1, 'rgba(255,170,120,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 9; i++) { const px = rd() * W, py = H * (0.12 + rd() * 0.28), s = 40 + rd() * 70; poly([[px, py], [px + s * 1.6, py - s * 0.12], [px + s * 2.2, py + s * 0.2], [px + s * 0.5, py + s * 0.3]], `rgba(255,${180 + rd() * 40},${180 + rd() * 50},0.55)`); }
+  }
+  const ridge = (y0, amp, col, seed) => { const pts = [[0, H]]; for (let i = 0; i <= 16; i++) pts.push([i / 16 * W, H * y0 - amp * (Math.sin(i * 0.7 + seed) * 0.5 + 0.5) - amp * 0.4 * Math.sin(i * 2.1 + seed * 3)]); pts.push([W, H]); poly(pts, col); };
+  ridge(0.56, 50, N ? '#12206a' : '#a884b8', 1); ridge(0.62, 60, N ? '#0e1a54' : '#8f709a', 4);
+  // the hill town: rows of little faceted houses climbing a slope (higher on the right), windows lit
+  const hill = (u) => H * (0.68 - 0.3 * Math.pow(u, 1.25) - 0.03 * Math.sin(u * 9));
+  { const pts = [[0, H]]; for (let i = 0; i <= 20; i++) pts.push([i / 20 * W, hill(i / 20) + 12]); pts.push([W, H]); poly(pts, N ? '#0a1038' : '#5f7044'); }
+  const WALLS = N ? ['#232862', '#2e3474', '#1d2254', '#383672', '#2a2f68', '#40336c'] : ['#ffd49a', '#f4b880', '#ffe2b0', '#ee9c6c', '#ffc890', '#e6b088', '#f8c8a8'];
+  const ROOFS = N ? ['#34264f', '#432b58', '#272148'] : ['#cf6844', '#b85436', '#e08250'];
+  const house = (px, base, w, h) => {
+    const sk = (rd() - 0.5) * 3;
+    poly([[px, base], [px + w, base], [px + w + sk, base - h], [px + sk, base - h]], WALLS[(rd() * WALLS.length) | 0]);
+    poly([[px, base], [px + w * 0.42, base], [px + w * 0.42 + sk, base - h], [px + sk, base - h]], N ? 'rgba(8,10,44,0.5)' : 'rgba(140,84,128,0.5)');      // the shaded side: every house has two facets
+    poly([[px - 2 + sk, base - h], [px + w + 2 + sk, base - h], [px + w * 0.5 + sk, base - h - 5 - rd() * 6]], ROOFS[(rd() * ROOFS.length) | 0]);
+    const nw = 1 + ((rd() * (h > 40 ? 5 : 3)) | 0);
+    for (let k = 0; k < nw; k++) if (rd() < (N ? 0.85 : 0.5)) {
+      const wx = px + 2.5 + rd() * (w - 7), wy = base - 6 - rd() * (h - 12), col = N ? ['#ffd070', '#ffb040', '#ffe6a0', '#ff9a3a'][(rd() * 4) | 0] : ['#7a4a5a', '#fff0c0', '#8a5a6a'][(rd() * 3) | 0];
+      if (N) { x.fillStyle = 'rgba(255,150,50,0.2)'; x.fillRect(wx - 2.5, wy - 2.5, 8, 9.5); }
+      x.fillStyle = col; x.fillRect(wx, wy, 3 + rd() * 1.2, 4 + rd() * 1.8);
+    }
+  };
+  for (let row = 0; row < 16; row++) for (let i = 0; i < 44; i++) {
+    const u = (i + rd()) / 44, base = hill(u) + 8 + row * 22 - 8 * rd(); if (base > H + 30) continue;
+    house(u * W, base, 13 + rd() * 15, 16 + rd() * 24);
+  }
+  for (const [u, h, w] of [[0.62, 96, 17], [0.48, 64, 20], [0.78, 80, 15]]) { const base = hill(u) + 14; house(u * W, base, w, h); poly([[u * W - 2, base - h], [u * W + w + 2, base - h], [u * W + w / 2, base - h - 20]], ROOFS[0]); }      // bell towers
+  if (!N) for (let i = 0; i < 26; i++) { const u = rd(), b = hill(u) + 16 + rd() * 190, s = 9 + rd() * 11; poly([[u * W - s * 0.3, b], [u * W + s * 0.3, b], [u * W, b - s * 3]], ['#3a5a3a', '#2f4a34', '#4a6a3a'][i % 3]); }       // cypresses
+  if (N) { const g = x.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(255,160,80,0)'); g.addColorStop(1, 'rgba(255,150,70,0.14)'); x.fillStyle = g; x.fillRect(0, H * 0.5, W, H * 0.5); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 66.7), new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false }));
+  m.material.color.setScalar(M.skyGain); m.position.set(WIN.uc - 3, 42, WIN.z - 11);
+  return m;
+}

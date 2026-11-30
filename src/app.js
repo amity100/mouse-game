@@ -15,6 +15,7 @@ import { makeCharMaterial, updateCharUniforms } from './engine/charmat.js';
 import { makeCast } from './world/cast.js';
 import { HP } from './world/human.js';
 import { Game } from './game/game.js';
+import { LookDev } from './look/lookdev.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -40,6 +41,14 @@ export class App {
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
+    if (P.has('look')) {
+      // ?look=night|golden : the look-dev room of the new art direction (src/look). Nothing of the game or the old kitchen is built.
+      this.lookdev = new LookDev(this);
+      window.addEventListener('resize', () => this.resize());
+      window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+      this.resize(); this.progress(0.95); await nextFrame();
+      return;
+    }
     scene.background = new THREE.Color(0x1c110b);
     scene.fog = new THREE.FogExp2(0x2b1a10, 0.0036);
     scene.environment = buildEnvironment(this.gfx.renderer);
@@ -75,6 +84,7 @@ export class App {
     const a = window.innerWidth / window.innerHeight;
     this.camera.aspect = a;
     this.camera.updateProjectionMatrix();
+    this.lookdev?.onResize();
   }
   // keeps the horizontal field of view sensible in portrait and landscape
   setFov(hDeg = 40, vMax = 72, vMin = 36) {
@@ -85,6 +95,7 @@ export class App {
   }
 
   frame(dtReal) {
+    if (this.lookdev) return this.lookdev.frame(dtReal);
     let dt = dtReal;
     if (this.game) dt = this.game.update(dtReal) ?? 0;
     if (!this.studio) this.ambient.update(dt, this.camera.position);
@@ -103,6 +114,7 @@ export class App {
 
   async start() {
     await this.init();
+    if (this.lookdev) return this.lookdev.start();
     const P = this.params;
     if (P.has('cam')) {
       const c = P.get('cam').split(',').map(Number);

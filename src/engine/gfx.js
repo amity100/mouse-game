@@ -53,7 +53,7 @@ precision highp float;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDof; uniform float dof;
 uniform vec2 res; uniform float time;
 uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash;
-uniform vec3 shadowTint, highTint, flashColor;
+uniform vec3 shadowTint, highTint, flashColor, lift;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -83,6 +83,7 @@ void main(){
   float lc = mix(l2 * (0.62 * contrast - 0.03), (l2 - 0.5) * contrast + 0.5, smoothstep(0.05, 0.2, l2));
   col = mix(vec3(max(lc, 0.0)), col * (max(lc, 0.0) / max(l2, 1e-4)), 1.2);       // (the old per-channel contrast also deepened colour a little: keep a touch of that)
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
+  col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
@@ -95,10 +96,10 @@ void main(){
 
 const FRAG_DOF = /* glsl */`
 precision highp float;
-uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 texel; uniform float near, far, focus, range, radius;
+uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 texel; uniform float near, far, focus, range, radius, farScale;
 in vec2 vUv; out vec4 o;
 float viewZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
-float coc(vec2 uv){ float vz = viewZ(texture(tDepth, uv).r); float d = vz - focus; return clamp((abs(d) - range * 0.18) / (d < 0.0 ? range * 0.7 : range), 0.0, 1.0); }
+float coc(vec2 uv){ float vz = viewZ(texture(tDepth, uv).r); float d = vz - focus; return clamp((abs(d) - range * 0.18) / (d < 0.0 ? range * 0.7 : range * farScale), 0.0, 1.0); }
 const vec2 TAPS[12] = vec2[12](vec2(0.0, 0.29), vec2(0.4, -0.2), vec2(-0.5, -0.1), vec2(0.15, 0.68), vec2(-0.62, 0.4), vec2(0.72, 0.22),
   vec2(-0.22, -0.74), vec2(0.5, -0.68), vec2(-0.9, -0.3), vec2(0.92, -0.25), vec2(-0.4, 0.9), vec2(0.35, 0.93));
 void main(){
@@ -151,13 +152,13 @@ export class Gfx {
     this.mDown = pass(FRAG_DOWN, { tSrc: { value: null }, texel: { value: new THREE.Vector2() } });
     this.mUp = pass(FRAG_UP, { tSrc: { value: null }, tAdd: { value: null }, texel: { value: new THREE.Vector2() }, spread: { value: 1.0 } });
     this.mCopy = pass(FRAG_COPY, { tSrc: { value: null } });
-    this.mDof = pass(FRAG_DOF, { tScene: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 420 }, focus: { value: 8 }, range: { value: 10 }, radius: { value: 7 } });
+    this.mDof = pass(FRAG_DOF, { tScene: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 420 }, focus: { value: 8 }, range: { value: 10 }, radius: { value: 7 }, farScale: { value: 1 } });
     this.mFinal = pass(FRAG_FINAL, {
       tScene: { value: null }, tBloom: { value: null }, tDof: { value: null }, dof: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
       bloom: { value: 0.6 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 },
       shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
-      flashColor: { value: new THREE.Color(1, 1, 1) },
+      flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
       iris: { value: new THREE.Vector3(0.5, 0.5, 9) },
     });
     // the "look" the game animates every frame
@@ -270,7 +271,7 @@ export class Gfx {
     if (L.dof > 0.01 && this.rtScene.depthTexture) {
       const d = this.mDof.uniforms;
       d.tScene.value = this.rtScene.texture; d.tDepth.value = this.rtScene.depthTexture; d.texel.value.set(1 / this.rtDof.width, 1 / this.rtDof.height);
-      d.near.value = camera.near; d.far.value = camera.far; d.focus.value = L.dofFocus; d.range.value = L.dofRange; d.radius.value = Math.max(3, this.h / 260);
+      d.near.value = camera.near; d.far.value = camera.far; d.focus.value = L.dofFocus; d.range.value = L.dofRange; d.farScale.value = L.dofFar ?? 1; d.radius.value = Math.max(3, this.h / 260);
       this._draw(this.mDof, this.rtDof);
       u.tDof.value = this.rtDof.texture; u.dof.value = Math.min(1, L.dof);
     } else { u.tDof.value = this.blank; u.dof.value = 0; }
@@ -278,6 +279,8 @@ export class Gfx {
     u.res.value.set(this.w, this.h); u.time.value = this.time;
     u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
     u.sat.value = L.sat; u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash;
+    // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
+    if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);
     this._draw(this.mFinal, null);
   }
