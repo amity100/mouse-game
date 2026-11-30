@@ -88,15 +88,16 @@ export function buildLevel(game) {
     onEnter(g) {
       mouse.cheeseVisible = false; wedge.visible = true; mouse.root.visible = true; g.player.reset(0);
       mouse.root.position.copy(CRATE_TOP); mouse.root.rotation.set(0, Math.atan2(WEDGE_AT.x - CRATE_TOP.x, WEDGE_AT.z - CRATE_TOP.z), 0);
-      mouse.setState('reach', 0.01); g.groundY = CRATE_TOP.y; dir.cut(); this.cutB = this.cutC = this.cutD = this.said = this.grab = false; this.closeup = true;
+      mouse.root.position.x -= Math.sin(mouse.root.rotation.y) * 0.3; mouse.root.position.z -= Math.cos(mouse.root.rotation.y) * 0.3;      // (a rat's head is far ahead of his hips: stand him back so his nose, not his chest, meets the wedge)
+      mouse.override = null; mouse.setState('reach', 0.01); g.groundY = CRATE_TOP.y; dir.cut(); this.cutB = this.cutC = this.cutD = this.said = this.grab = false; this.closeup = true;
       g.audio?.scene('intro');
     },
     onUpdate(g, c, t, dt) {
       const sp = spotter.pose, hp = spotter.headPos(_hp);
       if (t < 1.55) {                       // A: a small paw, a big cheese ... and somebody behind him, slowly coming into focus
         g.mparams.k = ease.inOutCubic(clamp((t - 0.15) / 0.75));
-        if (t > 0.98 && !this.grab) { this.grab = true; wedge.visible = false; mouse.cheeseVisible = true; mouse.setState('idle', 0.18); g.fx.sparkle(WEDGE_AT.x, 5.2, WEDGE_AT.z, 8); g.audio?.sfx('cheese', 3); }
-        if (this.grab) mouse.override = (p) => { p.eye = 1.15; p.mouth = 0.55; p.brow = -0.2; p.headY = 0; p.lean = 0.0; p.headP = 0.12; p.chX = 0; p.chY = 0.1; p.chZ = 0.3; p.chRx = 0.15; p.chRy = 0.7; p.chRz = 0; p.hL = 1; p.hR = 1; p.gLx = 0.17; p.gLy = -0.05; p.gLz = -0.02; p.gRx = -0.12; p.gRy = -0.06; p.gRz = 0.12; p.wristL = 0.3; p.wristR = 0.3; p.gripL = 0.5; p.gripR = 0.5; };      // holding it up in both paws: mine!
+        if (t > 0.98 && !this.grab) { this.grab = true; wedge.visible = false; mouse.cheeseVisible = true; mouse.setState('grab', 0.22); g.fx.sparkle(WEDGE_AT.x, 5.2, WEDGE_AT.z, 8); g.audio?.sfx('cheese', 3); }
+        // (once it is in his teeth the 'grab' pose takes over: he sits back on his haunches with it, nose up - mine!)
         const k = ease.outQuad(t / 1.55), drift = (R.v[0] - 0.5) * 0.5;
         dir.held(0.45);
         const re = smooth((t - 0.95) / 0.42);                                               // he lifts the prize: the frame comes up with it, onto his face
@@ -108,7 +109,7 @@ export function buildLevel(game) {
         dir.free(-101.2 + (R.v[0] - 0.5) * 0.8, 5.4, -61.6, hp.x + 0.5, hp.y - 1.2, hp.z, lerp(54, 46, ease.outCubic(k)) - 7 * sh, R.dutch * (0.05 + 0.03 * sh)); g.focusAt(hp.x, hp.y, hp.z);
         if (t > 1.95 && !this.said) { this.said = true; g.ui.bubble('UN TOPO!!!', 0.5, 0.2, { life: 0.72, size: 1.15, kind: 'shout big' }); dir.impact(0.55, R.dutch); g.audio?.voice('cook', 'UN TOPO!!!', 1.4); }
       } else if (t < 3.45) {                // C: saucer eyes - the room stretches away behind him
-        if (!this.cutC) { this.cutC = true; dir.held(0.5); dir.cut(); dir.vertigo(15, 0.75); mouse.override = null; mouse.setState('freeze', 0.01); mouse.root.rotation.y = Math.atan2(hp.x - CRATE_TOP.x, hp.z - CRATE_TOP.z) + 0.25; g.audio?.sfx('squeak'); }
+        if (!this.cutC) { this.cutC = true; dir.held(0.5); dir.cut(); dir.vertigo(15, 0.75); mouse.override = null; mouse.setState('freeze', 0.01); mouse.root.position.copy(CRATE_TOP); mouse.root.rotation.y = Math.atan2(hp.x - CRATE_TOP.x, hp.z - CRATE_TOP.z) + 0.25; g.audio?.sfx('squeak'); }
         const k = (t - 2.75) / 0.7;
         dir.free(-102.6 + 0.2 * k, 5.95, -60.35, CRATE_TOP.x, 5.72, CRATE_TOP.z, 24 - 2 * k);
       } else {                              // D: run for it - the camera drops off the crate with him
@@ -411,7 +412,7 @@ export function buildLevel(game) {
       setDoors(0); pin.visible = false; handA.script = null; handB.script = null; handA.post = null; handB.post = null;
       if (handA.mode !== 'chase') { handA.startChase(P3, this.s - 2, 4.5); handB.startChase(P3, this.s - 2.5, -4.5); }
       handA.side = -1; handB.side = 1; handA.swing = null; handB.swing = null;
-      mouse.override = (p) => { p.eye = 1.4; p.brow = -0.5; p.mouth = 0.75; p.lookY = 0.35; p.headP -= 0.12; };
+      mouse.override = (p) => { p.eye = 1.4; p.brow = -0.5; p.mouth = 0.15; p.lookY = 0.35; p.headP -= 0.12; };      // (his jaws are full of cheese: they cannot gape)
     },
   });
   const pans = [new PanHazard(game, { sHit: PAN[0], who: handA }), new PanHazard(game, { sHit: PAN[1], who: handB }), new PanHazard(game, { sHit: PAN[2], who: handA, lockAt: 0.52, tele: 0.52 })];

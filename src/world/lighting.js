@@ -10,21 +10,28 @@ export function buildEnvironment(renderer) {
     s.add(m); return m;
   };
   const H = Math.PI / 2;
-  // room shell
-  flat(120, 120, [0.26, 0.12, 0.07], [0, -22, 0], [-H, 0, 0]);     // terracotta floor bounce
-  flat(120, 120, [0.10, 0.075, 0.06], [0, 22, 0], [H, 0, 0]);      // dark ceiling
-  flat(120, 44, [0.42, 0.36, 0.28], [0, 0, -60]);                  // cream walls
-  flat(120, 44, [0.40, 0.33, 0.25], [0, 0, 60], [0, Math.PI, 0]);
-  flat(120, 44, [0.34, 0.30, 0.25], [-60, 0, 0], [0, H, 0]);
-  flat(120, 44, [0.38, 0.30, 0.22], [60, 0, 0], [0, -H, 0]);
-  // warm pendant lamps
+  // room shell: terracotta below, smoky timber above, cream plaster all round (kept fairly neutral, so that reflections do not tint everything orange)
+  flat(120, 120, [0.22, 0.13, 0.09], [0, -22, 0], [-H, 0, 0]);
+  flat(120, 120, [0.11, 0.085, 0.065], [0, 22, 0], [H, 0, 0]);
+  flat(120, 44, [0.40, 0.34, 0.26], [0, 0, -60]);
+  flat(120, 44, [0.38, 0.32, 0.24], [0, 0, 60], [0, Math.PI, 0]);
+  flat(120, 44, [0.34, 0.30, 0.24], [-60, 0, 0], [0, H, 0]);
+  flat(120, 44, [0.36, 0.30, 0.23], [60, 0, 0], [0, -H, 0]);
+  // beams across the ceiling
+  for (let i = -3; i <= 3; i++) flat(5, 120, [0.045, 0.03, 0.02], [i * 17 + 8, 21.6, 0], [H, 0, 0]);
+  // warm hanging lamps: small and bright, so the wet tiles get crisp highlights, but a soft gold rather than orange
   for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++)
-    flat(9, 9, [9, 6.4, 3.6], [i * 22, 21.5, j * 30], [H, 0, 0]);
-  // cool daylight window + bright pass-through + fire glow near the floor
-  flat(34, 14, [2.6, 4.2, 6.2], [-59.5, 7, -8], [0, H, 0]);
-  flat(46, 8, [5.0, 3.4, 1.9], [0, 3, 59.5], [0, Math.PI, 0]);
-  flat(26, 7, [6, 2.0, 0.4], [30, -9, -59.5]);
-  flat(18, 5, [5, 1.7, 0.4], [-30, -9, -59.5]);
+    flat(7, 7, [8.5, 6.6, 4.0], [i * 22, 21.2, j * 30], [H, 0, 0]);
+  // wall lanterns
+  for (const zz of [-34, 0, 34]) { flat(4, 5, [5, 3.4, 1.7], [-59.4, 2, zz], [0, H, 0]); flat(4, 5, [5, 3.4, 1.7], [59.4, 2, zz], [0, -H, 0]); }
+  // tall arched windows with cool daylight (north-west, east and a high one in the west wall), the glowing dining room through the pass, fire at the stoves
+  const arch = (w, h, rgb, pos, rot) => { flat(w, h, rgb, pos, rot); const m = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]), side: THREE.DoubleSide, toneMapped: false })); m.position.set(pos[0], pos[1] + h / 2, pos[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); s.add(m); };
+  arch(14, 20, [4.4, 5.2, 6.2], [-40, 4, -59.5]);
+  arch(15, 18, [4.2, 5.0, 6.0], [59.5, 6, -10], [0, -H, 0]);
+  arch(10, 10, [3.6, 4.4, 5.4], [-59.5, 10, -16], [0, H, 0]);
+  flat(52, 8, [4.2, 3.0, 1.7], [-8, 2, 59.5], [0, Math.PI, 0]);
+  flat(30, 6, [5, 1.9, 0.5], [26, -8, -59.5]);
+  flat(20, 5, [4.4, 1.6, 0.45], [-14, -8, -59.5]);
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(s, 0.03);
   pm.dispose();
@@ -37,11 +44,11 @@ const _v = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3
 export class LightRig {
   constructor(scene, shadowSize = 2048) {
     this.scene = scene;
-    this.hemi = new THREE.HemisphereLight(0xffe2c4, 0x4a2a1c, 0.3);
+    this.hemi = new THREE.HemisphereLight(0xf1e9de, 0x5e4a3a, 0.5);      // soft, almost neutral room fill: whites stay white
     scene.add(this.hemi);
 
-    const key = this.key = new THREE.DirectionalLight(0xffdcae, 1.85);
-    this.dir = new THREE.Vector3(-0.42, 1.0, 0.36).normalize();
+    const key = this.key = new THREE.DirectionalLight(0xfff0dc, 1.6);      // low golden light raking across the room (warm white, not orange)
+    this.dir = new THREE.Vector3(-0.52, 0.86, 0.4).normalize();
     key.castShadow = true;
     key.shadow.mapSize.set(shadowSize, shadowSize);
     this.extent = 58;
@@ -50,7 +57,7 @@ export class LightRig {
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.12; key.shadow.radius = 2.2;
     scene.add(key, key.target);
 
-    const rim = this.rim = new THREE.DirectionalLight(0x8fc4ff, 0.8);
+    const rim = this.rim = new THREE.DirectionalLight(0xccdcf2, 1.0);      // cool-neutral daylight from the windows
     scene.add(rim, rim.target);
 
     // a few "roaming" warm practicals that hop to whichever fires / lamps are nearest to the action

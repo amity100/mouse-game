@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
 const _m = new THREE.Matrix4();
-const CLOSER = 0.86, D2R = Math.PI / 180;
+const CLOSER = 0.8, D2R = Math.PI / 180;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {
@@ -59,9 +59,9 @@ export class Director {
     // base point: path centre + a share of the lane offset
     const bx = f.x + f.rx * lx * k.follow, bz = f.z + f.rz * lx * k.follow, by = f.y + py * k.followY;
     const rxh = -cx, rzh = sx;                       // camera-right for heading h
-    const D = k.dist * CLOSER, H = k.height * 0.7;          // tighter and LOW: the chase is shot from the mouse's own height, so the kitchen towers over him
+    const D = k.dist * CLOSER, H = k.height * 0.64;          // tighter and LOW: the chase is shot from the mouse's own height, so the kitchen towers over him
     this.wantPos.set(bx - sx * D + rxh * k.side, by + H, bz - cx * D + rzh * k.side);
-    this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.35, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
+    this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.38, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
     this.handWant = 1.25;

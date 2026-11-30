@@ -6,6 +6,8 @@ export class Ambient {
   constructor(scene, fx, particles, lights) {
     this.fx = fx; this.ps = particles; this.lights = lights;
     this.time = 0;
+    // warm kitchen haze: distance melts into a golden-brown glow instead of going black, so the lamps bloom
+    if (scene.fog && scene.fog.isFogExp2) { scene.fog.color.setRGB(0.15, 0.115, 0.09); scene.fog.density = 0.0034; }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
 
     // --- flames ---
@@ -66,18 +68,24 @@ export class Ambient {
       const c = new THREE.Color();
       sh.forEach((f, i) => {
         m4.compose(p.set(f.x, f.y, f.z), q.identity(), s.set(f.r * (f.sx || 1), f.h, f.r)); im.setMatrixAt(i, m4);
-        im.setColorAt(i, c.setRGB(f.color[0] * f.a, f.color[1] * f.a, f.color[2] * f.a));
+        im.setColorAt(i, c.setRGB(f.color[0] * f.a * 0.8, (f.color[1] * 0.75 + 0.2) * f.a * 0.8, (f.color[2] * 0.6 + 0.26) * f.a * 0.8));      // dusty gold, not orange
       });
       im.frustumCulled = false; im.renderOrder = 19; scene.add(im);
     }
 
-    for (const pr of fx.practicals) lights.practicals.push({ x: pr.x, y: pr.y, z: pr.z, color: new THREE.Color(pr.color), intensity: pr.intensity, flicker: pr.flicker ?? 0.1, seed: Math.random() * 100, flare: pr.flare, base: pr.intensity, next: 1 + Math.random() * 5, group: pr.group });
+    // the set's practicals: pulled towards warm white and kept modest, so that only bulbs and flames clip
+    const white = new THREE.Color(1, 0.93, 0.84), PK = 0.5;
+    for (const pr of fx.practicals) lights.practicals.push({ x: pr.x, y: pr.y, z: pr.z, color: new THREE.Color(pr.color).lerp(white, pr.keep ? 0 : 0.68), intensity: pr.intensity * (pr.keep ? 1 : PK), flicker: pr.flicker ?? 0.1, seed: Math.random() * 100, flare: pr.flare, base: pr.intensity * (pr.keep ? 1 : PK), next: 1 + Math.random() * 5, group: pr.group });
     this.steamAcc = fx.steam.map(() => Math.random());
+    // the kitchen's small dressing is one big merged set that can never be frustum-culled: switch it off while the camera is deep in the corridor
+    this.dress = ['trattoria', 'trattoriaSmall', 'trattoriaLeaves', 'trattoriaAtlas'].map((n) => scene.getObjectByName(n)).filter(Boolean);
+    this.dressOn = true;
   }
 
   update(dt, cam) {
     this.time += dt;
     this.flameMat.uniforms.time.value = this.time;
+    const on = !(cam.z > 72); if (on !== this.dressOn) { this.dressOn = on; for (const m of this.dress) m.visible = on; }
     const ps = this.ps, k = ps.scale;
     // steam (only near the camera)
     const st = this.fx.steam;
@@ -92,7 +100,7 @@ export class Ambient {
           x: e.x + (Math.random() - 0.5) * e.size * 0.5, y: e.y, z: e.z + (Math.random() - 0.5) * e.size * 0.5,
           vx: (Math.random() - 0.5) * 0.8, vy: 2.2 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 0.8 + 0.3,
           life: 2.4 + Math.random() * 1.4, size: [e.size * 0.7, e.size * 3.2], spin: (Math.random() - 0.5) * 0.8,
-          color: [0.95, 0.9, 0.82], color2: [0.8, 0.78, 0.76], alpha: 0.11, tex: Math.random() < 0.5 ? P.SMOKE : P.PUFF, drag: 0.25, fadeIn: 0.25,
+          color: [1.0, 0.9, 0.76], color2: [0.85, 0.78, 0.7], alpha: 0.13, tex: Math.random() < 0.5 ? P.SMOKE : P.PUFF, drag: 0.25, fadeIn: 0.25,
         });
       }
     }

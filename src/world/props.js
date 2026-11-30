@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 
 export const C = {
-  steel: 0xd3d8dc, steelDark: 0x7e868c, copper: 0xc7683a, brass: 0xcaa24a, iron: 0x26262a, alu: 0xb9bdc1,
+  steel: 0xd3d8dc, steelDark: 0x7e868c, copper: 0xbd7748, brass: 0xcaa24a, iron: 0x26262a, alu: 0xb9bdc1,
   tomato: 0xd4271c, basil: 0x3d8e2e, leaf: 0x62ad3b, lemon: 0xf3cf2c, garlic: 0xefe7d7, onion: 0xbb7430,
   carrot: 0xea7a1c, eggplant: 0x4b2454, pepperR: 0xcb2020, pepperY: 0xf1b41f, pepperG: 0x3f8a2b, olive: 0x4c5a22,
   cheese: 0xf7c331, rind: 0xdb9b2a, bread: 0xd6a565, crust: 0x9c6328, dough: 0xf2e4c4, flour: 0xfbf7ee,
   pasta: 0xf2d172, egg: 0xf4e3c9, salami: 0x8c2a22, fat: 0xf1d9c9, sauce: 0xb8200f,
   wood: 0xa26a37, woodDark: 0x5e3a1d, woodLight: 0xd2a56b, ceramic: 0xf5f0e7, glassG: 0x35541f, oil: 0xcfa726,
   wine: 0x3b0c17, paper: 0xf6f0e1, rubber: 0x1c1c1f, redCloth: 0xc8231f, white: 0xf3f0ea, cream: 0xe7d5b0,
-  plasticR: 0xc93a2c, plasticB: 0x2f6fb3, plasticY: 0xe6b32c, plasticG: 0x3f8f5a, cardboard: 0xb48a57,
+  plasticR: 0x9a3226, plasticB: 0x3a5a78, plasticY: 0xc29a3a, plasticG: 0x4a6a3c, cardboard: 0xa9834f,
 };
 
 const lathes = new Map();
@@ -91,31 +91,42 @@ export function jar(b, x, y, z, { r = 0.7, h = 1.9, content = C.sauce, s = 1 } =
   b.add(G.cyl(r, r, h, 12), { pos: [x, y + h * s / 2, z], scale: s, color: content, rough: 0.1 });
   b.add(G.cyl(r * 0.94, r * 0.94, h * 0.2, 12), { pos: [x, y + h * s * 1.06, z], scale: s, color: C.brass, rough: 0.35, metal: 1 });
 }
-export function sack(b, x, y, z, { ry = 0, s = 1, color = 0xd9c7a0 } = {}) {
+export function sack(b, x, y, z, { ry = 0, s = 1, color = 0xb89a6c } = {}) {
   b.push([x, y, z], [0, ry, 0], s);
   b.add(G.sphere(1, 12, 9), { pos: [0, 2.3, 0], scale: [2.3, 2.5, 1.5], color, rough: 0.9, ao: 0.35 });
-  b.add(G.sphere(1, 8, 6), { pos: [0, 4.9, 0], scale: [1.5, 0.5, 1.0], color: 0xcdb98d, rough: 0.9 });
+  b.add(G.sphere(1, 8, 6), { pos: [0, 4.9, 0], scale: [1.5, 0.5, 1.0], color: 0xa98c5e, rough: 0.9 });
   b.add(G.torus(0.75, 0.12, 5, 10), { pos: [0, 4.55, 0], rot: [Math.PI / 2, 0, 0], color: 0x8b6b3d, rough: 0.9 });
   b.pop();
 }
+const shadeHex = (c, k) => (Math.min(255, ((c >> 16) & 255) * k) << 16) | (Math.min(255, ((c >> 8) & 255) * k) << 8) | Math.min(255, (c & 255) * k);
 export function crate(b, x, y, z, { w = 6, h = 4, d = 8, ry = 0, color = C.wood, slats = true, open = true } = {}) {
   b.push([x, y, z], [0, ry, 0]);
   const t = 0.28;
-  const dark = 0x7d4f26;
+  const dark = 0x6b4a2c;
+  // rough-sawn slats: every board its own tone, darker towards its lower edge, a hair out of true, nailed at both ends
+  const tones = color === C.wood ? [0x8f7452, 0x9c8260, 0x84694a, 0xa58a66] : [color, 0xa5825a, shadeHex(color, 0.88)];
   b.add(G.box(w, t, d), { pos: [0, t / 2, 0], color: dark, rough: 0.8 });
   const rows = slats ? Math.max(2, Math.round(h / 1.4)) : 1;
   const sh = slats ? (h / rows) * 0.78 : h;
+  let n = 0;
+  const board = (gw, gd, px, yy, pz) => {
+    const j = rnd(n * 3.1 + w * 1.7 + d) - 0.5, tone = tones[Math.floor(rnd(n++ * 7.3 + w + h) * tones.length) % tones.length], alongX = gw > gd;
+    b.add(G.box(gw, sh, gd), { pos: [px, yy + j * 0.05, pz], rot: alongX ? [0, 0, j * 0.016] : [j * 0.016, 0, 0], color: shadeHex(tone, 0.74), color2: tone, rough: 0.82 });
+    for (const e of [-1, 1]) for (const dy of [-0.26, 0.26]) {
+      const off = e * ((alongX ? gw : gd) / 2 - 0.3), out = Math.sign(alongX ? pz : px) * (t / 2 + 0.01);
+      b.add(G.box(alongX ? 0.13 : 0.03, 0.13, alongX ? 0.03 : 0.13), { pos: [alongX ? off : px + out, yy + dy * sh, alongX ? pz + out : off], color: 0x2a2520, rough: 0.5, metal: 0.6 });
+    }
+  };
   for (let i = 0; i < rows; i++) {
     const yy = slats ? (i + 0.5) * (h / rows) : h / 2;
-    const tone = i % 2 ? color : 0xb07a44;
-    b.add(G.box(w, sh, t), { pos: [0, yy, d / 2 - t / 2], color: tone, rough: 0.75 });
-    b.add(G.box(w, sh, t), { pos: [0, yy, -d / 2 + t / 2], color: tone, rough: 0.75 });
-    b.add(G.box(t, sh, d - 2 * t), { pos: [w / 2 - t / 2, yy, 0], color: tone, rough: 0.75 });
-    b.add(G.box(t, sh, d - 2 * t), { pos: [-w / 2 + t / 2, yy, 0], color: tone, rough: 0.75 });
+    board(w, t, 0, yy, d / 2 - t / 2);
+    board(w, t, 0, yy, -d / 2 + t / 2);
+    board(t, d - 2 * t, w / 2 - t / 2, yy, 0);
+    board(t, d - 2 * t, -w / 2 + t / 2, yy, 0);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1])
     b.add(G.box(0.5, h, 0.5), { pos: [sx * (w / 2 - 0.25), h / 2, sz * (d / 2 - 0.25)], color: dark, rough: 0.8 });
-  if (!open) b.add(G.box(w, t, d), { pos: [0, h - t / 2, 0], color, rough: 0.75 });
+  if (!open) { const nb = Math.max(2, Math.round(d / 1.9)); for (let i = 0; i < nb; i++) b.add(G.box(w, t, d / nb * 0.94), { pos: [0, h - t / 2, -d / 2 + (i + 0.5) * d / nb], color: shadeHex(tones[(i * 3) % tones.length], 0.8), rough: 0.85, paint: (px, py, pz, nx, ny, nz, c) => { if (px * pz > 0) c.multiplyScalar(1.12); } }); }
   b.pop();
 }
 export function cardboardBox(b, x, y, z, { w = 5, h = 4, d = 5, ry = 0 } = {}) {
@@ -222,9 +233,9 @@ export function loaf(b, x, y, z, { ry = 0, s = 1 } = {}) {
 export function cheeseWheel(b, x, y, z, { r = 2.2, h = 1.3, s = 1, cut = false } = {}) {
   const arc = cut ? Math.PI * 1.62 : Math.PI * 2;
   const g = new THREE.CylinderGeometry(r, r, h, 20, 1, false, 0, arc);
-  b.add(g, { pos: [x, y + h * s / 2, z], scale: s, color: C.rind, rough: 0.6 });
+  b.add(g, { pos: [x, y + h * s / 2, z], scale: s, color: 0xa98a56, color2: 0xbc9c66, rough: 0.66 });
   if (cut) {
-    b.add(G.cyl(r * 0.985, r * 0.985, h * 0.98, 20), { pos: [x, y + h * s / 2, z], scale: [s * 0.999, s, s * 0.999], color: C.cheese, rough: 0.5 });
+    b.add(G.cyl(r * 0.985, r * 0.985, h * 0.98, 20), { pos: [x, y + h * s / 2, z], scale: [s * 0.999, s, s * 0.999], color: 0xd9c58c, rough: 0.6 });
   }
 }
 // wedge of cheese with holes; tip towards +Z, sits on y=0. Returns via builder at origin.
@@ -284,7 +295,7 @@ export function pizza(b, x, y, z, s = 1, seed = 0) {
 // ---------- furniture ----------
 export function stool(b, x, y, z, { h = 8, r = 2.2, ry = 0, color = C.woodDark } = {}) {
   b.push([x, y, z], [0, ry, 0]);
-  b.add(G.cyl(r, r * 0.96, 0.5, 18), { pos: [0, h - 0.25, 0], color: C.wood, color2: 0xb9814a, rough: 0.5 });
+  b.add(G.cyl(r, r * 0.96, 0.5, 18), { pos: [0, h - 0.25, 0], color: 0x7a6044, rough: 0.6, paint: (px, py, pz, nx, ny, nz, c) => { if (ny > 0.5 && px * px + pz * pz < 0.1) c.multiplyScalar(1.4); else if (ny < 0.5) c.multiplyScalar(0.8); } });      // seat worn pale in the middle
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4, lx = Math.cos(a), lz = Math.sin(a);
     b.add(G.cyl(0.2, 0.24, h - 0.4, 8), { pos: [lx * r * 0.82, (h - 0.5) / 2, lz * r * 0.82], rot: [lz * 0.1, 0, -lx * 0.1], color, rough: 0.5 });

@@ -6,6 +6,7 @@ import { mulberry32 } from '../engine/util.js';
 import { L } from './layout.js';
 import * as PR from './props.js';
 import { STATIONS } from './crowd.js';
+import { dressTrattoria } from './kitDress.js';
 const { C } = PR;
 const PI = Math.PI, H = PI / 2;
 
@@ -17,20 +18,25 @@ export function buildKitchen() {
 
   // ---------- materials ----------
   const std = (maps, o = {}) => patchEnv(new THREE.MeshStandardMaterial({ ...maps, roughness: 1, metalness: 0, ...o }));
-  const mFloor = std(TX.floorTiles(), { envMapIntensity: 1.35, normalScale: new THREE.Vector2(0.8, 0.8) });
-  const mTile = std(TX.wallTiles(), { envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.7, 0.7) });
-  const plasterT = TX.plaster();
-  const mPlaster = std(plasterT, { color: 0xdcc59a, envMapIntensity: 0.3 });
-  const mCeil = std(plasterT, { color: 0x4a382b, envMapIntensity: 0.15 });
+  const mFloor = std(TX.floorTiles(), { envMapIntensity: 1.1, normalScale: new THREE.Vector2(0.85, 0.85) });
+  const mTile = std(TX.wallTiles(), { color: 0xe2cfa6, envMapIntensity: 0.55, normalScale: new THREE.Vector2(0.7, 0.7) });       // only the old majolica splash-back behind the stoves
+  const mPlaster = std(TX.rusticWall(), { envMapIntensity: 0.22, normalScale: new THREE.Vector2(1.2, 1.2) });
+  const timberT = TX.timber();
+  const mTimber = std(timberT, { envMapIntensity: 0.3, normalScale: new THREE.Vector2(1.1, 1.1) });
+  const mCeil = std(timberT, { color: 0x3c3f3f, envMapIntensity: 0.1 });
+  const mBeam = std(timberT, { color: 0x8f8780, envMapIntensity: 0.2, normalScale: new THREE.Vector2(1.2, 1.2) });      // the roof timbers: darker and greyer than the furniture      // smoke-greyed boards (kept neutral: the grade pushes dark browns to red)
+  const mStone = std(TX.stoneBlocks(), { envMapIntensity: 0.2, normalScale: new THREE.Vector2(1.2, 1.2) });
   const steelT = TX.brushedSteel();
-  const mSteel = std(steelT, { metalness: 1, color: 0x9aa1a8, envMapIntensity: 1.0, normalScale: new THREE.Vector2(0.3, 0.3) });
-  const mMarble = std(TX.marble(), { envMapIntensity: 1.0 });
-  const mWood = std(TX.wood(), { envMapIntensity: 0.5 });
-  const mats = { mFloor, mTile, mPlaster, mSteel, mMarble, mWood };
+  const mSteel = std(steelT, { metalness: 1, color: 0x8d8478, envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.3, 0.3) });  // worn zinc
+  const marbleT = TX.wornMarble();
+  const mMarble = std(marbleT, { color: 0xe4ddd0, envMapIntensity: 0.6 });
+  const mTopA = std(marbleT, { color: 0xd2ccc0, envMapIntensity: 0.45, normalScale: new THREE.Vector2(1.2, 1.2) });      // the long table: old honed marble, dull from a century of knives
+  const mWood = mTimber;
+  const mats = { mFloor, mTile, mPlaster, mSteel, mMarble, mWood, mTimber, mStone };
 
-  const tFloor = new TBuilder(0.1, PI / 4), tTile = new TBuilder(1 / 11.2), tPlaster = new TBuilder(1 / 30);
-  const tCeil = new TBuilder(1 / 30);
-  const tSteel = new TBuilder(1 / 9), tMarble = new TBuilder(1 / 40), tWood = new TBuilder(1 / 8);
+  const tFloor = new TBuilder(0.05, PI / 4), tPlaster = new TBuilder(1 / 48), tTile = tPlaster, tBack = new TBuilder(1 / 11.2);
+  const tCeil = new TBuilder(1 / 14), tBeam = new TBuilder(1 / 9);
+  const tSteel = new TBuilder(1 / 9), tMarble = new TBuilder(1 / 40), tTimber = new TBuilder(1 / 9), tWood = tTimber, tStone = new TBuilder(1 / 24), tTopA = new TBuilder(1 / 26);
   const wallN = (tb, x0, x1, y0, y1, z) => tb.add(G.plane(1, 1), { pos: [(x0 + x1) / 2, (y0 + y1) / 2, z], scale: [x1 - x0, y1 - y0, 1] });
   const wallS = (tb, x0, x1, y0, y1, z) => tb.add(G.plane(1, 1), { pos: [(x0 + x1) / 2, (y0 + y1) / 2, z], rot: [0, PI, 0], scale: [x1 - x0, y1 - y0, 1] });
   const wallW = (tb, z0, z1, y0, y1, x) => tb.add(G.plane(1, 1), { pos: [x, (y0 + y1) / 2, (z0 + z1) / 2], rot: [0, H, 0], scale: [z1 - z0, y1 - y0, 1] });
@@ -56,18 +62,13 @@ export function buildKitchen() {
   tCeil.add(G.plane(1, 1), { pos: [(R.x0 + R.x1) / 2, R.h, (R.z0 + R.z1) / 2], rot: [H, 0, 0], scale: [R.x1 - R.x0, R.z1 - R.z0, 1] });
 
   const trim = new Builder();       // coving, beams, ducts, the tricolore tile band
-  const band = (x0, x1, z0, z1, y, col) => trim.add(G.box(1, 1, 1), { pos: [(x0 + x1) / 2, y, (z0 + z1) / 2], scale: [Math.max(0.25, x1 - x0), 0.7, Math.max(0.25, z1 - z0)], color: col, rough: 0.2 });
-  for (const [y, col] of [[TILE_H - 0.35, 0xb7261c], [TILE_H - 1.05, 0xf1eadb], [TILE_H - 1.75, 0x2f7d46]]) {
-    band(R.x0, R.x1, R.z0, R.z0 + 0.12, y, col); band(R.x0, R.x0 + 0.12, R.z0, R.z1, y, col); band(R.x1 - 0.12, R.x1, R.z0, R.z1, y, col);
-    band(R.x0, R.x1, R.z1 - 0.12, R.z1, y, col);
-  }
-  const cove = (x0, x1, z0, z1) => trim.add(G.box(1, 1, 1), { pos: [(x0 + x1) / 2, 0.45, (z0 + z1) / 2], scale: [Math.max(0.5, x1 - x0), 0.9, Math.max(0.5, z1 - z0)], color: 0x2f2a28, rough: 0.5 });
-  cove(R.x0, R.x1, R.z0, R.z0 + 0.4); cove(R.x0, R.x0 + 0.4, R.z0, R.z1); cove(R.x1 - 0.4, R.x1, R.z0, R.z1); cove(R.x0, P.x0, R.z1 - 0.4, R.z1); cove(D.x1, R.x1, R.z1 - 0.4, R.z1); cove(P.x1, D.x0, R.z1 - 0.4, R.z1);
-  for (let x = R.x0 + 22; x < R.x1; x += 34) trim.add(G.box(2.4, 3, R.z1 - R.z0), { pos: [x, R.h - 1.5, (R.z0 + R.z1) / 2], color: 0x3b2a1c, rough: 0.8 });
-  trim.add(G.cyl(2.3, 2.3, R.x1 - R.x0 - 4, 14), { pos: [(R.x0 + R.x1) / 2, 39, -62], rot: [0, 0, H], color: 0xaab0b5, rough: 0.35, metal: 1 });
-  for (let x = R.x0 + 12; x < R.x1; x += 30) trim.add(G.torus(2.38, 0.16, 5, 16), { pos: [x, 39, -62], rot: [0, H, 0], color: C.steelDark, rough: 0.4, metal: 1 });
-  trim.add(G.cyl(0.5, 0.5, R.x1 - R.x0 - 4, 8), { pos: [(R.x0 + R.x1) / 2, 41.5, 10], rot: [0, 0, H], color: 0xb7532b, rough: 0.35, metal: 1 });
-  trim.add(G.cyl(0.35, 0.35, R.x1 - R.x0 - 4, 8), { pos: [(R.x0 + R.x1) / 2, 41.8, 11.6], rot: [0, 0, H], color: 0x8fa3b0, rough: 0.35, metal: 1 });
+  const cove = (x0, x1, z0, z1) => slab(tStone, x0, x1, 0, 5.2, z0, z1);                    // a course of rough stone at the foot of the walls
+  cove(R.x0, R.x1, R.z0, R.z0 + 0.7); cove(R.x0, R.x0 + 0.7, R.z0, R.z1); cove(R.x1 - 0.7, R.x1, R.z0, R.z1); cove(R.x0, P.x0, R.z1 - 0.7, R.z1); cove(D.x1, R.x1, R.z1 - 0.7, R.z1); cove(P.x1, D.x0, R.z1 - 0.7, R.z1);
+  // the roof: heavy cross beams on two long purlins, boards above
+  const BEAMS = []; for (let x = R.x0 + 12; x < R.x1 - 4; x += 19.6) BEAMS.push(x);
+  for (const x of BEAMS) slab(tBeam, x - 1.8, x + 1.8, R.h - 5, R.h - 0.6, R.z0, R.z1, { swapUV: false });
+  for (const z of [R.z0 + 1.2, -29.5, R.z1 - 1.2]) slab(tBeam, R.x0, R.x1, R.h - 2.4, R.h, z - 1.4, z + 1.4, { swapUV: true });
+  for (const x of BEAMS) for (const z of [R.z0 + 0.9, R.z1 - 0.9]) slab(tStone, x - 2.4, x + 2.4, R.h - 9, R.h - 5, z - 0.9, z + 0.9);      // stone corbels under the beam ends
   // door frame to the corridor
   trim.add(G.box(1.2, D.h + 1, 1.6), { pos: [D.x0 - 0.2, (D.h + 1) / 2, R.z1], color: 0x5a3a22, rough: 0.6 });
   trim.add(G.box(1.2, D.h + 1, 1.6), { pos: [D.x1 + 0.2, (D.h + 1) / 2, R.z1], color: 0x5a3a22, rough: 0.6 });
@@ -80,12 +81,12 @@ export function buildKitchen() {
   const lampGeo = G.lathe(lampProfile, 20);
   const lamp = (x, z, y = 26.5, col = 0x1f5140) => {
     lamps.add(G.cyl(0.07, 0.07, R.h - y - 3, 5), { pos: [x, (R.h + y + 3) / 2, z], color: 0x1a1a1a, rough: 0.6 });
-    lamps.add(lampGeo, { pos: [x, y, z], color: col, rough: 0.25, paint: (px, py, pz, nx, ny, nz, c) => { if (ny < -0.15) c.setRGB(0.9, 0.82, 0.62); } });
-    lamps.add(G.sphere(0.72, 12, 9), { pos: [x, y + 1.25, z], color: 0xffd9a0, rough: 1, emit: 10 });
-    fx.shafts.push({ x, y: y + 0.4, z, r: 9.5, h: y + 0.4, color: [1.0, 0.78, 0.5], a: 0.05 });
-    fx.practicals.push({ x, y: y - 3, z, color: 0xffc48a, intensity: 380, flicker: 0.03 });
+    lamps.add(lampGeo, { pos: [x, y, z], color: col, rough: 0.5, metal: 1, paint: (px, py, pz, nx, ny, nz, c) => { if (ny < -0.15) c.setRGB(0.9, 0.82, 0.62); } });
+    lamps.add(G.sphere(0.72, 12, 9), { pos: [x, y + 1.25, z], color: 0xffe0b0, rough: 1, emit: 7 });
+    fx.shafts.push({ x, y: y + 0.4, z, r: 10.5, h: y + 0.4, color: [1.0, 0.72, 0.4], a: 0.075 });
+    fx.practicals.push({ x, y: y - 1.5, z, color: 0xffb870, intensity: 380, flicker: 0.03 });
   };
-  for (const z of [L.aisleN, L.aisleS, L.aisleP]) for (let x = -92; x <= 80; x += 28.5) lamp(x + (z === L.aisleS ? 14 : 0), z, 26.5, z === L.aisleS ? 0x8c2b22 : 0x1f5140);
+  for (const z of [L.aisleN, L.aisleS, L.aisleP]) for (let x = -92; x <= 80; x += 28.5) lamp(x + (z === L.aisleS ? 14 : 0), z, 26.5, z === L.aisleS ? 0x4a4232 : 0x45362c);      // aged brass and copper shades
 
   // ---------- hot line ----------
   const hot = new Builder(), hotProps = new Builder();
@@ -97,22 +98,22 @@ export function buildKitchen() {
     if (lit) { for (let i = 0; i < 8; i++) fx.flames.push({ x: x + Math.cos(i * PI / 4) * 0.82, y: T + 0.26, z: z + Math.sin(i * PI / 4) * 0.82, s: 0.55, tilt: i * PI / 4 }); }
   };
   const ovenFront = (x, w = 9.6) => {
-    hot.add(G.rbox(w, 6.6, 0.5, 0.2, 2), { pos: [x, 4.9, HZ1 + 0.12], color: 0x9aa1a6, rough: 0.35, metal: 1 });
-    hot.add(G.rbox(w - 3.4, 2.9, 0.2, 0.25, 2), { pos: [x, 5.5, HZ1 + 0.36], color: 0xff7a22, rough: 0.12, emit: 1.6, color2: 0xffb04a });
-    hot.add(G.capsule(0.22, w - 1.6, 8, 3), { pos: [x, 8.55, HZ1 + 0.9], rot: [0, 0, H], color: C.steel, rough: 0.2, metal: 1 });
-    for (const sx of [-1, 1]) hot.add(G.cyl(0.14, 0.14, 0.8, 6), { pos: [x + sx * (w / 2 - 1), 8.55, HZ1 + 0.5], rot: [H, 0, 0], color: C.steel, rough: 0.3, metal: 1 });
+    hot.add(G.rbox(w, 6.6, 0.5, 0.2, 2), { pos: [x, 4.9, HZ1 + 0.12], color: 0x2f2a27, rough: 0.5, metal: 0.5 });
+    hot.add(G.rbox(w - 3.4, 2.9, 0.2, 0.25, 2), { pos: [x, 5.5, HZ1 + 0.36], color: 0xd8501a, rough: 0.12, emit: 1.0, color2: 0xf08a32 });
+    hot.add(G.capsule(0.22, w - 1.6, 8, 3), { pos: [x, 8.55, HZ1 + 0.9], rot: [0, 0, H], color: C.brass, rough: 0.3, metal: 1 });
+    for (const sx of [-1, 1]) hot.add(G.cyl(0.14, 0.14, 0.8, 6), { pos: [x + sx * (w / 2 - 1), 8.55, HZ1 + 0.5], rot: [H, 0, 0], color: C.brass, rough: 0.3, metal: 1 });
     fx.practicals.push({ x, y: 5.5, z: HZ1 + 5, color: 0xff7a2a, intensity: 260, flicker: 0.12 });
   };
   const knobs = (x, n = 5, w = 9) => {
-    hot.add(G.box(11.7, 2.1, 0.3), { pos: [x, 10.75, HZ1 + 0.05], color: 0x8c9398, rough: 0.4, metal: 1 });
+    hot.add(G.box(11.7, 2.1, 0.3), { pos: [x, 10.75, HZ1 + 0.05], color: 0x3a332e, rough: 0.5, metal: 0.5 });
     for (let i = 0; i < n; i++) {
       const kx = x - w / 2 + (i + 0.5) * (w / n);
-      hot.add(G.cyl(0.46, 0.5, 0.5, 10), { pos: [kx, 10.75, HZ1 + 0.42], rot: [H, 0, 0], color: 0x1d1d20, rough: 0.45 });
+      hot.add(G.cyl(0.46, 0.5, 0.5, 10), { pos: [kx, 10.75, HZ1 + 0.42], rot: [H, 0, 0], color: C.brass, rough: 0.35, metal: 1 });
       hot.add(G.box(0.1, 0.52, 0.12), { pos: [kx, 10.95, HZ1 + 0.68], color: 0xd93a2a, rough: 0.4 });
     }
   };
   const body = (x, w = 11.7) => {
-    hot.add(G.rbox(w, 12.2, HZ1 - HZ0 - 0.3, 0.22, 2), { pos: [x, 6.7, HC + 0.1], color: 0xb9c0c5, rough: 0.36, metal: 1 });
+    hot.add(G.rbox(w, 12.2, HZ1 - HZ0 - 0.3, 0.22, 2), { pos: [x, 6.7, HC + 0.1], color: 0x2a2623, rough: 0.52, metal: 0.45 });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) hot.add(G.cyl(0.4, 0.5, 0.7, 8), { pos: [x + sx * (w / 2 - 0.8), 0.35, HC + sz * 4.6], color: 0x2a2a2d, rough: 0.5 });
     hot.add(G.box(w + 0.2, 0.45, HZ1 - HZ0 + 0.2), { pos: [x, T - 0.1, HC], color: 0x35353a, rough: 0.5, metal: 0.7 });
   };
@@ -142,12 +143,12 @@ export function buildKitchen() {
     } else if (kind === 'griddle') {
       knobs(x, 3, 8);
       hot.add(G.rbox(10.6, 0.5, 9.4, 0.15, 1), { pos: [x, T + 0.3, HC], color: 0x4a4a4f, rough: 0.28, metal: 1 });
-      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x9aa1a6, rough: 0.4, metal: 1 });
+      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x2f2a27, rough: 0.5, metal: 0.5 });
       for (let k = 0; k < 5; k++) hotProps.add(G.cyl(0.9, 0.9, 0.28, 10), { pos: [x - 3.4 + k * 1.7, T + 0.7, HC - 1 + (k % 2) * 2.4], color: k % 2 ? 0x7a3a1c : 0x8f4a22, rough: 0.6 });
       fx.steam.push({ x, y: T + 1.2, z: HC, rate: 2.2, size: 2.2 });
     } else if (kind === 'boiler') {
       knobs(x, 2, 6);
-      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x9aa1a6, rough: 0.4, metal: 1 });
+      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x2f2a27, rough: 0.5, metal: 0.5 });
       hot.add(G.box(9.4, 0.3, 8.4), { pos: [x, T + 0.28, HC], color: 0x9fc4c9, rough: 0.05 });
       for (const dx of [-2.4, 2.4]) for (const dz of [-2, 2]) {
         hotProps.add(G.cyl(1.5, 1.3, 1.4, 12, true), { pos: [x + dx, T + 0.9, HC + dz], color: C.steel, rough: 0.3, metal: 1 });
@@ -156,7 +157,7 @@ export function buildKitchen() {
       fx.steam.push({ x: x - 2, y: T + 1.5, z: HC, rate: 3.2, size: 3 }); fx.steam.push({ x: x + 2, y: T + 1.5, z: HC, rate: 3.2, size: 3 });
     } else if (kind === 'fryer') {
       knobs(x, 2, 6);
-      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x9aa1a6, rough: 0.4, metal: 1 });
+      hot.add(G.rbox(9.6, 5.6, 0.4, 0.2, 1), { pos: [x, 5.0, HZ1 + 0.1], color: 0x2f2a27, rough: 0.5, metal: 0.5 });
       for (const dx of [-2.6, 2.6]) {
         hot.add(G.box(4.4, 0.3, 8.2), { pos: [x + dx, T + 0.26, HC], color: 0xc98a1c, rough: 0.08 });
         hotProps.add(G.box(3.6, 1.2, 3.6), { pos: [x + dx, T + 0.9, HC - 1.5], color: 0x8d9499, rough: 0.4, metal: 1 });
@@ -165,7 +166,7 @@ export function buildKitchen() {
       fx.steam.push({ x, y: T + 1.3, z: HC, rate: 1.6, size: 2 });
     } else if (kind === 'fridge') {
       for (const dx of [-2.9, 2.9]) {
-        hot.add(G.rbox(5.4, 9.6, 0.4, 0.2, 1), { pos: [x + dx, 6.2, HZ1 + 0.1], color: 0xa9b0b5, rough: 0.35, metal: 1 });
+        hot.add(G.rbox(5.4, 9.6, 0.4, 0.2, 1), { pos: [x + dx, 6.2, HZ1 + 0.1], color: 0x5a3d28, rough: 0.7 });
         hot.add(G.capsule(0.2, 4, 8, 2), { pos: [x + dx - Math.sign(dx) * 2, 6.4, HZ1 + 0.7], color: C.steel, rough: 0.2, metal: 1 });
       }
       PR.cuttingBoard(hotProps, x, T + 0.15, HC + 1.5, { w: 8, d: 5 });
@@ -175,8 +176,8 @@ export function buildKitchen() {
     }
   });
   const hx0 = L.hot.x0 - 1, hx1 = L.hot.x1 + 1.5, hcx = (hx0 + hx1) / 2, hw = hx1 - hx0;
-  wallN(tSteel, hx0, hx1, T, 23.4, HZ0 + 0.25);
-  slab(tSteel, hx0, hx1, 23.2, 23.6, HZ0 + 0.2, HZ0 + 4.6);
+  wallN(tBack, hx0, hx1, T, 23.4, HZ0 + 0.25);
+  slab(tTimber, hx0, hx1, 22.8, 23.6, HZ0 + 0.2, HZ0 + 4.8, { swapUV: true });
   // shelf dressing
   for (let x = hx0 + 3; x < hx1 - 2; x += 3.6) {
     const k = rng();
@@ -188,10 +189,12 @@ export function buildKitchen() {
     else PR.mill(hotProps, x, 23.6, HZ0 + 2.3, 0.9);
   }
   // extraction hood
-  hot.add(G.box(hw, 9, 0.8), { pos: [hcx, 34, HZ1 + 3.6], color: 0xc5cace, rough: 0.3, metal: 1 });
-  hot.add(G.box(hw, 0.8, HZ1 - HZ0 + 4), { pos: [hcx, 38.4, HC + 1.8], color: 0xb4babe, rough: 0.35, metal: 1 });
-  hot.add(G.box(hw, 1.0, 1.4), { pos: [hcx, 29.6, HZ1 + 3.4], color: 0xdfe3e6, rough: 0.25, metal: 1 });
-  for (const sx of [hx0, hx1]) hot.add(G.box(0.8, 9, HZ1 - HZ0 + 4), { pos: [sx, 34, HC + 1.8], color: 0xc5cace, rough: 0.3, metal: 1 });
+  slab(tSteel, hx0, hx1, 29.5, 38.5, HZ1 + 3.2, HZ1 + 4.0);                                  // worn zinc canopy, riveted in panels
+  slab(tSteel, hx0, hx1, 38.0, 38.8, HZ0 + 0.2, HZ1 + 4.0);
+  for (const sx of [hx0, hx1]) slab(tSteel, sx - 0.4, sx + 0.4, 29.5, 38.5, HZ0 + 0.2, HZ1 + 4.0);
+  hot.add(G.box(hw + 0.6, 1.0, 1.2), { pos: [hcx, 29.6, HZ1 + 3.7], color: 0x9a7a3e, rough: 0.35, metal: 1 });      // brass lip
+  hot.add(G.box(hw + 0.4, 0.5, 1.0), { pos: [hcx, 38.3, HZ1 + 3.75], color: 0x5a554c, rough: 0.5, metal: 1 });
+  for (let x = hx0 + 0.2; x <= hx1; x += hw / 9) { hot.add(G.box(0.5, 8.4, 0.16), { pos: [x, 34, HZ1 + 4.05], color: 0x6a655c, rough: 0.5, metal: 1 }); for (const yy of [30.8, 33, 35.2, 37.4]) hot.add(G.sphere(0.2, 6, 4), { pos: [x, yy, HZ1 + 4.14], color: 0x8a857a, rough: 0.4, metal: 1 }); }
   hot.add(G.box(hw - 2, 6, 0.6), { pos: [hcx, 33, HC - 1.5], rot: [0.5, 0, 0], color: 0x55595d, rough: 0.5, metal: 1 });
   for (let x = hx0 + 10; x < hx1 - 6; x += 20) {
     hot.add(G.box(8, 0.25, 0.8), { pos: [x, 30.0, HZ1 + 1.6], color: 0xffe2b8, rough: 1, emit: 4 });
@@ -202,23 +205,12 @@ export function buildKitchen() {
 
   // ---------- island A: the long steel prep table ----------
   const A = L.A, isA = new Builder(), topA = new Builder();
-  slab(tSteel, A.x0, A.x1, A.top - 0.7, A.top, A.z0, A.z1);
-  slab(tSteel, A.x0 + 1, A.x1 - 1, 3.4, 3.8, A.z0 + 1, A.z1 - 1);
-  isA.add(G.box(A.x1 - A.x0 - 0.6, 1.4, 0.3), { pos: [(A.x0 + A.x1) / 2, A.top - 1.4, A.z0 + 0.4], color: 0xaeb5ba, rough: 0.35, metal: 1 });
-  isA.add(G.box(A.x1 - A.x0 - 0.6, 1.4, 0.3), { pos: [(A.x0 + A.x1) / 2, A.top - 1.4, A.z1 - 0.4], color: 0xaeb5ba, rough: 0.35, metal: 1 });
-  for (let x = A.x0 + 1; x <= A.x1 - 0.9; x += (A.x1 - A.x0 - 2) / 6) for (const z of [A.z0 + 1, A.z1 - 1]) {
-    isA.add(G.cyl(0.5, 0.5, A.top - 1, 10), { pos: [x, (A.top - 0.4) / 2 + 0.2, z], color: 0xc3c9cd, rough: 0.28, metal: 1 });
-    isA.add(G.cyl(0.7, 0.8, 0.5, 10), { pos: [x, 0.25, z], color: 0x232326, rough: 0.6 });
-  }
-  // under-shelf storage (seen from the floor aisles)
-  for (let x = A.x0 + 5; x < A.x1 - 4; x += 7.5) {
-    const k = rng(), z = (A.z0 + A.z1) / 2 + (rng() - 0.5) * 6;
-    if (k < 0.3) PR.pot(isA, x, 3.8, z, { r: 2.6, h: 4.2, lid: rng() < 0.6, seg: 14, color: rng() < 0.3 ? C.copper : C.steel });
-    else if (k < 0.5) PR.crate(isA, x, 3.8, z, { w: 5.5, h: 3.6, d: 7, ry: (rng() - 0.5) * 0.3 });
-    else if (k < 0.7) { isA.add(G.rbox(5.4, 3.6, 7.4, 0.3, 2), { pos: [x, 5.6, z], color: 0xe8ebe6, rough: 0.35 }); isA.add(G.rbox(5.7, 0.5, 7.7, 0.2, 1), { pos: [x, 7.55, z], color: rng.pick([C.plasticB, C.plasticR, C.plasticG]), rough: 0.4 }); }
-    else if (k < 0.85) { for (let j = 0; j < 4; j++) PR.bowl(isA, x, 3.8 + j * 0.42, z, { r: 2.4, h: 1.7, seg: 14 }); }
-    else PR.sack(isA, x, 3.8, z, { ry: rng() * 3, s: 0.9 });
-  }
+  slab(tTopA, A.x0, A.x1, A.top - 0.7, A.top, A.z0, A.z1);
+  slab(tTimber, A.x0 + 1, A.x1 - 1, 3.2, 3.8, A.z0 + 1, A.z1 - 1, { swapUV: true });
+  for (const z of [A.z0 + 0.9, A.z1 - 0.9]) slab(tTimber, A.x0 + 0.6, A.x1 - 0.6, A.top - 3.1, A.top - 0.7, z - 0.3, z + 0.3, { swapUV: true });
+  for (const x of [A.x0 + 0.9, A.x1 - 0.9]) slab(tTimber, x - 0.3, x + 0.3, A.top - 3.1, A.top - 0.7, A.z0 + 0.6, A.z1 - 0.6, { swapUV: true });
+  for (let i = 0; i <= 6; i++) for (const z of [A.z0 + 1.2, A.z1 - 1.2]) { const x = A.x0 + 1.2 + i * (A.x1 - A.x0 - 2.4) / 6; slab(tTimber, x - 0.85, x + 0.85, 0, A.top - 0.7, z - 0.85, z + 0.85); }
+  for (let i = 0; i < 12; i++) for (const [z, s2] of [[A.z0 + 0.5, -1], [A.z1 - 0.5, 1]]) if (i % 2 === 0) isA.add(G.sphere(0.3, 8, 6), { pos: [A.x0 + 6 + i * 9.2, A.top - 1.9, z + s2 * 0.2], scale: [1, 1, 0.5], color: C.brass, rough: 0.3, metal: 1 });
   // table-top dressing along both edges; the middle strip is the runway
   const dress = (b, x, z, facing, seed) => {
     const k = Math.floor(seed * 11), ry = (rng() - 0.5) * 0.5;
@@ -298,18 +290,18 @@ export function buildKitchen() {
 
   // ---------- the pass (service counter with heat lamps) ----------
   const ps = new Builder(), psTop = new Builder();
-  slab(tSteel, P.x0, P.x1, P.top - 0.6, P.top, P.z0, P.z1 + 1.5);
-  ps.add(G.box(P.x1 - P.x0, P.top - 1.2, 0.5), { pos: [(P.x0 + P.x1) / 2, (P.top - 1.2) / 2 + 0.6, P.z0 + 0.3], color: 0xb1b8bd, rough: 0.34, metal: 1 });
+  slab(tMarble, P.x0, P.x1, P.top - 0.6, P.top, P.z0, P.z1 + 1.5, { uvScale: 1 / 31 });
+  slab(tTimber, P.x0, P.x1, 0.6, P.top - 0.6, P.z0 + 0.05, P.z0 + 0.6);
   ps.add(G.box(P.x1 - P.x0, 0.6, 9.4), { pos: [(P.x0 + P.x1) / 2, 0.3, P.z0 + 4.8], color: 0x25221f, rough: 0.7 });
   for (let x = P.x0 + 7; x < P.x1; x += 14) {
-    ps.add(G.box(0.3, P.top - 2, 0.2), { pos: [x, P.top / 2, P.z0 + 0.02], color: 0x7f878c, rough: 0.4, metal: 1 });
-    ps.add(G.capsule(0.18, 3, 6, 2), { pos: [x - 3, 9.6, P.z0 - 0.2], rot: [0, 0, H], color: C.steel, rough: 0.2, metal: 1 });
+    ps.add(G.box(0.3, P.top - 2, 0.2), { pos: [x, P.top / 2, P.z0 + 0.02], color: 0x2a1a0e, rough: 0.8 });
+    ps.add(G.capsule(0.18, 3, 6, 2), { pos: [x - 3, 9.6, P.z0 - 0.2], rot: [0, 0, H], color: C.brass, rough: 0.2, metal: 1 });
   }
-  slab(tSteel, P.x0, P.x1, 24.2, 24.7, P.z0 + 1, P.z0 + 7);
-  for (let x = P.x0 + 2; x <= P.x1 - 1; x += 19.4) ps.add(G.cyl(0.35, 0.35, 11.4, 8), { pos: [x, P.top + 5.7, P.z0 + 1.6], color: C.steel, rough: 0.25, metal: 1 });
+  slab(tTimber, P.x0, P.x1, 24.0, 24.8, P.z0 + 1, P.z0 + 7, { swapUV: true });
+  for (let x = P.x0 + 2; x <= P.x1 - 1; x += 19.4) ps.add(G.cyl(0.4, 0.4, 11.4, 8), { pos: [x, P.top + 5.7, P.z0 + 1.6], color: C.brass, rough: 0.3, metal: 1 });
   for (let x = P.x0 + 8; x < P.x1 - 4; x += 13.6) {
     ps.add(G.box(10.6, 0.9, 2.4), { pos: [x, 23.7, P.z0 + 4], color: 0x55595d, rough: 0.4, metal: 1 });
-    ps.add(G.capsule(0.3, 9, 8, 3), { pos: [x, 23.1, P.z0 + 4], rot: [0, 0, H], color: 0xff7a26, rough: 1, emit: 11 });
+    ps.add(G.capsule(0.3, 9, 8, 3), { pos: [x, 23.1, P.z0 + 4], rot: [0, 0, H], color: 0xff9a50, rough: 1, emit: 4.5 });
     fx.shafts.push({ x, y: 23.0, z: P.z0 + 4, r: 5.2, h: 9.8, color: [1.0, 0.5, 0.16], a: 0.11, sx: 1.9 });
     fx.practicals.push({ x, y: 20, z: P.z0 + 1, color: 0xff8a36, intensity: 330, flicker: 0.04 });
     if (rng() < 0.55) PR.pastaDish(psTop, x - 2.6, P.top, P.z0 + 4.6, 1, x); else PR.pizza(psTop, x - 2.6, P.top, P.z0 + 4.6, 0.95, x);
@@ -317,7 +309,7 @@ export function buildKitchen() {
     PR.plateStack(psTop, x + 5.6, P.top, P.z0 + 7.2, rng.int(3, 8), 1.8);
   }
   // order tickets
-  ps.add(G.box(P.x1 - P.x0 - 8, 0.3, 0.3), { pos: [(P.x0 + P.x1) / 2, 23.9, P.z0 + 0.9], color: C.steel, rough: 0.25, metal: 1 });
+  ps.add(G.box(P.x1 - P.x0 - 8, 0.3, 0.3), { pos: [(P.x0 + P.x1) / 2, 23.9, P.z0 + 0.9], color: C.brass, rough: 0.25, metal: 1 });
   for (let x = P.x0 + 6; x < P.x1 - 5; x += 2.1) if (rng() < 0.65) ps.add(G.box(1.0, 2.2 + rng() * 1.4, 0.03), { pos: [x, 22.7 - rng() * 0.4, P.z0 + 0.9], rot: [(rng() - 0.5) * 0.2, 0, (rng() - 0.5) * 0.08], color: rng() < 0.2 ? 0xf4d77a : C.paper, rough: 0.8 });
   // bright service room beyond the pass (just a glow with silhouettes)
   const glow = new Builder();
@@ -331,16 +323,14 @@ export function buildKitchen() {
 
   // ---------- west end: walk-in cooler, shelving, the cheese delivery ----------
   const west = new Builder();
-  west.add(G.rbox(1.4, 30, 15, 0.3, 2), { pos: [R.x0 + 0.5, 15, -42], color: 0xc9cfd3, rough: 0.3, metal: 1 });
-  west.add(G.box(0.5, 31.5, 17), { pos: [R.x0 + 0.3, 15.7, -42], color: 0x8a9196, rough: 0.4, metal: 1 });
-  west.add(G.capsule(0.35, 4.6, 8, 3), { pos: [R.x0 + 2.2, 14, -36.4], color: C.steel, rough: 0.2, metal: 1 });
-  west.add(G.rbox(0.3, 5, 5, 0.3, 1), { pos: [R.x0 + 1.25, 22, -42], color: 0x9fd8ff, rough: 0.1, emit: 2.2 });
-  fx.practicals.push({ x: R.x0 + 6, y: 20, z: -42, color: 0x8fd0ff, intensity: 260, flicker: 0.02 });
+  west.add(G.rbox(1.4, 30, 15, 0.3, 2), { pos: [R.x0 + 0.5, 15, -42], color: 0x5a3d28, rough: 0.75 }); for (const yy of [6, 15, 24]) west.add(G.box(0.3, 1.3, 14.4), { pos: [R.x0 + 1.25, yy, -42], color: 0x1c1a19, rough: 0.5, metal: 0.6 });
+  west.add(G.box(0.5, 31.5, 17), { pos: [R.x0 + 0.3, 15.7, -42], color: 0x33210f, rough: 0.8 });
+  west.add(G.capsule(0.35, 4.6, 8, 3), { pos: [R.x0 + 2.2, 14, -36.4], color: C.iron, rough: 0.4, metal: 0.7 });
   const shelving = (b, x0, x1, z, depth, levels = 4, facing = 1) => {
-    for (const x of [x0, x1]) for (const dz of [0, depth * facing]) b.add(G.cyl(0.22, 0.22, 30, 6), { pos: [x, 15, z + dz], color: C.steelDark, rough: 0.4, metal: 1 });
+    for (const x of [x0, x1]) for (const dz of [0, depth * facing]) b.add(G.box(0.7, 30, 0.7), { pos: [x, 15, z + dz], color: 0x4a301c, rough: 0.8 });
     for (let j = 0; j < levels; j++) {
       const y = 2.5 + j * 7.5;
-      b.add(G.box(x1 - x0, 0.25, depth), { pos: [(x0 + x1) / 2, y, z + depth * facing / 2], color: 0xa6adb2, rough: 0.4, metal: 1 });
+      b.add(G.box(x1 - x0, 0.45, depth), { pos: [(x0 + x1) / 2, y - 0.1, z + depth * facing / 2], color: 0x6e4c2e, color2: 0x7c5836, rough: 0.8 });
       for (let x = x0 + 2.4; x < x1 - 1.5;) {
         const k = rng(), zz = z + depth * facing / 2;
         if (k < 0.25) { PR.cardboardBox(b, x + 1.4, y + 0.12, zz, { w: 4.6, h: 3.4 + rng() * 2, d: depth * 0.8, ry: (rng() - 0.5) * 0.15 }); x += 5.4; }
@@ -362,11 +352,11 @@ export function buildKitchen() {
 
   // ---------- east end: dish station ----------
   const east = new Builder();
-  slab(tSteel, R.x1 - 11, R.x1, 12.4, 13, -34, 6);
-  east.add(G.box(10.5, 11, 39), { pos: [R.x1 - 5.5, 6.2, -14], color: 0xaeb5ba, rough: 0.36, metal: 1 });
+  slab(tMarble, R.x1 - 11, R.x1, 12.4, 13, -34, 6);
+  slab(tTimber, R.x1 - 10.6, R.x1 - 0.2, 0.7, 12.4, -33.5, 5.5);
   for (const z of [-26, -14]) east.add(G.box(7, 0.3, 8.5), { pos: [R.x1 - 5.5, 13.02, z], color: 0x3a3d40, rough: 0.2, metal: 1 });
-  east.add(G.torus(2.2, 0.28, 6, 14, PI), { pos: [R.x1 - 1.8, 15.5, -20], rot: [0, H, 0], color: C.steel, rough: 0.15, metal: 1 });
-  east.add(G.cyl(0.28, 0.28, 2.6, 8), { pos: [R.x1 - 1.8, 14.3, -17.8], color: C.steel, rough: 0.15, metal: 1 });
+  east.add(G.torus(2.2, 0.28, 6, 14, PI), { pos: [R.x1 - 1.8, 15.5, -20], rot: [0, H, 0], color: C.brass, rough: 0.25, metal: 1 });
+  east.add(G.cyl(0.28, 0.28, 2.6, 8), { pos: [R.x1 - 1.8, 14.3, -17.8], color: C.brass, rough: 0.15, metal: 1 });
   for (let i = 0; i < 3; i++) PR.plateStack(east, R.x1 - 6, 13, -4 + i * 4.2, rng.int(6, 14), 1.9);
   PR.pot(east, R.x1 - 5, 13, 3, { r: 2.4, h: 3.4 }); PR.pot(east, R.x1 - 5.4, 16.6, 3.2, { r: 2.0, h: 2.8, color: C.copper });
   shelving(east, R.x1 - 7, R.x1 - 1, -76, 22, 4, 1);
@@ -375,30 +365,29 @@ export function buildKitchen() {
   trim.add(G.rbox(14, 0.22, 20, 0.1, 1), { pos: [L.chef.x + 4, 0.11, L.chef.z], color: 0x18181a, rough: 0.9 });
 
   // ---------- back corridor ----------
-  const K = L.corr, cor = new Builder(), tGreen = new TBuilder(1 / 30);
-  const mGreen = std(TX.plaster(), { color: 0xa9b79a, envMapIntensity: 0.3 });
+  const K = L.corr, cor = new Builder(), tGreen = tPlaster;
   wallW(tTile, K.z0, K.z1, 0, 18, K.x0); wallE(tTile, K.z0, K.z1, 0, 18, K.x1);
   wallW(tGreen, K.z0, K.z1, 18, K.h, K.x0); wallE(tGreen, K.z0, K.z1, 18, K.h, K.x1);
-  tGreen.add(G.plane(1, 1), { pos: [(K.x0 + K.x1) / 2, K.h, (K.z0 + K.z1) / 2], rot: [H, 0, 0], scale: [K.x1 - K.x0, K.z1 - K.z0, 1] });
+  tCeil.add(G.plane(1, 1), { pos: [(K.x0 + K.x1) / 2, K.h, (K.z0 + K.z1) / 2], rot: [H, 0, 0], scale: [K.x1 - K.x0, K.z1 - K.z0, 1] });
   // the wall the swing doors sit in, plus the warm dining-room glow behind them
   wallS(tGreen, K.x0, K.x1, 30, K.h, K.z1); wallS(tGreen, K.x0, K.x0 + 3, 0, 30, K.z1); wallS(tGreen, K.x1 - 3, K.x1, 0, 30, K.z1);
   glow.add(G.plane(1, 1), { pos: [(K.x0 + K.x1) / 2, 18, K.z1 + 58], rot: [0, PI, 0], scale: [90, 50, 1], color: 0xffa24a, color2: 0xffe6b0, rough: 1, emit: 2.2 });
   wallW(tGreen, K.z1, K.z1 + 60, 0, 44, K.x0 - 30); wallE(tGreen, K.z1, K.z1 + 60, 0, 44, K.x1 + 30);
   for (let z = K.z0 + 12; z < K.z1 - 4; z += 23) {
-    cor.add(G.box(1.6, 0.5, 9), { pos: [(K.x0 + K.x1) / 2, K.h - 0.5, z], color: 0x8f9692, rough: 0.5, metal: 0.6 });
-    cor.add(G.capsule(0.32, 7.6, 8, 3), { pos: [(K.x0 + K.x1) / 2, K.h - 1.1, z], rot: [H, 0, 0], color: 0xdfffe6, rough: 1, emit: 9 });
-    fx.practicals.push({ x: (K.x0 + K.x1) / 2, y: K.h - 6, z, color: 0xd6ffe2, intensity: 520, flicker: 0.1, group: 'corr' });
+    slab(tBeam, K.x0, K.x1, K.h - 3.2, K.h, z - 7.6, z - 5.2); cor.add(G.cyl(0.08, 0.08, 5, 5), { pos: [(K.x0 + K.x1) / 2, K.h - 2.5, z], color: 0x1a1a1a, rough: 0.6 }); cor.add(G.cone(2.6, 1.6, 14), { pos: [(K.x0 + K.x1) / 2, K.h - 5.2, z], color: 0xb4683a, rough: 0.35, metal: 1 });
+    cor.add(G.sphere(0.8, 10, 8), { pos: [(K.x0 + K.x1) / 2, K.h - 6.1, z], color: 0xffd9a0, rough: 1, emit: 10 }); fx.shafts.push({ x: (K.x0 + K.x1) / 2, y: K.h - 5.6, z, r: 10, h: K.h - 5.6, color: [1.0, 0.72, 0.4], a: 0.07 });
+    fx.practicals.push({ x: (K.x0 + K.x1) / 2, y: K.h - 4.5, z, color: 0xffc084, intensity: 300, flicker: 0.06, group: 'corr' });
   }
   for (const [x, f] of [[K.x0 + 0.5, 1], [K.x1 - 0.5, -1]]) {
     cor.add(G.cyl(0.4, 0.4, K.z1 - K.z0, 8), { pos: [x + f * 0.4, K.h - 3, (K.z0 + K.z1) / 2], rot: [H, 0, 0], color: 0xa8563a, rough: 0.4, metal: 0.8 });
-    cor.add(G.box(0.5, 0.9, K.z1 - K.z0), { pos: [x - f * 0.2, 0.45, (K.z0 + K.z1) / 2], color: 0x2f2a28, rough: 0.5 });
+    slab(tStone, x - 0.6, x + 0.3 * f + (f > 0 ? 0 : 0.3), 0, 5.2, K.z0, K.z1);
   }
   const sideShelf = (z0, z1, left) => {
     const x = left ? K.x0 + 0.6 : K.x1 - 0.6 - 4.6;
-    for (const z of [z0, z1]) for (const dx of [0, 4.6]) cor.add(G.cyl(0.2, 0.2, 26, 6), { pos: [x + dx, 13, z], color: C.steelDark, rough: 0.4, metal: 1 });
+    for (const z of [z0, z1]) for (const dx of [0, 4.6]) cor.add(G.box(0.6, 26, 0.6), { pos: [x + dx, 13, z], color: 0x4a301c, rough: 0.8 });
     for (let j = 0; j < 4; j++) {
       const y = 1.6 + j * 6.4;
-      cor.add(G.box(4.6, 0.25, z1 - z0), { pos: [x + 2.3, y, (z0 + z1) / 2], color: 0xa6adb2, rough: 0.4, metal: 1 });
+      cor.add(G.box(4.6, 0.4, z1 - z0), { pos: [x + 2.3, y - 0.08, (z0 + z1) / 2], color: 0x6e4c2e, rough: 0.8 });
       for (let z = z0 + 1.8; z < z1 - 1.4;) {
         const k = rng();
         if (k < 0.3) { PR.cardboardBox(cor, x + 2.3, y + 0.12, z + 1.6, { w: 3.8, h: 3 + rng() * 1.8, d: 4.2, ry: (rng() - 0.5) * 0.2 }); z += 5; }
@@ -412,7 +401,7 @@ export function buildKitchen() {
   sideShelf(K.z0 + 26, K.z0 + 52, true); sideShelf(K.z0 + 34, K.z0 + 58, false); sideShelf(K.z0 + 66, K.z0 + 94, true); sideShelf(K.z0 + 72, K.z0 + 98, false);
   // lockers + a mop near the kitchen door (the two workers argue here)
   for (let i = 0; i < 3; i++) {
-    cor.add(G.rbox(4.6, 26, 3.6, 0.2, 1), { pos: [K.x1 - 2.2, 13.4, K.z0 + 5 + i * 4.8], color: [0x5f7f8f, 0x6d8e9c, 0x587585][i], rough: 0.45, metal: 0.4 });
+    cor.add(G.rbox(4.6, 26, 3.6, 0.2, 1), { pos: [K.x1 - 2.2, 13.4, K.z0 + 5 + i * 4.8], color: [0x5a3d28, 0x64452c, 0x523724][i], rough: 0.75 });
     cor.add(G.box(0.2, 1.4, 0.3), { pos: [K.x1 - 4.6, 14, K.z0 + 6.4 + i * 4.8], color: C.steel, rough: 0.3, metal: 1 });
     for (let j = 0; j < 4; j++) cor.add(G.box(0.12, 0.2, 2.4), { pos: [K.x1 - 4.56, 22 + j * 0.6, K.z0 + 5 + i * 4.8], color: 0x2a3338, rough: 0.6 });
   }
@@ -494,16 +483,21 @@ export function buildKitchen() {
   for (let x = hx0 + 4; x < hx1 - 3; x += 5.3) if (rng() < 0.6) kit.add(G.box(0.5 + rng() * 0.6, 1.5 + rng() * 3.5, 0.04), { pos: [x + rng() * 3, 28 - rng() * 1.5, HZ1 + 4.02], color: 0x6f6252, rough: 0.6, metal: 0.4 });
   fx.steam.push({ x: R.x1 - 5.5, y: 13.6, z: -26, rate: 2.4, size: 2.8 });
 
+  // ---------- the trattoria dressing: sacks, crates, cheeses, hanging hams, arches, windows ----------
+  if (!new URLSearchParams(location.search).has("nodress")) dressTrattoria({ root, fx, std, slab, tStone, tTimber, tPlaster, BEAMS, mats });
+
   // ---------- assemble ----------
   const add = (m, cast = true, receive = true) => { m.castShadow = cast; m.receiveShadow = receive; root.add(m); return m; };
   add(tFloor.mesh(mFloor), false, true).name = 'floor';
-  add(tTile.mesh(mTile), false, true);
+  add(tBack.mesh(mTile), false, true);
+  add(tSteel.mesh(mSteel), true, true);
+  add(tStone.mesh(mStone), true, true);
+  add(tTimber.mesh(mTimber), true, true);
+  add(tBeam.mesh(mBeam), false, true);
   add(tPlaster.mesh(mPlaster), false, true);
   add(tCeil.mesh(mCeil), false, false);
-  add(tGreen.mesh(mGreen), false, false);
-  add(tSteel.mesh(mSteel), true, true);
   add(tMarble.mesh(mMarble), true, true);
-  add(tWood.mesh(mWood), true, true);
+  add(tTopA.mesh(mTopA), true, true);
   add(trim.mesh(VPBR), false, true);
   add(lamps.mesh(VPBR_DS), false, false);
   add(hot.mesh(VPBR), true, true); add(hotProps.mesh(VPBR), true, true);

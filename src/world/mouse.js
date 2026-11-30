@@ -1,153 +1,190 @@
-// Nino, the hero: a grown rat with a red neckerchief who has just stolen a wedge of cheese.
+// Nino, the hero: a brown rat who has just stolen a wedge of cheese - and carries it off in his teeth.
 // His body is one continuous sculpted, skinned mesh with a combed coat of shell fur (built by tools/sculpt).
-// Nothing is played back from files: every frame a pose is computed (body keys + feet placed by IK so they really
-// stand on the ground), then springs add the things that trail behind - ears, scarf, whiskers, tail - and a small
-// "acting" layer keeps the face alive: blinks, darting eyes, lids that follow the gaze, breathing.
+// He is a QUADRUPED. Nothing is played back from files: every frame a pose is computed (trunk keys + all four feet
+// placed by IK so they really stand on the ground), then springs add the things that trail behind - ears, whiskers,
+// tail - and a small "acting" layer keeps the face alive: blinks, a working nose, breathing.
 import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import { makeCharMaterial } from '../engine/charmat.js';
 import { makeEyeMaterial, eyeGeometry, aimEye } from '../engine/eyes.js';
 import { Spring, clamp, lerp, smooth, noise1, ease, TAU } from '../engine/util.js';
 
-const PINK = 0xe0a09c;
+const PINK = 0xc69a94;
+const CS = 0.27;                 // the wedge he carries, against the sculpted cheese
 
 export const POSE_KEYS = [
   'hipY', 'hipZ', 'pitch', 'roll', 'yaw', 'squash', 'lean', 'twist', 'sway', 'headP', 'headY', 'headR',
-  'aLp', 'aLa', 'aLe', 'aLt', 'aRp', 'aRa', 'aRe', 'aRt', 'gripL', 'gripR',
-  'lLp', 'lLk', 'lLa', 'lRp', 'lRk', 'lRa',                                  // legs by angle (ik = 0)
-  'ik', 'fLx', 'fLy', 'fLz', 'fLp', 'fRx', 'fRy', 'fRz', 'fRp',              // legs by foot placement (ik = 1): ball of the foot + heel lift
+  'aLp', 'aLa', 'aLe', 'aLt', 'aRp', 'aRa', 'aRe', 'aRt', 'gripL', 'gripR',  // forelegs by angle (where ika / hL / hR leave them free)
+  'lLp', 'lLk', 'lLa', 'lRp', 'lRk', 'lRa',                                  // hind legs by angle (ik = 0)
+  'ik', 'fLx', 'fLy', 'fLz', 'fLp', 'fRx', 'fRy', 'fRz', 'fRp',              // hind legs by foot placement (ik = 1): ball of the foot + heel lift
   'earB', 'earS', 'eye', 'brow', 'mouth', 'lookX', 'lookY', 'squint',
-  'chRx', 'chRy', 'chRz', 'chX', 'chY', 'chZ', 'tailUp',
-  'hL', 'hR', 'gLx', 'gLy', 'gLz', 'gRx', 'gRy', 'gRz', 'wristL', 'wristR',      // hands holding the cheese (h = 1): where each wrist goes, in the cheese's own space
+  'chRx', 'chRy', 'chRz', 'chX', 'chY', 'chZ', 'tailUp',                     // the cheese, in the space of his HEAD
+  'hL', 'hR', 'gLx', 'gLy', 'gLz', 'gRx', 'gRy', 'gRz', 'wristL', 'wristR',      // forepaws holding the cheese (h = 1): where each wrist goes, in the cheese's own space
+  'pelvis',                                                                  // pitch of the pelvis (- = tucked under / sitting up); `lean` arches the spine
+  'ika', 'pLx', 'pLy', 'pLz', 'pLp', 'pRx', 'pRy', 'pRz', 'pRp',             // forelegs by paw placement (ika = 1): ball of the paw + wrist lift
+  'bite', 'tailW',                                                           // jaws gripping the cheese; how much the tail whips with the stride
 ];
-export function makePose() { const p = {}; for (const k of POSE_KEYS) p[k] = 0; p.squash = 1; p.eye = 1; p.hipY = 0.5; return p; }
+export function makePose() { const p = {}; for (const k of POSE_KEYS) p[k] = 0; p.squash = 1; p.eye = 1; p.hipY = 0.5; p.ik = 1; p.ika = 1; return p; }
 export function copyPose(a, b) { for (const k of POSE_KEYS) a[k] = b[k]; return a; }
 export function mixPose(out, a, b, t) { for (const k of POSE_KEYS) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
 // ------------------------------------------------------------------ poses
-// The cheese lives in the space of his chest; whichever hands are "on" it (hL / hR) are placed on it by IK.
-// carry = slung over the left shoulder like a sack, lying on his back - so the player, who runs behind him, always sees the prize.
-function carry(p, bounce = 0, flat = 0) {
-  p.chX = 0.1; p.chY = 0.045 + bounce * 0.012; p.chZ = -0.275 + flat * 0.03; p.chRx = -0.95 - flat * 0.45; p.chRy = 0.22; p.chRz = 0.12;
-  p.hL = 1; p.gLx = 0.03; p.gLy = 0.05; p.gLz = 0.16; p.wristL = -0.5; p.gripL = 0.9;
-  p.aLp = 2.3; p.aLa = 0.5; p.aLe = 2.3; p.aLt = 0;                 // (only seen while blending in and out of IK)
-  p.hR = 0; p.gRx = -0.15; p.gRy = 0; p.gRz = 0; p.wristR = 0;
+// The cheese lives in the space of his head. carry = gripped crosswise in his jaws, the way a rat really makes off with
+// food: both ends of the wedge stick out past his cheeks, so the player, who runs behind him, still sees the prize.
+function carry(p, bounce = 0) {
+  p.chX = 0.008; p.chY = -0.088 + bounce * 0.003; p.chZ = 0.29; p.chRx = 0.1; p.chRy = 1.5; p.chRz = 0.03; p.bite = 1;
+  p.hL = 0; p.hR = 0; p.gLx = 0; p.gLy = 0; p.gLz = 0; p.gRx = 0; p.gRy = 0; p.gRz = 0; p.wristL = 0; p.wristR = 0; p.gripL = 0; p.gripR = 0;
 }
-// clutch = hugged to the chest with both paws
-function clutch(p, x = 0, y = 0.0, z = 0.25) {
-  p.chX = x; p.chY = y; p.chZ = z; p.chRx = 0.25; p.chRy = 0.5; p.chRz = 0;
-  p.hL = 1; p.hR = 1; p.gLx = 0.17; p.gLy = -0.05; p.gLz = -0.03; p.gRx = -0.1; p.gRy = -0.06; p.gRz = 0.13; p.wristL = 0.3; p.wristR = 0.3; p.gripL = 0.5; p.gripR = 0.5;
-  p.aLp = 0.9; p.aLa = 0.3; p.aLe = 2.0; p.aLt = -0.7; p.aRp = 0.9; p.aRa = 0.3; p.aRe = 2.0; p.aRt = 0.7;
+// clutch = sitting up, the wedge held under his chin in both forepaws
+function clutch(p, x = 0, y = -0.2, z = 0.27) {
+  p.chX = x; p.chY = y; p.chZ = z; p.chRx = -0.75; p.chRy = 1.5; p.chRz = 0; p.bite = 0;
+  p.hL = 1; p.hR = 1; p.gLx = 0.0; p.gLy = -0.035; p.gLz = 0.085; p.gRx = 0.0; p.gRy = -0.035; p.gRz = -0.1; p.wristL = 1.0; p.wristR = 1.0; p.gripL = 0.6; p.gripR = 0.6;
+  tuck(p);
 }
+// forelegs folded up against the chest (what they do when they are not on the floor and not holding anything)
+function tuck(p, k = 1) { p.aLp = 0.75 * k; p.aLa = 0.12; p.aLe = 1.75 * k; p.aLt = 0; p.aRp = 0.75 * k; p.aRa = 0.12; p.aRe = 1.75 * k; p.aRt = 0; }
 function feet(p, on = 1) { p.ik = on; p.fLx = 0; p.fLy = 0; p.fLz = 0; p.fLp = 0; p.fRx = 0; p.fRy = 0; p.fRz = 0; p.fRp = 0; }
+function paws(p, on = 1) { p.ika = on; p.pLx = 0; p.pLy = 0; p.pLz = 0; p.pLp = 0; p.pRx = 0; p.pRy = 0; p.pRz = 0; p.pRp = 0; }
 function legsFK(p, lp, lk, la, rp = lp, rk = lk, ra = la) { p.ik = 0; p.lLp = lp; p.lLk = lk; p.lLa = la; p.lRp = rp; p.lRk = rk; p.lRa = ra; }
-// one foot through a running stride. u: 0..1, 0 = the moment it strikes. Returns [forward, height, heel lift]
-function stride(u, len, lift) {
+// all four on the floor, at ease: every pose starts from this
+function stand(p) {
+  feet(p); paws(p); tuck(p, 0.3);
+  p.hipY = 0.5; p.hipZ = 0; p.pitch = 0; p.roll = 0; p.yaw = 0; p.squash = 1; p.pelvis = 0; p.lean = 0; p.twist = 0; p.sway = 0;
+  p.headP = 0; p.headY = 0; p.headR = 0; p.earB = 0; p.earS = 0; p.eye = 1; p.brow = 0; p.mouth = 0; p.lookX = 0; p.lookY = 0; p.squint = 0; p.tailUp = 0.1; p.tailW = 0;
+}
+// sitting up on his haunches (k: 0 = on all fours, 1 = bolt upright): hind feet stay flat where they are, forepaws leave the floor
+function rear(p, k) {
+  p.hipY = lerp(p.hipY, 0.335, k); p.hipZ = lerp(p.hipZ, 0.07, k); p.pelvis = lerp(p.pelvis, -1.12, k); p.lean = lerp(p.lean, 0.42, k);
+  p.headP = p.headP + 0.78 * k; p.ika = p.ika * (1 - smooth(k * 1.6)); tuck(p, k); p.tailUp = lerp(p.tailUp, 0, k);
+}
+// one foot through a bounding stride. u: 0..1, 0 = the moment it strikes; S = share of the stride spent on the ground;
+// it lands at zF, pushes back to zB, peels onto its toes and swings forward again. Returns [forward, height, heel lift]
+const _st = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];          // (the four feet's results: nothing is allocated per frame)
+function stride(o, u, S, zF, zB, lift, toe, trail = 0) {
   u = ((u % 1) + 1) % 1;
-  const S = 0.36;                                                  // share of the stride spent on the ground
-  if (u < S) { const s = u / S; return [len * (0.5 - s), 0, 0.12 + 0.86 * Math.pow(s, 2.4)]; }
+  if (u < S) { const s = u / S; o[0] = lerp(zF, zB, s); o[1] = 0; o[2] = 0.12 * (1 - clamp(s * 4)) + toe * Math.pow(s, 2.2); return o; }
   const w = (u - S) / (1 - S);
-  const z = len * (-0.5 + smooth(w) + 0.07 * Math.sin(Math.PI * w) * w);
-  const y = lift * Math.pow(Math.sin(Math.PI * Math.pow(w, 0.78)), 1.1);
-  const fp = w < 0.16 ? lerp(0.98, 1.3, smooth(w / 0.16)) : w < 0.76 ? lerp(1.3, -0.28, smooth((w - 0.16) / 0.6)) : lerp(-0.28, 0.12, smooth((w - 0.76) / 0.24));
-  return [z, y, fp];
+  if (trail > 0) {
+    // a hind foot: after the push it stretches out BEHIND him with the sole turned up (never dangling under the rump),
+    // then it is whipped forward under the belly to land flat
+    const out = Math.sin(Math.PI * clamp(w / 0.52)), fwd = smooth(clamp((w - 0.3) / 0.7));
+    o[0] = lerp(zB, zF, fwd) - trail * out; o[1] = lift * (0.8 * out + 0.5 * Math.sin(Math.PI * w));
+    o[2] = w < 0.22 ? lerp(toe, 2.6, smooth(w / 0.22)) : lerp(2.6, 0.12, smooth(clamp((w - 0.42) / 0.42)));
+    return o;
+  }
+  // a forepaw: it trails for a moment with the palm turned up, then is whipped forward, nearly level, to land flat
+  o[0] = lerp(zB, zF, smooth(clamp((w - 0.1) / 0.9))) - (zF - zB) * 0.07 * Math.sin(Math.PI * clamp(w / 0.3)); o[1] = lift * Math.sin(Math.PI * Math.pow(w, 0.7));
+  o[2] = w < 0.22 ? lerp(toe, toe * 1.3, smooth(w / 0.22)) : lerp(toe * 1.3, 0.12, smooth(clamp((w - 0.22) / 0.5)));
+  return o;
 }
 export const POSES = {
-  // phase: radians, one full cycle = two steps (0 = the left foot strikes)
+  // phase: radians, one full cycle = one bound (0 = the leading forepaw strikes)
+  // A rodent's gallop: the forepaws land one just after the other; while they carry him the spine arches and the hind
+  // legs swing forward to land AHEAD of where the forepaws stood; then the back straightens, he stretches out and flies.
   run(p, ph, k = 1) {
-    const c = Math.cos(ph), s = Math.sin(ph), u = ph / TAU;
-    const L = stride(u, 0.7 * k, 0.21), R = stride(u + 0.5, 0.7 * k, 0.21);
-    p.ik = 1; p.fLx = -0.03; p.fLz = L[0] + 0.02; p.fLy = L[1]; p.fLp = L[2]; p.fRx = 0.03; p.fRz = R[0] + 0.02; p.fRy = R[1]; p.fRp = R[2];
-    p.hipY = 0.452 - 0.04 * Math.cos(2 * (ph - 1.13)) * k; p.hipZ = 0.02;
-    p.pitch = 0; p.roll = 0; p.yaw = 0; p.squash = 1 + 0.03 * Math.cos(2 * (ph - 1.13) + 0.9);
-    p.lean = 0.6; p.twist = 0.5 * c * k; p.sway = 0.1 * s * k;
-    p.headP = -0.6 + 0.045 * Math.cos(2 * ph + 0.4); p.headY = -0.42 * c * k; p.headR = -0.04 * s;
-    carry(p, Math.cos(2 * ph + 0.6));
-    p.aRp = 0.2 + 1.0 * c * k; p.aRa = 0.22; p.aRe = 1.45 - 0.35 * c; p.aRt = 0.15; p.gripR = 0.45;
-    p.earB = 0.6 + 0.07 * Math.cos(2 * ph + 1); p.earS = 0.08;
-    p.eye = 1.14; p.brow = -0.12; p.mouth = 0.1 + 0.07 * Math.cos(2 * ph); p.lookX = 0; p.lookY = 0.05; p.squint = 0; p.tailUp = 0.38;
+    const u = ph / TAU, cs = (a) => Math.cos(TAU * (u - a));
+    stand(p);
+    const FL = stride(_st[0], u, 0.27, 0.19, -0.2, 0.12, 0.85), FR = stride(_st[1], u - 0.1, 0.27, 0.19, -0.2, 0.12, 0.85);
+    const HL = stride(_st[2], u - 0.37, 0.27, 0.35, -0.46, 0.15, 1.2, 0.24), HR = stride(_st[3], u - 0.43, 0.27, 0.35, -0.46, 0.15, 1.2, 0.24);
+    p.fLx = 0.05; p.fLz = HL[0] * k; p.fLy = HL[1]; p.fLp = HL[2]; p.fRx = -0.05; p.fRz = HR[0] * k; p.fRy = HR[1]; p.fRp = HR[2];
+    p.pLz = FL[0] * k + 0.03; p.pLy = FL[1]; p.pLp = FL[2]; p.pRz = FR[0] * k + 0.03; p.pRy = FR[1]; p.pRp = FR[2];
+    p.lean = 0.2 + 0.36 * cs(0.38) * k;                     // + = gathered (hind feet landing under him), - = stretched out
+    p.pelvis = -0.12 - 0.22 * cs(0.45) * k;                 // the rump tucks under as the hind legs come through, the nose lifts for the launch
+    p.hipY = 0.5 + 0.06 * cs(0.92) * k; p.hipZ = 0.02 * cs(0.7);
+    p.squash = 1 + 0.02 * cs(0.75);
+    p.sway = 0.06 * Math.sin(TAU * u) * k; p.twist = 0.05 * Math.sin(TAU * (u - 0.2)) * k;
+    p.headP = -0.1 - (p.pelvis + p.lean) * 0.92; p.headR = -0.03 * Math.sin(TAU * u);        // the head stays level while the body works under it
+    carry(p, cs(0.5));
+    p.earB = 0.3 + 0.08 * cs(0.1); p.earS = 0.25;
+    p.eye = 1.1; p.brow = -0.1; p.lookY = 0.05; p.tailUp = 0.3; p.tailW = 1;
   },
-  // u: 0..1 through the jump, vy: +1 rising .. -1 falling
+  // u: 0..1 through the jump, vy: +1 rising .. -1 falling. A long stretched leap: forelegs reaching, hind legs trailing, then gathering to land
   air(p, u, vy) {
     const rise = clamp(vy), fall = clamp(-vy), apex = 1 - Math.abs(vy);
-    p.hipY = 0.5; p.hipZ = 0; p.pitch = -0.26 * rise + 0.28 * fall; p.roll = 0; p.yaw = 0;
-    p.squash = 1 + 0.18 * rise - 0.02 * apex + 0.07 * fall;
-    p.lean = 0.3 + 0.15 * apex; p.twist = 0; p.sway = 0;
-    p.headP = -0.3 - 0.2 * fall; p.headY = 0; p.headR = 0;
-    // the cheese floats off his back for a moment; the free arm is flung up for balance
-    carry(p, 0); p.chY += 0.05 * apex + 0.03 * fall; p.chZ -= 0.03 * apex;
-    p.aRp = 0.6 + 1.9 * rise + 2.3 * apex + 1.2 * fall; p.aRa = 0.5 + 0.3 * apex; p.aRe = 0.7 - 0.3 * apex; p.aRt = 0; p.gripR = 0.1;
-    // legs: push off long, tuck at the top, reach for the ground
-    legsFK(p, 0.1 * rise + 1.5 * apex + 0.95 * fall, 0.35 * rise + 2.1 * apex + 0.9 * fall, -0.9 * rise + 0.2 * apex + 0.1 * fall,
-      -0.45 * rise + 1.2 * apex + 0.7 * fall, 0.5 * rise + 2.3 * apex + 0.7 * fall, -0.9 * rise + 0.2 * apex + 0.1 * fall);
-    p.earB = 0.2 + 0.7 * rise - 0.45 * fall; p.earS = 0.1 + 0.25 * fall;
-    p.eye = 1.2; p.brow = -0.15; p.mouth = 0.6; p.lookX = 0; p.lookY = 0.1 - 0.4 * fall; p.squint = 0; p.tailUp = 0.2 + 0.6 * fall;
+    stand(p);
+    p.pitch = -0.34 * rise + 0.3 * fall; p.squash = 1 + 0.07 * rise - 0.02 * apex + 0.03 * fall;
+    p.lean = -0.16 * rise - 0.1 * apex + 0.3 * fall; p.pelvis = 0.05 * rise - 0.2 * fall; p.hipY = 0.5 + 0.03 * apex;
+    p.headP = 0.1 + 0.2 * rise - 0.12 * fall;
+    p.pLz = 0.3 * rise + 0.26 * apex + 0.22 * fall; p.pLy = 0.2 * rise + 0.14 * apex + 0.02 * fall; p.pLp = 0.5 * rise + 0.3 * apex - 0.1 * fall;
+    p.pRz = p.pLz - 0.05; p.pRy = p.pLy + 0.01; p.pRp = p.pLp;
+    // hind legs trail out behind, soles up, until late in the fall; then they are thrown forward under him for the landing
+    const g = smooth(clamp((-vy - 0.35) / 0.5));
+    p.fLz = lerp(-0.8 * rise - 0.74 * (1 - rise), 0.26, g); p.fLy = lerp(0.18 + 0.03 * apex, 0.09, g); p.fLp = lerp(2.6, 0.3, g);
+    p.fRz = p.fLz + 0.05; p.fRy = p.fLy; p.fRp = p.fLp; p.fLx = 0.05; p.fRx = -0.05;
+    carry(p, 0);
+    p.earB = 0.5 + 0.5 * rise - 0.3 * fall; p.earS = 0.1 + 0.2 * fall;
+    p.eye = 1.2; p.brow = -0.15; p.lookY = 0.1 - 0.4 * fall; p.tailUp = 0.25 + 0.5 * fall; p.tailW = 0.3;
   },
-  // belly slide: u 0..1
+  // squeezing under something: belly to the floor, flattened, legs splayed. u 0..1
   slide(p, u) {
     const inn = ease.outCubic(clamp(u / 0.22)), out = smooth((u - 0.8) / 0.2), k = inn * (1 - out);
-    p.hipY = lerp(0.45, 0.2, k); p.hipZ = 0.08 * k; p.pitch = 1.3 * k; p.roll = 0; p.yaw = 0; p.squash = 1 - 0.08 * k;
-    p.lean = lerp(0.6, 0.1, k); p.twist = 0; p.sway = 0;
-    p.headP = lerp(-0.5, -1.2, k); p.headY = 0; p.headR = 0;
-    carry(p, 0, k);                                                    // the cheese is pressed flat against his back
-    p.aRp = lerp(0.3, 2.85, k); p.aRa = 0.25; p.aRe = lerp(1.4, 0.2, k); p.aRt = 0; p.gripR = 0.2;
-    legsFK(p, lerp(0.7, 0.12, k), lerp(1.2, 0.25, k), lerp(0.4, -1.0, k), lerp(0.5, -0.05, k), lerp(1.2, 0.45, k), lerp(0.4, -1.0, k));
-    p.ik = 1 - clamp(k * 4);
-    p.fLx = 0; p.fLy = 0; p.fLz = 0; p.fLp = 0; p.fRx = 0; p.fRy = 0; p.fRz = 0; p.fRp = 0;
-    p.earB = lerp(0.6, 1.1, k); p.earS = 0.2 * k; p.eye = 0.9; p.brow = 0.45; p.mouth = 0.15; p.lookX = 0; p.lookY = 0.25 * k; p.squint = 0.4 * k; p.tailUp = 0.9 * k;
-  },
-  // standing still: breathing, shifting his weight, sniffing
-  idle(p, t) {
-    const b = Math.sin(t * 2.2), sh = Math.sin(t * 0.7);
-    feet(p);
-    p.hipY = 0.5 + 0.006 * b; p.hipZ = 0; p.pitch = 0; p.roll = 0; p.yaw = 0; p.squash = 1 + 0.012 * b;
-    p.lean = 0.16 + 0.015 * b; p.twist = 0.06 * sh; p.sway = 0.1 * sh;
-    const sniff = smooth(Math.sin(t * 0.9 + 1) * 3 - 1.8);
-    p.headP = -0.05 + 0.035 * Math.sin(t * 11) * sniff - 0.1 * sniff; p.headY = 0.28 * Math.sin(t * 0.8) * (1 - sniff); p.headR = 0.05 * Math.sin(t * 0.55);
+    stand(p);
+    p.hipY = lerp(0.5, 0.29, k); p.hipZ = 0.04 * k; p.squash = 1 - 0.22 * k; p.lean = -0.06 * k; p.pelvis = 0.03 * k;
+    p.headP = 0.02 * k;
+    p.fLx = 0.14 * k; p.fRx = -0.14 * k; p.fLz = -0.56 * k; p.fRz = -0.5 * k; p.fLp = 2.85 * k; p.fRp = 2.85 * k; p.fLy = 0.05 * k; p.fRy = 0.05 * k;
+    p.pLx = 0.09 * k; p.pRx = -0.09 * k; p.pLz = 0.16 * k; p.pRz = 0.11 * k; p.pLp = 0.1 * k; p.pRp = 0.1 * k;
     carry(p, 0);
-    p.aRp = 0.1 + 0.03 * b; p.aRa = 0.3; p.aRe = 0.5; p.aRt = 0.55; p.gripR = 0.45;         // the free arm hangs loose at his side
-    p.earB = 0.08 + 0.04 * b; p.earS = 0; p.eye = 1; p.brow = 0; p.mouth = 0; p.lookX = 0.3 * Math.sin(t * 0.8); p.lookY = 0; p.squint = 0; p.tailUp = 0.12;
+    p.earB = lerp(0.5, 1.25, k); p.earS = 0.25 * k; p.eye = 0.95; p.brow = 0.3; p.lookY = 0.2 * k; p.squint = 0.35 * k; p.tailUp = 0.02; p.tailW = 0;
   },
-  // caught in the act: frozen, eyes like saucers, cheese clutched to the chest
+  // on all fours: breathing, sniffing the air, nose and whiskers working; every so often he sits up for a better look
+  idle(p, t) {
+    const b = Math.sin(t * 2.6), sh = Math.sin(t * 0.7);
+    stand(p);
+    p.hipY = 0.5 + 0.004 * b; p.squash = 1 + 0.012 * b; p.sway = 0.05 * sh; p.twist = 0.08 * sh;
+    const sniff = smooth(Math.sin(t * 0.9 + 1) * 3 - 1.8), sit = smooth(Math.sin(t * 0.42 - 2.2) * 6 - 4.6);
+    p.headP = 0.1 + 0.03 * Math.sin(t * 13) * sniff - 0.32 * sniff; p.headY = 0.4 * Math.sin(t * 0.8) * (1 - sniff); p.headR = 0.06 * Math.sin(t * 0.55);
+    p.lean = 0.08 - 0.06 * sniff; p.pelvis = -0.03 - 0.04 * sniff;
+    carry(p, 0);
+    p.earB = 0.02 + 0.04 * b - 0.12 * sniff; p.lookX = 0.3 * Math.sin(t * 0.8); p.tailUp = 0.06;
+    if (sit > 0.001) rear(p, sit * 0.92);
+  },
+  // caught in the act: he rears up on his haunches, rigid, the cheese clutched in both forepaws
   freeze(p, t) {
-    const sh = Math.sin(t * 55) * 0.01;
-    feet(p); p.fLz = 0.02; p.fRz = -0.03; p.fLp = 0.25; p.fRp = 0.25;
-    p.hipY = 0.545; p.hipZ = -0.02; p.pitch = -0.06; p.roll = sh; p.yaw = 0; p.squash = 1.06;
-    p.lean = -0.05; p.twist = 0; p.sway = 0; p.headP = -0.1; p.headY = 0; p.headR = 0;
+    const sh = Math.sin(t * 55) * 0.008;
+    stand(p); rear(p, 1);
+    p.roll = sh; p.squash = 1.03;
     clutch(p);
-    p.earB = -0.25; p.earS = 0.2; p.eye = 1.5; p.brow = -0.55; p.mouth = 0.45; p.lookX = 0; p.lookY = 0.3; p.squint = 0; p.tailUp = 1.2;
+    p.earB = -0.3; p.earS = 0.1; p.eye = 1.45; p.brow = -0.5; p.mouth = 0.25; p.lookY = 0.3; p.tailUp = 0.0;
   },
-  // reaching out to grab the cheese (k: 0 = hands at sides, 1 = full reach)
+  // creeping up on the cheese, stretched out long and low, nose first (k: 0 = just arrived, 1 = nose on it)
   reach(p, t, k = 1) {
-    POSES.idle(p, t);
-    p.lean = 0.16 + 0.4 * k; p.headP = -0.05 - 0.3 * k; p.headY = 0; p.hipY = 0.5 - 0.02 * k; p.fLp = 0.3 * k; p.fRp = 0.3 * k;
-    p.hL = 0; p.hR = 0; p.aRp = lerp(0.2, 1.55, k); p.aRe = lerp(0.75, 0.3, k); p.aLp = lerp(0.25, 1.45, k); p.aLe = lerp(0.8, 0.35, k); p.aLa = 0.2; p.aLt = 0; p.aRa = 0.2; p.gripL = 0.1; p.gripR = 0.1;
-    p.eye = 1.15; p.brow = -0.2; p.mouth = 0.3 * k; p.earB = -0.05; p.lookY = -0.1;
+    stand(p);
+    const q = Math.sin(t * 13) * 0.02;
+    p.hipY = 0.5 - 0.05 * k; p.hipZ = 0.1 * k; p.pelvis = 0.06 * k; p.lean = -0.14 * k; p.headP = 0.12 + 0.14 * k + q; p.headY = 0.1 * Math.sin(t * 2.3) * (1 - k);
+    p.pLz = 0.13 * k; p.pRz = 0.03 * k; p.fLz = -0.05 * k; p.fRz = 0.04 * k; p.fLp = 0.25 * k;
+    carry(p, 0);
+    p.eye = 1.15; p.brow = -0.2; p.mouth = 0.5 * smooth((k - 0.6) / 0.4); p.earB = -0.15; p.lookY = -0.1; p.tailUp = 0.16;
   },
-  // knocked silly / tumbling: generic ragdoll-ish spread
+  // he has it: back onto his haunches with the prize in his teeth, nose up (k: 0 = still down at it, 1 = sitting up)
+  grab(p, t, k = 1) {
+    const e = smooth(k);
+    stand(p); rear(p, 0.82 * e);
+    carry(p, 0);
+    p.headP -= 0.22 * e; p.headR = 0.05 * Math.sin(t * 9) * e; p.eye = 1.2; p.brow = -0.2; p.earB = -0.12; p.lookY = 0.1; p.tailUp = 0.12;
+  },
+  // knocked silly / tumbling through the air: curled up, legs paddling
   tumble(p, t) {
-    p.hipY = 0.5; p.hipZ = 0; p.pitch = 0; p.roll = 0; p.yaw = 0; p.squash = 1; p.lean = 0.1; p.twist = 0.3 * Math.sin(t * 9); p.sway = 0;
-    p.headP = 0.2 * Math.sin(t * 11); p.headY = 0.4 * Math.sin(t * 7); p.headR = 0;
-    clutch(p, 0, 0.02, 0.24);                                           // whatever happens, he does not let go of it
-    p.chRz = 0.2 * Math.sin(t * 10);
-    legsFK(p, 0.7 + 0.6 * Math.sin(t * 14), 1.1, 0.2, 0.7 + 0.6 * Math.cos(t * 13), 1.1, 0.2);
-    p.earB = 0.3 * Math.sin(t * 10); p.earS = 0.3; p.eye = 1.45; p.brow = -0.5; p.mouth = 0.9; p.lookX = Math.sin(t * 9) * 0.5; p.lookY = Math.cos(t * 8) * 0.5; p.squint = 0; p.tailUp = 0.5;
+    stand(p);
+    p.lean = 0.55; p.pelvis = -0.3; p.twist = 0.3 * Math.sin(t * 9); p.headP = 0.2 * Math.sin(t * 11); p.headY = 0.4 * Math.sin(t * 7);
+    p.fLz = 0.2 + 0.16 * Math.sin(t * 14); p.fLy = 0.12; p.fLp = 0.8; p.fRz = 0.2 + 0.16 * Math.cos(t * 13); p.fRy = 0.12; p.fRp = 0.8;
+    p.pLz = 0.1 * Math.sin(t * 15); p.pLy = 0.1; p.pLp = 0.6; p.pRz = 0.1 * Math.cos(t * 12); p.pRy = 0.1; p.pRp = 0.6;
+    carry(p, 0);                                                        // whatever happens, he does not let go of it
+    p.earB = 0.3 * Math.sin(t * 10); p.earS = 0.3; p.eye = 1.45; p.brow = -0.5; p.lookX = Math.sin(t * 9) * 0.5; p.lookY = Math.cos(t * 8) * 0.5; p.tailUp = 0.5;
   },
-  // sitting dazed on the floor (after a hit)
+  // flat out on the floor after a hit, head lolling
   dazed(p, t) {
-    p.hipY = 0.19; p.hipZ = 0; p.pitch = -0.22; p.roll = 0.08 * Math.sin(t * 3); p.yaw = 0; p.squash = 0.96; p.lean = -0.1; p.twist = 0; p.sway = 0.06 * Math.sin(t * 3);
-    p.headP = 0.15; p.headY = 0.3 * Math.sin(t * 3); p.headR = 0.25 * Math.cos(t * 3);
-    clutch(p, 0.02, -0.06, 0.24); p.hR = 0; p.aRp = 0.2; p.aRa = 0.5; p.aRe = 0.3; p.aRt = 0; p.gripR = 0.2;
-    legsFK(p, 1.5, 0.3, -0.5);
-    p.earB = 0.5; p.earS = 0.5; p.eye = 0.55; p.brow = -0.3; p.mouth = 0.4; p.lookX = Math.sin(t * 6); p.lookY = Math.cos(t * 6); p.squint = 0; p.tailUp = 0;
+    stand(p);
+    p.hipY = 0.3; p.squash = 0.9; p.roll = 0.06 * Math.sin(t * 3); p.lean = -0.04; p.sway = 0.1 * Math.sin(t * 3);
+    p.headP = 0.1; p.headY = 0.3 * Math.sin(t * 3); p.headR = 0.3 * Math.cos(t * 3);
+    p.fLx = 0.15; p.fRx = -0.15; p.fLz = -0.54; p.fRz = -0.44; p.fLp = 2.85; p.fRp = 2.85; p.fLy = 0.05; p.fRy = 0.05;
+    p.pLx = 0.1; p.pRx = -0.1; p.pLz = 0.14; p.pRz = 0.05;
+    carry(p, 0);
+    p.earB = 0.5; p.earS = 0.5; p.eye = 0.5; p.brow = -0.3; p.lookX = Math.sin(t * 6); p.lookY = Math.cos(t * 6); p.tailUp = 0;
   },
-  // triumphant leap (final frame through the doors)
+  // the last leap, through the doors: at full stretch
   hero(p, t) {
-    p.hipY = 0.5; p.hipZ = 0; p.pitch = 0.5; p.roll = 0; p.yaw = 0; p.squash = 1.1; p.lean = 0.1; p.twist = 0.2; p.sway = 0;
-    p.headP = -0.6; p.headY = 0; p.headR = 0;
-    carry(p, 0); p.aRp = 2.6; p.aRa = 0.35; p.aRe = 0.25; p.aRt = 0; p.gripR = 1;       // fist in the air
-    legsFK(p, 1.45, 2.0, 0.1, -0.75, 0.5, -0.9);
-    p.earB = 0.9; p.earS = 0.1; p.eye = 1.1; p.brow = 0.5; p.mouth = 0.8; p.lookX = 0; p.lookY = 0; p.squint = 0.2; p.tailUp = 0.6;
+    POSES.air(p, 0.3, 0.75);
+    p.pitch = -0.3; p.lean = -0.2; p.earB = 0.9; p.eye = 1.1; p.brow = 0.3; p.tailUp = 0.45; p.tailW = 0.6;
   },
 };
 
@@ -155,7 +192,7 @@ export const POSES = {
 export class Mouse {
   constructor(models, { tier = 'high' } = {}) {
     const root = this.root = new THREE.Group(); root.name = 'mouse';
-    this.size = 1.2; root.scale.setScalar(this.size);
+    this.size = 1.55; root.scale.setScalar(this.size);          // nose to rump about 2.4 world units
     this.pivot = new THREE.Group(); root.add(this.pivot);
     const N = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const put = (node, fn, mat = VPBR) => { const b = new Builder(); fn(b); const m = b.mesh(mat); node.add(m); return m; };
@@ -169,7 +206,8 @@ export class Mouse {
     const inv = new THREE.Matrix4().copy(this.pivot.matrixWorld).invert(), at = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv);
     this.HIP = B.hips.position.clone();
     this.leg = { a: B.kneeL.position.length(), b: B.ankleL.position.length(), toeY: -B.toeL.position.y, foot: B.toeL.position.z, joint: B.hipL.position.clone(), home: at(B.toeL) };
-    this.arm = { a: B.elL.position.length(), b: B.handL.position.length() };
+    this.arm = { a: B.elL.position.length(), b: B.handL.position.length(), gy: B.gripL.position.y, gz: B.gripL.position.z, home: at(B.gripL) };
+    this.chestM = new THREE.Matrix4(); this.chestInv = new THREE.Matrix4(); this.chestQ = new THREE.Quaternion(); this.cheeseM = new THREE.Matrix4();
     this.comb = { value: new THREE.Vector3(0, -0.2, 0) };
     const furOnly = (g) => {            // the shells only need the furry part of the body
       const f = g.attributes.aMisc, ix = g.index.array, out = [];
@@ -180,7 +218,7 @@ export class Mouse {
     const build = (model, shells, len, density) => {
       const g = model.geometry(), gf = furOnly(g), grp = new THREE.Group();
       for (let i = 0; i <= shells; i++) {
-        const mat = makeCharMaterial({ fur: { shell: i / shells, len, density, lean: 1.0, comb: this.comb } });
+        const mat = makeCharMaterial({ fur: { shell: i / shells, len, density, lean: 1.25, comb: this.comb } });
         const m = new THREE.SkinnedMesh(i === 0 ? g : gf, mat); m.bind(this.skeleton, new THREE.Matrix4());
         m.frustumCulled = false; m.castShadow = i === 0; m.receiveShadow = true; m.renderOrder = i;
         grp.add(m);
@@ -188,28 +226,28 @@ export class Mouse {
       this.pivot.add(grp); return grp;
     };
     const low = tier === 'low';
-    this.lodHi = build(mdl, low ? 6 : tier === 'med' ? 10 : 14, 0.05, 150);
-    this.lodLo = build(models.get('mouse.lo'), low ? 4 : tier === 'med' ? 6 : 7, 0.054, 120);
+    this.lodHi = build(mdl, low ? 6 : tier === 'med' ? 10 : 14, 0.042, 420);          // a rat's coat is short and sleek
+    this.lodLo = build(models.get('mouse.lo'), low ? 4 : tier === 'med' ? 6 : 7, 0.046, 420);
     this.setDetail(false);
 
-    // ---- eyes: fixed glossy spheres; the shader paints iris and pupil where he is looking
+    // ---- eyes: glossy black beads (a rat shows no white: all the life is in the highlight)
     this.eyes = [];
     for (const e of X.eyes) {
-      const mat = makeEyeMaterial({ iris: 0x5a3a16, iris2: 0xa8742a, irisR: 0.78, pupil: 0.42, sclera: 0xe9e2d8, veins: 0.35 });
+      const mat = makeEyeMaterial({ iris: 0x0d0806, iris2: 0x1c110b, irisR: 0.98, pupil: 0.8, sclera: 0x0b0706, veins: 0 });
       const eye = new THREE.Mesh(eyeGeometry(), mat); eye.position.fromArray(e.pos); eye.rotation.set(e.rot[0], e.rot[1], 0); eye.scale.setScalar(e.r);
       B.head.add(eye); this.eyes.push({ mat, s: e.s });
     }
     // ---- incisors
     // (small, and set back under the lip: they show when he opens his mouth, not all the time)
-    put(B.head, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.0105 * HS, 0.024 * HS, 0.009 * HS, 0.0035, 2), { pos: [X.teeth.upper[0] + s * 0.007 * HS, X.teeth.upper[1], X.teeth.upper[2]], rot: [0.2, 0, 0], color: 0xf0e2b4, color2: 0xfff6e2, rough: 0.22 }); });
-    put(B.jaw, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.01 * HS, 0.024 * HS, 0.009 * HS, 0.003, 2), { pos: [X.teeth.lower[0] + s * 0.0058 * HS, X.teeth.lower[1], X.teeth.lower[2]], rot: [-0.25, 0, 0], color: 0xf0e2b4, rough: 0.22 }); });
+    put(B.head, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.0075 * HS, 0.015 * HS, 0.0065 * HS, 0.0025, 2), { pos: [X.teeth.upper[0] + s * 0.0062 * HS, X.teeth.upper[1], X.teeth.upper[2]], rot: [0.25, 0, 0], color: 0xe6c27e, color2: 0xf4dfae, rough: 0.25 }); });
+    put(B.jaw, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.006 * HS, 0.014 * HS, 0.006 * HS, 0.002, 2), { pos: [X.teeth.lower[0] + s * 0.0048 * HS, X.teeth.lower[1], X.teeth.lower[2]], rot: [-0.25, 0, 0], color: 0xe6c27e, rough: 0.25 }); });
     // ---- whiskers: long ones on the muzzle, a couple over each eye
     this.whiskers = [];
     for (const wk of X.whiskers) {
       const s = wk.s, w = N(B.head, wk.pos[0], wk.pos[1], wk.pos[2]);
       put(w, (b) => {
         for (let i = 0; i < 8; i++) {
-          const row = i % 4, col = Math.floor(i / 4), up = (row - 1.5) * 0.24, len = (0.3 + (row === 1 || row === 2 ? 0.09 : 0) - col * 0.07) * HS;
+          const row = i % 4, col = Math.floor(i / 4), up = (row - 1.5) * 0.24, len = (0.3 + (row === 1 || row === 2 ? 0.08 : 0) - col * 0.08) * HS;
           b.push([0, (row - 1.5) * 0.013 * HS, -col * 0.035 * HS], [0, s * (-0.3 - col * 0.2), s * (Math.PI / 2) * -1 + s * up], 1);
           b.add(G.cyl(0.0006, 0.0024, len, 4), { pos: [0, len / 2, 0], color: 0xece8ee, rough: 0.35 });
           b.pop();
@@ -221,26 +259,26 @@ export class Mouse {
       const o = B['brow' + (br.s > 0 ? 'L' : 'R')].position;
       for (let i = 0; i < 2; i++) { const len = (0.085 - i * 0.02) * HS; b.push([br.pos[0] - o.x, br.pos[1] - o.y, br.pos[2] - o.z], [-0.95 - i * 0.3, 0, br.s * (-0.75 - i * 0.3)], 1); b.add(G.cyl(0.0005, 0.0018, len, 4), { pos: [0, len / 2, 0], color: 0xece8ee, rough: 0.35 }); b.pop(); }
     });
-    // ---- the cheese (rides in his left paw)
-    this.cheese = N(B.chest);
+    // ---- the cheese: gripped in his jaws (or, when he sits up, in his forepaws just under them) - so it hangs from the head
+    this.cheese = N(B.head);
     const cg = models.get('cheese').geometry();
     cg.deleteAttribute('skinIndex'); cg.deleteAttribute('skinWeight');
     const cm = new THREE.Mesh(cg, makeCharMaterial({}));
-    cm.scale.setScalar(0.5); cm.position.set(0, -0.1, 0); cm.castShadow = true; this.cheese.add(cm);      // centred, so the pose turns it about its middle
+    cm.scale.setScalar(CS); cm.position.set(0, -0.15 * CS, 0); cm.castShadow = true; this.cheese.add(cm);      // centred, so the pose turns it about its middle
     this.cheeseGeo = models.get('cheese.lo').geometry(); this.cheeseGeo.deleteAttribute('skinIndex'); this.cheeseGeo.deleteAttribute('skinWeight');
 
     // ---- tail: a simulated rope skinned every frame; it grows out of the sculpted root
-    this.tailN = 24; this.tailSides = 10; this.tailLen = 1.75;
+    this.tailN = 24; this.tailSides = 10; this.tailLen = 1.5;
     this.tailP = []; for (let i = 0; i < this.tailN; i++) this.tailP.push(new THREE.Vector3());
     const tg = new THREE.BufferGeometry(), vc = this.tailN * this.tailSides + 1;
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vc * 3), 3).setUsage(THREE.DynamicDrawUsage));
     tg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(vc * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    const col = new Float32Array(vc * 3), pbr = new Float32Array(vc * 3), misc = new Uint8Array(vc * 4), c = new THREE.Color(), c2 = new THREE.Color(0x8f8a8c);
+    const col = new Float32Array(vc * 3), pbr = new Float32Array(vc * 3), misc = new Uint8Array(vc * 4), c = new THREE.Color(), c2 = new THREE.Color(0x8a7767);
     for (let i = 0; i < vc; i++) {
       const ring = Math.floor(i / this.tailSides), u = ring / (this.tailN - 1);
-      c.set(PINK).multiplyScalar(0.9 + 0.1 * (ring % 2)).lerp(c2, 0.55 * (1 - smooth(u / 0.16)));       // furry grey where it leaves the body
+      c.set(PINK).multiplyScalar(0.88 + 0.12 * (ring % 2) - 0.12 * u).lerp(c2, 0.8 * (1 - smooth(u / 0.14)));       // furry grey where it leaves the body
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; pbr[i * 3] = 0.5;
-      misc[i * 4] = 255; misc[i * 4 + 1] = 90; misc[i * 4 + 3] = 255;
+      misc[i * 4] = 255; misc[i * 4 + 1] = 70; misc[i * 4 + 3] = 255;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); tg.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4, true));
     const idx = [];
@@ -252,7 +290,7 @@ export class Mouse {
     for (let j = 0; j < this.tailSides; j++) idx.push(last + j, vc - 1, last + (j + 1) % this.tailSides);
     tg.setIndex(idx);
     this.tail = new THREE.Mesh(tg, makeCharMaterial({ detail: 0.5, detailScale: 90 })); this.tail.frustumCulled = false; this.tail.castShadow = true;
-    this.tailReady = false;
+    this.tailReady = false; this.tailRest = B.tail.rotation.x;
 
     // ---- animation state
     this.pose = makePose(); this.from = makePose(); this.target = makePose();
@@ -296,11 +334,12 @@ export class Mouse {
   update(dt, params = {}) {
     this.time += dt; this.stateTime = (this.stateTime || 0) + dt;
     const P = POSES, t = this.target, st = this.state;
-    if (st === 'run') { this.phase += dt * (params.runRate ?? 20); P.run(t, this.phase, params.intensity ?? 1); }
+    if (st === 'run') { this.phase += dt * (params.runRate ?? 20) * 1.1; P.run(t, this.phase, params.intensity ?? 1); }
     else if (st === 'air') P.air(t, params.u ?? 0, params.vy ?? 0);
     else if (st === 'slide') P.slide(t, params.u ?? 0);
     else if (st === 'freeze') P.freeze(t, this.time);
     else if (st === 'reach') P.reach(t, this.time, params.k ?? 1);
+    else if (st === 'grab') P.grab(t, this.time, clamp(this.stateTime / 0.4));
     else if (st === 'tumble') P.tumble(t, this.time);
     else if (st === 'dazed') P.dazed(t, this.time);
     else if (st === 'hero') P.hero(t, this.time);
@@ -310,14 +349,14 @@ export class Mouse {
     this.lookK += (this.lookBack - this.lookK) * (1 - Math.exp(-(this.lookBack ? 13 : 8) * dt));
     if (Math.abs(this.lookK) > 0.003 && (st === 'run' || st === 'air')) {
       const k = this.lookK, a = Math.abs(k);
-      t.headY = t.headY * (1 - a) + k * 1.55; t.twist = t.twist * (1 - 0.5 * a) + k * 0.42; t.headP += 0.42 * a; t.headR += k * 0.12; t.lookX += k * 0.75; t.lookY += 0.12 * a;
-      t.eye += 0.2 * a; t.brow -= 0.3 * a; t.earB -= 0.25 * a; t.mouth += 0.25 * a;
+      t.headY = t.headY * (1 - a) + k * 1.35; t.twist = t.twist * (1 - 0.5 * a) + k * 0.55; t.headP -= 0.1 * a; t.headR += k * 0.2; t.lookX += k * 0.75; t.lookY += 0.12 * a;
+      t.eye += 0.2 * a; t.brow -= 0.3 * a; t.earB -= 0.25 * a;
     }
     if (this.flinchK > 0) {
       this.flinchK = Math.max(0, this.flinchK - dt * 2.6);
       const e = Math.min(1, this.flinchK) ** 2, d = this.flinchDir;
-      t.earB += 0.8 * e; t.earS += 0.35 * e; t.eye += 0.4 * e; t.brow -= 0.55 * e; t.mouth += 0.55 * e; t.squint *= 1 - e;
-      t.sway -= d * 0.45 * e; t.headR -= d * 0.3 * e; t.roll -= d * 0.16 * e; t.headP += 0.18 * e; t.lookX += d * 0.6 * e; t.squash *= 1 - 0.1 * e; t.tailUp += 0.5 * e;
+      t.earB += 0.5 * e; t.earS += 0.35 * e; t.eye += 0.4 * e; t.brow -= 0.55 * e; t.squint *= 1 - e;
+      t.sway -= d * 0.45 * e; t.headR -= d * 0.3 * e; t.roll -= d * 0.16 * e; t.headP += 0.12 * e; t.hipY -= 0.04 * e; t.lookX += d * 0.6 * e; t.squash *= 1 - 0.1 * e; t.tailUp += 0.5 * e;
     }
     if (this.blend > 0) {
       this.blend = Math.max(0, this.blend - dt / this.blendDur);
@@ -342,29 +381,30 @@ export class Mouse {
     const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv));
     this.pivot.scale.set(inv, sqv, inv);
     this.pivot.rotation.set(p.pitch, p.yaw + this.bank.x * 0.5, p.roll - this.bank.x, 'YXZ');
-    // trunk: the lean is shared along the spine so the back curves instead of hinging
-    B.hips.position.set(this.HIP.x, this.HIP.y * (p.hipY / 0.5), this.HIP.z + p.hipZ * 1.2);
-    B.hips.rotation.set(p.lean * 0.12, p.twist * -0.25, p.sway * -0.3, 'YXZ');
-    B.spine.rotation.set(p.lean * 0.38, p.twist * 0.45, p.sway * 0.6, 'YXZ');
-    B.chest.rotation.set(p.lean * 0.5, p.twist * 0.8, p.sway * 0.7, 'YXZ');
+    // trunk: the pelvis pitches, the arch (`lean`) is shared along the spine so the back curves instead of hinging
+    B.hips.position.set(this.HIP.x, this.HIP.y * (p.hipY / 0.5), this.HIP.z + p.hipZ);
+    B.hips.rotation.set(p.pelvis, p.twist * -0.3, p.sway * -0.3, 'YXZ');
+    B.spine.rotation.set(p.lean * 0.5, p.twist * 0.5, p.sway * 0.5, 'YXZ');
+    B.chest.rotation.set(p.lean * 0.5, p.twist * 0.6, p.sway * 0.6, 'YXZ');
     const nod = clamp(this.nod.x, -0.5, 0.5);
-    B.neck.rotation.set(p.headP * 0.4 + nod * 0.4, p.headY * 0.4, p.headR * 0.4 + this.bank.x * 0.2, 'YXZ');
-    B.head.rotation.set(p.headP * 0.6 + nod * 0.6, p.headY * 0.6, p.headR * 0.6 + this.bank.x * 0.3, 'YXZ');
-    B.jaw.rotation.x = p.mouth * 0.5;                      // (the sculpt's rest pose is the mouth shut)
-
-    this.chSp.target = 0; this.chSp.step(dt);
-    if (!this.cheeseVisible && p.hL > 0.5 && p.hR < 0.5) { p.aLp = p.aRp; p.aLa = p.aRa; p.aLe = p.aRe; p.aLt = -p.aRt; p.gripL = p.gripR; }     // nothing on his back yet: both arms hang loose
+    B.neck.rotation.set(p.headP * 0.45 + nod * 0.4, p.headY * 0.45, p.headR * 0.4 + this.bank.x * 0.2, 'YXZ');
+    B.head.rotation.set(p.headP * 0.55 + nod * 0.6, p.headY * 0.55, p.headR * 0.6 + this.bank.x * 0.3, 'YXZ');
     this.cheese.visible = this.cheeseVisible;
-    this.cheese.position.set(p.chX, p.chY + clamp(this.chSp.x, -0.03, 0.08), p.chZ); this.cheese.rotation.set(p.chRx + this.chSp.x * 1.5, p.chRy, p.chRz, 'YXZ');
-    this.cheese.updateMatrix();
+    const hold = this.cheeseVisible ? Math.max(p.hL, p.hR) : 0;
+    B.jaw.rotation.x = p.mouth * 0.5 + (this.cheeseVisible ? p.bite * (1 - hold) * 0.3 : 0);        // (the sculpt's rest pose is the mouth shut)
+
+    B.tail.rotation.x = this.tailRest - p.pelvis * 0.85 - p.lean * 0.1;                             // the root of the tail keeps trailing behind when he sits up
+    this.chSp.target = 0; this.chSp.step(dt);
+    const cb = clamp(this.chSp.x, -0.03, 0.08) * (0.15 + 0.85 * hold);                              // in his teeth it hardly moves; in his paws it bounces
+    this.cheese.position.set(p.chX, p.chY + cb, p.chZ); this.cheese.rotation.set(p.chRx + cb * 1.5, p.chRy, p.chRz, 'YXZ');
+    // where the chest is in the pivot's space (the forepaws are placed on the floor through it), and the cheese in the chest's
+    B.hips.updateMatrix(); B.spine.updateMatrix(); B.chest.updateMatrix(); B.neck.updateMatrix(); B.head.updateMatrix(); this.cheese.updateMatrix();
+    this.chestM.multiplyMatrices(B.hips.matrix, B.spine.matrix).multiply(B.chest.matrix); this.chestInv.copy(this.chestM).invert();
+    this.chestQ.copy(B.hips.quaternion).multiply(B.spine.quaternion).multiply(B.chest.quaternion);
+    this.cheeseM.multiplyMatrices(B.neck.matrix, B.head.matrix).multiply(this.cheese.matrix);
     for (const [L, s] of SIDES) {
-      const left = s > 0, pitch = left ? p.aLp : p.aRp, abd = left ? p.aLa : p.aRa, elb = left ? p.aLe : p.aRe, tw = left ? p.aLt : p.aRt, grip = left ? p.gripL : p.gripR;
-      const sh = B['sh' + L]; sh.rotation.order = 'YZX'; sh.rotation.set(-pitch, tw, s * abd);
-      B['el' + L].rotation.set(-elb, 0, 0);
-      B['hand' + L].rotation.set(-0.2 + (left ? p.wristL : p.wristR), 0, 0);
-      B['grip' + L].rotation.set(-0.15 - grip * 1.35, 0, 0);
-      this.solveArm(L, s, p);
-      half(B['shH' + L], sh); half(B['elH' + L], B['el' + L]);
+      this.solveFore(L, s, p);
+      half(B['shH' + L], B['sh' + L]); half(B['elH' + L], B['el' + L]);
       this.solveLeg(L, s, p);
     }
 
@@ -377,16 +417,7 @@ export class Mouse {
       _e.set(-(p.earB + sp.x) * 0.8 - flick * 0.3, 0, s * -p.earS * 0.8 + this.earSide.x * 0.7 + s * flick * 0.25); _q2.setFromEuler(_e);
       e.quaternion.copy(e.userData.rest).multiply(_q2);
     }
-    // neckerchief tails stream behind
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    this.scarfSide.target = clamp(lat * 0.06, -0.8, 0.8); this.scarfSide.step(dt);
-    for (let i = 0; i < 2; i++) {
-      const sp = this.scarf[i], L = i === 0 ? 'L' : 'R';
-      const flap = noise1(this.time * (7 + i * 2) + i * 10) * Math.min(1, speed / 10);
-      sp.target = clamp(speed / 16, 0, 1) * 1.0 - 1.15 + flap * 0.45 - vy * 0.4; sp.step(dt);
-      B['scarf' + L].rotation.set(sp.x - p.lean * 0.7, (i ? -0.3 : 0.3) + this.scarfSide.x, 0, 'YXZ');          // hanging down at rest, streaming back at speed
-      B['scarf' + L + '1'].rotation.set(sp.v * 0.03 + flap * 0.4, this.scarfSide.x * 0.6, 0, 'YXZ');
-    }
     // the coat is pressed back by the wind of his own speed
     _v2.copy(this.vel).applyQuaternion(_q.setFromRotationMatrix(this.root.matrixWorld).invert()).multiplyScalar(-0.018);
     _v2.x = clamp(_v2.x, -0.4, 0.4); _v2.y = clamp(_v2.y, -0.4, 0.4); _v2.z = clamp(_v2.z, -0.4, 0.4);
@@ -401,20 +432,43 @@ export class Mouse {
     this.updateTail(dt, p, speed);
   }
 
-  /** put a wrist on the cheese (two-bone IK in the chest's space), as far as the pose's hL / hR say */
-  solveArm(L, s, p) {
-    const B = this.B, left = s > 0, h = left ? p.hL : p.hR; if (h < 0.001 || !this.cheeseVisible) return;
-    const sh = B['sh' + L], el = B['el' + L], A = this.arm.a, Bn = this.arm.b;
-    const t = _v3.set(left ? p.gLx : p.gRx, left ? p.gLy : p.gRy, left ? p.gLz : p.gRz).applyMatrix4(this.cheese.matrix).sub(sh.position);
+  /** two-bone IK: turn `up` (a child of the chest) and `low` so the far end of `low` reaches t (seen from the joint, in the chest's space) */
+  ik2(up, low, t, A, Bn, pole, w) {
     let d = t.length(); const dn = clamp(d, Math.abs(A - Bn) + 0.01, A + Bn - 0.004); t.multiplyScalar(dn / (d || 1)); d = dn;
-    const tn = _v4.copy(t).normalize(), pl = _v5.set(s * 1.0, -0.45, 0.25);                // the elbow likes to point out and down
-    pl.addScaledVector(tn, -pl.dot(tn)).normalize();
+    const tn = _v4.copy(t).normalize(); pole.addScaledVector(tn, -pole.dot(tn)).normalize();
     const ang = Math.acos(clamp((A * A + d * d - Bn * Bn) / (2 * A * d), -1, 1));
-    const u = _v6.copy(tn).multiplyScalar(Math.cos(ang)).addScaledVector(pl, Math.sin(ang));
+    const u = _v6.copy(tn).multiplyScalar(Math.cos(ang)).addScaledVector(pole, Math.sin(ang));
     _q.setFromUnitVectors(DOWN, u);
     const f = _v7.copy(t).addScaledVector(u, -A).normalize().applyQuaternion(_q2.copy(_q).invert());
     _q3.setFromUnitVectors(DOWN, f);
-    sh.quaternion.slerp(_q, h); el.quaternion.slerp(_q3, h);
+    up.quaternion.slerp(_q, w); low.quaternion.slerp(_q3, w);
+  }
+  /**
+   * One foreleg. From the pose's angles first; then, as far as `ika` says, the paw is PLACED: the ball of the paw goes to
+   * its spot on the floor (in the pivot's space, like the hind feet) with the palm flat and the fingers forward, whatever
+   * the trunk is doing above it. And as far as hL / hR say, the wrist goes onto the cheese instead.
+   */
+  solveFore(L, s, p) {
+    const B = this.B, left = s > 0, A = this.arm, sh = B['sh' + L], el = B['el' + L], hand = B['hand' + L], grip = B['grip' + L];
+    const pitch = left ? p.aLp : p.aRp, abd = left ? p.aLa : p.aRa, elb = left ? p.aLe : p.aRe, tw = left ? p.aLt : p.aRt, g = left ? p.gripL : p.gripR;
+    const hold = this.cheeseVisible ? (left ? p.hL : p.hR) : 0, k = p.ika * (1 - hold);
+    sh.rotation.order = 'YZX'; sh.rotation.set(-pitch, tw, s * abd);
+    el.rotation.set(-elb, 0, 0);
+    hand.rotation.set(0.9 + (left ? p.wristL : p.wristR) * 0.6, s * -0.5 * hold, 0);                // off the floor the paw hangs from the wrist, fingers curled
+    grip.rotation.set(0.35 + g * 0.9, 0, 0);
+    if (k > 0.001) {
+      const px = left ? p.pLx : p.pRx, py = left ? p.pLy : p.pRy, pz = left ? p.pLz : p.pRz, pp = (left ? p.pLp : p.pRp) + clamp(py * 6, 0, 0.9);      // a lifted paw droops
+      const c = Math.cos(pp), sn = Math.sin(pp), oy = A.gy * c - A.gz * sn, oz = A.gy * sn + A.gz * c;        // ball of the paw seen from the wrist
+      _v3.set(s * Math.abs(A.home.x) + px, A.home.y + py - oy, A.home.z + pz - oz).applyMatrix4(this.chestInv).sub(sh.position);
+      this.ik2(sh, el, _v3, A.a, A.b, _v5.set(s * 0.3, 0.1, -1), k);                                 // the elbow points back
+      _q.copy(this.chestQ).multiply(sh.quaternion).multiply(el.quaternion).invert();
+      hand.quaternion.slerp(_q.multiply(_q2.setFromEuler(_e.set(pp, s * 0.14, 0))), k);
+      grip.rotation.x = lerp(grip.rotation.x, -Math.max(0, pp) * clamp(1 - py / 0.04), k);           // fingers stay on the ground while the wrist peels off
+    }
+    if (hold > 0.001) {
+      _v3.set(left ? p.gLx : p.gRx, left ? p.gLy : p.gRy, left ? p.gLz : p.gRz).applyMatrix4(this.cheeseM).sub(sh.position);
+      this.ik2(sh, el, _v3, A.a, A.b, _v5.set(s * 0.9, -0.35, -0.5), hold);                          // elbows out and down
+    }
   }
 
   /** hip, knee, ankle and toes for one leg: either straight from the pose's angles, or by placing the foot */
@@ -428,6 +482,7 @@ export class Mouse {
       _q.copy(B.hips.quaternion).invert();
       _v3.set(s * Math.abs(G.home.x) + fx, G.home.y + fy - oy, G.home.z + fz - oz);
       _v3.sub(B.hips.position).applyQuaternion(_q); _v3.x -= s * Math.abs(G.joint.x); _v3.y -= G.joint.y; _v3.z -= G.joint.z;
+      if (_v3.y > -0.035) _v3.y = -0.035;                                // never let the hock climb past the hip: the knee would flip over his back
       const a = G.a, b = G.b, d = clamp(_v3.length(), Math.abs(a - b) + 0.01, a + b - 0.004), ex = _v3.x / (_v3.length() || 1), ey = _v3.y / (_v3.length() || 1), ez = _v3.z / (_v3.length() || 1);
       const al = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
       const ikPitch = Math.atan2(ez, -ey) + al, ikKnee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1)), ikRoll = Math.asin(clamp(ex, -1, 1));
@@ -455,15 +510,15 @@ export class Mouse {
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? 1 : -1, ey = this.eyes[i], Lr = i === 0 ? 'L' : 'R';
       // upper lid: rest pose is half shut. It also follows the gaze up and down, as real lids do.
-      const up = lerp(0.52, -0.42, clamp(open)) - Math.max(0, open - 1) * 0.75 + Math.max(0, p.brow) * 0.16 - lookY * 0.18 * clamp(open);
-      const dn = lerp(-0.22, 0.0, clamp(open)) + Math.max(0, open - 1) * 0.25 - p.squint * 0.28;
+      const up = lerp(0.9, -0.18, clamp(open)) - Math.max(0, open - 1) * 0.5 + Math.max(0, p.brow) * 0.12;
+      const dn = lerp(-0.42, 0.0, clamp(open)) + Math.max(0, open - 1) * 0.2 - p.squint * 0.28;
       const lu = B['lidU' + Lr], ld = B['lidD' + Lr];
       lu.quaternion.copy(lu.userData.rest).multiply(_q2.setFromEuler(_e.set(up, 0, s * Math.max(0, p.brow) * -0.2)));
       ld.quaternion.copy(ld.userData.rest).multiply(_q2.setFromEuler(_e.set(dn, 0, 0)));
       aimEye(ey.mat, -s * 0.34 + lookX * 0.5, lookY * 0.45 + 0.04, 0.2 - up);
       const br = B['brow' + Lr];
-      br.position.copy(br.userData.restPos); br.position.y += Math.max(0, open - 1) * 0.045 - Math.max(0, p.brow) * 0.02 + Math.max(0, -p.brow) * 0.028;
-      br.rotation.set(Math.max(0, p.brow) * 0.15, 0, s * p.brow * 0.5);
+      br.position.copy(br.userData.restPos); br.position.y += Math.max(0, open - 1) * 0.012 - Math.max(0, p.brow) * 0.006 + Math.max(0, -p.brow) * 0.008;
+      br.rotation.set(Math.max(0, p.brow) * 0.1, 0, s * p.brow * 0.15);
     }
   }
 
@@ -480,8 +535,8 @@ export class Mouse {
     const wave = Math.min(1, speed / 9), ground = this.groundY ?? -1e9, len = this.tailLen * this.size;
     for (let i = 2; i < N; i++) {
       const u = i / (N - 1), stiff = 1 - smooth(u / 0.3);                                // near the body it follows the root's direction
-      const lift = (p.tailUp * (0.2 + u * 1.1) + 0.1 * Math.sin(u * 3.1) - 0.1 * (1 - u)) * len * u;
-      const wag = Math.sin(this.time * 13 - u * 5.5) * 0.11 * u * wave + Math.sin(this.time * 2.1 - u * 3.2) * 0.13 * u * (1 - wave);
+      const lift = (p.tailUp * (0.2 + u * 1.1) + 0.1 * Math.sin(u * 3.1) - 0.1 * (1 - u) + 0.14 * p.tailW * Math.sin(this.phase - 2.2 - u * 4.2)) * len * u;       // it whips with every bound
+      const wag = Math.sin(this.time * 13 - u * 5.5) * 0.06 * u * wave + Math.sin(this.time * 2.1 - u * 3.2) * 0.13 * u * (1 - wave);
       _v5.copy(base).addScaledVector(back, i * seg * (1 - 0.35 * p.tailUp * u)).addScaledVector(up, lift).addScaledVector(side, wag * len);
       _v6.copy(base).addScaledVector(out, i * seg); _v5.lerp(_v6, stiff);
       const k = lerp(36, 7, Math.pow(u, 0.7));
