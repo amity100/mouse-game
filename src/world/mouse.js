@@ -5,11 +5,11 @@
 // tail - and a small "acting" layer keeps the face alive: blinks, a working nose, breathing.
 import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
-import { makeCharMaterial } from '../engine/charmat.js';
+import { makeCharMaterial, makeFacetMaterial, facetAttr, isFaceted } from '../engine/charmat.js';
 import { makeEyeMaterial, eyeGeometry, aimEye } from '../engine/eyes.js';
 import { Spring, clamp, lerp, smooth, noise1, ease, TAU } from '../engine/util.js';
 
-const PINK = 0xc69a94;
+const PINK = 0xc69a94, PINK_F = 0xee9a9c;        // (the faceted look: a clear storybook pink)
 const CS = 0.27;                 // the wedge he carries, against the sculpted cheese
 
 export const POSE_KEYS = [
@@ -226,14 +226,27 @@ export class Mouse {
       this.pivot.add(grp); return grp;
     };
     const low = tier === 'low';
+    // THE FACETED LOOK: no fur shells at all - one skinned mesh of flat, painted polygons
+    const faceted = this.faceted = isFaceted(mdl);
+    const buildFacets = (model) => {
+      const g = facetAttr(model.geometry(), model), grp = new THREE.Group();
+      const m = new THREE.SkinnedMesh(g, this.facetMat || (this.facetMat = makeFacetMaterial({ gloss: 0.35 }))); m.bind(this.skeleton, new THREE.Matrix4());
+      m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; grp.add(m);
+      this.pivot.add(grp); return grp;
+    };
+    if (faceted) { this.lodHi = buildFacets(mdl); this.lodLo = buildFacets(models.get('mouse.lo')); }
+    else {
     this.lodHi = build(mdl, low ? 6 : tier === 'med' ? 10 : 14, 0.042, 420);          // a rat's coat is short and sleek
     this.lodLo = build(models.get('mouse.lo'), low ? 4 : tier === 'med' ? 6 : 7, 0.046, 420);
+    }
     this.setDetail(false);
 
     // ---- eyes: glossy black beads (a rat shows no white: all the life is in the highlight)
     this.eyes = [];
     for (const e of X.eyes) {
-      const mat = makeEyeMaterial({ iris: 0x0d0806, iris2: 0x1c110b, irisR: 0.98, pupil: 0.8, sclera: 0x0b0706, veins: 0 });
+      // (storybook: large dark eyes with a little white showing at the corner and a big clear catch-light)
+      const mat = faceted ? makeEyeMaterial({ iris: 0x1d120c, iris2: 0x3a2414, irisR: 1.22, pupil: 0.78, sclera: 0xf4f1ec, veins: 0, catchSize: 2.1, catchGain: 1.4, env: 0.22, clearcoat: 0.35 })
+        : makeEyeMaterial({ iris: 0x0d0806, iris2: 0x1c110b, irisR: 0.98, pupil: 0.8, sclera: 0x0b0706, veins: 0 });
       const eye = new THREE.Mesh(eyeGeometry(), mat); eye.position.fromArray(e.pos); eye.rotation.set(e.rot[0], e.rot[1], 0); eye.scale.setScalar(e.r);
       B.head.add(eye); this.eyes.push({ mat, s: e.s });
     }
@@ -247,7 +260,7 @@ export class Mouse {
       const s = wk.s, w = N(B.head, wk.pos[0], wk.pos[1], wk.pos[2]);
       put(w, (b) => {
         for (let i = 0; i < 8; i++) {
-          const row = i % 4, col = Math.floor(i / 4), up = (row - 1.5) * 0.24, len = (0.3 + (row === 1 || row === 2 ? 0.08 : 0) - col * 0.08) * HS;
+          const row = i % 4, col = Math.floor(i / 4), up = (row - 1.5) * 0.24, len = (0.3 + (row === 1 || row === 2 ? 0.08 : 0) - col * 0.08) * Math.min(HS, 0.95);
           b.push([0, (row - 1.5) * 0.013 * HS, -col * 0.035 * HS], [0, s * (-0.3 - col * 0.2), s * (Math.PI / 2) * -1 + s * up], 1);
           b.add(G.cyl(0.0006, 0.0024, len, 4), { pos: [0, len / 2, 0], color: 0xece8ee, rough: 0.35 });
           b.pop();
@@ -263,12 +276,15 @@ export class Mouse {
     this.cheese = N(B.head);
     const cg = models.get('cheese').geometry();
     cg.deleteAttribute('skinIndex'); cg.deleteAttribute('skinWeight');
-    const cm = new THREE.Mesh(cg, makeCharMaterial({}));
+    const cfac = isFaceted(models.get('cheese'));
+    if (cfac) facetAttr(cg, models.get('cheese'));
+    const cm = new THREE.Mesh(cg, cfac ? makeFacetMaterial({ vary: 0.8, gloss: 0.4 }) : makeCharMaterial({}));
+    this.mouthOff = X.mouth0 ? new THREE.Vector3(X.mouth[0] - X.mouth0[0], X.mouth[1] - X.mouth0[1], X.mouth[2] - X.mouth0[2]) : new THREE.Vector3();     // the carrying poses were written for another muzzle
     cm.scale.setScalar(CS); cm.position.set(0, -0.15 * CS, 0); cm.castShadow = true; this.cheese.add(cm);      // centred, so the pose turns it about its middle
     this.cheeseGeo = models.get('cheese.lo').geometry(); this.cheeseGeo.deleteAttribute('skinIndex'); this.cheeseGeo.deleteAttribute('skinWeight');
 
     // ---- tail: a simulated rope skinned every frame; it grows out of the sculpted root
-    this.tailN = 24; this.tailSides = 10; this.tailLen = 1.5;
+    this.tailN = faceted ? 15 : 24; this.tailSides = faceted ? 5 : 10; this.tailLen = 1.5;
     this.tailP = []; for (let i = 0; i < this.tailN; i++) this.tailP.push(new THREE.Vector3());
     const tg = new THREE.BufferGeometry(), vc = this.tailN * this.tailSides + 1;
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vc * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -290,6 +306,28 @@ export class Mouse {
     for (let j = 0; j < this.tailSides; j++) idx.push(last + j, vc - 1, last + (j + 1) % this.tailSides);
     tg.setIndex(idx);
     this.tail = new THREE.Mesh(tg, makeCharMaterial({ detail: 0.5, detailScale: 90 })); this.tail.frustumCulled = false; this.tail.castShadow = true;
+    if (faceted) {
+      // the faceted tail: the same rope, drawn as a five-sided tube whose rings are turned half a step against each other,
+      // every triangle its own flat stroke of pink (nothing shared between triangles: `tailMap` says which ring vertex each corner is)
+      const N = this.tailN, S = this.tailSides, map = [];
+      for (let i = 0; i < N - 1; i++) for (let j = 0; j < S; j++) {
+        const a = i * S + j, b2 = i * S + (j + 1) % S, c3 = a + S, d = b2 + S;
+        if (i % 2 === 0) map.push(a, c3, b2, b2, c3, d); else map.push(a, c3, d, a, d, b2);
+      }
+      for (let j = 0; j < S; j++) map.push(last + j, vc - 1, last + (j + 1) % S);
+      const n = map.length, fg = new THREE.BufferGeometry(), fcol = new Float32Array(n * 3), fpbr = new Float32Array(n * 3), fmisc = new Uint8Array(n * 4), grey = new THREE.Color().setRGB(0.5, 0.5, 0.54, THREE.SRGBColorSpace);
+      for (let t = 0; t < n; t += 3) {
+        const u = Math.floor(map[t] / S) / (N - 1);
+        c.set(PINK_F).multiplyScalar(1 - 0.1 * u).lerp(grey, 1 - smooth(u / 0.1));
+        for (let k = 0; k < 3; k++) { const q = t + k; fcol[q * 3] = c.r; fcol[q * 3 + 1] = c.g; fcol[q * 3 + 2] = c.b; fpbr[q * 3] = 0.6; fmisc[q * 4] = 255; fmisc[q * 4 + 1] = 40; fmisc[q * 4 + 3] = 200; }
+      }
+      fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      fg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      fg.setAttribute('color', new THREE.BufferAttribute(fcol, 3)); fg.setAttribute('aPbr', new THREE.BufferAttribute(fpbr, 3)); fg.setAttribute('aMisc', new THREE.BufferAttribute(fmisc, 4, true));
+      facetAttr(fg, null, 3);
+      this.tailRing = { pos: tg.attributes.position, nor: tg.attributes.normal, map };
+      this.tail = new THREE.Mesh(fg, makeFacetMaterial({ gloss: 0.3 })); this.tail.frustumCulled = false; this.tail.castShadow = true;
+    }
     this.tailReady = false; this.tailRest = B.tail.rotation.x;
 
     // ---- animation state
@@ -396,7 +434,7 @@ export class Mouse {
     B.tail.rotation.x = this.tailRest - p.pelvis * 0.85 - p.lean * 0.1;                             // the root of the tail keeps trailing behind when he sits up
     this.chSp.target = 0; this.chSp.step(dt);
     const cb = clamp(this.chSp.x, -0.03, 0.08) * (0.15 + 0.85 * hold);                              // in his teeth it hardly moves; in his paws it bounces
-    this.cheese.position.set(p.chX, p.chY + cb, p.chZ); this.cheese.rotation.set(p.chRx + cb * 1.5, p.chRy, p.chRz, 'YXZ');
+    this.cheese.position.set(p.chX + this.mouthOff.x, p.chY + cb + this.mouthOff.y * (0.4 + 0.6 * p.bite), p.chZ + this.mouthOff.z * (0.4 + 0.6 * p.bite)); this.cheese.rotation.set(p.chRx + cb * 1.5, p.chRy, p.chRz, 'YXZ');
     // where the chest is in the pivot's space (the forepaws are placed on the floor through it), and the cheese in the chest's
     B.hips.updateMatrix(); B.spine.updateMatrix(); B.chest.updateMatrix(); B.neck.updateMatrix(); B.head.updateMatrix(); this.cheese.updateMatrix();
     this.chestM.multiplyMatrices(B.hips.matrix, B.spine.matrix).multiply(B.chest.matrix); this.chestInv.copy(this.chestM).invert();
@@ -418,6 +456,17 @@ export class Mouse {
       e.quaternion.copy(e.userData.rest).multiply(_q2);
     }
     const speed = Math.hypot(this.vel.x, this.vel.z);
+    // the two tails of the neckerchief: they bounce with his stride, stream back and flutter when he runs
+    if (this.faceted && B.scarfL1) {
+      const run = clamp(speed / 14), a = this.scarf[0], b2 = this.scarf[1];
+      a.target = clamp(-vy * 0.5, -0.5, 0.7) - 0.3 * run; a.step(dt); b2.target = a.x * 1.2; b2.step(dt);
+      this.scarfSide.target = clamp(lat * 0.03, -0.5, 0.5); this.scarfSide.step(dt);
+      for (const [L, s] of SIDES) {
+        const fl = Math.sin(this.time * 17 + s * 1.3) * 0.16 * run + Math.sin(this.time * 2.3 + s) * 0.03;
+        B['scarf' + L].quaternion.setFromEuler(_e.set(a.x + fl, this.scarfSide.x * 0.6, s * -0.12 * run));
+        B['scarf' + L + '1'].quaternion.setFromEuler(_e.set(b2.x * 0.8 + fl * 1.4, this.scarfSide.x * 0.5, 0));
+      }
+    }
     // the coat is pressed back by the wind of his own speed
     _v2.copy(this.vel).applyQuaternion(_q.setFromRotationMatrix(this.root.matrixWorld).invert()).multiplyScalar(-0.018);
     _v2.x = clamp(_v2.x, -0.4, 0.4); _v2.y = clamp(_v2.y, -0.4, 0.4); _v2.z = clamp(_v2.z, -0.4, 0.4);
@@ -550,14 +599,14 @@ export class Mouse {
       _v5.copy(P[i]).sub(P[i - 1]); const d = _v5.length() || 1e-4;
       P[i].copy(P[i - 1]).addScaledVector(_v5, seg / d);
     }
-    const pos = this.tail.geometry.attributes.position, nor = this.tail.geometry.attributes.normal, S = this.tailSides;
+    const ringBuf = this.tailRing, pos = ringBuf ? ringBuf.pos : this.tail.geometry.attributes.position, nor = ringBuf ? ringBuf.nor : this.tail.geometry.attributes.normal, S = this.tailSides;
     let nx = _v6.copy(up);
     for (let i = 0; i < N; i++) {
       const tan = _v5.copy(P[Math.min(N - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize();
       const bx = _v7.crossVectors(nx, tan).normalize(); const by = _v8.crossVectors(tan, bx).normalize(); nx = _v6.copy(by);
       const u = i / (N - 1), r = lerp(X.r * 1.02, 0.008, Math.pow(u, 0.8)) * this.size;
       for (let j = 0; j < S; j++) {
-        const a = (j / S) * TAU, ca = Math.cos(a), sa = Math.sin(a), k = i * S + j;
+        const a = ((j + (ringBuf ? (i % 2) * 0.5 : 0)) / S) * TAU, ca = Math.cos(a), sa = Math.sin(a), k = i * S + j;
         const ox = bx.x * ca + by.x * sa, oy = bx.y * ca + by.y * sa, oz = bx.z * ca + by.z * sa;
         pos.setXYZ(k, P[i].x + ox * r, P[i].y + oy * r, P[i].z + oz * r); nor.setXYZ(k, ox, oy, oz);
       }
@@ -565,6 +614,11 @@ export class Mouse {
     const tip = N * S; const tl = P[N - 1], td = _v5.copy(P[N - 1]).sub(P[N - 2]).normalize();
     pos.setXYZ(tip, tl.x + td.x * 0.02, tl.y + td.y * 0.02, tl.z + td.z * 0.02); nor.setXYZ(tip, td.x, td.y, td.z);
     pos.needsUpdate = true; nor.needsUpdate = true;
+    if (ringBuf) {
+      const fp = this.tail.geometry.attributes.position, fn = this.tail.geometry.attributes.normal, map = ringBuf.map, A = pos.array, Nn = nor.array, FA = fp.array, FN = fn.array;
+      for (let q = 0; q < map.length; q++) { const k = map[q] * 3, o = q * 3; FA[o] = A[k]; FA[o + 1] = A[k + 1]; FA[o + 2] = A[k + 2]; FN[o] = Nn[k]; FN[o + 1] = Nn[k + 1]; FN[o + 2] = Nn[k + 2]; }
+      fp.needsUpdate = true; fn.needsUpdate = true;
+    }
   }
   resetTail() { this.tailReady = false; this.first = true; }
 }

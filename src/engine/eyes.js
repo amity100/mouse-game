@@ -9,15 +9,16 @@ export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 
 
 /**
  * o: { iris (colour), iris2 (colour near the pupil), irisR (angular radius of the iris, radians), pupil (0..1 of the iris),
- *      sclera (colour), veins (0..1) }
+ *      sclera (colour), veins (0..1), catchSize (1 = a small window; 3 = a big storybook catch-light), catchGain }
  * returns a material with .userData.look (Vector3, unit, in the eyeball's own space) and .userData.lid (Vector3: normal of
  * the upper lid's edge plane) to be updated every frame.
  */
 export function makeEyeMaterial(o = {}) {
-  const m = patchEnv(new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.25 }));
+  const m = patchEnv(new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: o.clearcoat ?? 1, clearcoatRoughness: 0.035, envMapIntensity: o.env ?? 1.25 }));       // (storybook eyes: env about 0.3, so the painted catch-light reads instead of a mirror of the room)
   const look = new THREE.Vector3(0, 0, 1), lid = new THREE.Vector3(0, 0.9, -0.44), c = (v, d) => new THREE.Color(v ?? d);
   const uni = {
     uLook: { value: look }, uLid: { value: lid }, uIrisR: { value: o.irisR ?? 0.62 }, uPupil: { value: o.pupil ?? 0.4 },
+    uCatch: { value: new THREE.Vector2(900 / ((o.catchSize ?? 1) * (o.catchSize ?? 1)), 5 * (o.catchGain ?? 1)) },     // the catch-light: (sharpness, brightness)
     uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 },
   };
   m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
@@ -28,7 +29,7 @@ export function makeEyeMaterial(o = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vEyeN; uniform vec3 uLook; uniform vec3 uLid; uniform float uIrisR; uniform float uPupil; uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uSclera; uniform float uVeins;
+varying vec3 vEyeN; uniform vec2 uCatch; uniform vec3 uLook; uniform vec3 uLid; uniform float uIrisR; uniform float uPupil; uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uSclera; uniform float uVeins;
 float eyHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float eyNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(eyHash(i), eyHash(i + vec2(1,0)), f.x), mix(eyHash(i + vec2(0,1)), eyHash(i + vec2(1,1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -63,9 +64,9 @@ float eyeGloss = 0.0;
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { // the catch-light: a small bright window reflected high on the eye, wherever the camera is
   vec3 vn = normalize(vNormal), vd = normalize(vViewPosition), rf = reflect(-vd, vn);
-  float c1 = pow(max(dot(rf, normalize(vec3(-0.42, 0.52, 0.74))), 0.0), 900.0), c2 = pow(max(dot(rf, normalize(vec3(0.35, -0.2, 0.9))), 0.0), 260.0);
+  float c1 = pow(max(dot(rf, normalize(vec3(-0.42, 0.52, 0.74))), 0.0), uCatch.x), c2 = pow(max(dot(rf, normalize(vec3(0.35, -0.2, 0.9))), 0.0), 260.0);
   float open = 1.0 - smoothstep(-0.25, 0.0, dot(normalize(vEyeN), uLid));
-  totalEmissiveRadiance += (vec3(1.0, 0.97, 0.9) * c1 * 5.0 + vec3(0.8, 0.9, 1.0) * c2 * 0.35) * open;
+  totalEmissiveRadiance += (vec3(1.0, 0.97, 0.9) * min(c1 * uCatch.y, 8.0) + vec3(0.8, 0.9, 1.0) * c2 * 0.35) * open;
 }`);
   };
   m.customProgramCacheKey = () => 'eye';

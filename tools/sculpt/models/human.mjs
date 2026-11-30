@@ -69,7 +69,8 @@ export const BODY_MATS = [
 ];
 // belly: how far the stomach comes forward; girth: overall width; chest, shoulder (half width), arm, leg: thickness
 export const BODY_TYPES = {
-  chef: { belly: 1.75, girth: 1.22, chest: 1.12, shoulder: 3.75, arm: 1.14, leg: 1.14, apron: 'waist', scarf: true, flap: true, sleeves: 'rolled' },
+  // (storybook chef: a barrel chest on a big belly, shoulders like a wardrobe, forearms like hams; crimson apron tied with a bow in front)
+  chef: { belly: 1.95, girth: 1.34, chest: 1.38, shoulder: 4.75, arm: 1.7, leg: 1.24, apron: 'waist', scarf: false, flap: true, sleeves: 'rolled', tieBow: true },
   cookSlim: { belly: 0.95, girth: 0.95, chest: 0.98, shoulder: 3.4, arm: 0.94, leg: 0.95, apron: 'bib', scarf: false, flap: true, sleeves: 'rolled' },
   cookStout: { belly: 1.3, girth: 1.12, chest: 1.08, shoulder: 3.6, arm: 1.08, leg: 1.08, apron: 'bib', scarf: false, flap: false, sleeves: 'rolled' },
   waiter: { belly: 1.0, girth: 0.97, chest: 1.0, shoulder: 3.4, arm: 0.94, leg: 0.95, apron: 'long', scarf: false, flap: false, sleeves: 'long', bow: true, vest: true },
@@ -120,7 +121,7 @@ export function sculptBody(T) {
   const keys = trunkKeys(T);
   S.loft(keys.slice(0, 4), { cap0: 1.3, cap1: 0.5 });
   S.with({ mat: coat, k: 0.3 });
-  S.loft([{ ...keys[1], at: [0, -0.9, 0.05], w: keys[1].w + 0.2, f: keys[1].f + 0.2, b: keys[1].b + 0.2 }, ...trunkKeys(T, 0.16).slice(2)], { cap0: 0.0, cap1: 0.7 });
+  S.loft([{ ...keys[1], at: [0, -0.9, 0.05], w: keys[1].w + 0.2, f: keys[1].f + 0.2, b: keys[1].b + 0.2 }, ...trunkKeys(T, T.tieBow ? 0.26 : 0.16).slice(2)], { cap0: 0.0, cap1: 0.7 });       // (the storybook chef's jacket stands further off: big facets must never let the trousers show through on the belly)
   if (sag > 0.15) S.ellipsoid(2.6 * T.girth, 2.2, 1.6 + 1.6 * sag, { bone: 'spine', at: [0, 0.2, 1.4 + 0.9 * sag], k: 0.6, weights: { spine: 0.45, belly: 0.55 } });     // the paunch itself, on its own bone
   // shoulders: the mass that carries the arms (on the collar bones)
   for (const s of [1, -1]) S.ellipsoid(1.22 * A, 0.82, 1.25 * A, { bone: 'chest', at: [s * (T.shoulder - 0.62), 2.5, -0.05], k: 1.0, weights: { [s > 0 ? 'clavL' : 'clavR']: 0.7, chest: 0.3 } });
@@ -158,7 +159,8 @@ export function sculptBody(T) {
       S.loft([...sleeve, { in: b('el'), at: [0, -0.35, 0], w: 1.14 * A, f: 1.16 * A, wt: b('elH') }, { in: b('el'), at: [0, -1.0, 0], w: 1.12 * A, f: 1.12 * A, wt: b('el') }], { ...DN, cap0: 0.4, cap1: 0 });
       S.loft([{ in: b('el'), at: [0, -0.42, 0], w: 1.25 * A, f: 1.26 * A }, { in: b('el'), at: [0, -0.85, 0], w: 1.27 * A, f: 1.27 * A }, { in: b('el'), at: [0, -1.3, 0.02], w: 1.22 * A, f: 1.2 * A }], { ...DN, bone: b('el'), k: 0.05, cap0: 0.0, cap1: 0.0, edge: 0.1 });                                                                // the rolled cuff
       S.with({ bone: b('el'), mat: 'skin', k: 0.2, kc: 0.06 });
-      S.loft([{ at: [0, -0.3, 0], w: 0.98 * A, f: 0.98 * A, wt: b('elH') }, { at: [0, -1.6, 0.06], w: 1.0 * A, f: 0.96 * A }, { at: [0, -3.2, 0.03], w: 0.8 * A, f: 0.72 * A }, { at: [0, -4.5, 0], w: 0.68, f: 0.54 }], { ...DN, cap0: 0.3, cap1: 0.3 });
+      const big = Math.max(0, A - 1.2);          // (a storybook forearm: it swells below the elbow and ends in a thick wrist)
+      S.loft([{ at: [0, -0.3, 0], w: 0.98 * A, f: 0.98 * A, wt: b('elH') }, { at: [0, -1.6, 0.06], w: (1.0 + 0.3 * big) * A, f: (0.96 + 0.3 * big) * A }, { at: [0, -3.2, 0.03], w: (0.8 + 0.4 * big) * A, f: (0.72 + 0.4 * big) * A }, { at: [0, -4.5, 0], w: 0.68 + 1.0 * big, f: 0.54 + 0.8 * big }], { ...DN, cap0: 0.3, cap1: 0.3 });
     }
     // trouser leg
     S.with({ grp: 'leg', bone: b('hip'), mat: 'trousers', k: 0.42, kc: 0.08 });
@@ -198,8 +200,17 @@ export function sculptBody(T) {
     return d;
   }, 0.3);
   S.finish(); S.extra = { buttons: [] };
+  if (T.tieBow) {       // the apron's tie, knotted in a big bow on the front of the belly: a knot, two loops, two ends hanging
+    const yb = 13.95, zb = S.surfaceZ(0, yb, 1, 10) + 0.62, w = { spine: 0.45, belly: 0.55 };
+    S.with({ grp: 'bow', bone: null, mat: 'apron', k: 0.1, kc: 0.05 });
+    S.ellipsoid(0.5, 0.46, 0.42, { at: [0, yb, zb], weights: w });
+    for (const s of [1, -1]) {
+      S.ellipsoid(1.3, 0.72, 0.36, { at: [s * 1.5, yb + 0.3, zb - 0.3], rot: [0, s * -0.3, s * 0.36], weights: w });
+      S.loft([{ at: [s * 0.25, yb - 0.2, zb - 0.05], w: 0.36, f: 0.24 }, { at: [s * 0.85, yb - 1.6, zb - 0.1], w: 0.55, f: 0.2 }, { at: [s * 1.15, yb - 3.3, zb - 0.6], w: 0.66, f: 0.18 }], { ...DN, k: 0.08, cap0: 0.1, cap1: 0.12, weights: w });
+    }
+  }
   // double-breasted front: two rows of buttons, placed exactly on the cloth
-  if (T.flap) for (const y of [14.4, 15.8, 17.2, 18.6]) for (const x of [-0.8, 2.0]) { const z = S.surfaceZ(x, y, 1, 8); S.extra.buttons.push([x, y, z, y > 16.4 ? 'chest' : 'spine']); }
+  if (T.flap) for (const y of T.tieBow ? [15.8, 17.2, 18.6] : [14.4, 15.8, 17.2, 18.6]) for (const x of [-0.8, 2.0]) { const z = S.surfaceZ(x, y, 1, 8); S.extra.buttons.push([x, y, z, y > 16.4 ? 'chest' : 'spine']); }
   return S.finish();
 }
 /** a cloth sheet like sheetMesh(), but its width can change along its length: o.arcAt(u) -> [centre angle, half angle] */
@@ -298,18 +309,19 @@ export const HEAD_MATS = [
   { name: 'pale', color: [0.97, 0.8, 0.69], rough: 0.6, skin: 1, soft: true },
 ];
 export const FACES = {
-  chef: { w: 1.06, jaw: 1.12, chin: 1.1, cheek: 1.2, nose: 1.12, brow: 1.25, fold: 1.0, jowl: 1.0, ear: 1.05, hair: 'side', mustache: 'handlebar', hat: 'toque', tall: 1.3 },
+  // (storybook chef: a broad angry face - heavy brow with thick black eyebrows, a big nose, a huge handlebar moustache, sideburns, a tall toque)
+  chef: { w: 1.18, jaw: 1.5, chin: 1.36, cheek: 1.2, nose: 1.65, brow: 1.5, ridge: 1.25, browHair: 1, fold: 1.0, jowl: 1.2, ear: 1.05, hair: 'side', curls: true, sideburns: false, mustache: 'handlebar', mustacheBig: true, hat: 'toque', tall: 1.5 },
   cookA: { w: 0.98, jaw: 0.98, chin: 0.98, cheek: 0.9, nose: 0.96, brow: 0.95, fold: 0.4, jowl: 0, ear: 1.0, hair: 'side', mustache: null, hat: 'cap' },
   cookB: { w: 1.04, jaw: 1.1, chin: 1.04, cheek: 1.1, nose: 1.06, brow: 1.15, fold: 0.8, jowl: 0.6, ear: 1.02, hair: 'none', mustache: null, hat: 'bandana', stubble: true },
   cookC: { w: 0.95, jaw: 0.92, chin: 0.9, cheek: 0.95, nose: 0.9, brow: 0.8, fold: 0.3, jowl: 0, ear: 0.96, hair: 'side', mustache: null, hat: 'cap' },
   waiter: { w: 0.96, jaw: 0.95, chin: 1.05, cheek: 0.85, nose: 1.04, brow: 1.0, fold: 0.6, jowl: 0, ear: 1.0, hair: 'slick', mustache: 'pencil', hat: null },
   handA: { w: 1.08, jaw: 1.16, chin: 1.1, cheek: 1.05, nose: 1.08, brow: 1.25, fold: 0.9, jowl: 0.8, ear: 1.08, hair: 'none', mustache: null, hat: 'bandana', stubble: true },
-  handB: { w: 0.93, jaw: 0.9, chin: 1.0, cheek: 0.8, nose: 1.0, brow: 1.0, fold: 0.5, jowl: 0, ear: 1.04, hair: 'side', mustache: 'chevron', hat: 'cap' },
+  handB: { w: 0.93, jaw: 0.9, chin: 1.0, cheek: 0.8, nose: 1.0, brow: 1.0, fold: 0.5, jowl: 0, ear: 1.04, hair: 'side', mustache: 'chevron', hat: 'cap', beard: true, browHair: 0.8 },       // the bearded cook in the flat cap
   // a woman cook: a finer jaw and brow, fuller lips, her hair tied back in a bun under the cap
-  cookD: { w: 0.93, jaw: 0.86, chin: 0.86, cheek: 0.9, nose: 0.82, brow: 0.62, fold: 0.2, jowl: 0, ear: 0.9, hair: 'bun', mustache: null, hat: 'cap', woman: true },
+  cookD: { w: 0.93, jaw: 0.86, chin: 0.86, cheek: 0.9, nose: 0.82, brow: 0.62, fold: 0.2, jowl: 0, ear: 0.9, hair: 'bun', mustache: null, hat: 'headscarf', browHair: 0.42, woman: true },
 };
 export const HEAD_SCALE = 0.66;
-export const EYE = { x: 0.88, y: 2.74, z: 1.94, r: 0.34 };       // x is multiplied by the face's width
+export const EYE = { x: 0.92, y: 2.74, z: 1.92, r: 0.43 };       // x is multiplied by the face's width
 const HINGE = [0, 0.75, 0.45], JAW_OPEN = 0;        // the mouth is sculpted shut (the lips are parted by a thin slit), so closing it never makes them collide
 const jl = (x, y, z) => [x - HINGE[0], y - HINGE[1], z - HINGE[2]];        // head coordinates -> the jaw bone's own (mouth shut)
 export function headRig(W = 1) {
@@ -328,6 +340,7 @@ export function headRig(W = 1) {
 export function sculptHead(F) {
   const S = new Sculpt(headRig(F.w), HEAD_MATS), W = F.w, n = F.nose, J = F.jaw, C = F.chin, fat = F.jowl || 0, fem = F.woman ? 1 : 0;
   if (F.hat === 'bandana') bandana(S, W);
+  if (F.hat === 'headscarf') bandana(S, W, 'side');
   // ---- the whole head is ONE form from chin to crown, described by its outline from the front (w) and from the side
   // (f, b). Which bone moves each part is written on the cross-sections: everything below the lip line follows the jaw.
   // Nothing is stuck on to it for cheeks, cheekbones or chin: those are all in the outline, so the face has no lumps.
@@ -389,7 +402,10 @@ export function sculptHead(F) {
   // grown as strands by the shells - no sausages.
   for (const [bn, s] of [['browL', 1], ['browR', -1]]) {
     S.with({ bone: bn, mat: 'skin', k: 0.34, kw: 0.7 });
-    S.cone([s * -0.66, -0.17, -0.17], [s * 0.72 * W, -0.22, -0.77], 0.3 - 0.06 * fem, 0.28 - 0.06 * fem);      // (follows the curve of the skull, standing a finger's width proud of it)
+    const rr = F.ridge || 1;
+    S.cone([s * -0.66, -0.17, -0.17 + 0.12 * (rr - 1)], [s * 0.72 * W, -0.22, -0.77 + 0.1 * (rr - 1)], (0.3 - 0.06 * fem) * rr, (0.28 - 0.06 * fem) * rr);      // (follows the curve of the skull, standing a finger's width proud of it)
+    // sculpted eyebrows (the faceted look cannot paint them): thick and black, heaviest over the nose, with an angry kink
+    if (F.browHair) { const q = F.browHair, lift = (1 - q) * 0.1; S.chain([[s * -0.74, -0.06 + lift * 2, 0.2, 0.2 * q], [s * -0.2, 0.2 * q + lift, 0.14, 0.26 * q], [s * 0.42, 0.22 * q + lift, -0.2, 0.2 * q], [s * 0.95 * W, -0.05, -0.72, 0.09 * q]], { mat: 'hair', k: 0.05, kc: 0.04 }); }
   }
   // ---- eyes: socket, then real lids - wedges of a sphere around the eyeball on bones that turn about its centre
   for (const [L, s] of [['L', 1], ['R', -1]]) {
@@ -402,15 +418,28 @@ export function sculptHead(F) {
   // ---- hair
   S.with({ grp: 'hair', bone: 'head', mat: 'hair', k: 0.2, kc: 0.08 });
   if (F.hair === 'side') S.ellipsoid(2.46 * W, 1.62, 2.6, { at: [0, 2.6, -0.62] });
+  if (F.curls) for (const s of [1, -1]) { S.sphere(0.62, { at: [s * 2.25 * W, 1.75, -1.0], k: 0.12 }); S.sphere(0.56, { at: [s * 1.7 * W, 1.25, -2.0], k: 0.12 }); S.sphere(0.5, { at: [s * 0.6, 1.1, -2.6], k: 0.12 }); }      // black curls spilling out under the hat
+  if (F.sideburns) for (const s of [1, -1]) S.loft([{ at: [s * 2.34 * W, 3.5, 0.3], w: 0.3, f: 0.16 }, { at: [s * 2.36 * W, 2.7, 0.42], w: 0.26, f: 0.15 }, { at: [s * 2.3 * W, 2.05, 0.5], w: 0.2, f: 0.13 }], { side: [0, 0, 1], k: 0.08, cap0: 0.1, cap1: 0.15 });       // a narrow strip right in front of the ear
   else if (F.hair === 'bun') {
     S.ellipsoid(2.5 * W, 2.1, 2.62, { at: [0, 2.75, -0.5] });            // drawn back over the ears...
-    S.ellipsoid(1.05, 1.0, 0.95, { at: [0, 2.5, -3.0], k: 0.3 });        // ...into a bun at the nape
+    S.ellipsoid(1.25, 1.2, 1.15, { at: [0, 3.6, -3.2], k: 0.3 });        // ...into a big round bun at the back of her head
+    for (const s of [1, -1]) S.ellipsoid(0.5, 1.3, 1.15, { at: [s * 2.14 * W, 3.05, 0.5], rot: [0.25, 0, 0], k: 0.15 });       // dark hair framing her face below the scarf
+    S.ellipsoid(1.9 * W, 0.42, 0.55, { at: [0, 4.02, 1.72], rot: [-0.3, 0, 0], k: 0.15 });                                    // ... and across the top of her forehead
   } else if (F.hair === 'slick') {
     S.ellipsoid(2.44 * W, 2.32, 2.6, { at: [0, 3.74, -0.62] });        // (the hairline sits above the brow ridge)
     S.ellipsoid(1.5, 0.5, 0.95, { at: [0.3, 4.95, 1.0], rot: [0.3, 0, 0.1], k: 0.4 });           // the quiff
   }
   // a moustache lies flat on the lip: a low relief, the strands come from the shells
-  if (F.mustache === 'handlebar') {
+  if (F.beard) {      // a short full beard: chin, jaw line and up to the sideburns (it rides on the jaw)
+    S.with({ bone: 'jaw', k: 0.14 });
+    S.ellipsoid(1.3 * J, 0.82, 0.75, { at: jl(0, -0.05, 1.7) });
+    for (const s of [1, -1]) { S.ellipsoid(0.5, 0.95, 1.0, { at: jl(s * 1.5 * J, 0.45, 1.05), rot: [0.3, 0, s * -0.25] }); S.ellipsoid(0.34, 0.8, 0.6, { at: jl(s * 2.0 * J * W, 1.55, 0.55), weights: { head: 1 } }); }
+    S.with({ bone: 'head', k: 0.2 });
+  }
+  if (F.mustache === 'handlebar' && F.mustacheBig) {
+    // a great black handlebar: it hides the whole upper lip, sweeps out past the cheeks and curls up at the ends
+    for (const s of [1, -1]) S.chain([[s * 0.14, 1.7, 2.5, 0.3], [s * 0.8, 1.56, 2.46, 0.36], [s * 1.55, 1.34, 2.2, 0.33], [s * 2.15, 1.4, 1.86, 0.22], [s * 2.5, 1.78, 1.66, 0.11]], { k: 0.08 });
+  } else if (F.mustache === 'handlebar') {
     for (const s of [1, -1]) S.chain([[s * 0.1, 1.58, 2.38, 0.19], [s * 0.7, 1.48, 2.3, 0.2], [s * 1.3, 1.4, 2.08, 0.16], [s * 1.72, 1.56, 1.86, 0.1], [s * 1.9, 1.82, 1.74, 0.05]], { k: 0.08 });
   } else if (F.mustache === 'chevron') {
     for (const s of [1, -1]) S.chain([[s * 0.1, 1.58, 2.38, 0.18], [s * 0.62, 1.44, 2.28, 0.17], [s * 1.06, 1.24, 2.06, 0.1]], { k: 0.08 });
@@ -424,7 +453,8 @@ export function sculptHead(F) {
   if (F.hat === 'toque') {
     S.cyl(0.95, 2.5 * W, 0.3, { at: [0, 4.98, -0.28] });
     S.ellipsoid(2.95 * W, 2.2 * F.tall, 2.95, { at: [0, 5.7 + 1.9 * F.tall, -0.28], k: 0.3 });
-    S.detail('hat', (x, y, z) => (y > 5.6 ? Math.cos(Math.atan2(z, x) * 16) * 0.09 * Math.min(1, (y - 5.6) / 1.5) : 0), 0.4);
+    if (F.tall > 1.4) { S.cyl(1.6 * F.tall, 2.55 * W, 0.4, { at: [0, 6.2 + 0.9 * F.tall, -0.28], k: 0.5 }); S.ellipsoid(3.1 * W, 1.25, 3.1, { at: [0, 6.6 + 2.6 * F.tall, -0.34], rot: [0.06, 0, 0.05], k: 0.5 }); }     // a tall straight column with a puffed crown
+    S.detail('hat', (x, y, z) => (y > 5.6 ? Math.cos(Math.atan2(z, x) * 9) * 0.15 * Math.min(1, (y - 5.6) / 1.5) : 0), 0.4);
   } else if (F.hat === 'cap') {
     S.cyl(0.8, 2.5 * W, 0.32, { at: [0, 4.82, -0.28] });
     S.ellipsoid(2.46 * W, 0.75, 2.5, { at: [0, 5.48, -0.28], k: 0.3 });
@@ -433,13 +463,18 @@ export function sculptHead(F) {
   S.extra = { eyes: [1, -1].map((s) => ({ pos: [s * EYE.x * W, EYE.y, EYE.z], r: EYE.r, rot: [0, s * 0.1, 0], s })) };
   return S;
 }
-function bandana(S, W) {
+function bandana(S, W, knot = 'back') {
   S.with({ grp: 'hat', bone: 'head', mat: 'hat', k: 0.22, kc: 0.06 });
   S.ellipsoid(2.5 * W, 2.3, 2.72, { at: [0, 3.5, -0.1] });
   S.box(4, 2.3, 4, 0.2, { at: [0, 1.68, 0.4], recolor: false, k: 0.15 }).cut();              // lifted clear of the face
   S.ellipsoid(2.46 * W, 0.4, 2.62, { at: [0, 4.2, -0.04], k: 0.12 });                         // rolled edge
+  if (knot === 'side') {       // a woman's headscarf: knotted over one ear, the two ends standing out like a bow
+    S.sphere(0.5, { at: [-2.45 * W, 3.95, -0.9], k: 0.2 });
+    S.cone([-2.45 * W, 3.95, -0.9], [-3.3 * W, 4.7, -1.5], 0.36, 0.14, { k: 0.12 }); S.cone([-2.45 * W, 3.95, -0.9], [-3.2 * W, 3.1, -1.7], 0.34, 0.12, { k: 0.12 });
+  } else {
   S.sphere(0.55, { at: [0, 3.0, -2.75], k: 0.2 });
   S.cone([0, 3.0, -2.75], [0.9, 1.9, -3.3], 0.4, 0.14, { k: 0.12 }); S.cone([0, 3.0, -2.75], [-0.7, 1.7, -3.2], 0.36, 0.12, { k: 0.12 });
+  }
   S.detail('hat', (x, y, z) => noise3(x * 0.9, y * 2.2, z * 0.9) * 0.06, 0.3);
 }
 /** painted after meshing: colour zones of real skin (ruddy nose, cheeks and ears, a paler forehead, the blue of a shaved jaw,
@@ -482,7 +517,7 @@ export function finishHead(F) {
         }
       }
       // ---- eyebrows: painted hair on the brow ridge, thick at the nose, tapering outwards (relaxed over the surface below)
-      if (z > 1.3 && y > 2.9 && y < 3.9 && (m0 === M.skin || m0 === M.pale || m0 === M.socket || m0 === M.blush)) {
+      if (!F.browHair && z > 1.3 && y > 2.9 && y < 3.9 && (m0 === M.skin || m0 === M.pale || m0 === M.socket || m0 === M.blush)) {
         const u = (ax - 0.26) / (1.52 * F.w), yb = 3.3 + 0.2 * u - 0.27 * ss(0.5, 1, u) * u, h = F.brow * (0.19 - 0.09 * cl(u));
         browT[v] = (1 - ss(h * 0.2, h * 1.5, Math.abs(y - yb))) * ss(0, 0.12, u) * ss(1.04, 0.84, u);
       }

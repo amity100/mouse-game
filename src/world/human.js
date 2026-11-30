@@ -3,7 +3,7 @@
 // Poses are plain numbers applied to the bones; arms can also be driven by two-bone IK so a hand lands exactly where the script needs it.
 import * as THREE from 'three';
 import { Builder, G, VPBR, patchEnv } from '../engine/pbr.js';
-import { makeCharMaterial } from '../engine/charmat.js';
+import { makeCharMaterial, makeFacetMaterial, facetAttr, isFaceted } from '../engine/charmat.js';
 import { makeEyeMaterial, eyeGeometry, aimEye } from '../engine/eyes.js';
 import { Spring, clamp, lerp, smooth } from '../engine/util.js';
 
@@ -21,6 +21,12 @@ export function hMix(out, a, b, t) { for (const k of H_KEYS) out[k] = a[k] + (b[
 export function hCopy(a, b) { for (const k of H_KEYS) a[k] = b[k]; return a; }
 
 // shared materials: cloth has a woven grain, skin has pores
+// THE FACETED LOOK: flat painted polygons, no hair shells (the materials are shared by everybody)
+let FMAT = null;
+function facetMats() {
+  if (!FMAT) FMAT = { body: makeFacetMaterial({ person: true, gloss: 0.3 }), skin: makeFacetMaterial({ person: true, gloss: 0.35 }), cloth: makeFacetMaterial({ person: true, gloss: 0.25, side: THREE.DoubleSide }), hair: [] };
+  return FMAT;
+}
 let MAT = null;
 function mats() {
   if (!MAT) {
@@ -55,10 +61,12 @@ export class Human {
     const opt = this.opt = Object.assign({ body: 'cookSlim', head: 'cookA', scale: 1, skin: 0xf0c3a2, iris: 0x4a2d16, palette: {}, buttons: 0xd8d2c6, headScale: 1, handScale: HAND_SCALE }, o);
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);
     const skinGroup = this.skin = new THREE.Group(); root.add(skinGroup);      // every skinned mesh lives here so the whole person can be culled in one go
-    const M = mats(), sk = new THREE.Color(opt.skin);
+    const faceted = this.faceted = isFaceted(models.get('body.' + opt.body));
+    const M = faceted ? facetMats() : mats(), sk = new THREE.Color(opt.skin);
+    const geo = (model, geoOpts) => { const g = model.geometry(pal, geoOpts); return isFaceted(model) ? facetAttr(g, model) : g; };
     const tone = (k, mix, to) => { const c = sk.clone().multiplyScalar(k); if (mix) c.lerp(new THREE.Color(to), mix); return c.getHex(); };
     const pal = Object.assign({
-      skin: { color: opt.skin }, lip: { color: tone(0.95, 0.26, 0xa8564c) }, socket: { color: tone(0.84, 0.16, 0x77595c) }, blush: { color: tone(1.0, 0.2, 0xd46a58), rough: 0.6 },
+      skin: { color: opt.skin }, lip: { color: tone(0.95, 0.26, 0xa8564c) }, socket: { color: faceted ? tone(0.92, 0.1, 0x8a5f58) : tone(0.84, 0.16, 0x77595c) }, blush: { color: tone(1.0, 0.2, 0xd46a58), rough: 0.6 },
       stubble: { color: tone(0.96, 0.4, 0x7d8189) }, pale: { color: tone(1.04, 0.12, 0xffe9c8), rough: 0.6 }, nail: { color: tone(1.04, 0.3, 0xf2c4b8) },
     }, Object.fromEntries(Object.entries(opt.palette).map(([k, v]) => [k, typeof v === 'object' ? v : { color: v }])));
 
@@ -69,7 +77,7 @@ export class Human {
     root.add(rig.roots[0]);
     this.HIP = body.bonesDef[0].pos[1]; this.UP = Math.abs(body.bonesDef.find((b) => b.name === 'elL').pos[1]); this.FORE = Math.abs(body.bonesDef.find((b) => b.name === 'handL').pos[1]);
     const skin = (model, material, bones, inverses, geoOpts) => {
-      const m = new THREE.SkinnedMesh(model.geometry(pal, geoOpts), material);
+      const m = new THREE.SkinnedMesh(geo(model, geoOpts), material);
       m.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
       m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; skinGroup.add(m); return m;
     };
@@ -91,13 +99,13 @@ export class Human {
       return { bones, inv, byName };
     };
     this.meshes = { hi: [], lo: [] };
-    const bm = new THREE.SkinnedMesh(body.geometry(pal), M.body); bm.bind(bodySkel, new THREE.Matrix4()); bm.frustumCulled = false; bm.castShadow = true; bm.receiveShadow = true; skinGroup.add(bm); this.meshes.hi.push(bm);
-    if (models.has('body.' + opt.body + '.lo')) { const lo = new THREE.SkinnedMesh(models.get('body.' + opt.body + '.lo').geometry(pal), M.body); lo.bind(bodySkel, new THREE.Matrix4()); lo.frustumCulled = false; lo.castShadow = true; lo.receiveShadow = true; lo.visible = false; skinGroup.add(lo); this.meshes.lo.push(lo); }
+    const bm = new THREE.SkinnedMesh(geo(body), M.body); bm.bind(bodySkel, new THREE.Matrix4()); bm.frustumCulled = false; bm.castShadow = true; bm.receiveShadow = true; skinGroup.add(bm); this.meshes.hi.push(bm);
+    if (models.has('body.' + opt.body + '.lo')) { const lo = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.lo')), M.body); lo.bind(bodySkel, new THREE.Matrix4()); lo.frustumCulled = false; lo.castShadow = true; lo.receiveShadow = true; lo.visible = false; skinGroup.add(lo); this.meshes.lo.push(lo); }
     // ---- head
     const hm = models.get('head.' + opt.head), ha = attach(hm, { neck: B.neck, head: B.head });
     const headMesh = skin(hm, M.skin, ha.bones, ha.inv); this.meshes.hi.push(headMesh);
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale);
-    const hg = hairOnly(headMesh.geometry);
+    const hg = faceted ? null : hairOnly(headMesh.geometry);
     if (hg && opt.hairShells !== 0) for (let i = 0; i < M.hair.length; i++) {
       const m = new THREE.SkinnedMesh(hg, M.hair[i]); m.bind(headMesh.skeleton, new THREE.Matrix4());
       m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 1 + i; skinGroup.add(m); this.meshes.hi.push(m);
@@ -114,12 +122,12 @@ export class Human {
     for (const m of skinGroup.children) if (!this.bodyMeshes.includes(m)) m.castShadow = false;
     this.fingers = [hl.byName, hr.byName];
     // ---- the apron: real cloth, drawn two-sided
-    if (models.has('body.' + opt.body + '.cloth')) { const cm = new THREE.SkinnedMesh(models.get('body.' + opt.body + '.cloth').geometry(pal), M.cloth); cm.bind(bodySkel, new THREE.Matrix4()); cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; skinGroup.add(cm); this.cloth = cm; }
+    if (models.has('body.' + opt.body + '.cloth')) { const cm = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.cloth')), M.cloth); cm.bind(bodySkel, new THREE.Matrix4()); cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; skinGroup.add(cm); this.cloth = cm; }
 
     // ---- eyes: fixed glossy spheres; the shader paints iris and pupil where he is looking. The lids are part of the sculpted head.
     this.eyes = [];
     for (const e of hm.meta.extra.eyes) {
-      const mat = makeEyeMaterial({ iris: opt.iris, iris2: new THREE.Color(opt.iris).lerp(new THREE.Color(0xd8a860), 0.35).getHex(), irisR: 0.55, pupil: 0.37, sclera: 0xeee8e0, veins: 0.6 });
+      const mat = makeEyeMaterial({ iris: opt.iris, iris2: new THREE.Color(opt.iris).lerp(new THREE.Color(0xd8a860), 0.35).getHex(), irisR: 0.55, pupil: 0.37, sclera: 0xeee8e0, veins: faceted ? 0.15 : 0.6, ...(faceted ? { env: 0.2, clearcoat: 0.5, catchSize: 1.5, catchGain: 1.2 } : {}) });
       const eye = new THREE.Mesh(eyeGeometry(), mat); eye.position.fromArray(e.pos); eye.rotation.set(e.rot[0], e.rot[1], e.rot[2]); eye.scale.setScalar(e.r); eye.castShadow = false;
       B.head.add(eye); this.eyes.push({ mat, s: e.s });
     }
@@ -131,7 +139,7 @@ export class Human {
       for (const [bone, list] of Object.entries(per)) {
         const bw = new THREE.Vector3(); B[bone].updateWorldMatrix(true, false); const inv = B[bone].matrixWorld.clone().invert(), rs = root.matrixWorld;
         const b = new Builder();
-        for (const [x, y, z] of list) { bw.set(x, y, z).applyMatrix4(rs).applyMatrix4(inv); b.add(G.sphere(0.27, 10, 7), { pos: [bw.x, bw.y, bw.z + 0.02], scale: [1, 1, 0.55], color: opt.buttons, rough: 0.35 }); }
+        for (const [x, y, z] of list) { bw.set(x, y, z).applyMatrix4(rs).applyMatrix4(inv); b.add(faceted ? G.sphere(0.3, 6, 4) : G.sphere(0.27, 10, 7), { pos: [bw.x, bw.y, bw.z + 0.02], scale: [1, 1, 0.55], color: opt.buttons, rough: 0.35 }); }
         const m = b.mesh(VPBR); m.castShadow = false; B[bone].add(m);
       }
     }

@@ -22,6 +22,7 @@ export function updateCharUniforms(camera, lightDirWorld, lightColor, intensity,
  * o: { person (true for people: their skin is shaded less red and less glossy than the rat's bare tail and paws), physical, sheen, sheenColor, fur: { shell (0..1), len, density, lean, comb (uniform {value: Vector3}) }, detail (strength), detailScale, side }
  */
 export function makeCharMaterial(o = {}) {
+  if (o.facet) return makeFacetMaterial(o);
   const base = { vertexColors: true, roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide };
   const m = o.physical ? new THREE.MeshPhysicalMaterial({ ...base, sheen: o.sheen ?? 0, sheenRoughness: o.sheenRoughness ?? 0.5, sheenColor: new THREE.Color(o.sheenColor ?? 0xffffff), clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.15 }) : new THREE.MeshStandardMaterial(base);
   const fur = o.fur || null, person = !!o.person;
@@ -154,5 +155,84 @@ ${fur ? '' : `
 }`);
   };
   m.customProgramCacheKey = () => (fur ? 'char2' : person ? 'char3P' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
+  return m;
+}
+
+// ================================================================================================ PAINTERLY FACETS
+// The storybook look: every character is a few hundred flat polygons, and each polygon is painted like a brush stroke.
+//  * flat facets: the normal comes from screen-space derivatives (three's flatShading), with a touch of the sculpt's
+//    smooth normal mixed back in so that a big plane still carries a faint gradient;
+//  * every facet has its own tone: a random byte baked per facet at build time (attribute aFacet) shifts value and hue
+//    by a few percent. It is geometry data, so it never swims when the character moves;
+//  * painterly light: the lit side is warmed and saturated, the shadow side falls towards blue-violet (never grey),
+//    creases go deep and cool, thin flesh (ears) glows when lit from behind, and a soft warm rim lifts the silhouette.
+export const FACET_LOOK = {
+  vary: { value: 0.09 },           // how much the tone of a facet may differ from its neighbour
+  soft: { value: 0.14 },           // how much of the smooth normal is mixed into the flat one
+  violet: { value: 1.0 },          // strength of the blue-violet shadow side
+  warm: { value: 1.0 },            // warmth of the lit side
+  rim: { value: 0.55 },
+};
+/** true when a model from the pack was built as facets (three vertices per triangle, nothing shared) */
+export function isFaceted(model) { return model.index.count === model.nv; }
+/** gives a geometry the per-facet tone attribute. With `model`: the byte baked by tools/sculpt/decimate.mjs; otherwise one random tone per triangle (geometry must be un-indexed) */
+export function facetAttr(g, model = null, seed = 7) {
+  const n = g.attributes.position.count, a = new Uint8Array(n);
+  if (model && model.matIds && model.nv === n) for (let v = 0; v < n; v++) a[v] = model.matIds[v * 4 + 3];
+  else { let s = seed * 9301 + 49297; for (let v = 0; v < n; v += 3) { s = (s * 1664525 + 1013904223) >>> 0; const t = s >>> 24; a[v] = t; if (v + 1 < n) a[v + 1] = t; if (v + 2 < n) a[v + 2] = t; } }
+  g.setAttribute('aFacet', new THREE.BufferAttribute(a, 1, true));
+  return g;
+}
+/** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives) } */
+export function makeFacetMaterial(o = {}) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true, side: o.side ?? THREE.FrontSide });
+  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 } };
+  m.userData.uniforms = uni;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uViolet: FACET_LOOK.violet, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;')
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uViolet; uniform float uWarm; uniform float uRim; uniform float uGloss;
+varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= uTint;
+{ // one brush stroke per facet: a little lighter or darker, a little warmer or cooler than the next
+  float a = vFacet - 0.5, b = fract(vFacet * 7.31 + 0.17) - 0.5, v = uVary * uVaryK;
+  diffuseColor.rgb *= (1.0 + 2.0 * v * a) * vec3(1.0 + 0.9 * v * b, 1.0, 1.0 - 1.3 * v * b);
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vPbr.x, 0.3, 1.0);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, uSoft)); }`)
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+{ float cao = vMisc.x, skin = vMisc.w, ndl = dot(normal, uKeyDirV);
+  vec3 vd = normalize(vViewPosition); float ndv = clamp(dot(normal, vd), 0.0, 1.0);
+  float lit = smoothstep(-0.25, 0.55, ndl);
+  vec3 alb = diffuseColor.rgb;
+  // creases: deeper and cooler, never greyer
+  vec3 aoT = mix(vec3(0.34, 0.3, 0.5), vec3(1.0), cao);
+  reflectedLight.indirectDiffuse *= aoT; reflectedLight.directDiffuse *= mix(vec3(1.0), aoT, 0.6);
+  reflectedLight.indirectSpecular *= cao * cao * uGloss; reflectedLight.directSpecular *= cao * uGloss * mix(1.0, 0.45, skin);
+  // the lit side: warm and saturated
+  reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uWarm);
+  // the shadow side falls towards blue-violet
+  float sh = (1.0 - lit) * uViolet;
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.86, 0.84, 1.08), sh);
+  reflectedLight.indirectDiffuse += alb * vec3(0.055, 0.05, 0.11) * sh * aoT * (0.35 + 0.65 * length(uKeyCol));
+  // light through thin flesh: an ear held against the light glows
+  float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin;
+  reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * uKeyCol * back * 0.55;
+  // a soft warm rim
+  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl);
+  reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uKeyCol * rim * uRim * cao;
+}`);
+  };
+  m.customProgramCacheKey = () => 'facet1' + (o.side || 0);
   return m;
 }
