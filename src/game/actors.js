@@ -4,9 +4,9 @@ import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from '../world/props.js';
 import { HP, hPose, hCopy, hMix } from '../world/human.js';
 import { L } from '../world/layout.js';
-import { clamp, lerp, smooth, ease, damp } from '../engine/util.js';
+import { clamp, lerp, smooth, ease, damp, dampAngle } from '../engine/util.js';
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 /** turn a person's head (and a little of the body) towards a world point; returns how far down he's looking 0..1 */
 export function lookAt(h, target, strength = 1) {
@@ -181,25 +181,35 @@ export class Chaser {
     this.t = Math.random() * 5; this.s = 0; this.lat = side * 4.0; this.mode = 'idle'; this.swing = null; this.phase = Math.random() * 6;
     this.script = null; this.back = 9.4 + (side > 0 ? 1.0 : 0);
     this._sh = new THREE.Vector3(); this._pan = new THREE.Vector3(); this._hand = new THREE.Vector3(); this._pole = new THREE.Vector3();
+    this._f = {}; this.arm = 0; this.launch = 0; this.panK = 0; this._pan0 = new THREE.Vector3(); this._panQ = new THREE.Quaternion();
   }
-  /** chase along a path, staying just behind the hero */
-  startChase(path, s, lat) { this.mode = 'chase'; this.path = path; this.s = s; this.lat = lat; this.pan.visible = true; }
+  /** chase along a path, staying just behind the hero. s may be negative (before the start of the path: it is extended straight back).
+   *  launch > 0: he is picked up from a staged scene - from where he stands, facing the way he faces, the pan where it is in his hand:
+   *  he gets going from there (never backwards) and the pan eases into its carrying position. */
+  startChase(path, s, lat, launch = 0) {
+    this.mode = 'chase'; this.path = path; this.s = s; this.lat = lat; this.launch = launch; this.pan.visible = true;
+    this.panK = launch > 0 ? 1 : 0; this._pan0.copy(this.pan.position); this._panQ.copy(this.pan.quaternion);
+  }
   update(dt, heroS) {
     this.t += dt; const h = this.h, p = h.pose, g = this.game, t = this.t;
     HP.stand(p, t);
     if (this.script) { this.script(p, t, dt, this); h.apply(); this.post?.(h, t); return; }      // post: hand placement (IK) for staged scenes
     if (this.mode !== 'chase') { h.apply(); return; }
     // close in on formation
-    this.s = damp(this.s, heroS - this.back, 3.2, dt); this.lat = damp(this.lat, this.side * 3.95, 3, dt);
-    const f = this.path.at(Math.max(0, this.s), {});
-    h.root.position.set(f.x + f.rx * this.lat, 0, f.z + f.rz * this.lat); h.root.rotation.y = f.heading - this.side * 0.12;
+    const go = this.launch > 0; let ns = damp(this.s, heroS - this.back, 3.2, dt);
+    if (go) { this.launch -= dt; ns = Math.max(ns, this.s + lerp(11, 7.5, clamp(this.launch)) * dt); }      // a standing start: the hero pulls away until the formation catches up with him
+    this.s = ns; this.lat = damp(this.lat, this.side * 3.95, go ? 1.7 : 3, dt);
+    const f = this.path.at(Math.max(0, this.s), this._f);
+    if (this.s < 0) { f.x += f.fx * this.s; f.z += f.fz * this.s; }
+    h.root.position.set(f.x + f.rx * this.lat, 0, f.z + f.rz * this.lat);
+    const face = f.heading - this.side * 0.12; h.root.rotation.y = go ? dampAngle(h.root.rotation.y, face, 7, dt) : face;
     this.phase += dt * 10.5; HP.run(p, this.phase, 0.9);
     const sw = this.swing, k = sw ? sw.k : 0;
     p.bend = 0.3 + 0.95 * k; p.lean = 0.22 + 0.42 * k; p.y -= 2.4 * k + 0.6; p.headP = -0.2 + 0.35 * k; p.brow = 1; p.mouth = 0.6 + 0.3 * Math.sin(t * 13); p.eye = 1.1;
     p.twist += this.side * 0.25 * k; p.gripL = 1; p.gripR = 1;          // one fist on the pan's handle, the other pumping
     h.apply();
     // the pan: carried high, then slammed onto the hero's lane; the near hand follows its handle with IK
-    const arm = -this.side;                                   // the arm nearest the lanes
+    const arm = this.arm || -this.side;                       // the arm that swings the pan (the stand-off decides which hand took it off the rail)
     const a = h.j.arms[arm > 0 ? 0 : 1]; a.sh.updateWorldMatrix(true, false);
     const sh = this._sh.setFromMatrixPosition(a.sh.matrixWorld);
     const raise = sw ? sw.raise : 0.6;
@@ -211,6 +221,11 @@ export class Chaser {
     this.pan.position.copy(pan);
     const yaw = Math.atan2(-dir.z, dir.x), pitch = Math.asin(clamp(dir.y, -1, 1));
     this.pan.rotation.set(0, yaw, pitch, 'YZX');
+    if (this.panK > 0) {                                      // coming out of a staged scene: ease the pan over from where it was
+      this.panK = Math.max(0, this.panK - dt / 0.3); const e = smooth(this.panK);
+      pan.lerp(this._pan0, e); this.pan.position.copy(pan); _q.copy(this.pan.quaternion); this.pan.quaternion.slerp(this._panQ, e);
+      dir.set(1, 0, 0).applyQuaternion(this.pan.quaternion); this._pan0.addScaledVector(_v.set(f.fx, 0, f.fz), 9 * dt);
+    }
     const hand = this._hand.copy(pan).addScaledVector(dir, 4.3);
     this._pole.set(sh.x - f.rx * this.side * 6, sh.y + 2, sh.z - f.rz * this.side * 6);
     h.reach(arm, hand, this._pole);
