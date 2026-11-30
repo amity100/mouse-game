@@ -59,9 +59,9 @@ export class Director {
     // base point: path centre + a share of the lane offset
     const bx = f.x + f.rx * lx * k.follow, bz = f.z + f.rz * lx * k.follow, by = f.y + py * k.followY;
     const rxh = -cx, rzh = sx;                       // camera-right for heading h
-    const D = k.dist * CLOSER, H = k.height * (0.5 + 0.5 * CLOSER);          // the whole chase is shot a little tighter, so the hero reads on a phone
+    const D = k.dist * CLOSER, H = k.height * 0.7;          // tighter and LOW: the chase is shot from the mouse's own height, so the kitchen towers over him
     this.wantPos.set(bx - sx * D + rxh * k.side, by + H, bz - cx * D + rzh * k.side);
-    this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
+    this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.35, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
     this.handWant = 1.25;
