@@ -169,7 +169,7 @@ export class Sculpt {
     this.prims.push({
       type: T.loft, op: 0, s: 1, k: c.k * gs, kc: (c.kc ?? Math.max(c.k * 0.6, 1e-4)) * gs, kw: (c.kw ?? c.k * 2.2) * gs,
       mat: this.matIndex[c.mat], weights: null, wk, used, grp: this.groups[c.grp], bx: bc[0], by: bc[1], bz: bc[2], br, recolor: c.recolor !== false,
-      L: { K, P, tan, knots, sec, side, Q: Q.flat(), U, cap0, cap1, shell: (c.shell || 0) * gs, arc: c.arc || null, edge: (c.edge ?? (c.shell || 0) * 0.5) * gs },
+      L: { K, P, tan, knots, sec, side, Q: Q.flat(), U, cap0, cap1, shell: (c.shell || 0) * gs, arc: c.arc || null, edge: (c.edge ?? (c.shell ? c.shell * 0.5 : 0.07 * mxr / gs)) * gs },
     });
     return this;
   }
@@ -262,11 +262,16 @@ export class Sculpt {
       d = g3 < 1e-9 ? over - cap : (h3 - 1) / g3;
     } else {
       d = G === 0 ? -Math.min(w, dz) : (hxy - 1) / G;
-      if (over > 0) d = d > 0 ? Math.hypot(d, over) : over;
+    }
+    if (L.shell) d = Math.abs(d + L.shell * 0.5) - L.shell * 0.5;
+    // ends that are cut flat (hems, cuffs, collars) get a slightly rounded rim instead of a knife edge
+    if (L.cap0 <= 1e-6 || L.cap1 <= 1e-6) {
+      const sAx = kn[i] + t * h; let ad = -1e9;
+      if (L.cap0 <= 1e-6) ad = Math.max(ad, g <= 0 ? -la : kn[0] - sAx);
+      if (L.cap1 <= 1e-6) ad = Math.max(ad, g >= K - 1 ? la : sAx - kn[K - 1]);
+      if (ad > -1e8) d = smax(d, ad, L.edge || 1e-4);
     }
     if (L.shell) {
-      d = Math.abs(d + L.shell * 0.5) - L.shell * 0.5;
-      if (over > 0 && cap <= 1e-6) d = Math.max(d, over);
       if (L.arc) { let a = Math.atan2(lx, lz) - L.arc[0]; a = Math.abs(a - Math.round(a / 6.283185307) * 6.283185307); d = smax(d, (a - L.arc[1]) * Math.hypot(lx, lz), L.edge || 1e-4); }
     }
     return d;

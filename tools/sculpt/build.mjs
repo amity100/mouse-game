@@ -40,7 +40,7 @@ for (const [name, T] of Object.entries(BODY_TYPES)) {
   add('body.' + name, S, { cell: 0.22, aoStep: 0.4, thick: 1.5 }); add('body.' + name + '.lo', sculptBody(T), { cell: 0.5, aoStep: 0.5, thick: 1.5 });
   addMesh('body.' + name + '.cloth', bodyCloth(T, S), S);
 }
-for (const [name, F] of Object.entries(FACES)) { add('head.' + name, sculptHead(F), { cell: 0.125, aoStep: 0.18, thick: 0.6 }, finishHead(F)); add('head.' + name + '.lo', sculptHead(F), { cell: 0.26, aoStep: 0.22, thick: 0.6 }, finishHead(F)); }
+for (const [name, F] of Object.entries(FACES)) { add('head.' + name, sculptHead(F), { cell: 0.125, aoStep: 0.18, thick: 0.6, smoothW: 4 }, finishHead(F)); add('head.' + name + '.lo', sculptHead(F), { cell: 0.26, aoStep: 0.22, thick: 0.6, smoothW: 2 }, finishHead(F)); }
 
 // keep models that were not rebuilt this time
 const file = 'public/models.pack';

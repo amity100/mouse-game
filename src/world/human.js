@@ -23,7 +23,7 @@ export function hCopy(a, b) { for (const k of H_KEYS) a[k] = b[k]; return a; }
 // shared materials: cloth has a woven grain, skin has pores
 let MAT = null;
 function mats() {
-  if (!MAT) MAT = { body: makeCharMaterial({ detail: 0.22, detailScale: 58 }), skin: makeCharMaterial({ detail: 0.13, detailScale: 60 }), cloth: makeCharMaterial({ detail: 0.3, detailScale: 58, side: THREE.DoubleSide }) };
+  if (!MAT) MAT = { body: makeCharMaterial({ detail: 0.15, detailScale: 58 }), skin: makeCharMaterial({ detail: 0.13, detailScale: 60 }), cloth: makeCharMaterial({ detail: 0.3, detailScale: 58, side: THREE.DoubleSide }) };
   return MAT;
 }
 const _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -172,7 +172,7 @@ export class Human {
     B.belly.position.copy(B.belly.userData.restPos); B.belly.position.y += clamp(this.bellySp.x, -0.5, 0.5);
     // face
     const m = clamp(p.mouth, 0, 1.3);
-    B.jaw.rotation.x = m * 0.44;                              // (the sculpt rests with the lips a little parted)
+    B.jaw.rotation.x = m * 0.4;                               // (the sculpt's rest pose is the mouth shut)
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.5 + Math.random() * 4; this.blink = p.eye > 1.25 ? 0 : 1; }
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt * 7);
     const bk = this.blink, blinkK = bk > 0.62 ? smooth((1 - bk) / 0.38) : smooth(bk / 0.62);

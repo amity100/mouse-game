@@ -6,7 +6,7 @@
 //   * skin weights are relaxed over the surface, so joints bend as a smooth gradient instead of a crease.
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 
-export function meshSculpt(S, { cell, aoStep, thick, margin = 2, log = false, snap = true, smoothW = 2 } = {}) {
+export function meshSculpt(S, { cell, aoStep, thick, margin = 2, log = false, snap = true, smoothW = 2, relax = 3 } = {}) {
   const t0 = Date.now();
   const mn = S.bmin.map((v) => v - cell * margin), mx = S.bmax.map((v) => v + cell * margin);
   const nx = Math.ceil((mx[0] - mn[0]) / cell) + 1, ny = Math.ceil((mx[1] - mn[1]) / cell) + 1, nz = Math.ceil((mx[2] - mn[2]) / cell) + 1;
@@ -68,6 +68,23 @@ export function meshSculpt(S, { cell, aoStep, thick, margin = 2, log = false, sn
     if (nn < 0) { const t = b; b = d; d = t; }
     const d1 = (P0[a * 3] - P0[c * 3]) ** 2 + (P0[a * 3 + 1] - P0[c * 3 + 1]) ** 2 + (P0[a * 3 + 2] - P0[c * 3 + 2]) ** 2, d2 = (P0[b * 3] - P0[d * 3]) ** 2 + (P0[b * 3 + 1] - P0[d * 3 + 1]) ** 2 + (P0[b * 3 + 2] - P0[d * 3 + 2]) ** 2;
     if (d1 <= d2) idx.push(a, b, c, a, c, d); else idx.push(a, b, d, b, c, d);
+  }
+
+  // ---------------------------------------------------------------- relax
+  // Surface nets leave a zig-zag wherever two forms meet in a crease. Let every vertex drift towards the middle of its
+  // neighbours and drop it back onto the true surface: creases straighten out and the triangles even up.
+  if (relax) {
+    const nb0 = neighbours(nv0, idx, Array.from({ length: nv0 }, (_, i) => i)), T = new Float32Array(nv0 * 3);
+    for (let it = 0; it < relax; it++) {
+      for (let v = 0; v < nv0; v++) {
+        const a = nb0.start[v], b = nb0.start[v + 1], k = b - a; let x = 0, y = 0, z = 0;
+        for (let j = a; j < b; j++) { const q = nb0.list[j]; x += P0[q * 3]; y += P0[q * 3 + 1]; z += P0[q * 3 + 2]; }
+        if (!k) { T[v * 3] = P0[v * 3]; T[v * 3 + 1] = P0[v * 3 + 1]; T[v * 3 + 2] = P0[v * 3 + 2]; continue; }
+        T[v * 3] = P0[v * 3] * 0.45 + 0.55 * x / k; T[v * 3 + 1] = P0[v * 3 + 1] * 0.45 + 0.55 * y / k; T[v * 3 + 2] = P0[v * 3 + 2] * 0.45 + 0.55 * z / k;
+      }
+      P0.set(T);
+      for (let v = 0; v < nv0; v++) project(v, it === relax - 1 ? 2 : 1);
+    }
   }
 
   // ---------------------------------------------------------------- clean material borders
@@ -140,6 +157,12 @@ export function meshSculpt(S, { cell, aoStep, thick, margin = 2, log = false, sn
   }
   // neighbours (on the un-split mesh, so the copies of a border vertex always move together)
   const nbrs = neighbours(nv0, idx, rep);
+  // a crease is darker than its surroundings, but baked per vertex it comes out as a row of dark teeth: soften it
+  for (let it = 0; it < 2; it++) {
+    const A = new Float32Array(nv0);
+    for (let v = 0; v < nv0; v++) { const a = nbrs.start[v], b = nbrs.start[v + 1]; let sum = 0; for (let j = a; j < b; j++) sum += mi[nbrs.list[j] * 4]; A[v] = b > a ? 0.4 * mi[v * 4] + 0.6 * sum / (b - a) : mi[v * 4]; }
+    for (let v = 0; v < nv0; v++) mi[v * 4] = Math.round(A[v]);
+  }
   for (let it = 0; it < smoothW; it++) {
     const W2 = new Float32Array(W.length);
     for (let v = 0; v < nv0; v++) {
