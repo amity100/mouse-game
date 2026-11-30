@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, lerp, clamp } from '../engine/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4();
+const CLOSER = 0.86;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {
@@ -34,7 +35,8 @@ export class Director {
     // base point: path centre + a share of the lane offset
     const bx = f.x + f.rx * px * k.follow, bz = f.z + f.rz * px * k.follow, by = f.y + py * k.followY;
     const rxh = -cx, rzh = sx;                       // camera-right for heading h
-    this.wantPos.set(bx - sx * k.dist + rxh * k.side, by + k.height, bz - cx * k.dist + rzh * k.side);
+    const D = k.dist * CLOSER, H = k.height * (0.5 + 0.5 * CLOSER);          // the whole chase is shot a little tighter, so the hero reads on a phone
+    this.wantPos.set(bx - sx * D + rxh * k.side, by + H, bz - cx * D + rzh * k.side);
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     this.wantFov = k.fovH; this.wantRoll = k.roll; this.lag = k.lag; this.wantVmax = k.vmax;
   }
