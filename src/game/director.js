@@ -43,8 +43,9 @@ export class Director {
   held(k) { this.handWant = k; }
 
   /** authored shot */
-  free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0) {
-    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = 72;
+  free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0, vmax = 72) {
+    // (vmax = the tallest vertical field of view the lens may open to: a portrait frame needs ~90 for a true wide angle)
+    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = vmax;
   }
   /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height.
    *  k.turn (optional) = how far the path bends just ahead: the operator leads the turn and banks into it. */
@@ -69,7 +70,7 @@ export class Director {
   update(dt, realDt = dt) {
     this.time += realDt;
     this.cutFrame = this.doCut;
-    if (this.doCut) { this.pos.copy(this.wantPos); this.tgt.copy(this.wantTgt); this.fovH = this.wantFov; this.roll = this.wantRoll; this.doCut = false; this.blendT = 1; this.hand = this.handWant; this.gt = 1; }
+    if (this.doCut) { this.pos.copy(this.wantPos); this.tgt.copy(this.wantTgt); this.fovH = this.wantFov; this.roll = this.wantRoll; this.doCut = false; this.blendT = 1; this.hand = this.handWant; this.gt = 1; this.vmax = this.wantVmax ?? 72; }
     else if (this.blendT < 1) {
       this.blendT = Math.min(1, this.blendT + realDt / Math.max(1e-3, this.blendDur));
       const e = smoother(this.blendT);

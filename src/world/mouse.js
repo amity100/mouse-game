@@ -530,8 +530,10 @@ export class Mouse {
     const out = _v9.set(0, -1, 0).transformDirection(this.B.tail.matrixWorld);          // the way the root of the tail points
     const back = _v2.set(0, 0, -1).applyQuaternion(q), up = _v3.set(0, 1, 0), side = _v4.set(1, 0, 0).applyQuaternion(q);
     const P = this.tailP;
-    if (!this.tailReady) { for (let i = 0; i < N; i++) P[i].copy(base).addScaledVector(out, i * seg); this.tailReady = true; }
+    if (!this.tailReady) { for (let i = 0; i < N; i++) P[i].copy(base).addScaledVector(out, i * seg); this.tailReady = true; this.tailBaseY = base.y; }
     P[0].copy(base); P[1].copy(base).addScaledVector(out, seg);
+    // the tail is carried along by most of the body's vertical travel: in a drop it trails, it does not stand on end
+    const dy = (base.y - (this.tailBaseY ?? base.y)) * 0.82; this.tailBaseY = base.y;
     const wave = Math.min(1, speed / 9), ground = this.groundY ?? -1e9, len = this.tailLen * this.size;
     for (let i = 2; i < N; i++) {
       const u = i / (N - 1), stiff = 1 - smooth(u / 0.3);                                // near the body it follows the root's direction
@@ -540,7 +542,7 @@ export class Mouse {
       _v5.copy(base).addScaledVector(back, i * seg * (1 - 0.35 * p.tailUp * u)).addScaledVector(up, lift).addScaledVector(side, wag * len);
       _v6.copy(base).addScaledVector(out, i * seg); _v5.lerp(_v6, stiff);
       const k = lerp(36, 7, Math.pow(u, 0.7));
-      P[i].lerp(_v5, 1 - Math.exp(-k * dt));
+      P[i].y += dy; P[i].lerp(_v5, 1 - Math.exp(-k * dt));
       const r = lerp(X.r, 0.008, Math.pow(u, 0.8)) * this.size;
       if (P[i].y < ground + r) P[i].y = ground + r;
     }
