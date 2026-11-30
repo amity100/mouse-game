@@ -29,7 +29,7 @@ export class Chef {
     h.root.position.set(L.chef.x, 0, L.chef.z); h.root.rotation.y = -Math.PI / 2; game.scene.add(h.root);
     const b = new Builder(); PR.knife(b, { len: 3.2, handle: 1.6 });
     this.knife = b.mesh(VPBR); this.knife.castShadow = true;
-    h.hold(-1, this.knife, [0.2, -1.9, 0.85], [0, 0, 0]);
+    h.hold(-1, this.knife, [0.75, -1.5, 0.55], [0, 0, 0]);          // the fist closes round the handle, blade out past the thumb
     this.t = 0; this.mode = 'rage'; this.knives = []; this.sayT = 1.2;
     this.hand = new THREE.Vector3(L.chef.x - 5, 24, L.chef.z);
     this.script = null;                      // (pose, t) => void : cinematic override
@@ -174,7 +174,7 @@ export class Chaser {
   update(dt, heroS) {
     this.t += dt; const h = this.h, p = h.pose, g = this.game, t = this.t;
     HP.stand(p, t);
-    if (this.script) { this.script(p, t, dt, this); h.apply(); return; }
+    if (this.script) { this.script(p, t, dt, this); h.apply(); this.post?.(h, t); return; }      // post: hand placement (IK) for staged scenes
     if (this.mode !== 'chase') { h.apply(); return; }
     // close in on formation
     this.s = damp(this.s, heroS - this.back, 3.2, dt); this.lat = damp(this.lat, this.side * 3.95, 3, dt);
@@ -183,7 +183,7 @@ export class Chaser {
     this.phase += dt * 10.5; HP.run(p, this.phase, 0.9);
     const sw = this.swing, k = sw ? sw.k : 0;
     p.bend = 0.3 + 0.95 * k; p.lean = 0.22 + 0.42 * k; p.y -= 2.4 * k + 0.6; p.headP = -0.2 + 0.35 * k; p.brow = 1; p.mouth = 0.6 + 0.3 * Math.sin(t * 13); p.eye = 1.1;
-    p.twist += this.side * 0.25 * k;
+    p.twist += this.side * 0.25 * k; p.gripL = 1; p.gripR = 1;          // one fist on the pan's handle, the other pumping
     h.apply();
     // the pan: carried high, then slammed onto the hero's lane; the near hand follows its handle with IK
     const arm = -this.side;                                   // the arm nearest the lanes

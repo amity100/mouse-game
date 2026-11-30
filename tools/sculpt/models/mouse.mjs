@@ -21,7 +21,8 @@ export const MOUSE_MATS = [
 export const HS = 1.16;                   // the head is sculpted in its own units and scaled up: a big head reads on a phone
 const EYE = { x: 0.097, y: 0.168, z: 0.1, r: 0.07, yaw: 0.4, pitch: -0.08, roll: 0.1 };
 const ARM = { up: 0.21, fore: 0.2 }, LEG = { thigh: 0.23, shin: 0.25, foot: 0.165 };
-const JAW_OPEN = 0.12;                    // the jaw is sculpted this far open, so upper and lower lip are separate skins
+const JAW_OPEN = 0;                       // the mouth is sculpted shut: head and jaw are ONE skin, parted only by the slit between the lips
+const HINGE = [0, 0.03, -0.02], jl = (x, y, z) => [x - HINGE[0], y - HINGE[1], z - HINGE[2]];     // head coordinates -> the jaw bone's own
 const DN = { side: [-1, 0, 0] };          // for lofts that run down a limb or forwards: makes "f" the front / top
 const h3 = (x, y, z) => [x * HS, y * HS, z * HS];
 
@@ -32,8 +33,8 @@ export function mouseRig() {
     { name: 'chest', parent: 'spine', pos: [0, 0.17, 0.03] },
     { name: 'neck', parent: 'chest', pos: [0, 0.18, 0.045] },
     { name: 'head', parent: 'neck', pos: [0, 0.095, 0.03] },
-    { name: 'jaw', parent: 'head', pos: h3(0, 0.03, -0.02), rot: [JAW_OPEN, 0, 0] },
-    { name: 'tail', parent: 'hips', pos: [0, -0.085, -0.15], rot: [1.15, 0, 0] },
+    { name: 'jaw', parent: 'head', pos: h3(...HINGE), rot: [JAW_OPEN, 0, 0] },
+    { name: 'tail', parent: 'hips', pos: [0, -0.075, -0.155], rot: [1.2, 0, 0] },
   ];
   for (const [S, s] of [['L', 1], ['R', -1]]) {
     b.push({ name: 'ear' + S, parent: 'head', pos: h3(s * 0.142, 0.205, -0.1), rot: [-0.42, s * 0.62, s * -0.7] });
@@ -76,32 +77,34 @@ export function sculptMouse() {
   S.with({ grp: 'head', bone: 'head', mat: 'fur', k: 0.05, gs: HS });
   // skull -> muzzle: one continuous wedge (f = up, b = down)
   S.loft([
-    { at: [0, 0.12, -0.2], w: 0.11, f: 0.105, b: 0.1 },
+    { at: [0, 0.122, -0.185], w: 0.15, f: 0.132, b: 0.128 },
     { at: [0, 0.13, -0.09], w: 0.19, f: 0.16, b: 0.155 },
     { at: [0, 0.118, 0.05], w: 0.188, f: 0.152, b: 0.15, nb: 2.3 },
     { at: [0, 0.094, 0.17], w: 0.134, f: 0.096, b: 0.107, nb: 2.6 },
     { at: [0, 0.08, 0.29], w: 0.097, f: 0.07, b: 0.072, nb: 2.6 },
     { at: [0, 0.076, 0.385], w: 0.066, f: 0.052, b: 0.052 },
-  ], { ...DN, cap0: 0.07, cap1: 0.034 });
+  ], { ...DN, cap0: 0.1, cap1: 0.034 });
+  // lower jaw: the underside of the same head. It is sculpted shut and melts into the skull all the way round, so the
+  // cheeks and throat are one continuous skin; only the slit between the lips (cut below) separates them.
+  S.with({ bone: 'jaw', mat: 'fur', k: 0.032, kw: 0.035 });
+  S.loft([
+    { at: jl(0, -0.036, 0.03), w: 0.11, f: 0.04, b: 0.05 },
+    { at: jl(0, -0.03, 0.17), w: 0.082, f: 0.035, b: 0.042 },
+    { at: jl(0, -0.012, 0.285), w: 0.052, f: 0.03, b: 0.032 },
+  ], { ...DN, cap0: 0.05, cap1: 0.026 });
+  S.with({ bone: 'head', mat: 'fur', k: 0.05 });
   for (const s of [1, -1]) {
-    S.ellipsoid(0.054, 0.046, 0.072, { at: [s * 0.052, 0.032, 0.305], k: 0.03 });             // whisker pads = the upper lips
+    S.ellipsoid(0.054, 0.04, 0.072, { at: [s * 0.052, 0.044, 0.305], k: 0.03 });              // whisker pads = the upper lips
     S.ellipsoid(0.075, 0.074, 0.1, { at: [s * 0.125, 0.06, 0.06], k: 0.06 });                 // cheeks
     // brow ridge (its own bone: this is what frowns)
     S.ellipsoid(0.06, 0.023, 0.046, { bone: s > 0 ? 'browL' : 'browR', at: [s * 0.012, 0.006, 0.0], rot: [0.3, s * 0.4, s * 0.02], k: 0.045, kw: 0.05 });
   }
   S.cone([0, 0.262, 0.03], [0, 0.275, -0.1], 0.05, 0.04, { k: 0.06 });                        // the crest between the ears
-  // lower jaw: a small wedge tucked under the muzzle, between the lips. Sculpted shut in its own frame; the bone
-  // rests a little open so that the two lips are separate skins that really part when he opens his mouth.
-  S.with({ bone: 'jaw', mat: 'fur', k: 0.014, kw: 0.05 });
-  S.loft([
-    { at: [0, -0.09, 0.1], w: 0.078, f: 0.036, b: 0.036, n: 2.6 },
-    { at: [0, -0.078, 0.2], w: 0.072, f: 0.036, b: 0.036, n: 2.6 },
-    { at: [0, -0.056, 0.3], w: 0.048, f: 0.03, b: 0.03, n: 2.4 },
-  ], { ...DN, cap0: 0.05, cap1: 0.026 });
-  // the mouth: a dark hollow between the lips, tongue lying in the jaw
-  S.with({ bone: 'head', mat: 'mouth' }).ellipsoid(0.05, 0.03, 0.098, { at: [0, -0.002, 0.218], rot: [0.09, 0, 0], k: 0.01, kc: 0.007 }).cut();      // the palate
-  S.with({ bone: 'jaw' }).ellipsoid(0.047, 0.024, 0.095, { at: [0, -0.04, 0.212], rot: [-0.1, 0, 0], k: 0.01, kc: 0.007 }).cut();                   // the floor of the mouth: a trough in the jaw
-  S.with({ bone: 'jaw', mat: 'tongue' }).ellipsoid(0.03, 0.013, 0.072, { at: [0, -0.056, 0.205], rot: [-0.1, 0, 0], k: 0.01, kc: 0.007 });
+  // the mouth: a thin slit from the corner of the mouth to the chin, opening into a dark hollow with the tongue in it
+  S.with({ bone: 'head', mat: 'mouth' });
+  S.ellipsoid(0.1, 0.0125, 0.12, { at: [0, -0.002, 0.25], rot: [-0.17, 0, 0], k: 0.006, kc: 0.008 }).cut();
+  S.ellipsoid(0.044, 0.03, 0.1, { at: [0, -0.006, 0.2], rot: [-0.12, 0, 0], k: 0.01, kc: 0.008 }).cut();
+  S.with({ bone: 'jaw', mat: 'tongue' }).ellipsoid(0.027, 0.011, 0.068, { at: jl(0, -0.026, 0.2), rot: [-0.12, 0, 0], k: 0.008, kc: 0.007 });
   // eyes: socket, then real lids - wedges of a sphere around the eyeball, each on a bone that turns about the eye's centre
   for (const [L, s] of [['L', 1], ['R', -1]]) {
     S.with({ bone: 'head' }).sphere(EYE.r + 0.004, { at: [s * EYE.x, EYE.y, EYE.z], k: 0.012, mat: 'lid', kc: 0.012 }).cut();
@@ -125,9 +128,9 @@ export function sculptMouse() {
     { in: 'neck', at: [0, 0.02, 0.0], w: 0.145, f: 0.128, b: 0.136 },
     { in: 'head', at: [0, 0.02, -0.01], w: 0.135, f: 0.125, b: 0.12 },
   ], { cap0: 0.08, cap1: 0.04 });
-  // root of the tail (the long tail itself is a live rope added by the game; it starts where this ends)
-  S.with({ bone: 'tail', mat: 'fur', k: 0.05 });
-  S.loft([{ at: [0, 0.08, 0.0], w: 0.08, f: 0.08, wt: 'hips' }, { at: [0, -0.02, 0], w: 0.064, f: 0.064, wt: 'tail' }, { at: [0, -0.13, 0], w: 0.05, f: 0.05, wt: 'tail' }], { ...DN, cap0: 0.05, cap1: 0.0 });
+  // root of the tail: a mound of fur. The long tail itself is a live rope added by the game; it starts inside this, so there is no joint to see.
+  S.with({ bone: 'tail', mat: 'fur', k: 0.06 });
+  S.ellipsoid(0.072, 0.085, 0.072, { at: [0, 0.01, 0], weights: { hips: 0.7, tail: 0.3 } });
 
   // ------------------------------------------------------------------ limbs
   for (const [L, s] of [['L', 1], ['R', -1]]) {
@@ -207,8 +210,8 @@ export function sculptMouse() {
     eyes: [1, -1].map((s) => ({ pos: h3(s * EYE.x, EYE.y, EYE.z), r: EYE.r * HS, rot: [EYE.pitch, s * EYE.yaw, 0], s })),
     whiskers: [1, -1].map((s) => ({ pos: h3(s * 0.086, 0.045, 0.31), s })),
     brows: [1, -1].map((s) => ({ pos: h3(s * 0.1, 0.268, 0.13), s })),
-    teeth: { upper: h3(0, 0.014, 0.366), lower: h3(0, -0.036, 0.3) },
-    tail: { bone: 'tail', pos: [0, -0.13, 0], r: 0.05 },
+    teeth: { upper: h3(0, 0.02, 0.345), lower: h3(...jl(0, -0.004, 0.296)) },
+    tail: { bone: 'tail', pos: [0, -0.02, 0], r: 0.05 },
   };
   return S;
 }

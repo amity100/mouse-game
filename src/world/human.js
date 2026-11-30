@@ -235,6 +235,12 @@ export class Human {
   headPos(out = new THREE.Vector3()) { this.j.head.updateWorldMatrix(true, false); return out.set(0, 2.7, 0).applyMatrix4(this.j.head.matrixWorld); }
 }
 
+// a value that repeats every cycle, eased between keys [[u, v], ...] (u from 0 to 1, first and last equal)
+function cyc(u, keys) {
+  u = ((u % 1) + 1) % 1;
+  for (let i = 0; i < keys.length - 1; i++) if (u <= keys[i + 1][0]) { const t = (u - keys[i][0]) / (keys[i + 1][0] - keys[i][0]); return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * (t * t * (3 - 2 * t)); }
+  return keys[0][1];
+}
 // ------------------------------------------------------------------ pose helpers (write into a pose object)
 export const HP = {
   stand(p, t = 0, sway = 1) {
@@ -255,12 +261,19 @@ export const HP = {
     if (arms) { p.aLp = -0.5 * s * amt * arms; p.aRp = 0.5 * s * amt * arms; p.aLe = 0.35 + 0.2 * amt; p.aRe = 0.35 + 0.2 * amt; p.aLa = 0.14; p.aRa = 0.14; }
     return p;
   },
+  // A real running stride rather than two sine waves: the foot strikes ahead of the body, the knee gives as the weight
+  // comes down on it, the leg drives back to toe-off, then folds up tight and swings through. ph = 0 when the left foot strikes.
   run(p, ph, amt = 1) {
-    const s = Math.sin(ph), c = Math.cos(ph);
-    p.y = -0.6 + 0.6 * Math.abs(c); p.lean = 0.3 * amt; p.tilt = 0.05 * s; p.twist = -0.2 * s; p.turn = 0.1 * s; p.bend = 0.18;
-    p.lLp = 0.15 + 0.85 * s * amt; p.lLk = 0.3 + 1.2 * Math.max(0, c) * amt; p.lLa = -0.3 * s; p.lLs = 0.04;
-    p.lRp = 0.15 - 0.85 * s * amt; p.lRk = 0.3 + 1.2 * Math.max(0, -c) * amt; p.lRa = 0.3 * s; p.lRs = 0.04;
-    p.aLp = -0.8 * s; p.aRp = 0.8 * s; p.aLe = 1.4; p.aRe = 1.4; p.aLa = 0.2; p.aRa = 0.2;
+    const u = ph / (Math.PI * 2), c = Math.cos(ph), s = Math.sin(ph);
+    const THIGH = [[0, 0.55], [0.18, 0.02], [0.38, -0.52], [0.56, -0.15], [0.8, 0.95], [1, 0.55]];
+    const KNEE = [[0, 0.25], [0.16, 0.5], [0.38, 0.32], [0.58, 1.9], [0.8, 1.25], [1, 0.25]];
+    const ANKLE = [[0, 0.15], [0.18, 0.0], [0.38, -0.65], [0.6, -0.3], [0.85, 0.1], [1, 0.15]];
+    p.lLp = cyc(u, THIGH) * amt + 0.1; p.lLk = cyc(u, KNEE) * (0.5 + 0.5 * amt); p.lLa = cyc(u, ANKLE); p.lLs = 0.04;
+    p.lRp = cyc(u + 0.5, THIGH) * amt + 0.1; p.lRk = cyc(u + 0.5, KNEE) * (0.5 + 0.5 * amt); p.lRa = cyc(u + 0.5, ANKLE); p.lRs = 0.04;
+    p.y = -0.85 + 0.8 * Math.abs(Math.sin(ph - 1.13));                       // sinks onto each foot, floats between them
+    p.lean = 0.26 * amt; p.bend = 0.2; p.tilt = 0.05 * s; p.turn = -0.13 * c * amt; p.twist = 0.3 * c * amt;      // hips swing with the legs, shoulders against them
+    p.headY = -0.12 * c * amt; p.headP = -0.08 + 0.04 * Math.sin(2 * ph);
+    p.aLp = 0.15 - 0.95 * c * amt; p.aRp = 0.15 + 0.95 * c * amt; p.aLe = 1.55 + 0.3 * c; p.aRe = 1.55 - 0.3 * c; p.aLa = 0.22; p.aRa = 0.22; p.gripL = 0.9; p.gripR = 0.9;
     return p;
   },
   // furious shouting overlay: k 0..1, t time

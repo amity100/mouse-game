@@ -27,7 +27,7 @@ export function buildLevel(game) {
   const shover = new Shover(game, -60, -18, Math.PI / 2);
   const jumper = new Jumper(game, 'cookB');
   const handA = new Chaser(game, 'handA', 1), handB = new Chaser(game, 'handB', -1);
-  const pin = mesh((b) => PR.rollingPin(b, { len: 5, r: 0.5 })); handA.h.hold(-1, pin, [0, 1.3, 0.85], [0, 0, Math.PI / 2]);
+  const pin = mesh((b) => PR.rollingPin(b, { len: 5, r: 0.5 })); handA.h.hold(1, pin, [-3.0, -1.5, 0.55], [0, 0, 0]);      // gripped by one handle, like a club (left hand: the far side of the two-shot)
 
   // ------------------------------------------------------------------ set pieces that belong to the route
   { // the crate and stool he hops up
@@ -265,26 +265,34 @@ export function buildLevel(game) {
   clips.push(run2);
 
   // =================================================================== THE SILENCE (cine)
-  const STOP = P3.at(4, {}), ARG = { ax: 55.2, az: 50.5, bx: 51.2, bz: 50.5 };
-  // A pins B to the wall and waves a rolling pin at him. `argue.calm` goes 0 -> 1 as they notice the mouse.
+  const STOP = P3.at(4, {}), ARG = { ax: 59.0, az: 50.5, bx: 51.4, bz: 50.5 };
+  // A has B backed against the wall: one fist in his collar, the rolling pin raised in the other. B has his hands up.
+  // `argue.calm` goes 0 -> 1 as they notice the mouse and both slowly turn their heads.
   const argue = { calm: 0 };
   function arguePose(t, calm) { argue.calm = calm; }
   const poseA = (p, t) => {
     const calm = argue.calm, k = 1 - calm;
-    p.bend = 0.25; p.lean = 0.12; p.aRp = 2.5 + 0.25 * Math.sin(t * 13) * k; p.aRe = 0.9; p.aRa = 0.4; p.brow = 1; p.mouth = k * (0.6 + 0.4 * Math.sin(t * 17)); p.eye = 1.1;
-    p.aLp = 1.45; p.aLe = 0.25; p.aLa = 0.0; p.gripL = 0.6;
+    p.bend = 0.12; p.lean = 0.1; p.y = -0.5; p.lLp = 0.35; p.lLk = 0.5; p.lRp = -0.3; p.lRk = 0.1;                      // weight on the front foot
+    p.aLp = 2.35 + 0.12 * Math.sin(t * 13) * k; p.aLt = 0.35; p.aLa = 0.25; p.aLe = 0.75 + 0.2 * Math.sin(t * 13 + 1) * k; p.gripL = 1;      // the pin, raised high on the far side
+    p.aRp = 1.4; p.aRe = 0.4; p.aRa = 0.05; p.gripR = 1;                                                              // (the near hand is put on the collar by IK)
+    p.brow = 1; p.mouth = k * (0.6 + 0.4 * Math.sin(t * 17)); p.eye = 1.1; p.headP = 0.08;
     if (calm > 0) { lookAt(handA.h, mouse.root.position, calm); p.brow = lerp(1, -0.2, calm); p.eye = 1 + 0.25 * calm; }
   };
+  const postA = (h) => { h.reach(-1, V(ARG.bx + 2.2, 19.4, ARG.bz - 0.4), V(ARG.ax - 2, 12, ARG.az - 9)); };
   const poseB = (p, t) => {
-    const calm = argue.calm, k = 1 - calm;
-    p.aLp = 2.3; p.aRp = 2.3; p.aLa = 0.8; p.aRa = 0.8; p.aLe = 1.0; p.aRe = 1.0; p.brow = -0.8; p.eye = 1.3; p.mouth = k * (0.4 + 0.5 * Math.abs(Math.sin(t * 11))); p.lean = -0.1; p.headP = -0.15;
+    const calm = argue.calm, k = 1 - calm, sh = Math.sin(t * 21) * 0.02 * k;
+    p.lean = -0.1; p.bend = -0.06; p.y = 0.35; p.tilt = sh; p.lLa = -0.35; p.lRa = -0.35;                              // up on his toes, flat against the wall
+    p.aRp = 1.4; p.aRt = -1.05; p.aRa = 0.1; p.aRe = 1.9;                                                             // far hand in the air
+    p.aLp = 1.0; p.aLe = 1.2; p.aLa = 0.1; p.gripL = 0.8;                                                             // (the near hand clutches the fist at his collar, by IK)
+    p.brow = -0.8; p.eye = 1.35; p.mouth = k * (0.35 + 0.4 * Math.abs(Math.sin(t * 11))); p.headP = -0.18; p.headR = 0.1 * k;
     if (calm > 0) { lookAt(handB.h, mouse.root.position, calm); p.brow = -0.3; }
   };
+  const postB = (h) => { h.reach(1, V(ARG.bx + 3.3, 18.0, ARG.bz - 1.0), V(ARG.bx + 1.5, 11, ARG.bz - 8)); };
   const placeArgue = () => {
     handA.h.root.position.set(ARG.ax, 0, ARG.az); handA.h.root.rotation.y = -Math.PI / 2; handB.h.root.position.set(ARG.bx, 0, ARG.bz); handB.h.root.rotation.y = Math.PI / 2;
     handA.mode = 'idle'; handB.mode = 'idle'; handA.pan.visible = false; handB.pan.visible = false; pin.visible = true;
     handA.h.ikOff(1); handA.h.ikOff(-1); handB.h.ikOff(1); handB.h.ikOff(-1);
-    handA.script = poseA; handB.script = poseB;
+    handA.script = poseA; handB.script = poseB; handA.post = postA; handB.post = postB;
   };
   const silence = new CineClip(game, {
     name: 'silence', dur: 2.35, bars: true,
@@ -297,12 +305,12 @@ export function buildLevel(game) {
         if (Math.random() < 0.6) g.fx.dust(mp.x, 0, mp.z + 0.5, 1, 2.5, 0.6);
         if (t > 0.38) mouse.setState('freeze', 0.1);
         arguePose(t, 0);
-        dir.free(55.5, 3.2, STOP.z - 9, 53.3, 13, ARG.az, 50); g.focusAt(53.4, 16, ARG.az);
+        dir.free(64.6, 1.8, 35.4, 56, 11, ARG.az, 50); g.focusAt(54.4, 14, ARG.az);                   // low behind the mouse as he skids in under two giants
       } else if (t < 1.25) {    // two giants, slowly looking down
         if (!this.cut1) { this.cut1 = true; dir.cut(); }
-        arguePose(t, smooth((t - 0.55) / 0.35)); g.focusAt(53.2, 20, ARG.az);
+        arguePose(t, smooth((t - 0.55) / 0.35)); g.focusAt(54.4, 20, ARG.az);
         const k = (t - 0.5) / 0.75;
-        dir.free(55.6, 4.2, ARG.az - 22 - 0.8 * k, 53.0, 15.5 - 0.5 * k, ARG.az, 46 - 3 * k);
+        dir.free(54.3, lerp(9, 12.5, k), lerp(26.4, 30.5, k), 54.4, lerp(13.5, 16.5, k), ARG.az, 44 - 3 * k);      // dead side-on: the grip on the collar, the raised pin, the hands in the air - then both heads turn
       } else if (t < 1.75) {    // one small mouse
         if (!this.cut2) { this.cut2 = true; dir.cut(); mouse.root.rotation.y = Math.atan2(ARG.ax - STOP.x, ARG.az - STOP.z); g.audio?.sfx('gulp'); }
         arguePose(t, 1);
@@ -310,14 +318,14 @@ export function buildLevel(game) {
         dir.free(STOP.x - 3.1 + 0.2 * k, 1.5, STOP.z + 3.6, STOP.x, 1.25, STOP.z, 22 - k);
       } else {                  // GET HIM
         if (!this.cut3) {
-          this.cut3 = true; dir.cut(); pin.visible = false; handA.script = null; handB.script = null;
+          this.cut3 = true; dir.cut(); pin.visible = false; handA.script = null; handB.script = null; handA.post = null; handB.post = null; handA.h.ikOff(1); handA.h.ikOff(-1); handB.h.ikOff(1); handB.h.ikOff(-1);
           handA.startChase(P3, 10, 6.8); handB.startChase(P3, 10.5, 10.4);
           g.ui.bubble('PRENDILO!!!', 0.5, 0.2, { life: 0.9, size: 1.05, kind: 'shout big' }); g.audio?.voice('handA', 'PRENDILO!!!', 1.3); g.audio?.scene('chase2'); dir.shake(0.4);
           mouse.setState('run', 0.08);
         }
         const u = clamp((t - 1.75) / 0.6);
         mouse.root.rotation.y = lerp(mouse.root.rotation.y, STOP.heading, 0.3); g.mparams.runRate = 26;
-        dir.free(STOP.x + 1.2, 1.5, STOP.z + 7.2, STOP.x - 2.5, 7.5, STOP.z - 4.5, 50);
+        dir.free(63.2, 2.0 + 0.4 * u, 61, 59.5, 7.5, 46, 52);
       }
     },
     onExit(g) { dir.blend(0.35); },
@@ -330,7 +338,7 @@ export function buildLevel(game) {
     name: 'corridor', path: P3, speed: SPEED, s0: 4, s1: END3,
     camKeys: [{ s: 0, dist: 7.4, height: 2.2, ahead: 5, lookY: 6.4, yaw: Math.PI, fovH: 58, follow: 0.5, vmax: 88 }, { s: END3, dist: 7.4, height: 2.2, ahead: 5, lookY: 6.4, yaw: Math.PI, fovH: 58, follow: 0.5, vmax: 88 }],
     onEnter(g) {
-      setDoors(0); pin.visible = false; handA.script = null; handB.script = null;
+      setDoors(0); pin.visible = false; handA.script = null; handB.script = null; handA.post = null; handB.post = null;
       if (handA.mode !== 'chase') { handA.startChase(P3, this.s - 2, 4.5); handB.startChase(P3, this.s - 2.5, -4.5); }
       handA.side = -1; handB.side = 1; handA.swing = null; handB.swing = null;
       mouse.override = (p) => { p.eye = 1.4; p.brow = -0.5; p.mouth = 0.75; p.lookY = 0.35; p.headP -= 0.12; };

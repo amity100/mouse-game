@@ -105,8 +105,8 @@ export const POSES = {
     const sniff = smooth(Math.sin(t * 0.9 + 1) * 3 - 1.8);
     p.headP = -0.05 + 0.035 * Math.sin(t * 11) * sniff - 0.1 * sniff; p.headY = 0.28 * Math.sin(t * 0.8) * (1 - sniff); p.headR = 0.05 * Math.sin(t * 0.55);
     carry(p, 0);
-    p.aRp = 0.2; p.aRa = 0.2; p.aRe = 0.75; p.aRt = 0.1; p.gripR = 0.35;
-    p.earB = 0.08 + 0.04 * b; p.earS = 0; p.eye = 1; p.brow = 0; p.mouth = 0.04; p.lookX = 0.3 * Math.sin(t * 0.8); p.lookY = 0; p.squint = 0; p.tailUp = 0.12;
+    p.aRp = 0.1 + 0.03 * b; p.aRa = 0.3; p.aRe = 0.5; p.aRt = 0.55; p.gripR = 0.45;         // the free arm hangs loose at his side
+    p.earB = 0.08 + 0.04 * b; p.earS = 0; p.eye = 1; p.brow = 0; p.mouth = 0; p.lookX = 0.3 * Math.sin(t * 0.8); p.lookY = 0; p.squint = 0; p.tailUp = 0.12;
   },
   // caught in the act: frozen, eyes like saucers, cheese clutched to the chest
   freeze(p, t) {
@@ -201,7 +201,7 @@ export class Mouse {
     }
     // ---- incisors
     // (small, and set back under the lip: they show when he opens his mouth, not all the time)
-    put(B.head, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.0125 * HS, 0.03 * HS, 0.011 * HS, 0.004, 2), { pos: [X.teeth.upper[0] + s * 0.007 * HS, X.teeth.upper[1], X.teeth.upper[2]], rot: [0.2, 0, 0], color: 0xf0e2b4, color2: 0xfff6e2, rough: 0.22 }); });
+    put(B.head, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.0105 * HS, 0.024 * HS, 0.009 * HS, 0.0035, 2), { pos: [X.teeth.upper[0] + s * 0.007 * HS, X.teeth.upper[1], X.teeth.upper[2]], rot: [0.2, 0, 0], color: 0xf0e2b4, color2: 0xfff6e2, rough: 0.22 }); });
     put(B.jaw, (b) => { for (const s of [1, -1]) b.add(G.rbox(0.01 * HS, 0.024 * HS, 0.009 * HS, 0.003, 2), { pos: [X.teeth.lower[0] + s * 0.0058 * HS, X.teeth.lower[1], X.teeth.lower[2]], rot: [-0.25, 0, 0], color: 0xf0e2b4, rough: 0.22 }); });
     // ---- whiskers: long ones on the muzzle, a couple over each eye
     this.whiskers = [];
@@ -333,7 +333,7 @@ export class Mouse {
     const nod = clamp(this.nod.x, -0.5, 0.5);
     B.neck.rotation.set(p.headP * 0.4 + nod * 0.4, p.headY * 0.4, p.headR * 0.4 + this.bank.x * 0.2, 'YXZ');
     B.head.rotation.set(p.headP * 0.6 + nod * 0.6, p.headY * 0.6, p.headR * 0.6 + this.bank.x * 0.3, 'YXZ');
-    B.jaw.rotation.x = p.mouth * 0.5;                      // the sculpt's rest pose is already a little open (0.15)
+    B.jaw.rotation.x = p.mouth * 0.5;                      // (the sculpt's rest pose is the mouth shut)
 
     this.chSp.target = 0; this.chSp.step(dt);
     this.cheese.visible = this.cheeseVisible;
@@ -458,9 +458,9 @@ export class Mouse {
     const back = _v2.set(0, 0, -1).applyQuaternion(q), up = _v3.set(0, 1, 0), side = _v4.set(1, 0, 0).applyQuaternion(q);
     const P = this.tailP;
     if (!this.tailReady) { for (let i = 0; i < N; i++) P[i].copy(base).addScaledVector(out, i * seg); this.tailReady = true; }
-    P[0].copy(base);
+    P[0].copy(base); P[1].copy(base).addScaledVector(out, seg);
     const wave = Math.min(1, speed / 9), ground = this.groundY ?? -1e9, len = this.tailLen * this.size;
-    for (let i = 1; i < N; i++) {
+    for (let i = 2; i < N; i++) {
       const u = i / (N - 1), stiff = 1 - smooth(u / 0.3);                                // near the body it follows the root's direction
       const lift = (p.tailUp * (0.2 + u * 1.1) + 0.1 * Math.sin(u * 3.1) - 0.1 * (1 - u)) * len * u;
       const wag = Math.sin(this.time * 13 - u * 5.5) * 0.11 * u * wave + Math.sin(this.time * 2.1 - u * 3.2) * 0.13 * u * (1 - wave);
@@ -471,7 +471,7 @@ export class Mouse {
       const r = lerp(X.r, 0.008, Math.pow(u, 0.8)) * this.size;
       if (P[i].y < ground + r) P[i].y = ground + r;
     }
-    for (let it = 0; it < 2; it++) for (let i = 1; i < N; i++) {
+    for (let it = 0; it < 2; it++) for (let i = 2; i < N; i++) {
       _v5.copy(P[i]).sub(P[i - 1]); const d = _v5.length() || 1e-4;
       P[i].copy(P[i - 1]).addScaledVector(_v5, seg / d);
     }
