@@ -8,6 +8,7 @@ import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 
 const _v = new THREE.Vector3(), _f = {};
+const PRE = { blocked: null, danger: false, set(l) { this.blocked = l; return this; } };
 
 // ------------------------------------------------------------- glowing "watch out" patches on the ground
 export class Markers {
@@ -105,6 +106,8 @@ export class Hazard {
     if (tti < this.tele && tti > 0) {
       return { blocked: this.kind === 'lane' ? this.lanes : null, danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
     }
+    // a little earlier it already counts as "that lane is taken", so dodging one threat never suggests stepping under the next
+    if (this.kind === 'lane' && tti > 0 && tti < this.tele + 0.7) return PRE.set(this.lanes);
     return null;
   }
 }
