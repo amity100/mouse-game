@@ -336,6 +336,7 @@ export class Mouse {
     B.jaw.rotation.x = p.mouth * 0.5;                      // (the sculpt's rest pose is the mouth shut)
 
     this.chSp.target = 0; this.chSp.step(dt);
+    if (!this.cheeseVisible && p.hL > 0.5 && p.hR < 0.5) { p.aLp = p.aRp; p.aLa = p.aRa; p.aLe = p.aRe; p.aLt = -p.aRt; p.gripL = p.gripR; }     // nothing on his back yet: both arms hang loose
     this.cheese.visible = this.cheeseVisible;
     this.cheese.position.set(p.chX, p.chY + clamp(this.chSp.x, -0.03, 0.08), p.chZ); this.cheese.rotation.set(p.chRx + this.chSp.x * 1.5, p.chRy, p.chRz, 'YXZ');
     this.cheese.updateMatrix();

@@ -381,10 +381,12 @@ export function buildLevel(game) {
   clips.push(doorsCine);
 
   // =================================================================== shared per-frame work
+  // title: the hero himself, up on the crate with the kitchen at work behind him, eyeing the camera
   const titleShot = (g, t) => {
-    const a = t * 0.07;
-    dir.free(-92 + Math.sin(a) * 4, 15 + Math.sin(t * 0.21) * 0.8, -30, -40, 9, -52, 50);
-    mouse.root.position.copy(CRATE_TOP); mouse.root.rotation.y = 2.2; mouse.setState('idle'); mouse.cheeseVisible = false; wedge.visible = true; g.groundY = CRATE_TOP.y;
+    const a = t * 0.25;
+    dir.free(-103.5 + Math.sin(a) * 0.25, 6.15 + Math.sin(t * 0.4) * 0.06, -58.2, -100.2, 6.05, -62.0, 22);
+    mouse.root.position.copy(CRATE_TOP); mouse.root.rotation.y = -0.5; mouse.setState('idle'); mouse.cheeseVisible = false; wedge.visible = true; g.groundY = CRATE_TOP.y;
+    g.focusPoint?.set(CRATE_TOP.x, CRATE_TOP.y + 1.3, CRATE_TOP.z);
   };
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play';
