@@ -10,6 +10,8 @@ import { clamp, lerp, smooth, ease, damp } from '../engine/util.js';
 import { KnifeHazard, Obstacle } from './hazards.js';
 import { CartHazard, FallHazard, RollHazard, ChairHazard, PanHazard } from './hazards2.js';
 import { Chef, LineCook, Shover, Jumper, Chaser, lookAt } from './actors.js';
+import { buildCrowd } from '../world/crowd.js';
+import { extendLevel } from './level2.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = true; return m; };
@@ -23,6 +25,7 @@ export function buildLevel(game) {
   // ------------------------------------------------------------------ cast
   const chef = new Chef(game);
   const cooks = [new LineCook(game, 'cookA', -32, -64.5, 'stir'), new LineCook(game, 'cookB', 4, -64.5, 'toss'), new LineCook(game, 'cookC', 41, -64.5, 'stir')];
+  const crowd = buildCrowd(game);                 // the rest of the brigade: background workers going about their jobs (src/world/crowd.js)
   const spotter = game.cast.cookC(); spotter.root.position.set(-108.5, 0, -57.2); spotter.root.rotation.y = 2.1; scene.add(spotter.root);
   const shover = new Shover(game, -60, -18, Math.PI / 2);
   const jumper = new Jumper(game, 'cookB');
@@ -379,6 +382,8 @@ export function buildLevel(game) {
     onExit(g) { g.slowTarget = 0.2; },
   });
   clips.push(doorsCine);
+  // ACT 2 (the dining room and beyond) appends its own clips here: src/game/level2.js
+  const act2 = extendLevel(game, { clips, P3, END3, V, chasers: [handA, handB], doorsCine }) || {};
 
   // =================================================================== shared per-frame work
   // title: the hero himself, up on the crate with the kitchen at work behind him, eyeing the camera
@@ -420,10 +425,11 @@ export function buildLevel(game) {
     const heroS = c === run3 ? run3.s : (c === doorsCine ? END3 + 2 : 4);
     handA.update(dt, heroS); handB.update(dt, heroS);
     spotter.root.visible = mouse.root.position.x < -60;
+    crowd.update?.(dt, g); act2.update?.(g, dt);
   };
 
   return {
-    clips, firstRun: 1, titleShot, update, hazards: clips.flatMap((c) => c.hazards || []), routes: { P1, P2, P3 },
+    clips, firstRun: 1, titleShot, update, hazards: clips.flatMap((c) => c.hazards || []), routes: { P1, P2, P3, ...(act2.routes || {}) },
     reroll(g) { for (const c of clips) for (const h of (c.hazards || [])) { h.failCount = 0; h.roll(g.rng); } bowlT.spin = undefined; bowlT.rest = false; },
     failAnim(g, kind) {
       const flat = kind === 'flat';
