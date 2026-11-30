@@ -89,7 +89,7 @@ const hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
 // ---- checkerboard quarry tiles (terracotta + cream), laid diagonally in the world ----
 export function floorTiles() {
   const n = makeNoise(11), N = 4;
-  const A = hex(0x8a3f2a), B = hex(0xcdbb98), GR = hex(0x3b2d25);
+  const A = hex(0x7c3824), B = hex(0x94492e), GR = hex(0x2a1e18);       // old terracotta in two close shades, dark grout (was terracotta + cream: too cartoon)
   const g = generate(512, 512, (u, v, o) => {
     const tx = Math.floor(u * N), ty = Math.floor(v * N);
     const lx = u * N - tx, ly = v * N - ty;
@@ -102,7 +102,7 @@ export function floorTiles() {
     const wear = 0.9 + 0.2 * speck - 0.14 * smooth((stain - 0.52) * 5);
     const k = jit * wear * (0.8 + 0.2 * smooth(edge / 0.16));
     o.r = lerp(GR[0], base[0] * k, tile); o.g = lerp(GR[1], base[1] * k, tile); o.b = lerp(GR[2], base[2] * k, tile);
-    o.rough = lerp(0.95, clamp(0.2 + 0.3 * stain + 0.12 * speck, 0.12, 0.6), tile);
+    o.rough = lerp(0.95, clamp(0.07 + 0.36 * stain + 0.1 * speck, 0.05, 0.5), tile);      // freshly mopped: wet patches mirror the lamps
     o.h = tile * (0.92 + 0.08 * speck);
   });
   return pack(g, { normal: 3.0 });

@@ -17,7 +17,7 @@ export function buildKitchen() {
 
   // ---------- materials ----------
   const std = (maps, o = {}) => patchEnv(new THREE.MeshStandardMaterial({ ...maps, roughness: 1, metalness: 0, ...o }));
-  const mFloor = std(TX.floorTiles(), { envMapIntensity: 0.85, normalScale: new THREE.Vector2(0.8, 0.8) });
+  const mFloor = std(TX.floorTiles(), { envMapIntensity: 1.35, normalScale: new THREE.Vector2(0.8, 0.8) });
   const mTile = std(TX.wallTiles(), { envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.7, 0.7) });
   const plasterT = TX.plaster();
   const mPlaster = std(plasterT, { color: 0xdcc59a, envMapIntensity: 0.3 });

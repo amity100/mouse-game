@@ -156,7 +156,7 @@ export class Gfx {
       iris: { value: new THREE.Vector3(0.5, 0.5, 9) },
     });
     // the "look" the game animates every frame
-    this.look = { bloom: 0.36, exposure: 0.98, vig: 0.55, grain: 0.028, sat: 1.1, contrast: 1.07, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
+    this.look = { bloom: 0.4, exposure: 0.94, vig: 0.62, grain: 0.028, sat: 1.12, contrast: 1.11, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
     this.iris = { x: 0.5, y: 0.5, r: 9 };
 
     this.levels = 4;
