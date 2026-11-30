@@ -36,7 +36,7 @@ export class App {
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
     this.quality.resize();
     this.progress(0.15); await nextFrame();
-    this.models = await new Models().load(new URL('models.pack', document.baseURI).href);
+    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href);
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
