@@ -1,15 +1,15 @@
 // LEVEL 1 - "La Cucina": the opening of the film, from the stolen cheese to the dining-room doors.
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
-import { buildRoutes } from './path.js';
+import { buildRoutes, Path } from './path.js';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from '../world/props.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, damp, noise1 } from '../engine/util.js';
-import { KnifeHazard, Obstacle } from './hazards.js';
+import { ThrowHazard } from './hazards.js';
 import { CartHazard, FallHazard, RollHazard, ChairHazard, PanHazard } from './hazards2.js';
-import { Chef, LineCook, Shover, Jumper, Chaser, lookAt } from './actors.js';
+import { Chef, LineCook, Shover, Jumper, Chaser } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { extendLevel } from './level2.js';
 import { buildOpening, RUN1_KEY0 } from './opening.js';
@@ -26,9 +26,8 @@ export function buildLevel(game) {
 
   // ------------------------------------------------------------------ cast
   const chef = new Chef(game);
-  const cooks = [new LineCook(game, 'cookA', -32, -64.5, 'stir'), new LineCook(game, 'cookB', 4, -64.5, 'toss'), new LineCook(game, 'cookC', 41, -64.5, 'stir')];
+  const cooks = [new LineCook(game, 'cookA', -32, -64.5, 'stir'), new LineCook(game, 'cookB', 4, -64.5, 'toss'), new LineCook(game, 'cookC', 41, -64.5, 'stir'), new LineCook(game, 'cookC', -56, -64.5, 'stir')];
   const crowd = buildCrowd(game);                 // the rest of the brigade: background workers going about their jobs (src/world/crowd.js)
-  const spotter = game.cast.cookC(); spotter.root.position.set(-108.5, 0, -57.2); spotter.root.rotation.y = 2.1; scene.add(spotter.root);
   const shover = new Shover(game, -60, -18, Math.PI / 2);
   const jumper = new Jumper(game, 'cookB');
   const handA = new Chaser(game, 'handA', 1), handB = new Chaser(game, 'handB', -1);
@@ -51,7 +50,6 @@ export function buildLevel(game) {
   const bowl = new THREE.Group(); const BOWL_H = 2.5, BOWL_R = 3.1;
   { const m = mesh((b) => PR.bowl(b, 0, 0, 0, { r: BOWL_R, h: BOWL_H, seg: 26 })); m.rotation.x = Math.PI; m.position.y = BOWL_H; bowl.add(m); }
   bowl.rotation.order = 'YXZ'; scene.add(bowl);
-  const BOWL_REST = V(60.2, T + BOWL_H, -38.6);
   // swing doors to the dining room
   const K = L.corr, doors = [];
   for (const s of [1, -1]) {
@@ -85,98 +83,111 @@ export function buildLevel(game) {
 
   // =================================================================== INTRO (cine) + the title poster: staged and shot in opening.js
   const _hp = V(0, 0, 0);
-  const opening = buildOpening(game, { P1, R, spotter, crowd, cooks, wedge });
+  const opening = buildOpening(game, { P1, R, chef, crowd, cooks, wedge, setDoors });
   clips.push(opening.intro);
 
-  // =================================================================== RUN 1: north aisle -> up onto the prep table -> knives
+  // =================================================================== RUN 1: the chef after him - down the aisle, up onto the prep table, kitchen things flying
+  // Shot the way the corridor is (run 3): the lens runs AHEAD of him and looks back, so his face is in the picture and so is
+  // the man who is after him. On the table the camera rides above its north side and looks back across it: the chef pounds
+  // along the south aisle, upper left of the frame, the hero comes at us lower right, and whatever the chef throws sails
+  // over the hero's head and comes down in the bottom of the frame - in front of him, where the player reads it.
   const T0 = P1.plats[3].s0, END1 = P1.length;
-  const K1 = T0 + 29, HURDLE = T0 + 43, K2 = T0 + 57, DUCK = T0 + 71, K3 = T0 + 86;
+  const TH = [T0 + 21, T0 + 39, T0 + 57, T0 + 74, T0 + 90];
+  // what he may throw at each beat (the run picks, never the same thing twice): first a thing to step round, then a thing to
+  // hop or step round, then the ones that take a jump or a slide, and last the one there is no way round
+  const SLOT = [['ladle', 'mill', 'colander'], ['lid', 'tin', 'colander', 'mill'], ['pin', 'pan', 'tin'], ['pan', 'pin', 'lid'], ['salami', 'pin']];
+  // ---- the chef's own road: from the delivery crate after him, round the west end of the table, down the south aisle beside it
+  const CHEF0 = V(-92.6, 0, -64.4), CHEF_Z = -29.6;      // (CHEF0 = where the opening leaves him: MARK in opening.js)
+  const CP = new Path([{ x: CHEF0.x, z: CHEF0.z }, { x: -84, z: -59.5, r: 5 }, { x: -67, z: -41, r: 8 }, { x: -57.5, z: CHEF_Z, r: 7 }, { x: 70, z: CHEF_Z }]);
+  const CS_REF = CP.nearest(-50, CHEF_Z) + 50, ratX = (s) => P1.at(s, _rf).x, _rf = {};      // on the aisle: cs = CS_REF + x
+  // (hero's s, chef's distance along his road): a standing start at the crate, 17 behind as the hero takes the table, closing to 11
+  const CS_KEYS = [[0, 0], [4, 0.3], [8, 1.2], [12, 2.4], [18, 5.0], [P1.lockFrom, 8.5], [T0 + 14, CS_REF + ratX(T0 + 14) - 21], [END1 - 16, CS_REF + ratX(END1 - 16) - 14.5],
+    [END1, CS_REF + ratX(END1) - 14], [END1 + 3, CS_REF + ratX(END1) - 12], [END1 + 7, CS_REF + ratX(END1) - 11], [END1 + 999, CS_REF + ratX(END1) - 11]];
+  const csOf = (s) => { for (let i = 0; i < CS_KEYS.length - 1; i++) { const a = CS_KEYS[i], b = CS_KEYS[i + 1]; if (s <= b[0]) return lerp(a[1], b[1], clamp((s - a[0]) / (b[0] - a[0]))); } return CS_KEYS[CS_KEYS.length - 1][1]; };
+  const chefSay = (g, ln, size = 0.9) => { const hp = chef.headPos(_hp); g.say(ln, hp.x, hp.y + 4.5, hp.z, { life: 1.0, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 1.2); };
+  const LB = { yaw: Math.PI, follow: 0.5, fovH: 56, vmax: 84 };
   const run1 = new RunClip(game, {
     name: 'table', path: P1, speed: SPEED,
-    // Shot from the rat's own height: the lens rides just above his back, close behind, wide, and looks UP the room - so the
-    // kitchen towers over him and whatever is coming for him (on the table: the chef at its far end) is always in the frame.
     camKeys: [
-      RUN1_KEY0,                                                                              // (the intro's last shot lands on this key: opening.js)
-      { s: 12, dist: 5.4, height: 2.4, ahead: 6, lookY: 3.0, fovH: 45, side: 0.5 },
-      { s: P1.lockFrom, dist: 6.0, height: 3.4, ahead: 6, lookY: 2.8, fovH: 45 },
-      { s: P1.lockFrom + 7, dist: 7.0, height: 5.4, ahead: 6, lookY: 2.5, fovH: 45 },         // up and over the crate with him (from below, the crate would be all there is to see)
-      { s: T0 - 4, dist: 7.8, height: 6.0, ahead: 6.5, lookY: 2.5, fovH: 45 },                // crane up as he climbs: the whole table opens out ahead
-      { s: T0 + 9, dist: 5.6, height: 2.5, ahead: 7, lookY: 2.9, fovH: 45 },                  // ... and sink back down behind him: the chef is a small furious figure at the far end
-      { s: K1 + 6, dist: 5.4, height: 2.3, ahead: 7, lookY: 2.9, fovH: 45 },
-      { s: HURDLE + 4, dist: 5.9, height: 2.9, ahead: 7, lookY: 2.7, fovH: 45 },
-      { s: K2 + 4, dist: 5.4, height: 2.4, ahead: 7, lookY: 3.1, fovH: 45 },
-      { s: DUCK, dist: 5.7, height: 2.2, ahead: 7, lookY: 2.6, fovH: 45 },
-      { s: K3, dist: 6.5, height: 3.1, ahead: 7, lookY: 2.6, fovH: 46 },                      // (a little further back for the double throw: slow motion pushes the lens in, and he must stay in the frame)
-      { s: END1, dist: 6.2, height: 2.4, ahead: 7, lookY: 3.9, fovH: 47 },                    // drop low: the chef towers at the end of the table
+      RUN1_KEY0,                                                                                    // wide, well ahead of him: the chef, the smashed crate, and a small grey thing coming at us flat out
+      { s: 13, dist: 27, height: 4.0, ahead: 3, lookY: 10, side: 1.6, ...LB, fovH: 44, vmax: 74 },      // the lens hardly moves for the first second: he comes at it from between the chef's feet
+      { s: P1.lockFrom, dist: 16, height: 6.5, ahead: 5, lookY: 5.0, side: 2.6, ...LB },
+      // one move for the whole climb: the lens swings out to the stove side and rises with him - crate, stool, table in profile, the chef
+      // coming round the end of the table behind him - then swings back in ahead of him as he lands
+      { s: P1.lockFrom + 8, dist: 13, height: 7, ahead: 3, lookY: 2.5, side: 0, ...LB, yaw: Math.PI + 0.9 },
+      { s: T0 - 6, dist: 13, height: 11.5, ahead: 3, lookY: 1.5, side: 0, ...LB, yaw: Math.PI + 0.8 },
+      { s: T0 + 10, dist: 11.8, height: 7.8, ahead: 6, lookY: 1.5, side: 2.5, ...LB },                // ... and it settles over the table, looking back across it at the man in the aisle
+      { s: TH[2], dist: 11.5, height: 7.5, ahead: 6, lookY: 1.6, side: 2.4, ...LB },
+      { s: TH[4] + 4, dist: 12, height: 7.9, ahead: 6, lookY: 1.9, side: 2.6, ...LB },
+      { s: END1, dist: 11.5, height: 7.0, ahead: 6, lookY: 3.0, side: 2.4, ...LB },                   // sinking for the bowl: the chef rears up over the table
     ],
     onCam(g, c, cam) {
-      camLife(g, c, cam);
-      if (c.s < 9) cam.side = lerp(Math.max(cam.side, 0.9), cam.side, smooth(c.s / 9));      // (the delivery crate stands just north of the line at the start: keep the lens south of it)
-      // the first knife: a quick look up the table at the chef winding up, focus thrown onto him, then back to the hero
-      for (let i = 0; i < chef.knives.length; i++) {
-        const k = chef.knives[i]; if (k.off || k.glanced) continue;
-        const tti = (k.sHit - c.s) / c.speed;
-        if (tti < 1.36 && tti > 1.0) { k.glanced = true; if (i === 0 || R.glance2) { const h = chef.hand; dir.glance(h.x - 2, h.y - 2, h.z, i === 0 ? 0.6 : 0.44, i === 0 ? 0.4 : 0.3, i === 0 ? 9 : 5); g.audio?.sfx('whoosh'); } }
-      }
-      if (dir.glanceK > 0.05) { g.dofWant = 0.4 * dir.glanceK; const h = chef.hand; g.focusAt(lerp(mouse.root.position.x, h.x, dir.glanceK), h.y, h.z); }
+      if (c.cutNext) { c.cutNext = false; dir.cut(); }      // (the smash at the end of the opening IS the cut: the chase starts on the other side of him)
+      camLife(g, c, cam, 0.35);
+      const sl = 1 - g.timeScale; cam.dist += 1.6 * sl; cam.fovH += 3 * sl; cam.height += 1.2 * sl;      // slow motion here pulls BACK and up: the lane the thing lands in must be in the picture
     },
-    onEnter(g) { for (const k of chef.knives) k.glanced = false; mouse.lookBack = 0; bowlT.on = false; placeBowl(-9); chef.script = null; chef.ik = null; chef.mode = 'rage'; mouse.cheeseVisible = true; wedge.visible = false; handA.script = null; handB.script = null; },
+    // keep the villain in the frame: the aim leans towards wherever he is
+    onUpdate(g, c) { const r = chef.h.root.position, k = 0.3 + 0.16 * smooth((c.s - T0) / 12); dir.wantTgt.x += (r.x - dir.wantTgt.x) * k; dir.wantTgt.z += (r.z - dir.wantTgt.z) * k; },
+    onEnter(g, c) {
+      c.cutNext = true; g.quiet = true; mouse.lookBack = 0; bowlT.on = false; bowl.visible = false; chef.script = null; chef.ik = null; mouse.cheeseVisible = true; wedge.visible = false; handA.script = null; handB.script = null;
+      chef.startPursue(CP, csOf, c.s, c.s < 3 ? opening.CHEF_YAW : undefined);
+      for (const w of crowd.workers) { w.alarm1 ??= w.alarm; if (w.alarm1 > 0) w.alarm = 46; }      // the whole brigade is in on it: heads turn as he comes down the table (run 2 gives them their own radius back)
+    },
   });
-  { const b = new Builder(), f = P1.at(HURDLE, {}); PR.baguette(b, f.x, f.y, f.z, { len: 7.2, ry: f.heading + 0.08 });
-    run1.hazards.push(new Obstacle(game, { sHit: HURDLE, kind: 'low', h: 0.85, mesh: b.mesh(VPBR) })); }
-  { const b = new Builder(), f = P1.at(DUCK, {});
-    b.push([f.x, f.y, f.z], [0, f.heading, 0]);
-    b.add(G.cyl(0.14, 0.14, 9.6, 8), { pos: [0, 4.4, 0], rot: [0, 0, Math.PI / 2], color: 0x2b2b2e, rough: 0.5, metal: 0.8 });
-    for (const sx of [-4.6, 4.6]) { b.add(G.cyl(0.2, 0.2, 4.4, 8), { pos: [sx, 2.2, 0], color: 0x2b2b2e, rough: 0.5, metal: 0.8 }); b.add(G.cyl(0.7, 0.8, 0.25, 12), { pos: [sx, 0.12, 0], color: 0x2b2b2e, rough: 0.5, metal: 0.8 }); }
-    for (let i = 0; i < 8; i++) {
-      const x = -3.5 + i * 1.0, len = 2.3 + (i % 3) * 0.3;
-      b.add(G.cyl(0.03, 0.03, 0.5, 4), { pos: [x, 4.15, 0], color: 0xd9cdb5, rough: 0.8 });
-      if (i % 3 === 1) { for (let k = 0; k < 4; k++) PR.garlic(b, x + (k % 2 ? 0.15 : -0.15), 3.3 - k * 0.55, (k % 2 ? 0.12 : -0.12), 0.9); }
-      else b.add(G.capsule(0.42, len - 0.84, 10, 5), { pos: [x, 3.9 - len / 2, 0], color: i % 2 ? 0x8c2a22 : 0x7a231d, rough: 0.5, paint: (px, py, pz, nx, ny, nz, c) => { if (Math.sin(py * 15 + px * 9) * Math.sin(pz * 13 + py * 4) > 0.5) c.setRGB(0.82, 0.68, 0.62); } });
-    }
-    b.pop();
-    run1.hazards.push(new Obstacle(game, { sHit: DUCK, kind: 'high', mesh: b.mesh(VPBR) })); }
-  for (const [sHit, count] of [[K1, 1], [K2, 1], [K3, 2]]) {
-    const k = new KnifeHazard(game, { sHit, count: 2, source: () => chef.source() });      // every throw CAN be a double: which one is, changes per run
-    k.count = count; if (count === 2) k.type = 'knife2';
-    run1.hazards.push(k); chef.knives.push(k);
-  }
-  run1.events.push({ s: T0 + 2, fn: (g) => { const hp = chef.headPos(V(0, 0, 0)); g.say('TOPO!!!', hp.x - 6, hp.y + 2, hp.z, { life: 1.4, size: 1.1, kind: 'shout big' }); g.audio?.voice('chef', 'TOPO!!!', 1.3); dir.shake(0.25); } });
+  const throws = TH.map((sHit, i) => new ThrowHazard(game, { sHit, items: SLOT[i], source: () => chef.source() }));
+  run1.hazards.push(...throws); chef.throws = throws;
+  // he says ONE thing at a time, and only as he winds up (he is in the picture then)
+  run1.events.push({ s: 9, fn: (g) => chefSay(g, 'FERMATI!', 0.8) });
+  run1.events.push({ s: TH[0] - 21, fn: (g) => chefSay(g, pick(['PRENDI QUESTO!', 'VIENI QUI!', 'TOPACCIO!'], 0)) });
+  run1.events.push({ s: TH[2] - 20, fn: (g) => chefSay(g, pick(['IL MIO FORMAGGIO!', 'MALEDETTO!', 'LADRO!'], 1)) });
+  run1.events.push({ s: TH[4] - 20, fn: (g) => chefSay(g, pick(['TI PRENDO!', 'ADESSO BASTA!', 'E QUESTO?!'], 2)) });
   run1.events.push({ s: T0 + 3, fn: (g, c) => g.setCheckpoint(c, T0 + 3) });
-  run1.events.push({ s: K2 + 6, fn: (g, c) => g.setCheckpoint(c, K2 + 6) });
+  run1.events.push({ s: TH[2] + 6, fn: (g, c) => g.setCheckpoint(c, TH[2] + 6) });
+  run1.events.sort((a, b) => a.s - b.s);                 // (RunClip plays its events in order)
   line(run1, 6, 15, 0); line(run1, 18, 24, 1); line(run1, 27, P1.lockFrom - 1, -1);
-  line(run1, T0 + 6, T0 + 20, 0); arc(run1, HURDLE, 0, 6.5, 2.4); line(run1, HURDLE + 5, K2 - 7, -1); line(run1, K2 + 5, DUCK - 4, 1); line(run1, DUCK - 1.5, DUCK + 2.5, 0, 2); line(run1, DUCK + 6, K3 - 6, 0);
+  line(run1, T0 + 5, TH[0] - 7, 0); line(run1, TH[0] + 5, TH[1] - 7, -1); line(run1, TH[1] + 5, TH[2] - 7, 1); line(run1, TH[2] + 5, TH[3] - 7, 0); line(run1, TH[3] + 5, TH[4] - 7, -1);
   clips.push(run1);
 
   // =================================================================== THE BOWL (cine)
   // One clock (tb) drives the chef + bowl from a second before the run ends until the bowl is trapped over the hero.
   const bowlT = { on: false, tb: -9 };
-  const BOWL_HIGH = V(L.chef.x - 3.2, 28.5, L.tableZ), M_STOP = V(P1.at(END1, {}).x + 3.6, T, L.tableZ);
+  // The last thing he throws is the big salad bowl: he scoops it off the table as he runs (tb -1.0), swings it up over his head
+  // with both hands - the salad goes everywhere - and hurls it (tb -0.2). It comes down over the hero like a lid (tb 0.32).
+  const M_STOP = V(P1.at(END1, {}).x + 3.6, T, L.tableZ);
   const EDGE = V(M_STOP.x + 2.6, T, L.A.z1 - 0.2), LAND = P2.at(0, {}), BOWL_FLOOR = V(LAND.x - 1.5, 0, LAND.z - 4.2);      // (beyond him as seen from the chase camera: it must not hide his fall)
-  const bowlPos = V(0, 0, 0);
+  const bowlPos = V(0, 0, 0), _cf = {}, _b0 = V(0, 0, 0), _b1 = V(0, 0, 0), _ik = V(0, 0, 0);
+  const B_GRAB = -1.0, B_UP = -0.42, B_REL = -0.2, B_HIT = 0.32;
+  /** where the chef is tb seconds from the end of the run (his road is a function of the hero's s, and carries on into the bowl scene) */
+  const chefAt = (tb, out) => CP.at(csOf(END1 + SPEED * tb), out);
   function placeBowl(tb) {
-    // returns the bowl's position; orientation: 0 = right way up, PI = upside down
-    let flip = 0;
-    if (tb < -1.0) { bowlPos.copy(BOWL_REST); flip = Math.PI; bowl.rotation.set(flip, 0, 0); bowl.position.copy(bowlPos).setY(T + BOWL_H); return; }
-    if (tb < -0.3) { const u = ease.inOutCubic((tb + 1.0) / 0.7); bowlPos.lerpVectors(BOWL_REST, BOWL_HIGH, u); flip = Math.PI * (1 - u); }
-    else if (tb < 0.06) { bowlPos.copy(BOWL_HIGH); bowlPos.y += 1.2 * ease.outCubic((tb + 0.3) / 0.36); flip = 0; }
-    else if (tb < 0.32) { const u = ease.inCubic((tb - 0.06) / 0.26); bowlPos.lerpVectors(V(BOWL_HIGH.x, BOWL_HIGH.y + 1.2, BOWL_HIGH.z), M_STOP, u); flip = 0; }
-    else { bowlPos.copy(M_STOP); flip = 0; }
-    bowl.position.copy(bowlPos); bowl.rotation.set(flip, 0, 0);
+    // orientation: 0 = upside down (a lid), PI = right way up (as it stood on the table)
+    bowl.visible = tb >= B_GRAB; if (!bowl.visible) return;
+    const f = chefAt(Math.min(tb, B_REL), _cf);
+    const grab = _b0.set(f.x + 4.5, T + BOWL_H, L.A.z1 - 3.3), high = _b1.set(f.x + 0.5, 31, f.z - 2.6);      // on the table edge beside him / over his head
+    let flip = 0, roll = 0;
+    if (tb < B_UP) { const u = ease.inOutCubic((tb - B_GRAB) / (B_UP - B_GRAB)); bowlPos.lerpVectors(grab, high, u); bowlPos.y += 2.5 * Math.sin(u * Math.PI); flip = Math.PI * (1 - u); }
+    else if (tb < B_REL) { const u = ease.outCubic((tb - B_UP) / (B_REL - B_UP)); bowlPos.copy(high); bowlPos.x -= 1.6 * u; bowlPos.y += 0.6 * u; roll = -0.35 * u; }      // back behind his head: the wind-up
+    else if (tb < B_HIT) { const u = (tb - B_REL) / (B_HIT - B_REL); high.x -= 1.6; high.y += 0.6; bowlPos.lerpVectors(high, M_STOP, u); bowlPos.y += 5 * u * (1 - u); roll = -0.35 * (1 - u) + Math.sin(u * Math.PI) * 0.5; }
+    else bowlPos.copy(M_STOP);
+    bowl.position.copy(bowlPos); bowl.rotation.set(flip, 0, roll);
   }
   function chefBowl(p, tb) {
-    // pose while he grabs the bowl, hoists it and brings it down
-    const up = smooth((tb + 1.0) / 0.6), slam = tb > 0.06 ? ease.inCubic(clamp((tb - 0.06) / 0.26)) : 0, hold = clamp((tb - 0.32) / 0.2);
-    p.bend = 0.2 * (1 - up) + 0.5 * slam + 0.05; p.lean = -0.12 * up * (1 - slam) + 0.3 * slam; p.y -= 2.6 * slam; p.twist = 0.15 * up * (1 - slam);
-    p.brow = 1; p.mouth = tb > 0.32 ? 0.9 : 0.5 + 0.3 * Math.sin(tb * 30); p.eye = 1.15; p.headP = 0.1 + 0.15 * slam;
-    p.aRp = 0.9; p.aRe = 1.2; p.aRa = 0.3;
+    // laid over his run: the scoop, both arms up and back, the throw with his whole weight behind it ... and then: got him!
+    const up = smooth((tb - B_GRAB) / 0.5), wind = smooth((tb - B_UP) / 0.2), thr = tb > B_REL ? ease.outQuad(clamp((tb - B_REL) / 0.16)) : 0, rec = smooth((tb - 0.05) / 0.45);
+    const joy = smooth((tb - 0.5) / 0.25);
+    p.aRp = lerp(lerp(p.aRp, 2.95, up), 0.75, thr); p.aRe = lerp(lerp(p.aRe, 0.95, up), 0.15, thr); p.aRa = lerp(p.aRa, 0.3, up);
+    p.aLp = lerp(lerp(p.aLp, 2.95, up), 0.85, thr); p.aLe = lerp(lerp(p.aLe, 0.95, up), 0.15, thr); p.aLa = lerp(p.aLa, 0.3, up);
+    p.lean += -0.16 * wind * (1 - thr) + 0.22 * thr * (1 - rec); p.bend += 0.4 * thr * (1 - rec) - 0.1 * wind * (1 - thr); p.y -= 1.1 * thr * (1 - rec); p.twist += 0.35 * up * (1 - thr) - 0.3 * thr * (1 - rec);
+    p.brow = 1; p.mouth = tb > B_HIT ? 0.9 : 0.5 + 0.3 * Math.sin(tb * 30); p.eye = 1.15;
+    if (joy > 0) { p.aRp = lerp(p.aRp, 2.75, joy); p.aRe = lerp(p.aRe, 1.25, joy); p.aRa = lerp(p.aRa, 0.5, joy); p.aLp = lerp(p.aLp, 2.6, joy); p.aLe = lerp(p.aLe, 1.35, joy); p.aLa = lerp(p.aLa, 0.45, joy); p.y += 0.6 * joy * Math.abs(Math.sin(tb * 11)); p.lean -= 0.08 * joy; }
   }
+  const bowlScript = (p) => chefBowl(p, bowlT.tb);
   const bowlCine = new CineClip(game, {
     name: 'bowl', dur: 3.0, bars: true,
     onEnter(g) {
       this.short = !!g.bowlSeen; g.bowlSeen = true; this.dur = this.short ? 2.5 : 3.0; this.dof = 1;      // later viewings: the beat under the bowl is cut
       bowlT.on = true; g.player.reset(0); this.f = {}; this.clang = this.said1 = this.said2 = this.cutA = this.cutB = this.cutC = this.landed = this.off = false;
-      mouse.setState('run', 0.05); dir.held(1.1); dir.blend(0.22); chef.mode = 'bowl'; g.audio?.duck(0.6); this.vx = (R.v[1] - 0.5) * 2;
+      mouse.setState('run', 0.05); dir.held(1.1); dir.blend(0.22); g.quiet = true; bowl.visible = true; if (chef.mode !== 'pursue') chef.startPursue(CP, csOf, END1); g.audio?.duck(0.6); this.vx = (R.v[1] - 0.5) * 2;
     },
     onUpdate(g, c, t, dt) {
       if (this.short && t > 0.62) t += 0.5;
@@ -223,7 +234,7 @@ export function buildLevel(game) {
         // 2: CLANG - cut wide to the side: the whole gag in one frame (chef bent over the bowl, the bowl dead centre)
         if (!this.cutA) { this.cutA = true; dir.held(0.8); dir.cut(); }
         const k = ease.outCubic(clamp((t - 0.34) / 0.78));
-        dir.free(M_STOP.x - 3.5 + vx * 2.5 + 0.8 * k, T + 6.2 - 0.6 * k, L.tableZ + 18.5 - 1.5 * k, M_STOP.x + 1.2, T + 4.4, L.tableZ, 41 - 2.5 * k, -0.02 * R.dutch);
+        dir.free(M_STOP.x + 5.5 + vx * 1.5 - 0.8 * k, T + 5.6 - 0.5 * k, L.tableZ - 14.5 + 1.2 * k, M_STOP.x - 4.5, T + 6.2, L.tableZ + 5, 44 - 2.5 * k, -0.02 * R.dutch);      // (from the stove side, looking back across the table: the bowl dead centre, the chef beyond it with both fists in the air)
         g.focusAt(M_STOP.x + 1, T + 3, L.tableZ);
       } else if (t < 2.25) {
         // 3: the bowl grows legs - from the corner of the table, high three-quarter, panning with it as it scuttles out from under his nose
@@ -267,7 +278,7 @@ export function buildLevel(game) {
       { s: END2, dist: 6.2, height: 2.0, ahead: 7, lookY: 5.2, side: -1, yaw: -0.1, fovH: 46, vmax: 90 },               // sinking as he runs in past two giants
     ],
     onCam(g, c, cam) { camLife(g, c, cam, c.s > D - 4 && c.s < CHAIR ? 0.45 : 1); },
-    onEnter(g) { mouse.lookBack = 0; handA.mode = 'idle'; handB.mode = 'idle'; handA.pan.visible = false; handB.pan.visible = false; this.arg = 0; setDoors(0); },
+    onEnter(g) { g.quiet = false; for (const w of crowd.workers) if (w.alarm1 !== undefined) w.alarm = w.alarm1; if (chef.mode === 'pursue') chef.mode = 'rage'; else { const f = chefAt(2, _cf); chef.h.root.position.set(f.x, 0, f.z); chef.h.root.rotation.y = f.heading; chef.mode = 'rage'; } mouse.lookBack = 0; handA.mode = 'idle'; handB.mode = 'idle'; handA.pan.visible = false; handB.pan.visible = false; this.arg = 0; setDoors(0); },
   });
   const carts = [new CartHazard(game, { sHit: C1, variant: 'A' }), new CartHazard(game, { sHit: C2, variant: 'truck', vCart: 11 }), new CartHazard(game, { sHit: C3, variant: 'low', vCart: 12, stopAt: C3 - 34 })];
   carts[2].onCrash = (g) => { dir.impact(0.6, R.dutch, 0.4); g.audio?.sfx('crash'); g.audio?.sfx('plates'); g.ui.toast('CRASH!', ''); };
@@ -411,8 +422,8 @@ export function buildLevel(game) {
       const tb = bowlT.tb;
       if (c === run1 || tb < 0.32) placeBowl(tb);
       if (tb > -1.0 && !bowlT.salad && c === run1) { bowlT.salad = true; }
-      chef.script = (p) => { lookAt(chef.h, mouse.root.position, 0.45); chefBowl(p, tb); };
-      chef.ik = tb < 0.55 ? V(bowl.position.x + 1.6, bowl.position.y + (tb < -0.3 ? -BOWL_H * 0.5 * (1 - smooth((tb + 1) / 0.7)) : BOWL_H * 0.55), bowl.position.z + 1.2) : null;
+      chef.script = bowlScript;
+      chef.ik = tb > B_GRAB && tb < B_REL ? _ik.set(bowl.position.x - 0.6, bowl.position.y + (tb < B_UP ? 0.4 : -1.2), bowl.position.z + 2.3) : null;      // his left hand on its rim until he lets go
       if (tb > -0.75 && tb < -0.4 && Math.random() < 0.6 && play) g.fx.chunks(bowl.position.x, bowl.position.y, bowl.position.z, 2, Math.random() < 0.7 ? [0.25, 0.6, 0.15] : [0.8, 0.1, 0.05], 3, 0.38);
     } else if (c !== bowlCine) { if (chef.script) { chef.script = null; chef.ik = null; } }
     if (c !== run1) bowlT.salad = false;
@@ -421,7 +432,7 @@ export function buildLevel(game) {
       bowlT.spin += dt; const k = Math.exp(-bowlT.spin * 1.6);
       bowl.position.set(BOWL_FLOOR.x, 0.1 + 0.9 * k * Math.abs(Math.sin(bowlT.spin * 9)), BOWL_FLOOR.z); bowl.rotation.set(Math.PI + 0.5 * k * Math.sin(bowlT.spin * 14), bowlT.spin * 3, 0.5 * k * Math.cos(bowlT.spin * 14));
     }
-    chef.update(dt, SPEED, c === run1 ? run1.s : -999);
+    chef.update(dt, SPEED, c === run1 ? run1.s : c === bowlCine ? END1 + SPEED * Math.min(bowlT.tb, 2) : null);
     for (const k of cooks) k.update(dt);
     shover.update(dt);
     if (c === run2) {
@@ -434,7 +445,6 @@ export function buildLevel(game) {
     } else jumper.h.root.visible = false;
     const heroS = c === run3 ? run3.s : (c === doorsCine ? END3 + 2 : 4);
     handA.update(dt, heroS); handB.update(dt, heroS);
-    spotter.root.visible = mouse.root.position.x < -60;
     if (play && c.type === 'run') {
       // surprise business in the background: a different handful every run
       for (const gg of gags) {
@@ -460,9 +470,9 @@ export function buildLevel(game) {
       const rng = g.rng;
       // the operator and the script both change their minds every run
       R.side = rng() < 0.5 ? -1 : 1; R.dutch = rng() < 0.5 ? -1 : 1; R.seed = rng() * 100; R.glance2 = rng() < 0.6; for (let i = 0; i < R.v.length; i++) R.v[i] = rng();
-      // knives: which throw is the double, and when each one comes
-      const dbl = rng() < 0.45 ? 1 : 2;
-      chef.knives.forEach((k, i) => { k.count = i === dbl ? 2 : 1; k.type = i === dbl ? 'knife2' : 'knife'; k.sHit = k.sBase + (i === 2 ? rng.range(-2.5, 0.8) : rng.range(-2.4, 2.4)); });
+      // what he throws at each beat (never the same thing twice in a run), and when each one comes
+      { const used = new Set();
+        throws.forEach((th, i) => { const opts = SLOT[i].filter((n) => !used.has(n)), n = opts[Math.floor(rng() * opts.length)] ?? SLOT[i][0]; used.add(n); th.setItem(n); th.sHit = th.sBase + rng.range(-1.2, 1.2); }); }
       // carts: the trolley and the sack barrow swap places some nights
       { const sw = rng() < 0.5; carts[0].sBase = sw ? C2 : C1; carts[1].sBase = sw ? C1 : C2; carts[0].jitter(rng, 2.4); carts[1].jitter(rng, 2.4); }
       // the pasta counter: each spot plays one of two gags

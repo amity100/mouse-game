@@ -8,7 +8,7 @@ import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 
 const _v = new THREE.Vector3(), _f = {};
-const PRE = { blocked: null, danger: false, set(l) { this.blocked = l; return this; } };
+const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
 
 // ------------------------------------------------------------- glowing "watch out" patches on the ground
 export class Markers {
@@ -104,72 +104,112 @@ export class Hazard {
       else for (const l of this.lanes) game.markers.show(f.x + f.rx * l * L.lane, f.y, f.z + f.rz * l * L.lane, k, this.markerSize[0], this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1);
     }
     if (tti < this.tele && tti > 0) {
-      return { blocked: this.kind === 'lane' ? this.lanes : null, danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
+      return { blocked: this.kind === 'lane' ? this.lanes : null, hot: s >= this.sHit - this.zone[0], danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
     }
     // a little earlier it already counts as "that lane is taken", so dodging one threat never suggests stepping under the next
     if (this.kind === 'lane' && tti > 0 && tti < this.tele + 0.7) return PRE.set(this.lanes);
+    // ...and for the instant after it lands the spot is still deadly: the lane stays taken until he is past it
+    if (this.kind === 'lane' && tti <= 0 && s <= this.sHit + this.zone[1]) return PRE.set(this.lanes, true);
     return null;
   }
 }
 
-// ------------------------------------------------------------- a thrown kitchen knife that sticks in the table
-export class KnifeHazard extends Hazard {
+// ------------------------------------------------------------- kitchen things the chef hurls down the table
+// He snatches whatever is nearest and lets fly. A thing leaves his hand REL seconds before the hero reaches its mark,
+// sails over the hero's head and comes down LAND seconds ahead of him - in front of him, where the player can read it -
+// and then does what such a thing does: rolls, rings round like a coin, bounces, topples. What it LOOKS like decides how
+// he gets past it: long and low = jump (or the free lane), tall = step aside, something scything past at ear height = slide.
+const LAND = 0.3;
+const thing = (fn) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = true; return m; };
+export const THROWN = {
+  // a rolling pin lands across two lanes and rolls back at him
+  pin: { kind: 'low', wide: 2, h: 1.0, fail: 'trip', act: 'roll', ahead: 5 * LAND, r: 0.5, tumble: 1.5, snd: 'thunk', build: (b) => PR.rollingPin(b, { len: 3.0, r: 0.5 }) },
+  // a whole salami slaps down right across the table and skids: there is no way round it
+  salami: { kind: 'low', wide: 3, h: 1.0, fail: 'trip', act: 'slide', ahead: 1.6, r: 0.5, tumble: 1, snd: 'thud', build: (b) => PR.salami(b, 0, -0.5, 0, { len: 6.8 }) },
+  // a pot lid comes in like a frisbee and rings round on its rim
+  lid: { kind: 'low', wide: 1, h: 1.0, fail: 'trip', act: 'coin', tilt: 0.95, R: 1.45, r: 0.1, tumble: 0, snd: 'clang', build: (b) => PR.potLid(b, { r: 1.45 }) },
+  // a ladle stands on its bowl, spinning like a top
+  ladle: { kind: 'lane', wide: 1, act: 'top', r: 0, tumble: 2, snd: 'clang', build: (b) => { b.push([0, 4.6, 0], null, 1.15); PR.ladle(b, 0, 0, 0, { s: 1 }); b.pop(); } },
+  // a tin of tomatoes comes bouncing down the lane
+  tin: { kind: 'lane', wide: 1, fail: 'splat', act: 'bounce', ahead: 7 * LAND, r: 0.95, tumble: 2, snd: 'thud', build: (b) => PR.can(b, 0, -1.05, 0, { r: 0.9, h: 2.1, color: 0xc4261b }) },
+  // the pepper mill lands on its foot, rocks ... and comes down like a tree
+  mill: { kind: 'lane', wide: 1, act: 'topple', r: 0, tumble: 1.5, snd: 'thunk', build: (b) => PR.mill(b, 0, 0, 0, 1.6) },
+  // a colander claps down like a helmet and wobbles (a taste of the bowl to come)
+  colander: { kind: 'lane', wide: 1, act: 'coin', tilt: 0.5, R: 1.5, r: 0.05, tumble: 1, snd: 'clang', build: (b) => PR.colander(b, { r: 1.5 }) },
+  // a copper pan never lands at all: it scythes down his lane at ear height, from behind
+  pan: { kind: 'high', wide: 1, fail: 'bonk', act: 'skim', r: 0, tumble: 0, snd: 'whoosh', build: (b) => PR.fryingPan(b, 0, 0, 0, { r: 1.5, color: PR.C.copper, metal: 1, rough: 0.3 }) },
+};
+/** a thing as he grips it (for the hand of whoever throws it) */
+export const thrownMesh = (name) => thing(THROWN[name].build);
+
+export class ThrowHazard extends Hazard {
   constructor(game, o) {
-    super({ type: 'knife', aim: 'player', flight: 0.72, lockAt: 0.72, tele: 0.72, zone: [0.7, 0.9], fail: 'pin', count: 1, markerSize: [1.7, 2.4], ...o });
-    this.lockAt = this.flight; this.tele = this.flight;
-    this.knives = [];
-    for (let i = 0; i < this.count; i++) {
-      const b = new Builder(); PR.knife(b, { len: 3.2, handle: 1.6 });
-      const m = b.mesh(VPBR); m.visible = false; m.rotation.order = 'YZX'; game.scene.add(m);
-      this.knives.push({ m, from: new THREE.Vector3(), to: new THREE.Vector3(), psi: 0 });
-    }
-    this.source = o.source;             // () => THREE.Vector3 (where the knife leaves the chef's hand)
+    super({ type: 'throw', aim: 'player', lockAt: 0.85, tele: 0.85, zone: [0.7, 0.9], fail: 'bonk', shadow: true, markerSize: [1.7, 2.2], lead: 34, linger: 46, items: ['ladle'], ...o });
+    this.game = game; this.rel = this.lockAt; this.meshes = {}; this.source = o.source;      // source(): where it leaves his hand (a THREE.Vector3)
+    this.from = new THREE.Vector3(); this.to = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.side = new THREE.Vector3(); this.yaw = 0; this.along = 0; this.landed = false;
+    this.setItem(this.items[0]);
   }
+  /** what he throws this time (the level decides per run): the look, the behaviour and the rule all come from THROWN */
+  setItem(name) {
+    const I = THROWN[name]; this.item = name; this.def = I; this.type = name; this.kind = I.kind; this.h = I.h ?? 1; this.fail = I.fail ?? 'bonk';
+    // a thing to step round: time slows as it leaves his hand. A thing to jump or slide under: only once the move started NOW would clear it
+    this.tele = I.kind === 'lane' ? this.rel : I.kind === 'low' ? 0.45 : 0.5; this.zone = I.kind === 'lane' ? [0.7, 0.9] : [0.55, 0.55];
+    for (const k in this.meshes) this.meshes[k].visible = false;
+    if (!this.meshes[name]) { const m = this.meshes[name] = thing(I.build); m.visible = false; m.rotation.order = 'YXZ'; this.game.scene.add(m); }
+    this.mesh = this.meshes[name];
+  }
+  roll() { this.rolled = true; }
   pickLanes(lane, rng) {
-    if (this.count === 1) return [lane];
-    const other = lane === 0 ? (rng() < 0.5 ? -1 : 1) : -lane;     // always leaves a free lane right next to him
-    return [lane, other];
+    const w = this.def.wide;
+    if (w >= 3) return [-1, 0, 1];
+    if (w === 2) return lane === 0 ? [0, rng() < 0.5 ? -1 : 1] : [lane, 0];      // (a long thing lies across neighbouring lanes)
+    return [lane];
   }
-  onReset(game, passed) { for (const k of this.knives) k.m.visible = false; this.stuckT = 0; }
+  onReset() { for (const k in this.meshes) this.meshes[k].visible = false; this.landed = false; }
+  onHide() { this.mesh.visible = false; }
   onLock(game, clip) {
-    const f = clip.path.at(this.sHit, _f), src = this.source();
-    this.lanes.forEach((l, i) => {
-      const k = this.knives[i];
-      k.from.copy(src); k.to.set(f.x + f.rx * l * L.lane, f.y, f.z + f.rz * l * L.lane);
-      const dx = k.to.x - k.from.x, dz = k.to.z - k.from.z; k.psi = Math.atan2(-dz, dx);
-      k.m.visible = true;
-    });
-    game.audio?.sfx('throw');
+    const f = clip.path.at(this.sHit, _f), n = this.lanes.length; let lat = 0; for (const l of this.lanes) lat += l; lat = lat / n * L.lane;
+    if (n === 2) lat += Math.sign(lat) * 0.3;                                    // (keep its tip clear of the free lane)
+    this.to.set(f.x + f.rx * lat, f.y, f.z + f.rz * lat); this.fw.set(f.fx, 0, f.fz); this.yaw = f.heading;
+    this.from.copy(this.source()); this.side.copy(this.to).sub(this.from); this.along = this.side.x * f.fx + this.side.z * f.fz;
+    this.side.addScaledVector(this.fw, -this.along).setY(0);
+    this.mesh.visible = true; this.landed = false; game.audio?.sfx('throw'); game.audio?.sfx('whoosh');
   }
   anim(tti, dt, game) {
-    if (!this.locked) return;
-    const u = clamp(1 - tti / this.flight), LEN = 3.2, thF = -1.0;
-    for (let i = 0; i < this.lanes.length; i++) {
-      const k = this.knives[i]; let th;
-      if (tti > 0) {
-        th = thF - TAU * 2 * (1 - u) + i * 0.4 * (1 - u);
-        // the tip arrives exactly at the target
-        const tx = lerp(k.from.x, k.to.x, u), tz = lerp(k.from.z, k.to.z, u), ty = lerp(k.from.y, k.to.y, u) + Math.sin(u * Math.PI) * 1.2;
-        const cx = Math.cos(k.psi), sx = -Math.sin(k.psi);
-        k.m.position.set(tx - cx * Math.cos(th) * LEN * 0.5 * u, ty - Math.sin(th) * LEN * 0.5 * u + 0, tz - sx * Math.cos(th) * LEN * 0.5 * u);
-      } else {
-        const t = -tti;
-        th = thF + 0.3 * Math.exp(-5 * t) * Math.sin(t * 46);
-        const cx = Math.cos(k.psi), sx = -Math.sin(k.psi), e = LEN * 0.86;
-        k.m.position.set(k.to.x - cx * Math.cos(th) * e, k.to.y - Math.sin(th) * e - 0.05, k.to.z - sx * Math.cos(th) * e);
+    if (!this.locked) return;                 // still in his hand (actors.js shows it there)
+    const m = this.mesh, I = this.def, a = I.act, to = this.to, fw = this.fw, fr = this.from, t = LAND - tti;      // t: seconds since it landed
+    let x = to.x, y = to.y + I.r, z = to.z, rx = 0, ry = this.yaw, rz = 0, off = 0;
+    if (a === 'skim') {
+      // sideways it is over his lane early (the player reads which); then it comes straight down it, flat and spinning
+      const u = 1 - tti / this.rel, e = ease.outQuad(clamp(u)), d = clamp(u - 1, 0, 1);
+      x = fr.x + fw.x * this.along * u + this.side.x * e; z = fr.z + fw.z * this.along * u + this.side.z * e;
+      y = d > 0 ? to.y + Math.max(0.35, 1.9 - 9 * d * d) + (d > 0.42 ? 0.5 * Math.abs(Math.sin(d * 40)) * (1 - d) : 0) : lerp(fr.y, to.y + 1.9, ease.outCubic(clamp(u * 1.5)));
+      ry = this.yaw + u * 16; rx = 0.12 * Math.sin(u * 9);
+      if (u > 1.42) m.visible = false;      // (gone before it reaches the lens: nothing may come between the camera and the hero)
+    } else if (t < 0) {
+      // in the air: an arc out of his hand, tumbling end over end, squared up as it lands
+      const u = clamp(1 + t / (this.rel - LAND)), ah = I.ahead ?? 0;
+      x = lerp(fr.x, to.x + fw.x * ah, u); z = lerp(fr.z, to.z + fw.z * ah, u); y = lerp(fr.y, to.y + I.r, u * u) + 4 * u * (1 - u);      // (a flat arc: it must not rear up in front of the lens on its way down)
+      rz = (1 - u) * TAU * I.tumble; if (a === 'coin') { ry += u * 22; rx = 0.4; }
+    } else {
+      if (!this.landed) {
+        this.landed = true; const ah = I.ahead ?? 0, lx = to.x + fw.x * ah, lz = to.z + fw.z * ah;
+        game.fx.dust(lx, to.y, lz, 6, 4, 0.6); game.fx.ring(lx, to.y, lz, 3.2, [1, 0.95, 0.8], 0.6); if (I.snd === 'clang') game.fx.sparks(lx, to.y + 0.2, lz, 7);
+        if (this.item === 'tin') game.fx.chunks(lx, to.y + 0.5, lz, 5, [0.8, 0.1, 0.05], 5, 0.3);
+        game.director.shake(0.22); game.audio?.sfx(I.snd); game.nearMiss?.(lx, lz, I.wide > 1 ? 0.75 : 0.6);
       }
-      k.m.rotation.set(tti > 0 ? 0 : 0.7, k.psi, th);
+      const hop = Math.exp(-7 * t) * Math.abs(Math.sin(t * 15));
+      if (a === 'roll') { off = tti > 0 ? 5 * tti : -2.5 * (1 - Math.exp(2 * tti)); rx = (off - I.ahead) / 0.5; y += 0.8 * hop; }
+      else if (a === 'slide') { const k = Math.exp(-6 * t); off = I.ahead * k; ry += 0.5 * k * Math.cos(t * 9); y += 0.6 * hop; }
+      else if (a === 'coin') { const tilt = I.tilt * Math.exp(-2.3 * t); ry += t * (9 + 6 * Math.exp(-t)); rx = tilt; y += I.R * Math.sin(tilt); }
+      else if (a === 'top') { ry += t * 15; rx = 0.2 + 1.25 * ease.inQuad(clamp((t - 1.1) / 0.5)); y += 0.5 * hop; }
+      else if (a === 'topple') { rx = -(0.22 * Math.exp(-4 * t) * Math.sin(t * 19) + 1.48 * ease.inQuad(clamp((t - 0.22) / 0.3))); y += 0.5 * hop + 0.4 * clamp((t - 0.22) / 0.3); }
+      else if (a === 'bounce') { const tb = Math.max(tti, -0.6); off = 7 * tb; y += Math.abs(Math.sin(Math.PI * tb / 0.15)) * 2.1 * clamp(0.35 + tb * 1.3, 0, 1) * (tti > -0.6 ? 1 : 0); rz = tb * 13; }
+      x += fw.x * off; z += fw.z * off;
     }
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
   }
-  onImpact(game) {
-    for (let i = 0; i < this.lanes.length; i++) {
-      const k = this.knives[i];
-      game.fx.sparks(k.to.x, k.to.y + 0.1, k.to.z, 9); game.fx.ring(k.to.x, k.to.y, k.to.z, 2.4, [1, 0.95, 0.8], 0.6);
-    }
-    game.director.shake(0.2); game.audio?.sfx('thunk');
-    const k = this.knives[0]; game.nearMiss?.(k.to.x, k.to.z, this.lanes.length > 1 ? 0.75 : 0.55);
-  }
-  onHide() { for (const k of this.knives) k.m.visible = false; }
+  onImpact(game) { if (this.def.act === 'skim') { game.nearMiss?.(this.to.x, this.to.z, 0.7); game.audio?.sfx('whoosh'); } }
 }
 
 // ------------------------------------------------------------- something lying / hanging across the runway

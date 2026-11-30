@@ -5,6 +5,7 @@ import * as PR from '../world/props.js';
 import { HP, hPose, hCopy, hMix } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, damp, dampAngle } from '../engine/util.js';
+import { THROWN, thrownMesh } from './hazards.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
@@ -22,68 +23,90 @@ export function lookAt(h, target, strength = 1) {
 }
 
 // --------------------------------------------------------------------- the chef
+// The villain of the piece, and the only one. Three ways of being played:
+//   'cine'    a scene poses him itself (the opening)
+//   'pursue'  he runs his own road after the hero - where he is, is a function of where the hero is, so slow motion, rewinds
+//             and check-points all agree - snatching things off the table as he goes and hurling them (hazards.js: ThrowHazard)
+//   'rage'    he stands where he is, shaking a fist
+// A `script` (pose, t) may be laid over any of them (the bowl), and `ik` puts his left hand on something.
 export class Chef {
   constructor(game) {
     this.game = game;
     const h = this.h = game.cast.chef();
     h.root.position.set(L.chef.x, 0, L.chef.z); h.root.rotation.y = -Math.PI / 2; game.scene.add(h.root);
-    const b = new Builder(); PR.knife(b, { len: 3.2, handle: 1.6 });
-    this.knife = b.mesh(VPBR); this.knife.castShadow = true;
-    h.hold(-1, this.knife, [0.75, -1.5, 0.55], [0, 0, 0]);          // the fist closes round the handle, blade out past the thumb
-    this.t = 0; this.mode = 'rage'; this.knives = []; this.sayT = 1.2;
+    // one of everything he throws, in his LEFT hand (the one next to the table he runs along); only what he is about to throw shows
+    this.inHand = {};
+    for (const k in THROWN) { const m = thrownMesh(k); m.visible = false; h.hold(1, m, [0, -1.5, 0.55], k === 'pan' ? [0, 0, -1.3] : k === 'lid' || k === 'colander' ? [1.2, 0, 0] : [0, 0, 0]); this.inHand[k] = m; }
+    h.pose.gripL = 0.9;
+    this.t = 0; this.mode = 'rage'; this.throws = []; this.holding = null;
     this.hand = new THREE.Vector3(L.chef.x - 5, 24, L.chef.z);
-    this.script = null;                      // (pose, t) => void : cinematic override
-    this.lines = ['MALEDETTO!', 'VIENI QUI!', 'IL MIO FORMAGGIO!', 'TI PRENDO!', 'FERMATI!'];
-    this.li = 0;
+    this.script = null; this.ik = null;
+    this.route = null; this.csOf = null; this.cs = 0; this.v = 0; this.phase = 0; this._f = {}; this._ps = hPose(); this._pr = hPose();
   }
-  source() { return this.hand.clone(); }
+  source() { return this.hand; }
   headPos(out) { return this.h.headPos(out); }
-  update(dt, speed, s) {
+  /** take up the chase: route = his own Path, csOf(s) = how far along it he is when the hero is at s */
+  startPursue(route, csOf, s, yaw) {
+    this.mode = 'pursue'; this.route = route; this.csOf = csOf; this.cs = csOf(s); const f = route.at(this.cs, this._f);
+    this.v = s > 6 ? 13 : 0; this.h.root.position.set(f.x, 0, f.z); this.h.root.rotation.y = yaw ?? f.heading; this.holding = null;
+  }
+  /**
+   * The throw, as a function of tau = seconds since the thing left his hand (left arm; laid over whatever the rest of him is doing):
+   * the snatch (the arm sweeps out and down over the table top), anticipation (up behind his ear, the body coiled away from the
+   * target, the other arm sighting), the whip, and a follow-through that carries on down across him. Returns true while it is in his hand.
+   */
+  throwPose(p, tau) {
+    if (tau < -0.78 || tau > 0.62) return false;
+    const L0 = p.aLp, E0 = p.aLe, A0 = p.aLa;
+    if (tau < -0.5) {
+      const w = Math.sin(clamp((tau + 0.78) / 0.28) * Math.PI * 0.5);
+      p.aLp = lerp(L0, 0.7, w); p.aLa = lerp(A0, 1.1, w); p.aLe = lerp(E0, 0.25, w); p.tilt += 0.12 * w; p.twist += 0.2 * w; p.bend += 0.12 * w;
+    } else if (tau < 0) {
+      const w = ease.outCubic((tau + 0.5) / 0.5), dip = Math.sin(clamp((tau + 0.5) / 0.22) * Math.PI) * 0.5;
+      p.aLp = lerp(0.7, 3.25, w); p.aLe = lerp(0.25, 1.95, w); p.aLa = lerp(1.1, 0.2, w); p.twist += lerp(0.2, 0.55, w); p.lean -= 0.12 * w + 0.05 * dip; p.y -= 0.6 * dip + 0.3 * w; p.tilt += 0.12 * (1 - w);
+      p.aRp = lerp(p.aRp, 1.5, w); p.aRe = lerp(p.aRe, 0.25, w); p.aRa = lerp(p.aRa, 0.15, w); p.headR -= 0.1 * w; p.eye = 0.85; p.mouth *= 1 - 0.7 * w;
+    } else if (tau < 0.15) {
+      const e = ease.outQuad(tau / 0.15);
+      p.aLp = lerp(3.25, 0.85, e); p.aLe = lerp(1.95, 0.12, e); p.aLa = 0.2; p.twist += lerp(0.55, -0.5, e); p.bend += 0.32 * e; p.y -= 0.3 + 0.9 * e; p.lean += 0.12 * e; p.mouth = 1.1; p.eye = 1.25;
+      p.aRp = lerp(1.5, 0.3, e); p.aRe = lerp(0.25, 1.0, e);
+    } else {
+      const k = smooth((tau - 0.15) / 0.47), ft = Math.sin(clamp((tau - 0.15) / 0.3) * Math.PI);
+      p.aLp = lerp(0.85, L0, k) - 0.45 * ft; p.aLe = lerp(0.12, E0, k); p.aLa = lerp(0.2, A0, k) - 0.15 * ft; p.twist += -0.5 * (1 - k) - 0.15 * ft; p.bend += 0.32 * (1 - k) + 0.1 * ft; p.y -= 1.2 * (1 - k); p.lean += 0.12 * (1 - k);
+    }
+    return tau > -0.64 && tau < 0;
+  }
+  show(name) { this.holding = name; for (const k in this.inHand) this.inHand[k].visible = k === name; }
+  update(dt, speed, s = null) {
     this.t += dt;
-    const h = this.h, p = h.pose, t = this.t, g = this.game, mouse = g.mouse.root.position;
-    HP.stand(p, t);
-    if (this.script) {
-      this.script(p, t, dt); h.apply();
-      if (this.ik) h.reach(1, this.ik, _w.set(h.root.position.x, 30, h.root.position.z + 12)); else h.ikOff(1);
-      this.knife.visible = false; h.handPos(-1, this.hand); return;
+    if (this.mode === 'cine') return;
+    const h = this.h, p = h.pose, t = this.t, g = this.game, mouse = g.mouse.root.position, r = h.root;
+    let holding = null;
+    if (this.mode === 'pursue' && s !== null) {
+      const cs = this.csOf(s), f = this.route.at(cs, this._f);
+      const v = dt > 1e-5 ? clamp((cs - this.cs) / dt, 0, 30) : this.v; this.cs = cs; this.v = damp(this.v, v, 9, dt);
+      const amt = clamp(this.v / 12.5), go = smooth(amt / 0.3);
+      r.position.set(f.x, 0, f.z); r.rotation.y = dampAngle(r.rotation.y, f.heading, 6, dt);
+      // a big man running flat out: low, leaning into it, every footfall lands
+      this.phase += dt * (4 + 6.2 * amt);
+      HP.stand(this._ps, t); HP.run(this._pr, this.phase, 0.35 + 0.65 * amt); hMix(p, this._ps, this._pr, go);
+      p.y -= 0.55 * go; p.lean += 0.05 * go;
+      lookAt(h, mouse, 0.85); HP.shout(p, t, 0.85);
+      if (go < 0.5) { const k = 1 - go * 2; p.aRp = lerp(p.aRp, 2.0 + 0.3 * Math.sin(t * 15), k); p.aRa = lerp(p.aRa, 0.55, k); p.aRe = lerp(p.aRe, 1.6 + 0.25 * Math.sin(t * 15 + 1), k); }      // standing: the fist comes up
+      for (const th of this.throws) {
+        if (th.off) continue;
+        const tau = th.rel - (th.sHit - s) / speed;
+        if (tau > -0.78 && tau < 0.62) { if (this.throwPose(p, tau)) holding = th.item; break; }
+      }
+    } else {
+      HP.stand(p, t); lookAt(h, mouse, 1); HP.shout(p, t, this.mode === 'rage' ? 1 : 0);
+      p.bend += 0.1; p.y -= 0.3 + 0.2 * Math.abs(Math.sin(t * 9));
+      p.aRp = 2.0 + 0.3 * Math.sin(t * 15); p.aRa = 0.55; p.aRe = 1.6 + 0.25 * Math.sin(t * 15 + 1); p.aRt = -0.2;      // shaking fist
     }
-    h.ikOff(1);
-    const near = clamp(1 - (Math.hypot(mouse.x - h.root.position.x, mouse.z - h.root.position.z) - 12) / 70);
-    lookAt(h, mouse, 1);
-    HP.shout(p, t, this.mode === 'rage' ? 1 : 0);
-    p.bend += 0.1; p.y -= 0.3 + 0.2 * Math.abs(Math.sin(t * 9));
-    // shaking fist
-    p.aLp = 2.0 + 0.3 * Math.sin(t * 15); p.aLa = 0.55; p.aLe = 1.6 + 0.25 * Math.sin(t * 15 + 1); p.aLt = -0.2;
-    // right arm: brandish, wind up, throw
-    let tau = -9, any = false;
-    for (const k of this.knives) {
-      if (!k.active && s < k.sHit - k.lead) continue;
-      const tt = k.flight - (k.sHit - s) / speed;              // seconds since release (negative = before)
-      if (tt > -0.62 && tt < 0.7) { tau = tt; any = true; break; }
-    }
-    p.aRp = 0.9 + 0.2 * Math.sin(t * 7); p.aRa = 0.35; p.aRe = 1.3; p.aRt = 0;
-    let showKnife = true;
-    if (any) {
-      // anticipation: he rocks back, the knife goes up behind his ear and the free hand comes up to sight down the table;
-      // action: the whole body whips through; follow-through: the arm carries on down across him and he staggers a step before he recovers
-      const fist = p.aLp, fistE = p.aLe, fistA = p.aLa;
-      if (tau < 0) { const w = ease.outCubic((tau + 0.62) / 0.62), dip = Math.sin(clamp((tau + 0.62) / 0.25) * Math.PI) * 0.5; p.aRp = lerp(0.9, 3.25, w); p.aRe = lerp(1.3, 1.95, w); p.aRa = lerp(0.35, 0.2, w); p.twist += -0.55 * w; p.lean -= 0.14 * w + 0.05 * dip; p.turn -= 0.25 * w; p.y -= 0.9 * dip + 0.5 * w;
-        p.aLp = lerp(fist, 1.5, w); p.aLe = lerp(fistE, 0.2, w); p.aLa = lerp(fistA, 0.12, w); p.headR = 0.1 * w; p.eye = 0.85; p.mouth *= 1 - 0.7 * w; }
-      else if (tau < 0.15) { const k = tau / 0.15, e = ease.outQuad(k); p.aRp = lerp(3.25, 0.85, e); p.aRe = lerp(1.95, 0.12, e); p.twist += lerp(-0.55, 0.5, e); p.bend += 0.32 * e; p.turn += lerp(-0.25, 0.25, e); showKnife = false;
-        p.aLp = lerp(1.5, 0.35, e); p.aLe = lerp(0.2, 1.0, e); p.aLa = lerp(0.12, 0.4, e); p.y -= 0.5 + 1.1 * e; p.lean += 0.12 * e; p.mouth = 1.1; p.eye = 1.25; }
-      else { const k = smooth((tau - 0.15) / 0.55), ft = Math.sin(clamp((tau - 0.15) / 0.34) * Math.PI); p.aRp = lerp(0.85, 0.9, k) - 0.45 * ft; p.aRe = lerp(0.12, 1.3, k); p.aRa -= 0.3 * ft; p.twist += 0.5 * (1 - k) + 0.15 * ft; p.bend += 0.32 * (1 - k) + 0.1 * ft; p.turn += 0.25 * (1 - k); showKnife = k > 0.75;
-        p.aLp = lerp(0.35, fist, k); p.aLe = lerp(1.0, fistE, k); p.aLa = lerp(0.4, fistA, k); p.y -= 1.6 * (1 - k); p.lean += 0.12 * (1 - k); }
-    }
-    this.knife.visible = showKnife;
+    if (this.script) this.script(p, t, dt);
+    if (holding !== this.holding) this.show(holding);
     h.apply();
-    h.handPos(-1, this.hand);
-    // ranting in Italian
-    this.sayT -= dt;
-    if (this.sayT < 0 && near > 0.05 && this.mode === 'rage' && g.state === 'play' && s > 0) {
-      this.sayT = 2.3 + Math.random() * 1.2;
-      const hp = h.headPos(_v); g.say(this.lines[this.li++ % this.lines.length], hp.x - 3, hp.y + 7, hp.z, { life: 1.1, size: 0.75 + near * 0.35 });
-      g.audio?.voice('chef', this.lines[(this.li - 1) % this.lines.length]);
-    }
+    if (this.ik) h.reach(1, this.ik, _w.set(r.position.x - 5, 36, r.position.z + 6)); else h.ikOff(1);
+    h.handPos(1, this.hand);
   }
 }
 
@@ -125,7 +148,7 @@ export class LineCook {
     }
     if (alarmed && !this.said && g.state === 'play') {
       this.said = true; const hp = h.headPos(_v); const line = this.lines[(Math.random() * this.lines.length) | 0];
-      g.say(line, hp.x, hp.y + 3, hp.z, { life: 1.0, size: 0.7, kind: 'shout' }); g.audio?.voice('cook', line);
+      g.say(line, hp.x, hp.y + 3, hp.z, { life: 1.0, size: 0.7, kind: 'shout' }); g.audio?.voice('cook', line);      // (the bubble only shows where the scene is not the chef's: Game.say)
     }
     if (!alarmed && d > 60) this.said = false;
     h.apply();

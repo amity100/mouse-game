@@ -318,3 +318,17 @@ export function mopBucket(b, x, y, z, ry = 0) {
 export function mesh(fn, ...args) {
   const b = new Builder(); fn(b, ...args); return b.mesh(VPBR);
 }
+// ---- things the chef throws (game/hazards.js): all centred on their own origin
+export function potLid(b, { r = 1.5, color = C.steel } = {}) {
+  // flat, knob up
+  b.add(G.cyl(r, r * 1.04, 0.1, 22), { color, rough: 0.25, metal: 1 });
+  b.add(G.sphere(r * 0.86, 18, 6), { pos: [0, 0.03, 0], scale: [1, 0.2, 1], color, rough: 0.22, metal: 1 });
+  b.add(G.cyl(0.12, 0.16, 0.36, 8), { pos: [0, 0.42, 0], color: C.iron, rough: 0.5 }); b.add(G.sphere(0.3, 10, 8), { pos: [0, 0.68, 0], scale: [1, 0.7, 1], color: C.iron, rough: 0.45 });
+}
+export function colander(b, { r = 1.5, color = 0xd9dde0 } = {}) {
+  // upside down, as it lands: a dome full of holes with a foot ring on top and two ears
+  b.add(G.hemi(r, 18, 8), { color, rough: 0.3, metal: 1, paint: (px, py, pz, nx, ny, nz, c) => { if (py > r * 0.18 && py < r * 0.9 && Math.sin(Math.atan2(pz, px) * 14) * Math.sin(py * 9) > 0.45) c.setRGB(0.05, 0.05, 0.06); } });
+  b.add(G.torus(r * 1.02, 0.09, 6, 22), { pos: [0, 0.06, 0], rot: [Math.PI / 2, 0, 0], color, rough: 0.3, metal: 1 });
+  b.add(G.torus(r * 0.42, 0.1, 6, 16), { pos: [0, r * 0.93, 0], rot: [Math.PI / 2, 0, 0], color, rough: 0.3, metal: 1 });
+  for (const sx of [-1, 1]) b.add(G.torus(0.42, 0.09, 6, 10, Math.PI), { pos: [sx * (r + 0.05), 0.2, 0], rot: [Math.PI / 2, 0, sx > 0 ? -Math.PI / 2 : Math.PI / 2], color, rough: 0.3, metal: 1 });
+}

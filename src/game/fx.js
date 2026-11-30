@@ -21,6 +21,13 @@ export class Fx {
     }
     this.ps.emit({ x, y, z, life: 0.22, size: [0.5, 2.4], color: col, alpha: 0.55, add: 1, tex: P.PUFF, fadeIn: 0.02 });
   }
+  /** a crumb picked up: two or three small glints where it was */
+  glint(x, y, z, count = 3, col = [2.4, 1.8, 0.5]) {
+    for (let i = 0, n = this.n(count); i < n; i++) {
+      const a = R() * 6.283, s = 1.5 + R() * 2.5;
+      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 1.5 + R() * 3, vz: Math.sin(a) * s, life: 0.2 + R() * 0.15, size: [0.26, 0.03], color: col, alpha: 0.9, add: 1, tex: P.GLINT, drag: 4, grav: 5, spin: (R() - 0.5) * 8 });
+    }
+  }
   stars(x, y, z, count = 8, col = [3.5, 3.0, 0.8]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       const a = (i / n) * 6.283 + R(), s = 5 + R() * 5;

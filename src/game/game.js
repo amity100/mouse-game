@@ -45,7 +45,7 @@ class Pickups {
       const base = clip.frame.y;
       if (Math.abs(i.y - (base + py + 0.9)) > 1.7) continue;
       i.taken = true; i.pop = 1; got += i.big ? 5 : 1;
-      this.fx.sparkle(i.x, i.y, i.z, i.big ? 14 : 6);
+      this.fx.glint(i.x, i.y, i.z, i.big ? 8 : 3);      // (a few small glints where the crumb was: no glow, the hero must not change colour)
     }
     return got;
   }
@@ -121,12 +121,12 @@ export class RunClip {
     g.mparams.lateral = -pl.vx; g.mparams.runRate = 26;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
-    let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()); blocked.clear();
+    let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
     for (const h of this.hazards) {
       const r = h.update(this.s, dt, g, this);
       if (g.state !== 'play') return;
       if (!r) continue;
-      if (r.blocked) for (const l of r.blocked) blocked.add(l);
+      if (r.blocked) for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); }
       if (r.danger) { need = r.need; if (r.slow < slow) slow = r.slow; }
     }
     let hint = null;
@@ -135,7 +135,8 @@ export class RunClip {
       hint = [];
       if (pl.lane > -1 && !blocked.has(pl.lane - 1)) hint.push('left');
       if (pl.lane < 1 && !blocked.has(pl.lane + 1)) hint.push('right');
-      if (!hint.length) hint.push(pl.lane <= 0 ? 'right' : 'left');
+      // no free lane beside him: cross a lane that is only ABOUT to be hit, never one where something is landing this instant
+      if (!hint.length) { const d = pl.lane <= 0 ? 1 : -1; if (!hot.has(pl.lane + d)) hint.push(d > 0 ? 'right' : 'left'); }
     }
     this.lastHint = hint;
     g.slowTarget = slow;
@@ -174,7 +175,7 @@ export class Game {
     this.mouse = new Mouse(app.models, { tier: app.quality.tier }); this.mouse.addTo(this.scene);
     this.player = new Player();
     this.mparams = { u: 0, vy: 0, lateral: 0, runRate: 20.5 };
-    this.rng = mulberry32((Math.random() * 1e9) | 0);
+    this.rng = mulberry32(+(app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx);
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
@@ -214,7 +215,7 @@ export class Game {
   }
   startRun(skipIntro = false) {
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
-    this.rng = mulberry32((Math.random() * 1e9) | 0);
+    this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.seen = {};
     this.pickups.restoreAll();
     this.level.reroll?.(this);
@@ -245,7 +246,7 @@ export class Game {
   onInput(type) {
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
     if (this.state !== 'play') return;
-    if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 0.4) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
+    if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 1.0) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
     if (type === 'tap') return;
     let dir = type;
     if (type === 'left' || type === 'right') {
@@ -388,7 +389,7 @@ export class Game {
   // world position -> 0..1 screen coordinates (for speech bubbles)
   screen(x, y, z, out = {}) {
     _p.set(x, y, z).project(this.app.camera);
-    out.x = clamp(_p.x * 0.5 + 0.5, 0.16, 0.84); out.y = clamp(1 - (_p.y * 0.5 + 0.5), 0.12, 0.8); out.behind = _p.z > 1;
+    out.x = clamp(_p.x * 0.5 + 0.5, 0.16, 0.84); out.y = clamp(1 - (_p.y * 0.5 + 0.5), 0.12, 0.8); out.behind = _p.z > 1; out.off = out.behind || Math.abs(_p.x) > 0.98 || Math.abs(_p.y) > 0.98;
     return out;
   }
   /** a short speed ramp: time drops to `scale` for `dur` real seconds, then eases back */
@@ -412,6 +413,12 @@ export class Game {
   }
   /** keep something other than the hero in focus for this frame */
   focusAt(x, y, z) { this.focusPoint.set(x, y, z); this.focusSet = true; }
-  say(text, x, y, z, opts) { const s = this.screen(x, y, z); return this.ui.bubble(text, s.x, s.y, opts); }
+  /** a line of dialogue over somebody's head. While a scene is `quiet` (the opening, run 1, the bowl) there is ONE voice: only lines
+   *  marked lead are shown, one at a time, and only if whoever speaks is in the picture */
+  say(text, x, y, z, opts) {
+    const s = this.screen(x, y, z);
+    if (this.quiet) { if (!opts?.lead || s.off) return null; this.ui.clearBubbles(); }
+    return this.ui.bubble(text, s.x, s.y, opts);
+  }
 }
 export { STR };

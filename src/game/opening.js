@@ -3,16 +3,22 @@
 //
 // Geography (x = east, z = south). The cheese delivery crate stands at the west end of the north aisle; the whole
 // working kitchen (range on the left, prep table on the right) lies EAST of it. So every "big" shot looks east, and
-// the cook who catches the rat stands east of the crate: the kitchen is always behind him, never a blank wall.
+// the chef, when he finds the rat, stands east of the crate: the kitchen is always behind him, never a blank wall.
 //
-//   1 ESTABLISH  a low pull-back down the aisle, sinking from knee height to the floor: fire, steam, orders shouted ...
-//                and it ends over the shoulder of somebody very small who has been watching all along
+// ONE villain, and he is on screen from the first frame: the CHEF.
+//   1 ESTABLISH  a low pull-back down the aisle, sinking from knee height to the floor: fire, steam, and the chef striding
+//                down his kitchen towards us barking "DUE RISOTTI!" ... the move ends over the shoulder of somebody very small
 //   2 FIND       his face. Nose working. The eyes go up, then the head
-//   3 THE PRIZE  from the floor, past his ears: the wedge on the lip of the crate. He gathers himself and springs
+//   3 THE PRIZE  from his height at the foot of the crate: the wedge on its lip, lit. He gathers himself and springs
 //   4 THE THEFT  on the crate, close enough to touch: the stretch, the bite, back on his haunches ... and he stops chewing
-//   5 CAUGHT     the reverse, from his height: a giant bent over him, the kitchen beyond. Silence. "UN TOPO!!!"
-//   6 GO         no cut: he drops, bolts off the crate, and the camera falls after him straight into the chase rig
+//   5 CAUGHT     the reverse, from his height: the chef bent over him, the kitchen beyond. Silence. "UN TOPO!!!"
+//   6 THE LOOK   his face: the eyes slide off the giant, sideways
+//   7 THE WAY OUT  what he is looking for: the swing doors at the far end of the corridor, light behind them, still swinging
+//   8 THE FIRST THROW  back on the chef: a rolling pin is already up behind his ear. It comes down where the thief was sitting -
+//                he is gone. The smash is the cut into the chase (run 1 looks BACK at him and at the chef coming after him)
 import * as THREE from 'three';
+import { Builder, VPBR } from '../engine/pbr.js';
+import * as PR from '../world/props.js';
 import { CineClip } from './game.js';
 import { HP } from '../world/human.js';
 import { lookAt } from './actors.js';
@@ -23,23 +29,26 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _hp = V(0, 0, 0);
 const HALF = Math.PI / 2;
 /** the first camera key of run 1: the intro's last shot lands exactly on it (dist / height are scaled by the rig: x0.8, x0.64) */
-export const RUN1_KEY0 = { s: 0, dist: 5.0, height: 2.3, ahead: 6, lookY: 2.9, fovH: 45, side: 1.0 };
+export const RUN1_KEY0 = { s: 0, dist: 38, height: 3.6, ahead: 2, lookY: 11.5, side: 1.5, yaw: Math.PI, follow: 0.5, fovH: 40, vmax: 70 };      // (run 1 looks BACK: the hero comes at the lens, the chef behind him)
 
-export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
+export function buildOpening(game, { P1, R, chef, crowd, cooks, wedge, setDoors }) {
+  const spotter = chef.h;                           // the one who finds him is the CHEF: the boss of the establishing shot, the villain of everything after
   const mouse = game.mouse, dir = game.director, look = game.app.gfx.look, EXPO = look.exposure;
   const START = P1.at(0, {});
   const FLOOR = V(-99.6, 0, -58.2);                 // his hiding place, at the foot of the crate
   const TOP = V(-100.5, 4.5, -61.0);                // where he lands on the crate
   const PRIZE = V(-98.95, 4.5, -61.03);             // the wedge, on the lip of the crate (it has to be seen from the floor)
-  const MARK = V(-94.2, 0, -63.6);                  // where the cook stops: east of the crate, the kitchen at his back
-  const STOVE = V(-56, 0, -64.5);                   // where the cook works until an order sends him for the parmesan
+  const MARK = V(-92.6, 0, -64.4);                  // where the cook stops: east of the crate, the kitchen at his back
+  const STOVE = V(-36, 0, -59.3);                   // where the chef is when the film starts: coming down his kitchen, barking orders, on his way to the parmesan
   const POSTER = V(-100.3, 4.5, -60.6);             // the title pose
   const TOP_YAW = Math.atan2(PRIZE.x - TOP.x, PRIZE.z - TOP.z), COOK_YAW = Math.atan2(TOP.x - MARK.x, TOP.z - MARK.z);
   const WALK_LEN = Math.hypot(MARK.x - STOVE.x, MARK.z - STOVE.z), WALK_YAW = Math.atan2(MARK.x - STOVE.x, MARK.z - STOVE.z);
-  // the chase rig's pose at s = 0 (see Director.rig): the last shot flies to it, so run 1 starts without a cut
-  const RIG = { x: START.x - RUN1_KEY0.dist * 0.8, y: RUN1_KEY0.height * 0.64, z: START.z + RUN1_KEY0.side, tx: START.x + RUN1_KEY0.ahead, ty: RUN1_KEY0.lookY + 0.38, tz: START.z };
   // timeline of the full version (seconds); the cut-down for later viewings starts just before the bite
-  const T1 = 2.7, T2 = 3.95, T3 = 5.04, T4 = 6.4, T5 = 7.95, DUR = 8.8, JUMP = 4.72, BITE = 5.72, SENSE = 6.08, SCREAM = 7.05, LEAP = 8.15;
+  const T1 = 2.7, T2 = 3.95, T3 = 5.04, T4 = 6.4, T5 = 7.75, T6 = 8.1, T7 = 8.6, DUR = 9.55, JUMP = 4.72, BITE = 5.72, SENSE = 6.08, SCREAM = 7.05, LEAP = 8.9, HURL = 9.0, SMASH = 9.13;
+  const EXIT = V(L.corr.x0 + 13, 0, L.corr.z1);      // the way out: the swing doors at the far end of the back corridor
+  // the rolling pin he snatches and hurls (in his hand it is one of chef.inHand; this is the one that flies)
+  const pin = (() => { const b = new Builder(); PR.rollingPin(b, { len: 3.0, r: 0.5 }); const m = b.mesh(VPBR); m.castShadow = true; m.visible = false; m.rotation.order = 'YXZ'; game.scene.add(m); return m; })();
+  const PIN0 = V(0, 0, 0), PIN_REST = V(-104.6, 0.5, -56.4);
   const SHORT0 = 5.6, SHORT_A = 0.8, SHORT_SKIP = 0.35, DUR_SHORT = DUR - SHORT0 - SHORT_SKIP;
   const S = { tt: 0 };                               // the clock the performances read
 
@@ -59,10 +68,13 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
       // mine! ... two chews, and then something is wrong: the chewing stops, the ears go back, the eyes slide up
       const k = smooth((tt - SENSE) / 0.14);
       p.headR *= 1 - k; p.headP += 0.035 * Math.sin(tt * 26) * (1 - k); p.earB = lerp(p.earB, -0.42, k); p.earS = 0.2 * k; p.eye = 1.2 + 0.25 * k; p.brow = -0.2 - 0.3 * k; p.lookY = 0.1 + 0.6 * k; p.lookX = -0.5 * k;
-    } else if (tt >= T4 && tt < T5) {
+    } else if (tt >= T4 && tt < LEAP) {
       // caught: bolt upright, the wedge clutched to his chest, staring straight up at the giant
       const k = smooth((tt - SCREAM) / 0.1);
       p.lookY = 0.6; p.headP -= 0.32 + 0.1 * k; p.earB = -0.3 - 0.5 * k; p.earS = 0.25 * k; p.squash = 1.03 - 0.1 * k; p.hipY -= 0.02 * k;
+      // ... and then his eyes slide off the giant, sideways: the way out. The head follows a beat later
+      const e = smooth((tt - T5 - 0.04) / 0.08), hd = smooth((tt - T5 - 0.16) / 0.16);
+      p.lookX = -0.95 * e; p.lookY = lerp(p.lookY, 0.05, e); p.headY -= 0.55 * hd; p.headP += 0.25 * hd; p.eye = 1.3;
     }
   };
   const rat = (g, tt) => {
@@ -74,7 +86,7 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
       const u = clamp((tt - JUMP) / (T3 - JUMP));
       mp.lerpVectors(FLOOR, TOP, u); mp.y = TOP.y * u + 6.4 * u * (1 - u); mr.y = lerp(2.75, TOP_YAW, smooth(u));
       g.groundY = u > 0.6 ? TOP.y : 0; g.mparams.u = u; g.mparams.vy = 1 - 1.6 * u; mouse.setState('air', 0.06);
-    } else if (tt < T5) {
+    } else if (tt < LEAP) {
       mp.copy(TOP); g.groundY = TOP.y;
       if (tt < BITE) { mr.y = TOP_YAW; g.mparams.k = ease.inOutCubic(clamp((tt - T3 - 0.1) / 0.5)); mouse.setState('reach', 0.1); }
       else if (tt < T4) { mr.y = TOP_YAW; mouse.setState('grab', 0.22); }
@@ -83,46 +95,56 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
       // he drops to all fours, spins, and goes: across the boards and off the edge, already at chase speed when he lands
       const u = clamp((tt - LEAP) / (DUR - LEAP)), e = u * u, off = clamp((u - 0.5) / 0.5);
       mp.set(lerp(TOP.x, START.x, e), TOP.y * (1 - off * off) + 0.9 * Math.sin(off * Math.PI), lerp(TOP.z, START.z, e));
-      mr.y = lerp(lerp(TOP_YAW, COOK_YAW + Math.PI, 0.55), START.heading, smooth((tt - T5) / 0.22));
+      mr.y = lerp(lerp(TOP_YAW, COOK_YAW + Math.PI, 0.55), START.heading, smooth((tt - LEAP + 0.04) / 0.2));
       g.groundY = off > 0.25 ? 0 : TOP.y; g.mparams.runRate = 30;
       if (off > 0) { g.mparams.u = 0.3 + 0.7 * off; g.mparams.vy = 0.5 - 1.5 * off; mouse.setState('air', 0.08); } else mouse.setState('run', 0.1);
     }
   };
 
-  // ------------------------------------------------------------------ the cook who finds him
+  // ------------------------------------------------------------------ the chef: the boss of this kitchen, then the one who finds him
+  const W1 = 6.05;
   const cook = (tt) => {
     const h = spotter, p = h.pose, r = h.root, sc = h.opt.scale;
     HP.stand(p, tt);
-    const W0 = 2.25, W1 = 6.05;
-    if (tt < W0) {
-      // at the end of the range, stirring; an order comes down the line - head first, then the body turns away from the stove
-      const hd = smooth((tt - 1.2) / 0.3), turn = smooth((tt - 1.7) / 0.55), w = 1 - turn;
-      r.position.copy(STOVE); r.rotation.y = Math.PI + turn * (WALK_YAW + 2 * Math.PI - Math.PI);
-      p.aRp = lerp(0.08, 1.05 + 0.12 * Math.sin(tt * 5), w); p.aRa = lerp(0.12, 0.25 + 0.14 * Math.cos(tt * 5), w); p.aRe = lerp(0.3, 1.0, w); p.aLp = 0.5 * w; p.aLe = lerp(0.3, 0.9, w); p.bend = 0.2 * w + 0.04;
-      p.headY = 0.9 * hd * w; p.twist = 0.3 * hd * w; p.mouth = 0.7 * smooth((tt - 1.65) / 0.08) * (1 - smooth((tt - 2.1) / 0.1)); p.brow = 0.3 * hd;
-      p.aLp = lerp(p.aLp, 2.3, p.mouth); p.aLe = lerp(p.aLe, 1.2, p.mouth);                    // a hand goes up: heard!
-    } else if (tt < W1) {
-      // down the aisle to the delivery crate, wiping his hands on his apron
-      const u = (tt - W0) / (W1 - W0), e = u < 0.82 ? u * 1.08 : 1 - 0.1144 * ((1 - u) / 0.18) ** 2 * 1, d = clamp(e) * WALK_LEN;      // steady pace, then two shortening steps
-      r.position.lerpVectors(STOVE, MARK, clamp(e)); r.rotation.y = lerp(WALK_YAW, COOK_YAW, smooth((u - 0.8) / 0.2));
-      HP.walk(p, d * TAU / (25 * sc), clamp((1 - u) * 6, 0.25, 1), 0.5);
-      p.aLe = 1.3; p.aRe = 1.25; p.aLp += 0.35; p.aRp += 0.35; p.headP = 0.12;
+    let holdPin = false;
+    if (tt < W1) {
+      // striding down his kitchen towards the delivery crate (and the lens), wiping his hands on his apron. Without breaking
+      // step he throws an order at the stove line: the head snaps round, an arm stabs out
+      const u = tt / W1, e = u < 0.86 ? u * 1.06 : 1 - 0.0884 * ((1 - u) / 0.14) ** 2, d = clamp(e) * WALK_LEN;      // steady pace, then two shortening steps
+      r.position.lerpVectors(STOVE, MARK, clamp(e)); r.rotation.y = lerp(WALK_YAW, COOK_YAW, smooth((u - 0.84) / 0.16));
+      HP.walk(p, d * TAU / (25 * sc), clamp((1 - u) * 7, 0.25, 1), 0.5);
+      p.aLe = 1.3; p.aRe = 1.25; p.aLp += 0.35; p.aRp += 0.35; p.headP = 0.1;
+      const bark = smooth((tt - 0.5) / 0.12) * (1 - smooth((tt - 1.35) / 0.25));
+      p.headY -= 0.8 * bark; p.twist -= 0.3 * bark; p.mouth = 0.95 * bark * (0.75 + 0.25 * Math.abs(Math.sin(tt * 14))); p.brow = 0.3 + 0.7 * bark;
+      p.aRp = lerp(p.aRp, 1.45, bark); p.aRa = lerp(0.14, 0.95, bark); p.aRe = lerp(p.aRe, 0.12, bark);
     } else {
       r.position.copy(MARK); r.rotation.y = COOK_YAW;
-      const loomK = smooth((tt - W1) / 0.35), scr = tt > SCREAM ? ease.outBack(clamp((tt - SCREAM) / 0.2)) : 0, see = smooth((tt - 6.5) / 0.3), calm = 1 - clamp(scr);
-      const back = smooth((tt - 8.0) / 0.4);
+      const fade = 1 - smooth((tt - T5) / 0.4);
+      const loomK = smooth((tt - W1) / 0.35), scr = (tt > SCREAM ? ease.outBack(clamp((tt - SCREAM) / 0.2)) : 0) * fade, see = smooth((tt - 6.5) / 0.3), calm = 1 - clamp(scr);
       // bent over the crate, one hand already going for a wheel of cheese, the other braced on his thigh - and he stops dead.
       // Then the recoil: up on one leg, one arm thrown high, the other stabbing a finger at the thing on his parmesan
-      p.bend = 0.34 * loomK * calm - 0.1 * scr; p.lean = 0.1 * loomK * calm - 0.2 * scr - 0.12 * back; p.y -= 1.3 * loomK * calm; p.twist = -0.22 * loomK * calm + 0.3 * scr; p.tilt = 0.07 * loomK - 0.12 * scr;
-      p.lLp = 0.38 * loomK * calm - 0.1 * scr; p.lLk = 0.5 * loomK * calm + 0.25 * scr; p.lRp = -0.26 * loomK * calm + 0.55 * scr * (1 - back); p.lRk = 0.12 * loomK + 0.95 * scr * (1 - back);      // (the FAR knee comes up: the near leg would black out the frame)
+      p.bend = 0.34 * loomK * calm - 0.1 * scr; p.lean = 0.1 * loomK * calm - 0.2 * scr; p.y -= 1.3 * loomK * calm; p.twist = -0.22 * loomK * calm + 0.3 * scr; p.tilt = 0.07 * loomK - 0.12 * scr;
+      p.lLp = 0.38 * loomK * calm - 0.1 * scr; p.lLk = 0.5 * loomK * calm + 0.25 * scr; p.lRp = -0.26 * loomK * calm + 0.55 * scr; p.lRk = 0.12 * loomK + 0.95 * scr;      // (the FAR knee comes up: the near leg would black out the frame)
       p.aRp = lerp(lerp(0.08, 1.2, loomK), 2.75, scr); p.aRe = lerp(lerp(0.25, 0.3, loomK), 0.75, scr); p.aRa = lerp(0.1, 0.55, scr);
       p.aLp = lerp(0.45 * loomK, 1.2, scr); p.aLe = lerp(1.0 * loomK, 0.08, scr); p.aLa = lerp(0.28 * loomK, 0.05, scr); p.aLt = 0.4 * loomK * calm;
       if (tt > SCREAM) { p.y += 0.7 * Math.abs(Math.sin((tt - SCREAM) * 13)) * clamp(scr); p.headR = Math.sin(tt * 41) * 0.05; }
       lookAt(h, mouse.root.position, loomK);
       // the double take: a squint (what is that?) ... then everything opens at once
       p.eye = lerp(lerp(1, 0.72, see), 1.5, clamp(scr)); p.brow = lerp(0.5 * see, -0.9, clamp(scr)); p.mouth = lerp(0.05 + 0.12 * see, 1.15, clamp(scr)); p.headR += 0.14 * see * calm;
+      // ... and the first thing his hand finds is a rolling pin: snatched, up behind his ear, and hurled at the thief
+      if (tt > T5) { p.brow = 1; p.eye = 1.2; p.mouth = 0.55 + 0.3 * Math.abs(Math.sin(tt * 12)); }
+      holdPin = chef.throwPose(p, tt - HURL);
+      if (tt < HURL) { const w = smooth((tt - HURL + 0.5) / 0.3); p.aLa += 0.45 * w; p.aRp = lerp(p.aRp, 0.85, w); p.aRa += 0.35 * w; }      // (held wide of his head: the lens must see both the pin and the face under it)
     }
-    h.apply();
+    chef.show(holdPin ? 'pin' : null);
+    h.apply(); h.ikOff(1);
+    // the pin in flight: out of his hand, into the boards where the thief sat a moment ago, and away across the floor
+    if (tt < HURL) { pin.visible = false; h.handPos(1, PIN0); }
+    else {
+      pin.visible = true;
+      if (tt < SMASH) { const u = (tt - HURL) / (SMASH - HURL); pin.position.lerpVectors(PIN0, TOP, u); pin.position.y += 0.6; pin.rotation.set(0, 0.6, u * 8); }
+      else { const u = clamp((tt - SMASH) / 0.5); pin.position.lerpVectors(TOP, PIN_REST, u); pin.position.y += 0.6 * (1 - u) + 5 * u * (1 - u); pin.rotation.set(0, 0.6 + u * 1.6, (1 - u) * 9); }
+    }
   };
   const hush = (alarm) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = alarm ?? w.alarm0; } };
 
@@ -130,11 +152,12 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
   const intro = new CineClip(game, {
     name: 'intro', dur: DUR, bars: true, skippable: true,
     onEnter(g) {
-      this.short = !!g.introSeen || !!g.app.params?.has('introshort'); g.introSeen = true;      // (later viewings in a session get the cut-down; ?introshort forces it for tests) this.dur = this.short ? DUR_SHORT : DUR;
-      g.dofScale = 1; look.exposure = EXPO; g.player.reset(0); mouse.root.visible = true; mouse.lookBack = 0;
+      this.short = !!g.introSeen || !!g.app.params?.has('introshort'); g.introSeen = true;      // (later viewings in a session get the cut-down; ?introshort forces it for tests)
+      this.dur = this.short ? DUR_SHORT : DUR;
+      g.quiet = true; chef.mode = 'cine'; chef.script = null; chef.ik = null; setDoors(0); g.dofScale = 1; look.exposure = EXPO; g.player.reset(0); mouse.root.visible = true; mouse.lookBack = 0;
       wedge.position.copy(PRIZE); wedge.rotation.y = 0.5; wedge.visible = true; mouse.cheeseVisible = false; mouse.override = act;
       S.tt = this.short ? SHORT0 : 0; rat(g, S.tt); cook(S.tt); hush(0);
-      this.shot = -1; this.said1 = this.said2 = this.bit = this.landed = this.scream = this.flare = this.heard = this.gone = this.glint = false; this.closeup = false;
+      this.shot = -1; this.said1 = this.said2 = this.bit = this.landed = this.scream = this.flare = this.heard = this.gone = this.glint = this.smash = this.hurl = false; this.closeup = false;
       dir.cut(); g.audio?.scene('intro');
     },
     onUpdate(g, c, t, dt) {
@@ -147,16 +170,21 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
       if (tt >= SENSE && !this.heard) { this.heard = true; g.audio?.sfx('stomp'); }
       if (tt >= SCREAM && !this.scream) {
         this.scream = true; hush(400); mouse.flinch(1, 0); g.audio?.sfx('sting'); g.audio?.sfx('squeak');
-        g.ui.bubble('UN TOPO!!!', 0.56, 0.17, { life: 0.85, size: 1.15, kind: 'shout big' }); g.audio?.voice('cook', 'UN TOPO!!!', 1.4); dir.impact(0.55, R.dutch);
+        g.ui.bubble('UN TOPO!!!', 0.56, 0.17, { life: 0.85, size: 1.15, kind: 'shout big' }); g.audio?.voice('chef', 'UN TOPO!!!', 1.4); dir.impact(0.55, R.dutch);
       }
       if (tt >= LEAP && !this.gone) { this.gone = true; g.audio?.sfx('jump'); g.audio?.sfx('whoosh'); g.fx.dust(TOP.x, TOP.y, TOP.z, 4, 3, 0.5); }
+      if (tt >= HURL && !this.hurl) { this.hurl = true; g.audio?.sfx('throw'); g.audio?.sfx('whoosh'); }
+      if (tt >= SMASH && !this.smash) {
+        this.smash = true; g.fx.dust(TOP.x, TOP.y, TOP.z, 10, 6, 0.9); g.fx.chunks(TOP.x, TOP.y + 0.6, TOP.z, 14, [0.62, 0.42, 0.22], 8, 0.34); g.fx.ring(TOP.x, TOP.y, TOP.z, 5, [1, 0.95, 0.8], 0.7);
+        g.audio?.sfx('crash'); g.audio?.sfx('thunk'); dir.impact(0.7, R.dutch, 0.5); g.stop(0.05); navigator.vibrate?.(30);
+      }
       cook(tt);
 
       // ---- the six shots
-      const shot = tt < T1 ? 1 : tt < T2 ? 2 : tt < T3 ? 3 : tt < T4 ? 4 : 5, cutNow = shot !== this.shot;
+      const shot = tt < T1 ? 1 : tt < T2 ? 2 : tt < T3 ? 3 : tt < T4 ? 4 : tt < T5 ? 5 : tt < T6 ? 6 : tt < T7 ? 7 : 8, cutNow = shot !== this.shot;
       if (cutNow) { if (this.shot > 0) dir.cut(); this.shot = shot; }
-      this.closeup = shot > 1 && shot < 5;                 // (the dense rat only where the lens is on him: the wide reverse sees the whole kitchen)
-      look.exposure = EXPO * (shot === 5 ? 1.08 : 1);
+      this.closeup = (shot > 1 && shot < 5) || shot === 6;                 // (the dense rat only where the lens is on him: the wide reverse sees the whole kitchen)
+      look.exposure = EXPO * (shot === 5 || shot === 8 ? 1.08 : 1); if (shot !== 7) setDoors(0);
       if (shot === 1) {
         // 1: knee height sinking to the floor, pulling back west down the aisle; the range burns on the left, the brigade works,
         //    an order is shouted and answered ... and the move ends behind a pair of ears
@@ -168,8 +196,8 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
         for (const ck of cooks) if (Math.random() < 0.35) g.fx.steam(ck.h.root.position.x + 5.5, L.hot.top + 2.2, L.hot.z1 - 5, 1, 1.2);
         if (tt > 0.55 && tt < 1.25 && Math.random() < 0.7) g.fx.flare(cooks[0].h.root.position.x + (Math.random() - 0.5) * 2, L.hot.top + 3.5, L.hot.z1 - 4.5, 4, 1.3);
         if (tt > 0.55 && !this.flare) { this.flare = true; g.audio?.sfx('sizzle'); g.audio?.sfx('whoosh'); }
-        if (tt > 0.6 && !this.said1) { this.said1 = true; const hp = cooks[0].h.headPos(_hp); g.say('DUE RISOTTI!', hp.x, hp.y + 5, hp.z, { life: 0.9, size: 0.8, kind: 'shout' }); g.audio?.voice('chef', 'DUE RISOTTI!', 1.1); }
-        if (tt > 1.7 && !this.said2) { this.said2 = true; const hp = spotter.headPos(_hp); g.say('SÌ, CHEF!', hp.x, hp.y + 4, hp.z, { life: 0.9, size: 0.7, kind: '' }); g.audio?.voice('waiter', 'SI CHEF!', 1); }
+        if (tt > 0.6 && !this.said1) { this.said1 = true; const hp = spotter.headPos(_hp); g.say('DUE RISOTTI!', hp.x, hp.y + 5, hp.z, { life: 0.9, size: 0.9, kind: 'shout', lead: true }); g.audio?.voice('chef', 'DUE RISOTTI!', 1.1); }
+        if (tt > 1.7 && !this.said2) { this.said2 = true; g.audio?.voice('waiter', 'SI CHEF!', 1); }      // (heard, not written: whoever answers is hidden behind him, and a bubble there would read as his)
       } else if (shot === 2) {
         // 2: the reverse - his face, long lens, down on the tiles with him. A slow creep in while he makes up his mind
         const k = (tt - T1) / (T2 - T1), e = ease.outCubic(k);
@@ -180,7 +208,7 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
         // 3: what he is looking at. From the floor, past his ears, up the side of the crate: the wedge on its lip. He springs INTO the shot
         const k = (tt - T2) / (T3 - T2), e = ease.inOutQuad(k), j = smooth((tt - JUMP) / 0.3);
         this.dof = 0.6; dir.held(0.25);
-        dir.free(-98.3, 0.8, -52.4 + 0.5 * e, -99.05, 5.35 + 0.1 * j, -61, 14 - 1.8 * e, -0.02 * R.dutch, 72);
+        dir.free(-97.6 + 0.15 * e, 2.4, -57.4 + 0.3 * e, PRIZE.x - 0.1, 5.0 + 0.1 * j, PRIZE.z, 21 - 2 * e, -0.02 * R.dutch, 72); look.exposure = EXPO * 1.35;
         g.focusAt(PRIZE.x, 5, PRIZE.z);
         if (tt > T2 + 0.3 && !this.glint) { this.glint = true; g.fx.sparkle(PRIZE.x, 5.4, PRIZE.z + 0.4, 2); }      // it catches the light
       } else if (shot === 4) {
@@ -191,26 +219,35 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
         dir.free(-97.15 + 0.2 * e, 5.55 + 0.2 * re, -59.25 + 0.15 * e, lerp(-99.45, -99.75, re), lerp(5.2, 5.75, re), lerp(-61.0, -61.05, re), 31 - 4 * e, R.dutch * 0.015, 72);
         if (!this.bit) g.focusAt(PRIZE.x, 5.1, PRIZE.z); else g.focusAt(mp.x + 1.0, 5.9, mp.z);
         look.exposure = EXPO * (1 - 0.3 * sh);
+      } else if (shot === 6) {
+        // 6: his face. The eyes slide off the giant, sideways ...
+        this.dof = 1; dir.held(0.3);
+        dir.free(-98.3, 5.5, -59.3, -100.35, 6.0, -60.95, 30, R.dutch * 0.02, 72);
+        g.focusAt(mp.x + 0.8, 6.0, mp.z); look.exposure = EXPO * 0.92;
+      } else if (shot === 7) {
+        // 7: ... to the way out: the swing doors at the far end of the corridor, light behind them, still swinging from the last waiter
+        const k = (tt - T6) / (T7 - T6);
+        this.dof = 0.2; dir.held(0.2); setDoors(0.5 * Math.cos((tt - T6) * 10) * Math.exp(-(tt - T6) * 2.2));
+        dir.free(EXIT.x + 0.6, 2.4, EXIT.z - 62 + 5 * k, EXIT.x, 12.5, EXIT.z, 24 - 3 * k, 0, 72);
+        g.focusAt(EXIT.x, 12, EXIT.z); look.exposure = EXPO * 1.15;
       } else {
         // 5: the reverse, from the height of his ears: a giant bent over him and the whole kitchen at the giant's back.
-        //    Nothing moves. Then the shout - a crash-in, heads turning down the line -
-        // 6: and with no cut the camera falls off the crate after him, whips round and lands in the chase rig
-        const k = clamp((tt - T4) / (SCREAM - T4)), sc = ease.outCubic(clamp((tt - SCREAM) / 0.16)), go = ease.inOutCubic(clamp((tt - T5 - 0.1) / (DUR - T5 - 0.1)));
-        const hp = spotter.headPos(_hp), zs = smooth((tt - T5 - 0.1) / 0.5);
-        this.dof = 0.3 * (1 - go); dir.held(lerp(0.25 + 0.9 * sc, 1.25, go));
-        const cx = -106.9 + 0.3 * k, cy = 5.25, cz = -58.9, ax = -92, ay = 17.0 + 0.6 * sc - 0.4 * k, az = -62.2;      // (aimed high: the letterbox takes 8% off the top, and his face must clear it)
-        const px = lerp(cx, mp.x + RIG.x - START.x, go), py = lerp(cy, mp.y + RIG.y, go), pz = lerp(cz, mp.z + RIG.z - START.z, go);
-        dir.free(px, py, pz, lerp(ax, mp.x + RIG.tx - START.x, zs), lerp(ay, mp.y + RIG.ty, zs), lerp(az, mp.z + RIG.tz - START.z, zs),
-          lerp(49 - 2 * k - 4 * sc, RUN1_KEY0.fovH, go), R.dutch * (0.05 + 0.03 * sc) * (1 - go), lerp(90, 72, go));
-        g.focusAt(lerp(hp.x, mp.x, go), lerp(hp.y, mp.y + 1, go), lerp(hp.z, mp.z, go));
-        if (tt > SCREAM + 0.9) hush();
+        //    Nothing moves. Then the shout - a crash-in, heads turning down the line
+        // 8: the same angle, a little wider: the rolling pin is already up behind the chef's ear. It comes down where the thief
+        //    was sitting - he is gone, off the crate and out of the bottom of the frame. Cut to the chase on the smash
+        const k = clamp((tt - T4) / (SCREAM - T4)), sc = ease.outCubic(clamp((tt - SCREAM) / 0.16)), w = shot === 8 ? 1 : 0, hit = ease.outCubic(clamp((tt - SMASH) / 0.2));
+        const hp = spotter.headPos(_hp);
+        this.dof = 0.3; dir.held(0.25 + 0.9 * sc);
+        dir.free(-106.9 + 0.3 * k - 1.3 * w, 5.25 - 0.3 * w, -58.9 + 0.7 * w, -92 - 2 * w, 17.0 + 0.6 * sc - 0.4 * k - 1.2 * w - 2.5 * hit * w, -62.2, 49 - 2 * k - 4 * sc + 8 * w, R.dutch * (0.05 + 0.03 * sc), 90);      // (aimed high: the letterbox takes 8% off the top, and his face must clear it)
+        g.focusAt(hp.x, hp.y, hp.z);
+        if (tt > SCREAM + 0.6) hush();
       }
     },
     onExit(g) {
       // (also runs when the viewer taps to skip: leave everything as the chase expects to find it)
-      hush(); look.exposure = EXPO; mouse.override = null; mouse.cheeseVisible = true; wedge.visible = false; S.tt = DUR; cook(DUR);
+      hush(); look.exposure = EXPO; mouse.override = null; mouse.cheeseVisible = true; wedge.visible = false; S.tt = DUR; cook(DUR); setDoors(0); pin.position.copy(PIN_REST); pin.rotation.set(0, 2.2, 0); pin.visible = true; chef.show(null);
       mouse.root.rotation.set(0, START.heading, 0); mouse.land(1); g.fx.dust(START.x, 0, START.z, 6, 3); g.audio?.sfx('land', 1); dir.impact(0.2, R.dutch, 0.4);
-      if (this.t < this.dur - 0.1) dir.cut(); else dir.blend(0.3);      // skipped: a clean cut into the chase; played through: the last shot simply becomes the rig
+      dir.cut();      // the smash IS the cut: the chase starts on the other side of him, looking back
       g.audio?.scene('chase');
     },
   });
@@ -225,8 +262,7 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
   };
   const titleShot = (g, t) => {
     S.tt = t;
-    const p = spotter.pose; spotter.root.position.copy(STOVE); spotter.root.rotation.y = Math.PI; HP.stand(p, t);
-    p.aRp = 1.05 + 0.12 * Math.sin(t * 5); p.aRa = 0.25 + 0.14 * Math.cos(t * 5); p.aRe = 1.0; p.aLp = 0.5; p.aLe = 0.9; p.bend = 0.2; spotter.apply();
+    chef.mode = 'cine'; cook(0.3);                     // the chef, far down the aisle in the soft background: on his way
     mouse.root.position.copy(POSTER); mouse.root.rotation.set(0, -1.05, 0); mouse.setState('freeze', 0.01); mouse.override = pose; mouse.cheeseVisible = true; wedge.visible = false; g.groundY = POSTER.y;
     dir.held(0.35);
     const a = Math.sin(t * 0.22);
@@ -234,5 +270,5 @@ export function buildOpening(game, { P1, R, spotter, crowd, cooks, wedge }) {
     look.exposure = EXPO * 1.18;
     g.dofScale = 6; g.focusPoint?.set(POSTER.x, POSTER.y + 1.4, POSTER.z); g.focusSet = true;
   };
-  return { intro, titleShot };
+  return { intro, titleShot, CHEF_YAW: COOK_YAW };
 }
