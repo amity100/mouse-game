@@ -19,12 +19,12 @@ export function updateCharUniforms(camera, lightDirWorld, lightColor, intensity,
 }
 
 /**
- * o: { physical, sheen, sheenColor, fur: { shell (0..1), len, density, lean, comb (uniform {value: Vector3}) }, detail (strength), detailScale, side }
+ * o: { person (true for people: their skin is shaded less red and less glossy than the rat's bare tail and paws), physical, sheen, sheenColor, fur: { shell (0..1), len, density, lean, comb (uniform {value: Vector3}) }, detail (strength), detailScale, side }
  */
 export function makeCharMaterial(o = {}) {
   const base = { vertexColors: true, roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide };
   const m = o.physical ? new THREE.MeshPhysicalMaterial({ ...base, sheen: o.sheen ?? 0, sheenRoughness: o.sheenRoughness ?? 0.5, sheenColor: new THREE.Color(o.sheenColor ?? 0xffffff), clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.15 }) : new THREE.MeshStandardMaterial(base);
-  const fur = o.fur || null;
+  const fur = o.fur || null, person = !!o.person;
   if (fur && fur.shell > 0) m.alphaToCoverage = true;       // strands are cut out with coverage, so they stay soft-edged
   const uni = { uDetail: { value: o.detail ?? 0 }, uDetailScale: { value: o.detailScale ?? 30 }, uTint: { value: new THREE.Color(o.tint ?? 0xffffff) } };
   if (fur) Object.assign(uni, { uShell: { value: fur.shell }, uFurLen: { value: fur.len }, uFurDensity: { value: fur.density }, uComb: fur.comb, uLean: { value: fur.lean ?? 1.0 } });
@@ -87,7 +87,7 @@ float furMask = step(0.004, vMisc.z), furTip = 0.0;
   if (sk > 0.01) {
     float bl = chNoise(vRest * 1.25 + 3.0) * 0.6 + chNoise(vRest * 3.7 + 9.0) * 0.4 - 0.5;
     float mot = chNoise(vRest * 17.0) - 0.5;
-    diffuseColor.rgb *= 1.0 + sk * (bl * vec3(0.12, -0.06, -0.09) + mot * vec3(0.05, 0.0, -0.02));
+    diffuseColor.rgb *= 1.0 + sk * ${person ? '(bl * vec3(0.08, -0.02, -0.05) + mot * vec3(0.04, 0.01, -0.01))' : '(bl * vec3(0.12, -0.06, -0.09) + mot * vec3(0.05, 0.0, -0.02))'};
   }
 }`}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -129,12 +129,14 @@ ${fur ? '' : `
     // skin: blood shows where the light falls off - a narrow red band along the terminator - and the fine down on it
     // catches the light at the silhouette (what keeps a face from looking like vinyl)
     float term = smoothstep(-0.5, 0.02, ndl) * (1.0 - smoothstep(0.02, 0.5, ndl));
-    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.3, 0.18) * uKeyCol * term * skin * 0.045 * mix(1.0, cao, 0.6);
+    reflectedLight.directDiffuse += diffuseColor.rgb * ${person ? 'vec3(1.0, 0.42, 0.3) * 0.03' : 'vec3(1.0, 0.3, 0.18) * 0.045'} * uKeyCol * term * skin * mix(1.0, cao, 0.6);
     // (the broad wrap above is too red for people - it turned tanned, shadowed skin crimson: take most of it back, less saturated)
-    reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.8, 0.44, 0.32) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.7) * uKeyCol * wrap * skin;
+    ${person ? `reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.78, 0.52, 0.42) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.88) * uKeyCol * wrap * skin;
+    // the same for the light through thin flesh: on a person it is a faint warm glow in an ear, not red paint on every finger
+    reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.9, 0.5, 0.38) * 0.07 - vec3(1.0, 0.34, 0.22) * 0.24 * 0.75) * uKeyCol * back;` : 'reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.8, 0.44, 0.32) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.7) * uKeyCol * wrap * skin;'}
     float fz = pow(1.0 - ndv, 3.5);
     reflectedLight.directDiffuse += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * fz * skin * 0.06 * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * cao;
-    reflectedLight.directSpecular *= mix(1.0, 0.8, skin);
+    reflectedLight.directSpecular *= mix(1.0, ${person ? '0.6' : '0.8'}, skin);          // (a person's skin: a broad soft sheen, never a hard wet highlight)
     // cloth: the loose fibres standing off the weave scatter light at grazing angles - a soft sheen, never a hard highlight
     float clothK = (1.0 - skin) * (1.0 - step(0.5, vMisc.z)) * smoothstep(0.5, 0.75, roughnessFactor);
     reflectedLight.directDiffuse += diffuseColor.rgb * uKeyCol * pow(1.0 - ndv, 3.0) * clothK * 0.085 * clamp(ndl * 0.5 + 0.5, 0.0, 1.0) * cao;
@@ -151,6 +153,6 @@ ${fur ? '' : `
   }` : ''}
 }`);
   };
-  m.customProgramCacheKey = () => (fur ? 'char2' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
+  m.customProgramCacheKey = () => (fur ? 'char2' : person ? 'char3P' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
   return m;
 }

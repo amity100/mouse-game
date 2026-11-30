@@ -24,7 +24,7 @@ export function hCopy(a, b) { for (const k of H_KEYS) a[k] = b[k]; return a; }
 let MAT = null;
 function mats() {
   if (!MAT) {
-    MAT = { body: makeCharMaterial({ detail: 0.16, detailScale: 58 }), skin: makeCharMaterial({ detail: 0.2, detailScale: 64 }), cloth: makeCharMaterial({ detail: 0.3, detailScale: 58, side: THREE.DoubleSide }), hair: [] };
+    MAT = { body: makeCharMaterial({ person: true, detail: 0.16, detailScale: 58 }), skin: makeCharMaterial({ person: true, detail: 0.2, detailScale: 64 }), cloth: makeCharMaterial({ person: true, detail: 0.3, detailScale: 58, side: THREE.DoubleSide }), hair: [] };
     // hair, brows and moustaches get a few shells of real strands over the sculpted mass
     const comb = { value: new THREE.Vector3(0, -0.04, 0) };
     for (let i = 1; i <= HAIR_SHELLS; i++) MAT.hair.push(makeCharMaterial({ fur: { shell: i / HAIR_SHELLS, len: 0.13, density: 28, lean: 1.5, comb } }));
@@ -33,12 +33,12 @@ function mats() {
 }
 const HAIR_SHELLS = 3;
 // Proportions of a grown man rather than a doll: the sculpted head and hands are scaled down where they join the body.
-const HEAD_Y = 2.05, HAND_SCALE = 0.86, PALM = [0, -1.6, 0.5];
+const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
 const HAIR_GEO = new WeakMap();
-function hairOnly(g) {            // the shells only need the hairy triangles
+function hairOnly(g) {            // the shells only need the hairy triangles (sculpted hair; the painted eyebrows never reach 1 and stay a soft shadow)
   let c = HAIR_GEO.get(g); if (c !== undefined) return c;
   const f = g.attributes.aMisc, ix = g.index.array, out = [];
-  for (let i = 0; i < ix.length; i += 3) if (f.getZ(ix[i]) > 0.25 || f.getZ(ix[i + 1]) > 0.25 || f.getZ(ix[i + 2]) > 0.25) out.push(ix[i], ix[i + 1], ix[i + 2]);
+  for (let i = 0; i < ix.length; i += 3) if (f.getZ(ix[i]) > 0.97 || f.getZ(ix[i + 1]) > 0.97 || f.getZ(ix[i + 2]) > 0.97) out.push(ix[i], ix[i + 1], ix[i + 2]);
   c = null;
   if (out.length && g.attributes.aFlow) { c = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) c.setAttribute(k, a); c.setIndex(out); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; }
   HAIR_GEO.set(g, c); return c;
@@ -58,8 +58,8 @@ export class Human {
     const M = mats(), sk = new THREE.Color(opt.skin);
     const tone = (k, mix, to) => { const c = sk.clone().multiplyScalar(k); if (mix) c.lerp(new THREE.Color(to), mix); return c.getHex(); };
     const pal = Object.assign({
-      skin: { color: opt.skin }, lip: { color: tone(0.93, 0.3, 0xa8483f) }, socket: { color: tone(0.8, 0.16, 0x8a4a3a) }, blush: { color: tone(0.98, 0.3, 0xdc5a48), rough: 0.44 },
-      stubble: { color: tone(0.92, 0.6, 0x76828f) }, pale: { color: tone(1.05, 0.14, 0xffe9c8), rough: 0.42 }, nail: { color: tone(1.04, 0.3, 0xf2c4b8) },
+      skin: { color: opt.skin }, lip: { color: tone(0.95, 0.26, 0xa8564c) }, socket: { color: tone(0.84, 0.16, 0x77595c) }, blush: { color: tone(1.0, 0.2, 0xd46a58), rough: 0.6 },
+      stubble: { color: tone(0.96, 0.4, 0x7d8189) }, pale: { color: tone(1.04, 0.12, 0xffe9c8), rough: 0.6 }, nail: { color: tone(1.04, 0.3, 0xf2c4b8) },
     }, Object.fromEntries(Object.entries(opt.palette).map(([k, v]) => [k, typeof v === 'object' ? v : { color: v }])));
 
     // ---- body skeleton
@@ -198,7 +198,7 @@ export class Human {
     B.belly.position.copy(B.belly.userData.restPos); B.belly.position.y += clamp(this.bellySp.x, -0.5, 0.5);
     // face
     const m = clamp(p.mouth, 0, 1.3);
-    B.jaw.rotation.x = m * 0.4;                               // (the sculpt's rest pose is the mouth shut)
+    B.jaw.rotation.x = m * 0.4 - 0.034 * (1 - clamp(m * 5));       // at rest the lips are pressed together a little more than they are sculpted                               // (the sculpt's rest pose is the mouth shut)
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.5 + Math.random() * 4; this.blink = p.eye > 1.25 ? 0 : 1; }
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt * 7);
     const bk = this.blink, blinkK = bk > 0.62 ? smooth((1 - bk) / 0.38) : smooth(bk / 0.62);
@@ -210,8 +210,8 @@ export class Human {
       br.position.copy(br.userData.restPos); br.position.y += (p.eye - 1) * 0.5 - Math.max(0, p.brow) * 0.32 + Math.max(0, -p.brow) * 0.2; br.position.x -= s * Math.max(0, p.brow) * 0.12;
       br.rotation.set(0, 0, s * p.brow * 0.42);
       // lids: the rest pose is half shut; they follow the gaze up and down, and an angry brow presses the upper one
-      const up = lerp(0.62, -0.3, clamp(open)) - Math.max(0, open - 1) * 0.7 + Math.max(0, p.brow) * 0.14 - lookY * 0.16 * clamp(open);
-      const dn = lerp(-0.26, 0.0, clamp(open)) + Math.max(0, open - 1) * 0.2 - Math.max(0, p.brow) * 0.1;
+      const up = lerp(0.62, -0.15, clamp(open)) - Math.max(0, open - 1) * 0.7 + Math.max(0, p.brow) * 0.14 - lookY * 0.16 * clamp(open);
+      const dn = lerp(-0.26, -0.07, clamp(open)) + Math.max(0, open - 1) * 0.2 - Math.max(0, p.brow) * 0.1;
       const lu = B['lidU' + S], ld = B['lidD' + S];
       lu.quaternion.copy(lu.userData.rest).multiply(_q2.setFromEuler(_e.set(up, 0, s * Math.max(0, p.brow) * 0.22)));
       ld.quaternion.copy(ld.userData.rest).multiply(_q2.setFromEuler(_e.set(dn, 0, 0)));
@@ -271,11 +271,13 @@ function cyc(u, keys) {
 export const HP = {
   stand(p, t = 0, sway = 1) {
     const b = Math.sin(t * 2.1);
-    p.y = 0.06 * b; p.lean = 0.02; p.turn = 0; p.tilt = 0; p.bend = 0.04 + 0.01 * b; p.twist = 0; p.side = 0;
-    p.headP = 0; p.headY = 0; p.headR = 0;
-    p.aLp = 0.08; p.aLa = 0.12; p.aLt = 0; p.aLe = 0.25; p.aRp = 0.08; p.aRa = 0.12; p.aRt = 0; p.aRe = 0.25;
-    p.lLp = 0; p.lLs = 0.05; p.lLk = 0.04; p.lLa = 0; p.lRp = 0; p.lRs = 0.05; p.lRk = 0.04; p.lRa = 0;
-    p.mouth = 0.05; p.brow = 0; p.eye = 1; p.lookX = 0; p.lookY = 0;
+    // the weight is on his left leg: that hip rides up, the shoulders tip the other way to balance, the free knee is soft,
+    // the head is a touch turned and tilted, and the two arms never hang the same
+    p.y = 0.06 * b - 0.05; p.lean = 0.02; p.turn = 0.03; p.tilt = 0.035; p.bend = 0.05 + 0.01 * b; p.twist = -0.04; p.side = -0.05;
+    p.headP = 0.02; p.headY = 0.07; p.headR = 0.025;
+    p.aLp = 0.1; p.aLa = 0.09; p.aLt = 0.06; p.aLe = 0.34; p.aRp = 0.03; p.aRa = 0.13; p.aRt = -0.04; p.aRe = 0.22;
+    p.lLp = -0.02; p.lLs = 0.02; p.lLk = 0.03; p.lLa = 0; p.lRp = 0.05; p.lRs = 0.09; p.lRk = 0.11; p.lRa = 0.06;
+    p.mouth = 0; p.brow = 0; p.eye = 1; p.lookX = 0; p.lookY = 0;
     return p;
   },
   // ph: radians (one cycle = two steps); amt: stride size 0..1.3

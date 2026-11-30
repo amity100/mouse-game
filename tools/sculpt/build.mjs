@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { meshSculpt, packMesh } from './mesher.mjs';
 import { sculptMouse, finishMouse } from './models/mouse.mjs';
 import { sculptCheese } from './models/cheese.mjs';
-import { sculptHand, sculptBody, bodyCloth, sculptHead, finishHead, BODY_TYPES, FACES } from './models/human.mjs';
+import { sculptHand, sculptBody, bodyCloth, sculptHead, finishHead, finishBody, finishHand, BODY_TYPES, FACES } from './models/human.mjs';
 
 const only = process.argv.slice(2);
 const want = (n) => !only.length || only.some((o) => n.startsWith(o));
@@ -34,13 +34,13 @@ function addMesh(name, mesh, S) {
 
 add('cheese', sculptCheese(), { cell: 0.02, aoStep: 0.03, thick: 0.2 });
 add('cheese.lo', sculptCheese(), { cell: 0.062, aoStep: 0.05, thick: 0.2 });
-add('hand', sculptHand(), { cell: 0.095, aoStep: 0.2, thick: 0.7 });
+add('hand', sculptHand(), { cell: 0.095, aoStep: 0.2, thick: 0.7 }, finishHand());
 for (const [name, T] of Object.entries(BODY_TYPES)) {
   const S = sculptBody(T);
-  add('body.' + name, S, { cell: 0.22, aoStep: 0.4, thick: 1.5 }); add('body.' + name + '.lo', sculptBody(T), { cell: 0.5, aoStep: 0.5, thick: 1.5 });
+  add('body.' + name, S, { cell: 0.22, aoStep: 0.4, thick: 1.5 }, finishBody()); add('body.' + name + '.lo', sculptBody(T), { cell: 0.5, aoStep: 0.5, thick: 1.5 }, finishBody());
   addMesh('body.' + name + '.cloth', bodyCloth(T, S), S);
 }
-for (const [name, F] of Object.entries(FACES)) { add('head.' + name, sculptHead(F), { cell: 0.125, aoStep: 0.18, thick: 0.6, smoothW: 4 }, finishHead(F)); add('head.' + name + '.lo', sculptHead(F), { cell: 0.26, aoStep: 0.22, thick: 0.6, smoothW: 2 }, finishHead(F)); }
+for (const [name, F] of Object.entries(FACES)) { add('head.' + name, sculptHead(F), { cell: 0.125, aoStep: 0.18, thick: 0.6, smoothW: 4, relax: 4 }, finishHead(F)); add('head.' + name + '.lo', sculptHead(F), { cell: 0.26, aoStep: 0.22, thick: 0.6, smoothW: 2 }, finishHead(F)); }
 
 // keep models that were not rebuilt this time
 const file = 'public/models.pack';

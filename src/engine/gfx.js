@@ -76,7 +76,12 @@ void main(){
   col = aces(col);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, sat);
-  col = (col - 0.5) * contrast + 0.5;
+  // contrast on brightness only. Applied to each channel it pushes the weakest channel of every dark warm colour (skin in
+  // shadow, wood, copper) below zero, and they all turn the same saturated red.
+  float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  // ...and with a toe, so deep shadow keeps its colour and detail instead of being cut to black
+  float lc = mix(l2 * (0.62 * contrast - 0.03), (l2 - 0.5) * contrast + 0.5, smoothstep(0.05, 0.2, l2));
+  col = mix(vec3(max(lc, 0.0)), col * (max(lc, 0.0) / max(l2, 1e-4)), 1.2);       // (the old per-channel contrast also deepened colour a little: keep a touch of that)
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
   col = mix(col, flashColor, flash);
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
