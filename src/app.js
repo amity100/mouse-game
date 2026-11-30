@@ -87,7 +87,7 @@ export class App {
   frame(dtReal) {
     let dt = dtReal;
     if (this.game) dt = this.game.update(dtReal) ?? 0;
-    this.ambient.update(dt, this.camera.position);
+    if (!this.studio) this.ambient.update(dt, this.camera.position);
     this.particles.update(dt);
     this.lights.update(this.focus, dt);
     this.camera.updateMatrixWorld();
@@ -112,6 +112,16 @@ export class App {
       if (P.has('focus')) { const f = P.get('focus').split(',').map(Number); this.focus.set(f[0], f[1], f[2]); }
     }
     document.getElementById('boot').style.display = 'none';
+    if (P.has('studio')) {
+      // a bare photo studio for judging a character's form: grey backdrop, grey floor, the same key / fill / rim lights
+      this.studio = true; this.kitchen.root.visible = false; this.scene.fog = null; this.lights.practicals.length = 0;
+      for (const l of this.lights.points) l.intensity = 0;
+      for (const o of this.scene.children) if (o.isInstancedMesh && o !== this.particles.mesh) o.visible = false;      // flames, light shafts
+      this.scene.background = new THREE.Color(P.get('studio') === 'dark' ? 0x262423 : 0x77726e);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshStandardMaterial({ color: P.get('studio') === 'dark' ? 0x2c2a29 : 0x8a8580, roughness: 0.95 }));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; this.scene.add(floor);
+      if (P.has('key')) { const k = P.get('key').split(',').map(Number); this.lights.dir.set(k[0], k[1], k[2]).normalize(); }
+    }
     if (P.has('sculpt')) {
       // ?sculpt=name,x,y,z,heading,scale : look at a raw sculpt in its rest pose
       const a = P.get('sculpt').split(','), mdl = this.models.get(a[0]);
@@ -134,6 +144,8 @@ export class App {
       const st = P.get('mstate') || 'run', moving = st === 'run' || st === 'air' || st === 'slide';
       mouse.root.rotation.y = hd; mouse.setState(st, 0.001); mouse.phase = +(P.get('mphase') || 0);
       const par = { u: +(P.get('mu') || 0.5), vy: +(P.get('mvy') || 0), lateral: +(P.get('mlat') || 0), runRate: 0 };
+      if (P.has('mpose')) { const o = JSON.parse(P.get('mpose')); mouse.override = (t) => Object.assign(t, o); }
+      if (P.has('mrest')) mouse.restPose = true;
       for (let i = 60; i >= 0; i--) {
         const d = moving ? i * (13.5 / 60) : 0;
         mouse.root.position.set(m[0] - fx * d, m[1], m[2] - fz * d);
@@ -181,7 +193,7 @@ export class App {
     }
     if (P.has('shot')) {
       const camOnly = !g || P.has('cam') || P.has('mouse') || P.has('human') || P.has('sculpt');
-      for (let i = 0; i < (camOnly ? 90 : 0); i++) { this.ambient.update(1 / 30, this.camera.position); this.particles.update(1 / 30); this.lights.update(this.focus, 1 / 30); }
+      for (let i = 0; i < (camOnly ? 90 : 0); i++) { if (!this.studio) this.ambient.update(1 / 30, this.camera.position); this.particles.update(1 / 30); this.lights.update(this.focus, 1 / 30); }
       if (camOnly) { this.game = null; this.frame(1 / 60); this.frame(1 / 60); }
       else {
         if (P.has('camo')) { const c = P.get('camo').split(',').map(Number); this.camera.position.set(c[0], c[1], c[2]); this.camera.lookAt(c[3], c[4], c[5]); this.camera.fov = c[6] || 60; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); this.gfx.look.dof = 0; for (const h of g.people) h.skin.visible = true; }

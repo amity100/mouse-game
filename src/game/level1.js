@@ -83,7 +83,7 @@ export function buildLevel(game) {
       if (t < 1.55) {                       // A: a small paw, a big cheese
         g.mparams.k = ease.inOutCubic(clamp((t - 0.15) / 0.75));
         if (t > 0.98 && !this.grab) { this.grab = true; wedge.visible = false; mouse.cheeseVisible = true; mouse.setState('idle', 0.18); g.fx.sparkle(WEDGE_AT.x, 5.2, WEDGE_AT.z, 8); g.audio?.sfx('cheese', 3); }
-        if (this.grab) mouse.override = (p) => { p.eye = 1.15; p.mouth = 0.55; p.brow = -0.2; p.headY = 0; p.lean = 0.0; p.aLp = 1.3; p.aRp = 1.3; p.aLe = 1.6; p.aRe = 1.6; p.aRt = 0.6; p.aLt = -0.6; p.chRy = 1.2; p.chX = -0.1; };
+        if (this.grab) mouse.override = (p) => { p.eye = 1.15; p.mouth = 0.55; p.brow = -0.2; p.headY = 0; p.lean = 0.0; p.headP = 0.12; p.chX = 0; p.chY = 0.1; p.chZ = 0.3; p.chRx = 0.15; p.chRy = 0.7; p.chRz = 0; p.hL = 1; p.hR = 1; p.gLx = 0.17; p.gLy = -0.05; p.gLz = -0.02; p.gRx = -0.12; p.gRy = -0.06; p.gRz = 0.12; p.wristL = 0.3; p.wristR = 0.3; p.gripL = 0.5; p.gripR = 0.5; };      // holding it up in both paws: mine!
         const k = ease.outQuad(t / 1.55);
         dir.free(-98.75 - 0.2 * k, 5.75, -64.35 + 0.25 * k, -100.45, 5.5, -62.7, 30 - 3 * k);
       } else if (t < 2.75) {                // B: caught
@@ -109,7 +109,7 @@ export function buildLevel(game) {
       // the cook who spots him
       HP.stand(sp, t);
       const seen = smooth((t - 1.3) / 0.35);
-      sp.headP = 0.75 * seen; sp.bend = 0.3 * seen; sp.eye = 1 + 0.45 * seen; sp.brow = -0.7 * seen; sp.mouth = t > 1.9 ? 1.1 : 0.2 * seen; sp.aLp = 2.3 * seen; sp.aRp = 2.3 * seen; sp.aLa = 0.7 * seen; sp.aRa = 0.7 * seen; sp.aLe = 0.6; sp.aRe = 0.6;
+      sp.headP = 0.75 * seen; sp.bend = 0.3 * seen; sp.eye = 1 + 0.45 * seen; sp.brow = -0.7 * seen; sp.mouth = t > 1.9 ? 1.1 : 0.2 * seen; sp.aLp = lerp(sp.aLp, 1.4, seen); sp.aRp = lerp(sp.aRp, 1.4, seen); sp.aLt = 1.05 * seen; sp.aRt = -1.05 * seen; sp.aLa = 0.1; sp.aRa = 0.1; sp.aLe = lerp(sp.aLe, 1.85, seen); sp.aRe = lerp(sp.aRe, 1.85, seen);      // hands flung up and out: the face stays in view
       sp.headR = t > 1.9 ? Math.sin(t * 40) * 0.05 : 0; sp.y = t > 1.9 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
       spotter.apply();
     },

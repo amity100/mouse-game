@@ -10,6 +10,7 @@ export const CHAR = {
   keyDirV: { value: new THREE.Vector3(0, 1, 0) },     // key light direction in view space
   keyCol: { value: new THREE.Color(1, 0.86, 0.68) },
   time: { value: 0 },
+  dither: { value: 0.07 },          // breaks up the few coverage levels of the anti-aliasing; raised to 1 when there is no MSAA
 };
 const _v = new THREE.Vector3();
 export function updateCharUniforms(camera, lightDirWorld, lightColor, intensity, time) {
@@ -18,30 +19,40 @@ export function updateCharUniforms(camera, lightDirWorld, lightColor, intensity,
 }
 
 /**
- * o: { physical, sheen, sheenColor, fur: { shell (0..1), len, density, comb (uniform {value: Vector3}) }, detail (strength), detailScale, side }
+ * o: { physical, sheen, sheenColor, fur: { shell (0..1), len, density, lean, comb (uniform {value: Vector3}) }, detail (strength), detailScale, side }
  */
 export function makeCharMaterial(o = {}) {
   const base = { vertexColors: true, roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide };
   const m = o.physical ? new THREE.MeshPhysicalMaterial({ ...base, sheen: o.sheen ?? 0, sheenRoughness: o.sheenRoughness ?? 0.5, sheenColor: new THREE.Color(o.sheenColor ?? 0xffffff), clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.15 }) : new THREE.MeshStandardMaterial(base);
   const fur = o.fur || null;
-  if (fur) { m.alphaTest = 0.5; m.alphaToCoverage = true; }
+  if (fur && fur.shell > 0) m.alphaToCoverage = true;       // strands are cut out with coverage, so they stay soft-edged
   const uni = { uDetail: { value: o.detail ?? 0 }, uDetailScale: { value: o.detailScale ?? 30 }, uTint: { value: new THREE.Color(o.tint ?? 0xffffff) } };
-  if (fur) Object.assign(uni, { uShell: { value: fur.shell }, uFurLen: { value: fur.len }, uFurDensity: { value: fur.density }, uComb: fur.comb });
+  if (fur) Object.assign(uni, { uShell: { value: fur.shell }, uFurLen: { value: fur.len }, uFurDensity: { value: fur.density }, uComb: fur.comb, uLean: { value: fur.lean ?? 1.0 } });
   m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol });
+    Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uDither: CHAR.dither });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 aPbr; attribute vec4 aMisc; varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
-${fur ? 'uniform float uShell; uniform float uFurLen; uniform vec3 uComb;' : ''}`)
+${fur ? 'attribute vec3 aFlow; uniform float uShell; uniform float uFurLen; uniform vec3 uComb; uniform float uLean; varying vec3 vFlow; varying vec3 vFurT;' : ''}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vRest = position;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
-${fur ? 'float furH = uShell * uFurLen * aMisc.z; transformed += normalize(objectNormal) * furH + uComb * (uShell * furH);' : ''}`);
+${fur ? `{ // shells: push the surface out along the hair - which leans the way the coat lies, a little more towards the tip
+  vec3 fl = aFlow;
+  #ifdef USE_SKINNING
+  fl = (skinMatrix * vec4(fl, 0.0)).xyz;
+  #endif
+  vec3 nrm = normalize(objectNormal);
+  float furH = uShell * uFurLen * aMisc.z;
+  vec3 dir = normalize(nrm + fl * (uLean * (0.4 + 0.8 * uShell)) + uComb * uShell);
+  transformed += dir * furH;
+  vFlow = aFlow; vFurT = normalize(normalMatrix * normalize(nrm + fl * uLean * 1.6));
+}` : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform float uDetail; uniform float uDetailScale; uniform vec3 uTint;
+uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform float uDetail; uniform float uDetailScale; uniform vec3 uTint; uniform float uDither;
 varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
-${fur ? 'uniform float uShell; uniform float uFurDensity;' : ''}
+${fur ? 'uniform float uShell; uniform float uFurDensity; varying vec3 vFlow; varying vec3 vFurT;' : ''}
 float chHash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float chNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(chHash(i), chHash(i + vec3(1,0,0)), f.x), mix(chHash(i + vec3(0,1,0)), chHash(i + vec3(1,1,0)), f.x), f.y),
@@ -49,14 +60,27 @@ float chNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= uTint;
 ${fur ? `
-{ // one hair per cell of a 3D grid laid over the rest pose; every shell cuts the same hairs a little higher up
-  vec3 q = vRest * uFurDensity; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
-  float rnd = chHash(c), len = (0.45 + 0.55 * rnd) * step(0.004, vMisc.z);
-  f.xy += (vec2(chHash(c + 3.1), chHash(c + 7.7)) - 0.5) * 0.5;
-  float taper = 1.0 - uShell / max(len, 0.001);
-  float a = uShell <= 0.0 ? 1.0 : smoothstep(0.0, 0.25, taper) * (1.0 - smoothstep(0.16, 0.3, dot(f, f) / max(0.25, taper + 0.2)));
-  diffuseColor.a = a;
-  diffuseColor.rgb *= mix(1.0, mix(0.68, 1.18, uShell) * (0.88 + 0.24 * rnd), step(0.004, vMisc.z));
+float furMask = step(0.004, vMisc.z), furTip = 0.0;
+{ // the coat: a field of soft blobs laid over the rest pose, stretched along the lie of the hair. Each shell keeps only
+  // the blobs that are still "tall enough" there, so the islands shrink into tapering strands as the shells rise.
+  vec3 q = vRest * uFurDensity, fl = vFlow / max(length(vFlow), 1e-4);
+  q -= fl * dot(q, fl) * 0.62;
+  float strand = chNoise(q) * 0.75 + chNoise(q * 2.3 + 11.0) * 0.25;
+  float clump = chNoise(vRest * uFurDensity * 0.14 + 5.0);                       // tufts: neighbouring hairs share a length
+  float h = uShell / (0.6 + 0.4 * clump);
+  float th = mix(0.3, 0.8, h);
+  float w = fwidth(strand) * 0.9 + 0.015;
+  float a = smoothstep(th - w, th + w, strand);
+  // far away the strands are smaller than a pixel: melt into even coverage instead of sparkling
+  float avg = 1.0 - smoothstep(0.24, 0.76, th), px = length(fwidth(q));
+  a = mix(a, avg * (1.0 - smoothstep(0.95, 1.05, h)), smoothstep(0.45, 1.3, px));
+  a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * uDither;
+  if (uShell > 0.0) { if (furMask < 0.5 || a < 0.06) discard; diffuseColor.a = a; }
+  // dark at the roots (hairs shade each other), pale dusty tips, every tuft a slightly different tone
+  float tone = mix(0.5, 1.12, pow(uShell, 0.65)) * (0.86 + 0.28 * clump);
+  diffuseColor.rgb *= mix(1.0, tone, furMask);
+  furTip = uShell * furMask;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.12 + 0.035, smoothstep(0.55, 1.0, uShell) * furMask);
 }` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
@@ -81,18 +105,26 @@ ${fur ? '' : `
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 { float cao = vMisc.x;
-  ${fur ? 'cao = mix(1.0, cao, 0.55);' : ''}
+  ${fur ? 'cao = mix(cao, 1.0, 0.45 * furMask);' : ''}
   reflectedLight.indirectDiffuse *= cao; reflectedLight.indirectSpecular *= cao * cao; reflectedLight.directDiffuse *= mix(1.0, cao, 0.55); reflectedLight.directSpecular *= mix(1.0, cao, 0.7);
   float skin = vMisc.w, ndl = dot(normal, uKeyDirV);
   // light coming through thin flesh from behind
   float back = clamp(-ndl * 0.6 + 0.4, 0.0, 1.0) * vMisc.y * skin;
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.3, 0.2) * uKeyCol * back * 0.5;
+  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.34, 0.22) * uKeyCol * back * 0.24;
   // soft, warm terminator
   float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
   reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.22, 0.12) * uKeyCol * wrap * skin * 0.16;
-  ${fur ? 'float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5); reflectedLight.directDiffuse += diffuseColor.rgb * (uKeyCol + vec3(0.25, 0.4, 0.6)) * rim * uShell * 0.55;' : ''}
+  ${fur ? `
+  { // hair shines in a band across the strands, not in a dot (Kajiya-Kay), and catches light along its fuzzy outline
+    vec3 vd = normalize(vViewPosition), hv = normalize(uKeyDirV + vd), tn = normalize(vFurT);
+    float th = dot(tn, hv), band = pow(sqrt(max(0.0, 1.0 - th * th)), 90.0);
+    float lit = clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
+    reflectedLight.directSpecular += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * band * lit * cao * (0.25 + 0.75 * furTip) * 0.55 * furMask;
+    float rim = pow(1.0 - clamp(dot(normal, vd), 0.0, 1.0), 2.6);
+    reflectedLight.directDiffuse += diffuseColor.rgb * (uKeyCol * 0.8 + vec3(0.2, 0.32, 0.5)) * rim * furTip * 0.5;
+  }` : ''}
 }`);
   };
-  m.customProgramCacheKey = () => 'char' + (o.physical ? 'p' : 's') + (fur ? 'f' : '') + (o.side || 0);
+  m.customProgramCacheKey = () => 'char2' + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
   return m;
 }

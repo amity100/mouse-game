@@ -1,0 +1,80 @@
+// Eyes. The eyeball is a plain sphere that never turns: the iris and pupil are painted by the shader wherever the
+// character is looking. That keeps everything else fixed to the socket - the shadow under the upper lid, the pink
+// corners, the wet highlight that makes a character look alive in every shot.
+import * as THREE from 'three';
+import { patchEnv } from './pbr.js';
+
+let GEO = null;
+export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 22); return GEO; }
+
+/**
+ * o: { iris (colour), iris2 (colour near the pupil), irisR (angular radius of the iris, radians), pupil (0..1 of the iris),
+ *      sclera (colour), veins (0..1) }
+ * returns a material with .userData.look (Vector3, unit, in the eyeball's own space) and .userData.lid (Vector3: normal of
+ * the upper lid's edge plane) to be updated every frame.
+ */
+export function makeEyeMaterial(o = {}) {
+  const m = patchEnv(new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.25 }));
+  const look = new THREE.Vector3(0, 0, 1), lid = new THREE.Vector3(0, 0.9, -0.44), c = (v, d) => new THREE.Color(v ?? d);
+  const uni = {
+    uLook: { value: look }, uLid: { value: lid }, uIrisR: { value: o.irisR ?? 0.62 }, uPupil: { value: o.pupil ?? 0.4 },
+    uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 },
+  };
+  m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.(sh, r);
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vEyeN; uniform vec3 uLook; uniform vec3 uLid; uniform float uIrisR; uniform float uPupil; uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uSclera; uniform float uVeins;
+float eyHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float eyNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(eyHash(i), eyHash(i + vec2(1,0)), f.x), mix(eyHash(i + vec2(0,1)), eyHash(i + vec2(1,1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float eyeGloss = 0.0;
+{
+  vec3 n = normalize(vEyeN);
+  float ang = acos(clamp(dot(n, uLook), -1.0, 1.0)), t = ang / uIrisR, aa = fwidth(t) * 1.5 + 0.004;
+  vec3 bx = normalize(cross(vec3(0.0, 1.0, 0.0), uLook)), by = cross(uLook, bx);
+  float a = atan(dot(n, by), dot(n, bx));
+  // white of the eye: warmer and veined towards the corners
+  float edge = smoothstep(0.75, 1.55, acos(clamp(n.z, -1.0, 1.0)));
+  float vein = smoothstep(0.62, 0.9, eyNoise(vec2(a * 5.0 + eyNoise(vec2(ang * 9.0, a * 3.0)) * 2.0, ang * 2.5))) * edge * uVeins;
+  vec3 col = mix(uSclera, uSclera * vec3(1.0, 0.8, 0.76), edge * 0.6 + vein * 0.5);
+  // iris: fibres running out from the pupil, a paler ring around it, a dark rim
+  float fib = eyNoise(vec2(a * 9.0, t * 2.2)) * 0.6 + eyNoise(vec2(a * 23.0, t * 5.0)) * 0.4;
+  vec3 ir = mix(uIris2, uIris, smoothstep(uPupil, 0.95, t)) * (0.62 + 0.75 * fib);
+  ir = mix(ir, uIris2 * 1.25, (1.0 - smoothstep(0.0, 0.16, abs(t - uPupil - 0.1))) * 0.35);
+  ir *= 1.0 - 0.82 * smoothstep(0.72, 1.0, t);
+  // light pooling on the side of the iris away from the key light (what a real cornea does)
+  ir *= 0.8 + 0.55 * smoothstep(-0.6, 0.9, -sin(a) * 0.8 + cos(a) * 0.3);
+  col = mix(ir, col, smoothstep(1.0 - aa, 1.0 + aa, t));
+  col = mix(vec3(0.012, 0.008, 0.006), col, smoothstep(uPupil - aa, uPupil + aa, t));
+  // the lid's shadow
+  float s = dot(n, uLid);
+  col *= 1.0 - 0.62 * smoothstep(-0.42, 0.02, s);
+  col *= 1.0 - 0.3 * smoothstep(0.55, 1.25, acos(clamp(n.z, -1.0, 1.0)));
+  diffuseColor.rgb = col;
+  eyeGloss = 1.0 - smoothstep(0.95, 1.25, t);
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.3, 0.1, eyeGloss);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ // the catch-light: a small bright window reflected high on the eye, wherever the camera is
+  vec3 vn = normalize(vNormal), vd = normalize(vViewPosition), rf = reflect(-vd, vn);
+  float c1 = pow(max(dot(rf, normalize(vec3(-0.42, 0.52, 0.74))), 0.0), 900.0), c2 = pow(max(dot(rf, normalize(vec3(0.35, -0.2, 0.9))), 0.0), 260.0);
+  float open = 1.0 - smoothstep(-0.25, 0.0, dot(normalize(vEyeN), uLid));
+  totalEmissiveRadiance += (vec3(1.0, 0.97, 0.9) * c1 * 5.0 + vec3(0.8, 0.9, 1.0) * c2 * 0.35) * open;
+}`);
+  };
+  m.customProgramCacheKey = () => 'eye';
+  return m;
+}
+
+const _e = new THREE.Euler(), _v = new THREE.Vector3();
+/** point an eye: yaw / pitch in radians in the eyeball's own space; lidAngle = where the upper lid's edge sits (radians above straight ahead) */
+export function aimEye(mat, yaw, pitch, lidAngle) {
+  const cp = Math.cos(pitch);
+  mat.userData.look.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+  mat.userData.lid.set(0, Math.cos(lidAngle), -Math.sin(lidAngle));
+}

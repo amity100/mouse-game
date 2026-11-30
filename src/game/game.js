@@ -118,7 +118,7 @@ export class RunClip {
       else if (pl.sliding) { m.setState('slide', 0.05); g.mparams.u = pl.slideU; }
       else m.setState('run', 0.09);
     }
-    g.mparams.lateral = -pl.vx; g.mparams.runRate = 20.5;
+    g.mparams.lateral = -pl.vx; g.mparams.runRate = 26;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
     let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()); blocked.clear();

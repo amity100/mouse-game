@@ -18,6 +18,7 @@ class Model {
     this.skinWeight = new THREE.BufferAttribute(new Uint8Array(bytes.buffer, bytes.byteOffset + at(4), nv * 4).slice(), 4, true);
     this.misc = new Uint8Array(bytes.buffer, bytes.byteOffset + at(5), nv * 4).slice();
     this.index = new THREE.BufferAttribute(meta.wide ? new Uint32Array(bytes.buffer.slice(bytes.byteOffset + at(6), bytes.byteOffset + at(6) + meta.ni * 4)) : new Uint16Array(bytes.buffer.slice(bytes.byteOffset + at(6), bytes.byteOffset + at(6) + meta.ni * 2)), 1);
+    this.flow = meta.flow ? new THREE.BufferAttribute(new Int8Array(bytes.buffer, bytes.byteOffset + at(7), nv * 3).slice(), 3, true) : null;   // which way the fur lies
     this.nv = nv; this.furBaked = name.startsWith('mouse');     // the mouse sculpt paints its own fur length
   }
   /**
@@ -46,6 +47,7 @@ class Model {
       for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; }
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1));
     } else { g.setAttribute('position', this.position); g.setAttribute('normal', this.normal); g.setIndex(this.index); }
+    if (this.flow && !mirror) g.setAttribute('aFlow', this.flow);
     g.setAttribute('skinIndex', this.skinIndex); g.setAttribute('skinWeight', this.skinWeight);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3));
     g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4, true));
