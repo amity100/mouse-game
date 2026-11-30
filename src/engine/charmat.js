@@ -81,8 +81,18 @@ float furMask = step(0.004, vMisc.z), furTip = 0.0;
   diffuseColor.rgb *= mix(1.0, tone, furMask);
   furTip = uShell * furMask;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.12 + 0.035, smoothstep(0.55, 1.0, uShell) * furMask);
-}` : ''}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
+}` : `
+{ // living skin is never one flat colour: blotches of redder and paler flesh, finer mottling on top (rest-pose space, so it sticks)
+  float sk = vMisc.w;
+  if (sk > 0.01) {
+    float bl = chNoise(vRest * 1.25 + 3.0) * 0.6 + chNoise(vRest * 3.7 + 9.0) * 0.4 - 0.5;
+    float mot = chNoise(vRest * 17.0) - 0.5;
+    diffuseColor.rgb *= 1.0 + sk * (bl * vec3(0.12, -0.06, -0.09) + mot * vec3(0.05, 0.0, -0.02));
+  }
+}`}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor *= vPbr.x;
+${fur ? '' : 'roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.78 + 0.44 * chNoise(vRest * 6.0 + 2.0), vMisc.w), 0.05, 1.0);       // patches of oil and of dry skin'}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -114,6 +124,22 @@ ${fur ? '' : `
   // soft, warm terminator
   float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
   reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.22, 0.12) * uKeyCol * wrap * skin * 0.16;
+  ${fur ? '' : `
+  { vec3 vdn = normalize(vViewPosition); float ndv = clamp(dot(normal, vdn), 0.0, 1.0);
+    // skin: blood shows where the light falls off - a narrow red band along the terminator - and the fine down on it
+    // catches the light at the silhouette (what keeps a face from looking like vinyl)
+    float term = smoothstep(-0.5, 0.02, ndl) * (1.0 - smoothstep(0.02, 0.5, ndl));
+    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.3, 0.18) * uKeyCol * term * skin * 0.045 * mix(1.0, cao, 0.6);
+    // (the broad wrap above is too red for people - it turned tanned, shadowed skin crimson: take most of it back, less saturated)
+    reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.8, 0.44, 0.32) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.7) * uKeyCol * wrap * skin;
+    float fz = pow(1.0 - ndv, 3.5);
+    reflectedLight.directDiffuse += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * fz * skin * 0.06 * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * cao;
+    reflectedLight.directSpecular *= mix(1.0, 0.8, skin);
+    // cloth: the loose fibres standing off the weave scatter light at grazing angles - a soft sheen, never a hard highlight
+    float clothK = (1.0 - skin) * (1.0 - step(0.5, vMisc.z)) * smoothstep(0.5, 0.75, roughnessFactor);
+    reflectedLight.directDiffuse += diffuseColor.rgb * uKeyCol * pow(1.0 - ndv, 3.0) * clothK * 0.085 * clamp(ndl * 0.5 + 0.5, 0.0, 1.0) * cao;
+    reflectedLight.directSpecular *= 1.0 - 0.5 * clothK;
+  }`}
   ${fur ? `
   { // hair shines in a band across the strands, not in a dot (Kajiya-Kay), and catches light along its fuzzy outline
     vec3 vd = normalize(vViewPosition), hv = normalize(uKeyDirV + vd), tn = normalize(vFurT);
@@ -125,6 +151,6 @@ ${fur ? '' : `
   }` : ''}
 }`);
   };
-  m.customProgramCacheKey = () => 'char2' + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
+  m.customProgramCacheKey = () => (fur ? 'char2' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
   return m;
 }

@@ -23,8 +23,25 @@ export function hCopy(a, b) { for (const k of H_KEYS) a[k] = b[k]; return a; }
 // shared materials: cloth has a woven grain, skin has pores
 let MAT = null;
 function mats() {
-  if (!MAT) MAT = { body: makeCharMaterial({ detail: 0.15, detailScale: 58 }), skin: makeCharMaterial({ detail: 0.13, detailScale: 60 }), cloth: makeCharMaterial({ detail: 0.3, detailScale: 58, side: THREE.DoubleSide }) };
+  if (!MAT) {
+    MAT = { body: makeCharMaterial({ detail: 0.16, detailScale: 58 }), skin: makeCharMaterial({ detail: 0.2, detailScale: 64 }), cloth: makeCharMaterial({ detail: 0.3, detailScale: 58, side: THREE.DoubleSide }), hair: [] };
+    // hair, brows and moustaches get a few shells of real strands over the sculpted mass
+    const comb = { value: new THREE.Vector3(0, -0.04, 0) };
+    for (let i = 1; i <= HAIR_SHELLS; i++) MAT.hair.push(makeCharMaterial({ fur: { shell: i / HAIR_SHELLS, len: 0.13, density: 28, lean: 1.5, comb } }));
+  }
   return MAT;
+}
+const HAIR_SHELLS = 3;
+// Proportions of a grown man rather than a doll: the sculpted head and hands are scaled down where they join the body.
+const HEAD_Y = 2.05, HAND_SCALE = 0.86, PALM = [0, -1.6, 0.5];
+const HAIR_GEO = new WeakMap();
+function hairOnly(g) {            // the shells only need the hairy triangles
+  let c = HAIR_GEO.get(g); if (c !== undefined) return c;
+  const f = g.attributes.aMisc, ix = g.index.array, out = [];
+  for (let i = 0; i < ix.length; i += 3) if (f.getZ(ix[i]) > 0.25 || f.getZ(ix[i + 1]) > 0.25 || f.getZ(ix[i + 2]) > 0.25) out.push(ix[i], ix[i + 1], ix[i + 2]);
+  c = null;
+  if (out.length && g.attributes.aFlow) { c = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) c.setAttribute(k, a); c.setIndex(out); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; }
+  HAIR_GEO.set(g, c); return c;
 }
 const _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
@@ -35,14 +52,14 @@ function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quatern
  */
 export class Human {
   constructor(models, o = {}) {
-    const opt = this.opt = Object.assign({ body: 'cookSlim', head: 'cookA', scale: 1, skin: 0xf0c3a2, iris: 0x4a2d16, palette: {}, buttons: 0xd8d2c6 }, o);
+    const opt = this.opt = Object.assign({ body: 'cookSlim', head: 'cookA', scale: 1, skin: 0xf0c3a2, iris: 0x4a2d16, palette: {}, buttons: 0xd8d2c6, headScale: 1, handScale: HAND_SCALE }, o);
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);
     const skinGroup = this.skin = new THREE.Group(); root.add(skinGroup);      // every skinned mesh lives here so the whole person can be culled in one go
     const M = mats(), sk = new THREE.Color(opt.skin);
     const tone = (k, mix, to) => { const c = sk.clone().multiplyScalar(k); if (mix) c.lerp(new THREE.Color(to), mix); return c.getHex(); };
     const pal = Object.assign({
-      skin: { color: opt.skin }, lip: { color: tone(0.95, 0.2, 0xb5564e) }, socket: { color: tone(0.78, 0.12, 0x8a4a3a) }, blush: { color: tone(1, 0.13, 0xe56f5c) },
-      stubble: { color: tone(0.72, 0.3, 0x4a4038) },
+      skin: { color: opt.skin }, lip: { color: tone(0.93, 0.3, 0xa8483f) }, socket: { color: tone(0.8, 0.16, 0x8a4a3a) }, blush: { color: tone(0.98, 0.3, 0xdc5a48), rough: 0.44 },
+      stubble: { color: tone(0.92, 0.6, 0x76828f) }, pale: { color: tone(1.05, 0.14, 0xffe9c8), rough: 0.42 }, nail: { color: tone(1.04, 0.3, 0xf2c4b8) },
     }, Object.fromEntries(Object.entries(opt.palette).map(([k, v]) => [k, typeof v === 'object' ? v : { color: v }])));
 
     // ---- body skeleton
@@ -78,7 +95,13 @@ export class Human {
     if (models.has('body.' + opt.body + '.lo')) { const lo = new THREE.SkinnedMesh(models.get('body.' + opt.body + '.lo').geometry(pal), M.body); lo.bind(bodySkel, new THREE.Matrix4()); lo.frustumCulled = false; lo.castShadow = true; lo.receiveShadow = true; lo.visible = false; skinGroup.add(lo); this.meshes.lo.push(lo); }
     // ---- head
     const hm = models.get('head.' + opt.head), ha = attach(hm, { neck: B.neck, head: B.head });
-    this.meshes.hi.push(skin(hm, M.skin, ha.bones, ha.inv));
+    const headMesh = skin(hm, M.skin, ha.bones, ha.inv); this.meshes.hi.push(headMesh);
+    if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale);
+    const hg = hairOnly(headMesh.geometry);
+    if (hg && opt.hairShells !== 0) for (let i = 0; i < M.hair.length; i++) {
+      const m = new THREE.SkinnedMesh(hg, M.hair[i]); m.bind(headMesh.skeleton, new THREE.Matrix4());
+      m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 1 + i; skinGroup.add(m); this.meshes.hi.push(m);
+    }
     if (models.has('head.' + opt.head + '.lo')) { const lo = skin(models.get('head.' + opt.head + '.lo'), M.skin, ha.bones, ha.inv); lo.visible = false; this.meshes.lo.push(lo); }
     for (const n of ['jaw', 'browL', 'browR', 'lidUL', 'lidUR', 'lidDL', 'lidDR']) B[n] = ha.byName[n];
     // ---- hands (one sculpt, mirrored)
@@ -86,6 +109,7 @@ export class Human {
     const hl = attach(hd, { hand: B.handL }, false), hr = attach(hd, { hand: B.handR }, true);
     const handL = skin(hd, M.skin, hl.bones, hl.inv), handR = skin(hd, M.skin, hr.bones, hr.inv, { mirror: true });
     this.hands = [handL, handR]; this.meshes.hi.push(handL, handR);
+    B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
     this.bodyMeshes = skinGroup.children.filter((m) => m.geometry === bm.geometry || (this.meshes.lo[0] && m === this.meshes.lo[0]));
     for (const m of skinGroup.children) if (!this.bodyMeshes.includes(m)) m.castShadow = false;
     this.fingers = [hl.byName, hr.byName];
@@ -95,7 +119,7 @@ export class Human {
     // ---- eyes: fixed glossy spheres; the shader paints iris and pupil where he is looking. The lids are part of the sculpted head.
     this.eyes = [];
     for (const e of hm.meta.extra.eyes) {
-      const mat = makeEyeMaterial({ iris: opt.iris, iris2: new THREE.Color(opt.iris).lerp(new THREE.Color(0xd8a860), 0.35).getHex(), irisR: 0.6, pupil: 0.4, sclera: 0xf2ede6, veins: 0.5 });
+      const mat = makeEyeMaterial({ iris: opt.iris, iris2: new THREE.Color(opt.iris).lerp(new THREE.Color(0xd8a860), 0.35).getHex(), irisR: 0.55, pupil: 0.37, sclera: 0xeee8e0, veins: 0.6 });
       const eye = new THREE.Mesh(eyeGeometry(), mat); eye.position.fromArray(e.pos); eye.rotation.set(e.rot[0], e.rot[1], e.rot[2]); eye.scale.setScalar(e.r); eye.castShadow = false;
       B.head.add(eye); this.eyes.push({ mat, s: e.s });
     }
@@ -137,7 +161,9 @@ export class Human {
   /** attach a prop to a hand; pos/rot are in the hand's own space (palm faces +z, fingers point -y) */
   hold(side, obj, pos = [0, -1.9, 0.8], rot = [0, 0, 0]) {
     const a = this.j.arms[side > 0 ? 0 : 1];
-    const g = new THREE.Group(); g.position.set(pos[0], pos[1], pos[2]); g.rotation.set(rot[0], rot[1], rot[2]);
+    // the hand bone is scaled: keep the prop its own size, and its grip point in the middle of the (smaller) palm
+    const hs = this.opt.handScale || 1;
+    const g = new THREE.Group(); g.position.set(PALM[0] + (pos[0] - PALM[0]) / hs, PALM[1] + (pos[1] - PALM[1]) / hs, PALM[2] + (pos[2] - PALM[2]) / hs); g.rotation.set(rot[0], rot[1], rot[2]); g.scale.setScalar(1 / hs);
     g.add(obj); a.hand.add(g); this.pose[side > 0 ? 'gripL' : 'gripR'] = 1; this.gripHold = this.gripHold || {}; this.gripHold[side > 0 ? 'gripL' : 'gripR'] = 1; return g;
   }
 
@@ -215,7 +241,7 @@ export class Human {
     parent.updateWorldMatrix(false, false);
     const inv = _m1.copy(parent.matrixWorld).invert();
     const t = _v1.copy(target).applyMatrix4(inv).sub(a.sh.position);
-    const A = this.UP, Bn = this.FORE + 1.6;                         // reach to the palm, not the wrist
+    const A = this.UP, Bn = this.FORE + 1.6 * (this.opt.handScale || 1);                         // reach to the palm, not the wrist
     let d = t.length(); const dn = clamp(d, Math.abs(A - Bn) + 0.05, A + Bn - 0.02);
     if (d < 1e-4) t.set(0, -1, 0); else t.multiplyScalar(dn / d); d = dn;
     const tn = _v2.copy(t).normalize();
@@ -232,7 +258,7 @@ export class Human {
   }
   ikOff(side) { const i = side > 0 ? 0 : 1; this.ikOn[i] = false; }
   handPos(side, out = new THREE.Vector3()) { const a = this.j.arms[side > 0 ? 0 : 1]; a.hand.updateWorldMatrix(true, false); return out.set(0, -1.6, 0.3).applyMatrix4(a.hand.matrixWorld); }
-  headPos(out = new THREE.Vector3()) { this.j.head.updateWorldMatrix(true, false); return out.set(0, 2.7, 0).applyMatrix4(this.j.head.matrixWorld); }
+  headPos(out = new THREE.Vector3()) { this.j.head.updateWorldMatrix(true, false); return out.set(0, HEAD_Y, 0).applyMatrix4(this.j.head.matrixWorld); }
 }
 
 // a value that repeats every cycle, eased between keys [[u, v], ...] (u from 0 to 1, first and last equal)

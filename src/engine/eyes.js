@@ -46,14 +46,15 @@ float eyeGloss = 0.0;
   float fib = eyNoise(vec2(a * 9.0, t * 2.2)) * 0.6 + eyNoise(vec2(a * 23.0, t * 5.0)) * 0.4;
   vec3 ir = mix(uIris2, uIris, smoothstep(uPupil, 0.95, t)) * (0.62 + 0.75 * fib);
   ir = mix(ir, uIris2 * 1.25, (1.0 - smoothstep(0.0, 0.16, abs(t - uPupil - 0.1))) * 0.35);
-  ir *= 1.0 - 0.82 * smoothstep(0.72, 1.0, t);
+  ir *= 1.0 - 0.86 * smoothstep(0.66, 1.0, t);                       // limbal ring: the dark, soft-edged rim of the iris
   // light pooling on the side of the iris away from the key light (what a real cornea does)
   ir *= 0.8 + 0.55 * smoothstep(-0.6, 0.9, -sin(a) * 0.8 + cos(a) * 0.3);
-  col = mix(ir, col, smoothstep(1.0 - aa, 1.0 + aa, t));
+  col = mix(ir, col * (1.0 - 0.22 * (1.0 - smoothstep(1.0, 1.22, t))), smoothstep(1.0 - aa - 0.03, 1.0 + aa + 0.03, t));       // (the rim bleeds a little into the white)
   col = mix(vec3(0.012, 0.008, 0.006), col, smoothstep(uPupil - aa, uPupil + aa, t));
   // the lid's shadow
   float s = dot(n, uLid);
-  col *= 1.0 - 0.62 * smoothstep(-0.42, 0.02, s);
+  col *= 1.0 - 0.7 * smoothstep(-0.5, 0.02, s);                       // lid and lashes shade the top of the eye
+  col = mix(col, col * vec3(1.0, 0.72, 0.68), 0.5 * smoothstep(-0.25, -0.62, n.y) * (1.0 - smoothstep(0.8, 1.0, t) * 0.0));     // pink wet rim along the lower lid
   col *= 1.0 - 0.3 * smoothstep(0.55, 1.25, acos(clamp(n.z, -1.0, 1.0)));
   diffuseColor.rgb = col;
   eyeGloss = 1.0 - smoothstep(0.95, 1.25, t);
