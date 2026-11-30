@@ -80,7 +80,8 @@ export class Hazard {
     if (!d.length) d.push(pl.lane <= 0 ? 'right' : 'left');
     return d;
   }
-  wantsSlow(game) { return this.slow === true || (this.slow === 'first' && !game.seen[this.type]) || this.failCount > 0; }
+  // every threat plays in slow motion while he is in its way: the player reads the scene and decides for himself
+  wantsSlow(game) { return this.slow !== false; }
   update(s, dt, game, clip) {
     if (this.off) return null;                 // this run plays the alternative gag instead
     const tti = (this.sHit - s) / clip.speed, pl = game.player;

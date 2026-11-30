@@ -472,7 +472,8 @@ export function buildLevel(game) {
   });
   clips.push(doorsCine);
   // ACT 2 (the dining room and beyond) appends its own clips here: src/game/level2.js
-  const act2 = extendLevel(game, { clips, P3, END3, V, chasers: [handA, handB], doorsCine }) || {};
+  // the dining room is built but not yet up to the look of act 1: it only plays when asked for (?act2=1)
+  const act2 = (game.app.params?.has('act2') ? extendLevel(game, { clips, P3, END3, V, chasers: [handA, handB], doorsCine }) : null) || {};
 
   // =================================================================== surprise background business
   const nerves = { t: 2 };

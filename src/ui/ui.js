@@ -67,6 +67,11 @@ export class UI {
     this.hint.classList.add('on');
   }
   hideHint() { if (this.hintKey === null) return; this.hintKey = null; this.hint.classList.remove('on'); }
+  /** the only instruction in the whole game, once: a quiet caption the first time the world slows down */
+  tip() {
+    if (!this.tipEl) { this.tipEl = el('div', 'tip', STR.swipe); this.root.append(this.tipEl); }
+    this.tipEl.classList.remove('on'); void this.tipEl.offsetWidth; this.tipEl.classList.add('on');
+  }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */
   bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {

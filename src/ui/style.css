@@ -69,3 +69,8 @@
 .btns .share { background: #fff; }
 .card p { margin: 20px 0 0; font-size: 24px; letter-spacing: .14em; opacity: .85; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 20; }
+
+/* the one quiet caption shown the first time the world slows down */
+.tip { position: absolute; left: 0; right: 0; bottom: 15vh; text-align: center; font: 800 17px/1.2 Rubik, system-ui, sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); opacity: 0; z-index: 6; pointer-events: none; }
+.tip.on { animation: tip 2.6s ease-out both; }
+@keyframes tip { 0% { opacity: 0; } 12% { opacity: .92; } 75% { opacity: .92; } 100% { opacity: 0; } }

@@ -139,11 +139,8 @@ export class RunClip {
     }
     this.lastHint = hint;
     g.slowTarget = slow;
-    if (hint && slow < 1) {
-      // hints are drawn in screen space: mirror them when the camera faces him
-      const mirror = g.director.right.x * f.rx + g.director.right.z * f.rz < 0;
-      g.ui.showHint(mirror ? hint.map((d) => (d === 'left' ? 'right' : d === 'right' ? 'left' : d)).reverse() : hint);
-    } else g.ui.hideHint();
+    // no arrows on screen: time slows down, the player sees what is coming and chooses. (lastHint only feeds the test autopilot.)
+    if (hint && slow < 1 && !g.taught) { g.taught = true; g.ui.tip?.(); }
     const got = g.pickups.collect(this, this.s, pl.x, pl.y);
     if (got) g.addCheese(got);
     lerpKeys(this.camKeys, this.s, this.cam);
