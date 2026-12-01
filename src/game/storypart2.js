@@ -29,7 +29,7 @@ export function speak(game, h, role, text, size = 0.7) {
 // ------------------------------------------------------------------------------------------------ the banquet trolley
 // Long, draped in a cloth to the floor at the sides, open at both ends; its bottom shelf sits so low (underside ~1.9) that the
 // rat - 2.5 tall on the run - gets under it only flat on his belly. A brass push bar at the back for the waiter.
-function buildBanquet() {
+export function buildBanquet() {
   const g = new THREE.Group(), wheels = [], TOP = 9.6, HEM = 2.4, SH = 1.95, LZ = 7, WX = 4.8;
   g.add(meshOf((b) => {
     b.add(F.tbox(9.6, 0.5, 14, 0.01, 0.01), { pos: [0, TOP, 0], color: 0xf4ecdc, rough: 0.85, tone: 0.1, jit: 0.04 });

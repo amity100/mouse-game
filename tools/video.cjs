@@ -1,10 +1,12 @@
-// video.cjs <out.mp4> [fromSec=0] [toSec=30] [fps=30] [extraQuery] : play the film on the autopilot at true pacing,
+// video.cjs <out.mp4> [fromSec=0] [toSec=30] [fps=30] [extraQuery] [holdSec=0] : (holdSec: keep filming the end card that long)
+// play the film on the autopilot at true pacing,
 // skip ahead to fromSec without rendering, then capture every frame until toSec and encode a phone-shaped mp4 (no sound:
 // audio needs a real tap and speakers). Same conditions as film.cjs (portrait 412x915, q=high). Run from the repo root.
 const { chromium } = require('playwright');
 const http = require('node:http'); const fs = require('node:fs'); const path = require('node:path'); const { execFileSync } = require('node:child_process');
 (async () => {
-  const [out, from = '0', to = '30', fpsArg = '30', extra = ''] = process.argv.slice(2);
+  const [out, from = '0', to = '30', fpsArg = '30', extra = '', holdArg = '0'] = process.argv.slice(2);
+  let hold = Math.round(+holdArg * +fpsArg);
   const fps = +fpsArg, t0 = +from, t1 = +to, n = Math.max(1, Math.round(60 / fps));
   const root = path.resolve('docs'), frames = out.replace(/\.mp4$/, '') + '_frames';
   fs.rmSync(frames, { recursive: true, force: true }); fs.mkdirSync(frames, { recursive: true });
@@ -24,7 +26,7 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
     const info = await p.evaluate((n) => { const a = window.__app, g = a.game; for (let i = 0; i < n - 1; i++) { if (g.state === 'play') a.bot(); const dt = g.update(1 / 60) ?? 0; a.ambient.update(dt, a.camera.position); a.particles.update(dt); a.lights.update(a.focus, dt); } if (g.state === 'play') a.bot(); a.frame(1 / 60); return { clip: g.clip?.name, state: g.state }; }, n);
     await p.screenshot({ path: path.join(frames, `f${String(k).padStart(5, '0')}.png`) });
     if (info.clip !== last) { console.log(`${(t0 + k / fps).toFixed(2)}s -> ${info.clip}`); last = info.clip; }
-    if (info.state === 'results') { k++; break; }
+    if (info.state === 'results' && hold-- <= 0) { k++; break; }
   }
   await b.close(); server.close();
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(frames, 'f%05d.png'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', out]);

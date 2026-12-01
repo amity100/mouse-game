@@ -23,6 +23,7 @@ import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
+import { buildChaos } from './chaos.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -30,7 +31,7 @@ const _v = V(0, 0, 0), _w = V(0, 0, 0), _f = {}, _g = {};
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
 
 export function buildStory(game) {
-  const scene = game.scene, pk = game.pickups, mouse = game.mouse, dir = game.director, SPEED = 13.5, T = L.A.top;
+  const scene = game.scene, pk = game.pickups, mouse = game.mouse, dir = game.director, SPEED = 16, T = L.A.top;      // (faster: the owner's verdict)
   const clips = [];
   // the approved low lens wants a rat 1.7x bigger, lanes wide enough that three of him never overlap, and kitchen things to match
   L.lane = 3.0; mouse.size = 2.64; mouse.root.scale.setScalar(mouse.size); TS.k = 1.6;
@@ -106,14 +107,14 @@ export function buildStory(game) {
 
   // ================================================================== 1. THE OPENING (from high over the corner, down to the floor behind him)
   const POSTER = V(-100.3, 4.5, -60.6);
-  const OP_DUR = 3.6, HOP = [0.35, 0.8], DOWN = V(-95, 0, AN);
+  const OP_DUR = 2.6, HOP = [0.25, 0.6], DOWN = V(-95, 0, AN);      // (quicker: the overview, then straight down behind him)
   const opA = { px: -46, py: 30, pz: -20, tx: 14, ty: 9, tz: -38 }, opB = {}, opF = {}, opD = {};
   const opening = new CineClip(game, {
     name: 'opening', dur: OP_DUR, bars: false, dof: 0.3, skippable: true,
     onEnter(g) {
       g.quiet = true; quietCrowd(true); mouse.cheeseVisible = true; mouse.override = null; this.said = 0; dir.held(0.4);
       chef.mode = 'cine'; chef.script = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0);
-      PA.at(0, opF); lowCam(opF, opB);
+      PA.at(0, opF); lowCam(opF, opB); chaos.reset();
     },
     onUpdate(g, c, t) {
       const mp = mouse.root.position;
@@ -129,9 +130,9 @@ export function buildStory(game) {
       else { mp.set(opF.x, 0, AN); mouse.setState(t < go ? 'freeze' : 'run', 0.1); g.mparams.runRate = 26; }
       // the chef barks an order; the range answers (one voice at a time, each in the picture)
       if (t > 0.35 && this.said === 0) { this.said = 1; chefSay(g, R.order, 1.0, 0.7); }
-      if (t > 1.45 && this.said === 1) { this.said = 2; for (const w of answer) { const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
+      if (t > 1.1 && this.said === 1) { this.said = 2; for (const w of answer) { const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
       // the camera: high over the south aisle, the whole kitchen in service, the chef barking at the far end ... then one swoop down behind him
-      const drift = t / OP_DUR, drop = ease.inOutCubic(clamp((t - 1.6) / (OP_DUR - 1.6)));
+      const drift = t / OP_DUR, drop = ease.inOutCubic(clamp((t - 1.0) / (OP_DUR - 1.0)));
       opD.px = opA.px + 6 * drift; opD.py = opA.py - 4 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
       freeLerp(opD, opB, drop, lerp(50, CAM.fovH, drop), lerp(80, CAM.vmax, drop));
       g.focusAt(lerp(-30, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-45, mp.z, drop));
@@ -153,13 +154,16 @@ export function buildStory(game) {
     onEnter(g, c) {
       g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(c.s < 1 ? (opening.t < OP_DUR - 0.05 ? 1.1 : 0.35) : 0.01);      // (skipped: the lens still comes down in one move)
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); chef.h.root.position.copy(CHEF0); chef.h.root.rotation.set(0, CHEF_YAW, 0);
-      bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1;
+      bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1; chaos.reset();
     },
   });
   // a few crumbs to the side on the floor: the first swipes are the player's own idea
   const line = (clip, s0, s1, lane, step = 2.6) => { for (let s = s0; s <= s1; s += step) pk.add(clip, s, lane); };
   line(runA, 6, 14, 1); line(runA, 19, 26, -1);
   clips.push(runA);
+  // THE CHAOS (chaos.js) takes over from the table: it replaces the old shock / hunt / bowl / door / exit, which are still
+  // built below but no longer played
+  let chaos = null;
 
   // ================================================================== 3a. THE SHOCK (slow motion; he never stops running)
   const CS = { t: 0 };
@@ -364,6 +368,7 @@ export function buildStory(game) {
   // 4. the pasta counter (its south edge is 8.5 to his right going west; its north edge 9 to his right coming back east)
   const cook = new PanicCook(game, 'cookE', V(-30, 0, AS + 5.4));      // (the one who will run: at the counter's north side, his back to the south aisle)
   const cookP = (() => { const f = PC.at(S2.crate - 5, {}); return new PanicCook(game, 'cookF', V(f.x + f.rx * 7, 0, f.z + f.rz * 7), Math.PI); })();      // (the one by the crate: on the rat's side, facing the counter)
+  cook.h.root.visible = false; cookP.h.root.visible = false;      // (the old part 2a: not played in the chaos cut)
   const crate = new CounterCrate(game, { sHit: S2.crate, edgeLat: 7.9, lanes: [0, 1] });
   const pin = new PinRoll(game, { sHit: S2.pin, edgeLat: 7.9 });
   const sack = new CounterFall(game, { item: 'flour', sHit: S2.sack, edgeLat: 8.2, lanes: [0], teeter: 1.55 });      // (teetering from the moment the cook brushes past it)
@@ -445,7 +450,7 @@ export function buildStory(game) {
   // ================================================================== title: the poster (the delivery corner, the approved frame)
   const titlePose = (p) => { const t = R.tt || 0; p.eye = 1.16; p.brow = -0.05; p.mouth = 0; p.headY = 0.28 * Math.sin(t * 0.45); p.headP -= 0.12; p.lookY = 0.1; p.tailUp = 0.08; };
   const titleShot = (g, t) => {
-    R.tt = t; chefIdle(g, 0, t);
+    R.tt = t;
     mouse.root.position.copy(POSTER); mouse.root.rotation.set(0, -1.05, 0); mouse.setState('freeze', 0.01); mouse.override = titlePose; mouse.cheeseVisible = true; g.groundY = POSTER.y;
     dir.held(0.35); const a = Math.sin(t * 0.22);
     dir.free(-108.3 + 0.25 * a, 7.2 + 0.05 * Math.sin(t * 0.4), -59.8 + 0.1 * a, -80, 10.5, -59.3, 31, 0, 72);
@@ -473,7 +478,8 @@ export function buildStory(game) {
       if (pin.mesh.visible && near(pin.mesh.position, 8)) pin.mesh.visible = false;
     }
     // the chef
-    if (g.state === 'title' || c === opening || c === runA || (!play && c !== runB && c !== shock && c !== fling && c !== runC)) chefIdle(g, dt, g.playTime + (R.tt || 0));
+    if (chaos) chaos.update(g, dt);
+    else if (g.state === 'title' || c === opening || c === runA || (!play && c !== runB && c !== shock && c !== fling && c !== runC)) chefIdle(g, dt, g.playTime + (R.tt || 0));
     else if (c === shock) { chef.mode = 'cine'; const h = chef.h; HP.stand(h.pose, CS.t); shockPose(h.pose); lookAt(h, mouse.root.position, smooth((CS.t - 0.7) / 0.3)); h.apply(dt); h.handPos(1, chef.hand); }
     else if (c === runB || c === fling) {
       const sNow = c === runB ? runB.s : END_B + SPEED * thrown.t;
@@ -498,14 +504,16 @@ export function buildStory(game) {
     for (const h of lensPeople) {
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
-      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && c === runB)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
+      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c)))) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
       if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };
+  chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA });
+  clips.splice(2); clips.push(...chaos.clips);      // (opening, kitchen, then the chaos)
   const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 
   return {
-    clips, firstRun: 1, titleShot, update, hazards: [...throws, ...P2HZ], routes: { PA, PB, PC },
+    clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     titleMouse: () => true,
     end: { title: 'TOPO!', cont: 'continua…', story: true },      // (the card shows the time and how often he was caught: no cheese count, no stars)
     reroll(g) {
@@ -522,6 +530,7 @@ export function buildStory(game) {
       const sl = rng.pick([-1, 0, 1]); sack.lanes = [sl]; pot.lanes = [rng.pick([-1, 0, 1].filter((l) => l !== sl))];
       for (const h of [crate, pin, sack, pot, chair]) h.sHit = h.sBase + rng.range(-1.5, 1.5);
       for (const h of P2HZ) h.failCount = 0;
+      chaos.reroll(g);
       R.cookSee = rng.pick(['MAMMA MIA!', 'UN TOPO!']); R.cookKnock = rng.pick(['NO NO NO NO!', 'LA PASTA!']);
       T1.lines.call = rng.pick(['PERMESSO!', 'ATTENZIONE!', 'SCUSI, SCUSI!']); T1.lines.react = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
       T2.lines.call = rng.pick(['CALDO CALDO, SCOTTA!', 'PERMESSO, PERMESSO!', 'OCCHIO! PASSO IO!']);
