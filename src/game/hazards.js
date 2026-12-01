@@ -147,6 +147,9 @@ export const THROWN = {
   mill: { kind: 'lane', wide: 1, act: 'topple', r: 0, tumble: 1.5, snd: 'thunk', build: (b) => PR.mill(b, 0, 0, 0, 1.6) },
   // a colander claps down like a helmet and wobbles (a taste of the bowl to come)
   colander: { kind: 'lane', wide: 1, act: 'coin', tilt: 0.5, R: 1.5, r: 0.05, tumble: 1, snd: 'clang', build: (b) => PR.colander(b, { r: 1.5 }) },
+  // what a cook has in her hand: a tomato bursts flat where it lands (the lane is a red mess), an onion bounces on down the lane
+  tomato: { kind: 'lane', wide: 1, fail: 'splat', act: 'splat', r: 0.55, tumble: 1.2, snd: 'splat', build: (b) => PR.tomato(b, 0, -0.55, 0, 1.15, true) },
+  onion: { kind: 'lane', wide: 1, act: 'bounce', ahead: 7 * LAND, r: 0.6, tumble: 2, snd: 'thud', build: (b) => PR.onion(b, 0, -0.6, 0, 1.2) },
   // a copper pan never lands at all: it scythes down his lane at ear height, from behind
   pan: { kind: 'high', wide: 1, fail: 'bonk', act: 'skim', r: 0, tumble: 0, snd: 'whoosh', build: (b) => PR.fryingPan(b, 0, 0, 0, { r: 1.5, color: PR.C.copper, metal: 1, rough: 0.3 }) },
 };
@@ -177,7 +180,7 @@ export class ThrowHazard extends Hazard {
     if (w === 2) return lane === 0 ? [0, rng() < 0.5 ? -1 : 1] : [lane, 0];      // (a long thing lies across neighbouring lanes)
     return [lane];
   }
-  onReset() { for (const k in this.meshes) this.meshes[k].visible = false; this.landed = false; }
+  onReset() { for (const k in this.meshes) { this.meshes[k].visible = false; this.meshes[k].scale.setScalar(TS.k); } this.landed = false; }
   onHide() { this.mesh.visible = false; }
   onLock(game, clip) {
     const f = clip.path.at(this.sHit, _f), n = this.lanes.length; let lat = 0; for (const l of this.lanes) lat += l; lat = lat / n * L.lane;
@@ -209,6 +212,7 @@ export class ThrowHazard extends Hazard {
         this.landed = true; const lx = to.x + fw.x * ah, lz = to.z + fw.z * ah;
         game.fx.dust(lx, to.y, lz, 6, 4, 0.6); game.fx.ring(lx, to.y, lz, 3.2, [1, 0.95, 0.8], 0.6); if (I.snd === 'clang') game.fx.sparks(lx, to.y + 0.2, lz, 7);
         if (this.item === 'tin') game.fx.chunks(lx, to.y + 0.5, lz, 5, [0.8, 0.1, 0.05], 5, 0.3);
+        if (this.item === 'tomato') game.fx.chunks(lx, to.y + 0.4, lz, 9, [0.78, 0.08, 0.04], 6, 0.35);
         game.director.shake(0.22); game.audio?.sfx(I.snd); game.nearMiss?.(lx, lz, I.wide > 1 ? 0.75 : 0.6);
       }
       const hop = Math.exp(-7 * t) * Math.abs(Math.sin(t * 15));
@@ -217,6 +221,7 @@ export class ThrowHazard extends Hazard {
       else if (a === 'coin') { const tilt = I.tilt * Math.exp(-2.3 * t); ry += t * (9 + 6 * Math.exp(-t)); rx = tilt; y += I.R * TS.k * Math.sin(tilt); }
       else if (a === 'top') { ry += t * 15; rx = 0.2 + 1.25 * ease.inQuad(clamp((t - 1.1) / 0.5)); y += 0.5 * hop; }
       else if (a === 'topple') { rx = -(0.22 * Math.exp(-4 * t) * Math.sin(t * 19) + 1.48 * ease.inQuad(clamp((t - 0.22) / 0.3))); y += 0.5 * hop + 0.4 * clamp((t - 0.22) / 0.3); }
+      else if (a === 'splat') { const k = Math.exp(-16 * t); m.scale.set(TS.k * (1.45 - 0.45 * k), TS.k * (0.3 + 0.7 * k), TS.k * (1.45 - 0.45 * k)); y = to.y + I.r * TS.k * (0.3 + 0.7 * k); rx = 0; rz = 0; }      // (it bursts flat where it hits)
       else if (a === 'bounce') { const tb = Math.max(tti, -0.6); off = 7 * tb; y += Math.abs(Math.sin(Math.PI * tb / 0.15)) * 2.1 * clamp(0.35 + tb * 1.3, 0, 1) * (tti > -0.6 ? 1 : 0); rz = tb * 13; }
       x += fw.x * off; z += fw.z * off;
     }
@@ -230,5 +235,23 @@ export class Obstacle extends Hazard {
   constructor(game, o) {
     super({ type: o.kind === 'low' ? 'hurdle' : 'duck', lanes: [-1, 0, 1], tele: o.kind === 'low' ? 0.42 : 0.52, zone: [0.5, 0.5], marker: false, fail: o.kind === 'low' ? 'trip' : 'bonk', ...o });
     this.mesh = o.mesh; game.scene.add(this.mesh);
+  }
+}
+
+// ------------------------------------------------------------- an overhead smash onto his lane (a cook's rolling pin)
+// The cook's performance swings the pin (chef.js); this is its rule. The lane it will come down on is set REL ahead (the
+// pin is already up: the cause is seen) - the shadow shows it, lane-wide - and whoever is under it as it lands is flattened.
+// reach: the lanes the cook can get at from his side of the table; covers(lane): the lanes the pin lies across when it
+// comes down on `lane` (the hazard's lanes are exactly what it visibly covers; there is always a free lane beside the rat).
+export class Smash extends Hazard {
+  constructor(game, o) {
+    super({ type: 'smash', kind: 'lane', aim: 'player', lockAt: 1.0, tele: 1.0, zone: [0.75, 0.9], fail: 'flat', marker: true, shadow: true, markerSize: [2.6, 4.4], lead: 70, linger: 30, ...o });
+    this.game = game; this.reach = o.reach || [-1, 0]; this.covers = o.covers || ((l) => [l]); this.target = new THREE.Vector3();
+  }
+  pickLanes(lane) { return this.covers(clamp(lane, this.reach[0], this.reach[1])); }
+  onLock(game, clip) { const f = clip.path.at(this.sHit, _f), l = this.lanes[0] * L.lane; this.target.set(f.x + f.rx * l, f.y, f.z + f.rz * l); }
+  onImpact(game) {
+    const p = this.target; game.audio?.sfx('thunk', 1.2); game.audio?.sfx('thud', 0.8); game.director.shake(0.3); game.fx.dust(p.x, p.y, p.z, 7, 4, 0.6); game.fx.ring(p.x, p.y, p.z, 3.4, [1, 0.95, 0.8], 0.6);
+    game.nearMiss?.(p.x, p.z, 0.7);
   }
 }

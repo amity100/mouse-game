@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Builder, G, VPBR, patchEnv } from '../engine/pbr.js';
 import { makeCharMaterial, makeFacetMaterial, facetAttr, isFaceted } from '../engine/charmat.js';
 import { makeEyeMaterial, eyeGeometry, aimEye } from '../engine/eyes.js';
-import { Spring, clamp, lerp, smooth } from '../engine/util.js';
+import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4();
@@ -317,6 +317,66 @@ export const HP = {
     const w = Math.sin(t * 17);
     p.mouth = lerp(p.mouth, 0.75 + 0.35 * Math.abs(Math.sin(t * 11)), k); p.brow = lerp(p.brow, 1, k); p.eye = lerp(p.eye, 1.2, k);
     p.headR += 0.06 * w * k; p.headP += -0.08 * k + 0.04 * Math.sin(t * 23) * k; p.bend += 0.08 * k;
+    return p;
+  },
+
+  // ---------------------------------------------------------------- FRIGHT (a real frightened man, not a game boss)
+  // The rules all of these keep: the hands stay IN FRONT of the body (the elbows never go behind the shoulders, the hands
+  // never wind up behind the head), the trunk turns a little (never more than ~20 degrees) and never folds or bends sideways.
+
+  // THE GUARD: hands snatched up between him and the thing - in front of the chest, elbows down and forward, forearms up,
+  // fingers splayed - never the same on both sides and never still (a slow drift and a fine tremble). k blends it over
+  // whatever the arms were doing; hi: 0 = at the chest, 1 = up at the chin; n: a seed, so no two people move alike.
+  guard(p, t, k = 1, n = 0, hi = 0.5) {
+    if (k <= 0) return p;
+    const a = noise1(t * 1.3 + n * 7.1), b = noise1(t * 1.05 + n * 3.3 + 3.7), tr = 0.045 * Math.sin(t * 29 + n), tr2 = 0.045 * Math.sin(t * 33.5 + n * 2);
+    // (the elbows low and a little forward, the forearms up: the hands come to the chest - never over the face)
+    p.aRp = lerp(p.aRp, 0.42 + 0.24 * hi + 0.08 * a, k); p.aRa = lerp(p.aRa, 0.32 + 0.06 * b, k); p.aRe = lerp(p.aRe, 1.62 + 0.22 * hi + 0.12 * b + tr, k); p.aRt = lerp(p.aRt, 0.12, k);
+    p.aLp = lerp(p.aLp, 0.38 + 0.26 * hi - 0.08 * b, k); p.aLa = lerp(p.aLa, 0.3 - 0.05 * a, k); p.aLe = lerp(p.aLe, 1.7 + 0.18 * hi - 0.1 * a + tr2, k); p.aLt = lerp(p.aLt, -0.12, k);
+    p.gripL = lerp(p.gripL, 0.12, k); p.gripR = lerp(p.gripR, 0.12, k);
+    return p;
+  },
+  // THE STARTLE: a small flinch back - up off his heels, the weight back, the head pulled back and in (k: how far into it,
+  // jolt: the first instant, decaying) - and the guard comes up high
+  flinch(p, t, k = 1, jolt = 0, n = 0) {
+    if (k <= 0) return p;
+    p.y += 0.55 * jolt; p.lean -= 0.07 * k + 0.06 * jolt; p.bend -= 0.06 * k; p.headP -= 0.2 * k + 0.12 * jolt; p.lRk += 0.12 * k; p.lLk += 0.08 * k;
+    p.eye = lerp(p.eye, 1.75, k); p.brow = lerp(p.brow, -0.9, k); p.mouth = lerp(p.mouth, 0.45, k);
+    return HP.guard(p, t, k, n, 0.6);
+  },
+  // BENDING to the counter for a thing (reach 0..1) - a bend from the hips and the knees, the eyes on it
+  reachDown(p, k = 1, s = 1) {
+    if (k <= 0) return p;
+    p.bend += 0.2 * k; p.lean += 0.06 * k; p.y -= 0.65 * k; p.lLk += 0.25 * k; p.lRk += 0.25 * k; p.twist += 0.06 * s * k; p.headP += 0.18 * k; p.lookY -= 0.35 * k;
+    return p;
+  },
+  // A THROW'S BODY (s = +1 for the right arm, -1 for the left): cock = the hand comes up to the shoulder (the shoulders
+  // turn back a touch, the weight on the back foot); go = the fling and its follow-through (the shoulders come round, the
+  // weight goes onto the front foot - the one opposite the throwing arm - the back heel comes up, a nod forward)
+  fling(p, cock = 0, go = 0, s = 1) {
+    p.twist += s * (-0.06 * cock + 0.11 * go); p.turn += s * 0.05 * go;
+    p.lean += -0.03 * cock + 0.1 * go; p.bend += 0.02 * cock + 0.08 * go; p.y -= 0.15 * cock + 0.35 * go;
+    const F = s > 0 ? 'lL' : 'lR', B = s > 0 ? 'lR' : 'lL';
+    p[F + 'p'] += 0.06 * cock + 0.26 * go; p[F + 'k'] += 0.3 * go; p[B + 'p'] -= 0.12 * go; p[B + 'k'] += 0.18 * go + 0.1 * cock; p[B + 'a'] += 0.25 * go;
+    p.headP += 0.06 * go; p.mouth = Math.max(p.mouth, 0.55 * go); p.brow = lerp(p.brow, 0.35, Math.max(cock, go));
+    return p;
+  },
+  // COWERING from something coming down on him: the forearms up in front of the face, the head ducked, the knees giving
+  cower(p, k = 1) {
+    if (k <= 0) return p;
+    p.aLp = lerp(p.aLp, 1.7, k); p.aRp = lerp(p.aRp, 1.75, k); p.aLe = lerp(p.aLe, 1.6, k); p.aRe = lerp(p.aRe, 1.55, k); p.aLa = lerp(p.aLa, 0.38, k); p.aRa = lerp(p.aRa, 0.38, k);
+    p.aLt = lerp(p.aLt, -0.3, k); p.aRt = lerp(p.aRt, 0.3, k);
+    p.y -= 1.4 * k; p.lLk += 0.4 * k; p.lRk += 0.45 * k; p.bend += 0.18 * k; p.lean += 0.04 * k; p.headP += 0.3 * k; p.eye = lerp(p.eye, 0.35, k); p.mouth = lerp(p.mouth, 0.8, k);
+    return p;
+  },
+  // AN OVERHEAD SMASH with what is in his hand (a rolling pin): up = it goes up over his head (the arm back a little, up on
+  // his toes, the weight back), down = brought down hard in front of him (the weight forward, a bend at the hips, the knees
+  // give); s = +1 for the right hand
+  smash(p, up = 0, down = 0, s = 1) {
+    const F = s > 0 ? 'lL' : 'lR', B = s > 0 ? 'lR' : 'lL';
+    p.lean += -0.06 * up + 0.16 * down; p.bend += -0.04 * up + 0.2 * down; p.y += 0.25 * up - 0.9 * down; p.twist += s * (-0.08 * up + 0.12 * down);
+    p[F + 'p'] += 0.18 * down; p[F + 'k'] += 0.3 * down; p[B + 'k'] += 0.2 * down; p[B + 'a'] += 0.15 * up;
+    p.headP += -0.12 * up + 0.12 * down; p.brow = lerp(p.brow, 0.8, Math.max(up, down)); p.mouth = Math.max(p.mouth, 0.5 * up + 0.9 * down);
     return p;
   },
 };

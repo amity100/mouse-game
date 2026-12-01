@@ -25,7 +25,7 @@ import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
 import { speak, buildBanquet } from './storypart2.js';
-import { buildPanic } from './chef.js';
+import { buildPanic, swatPose } from './chef.js';
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _f = {}, _g = {};
@@ -33,7 +33,8 @@ const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFA
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
 const sp = (x, k) => (x / k > 30 ? x : k * Math.log(1 + Math.exp(x / k)));      // a soft max(0, x)
 
-const SP = 17;                          // the run on the table and across the floor: much faster than the old film (13.5)
+const SP = 17;
+const LEAN_CHEF = 5.2, LEAN_COOK = -4.6;      // (the table lens' aim, sideways at its target: towards the chef's side / the cooks')                          // the run on the table and across the floor: much faster than the old film (13.5)
 const T = L.A.top, TZ = L.tableZ;
 
 // ------------------------------------------------------------------------------------------------ a trolley crossing his way
@@ -122,8 +123,10 @@ export function buildChaos(game, X) {
   mouse.root.rotation.order = 'YXZ';      // (a fling spins him about his own axes: pitch end over end, whatever way he faces)
 
   // ================================================================== the chef's station: a pot on the table, his pepper mill / ladle
-  const XC = -21, ZC = -30.3, POT = V(XC + 0.6, T, -36.7);
-  scene.add(mesh((b) => { PR.pot(b, POT.x, T, POT.z, { r: 2.3, h: 2.9, color: C.copper, seg: 9, inside: 0x9c2a14 }); PR.cuttingBoard(b, XC + 6.5, T, -36.2, { w: 5, d: 3, ry: 0.1 }); PR.tomato(b, XC + 6, T + 0.4, -36.4, 1.1); PR.onion(b, XC + 7.4, T + 0.3, -35.9, 1.0); }));
+  // (his station: far enough down the table that, from the play lens, he is a whole figure in the picture when he sees the rat;
+  // the pot between the right lane and the table's edge: at this x the rat may already be in the right lane)
+  const XC = -7, ZC = -30.3, POT = V(XC + 0.6, T, -36.0);
+  scene.add(mesh((b) => { PR.pot(b, POT.x, T, POT.z, { r: 2.0, h: 2.8, color: C.copper, seg: 9, inside: 0x9c2a14 }); PR.cuttingBoard(b, XC + 6.5, T, -36.2, { w: 5, d: 3, ry: 0.1 }); PR.tomato(b, XC + 6, T + 0.4, -36.4, 1.1); PR.onion(b, XC + 7.4, T + 0.3, -35.9, 1.0); }));
   const CH = { t: 0, xr: -999, x: XC, yaw: Math.PI, ph: 0, mode: 'work', tf: 0, said: 0, flipX: 0 };
 
   // ================================================================== the table run
@@ -132,7 +135,7 @@ export function buildChaos(game, X) {
   const END_T = 72;
   // THE PANIC (chef.js): the chef as a frightened man, and the three accidents of his panic that the rat has to get past.
   // What is thrown is a real prop: lying on the table, taken in a hand, let go, flying on its own.
-  const PN = buildPanic(game, { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd: X.quietCrowd });
+  const PN = buildPanic(game, { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd: X.quietCrowd, bowl });
   const TH = PN.hazards;
   const place = () => { PN.place(); CH.flipX = PN.chefX(xOf(END_T) + 0.1 * SP); };
   const BOWL0 = V(0, T, -38.0);
@@ -145,10 +148,11 @@ export function buildChaos(game, X) {
       resetBowl();
     },
     onUpdate(g, c) {
-      // keep the man in the picture: the aim leans towards him (he is beside the lens' line, a man's length ahead)
-      const r = PN.lean, k = 0.45;      // (where he would be without his stumbles: the lanes must not shake with him)
-      dir.wantTgt.x += (r.x - dir.wantTgt.x) * k * 0.3; dir.wantTgt.z += (r.z - dir.wantTgt.z) * k;
-      dir.wantPos.z -= 2.2;      // (a step to the north side: the chef and the table's edge stay inside the frame)
+      // THE OPERATOR leans the aim to whoever is about to act: the chef beside the table (his whole figure and his face) - or,
+      // for his beat, the cook across it (in place before the shadow of what is coming appears, held until it has landed) -
+      // while the rat stays near the middle and the lanes ahead stay in the picture. (A lean, not a pan: a few degrees.)
+      const f = c.frame, k = lerp(LEAN_CHEF + 0.5 * clamp(PN.aisle(), -1, 4), LEAN_COOK, PN.cookLean(c.s));      // (and further when he is out in the aisle)
+      dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k;
     },
   });
   table.hazards.push(...TH);
@@ -362,15 +366,16 @@ export function buildChaos(game, X) {
     }
     HP.stand(p, t);
     let x = XC, z = ZC, yawWant = Math.PI;
-    p.bend = 0.18; p.headP += 0.25; p.lookY = -0.3; p.aRp = 0.4; p.aRe = 0.6; p.aRa = 0.3;
+    p.bend = 0.06; p.headP += 0.15; p.lookY = -0.3; p.aRp = 0.4; p.aRe = 0.6; p.aRa = 0.3;
     {
-      // the flip and after: his elbow bangs the bowl, he cowers from the shower of vegetables ... then stands there, aghast
+      // the flip and after: his hand has just come down on the bowl's rim (chef.js), he cowers from the shower of vegetables
+      // ... then stands there, aghast, shaking his fist after it
       const tf = CH.mode === 'flip' ? CH.tf : 9;
       x = CH.flipX; z = ZC + 0.8; yawWant = Math.atan2(BOWL0.x - 8 - x, BOWL0.z - z);
-      const el = bump(tf, -0.1, FL.hit + 0.02, 0.05, 0.12), cower = bump(tf, FL.hit, 1.3, 0.1, 0.4), after = smooth((tf - 1.1) / 0.4);
-      p.aRp = lerp(p.aRp, 0.6, el); p.aRa = lerp(p.aRa, 1.25, el); p.aRe = lerp(p.aRe, 2.1, el); p.twist -= 0.3 * el;
-      if (cower > 0) { p.aLp = lerp(p.aLp, 2.8, cower); p.aRp = lerp(p.aRp, 2.8, cower); p.aLe = lerp(p.aLe, 2.0, cower); p.aRe = lerp(p.aRe, 2.0, cower); p.aLa = 0.5; p.aRa = 0.5; p.y -= 2 * cower; p.lLk += 0.5 * cower; p.lRk += 0.5 * cower; p.bend += 0.3 * cower; p.eye = 0.4; p.mouth = 0.9; }
-      if (after > 0) { lookAt(h, mp, after); p.aRp = lerp(p.aRp, 2.0 + 0.3 * Math.sin(t * 15), after); p.aRe = lerp(p.aRe, 1.6, after); p.aLp = lerp(p.aLp, 0.4, after); p.mouth = lerp(p.mouth, 1, after); p.eye = 1.4; }
+      const el = 1 - smooth((tf - FL.hit - 0.04) / 0.22), cower = bump(tf, FL.hit + 0.08, 1.3, 0.14, 0.4), after = smooth((tf - 1.1) / 0.4);
+      HP.guard(p, t, 1 - el, 1.7, 0.6); swatPose(p, el);
+      HP.cower(p, cower);
+      if (after > 0) { lookAt(h, mp, after); p.aRp = lerp(p.aRp, 1.55 + 0.15 * Math.sin(t * 15), after); p.aRe = lerp(p.aRe, 1.5, after); p.aRa = lerp(p.aRa, 0.3, after); p.aLp = lerp(p.aLp, 0.5, after); p.aLe = lerp(p.aLe, 0.9, after); p.mouth = lerp(p.mouth, 1, after); p.eye = 1.4; }
       if (CH.mode === 'flip') bowlAt(tf); else if (bowl.position.y > T + 0.01) bowlAt(9);
     }
     // turn (quick, panicky) and place
@@ -390,7 +395,7 @@ export function buildChaos(game, X) {
 
   // ================================================================== per frame (called by the story after its clip)
   const clips = [table, fling1, traffic, fling2];
-  const lensThings = TH;
+  const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
     chefPerform(g, dt);

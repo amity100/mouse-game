@@ -44,7 +44,9 @@ export function buildStory(game) {
   // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
   const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 80 };      // (vmax: room above the ~70 deg frame for the speed kicks)
   const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
-  const WIDE = { ...CAM, height: 12.5, fovH: 38, vmax: 82 };      // (on the table: a touch lower, so the lens never rides up among the pot rack's copper)      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
+  // (on the table: wider, so the people beside it read whole - the chef on the aisle side, the cooks across it - following the
+  // rat's lane less, and tipped down a little: less of the hanging copper, more of the runway)
+  const WIDE = { ...CAM, height: 13.5, fovH: 42, vmax: 84, follow: 0.65, lookY: -1.4 };      // (on the table: a touch lower, so the lens never rides up among the pot rack's copper)      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
   /** the same frame for a scripted shot, from a path frame f: pos / tgt into o */
   const lowCam = (f, o, back = 10, up = 3, aimUp = 12) => {
     o.px = f.x - f.fx * back; o.py = f.y + up; o.pz = f.z - f.fz * back; o.tx = f.x + f.fx * 30; o.ty = f.y + aimUp; o.tz = f.z + f.fz * 30; return o;

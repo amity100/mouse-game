@@ -147,12 +147,12 @@ export function buildSet(M = MOOD) {
     if (group !== false) fx.practicals.push({ x: px + dx * 2, y: y - 1, z: pz + dz * 2, color: 0xffc890, intensity: 210 * k, flicker: 0.1, keep: true, group });
   };
   /** an iron rail hung from the beams, loaded with copper pans, ladles, garlic braids and chilli strings */
-  const rail = (x0, x1, y, z, step = 4.2) => {
+  const rail = (x0, x1, y, z, step = 4.2, short = false) => {          // short: a lighter load (over the table run, where the camera looks along it)
     for (let x = x0; x < x1; x += 16) { const w = Math.min(16, x1 - x); sm.add(GEO.box(w, 0.5, 0.5), { pos: [x + w / 2, y, z], ...IRON, jit: 0.05 }); }
     for (const bx of BEAMS) if (bx > x0 && bx < x1) sm.add(GEO.box(0.22, 38.6 - y, 0.22), { pos: [bx, (38.6 + y) / 2, z], ...IRON });
     for (let x = x0 + 1.6; x < x1 - 1; x += step) {
       const k = rd(), xx = x + (rd() - 0.5);
-      if (k < 0.5) pan(sm, xx, y - 0.3, z, 1.5 + rd() * 0.6, 1.57 + (rd() - 0.5) * 1.1, 2.6 + rd() * 1.2); else if (k < 0.64) ladle(sm, xx, y, z); else if (k < 0.82) braid(sm, xx, y - 0.3, z, 5 + ((rd() * 3) | 0)); else chilli(sm, xx, y - 0.3, z, 11);
+      if (k < 0.5) pan(sm, xx, y - 0.3, z, 1.5 + rd() * 0.6, 1.57 + (rd() - 0.5) * 1.1, 2.6 + rd() * 1.2); else if (k < 0.64) ladle(sm, xx, y, z); else if (k < 0.82) braid(sm, xx, y - 0.3, z, short ? 3 + ((rd() * 2) | 0) : 5 + ((rd() * 3) | 0)); else chilli(sm, xx, y - 0.3, z, short ? 7 : 11);
     }
   };
   /** a stone top made of slabs (flat: things stand and run on it) */
@@ -294,9 +294,9 @@ export function buildSet(M = MOOD) {
   };
   for (let x = A.x0 + 9; x < A.x1 - 15; x += 6.2) {
     if (Math.abs(x + 12) > 8.5 && Math.abs(x - 27) > 9.5) topItem(x + (rd() - 0.5), A.z0 + 2.4, rd(), 1);          // (stations of src/world/crowd.js: chop x = -12, pastry x = 27)
-    topItem(x + 3 + (rd() - 0.5), A.z1 - 2.4, rd(), -1);
+    const xs = x + 3 + (rd() - 0.5), ks = rd(); if (Math.abs(xs + 4) > 7.5) topItem(xs, A.z1 - 2.4, ks, -1);          // (keep the chef's station clear: his pot and board stand at x -6.4 .. -0.5)
   }
-  for (const z of [L.tableZ - 4.7, L.tableZ + 4.7]) rail(-42, 54, 32.6, z);
+  for (const z of [L.tableZ - 4.7, L.tableZ + 4.7]) rail(-42, 54, 36.4, z, 4.2, true);          // (high and light: from the table camera they must not fill the top of the frame)
 
   // ------------------------------------------------------------------ the pasta counter: a teal cabinet with open plate shelves, pale stone top
   slabs(big, BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, 1.1, 18, 2);
