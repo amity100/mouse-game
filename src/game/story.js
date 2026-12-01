@@ -39,8 +39,12 @@ export function buildStory(game) {
   // ================================================================== the main camera (the approved frame, L1)
   // camera = rat - 10 * heading + 3 up; aim = rat + 30 * heading + 12 up; vertical fov ~80. (the rig scales dist by 0.8 and
   // height by 0.64 and adds 0.38 to lookY: these keys reproduce it exactly)
-  const CAM = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
-  const WIDE = { ...CAM, fovH: 46, vmax: 90, follow: 0.3 };      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
+  // PLAY camera (the owner chose "B"): a little higher, looking ahead and down at the path so the three lanes and what is coming
+  // read, the rat centred and big, the kitchen still towering above: camera = rat - 15 * heading + 9 up; aim = rat + 26 * heading
+  // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
+  const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 72 };
+  const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
+  const WIDE = { ...CAM, fovH: 38, vmax: 76 };      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
   /** the same frame for a scripted shot, from a path frame f: pos / tgt into o */
   const lowCam = (f, o, back = 10, up = 3, aimUp = 12) => {
     o.px = f.x - f.fx * back; o.py = f.y + up; o.pz = f.z - f.fz * back; o.tx = f.x + f.fx * 30; o.ty = f.y + aimUp; o.tz = f.z + f.fz * 30; return o;
