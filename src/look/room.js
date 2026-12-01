@@ -26,6 +26,12 @@ const OCC = [[-100, -89, -28, -4], [-18, 7, -31, -20], [20.5, 38.5, -17, -5], [4
 export const COPPER = { c: 0xd27a50, m: 1, r: 0.3, tone: 0.2, hue: 0.12, pair: false }, IRON = { c: 0x24212a, m: 0.7, r: 0.5, tone: 0.2 }, STEEL = { c: 0xa9a9b4, m: 1, r: 0.3, tone: 0.15 };
 export const WOOD = 0x7a5232, WOOD_D = 0x4a2f1c, WOOD_L = 0xa07a52, TEAL = 0x3f8a80, TEAL_D = 0x2c6a66, STONE = [0x8d8279, 0x7a7078, 0x9a8e80, 0x6f6a74, 0x857a70], BRICK = [0x9a5a40, 0x8a4a36, 0xa86a4a, 0x7d4634, 0x8d8279, 0xa3765a];
 export const TILE = [0x8a4a30, 0x6c3a2a, 0x9c5a38, 0x5c3430, 0x7a4636, 0xa8643e, 0x4c2e2c, 0xb06a44, 0x80503a];
+// THE GAME'S SET (src/look/set.js), matched to the two reference pictures: the walls are neutral dressed stone and old plaster -
+// warm grey and beige, never orange: all the warmth comes from the light - and the floor is big, dark, wet terracotta / brown
+// stone flags that vary in tone without ever reading as a checkerboard.
+export const MASON = [0x968a7e, 0x8a7f74, 0xa39584, 0x7c736b, 0x8f8478, 0xaa9e8c, 0x83796f, 0x9c9184];
+export const PLASTER = [0xa49888, 0x9a8f81, 0xaea291, 0x958a7d];
+export const FLOOR_T = [0x74503a, 0x644634, 0x7c5640, 0x5a4032, 0x6e4c38, 0x825a42, 0x54402f, 0x70503c, 0x684a36];
 const PLANK = [0x3a261c, 0x44291c, 0x30211c, 0x4c3020, 0x362620, 0x2a1e1c];
 
 /** Baked look of a vertex: ambient occlusion (towards the floor, the corners and under the vault, and round furniture feet) and the light of every lamp and fire. */
@@ -96,13 +102,14 @@ export function arch(b, map, A, o) {
 }
 
 /** terracotta tiles: every tile is its own slightly tilted facet with bevelled edges and a dark joint; tone and wetness differ tile by tile */
-export function tiles(b, x0, x1, z0, z1, y, s, rd, tint, cx, cz) {
+export function tiles(b, x0, x1, z0, z1, y, s, rd, tint, cx, cz, o2 = null) {
   const T = new THREE.Color();
   b.quad([x0, y - 0.16, z0], [x0, y - 0.16, z1], [x1, y - 0.16, z1], [x1, y - 0.16, z0], { c: T.set(0x1a100e).multiply(tint).clone(), tone: 0, r: 0.5, face: [0, 1e4, 0] });
   for (let x = x0; x < x1 - 0.05; x += s) for (let z = z0; z < z1 - 0.05; z += s) {
     const g = 0.016 * s, bv = 0.035 * s, xa = x + g, xb = Math.min(x + s, x1) - g, za = z + g, zb = Math.min(z + s, z1) - g, tl = 0.022 * s, wet = rd();
     const ha = y + (rd() - 0.5) * tl, hb = y + (rd() - 0.5) * tl, hc = y + (rd() - 0.5) * tl, hd = y + (rd() - 0.5) * tl, k = rd();
-    T.set(TILE[(rd() * TILE.length) | 0]); T.multiplyScalar(0.72 + 0.56 * rd()); if (k < 0.12) T.multiplyScalar(0.62); else if (k > 0.9) T.lerp(_pale, 0.3); T.multiply(tint);
+    if (o2) { const pal = o2.pal; T.set(pal[(rd() * pal.length) | 0]); T.multiplyScalar(1 - o2.vary + 2 * o2.vary * rd()); if (k < 0.1) T.multiplyScalar(0.82); else if (k > 0.93) T.lerp(_paleB, 0.18); T.multiply(tint); }      // (the game set: a calmer spread of tones, see FLOOR_T)
+    else { T.set(TILE[(rd() * TILE.length) | 0]); T.multiplyScalar(0.72 + 0.56 * rd()); if (k < 0.12) T.multiplyScalar(0.62); else if (k > 0.9) T.lerp(_pale, 0.3); T.multiply(tint); }
     const o = { c: T.clone(), r: wet < 0.7 ? 0.1 + 0.1 * rd() : 0.26 + 0.3 * rd(), tone: 0.2, split: 0.04, face: [x, 1e4, z] };
     const near = typeof cx === "function" ? cx(x, z) : Math.abs(x - cx) < 46 && Math.abs(z - cz) < 60;                 // bevels only where the camera can come close
     if (!near) { b.quad([xa, ha, za], [xa, hb, zb], [xb, hc, zb], [xb, hd, za], o); continue; }
@@ -111,7 +118,7 @@ export function tiles(b, x0, x1, z0, z1, y, s, rd, tint, cx, cz) {
     b.quad([xa, lo, za], [xa, lo, zb], B, A, e); b.quad([xa, lo, zb], [xb, lo, zb], C, B, e); b.quad([xb, lo, zb], [xb, lo, za], D, C, e); b.quad([xb, lo, za], [xa, lo, za], A, D, e);
   }
 }
-const _pale = new THREE.Color(0xc98a62);
+const _pale = new THREE.Color(0xc98a62), _paleB = new THREE.Color(0xa08470);
 /** a worn, wet wooden floor: long boards laid east-west with staggered butt joints; every board its own tone, tilt and sheen */
 export function planks(b, x0, x1, z0, z1, y, rd, tint, cx) {
   const T = new THREE.Color();
@@ -135,8 +142,8 @@ export function planks(b, x0, x1, z0, z1, y, rd, tint, cx) {
 export function pan(b, x, y, z, r, ry, len = 5.5) {      // a hanging copper pan: hook point at the top of its handle
   b.push([x, y, z], [0, ry, 0.12 * Math.sin(x * 3)]);
   b.add(GEO.box(0.5, len, 0.22), { pos: [0, -len / 2, 0], ...IRON, c: 0x6a4a3a, jit: 0.04 });
-  b.add(GEO.lathe([[0, 0], [r * 0.84, 0], [r, 1.0]], 10), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], ...COPPER, e: 0.3, jit: r * 0.035 });        // (a little of their own glow: polished copper under the lamps)
-  b.add(GEO.lathe([[r * 0.96, 1.0], [r * 0.8, 0.12], [0, 0.12]], 10), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], c: 0xa88a78, m: 1, r: 0.34, tone: 0.3, pair: false, jit: r * 0.03 });
+  b.add(GEO.lathe([[0, 0], [r * 0.84, 0], [r * 0.95, 0.55], [r, 1.0]], 18), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], ...COPPER, e: 0.3, jit: r * 0.035 });        // (a little of their own glow: polished copper under the lamps)
+  b.add(GEO.lathe([[r * 0.96, 1.0], [r * 0.8, 0.12], [0, 0.12]], 18), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], c: 0xa88a78, m: 1, r: 0.34, tone: 0.3, pair: false, jit: r * 0.03 });
   b.pop();
 }
 export function lamp(b, x, y, z, copper) {               // pendant lamp: (x, y, z) is the bulb. Dark bronze / copper shade, warm inside: only the bulb is really bright
@@ -152,9 +159,9 @@ export function jar(b, x, y, z, r, h, c, rd) {
 }
 export const JARC = [0x5f7f4a, 0xb8762a, 0xd8c8a8, 0xb5653a, 0x6a7f96, 0x8a3a2a, 0xc9a23a, 0x4a6a5a];
 export function plates(b, x, y, z, n, r = 2.3) { for (let i = 0; i < n; i++) b.add(GEO.cyl(r, r * 0.55, 0.3, 9), { pos: [x + 0.08 * Math.sin(i * 2.3), y + 0.17 + i * 0.36, z + 0.08 * Math.cos(i * 1.7)], rot: [0, i * 0.5, 0], c: 0xece4d6, r: 0.28, tone: 0.1, jit: 0.02 }); }
-export function bottle(b, x, y, z, c, s = 1, e = 0) { b.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 6), { pos: [x, y, z], scale: s, c, e, r: 0.12, tone: 0.2, jit: 0.02 }); }
+export function bottle(b, x, y, z, c, s = 1, e = 0) { b.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 12), { pos: [x, y, z], scale: s, c, e, r: 0.12, tone: 0.2, jit: 0.02 }); }
 export function tomato(b, f, x, y, z, r, seed = 1) {
-  b.add(GEO.ico(r, 1), { pos: [x, y, z], rot: [0.1 * seed, seed * 1.3, 0.08], scale: [1, 0.86, 1], c: 0xb81a14, c2: 0xe8392a, r: 0.2, tone: 0.16, pair: false, jit: r * 0.045 });
+  b.add(GEO.ico(r, 2), { pos: [x, y, z], rot: [0.1 * seed, seed * 1.3, 0.08], scale: [1, 0.86, 1], c: 0xb81a14, c2: 0xe8392a, r: 0.2, tone: 0.16, pair: false, jit: r * 0.045 });
   for (let i = 0; i < 5; i++) { const a = i * 1.257 + seed; f.tri([x, y + r * 0.86, z], [x + Math.cos(a - 0.35) * r * 0.5, y + r * 0.82, z + Math.sin(a - 0.35) * r * 0.5], [x + Math.cos(a + 0.2) * r * 0.62, y + r * 0.72, z + Math.sin(a + 0.2) * r * 0.62], { c: 0x3f8a2a, r: 0.5, tone: 0.2 }); }
   b.add(GEO.cyl(r * 0.05, r * 0.08, r * 0.5, 4), { pos: [x, y + r * 1.05, z], rot: [0.3, seed, 0.2], c: 0x4a7a2a, tone: 0.1 });
 }
@@ -187,8 +194,8 @@ export function vine(f, x, y, z, n, sx, drop, sz, rd, e = 0.05) {
   for (let i = 0; i < n; i++) { const t = rd(); leaf(f, [x + (rd() - 0.5) * 2 * sx, y - t * drop, z + (rd() - 0.5) * 2 * sz], rd() * 6.3, 0.5 + rd() * 1.3, 1.2 + rd() * 1.5, [0x4f8f2f, 0x3f7a2a, 0x6aa838, 0x86b03a][(rd() * 4) | 0], 0.46, e); }
 }
 export function basilPot(b, f, x, y, z, s, rd) {
-  b.add(GEO.lathe([[0, 0], [1.5, 0], [2.1, 2.9], [2.35, 3.0], [2.35, 3.5]], 8), { pos: [x, y, z], scale: s, c: 0xa8552e, c2: 0xc9713e, r: 0.85, tone: 0.16, jit: 0.05 });
-  b.add(GEO.cyl(2.1 * s, 2.1 * s, 0.3, 8), { pos: [x, y + 3.2 * s, z], c: 0x2a1c14, tone: 0.1 });
+  b.add(GEO.lathe([[0, 0], [1.5, 0], [2.1, 2.9], [2.35, 3.0], [2.35, 3.5]], 14), { pos: [x, y, z], scale: s, c: 0xa8552e, c2: 0xc9713e, r: 0.85, tone: 0.16, jit: 0.05 });
+  b.add(GEO.cyl(2.1 * s, 2.1 * s, 0.3, 14), { pos: [x, y + 3.2 * s, z], c: 0x2a1c14, tone: 0.1 });
   for (let i = 0; i < 26; i++) { const a = rd() * 6.3, h = 3.6 + rd() * 4.6, rr = rd() * 1.6; leaf(f, [x + Math.cos(a) * rr * s, y + h * s, z + Math.sin(a) * rr * s], a + 1.57 + rd() - 0.5, -0.5 + rd() * 0.9, (1.6 + rd() * 1.6) * s, rd() < 0.5 ? 0x3f8a2a : 0x57a332, 0.42); }
 }
 /** a closed convex lump from faces (arrays of local points): each face looks away from `cen` */

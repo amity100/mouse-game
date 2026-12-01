@@ -155,7 +155,7 @@ export class LookDev {
       chef.reach(-1, new THREE.Vector3(-2.6, 4.6, 9.5), new THREE.Vector3(-8, 0, -4)); chef.reach(1, new THREE.Vector3(15, 13, -1), new THREE.Vector3(28, 4, -14));
       { // bared teeth: a pale row under the moustache with the dark of the mouth behind it (the sculpted head has no mouth interior). Placed from the eyes, so it follows the head sculpt.
         const ey = chef.B.head.children.filter((c) => c.isMesh);
-        if (ey.length >= 2) {
+        if (ey.length >= 2 && !app.models.get('head.chef').meta.extra?.mouth) {          // (a version-2 head sculpts its own open mouth)
           const ec = ey[0].position.clone().add(ey[1].position).multiplyScalar(0.5), ed = ey[0].position.distanceTo(ey[1].position), tb = new FB(21);
           tb.add(GEO.box(ed * 1.0, ed * 0.5, ed * 0.1), { pos: [0, -0.3 * ed, -0.08 * ed], c: 0x2a070c, tone: 0 });
           for (let i = 0; i < 5; i++) tb.add(GEO.box(ed * 0.16, ed * 0.24, ed * 0.08), { pos: [(i - 2) * ed * 0.175, -0.12 * ed, 0], c: 0xf6eeda, e: 0.25, tone: 0.1 });

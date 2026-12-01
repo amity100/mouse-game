@@ -68,20 +68,25 @@ export function fmesh(fn, { shadow = true, material = VFACET } = {}) {
 export function triCount(o) { let n = 0; o.traverse((c) => { if (c.isMesh && c.geometry) n += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3 * (c.isInstancedMesh ? 1 : 1); }); return Math.round(n); }
 
 const _v = new THREE.Vector3();
+/** PRECISION of every prop built from F (thrown items, vegetables, pots, bottles...): radial segments are multiplied by
+ *  DETAIL.seg and icospheres get DETAIL.sub more subdivisions - the same flat facets, just more of them, so a tomato is a
+ *  round faceted fruit and a pot a many-sided copper drum rather than a crude prism. (1 / 0 = the old counts.) */
+export const DETAIL = { seg: 1.75, sub: 1, maxSub: 3 };
+const SG = (n) => Math.max(n, Math.round(n * DETAIL.seg)), SB = (d) => Math.min(DETAIL.maxSub, d + DETAIL.sub);
 /** low-count primitives (not cached: fadd copies what it needs) */
 export const F = {
   box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
   /** a board: a box whose top is a little narrower / skewed, so no edge is dead straight. taper 0..1 per axis */
   tbox: (w, h, d, tx = 0.06, tz = tx, skew = 0) => { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * (1 - tx) + skew); p.setZ(i, p.getZ(i) * (1 - tz)); } return g; },
   cbox: (w, h, d, r = 0.12) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w * 0.45, h * 0.45, d * 0.45)),      // chamfered edges (108 triangles: hero pieces only)
-  cyl: (rt, rb, h, seg = 7, open = false) => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open),
-  cone: (r, h, seg = 6) => new THREE.ConeGeometry(r, h, seg),
+  cyl: (rt, rb, h, seg = 7, open = false) => new THREE.CylinderGeometry(rt, rb, h, SG(seg), 1, open),
+  cone: (r, h, seg = 6) => new THREE.ConeGeometry(r, h, SG(seg)),
   /** profile [[radius, y]...] walked from the bottom of the axis round the OUTSIDE to the top */
-  lathe: (pts, seg = 8, phi0 = 0, phi = TAU) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), seg, phi0, phi),
-  ico: (r, d = 0) => new THREE.IcosahedronGeometry(r, d),
-  torus: (R, r, rs = 4, ts = 8, arc = TAU) => new THREE.TorusGeometry(R, r, rs, ts, arc),
+  lathe: (pts, seg = 8, phi0 = 0, phi = TAU) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), SG(seg), phi0, phi),
+  ico: (r, d = 0) => new THREE.IcosahedronGeometry(r, SB(d)),
+  torus: (R, r, rs = 4, ts = 8, arc = TAU) => new THREE.TorusGeometry(R, r, SG(rs), SG(ts), arc),
   /** an icosphere pushed about by fn(v): lobes, dimples, lumps */
-  lump: (r, d, fn) => { const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); fn(_v); p.setXYZ(i, _v.x, _v.y, _v.z); } return g; },
+  lump: (r, d, fn) => { const g = new THREE.IcosahedronGeometry(r, SB(d)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); fn(_v); p.setXYZ(i, _v.x, _v.y, _v.z); } return g; },
   /** a lumpy stone / sack / loaf: an icosphere with a few soft bumps */
   rock: (r, d = 1, seed = 1, amt = 0.12) => F.lump(r, d, (v) => { const k = 1 + amt * (Math.sin(v.x * 3.1 / r + seed) * Math.sin(v.y * 2.7 / r + seed * 1.7) + Math.sin(v.z * 3.7 / r + seed * 2.3) * 0.7); v.multiplyScalar(k); }),
   /** raw triangles from points [[x,y,z], ...] (3 per triangle) */

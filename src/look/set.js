@@ -9,7 +9,7 @@
 // furniture and characters), a violet sky fill and three roaming practicals, so the characters stand in the same light.
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial } from './facet.js';
-import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK } from './room.js';
+import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { L } from '../world/layout.js';
 
@@ -23,7 +23,7 @@ export const MOOD = {
   sun: [-0.8, 0.55, 0.22], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
-  wet: 1.15, floorTint: [0.56, 0.38, 0.36], corrTint: [0.4, 0.4, 0.5], floorEnv: 0.5, dent: 0.1, envDiffuse: 0.35, envK: 0.9,
+  wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.1, envDiffuse: 0.35, envK: 0.9,
   rayCol: lin(0xffc880), rayK: 0.6, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 0.95,
   facet: { vary: 0.12, warm: 1.25, violet: 0.6, rim: 0.7 },
   grade: { exposure: 1.12, bloom: 0.3, threshold: 1.8, vig: 0.72, contrast: 1.1, grain: 0.02, satK: 1.06, shadowTint: [0.84, 0.95, 1.2], highTint: [1.1, 1.0, 0.85], lift: [0.018, 0.006, 0.032] },
@@ -98,24 +98,24 @@ export function buildSet(M = MOOD) {
   const tl = (k) => ({ c: [0x6f6a50, 0x4a7a6e, 0x5a6a52][k % 3], c2: [TEAL, TEAL_D, 0x4a968a][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
 
   // ------------------------------------------------------------------ small props
-  const pot = (b, x, y, z, r, h, o = COPPER) => b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.08, h], [r * 1.16, h * 1.04]], 8), { pos: [x, y, z], rot: [0, x, 0], ...o, jit: 0.06 });
-  const jr = (b, x, y, z, r, h, c) => { b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.06, h * 0.6], [r * 0.6, h * 0.9], [r * 0.6, h]], 6), { pos: [x, y, z], rot: [0, x, 0], c, r: 0.22, tone: 0.2, jit: 0.03 }); b.add(GEO.cyl(r * 0.7, r * 0.7, h * 0.12, 6), { pos: [x, y + h * 1.04, z], c: 0xb88a4a, r: 0.5, tone: 0.15 }); };
-  const stack = (b, x, y, z, n, r = 2.1, caps = false) => { for (let i = 0; i < n; i++) b.add(GEO.cyl(r, r * 0.55, 0.3, 8, !caps && i < n - 1), { pos: [x + 0.08 * Math.sin(i * 2.3), y + 0.17 + i * 0.36, z + 0.08 * Math.cos(i * 1.7)], rot: [0, i * 0.5, 0], c: 0xece4d6, r: 0.28, tone: 0.1 }); };
-  const basket = (b, x, y, z, s = 1, c = 0xb81a14, c2 = 0xe8392a) => {
-    b.add(GEO.lathe([[0, 0], [2.3, 0], [3.3, 2.1], [3.45, 2.2]], 8), { pos: [x, y, z], scale: s, c: 0x8a5a2a, c2: 0xb88a4a, r: 0.8, tone: 0.3, jit: 0.08 });
-    for (let i = 0; i < 7; i++) { const a = i * 1.05, rr = i < 6 ? 1.9 : 0; b.add(GEO.ico(1.0 * s, 0), { pos: [x + Math.cos(a) * rr * s, y + (2.3 + (i < 6 ? 0 : 0.9)) * s, z + Math.sin(a) * rr * s], rot: [i, i * 2, 0], scale: [1, 0.88, 1], c, c2, r: 0.2, tone: 0.16, pair: false }); }
+  const pot = (b, x, y, z, r, h, o = COPPER) => b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.04, h * 0.5], [r * 1.08, h], [r * 1.16, h * 1.04]], 16), { pos: [x, y, z], rot: [0, x, 0], ...o, jit: 0.06 });
+  const jr = (b, x, y, z, r, h, c) => { b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.06, h * 0.6], [r * 0.6, h * 0.9], [r * 0.6, h]], 11), { pos: [x, y, z], rot: [0, x, 0], c, r: 0.22, tone: 0.2, jit: 0.03 }); b.add(GEO.cyl(r * 0.7, r * 0.7, h * 0.12, 11), { pos: [x, y + h * 1.04, z], c: 0xb88a4a, r: 0.5, tone: 0.15 }); };
+  const stack = (b, x, y, z, n, r = 2.1, caps = false) => { for (let i = 0; i < n; i++) b.add(GEO.cyl(r, r * 0.55, 0.3, 14, !caps && i < n - 1), { pos: [x + 0.08 * Math.sin(i * 2.3), y + 0.17 + i * 0.36, z + 0.08 * Math.cos(i * 1.7)], rot: [0, i * 0.5, 0], c: 0xece4d6, r: 0.28, tone: 0.1 }); };
+  const basket = (b, x, y, z, s = 1, c = 0xb81a14, c2 = 0xe8392a, d = 1) => {          // (d: how round the fruit is - 2 near the runway, where the camera passes close)
+    b.add(GEO.lathe([[0, 0], [2.3, 0], [3.3, 2.1], [3.45, 2.2]], 14), { pos: [x, y, z], scale: s, c: 0x8a5a2a, c2: 0xb88a4a, r: 0.8, tone: 0.3, jit: 0.08 });
+    for (let i = 0; i < 7; i++) { const a = i * 1.05, rr = i < 6 ? 1.9 : 0; b.add(GEO.ico(1.0 * s, d), { pos: [x + Math.cos(a) * rr * s, y + (2.3 + (i < 6 ? 0 : 0.9)) * s, z + Math.sin(a) * rr * s], rot: [i, i * 2, 0], scale: [1, 0.88, 1], c, c2, r: 0.2, tone: 0.16, pair: false }); }
   };
   const crate = (b, x, y, z, w, h, d, ry = 0) => {
     b.push([x, y, z], [0, ry, 0]); b.add(GEO.box(w - 0.5, h - 0.4, d - 0.5), { pos: [0, h / 2, 0], c: 0x4a3020, tone: 0.2 });
     for (let i = 0; i < 3; i++) b.add(GEO.box(w, h * 0.25, d), { pos: [0, h * (0.17 + 0.33 * i), 0], c: [WOOD, 0x8a6238, WOOD_L][(i + ((x * 7) | 0) + 30) % 3], c2: WOOD_L, r: 0.85, tone: 0.22, jit: 0.12 });
     b.pop();
   };
-  const sack = (b, x, y, z, s = 1, ry = 0) => { b.add(GEO.ico(1, 1), { pos: [x, y + 2.7 * s, z], rot: [0, ry, 0.1], scale: [2.7 * s, 3.0 * s, 2.1 * s], c: 0x7a6040, c2: 0xb09468, r: 0.9, tone: 0.16, jit: 0.28 * s, pair: false }); b.add(GEO.cone(0.8 * s, 1.4 * s, 5), { pos: [x, y + 5.9 * s, z], c: 0xc4ae84, r: 0.9, tone: 0.15 }); };
-  const barrel = (b, x, y, z, s = 1) => { b.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 9), { pos: [x, y, z], rot: [0, x, 0], scale: s, c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.24, jit: 0.15 }); for (const h of [3.4, 9.6]) b.add(GEO.cyl(5.0 * s, 5.0 * s, 0.7 * s, 9, true), { pos: [x, y + h * s, z], rot: [0, x, 0], ...IRON }); };
-  const ladle = (b, x, y, z) => { b.add(GEO.box(0.3, 5.5, 0.2), { pos: [x, y - 2.9, z], rot: [0, 0, 0.06], ...STEEL }); b.add(GEO.lathe([[0, 0], [0.8, 0.2], [1.1, 0.9]], 6), { pos: [x - 0.2, y - 6.4, z], rot: [1.2, 0, 0], ...COPPER }); };
-  const braid = (b, x, y, z, n = 7) => { b.add(GEO.box(0.2, n * 0.95 + 1, 0.2), { pos: [x, y - n * 0.47, z], c: 0xb8a070, tone: 0.1 }); for (let i = 0; i < n; i++) b.add(GEO.ico(0.78, 0), { pos: [x + Math.sin(i * 2.4) * 0.6, y - 1.2 - i * 0.95, z + Math.cos(i * 2.4) * 0.6], rot: [i, i * 1.3, 0], scale: [1, 1.15, 1], c: i % 2 ? 0xd9c4dc : 0xf4ecee, c2: 0xfaf4ee, r: 0.4, tone: 0.1, pair: false }); };
-  const chilli = (b, x, y, z, n = 13) => { for (let i = 0; i < n; i++) { const a = i * 2.4; b.add(GEO.cone(0.32, 2.3, 4), { pos: [x + Math.cos(a) * 0.55, y - 1.4 - i * 0.44, z + Math.sin(a) * 0.55], rot: [Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], c: i % 3 ? 0xc81e14 : 0xe0401a, r: 0.25, tone: 0.2 }); } };
-  const loaf = (b, x, y, z, ry = 0) => b.add(GEO.ico(1, 1), { pos: [x, y + 0.8, z], rot: [0, ry, 0], scale: [2.2, 0.95, 1.1], c: 0x9a5a26, c2: 0xd9a253, r: 0.8, tone: 0.16, jit: 0.1, pair: false });
+  const sack = (b, x, y, z, s = 1, ry = 0) => { b.add(GEO.ico(1, 2), { pos: [x, y + 2.7 * s, z], rot: [0, ry, 0.1], scale: [2.7 * s, 3.0 * s, 2.1 * s], c: 0x7a6040, c2: 0xb09468, r: 0.9, tone: 0.16, jit: 0.28 * s, pair: false }); b.add(GEO.cone(0.8 * s, 1.4 * s, 9), { pos: [x, y + 5.9 * s, z], c: 0xc4ae84, r: 0.9, tone: 0.15 }); };
+  const barrel = (b, x, y, z, s = 1) => { b.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 15), { pos: [x, y, z], rot: [0, x, 0], scale: s, c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.24, jit: 0.15 }); for (const h of [3.4, 9.6]) b.add(GEO.cyl(5.0 * s, 5.0 * s, 0.7 * s, 15, true), { pos: [x, y + h * s, z], rot: [0, x, 0], ...IRON }); };
+  const ladle = (b, x, y, z) => { b.add(GEO.box(0.3, 5.5, 0.2), { pos: [x, y - 2.9, z], rot: [0, 0, 0.06], ...STEEL }); b.add(GEO.lathe([[0, 0], [0.8, 0.2], [1.1, 0.9]], 11), { pos: [x - 0.2, y - 6.4, z], rot: [1.2, 0, 0], ...COPPER }); };
+  const braid = (b, x, y, z, n = 7) => { b.add(GEO.box(0.2, n * 0.95 + 1, 0.2), { pos: [x, y - n * 0.47, z], c: 0xb8a070, tone: 0.1 }); for (let i = 0; i < n; i++) b.add(GEO.ico(0.78, 1), { pos: [x + Math.sin(i * 2.4) * 0.6, y - 1.2 - i * 0.95, z + Math.cos(i * 2.4) * 0.6], rot: [i, i * 1.3, 0], scale: [1, 1.15, 1], c: i % 2 ? 0xd9c4dc : 0xf4ecee, c2: 0xfaf4ee, r: 0.4, tone: 0.1, pair: false }); };
+  const chilli = (b, x, y, z, n = 13) => { for (let i = 0; i < n; i++) { const a = i * 2.4; b.add(GEO.cone(0.32, 2.3, 6), { pos: [x + Math.cos(a) * 0.55, y - 1.4 - i * 0.44, z + Math.sin(a) * 0.55], rot: [Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], c: i % 3 ? 0xc81e14 : 0xe0401a, r: 0.25, tone: 0.2 }); } };
+  const loaf = (b, x, y, z, ry = 0) => b.add(GEO.ico(1, 2), { pos: [x, y + 0.8, z], rot: [0, ry, 0], scale: [2.2, 0.95, 1.1], c: 0x9a5a26, c2: 0xd9a253, r: 0.8, tone: 0.16, jit: 0.1, pair: false });
   /** a row of jars, bottles, copper and plates between two floor points */
   const dress = (b, a, c, y, step = 2.9) => {
     const n = Math.floor(Math.hypot(c[0] - a[0], c[1] - a[1]) / step);
@@ -128,8 +128,8 @@ export function buildSet(M = MOOD) {
   /** pendant lamp: (x, y, z) is the bulb; it paints its pool into the set, mirrors in the floor and is a practical for the light rig */
   const lampAt = (b, x, y, z, top, o = {}) => {
     const cp = o.copper !== false;
-    b.add(GEO.lathe([[0.4, 3.0], [1.0, 2.4], [3.2, 0.35], [3.5, 0]], 8), { pos: [x, y - 0.7, z], c: cp ? 0x7a3c20 : 0x241f2a, c2: cp ? 0xb86a3c : 0x3a3038, m: 1, r: 0.4, tone: 0.3, pair: false, jit: 0.07 });
-    b.add(GEO.lathe([[3.4, 0.02], [0.95, 2.3], [0.2, 2.8]], 8), { pos: [x, y - 0.7, z], c: 0xa85424, c2: 0xd08040, e: 1.5, r: 0.8, tone: 0.25, pair: false, jit: 0.05 });       // the lit inside of the shade
+    b.add(GEO.lathe([[0.4, 3.0], [1.0, 2.4], [3.2, 0.35], [3.5, 0]], 14), { pos: [x, y - 0.7, z], c: cp ? 0x7a3c20 : 0x241f2a, c2: cp ? 0xb86a3c : 0x3a3038, m: 1, r: 0.4, tone: 0.3, pair: false, jit: 0.07 });
+    b.add(GEO.lathe([[3.4, 0.02], [0.95, 2.3], [0.2, 2.8]], 14), { pos: [x, y - 0.7, z], c: 0xa85424, c2: 0xd08040, e: 1.5, r: 0.8, tone: 0.25, pair: false, jit: 0.05 });       // the lit inside of the shade
     b.add(GEO.ico(0.55, 0), { pos: [x, y, z], c: 0xffd9a0, e: 14, tone: 0.05 });
     b.add(GEO.box(0.16, top - y - 2.3, 0.16), { pos: [x, (top + y + 2.3) / 2, z], c: 0x1c1a20, tone: 0 });
     const k = o.k ?? 1;
@@ -166,16 +166,18 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ floors: wet terracotta in the kitchen, cool stone flags in the corridor
   const solidAt = (x, z) => OCC.some((o, i) => i < 5 && x > o[0] && x < o[1] && z > o[2] && z < o[3]);
-  tiles(fl, R.x0, R.x1, R.z0, R.z1, 0, 4, rd, new THREE.Color().fromArray(M.floorTint), (x, z) => !solidAt(x + 2, z + 2));
-  tiles(fl, K.x0, K.x1, R.z1, K.z1 + 2, 0, 5.2, rd, new THREE.Color().fromArray(M.corrTint), () => true);
+  const FT = { pal: FLOOR_T, vary: 0.13 }, frd = rng(57);          // big flags (about 50 cm), dark terracotta and brown (their own random numbers...)
+  tiles(fl, R.x0, R.x1, R.z0, R.z1, 0, 7, frd, new THREE.Color().fromArray(M.floorTint), (x, z) => !solidAt(x + 3.5, z + 3.5), null, FT);
+  tiles(fl, K.x0, K.x1, R.z1, K.z1 + 2, 0, 6.5, frd, new THREE.Color().fromArray(M.corrTint), () => true, null, FT);
+  { const n = (a, b, s) => { let k = 0; for (let x = a; x < b - 0.05; x += s) k++; return k; }; for (let i = 9 * (n(R.x0, R.x1, 4) * n(R.z0, R.z1, 4) + n(K.x0, K.x1, 5.2) * n(R.z1, K.z1 + 2, 5.2)); i > 0; i--) rd(); }     // (...and the rest of the set is dressed exactly as before)
 
-  // ------------------------------------------------------------------ walls: a stone base course, brick above, arched openings
+  // ------------------------------------------------------------------ walls: a stone base course, dressed stone above (warm grey / beige: the light brings the colour), arched openings
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
     blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.68), rowH: 4.4, minW: 6, maxW: 11, pal: STONE, relief: 0.5, seed });
-    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.68), rowH: 3.1, minW: 4.8, maxW: 8.8, pal: BRICK, relief: 0.4, seed: seed + 1 });
+    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.68), rowH: 3.9, minW: 5.5, maxW: 10.5, pal: MASON, relief: 0.4, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
   wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
@@ -201,11 +203,11 @@ export function buildSet(M = MOOD) {
   { const S = M.sun, sl = Math.hypot(S[0], S[1], S[2]), T = [-S[0] / sl, -S[1] / sl, -S[2] / sl];
     WWIN.forEach((w, i) => { for (let j = 0; j < 2; j++) { const y0 = w.sill + 7 + j * 13, len = y0 / -T[1] * 0.96; rays.ray([R.x0 + 0.5, y0, w.uc + (j ? 2.2 : -2.2)], T.map((c, k) => (c + (k === 1 ? (j - 0.5) * 0.05 : 0)) * len), 4.2, 8.5 + j * 2, M.rayCol, M.rayK * (1.25 - 0.35 * j) * (i % 2 ? 0.85 : 1), true); } }); }
 
-  // ------------------------------------------------------------------ overhead: timber beams, shallow brick vaults between them
+  // ------------------------------------------------------------------ overhead: timber beams, shallow plastered vaults between them
   sh.face = [-12, 0, -28];
   for (let i = 0; i < BAYS.length - 1; i++) for (let s = 0; s < 5; s++) {
     const xa = BAYS[i] + (BAYS[i + 1] - BAYS[i]) * s / 5, xb = BAYS[i] + (BAYS[i + 1] - BAYS[i]) * (s + 1) / 5;
-    for (let j = 0; j < 12; j++) { const z = R.z0 + j * 8.667, lo = (j + s) % 2 ? 0 : 0.2; sh.quad([xa, vaultY(xa) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 8.59], [xa, vaultY(xa) - lo, z + 8.59], { c: BRICK[(rd() * 4) | 0], r: 0.95, tone: 0.2 }); }
+    for (let j = 0; j < 12; j++) { const z = R.z0 + j * 8.667, lo = (j + s) % 2 ? 0 : 0.2; sh.quad([xa, vaultY(xa) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 8.59], [xa, vaultY(xa) - lo, z + 8.59], { c: PLASTER[(rd() * 4) | 0], r: 0.95, tone: 0.14 }); }
   }
   for (const x of BEAMS) {
     for (let j = 0; j < 6; j++) sh.add(GEO.cbox(4.4, 5.6, 17.4, 0.5), { pos: [x, 41.3 + 0.3 * Math.sin(x + j), R.z0 + 8.67 + j * 17.33], rot: [0, 0, 0.03 * Math.sin(x * 2 + j)], c: WOOD_D, c2: 0x5a3a22, r: 0.85, tone: 0.2, jit: 0.3 });
@@ -241,7 +243,7 @@ export function buildSet(M = MOOD) {
       pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 4.4, z: HC + 2.9, rate: 1.6, size: 2.2 });
       if (FLAME.includes(i)) {
         const px = x + 2.9, pz = HC - 2.8;
-        sm.add(GEO.lathe([[0, 0], [2.4, 0], [3.1, 1.1]], 10), { pos: [px, T + 0.4, pz], ...COPPER, jit: 0.06 }); sm.add(GEO.lathe([[3.0, 1.1], [2.3, 0.12], [0, 0.12]], 10), { pos: [px, T + 0.4, pz], c: 0x4a2a1a, m: 0.6, r: 0.4, e: 0.5 });
+        sm.add(GEO.lathe([[0, 0], [2.4, 0], [3.1, 1.1]], 16), { pos: [px, T + 0.4, pz], ...COPPER, jit: 0.06 }); sm.add(GEO.lathe([[3.0, 1.1], [2.3, 0.12], [0, 0.12]], 16), { pos: [px, T + 0.4, pz], c: 0x4a2a1a, m: 0.6, r: 0.4, e: 0.5 });
         sm.add(GEO.box(4.6, 0.4, 0.6), { pos: [px - 0.6, T + 1.5, pz + 4.4], rot: [0, 1.4, 0.1], ...IRON, c: 0x4a3a34 });
         fireAt(px, T + 0.7, pz, 6, 1.7, { h: 2.2, flare: i === 5 || i === 10 });
       } else pot(sm, x + 2.9, T + 0.4, HC - 2.8, 1.8, 2.4, COPPER);
@@ -261,9 +263,9 @@ export function buildSet(M = MOOD) {
   const LZ = HZ1 + 1.4;
   for (let x = hx0 - 1, k = 0; x < hx1; x += 17.25, k++) {
     sm.add(GEO.cbox(17.2, 2.6, 2.4, 0.4), { pos: [x + 8.62, 31, LZ + 0.2], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.2 });
-    const c = [0xb89a7c, 0xa88a6e, 0xc4a686][k % 3], xa = x, xb = x + 17.25;
+    const c = [0xaa9c88, 0x9e9080, 0xb4a690][k % 3], xa = x, xb = x + 17.25;
     sh.quad([xa, 32.2, LZ + 1.2], [xb, 32.2, LZ + 1.2], [xb, 41, LZ - 4.6], [xa, 41, LZ - 4.6], { c, r: 0.95, tone: 0.12, face: [0, 30, 200] });
-    sh.quad([xa, 41, LZ - 4.6], [xb, 41, LZ - 4.6], [xb, 50, LZ - 10.4], [xa, 50, LZ - 10.4], { c: [0xb89a7c, 0xa88a6e, 0xc4a686][(k + 1) % 3], r: 0.95, tone: 0.12, face: [0, 30, 200] });
+    sh.quad([xa, 41, LZ - 4.6], [xb, 41, LZ - 4.6], [xb, 50, LZ - 10.4], [xa, 50, LZ - 10.4], { c: [0xaa9c88, 0x9e9080, 0xb4a690][(k + 1) % 3], r: 0.95, tone: 0.12, face: [0, 30, 200] });
     sh.quad([xa, 32.1, HZ0 + 0.6], [xb, 32.1, HZ0 + 0.6], [xb, 32.1, LZ + 1.2], [xa, 32.1, LZ + 1.2], { c: 0x3a2620, tone: 0.1, face: [0, -1e4, -70] });
   }
   for (const [x, s] of [[hx0 - 1, -1], [hx1 + 0.75, 1]]) { sh.quad([x, 32.2, LZ + 1.2], [x, 50, LZ - 10.4], [x, 50, R.z0], [x, 32.2, R.z0], { c: 0x6f5a4a, r: 0.95, tone: 0.12, face: [x + s * 200, 40, -70] }); sm.add(GEO.cbox(2.4, 3.2, 12, 0.4), { pos: [x + s * 0.2, 28.2, HZ0 + 6], c: STONE[2], r: 0.9, tone: 0.16, jit: 0.2 }); }
@@ -285,10 +287,10 @@ export function buildSet(M = MOOD) {
   // the top: dressed along both edges only, the middle strip is the runway (the chopping and the pastry cook have their own things on the north edge)
   const topItem = (x, z, k, s) => {
     const y = A.top;
-    if (k < 0.16) basket(sm, x, y, z, 0.8); else if (k < 0.3) { bottle(sm, x - 0.8, y, z, 0xb8a02a, 1.15, 0.4); bottle(sm, x + 0.6, y, z + 0.6 * s, 0x3a5a2a, 1.0, 0.05); jr(sm, x + 1.9, y, z, 0.8, 2.2, JARC[(rd() * 8) | 0]); }
+    if (k < 0.16) basket(sm, x, y, z, 0.8, undefined, undefined, 2); else if (k < 0.3) { bottle(sm, x - 0.8, y, z, 0xb8a02a, 1.15, 0.4); bottle(sm, x + 0.6, y, z + 0.6 * s, 0x3a5a2a, 1.0, 0.05); jr(sm, x + 1.9, y, z, 0.8, 2.2, JARC[(rd() * 8) | 0]); }
     else if (k < 0.42) basilPot(sm, fo, x, y, z, 0.62, rd); else if (k < 0.54) stack(sm, x, y, z, 6, 1.8, true); else if (k < 0.66) { loaf(sm, x - 0.9, y, z, 0.3); loaf(sm, x + 1.6, y, z + 0.5 * s, -0.5); }
     else if (k < 0.78) { sm.add(GEO.cbox(5, 0.4, 3.2, 0.12), { pos: [x, y + 0.2, z], rot: [0, 0.1, 0], c: WOOD_L, r: 0.7, tone: 0.12 }); cheeseWedge(sm, x - 1.2, y + 0.4, z - 0.6, 0.6, 2.4, 1.8, 1.3, (x | 0) + 40); }
-    else if (k < 0.9) pot(sm, x, y, z, 1.7, 2.2); else for (let i = 0; i < 4; i++) sm.add(GEO.ico(0.75 + 0.3 * rd(), 0), { pos: [x - 1.5 + i * 1.1, y + 0.75, z + (rd() - 0.5)], rot: [rd(), rd(), 0], c: [0x4f8f2f, 0x86b03a, 0xe0a82a, 0x7a2a5a][i % 4], r: 0.5, tone: 0.25, pair: false });
+    else if (k < 0.9) pot(sm, x, y, z, 1.7, 2.2); else for (let i = 0; i < 4; i++) sm.add(GEO.ico(0.75 + 0.3 * rd(), 2), { pos: [x - 1.5 + i * 1.1, y + 0.75, z + (rd() - 0.5)], rot: [rd(), rd(), 0], c: [0x4f8f2f, 0x86b03a, 0xe0a82a, 0x7a2a5a][i % 4], r: 0.5, tone: 0.25, pair: false });
   };
   for (let x = A.x0 + 9; x < A.x1 - 15; x += 6.2) {
     if (Math.abs(x + 12) > 8.5 && Math.abs(x - 27) > 9.5) topItem(x + (rd() - 0.5), A.z0 + 2.4, rd(), 1);          // (stations of src/world/crowd.js: chop x = -12, pastry x = 27)
@@ -340,12 +342,13 @@ export function buildSet(M = MOOD) {
     sack(sm, 83.5, 0, 10.5, 0.9, 0.5); barrel(big, 83, 0, 18, 0.9);
   }
   { // the brick oven: its mouth looks down the north aisle
+    const OVB = [0x8a5e4c, 0x7a5444, 0x956a56, 0x6e4c40, 0x8a7668, 0x9a7a62];      // old, smoke-dulled brick (the fire in its mouth gives the colour)
     const O = OVEN, face = (u, v, d) => [O.x - d, v, u], mouth = { uc: O.uc, hw: O.hw, sill: O.sill, vA: O.vA }, keep = (m) => (u, v) => !inArch(u, v, mouth, m), PAL = [0xa3563a, 0x8a4a36, 0xb86a4a];
     sh.face = [20, 20, O.uc];
-    blocks(sh, face, O.z0, O.z1, 0, 34, { keep: keep(2.4), rowH: 2.8, minW: 4, maxW: 7, pal: BRICK, relief: 0.4, seed: 71 }); backing(sh, face, O.z0, O.z1, 0, 34, keep(1.2), 2);
+    blocks(sh, face, O.z0, O.z1, 0, 34, { keep: keep(2.4), rowH: 2.8, minW: 4, maxW: 7, pal: OVB, relief: 0.4, seed: 71 }); backing(sh, face, O.z0, O.z1, 0, 34, keep(1.2), 2);
     arch(sh, face, mouth, { ring: 3.4, depth: 8, proud: 0.7, pal: PAL, n: 9, seed: 8, block: 2.6, back: 0x2a1410 });
     sh.quad([O.x, O.sill, O.uc - O.hw], [O.x, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc - O.hw], { c: 0x3a221a, face: [O.x, 1e3, O.uc] });
-    for (const [z, s] of [[O.z0, -1], [O.z1, 1]]) { const m = (u, v, d) => [u, v, z + s * d]; sh.face = [83, 20, z + s * 60]; blocks(sh, m, O.x, R.x1, 0, 34, { rowH: 2.8, minW: 4, maxW: 7, pal: BRICK, seed: 73 + s }); backing(sh, m, O.x, R.x1, 0, 34, null); }
+    for (const [z, s] of [[O.z0, -1], [O.z1, 1]]) { const m = (u, v, d) => [u, v, z + s * d]; sh.face = [83, 20, z + s * 60]; blocks(sh, m, O.x, R.x1, 0, 34, { rowH: 2.8, minW: 4, maxW: 7, pal: OVB, seed: 73 + s }); backing(sh, m, O.x, R.x1, 0, 34, null); }
     for (let i = 0; i < 3; i++) {            // the hood tapers up into the vault
       const t0 = i / 3, t1 = (i + 1) / 3, za = (t) => O.z0 + 7 * t, zb = (t) => O.z1 - 7 * t, xf = (t) => O.x + 5 * t, y = (t) => 35 + 15 * t, c = [0xb89a7c, 0xa88a6e, 0xc4a686][i];
       sh.quad([xf(t0), y(t0), za(t0)], [xf(t0), y(t0), zb(t0)], [xf(t1), y(t1), zb(t1)], [xf(t1), y(t1), za(t1)], { c, r: 0.95, tone: 0.12, face: [-100, 40, O.uc] });
