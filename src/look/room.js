@@ -10,22 +10,23 @@ export const R = { x0: -100, x1: 100, z0: -64, z1: 64, spring: 60, crown: 74, da
 const VR = 153.3, VCY = -79.3;
 export const vaultY = (z) => VCY + Math.sqrt(VR * VR - z * z);
 export const HERO = { x: -5, z: 18, s: 0.8 };                                // where the hero camera stands (on the dais)
-export const WIN = { uc: -41, hw: 13.5, sill: 19, vA: 46, z: -64 };
+export const WIN = { uc: -48, hw: 17, sill: 20, vA: 43, z: -64 };
 export const NICHE = { uc: -14, hw: 7, sill: 22, vA: 37 };
-export const OVEN = { x: 42, z: -52, hw: 7, base: 14, vA: 19, x0: 26, x1: 58 };
+export const OVEN = { x: 62, z: -52, hw: 7, base: 14, vA: 19, x0: 46, x1: 78 };
 export const CAULDRON = { x: -25.5, z: -5.5, rim: 10.4, k: 0.95 };
-export const STOVE = { x0: 22, x1: 40, z0: -30, z1: -18, h: 12.5, pan: [26.6, 13.2, -21.2] };
-export const ISLAND = { x0: -18, x1: 7, z0: -40, z1: -29, h: 12.5 };
-export const RAIL = { x0: -16, x1: 24, y: 28.5, z: -14 };
-export const LAMPS = [[-9.5, 19, -11], [2, 23, -22], [-7, 26, -40], [19.5, 20.5, -12], [-52, 27, -28], [46, 27, -31], [-62, 27, 30], [50, 27, 34], [2, 28, 44], [80, 27, -40], [-82, 27, -40], [-36, 26, 6]];
+export const STOVE = { x0: 20.5, x1: 38.5, z0: -17, z1: -5, h: 12.5, pan: [23.8, 13.2, -7.5] };
+export const ISLAND = { x0: -18, x1: 7, z0: -31, z1: -20, h: 12.5 };
+export const RAIL = { x0: -14.5, x1: 10.5, y: 30, z: -14 };
+export const LAMPS = [[-9.5, 19, -11], [2, 23, -22], [-7, 26, -40], [31, 24, -15], [-52, 27, -28], [46, 27, -31], [-62, 27, 30], [50, 27, 34], [2, 28, 44], [80, 27, -40], [-82, 27, -40], [-36, 26, 6]];
 // wall lanterns (emissive + a baked pool of light on the masonry; no real light): x, y, z, and the side they hang out to
-export const SCONCES = [[-99, 30, -36, 1, 0], [-99, 30, 4, 1, 0], [-99, 30, 40, 1, 0], [99, 30, 6, -1, 0], [99, 30, 44, -1, 0], [72, 33, -63, 0, 1], [-76, 33, -63, 0, 1], [-66, 30, 63, 0, -1], [30, 30, 63, 0, -1]];
+export const SCONCES = [[-99, 30, -36, 1, 0], [-99, 30, 4, 1, 0], [-99, 30, 40, 1, 0], [99, 30, 6, -1, 0], [99, 30, 44, -1, 0], [90, 33, -63, 0, 1], [-76, 33, -63, 0, 1], [-66, 30, 63, 0, -1], [30, 30, 63, 0, -1]];
 // footprints that darken the floor around them (painted contact shadow): x0, x1, z0, z1
-const OCC = [[-100, -89, -28, -4], [-18, 7, -40, -29], [22, 40, -30, -18], [42, 54, -30, -20], [26, 58, -64, -52], [-32.5, -18.5, -12.5, 1.5], [-62, -22, -64, -55], [-50, -24, -40, -30]];
+const OCC = [[-100, -89, -28, -4], [-18, 7, -31, -20], [20.5, 38.5, -17, -5], [40.5, 52.5, -17, -7], [46, 78, -64, -52], [-32.5, -18.5, -12.5, 1.5], [-62, -22, -64, -55], [-50, -24, -40, -30]];
 
-const COPPER = { c: 0xc8703f, m: 1, r: 0.3, tone: 0.3, pair: false }, IRON = { c: 0x24212a, m: 0.7, r: 0.5, tone: 0.2 }, STEEL = { c: 0xa9a9b4, m: 1, r: 0.3, tone: 0.15 };
+const COPPER = { c: 0xd27a50, m: 1, r: 0.3, tone: 0.2, hue: 0.12, pair: false }, IRON = { c: 0x24212a, m: 0.7, r: 0.5, tone: 0.2 }, STEEL = { c: 0xa9a9b4, m: 1, r: 0.3, tone: 0.15 };
 const WOOD = 0x7a5232, WOOD_D = 0x4a2f1c, WOOD_L = 0xa07a52, TEAL = 0x3f8a80, TEAL_D = 0x2c6a66, STONE = [0x8d8279, 0x7a7078, 0x9a8e80, 0x6f6a74, 0x857a70], BRICK = [0x9a5a40, 0x8a4a36, 0xa86a4a, 0x7d4634, 0x8d8279, 0xa3765a];
-const TILE = [0x7a4a36, 0x6c4030, 0x86543c, 0x643c36, 0x744a3c, 0x8c5c42, 0x5c3a36];
+const TILE = [0x8a4a30, 0x6c3a2a, 0x9c5a38, 0x5c3430, 0x7a4636, 0xa8643e, 0x4c2e2c, 0xb06a44, 0x80503a];
+const PLANK = [0x3a261c, 0x44291c, 0x30211c, 0x4c3020, 0x362620, 0x2a1e1c];
 
 /** Baked look of a vertex: ambient occlusion (towards the floor, the corners and under the vault, and round furniture feet) and the light of every lamp and fire. */
 export function makeShade(bake) {
@@ -44,10 +45,11 @@ export function makeShade(bake) {
       const dx = l.p[0] - x, dy = l.p[1] - y, dz = l.p[2] - z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > l.rad * l.rad * 16) continue;
       // matt surfaces take the light softly (wrapped); metal only mirrors it: facets that face the source flare up, the others stay dark
-      const d = Math.sqrt(d2) || 1, ndl = Math.max(0, (nx * dx + ny * dy + nz * dz) / d), f = l.k * (metal ? 0.1 + 1.25 * ndl * ndl : ndl * 0.85 + 0.15) / (1 + d2 / (l.rad * l.rad)) ** 1.5;
-      br += l.c[0] * f; bg += l.c[1] * f; bb += l.c[2] * f;
+      const d = Math.sqrt(d2) || 1, ndl = Math.max(0, (nx * dx + ny * dy + nz * dz) / d), f = l.k * (metal ? 0.06 + 0.9 * ndl * ndl : ndl * 0.85 + 0.15) / (1 + d2 / (l.rad * l.rad)) ** 1.5;
+      // (a fire seen in metal is a bright orange-yellow reflection, not the deep red its light paints on a matt wall)
+      if (metal) { br += l.c[0] * f; bg += Math.max(l.c[1], l.c[0] * 0.44) * f; bb += Math.max(l.c[2], l.c[0] * 0.2) * f; } else { br += l.c[0] * f; bg += l.c[1] * f; bb += l.c[2] * f; }
     }
-    if (metal) { const h = hash(Math.floor(i / 9) * 0.731, 3.3), k = 0.3 + 2.6 * h * h * h, hot = sstep(0.72, 1, h); br *= k; bg *= k * (1.25 + 1.1 * hot); bb *= k * (1.3 + 2.2 * hot); }      // the brightest facets also go yellower, as a real highlight does
+    if (metal) { const h = hash(Math.floor(i / 9) * 0.731, 3.3), k = 0.82 + 1.05 * h * h * h, hot = sstep(0.8, 1, h); br *= k; bg *= k * (1.0 + 0.4 * hot); bb *= k * (1.0 + 0.9 * hot); }      // the brightest facets also go yellower, as a real highlight does
     B[i] = (br + bake.amb[0]) * ao; B[i + 1] = (bg + bake.amb[1]) * ao; B[i + 2] = (bb + bake.amb[2]) * ao;
   };
 }
@@ -100,7 +102,7 @@ function tiles(b, x0, x1, z0, z1, y, s, rd, tint, cx, cz) {
   for (let x = x0; x < x1 - 0.05; x += s) for (let z = z0; z < z1 - 0.05; z += s) {
     const g = 0.016 * s, bv = 0.035 * s, xa = x + g, xb = Math.min(x + s, x1) - g, za = z + g, zb = Math.min(z + s, z1) - g, tl = 0.022 * s, wet = rd();
     const ha = y + (rd() - 0.5) * tl, hb = y + (rd() - 0.5) * tl, hc = y + (rd() - 0.5) * tl, hd = y + (rd() - 0.5) * tl, k = rd();
-    T.set(TILE[(rd() * TILE.length) | 0]); if (k < 0.12) T.multiplyScalar(0.62); else if (k > 0.9) T.lerp(_pale, 0.3); T.multiply(tint);
+    T.set(TILE[(rd() * TILE.length) | 0]); T.multiplyScalar(0.72 + 0.56 * rd()); if (k < 0.12) T.multiplyScalar(0.62); else if (k > 0.9) T.lerp(_pale, 0.3); T.multiply(tint);
     const o = { c: T.clone(), r: wet < 0.7 ? 0.1 + 0.1 * rd() : 0.26 + 0.3 * rd(), tone: 0.2, split: 0.04, face: [x, 1e4, z] };
     const near = Math.abs(x - cx) < 46 && Math.abs(z - cz) < 60;                 // bevels only where the camera can come close
     if (!near) { b.quad([xa, ha, za], [xa, hb, zb], [xb, hc, zb], [xb, hd, za], o); continue; }
@@ -110,12 +112,30 @@ function tiles(b, x0, x1, z0, z1, y, s, rd, tint, cx, cz) {
   }
 }
 const _pale = new THREE.Color(0xc98a62);
+/** a worn, wet wooden floor: long boards laid east-west with staggered butt joints; every board its own tone, tilt and sheen */
+function planks(b, x0, x1, z0, z1, y, rd, tint, cx) {
+  const T = new THREE.Color();
+  b.quad([x0, y - 0.14, z0], [x0, y - 0.14, z1], [x1, y - 0.14, z1], [x1, y - 0.14, z0], { c: 0x0c0808, tone: 0, r: 0.5, face: [0, 1e4, 0] });
+  for (let z = z0; z < z1 - 0.05;) {
+    const w = Math.min(z1 - z, 1.15 + 0.8 * rd()); let x = x0 - rd() * 8;
+    while (x < x1 - 0.05) {
+      const near = Math.abs(x - cx) < 40, len = near ? 5 + rd() * 7 : 24 + rd() * 16, xa = Math.max(x, x0) + 0.035, xb = Math.min(x + len, x1) - 0.035, za = z + 0.03, zb = z + w - 0.03, k = rd(); x += len;
+      if (xb - xa < 0.3) continue;
+      T.set(PLANK[(rd() * PLANK.length) | 0]); if (k < 0.15) T.multiplyScalar(0.7); else if (k > 0.88) T.multiplyScalar(1.3); T.multiply(tint);
+      const t = () => y + (rd() - 0.5) * 0.035, o = { c: T.clone(), r: rd() < 0.75 ? 0.1 + 0.12 * rd() : 0.3 + 0.3 * rd(), tone: 0.16, split: 0.05, face: [xa, 1e4, za] };
+      if (!near) { b.quad([xa, t(), za], [xa, t(), zb], [xb, t(), zb], [xb, t(), za], o); continue; }
+      const n = Math.max(1, Math.round((xb - xa) / 4.5)); let ha = t(), hb = t();           // a long board is a few facets end to end: each mirrors the lamps a little differently
+      for (let i = 0; i < n; i++) { const u0 = xa + (xb - xa) * i / n, u1 = xa + (xb - xa) * (i + 1) / n, hc = t(), hd = t(); b.quad([u0, ha, za], [u0, hb, zb], [u1, hc, zb], [u1, hd, za], o); ha = hd; hb = hc; }
+    }
+    z += w;
+  }
+}
 
 // ------------------------------------------------------------------ props (all written into a builder at a position)
 function pan(b, x, y, z, r, ry, len = 5.5) {      // a hanging copper pan: hook point at the top of its handle
   b.push([x, y, z], [0, ry, 0.12 * Math.sin(x * 3)]);
   b.add(GEO.box(0.5, len, 0.22), { pos: [0, -len / 2, 0], ...IRON, c: 0x6a4a3a, jit: 0.04 });
-  b.add(GEO.lathe([[0, 0], [r * 0.84, 0], [r, 1.0]], 10), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], ...COPPER, jit: r * 0.035 });
+  b.add(GEO.lathe([[0, 0], [r * 0.84, 0], [r, 1.0]], 10), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], ...COPPER, e: 0.3, jit: r * 0.035 });        // (a little of their own glow: polished copper under the lamps)
   b.add(GEO.lathe([[r * 0.96, 1.0], [r * 0.8, 0.12], [0, 0.12]], 10), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], c: 0xa88a78, m: 1, r: 0.34, tone: 0.3, pair: false, jit: r * 0.03 });
   b.pop();
 }
@@ -198,11 +218,13 @@ function crumbs(b, x, y, z, n, spread, rd, c = 0xf6e2a4) { for (let i = 0; i < n
 export function buildRoom(M) {
   const shade = makeShade(M.bake), rd = rng(11);
   const sh = new FB(1), pr = new FB(2), fo = new FB(3), cl = new FB(4), fl = new FB(5);        // shell, props, foliage (two-sided), cloth (textured), wet floor
+  pr.dent = M.dent ?? 0.24;                                                                  // how hammered the metal is (read once, when the mesh is built)
   sh.face = [0, 28, 0];
 
   // ---- floors: wet terracotta, every tile a slightly tilted facet so that each mirrors a different piece of the room
   const tint = new THREE.Color().fromArray(M.floorTint || [1, 1, 1]);
-  tiles(fl, R.x0, R.x1, R.z0, R.daisZ, 0, 4, rd, tint, HERO.x, HERO.z); tiles(fl, R.x0, R.x1, R.daisZ, R.z1, R.daisH, 2.8, rd, tint, HERO.x, HERO.z);
+  tiles(fl, R.x0, R.x1, R.z0, R.daisZ, 0, 4, rd, tint, HERO.x, HERO.z);
+  if (M.planks) planks(fl, R.x0, R.x1, R.daisZ, R.z1, R.daisH, rd, new THREE.Color().fromArray(M.planks), HERO.x); else tiles(fl, R.x0, R.x1, R.daisZ, R.z1, R.daisH, 2.5, rd, tint, HERO.x, HERO.z);
   for (let x = R.x0; x < R.x1; x += 10) pr.add(GEO.cbox(9.8, R.daisH + 0.1, 1.4, 0.3), { pos: [x + 5, R.daisH / 2 - 0.02, R.daisZ - 0.3], c: STONE[(rd() * 5) | 0], r: 0.5, tone: 0.14, jit: 0.1 });
 
   // ---- walls
@@ -260,18 +282,17 @@ export function buildRoom(M) {
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2; pr.add(GEO.cbox(3.6, 2.0 + 0.5 * rd(), 2.2, 0.4), { pos: [Math.cos(a) * 6.0, 1.0, Math.sin(a) * 6.0], rot: [0, -a + 1.57, 0], c: STONE[(rd() * 5) | 0], r: 0.85, tone: 0.14, jit: 0.2 }); }
   pr.add(GEO.cyl(5.0, 5.0, 0.5, 9), { pos: [0, 0.6, 0], c: 0xff5a1a, e: 4, tone: 0.5, pair: false, jit: 0.2 });
   for (let i = 0; i < 7; i++) pr.add(GEO.cyl(0.5, 0.6, 5.2, 5), { pos: [Math.cos(i * 2.4) * 2.4, 1.0 + (i % 2) * 0.5, Math.sin(i * 2.4) * 2.4], rot: [1.57, i * 0.9, 0], c: 0x3a1c12, e: 0.5, tone: 0.3 });       // charred logs
-  pr.dent = 0.36;
-  pr.add(GEO.lathe([[0, 2.5], [3.3, 2.55], [5.0, 3.2], [6.2, 4.3], [6.9, 5.5], [7.25, 6.7], [7.35, 7.9], [7.2, 9.0], [6.85, 9.9], [6.9, 10.6]], 20), { c: 0x7a3a1c, c2: 0xf0a468, m: 1, r: 0.32, tone: 0.26, pair: false, jit: 0.2 });      // every triangle its own facet: hammered copper
-  pr.add(GEO.torus(7.05, 0.62, 5, 16), { pos: [0, 10.7, 0], rot: [1.5708, 0, 0], c: 0xffb888, m: 1, r: 0.22, tone: 0.3, e: 0.16 });
-  pr.add(GEO.lathe([[6.7, 10.7], [6.2, 9.8], [0, 9.5]], 12), { c: 0x9a3a16, c2: 0x5a2410, m: 0.2, r: 0.3, tone: 0.25, e: 0.06 });
-  for (const a of [0.42, -2.6]) {
-    pr.push([Math.cos(a) * 7.25, 8.7, Math.sin(a) * 7.25], [0, 1.5708 - a, 0]);
-    pr.add(GEO.torus(2.1, 0.42, 5, 8, Math.PI), { rot: [1.95, 0, 0], c: 0xf0a878, m: 1, r: 0.28, tone: 0.3, pair: false });
-    for (const sx of [-2.1, 2.1]) pr.add(GEO.cbox(1.3, 1.7, 0.6, 0.15), { pos: [sx, 0, 0.1], c: 0xd08a5a, m: 1, r: 0.35, tone: 0.25 });
+  pr.add(GEO.lathe([[0, 2.5], [4.0, 2.55], [6.0, 2.9], [6.9, 3.6], [7.25, 4.6], [7.36, 5.8], [7.4, 7.0], [7.4, 8.2], [7.38, 9.4], [7.3, 10.6]], 40), { c: 0x8a4a2c, c2: 0xd88a5a, m: 1, r: 0.3, tone: 0.12, hue: 0.1, pair: false, jit: 0.1 });      // every triangle its own facet: hammered copper
+  pr.add(GEO.torus(7.3, 0.6, 5, 24), { pos: [0, 10.7, 0], rot: [1.5708, 0, 0], c: 0xf0aa7c, m: 1, r: 0.22, tone: 0.16, hue: 0.1, e: 0.1 });
+  pr.add(GEO.lathe([[6.9, 10.7], [6.4, 9.8], [0, 9.5]], 12), { c: 0x9a3a16, c2: 0x5a2410, m: 0.2, r: 0.3, tone: 0.25, e: 0.06 });
+  for (const a of [0.95, -2.3]) {
+    pr.push([Math.cos(a) * 7.45, 8.6, Math.sin(a) * 7.45], [0, 1.5708 - a, 0]);
+    pr.add(GEO.torus(2.2, 0.42, 5, 9, Math.PI), { rot: [1.95, 0, 0], c: 0xf0a878, m: 1, r: 0.28, tone: 0.16, hue: 0.1, pair: false });
+    for (const sx of [-2.2, 2.2]) pr.add(GEO.cbox(1.3, 1.7, 0.6, 0.15), { pos: [sx, 0, 0.1], c: 0xd08a5a, m: 1, r: 0.35, tone: 0.16, hue: 0.1 });
     pr.pop();
   }
   for (let i = 0; i < 3; i++) pr.add(GEO.box(0.9, 2.6, 0.9), { pos: [Math.cos(i * 2.09 + 0.5) * 4.6, 1.4, Math.sin(i * 2.09 + 0.5) * 4.6], ...IRON });
-  pr.dent = 0.24; pr.pop();
+  pr.pop();
 
   // ---- the island: distressed teal paint, plates on its shelves, worn timber top
   const I = ISLAND, ix = (I.x0 + I.x1) / 2, iz = (I.z0 + I.z1) / 2, tl = (k) => ({ c: [0x6f6a50, 0x4a7a6e, 0x5a6a52][k % 3], c2: [TEAL, TEAL_D, 0x4a968a][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
@@ -316,9 +337,9 @@ export function buildRoom(M) {
   pr.add(GEO.lathe([[0, 0], [2.4, 0], [3.1, 1.1]], 10), { pos: S.pan, ...COPPER, jit: 0.06 }); pr.add(GEO.lathe([[3.0, 1.1], [2.3, 0.12], [0, 0.12]], 10), { pos: S.pan, c: 0x4a2a1a, m: 0.6, r: 0.4, e: 0.5 });
   pr.add(GEO.cbox(5, 0.4, 0.6, 0.12), { pos: [S.pan[0] - 5.2, S.pan[1] + 1.3, S.pan[2] + 0.6], rot: [0, 0.12, 0.1], ...IRON, c: 0x4a3a34 });
   pr.add(GEO.lathe([[0, 0], [2.5, 0], [2.6, 3.8], [2.8, 3.9]], 9), { pos: [S.x1 - 4.6, S.h + 0.4, S.z1 - 3.2], ...STEEL, jit: 0.05 });
-  table(42, 54, -30, -20, 12.4, WOOD);
-  basilPot(pr, fo, 50, 12.4, -24, 1.0, rd); pr.add(GEO.lathe([[0, 0], [2.0, 0], [2.0, 4.6], [1.6, 5.0]], 8), { pos: [45, 12.4, -26], ...STEEL, jit: 0.05 });
-  pr.add(GEO.cyl(1.7, 1.7, 0.4, 8), { pos: [45, 17.5, -26], ...STEEL, c: 0x8a8a94 });
+  table(40.5, 52.5, -17, -7, 12.4, WOOD);
+  basilPot(pr, fo, 48.5, 12.4, -11, 1.0, rd); pr.add(GEO.lathe([[0, 0], [2.0, 0], [2.0, 4.6], [1.6, 5.0]], 8), { pos: [43.5, 12.4, -13], ...STEEL, jit: 0.05 });
+  pr.add(GEO.cyl(1.7, 1.7, 0.4, 8), { pos: [43.5, 17.5, -13], ...STEEL, c: 0x8a8a94 });
 
   // ---- niche shelves + wall shelves with jars; shelves of copper pots high on the east side
   for (const y of [NICHE.sill + 0.2, NICHE.sill + 7, NICHE.sill + 14]) {
@@ -332,16 +353,16 @@ export function buildRoom(M) {
   pr.add(GEO.cbox(26, 0.8, 4.2, 0.2), { pos: [10, 41, R.z0 + 2.3], c: WOOD, tone: 0.16, jit: 0.1 });                                        // top shelf: copper pots and a row of bottles
   for (let i = 0; i < 5; i++) pr.add(GEO.lathe([[0, 0], [1.5 + (i % 3) * 0.35, 0], [1.8 + (i % 3) * 0.35, 2.4 + (i % 2)]], 8), { pos: [0.5 + i * 3.6, 41.4, R.z0 + 2.4], ...COPPER, jit: 0.06 });
   for (let i = 0; i < 4; i++) bottle(pr, 18 + i * 1.7, 41.4, R.z0 + 2.2 + (i % 2) * 0.6, [0x3a5a2a, 0xb8a02a, 0x6a2a2a, 0x9aa89a][i], 1.0, 0.1);
-  pr.add(GEO.cbox(30, 0.9, 5, 0.2), { pos: [76, 30, R.z0 + 2.7], c: WOOD, tone: 0.16, jit: 0.1 }); for (let i = 0; i < 6; i++) pr.add(GEO.lathe([[0, 0], [1.8 + (i % 3) * 0.4, 0], [2.1 + (i % 3) * 0.4, 3 + (i % 2)]], 8), { pos: [64 + i * 4.8, 30.5, R.z0 + 2.8], ...COPPER, jit: 0.06 });
+  pr.add(GEO.cbox(19, 0.9, 5, 0.2), { pos: [34.5, 30, R.z0 + 2.7], c: WOOD, tone: 0.16, jit: 0.1 }); for (let i = 0; i < 4; i++) pr.add(GEO.lathe([[0, 0], [1.8 + (i % 3) * 0.4, 0], [2.1 + (i % 3) * 0.4, 3 + (i % 2)]], 8), { pos: [27.5 + i * 4.7, 30.5, R.z0 + 2.8], ...COPPER, jit: 0.06 });
 
   // ---- the hanging rail: copper pans, ladles, a garlic braid, chillies
   const RL = RAIL; pr.add(GEO.cbox(RL.x1 - RL.x0, 0.55, 0.55, 0.12), { pos: [(RL.x0 + RL.x1) / 2, RL.y, RL.z], ...IRON, jit: 0.05 });
-  for (const x of [RL.x0 + 1, 0, RL.x1 - 1]) pr.add(GEO.box(0.22, 50 - RL.y, 0.22), { pos: [x, (50 + RL.y) / 2, RL.z], ...IRON });
-  [[-13.5, 2.5, 0.2, 5.5], [-8.6, 2.0, -0.5, 4.2], [-3.4, 2.9, 0.35, 6], [1.8, 2.2, -0.25, 4.6], [6.4, 2.6, 0.5, 5.6], [20.5, 2.1, -0.4, 4.4]].forEach(([x, r, ry, len]) => pan(pr, x, RL.y - 0.3, RL.z, r, ry, len));
-  for (let i = 0; i < 9; i++) garlic(pr, 11.6 + Math.sin(i * 2.4) * 0.8, RL.y - 1.8 - i * 0.85, RL.z + Math.cos(i * 2.4) * 0.8, 1.25, i);
-  pr.add(GEO.box(0.2, 9, 0.2), { pos: [11.6, RL.y - 4.5, RL.z], c: 0xb8a070, tone: 0.1 });
-  for (let i = 0; i < 16; i++) { const a = i * 2.4; pr.add(GEO.cone(0.3, 2.2, 4), { pos: [16 + Math.cos(a) * 0.55, RL.y - 1.6 - i * 0.42, RL.z + Math.sin(a) * 0.55], rot: [Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], c: i % 3 ? 0xc81e14 : 0xe0401a, r: 0.25, tone: 0.2 }); }
-  for (const x of [-11, 4]) { pr.add(GEO.box(0.3, 6.5, 0.2), { pos: [x, RL.y - 3.4, RL.z], rot: [0, 0, 0.06], ...STEEL }); pr.add(GEO.lathe([[0, 0], [0.8, 0.2], [1.1, 0.9]], 6), { pos: [x - 0.2, RL.y - 7.4, RL.z], rot: [1.2, 0, 0], ...COPPER }); }
+  for (const x of [RL.x0 + 1, -1.6, RL.x1 - 1]) pr.add(GEO.box(0.22, 50 - RL.y, 0.22), { pos: [x, (50 + RL.y) / 2, RL.z], ...IRON });
+  [[-12, 2.5, 0.2, 5.5], [-7.6, 2.0, -0.5, 4.2], [-3.4, 2.7, 0.35, 6], [2.6, 2.3, -0.25, 4.6], [6.4, 2.0, 0.5, 5.6]].forEach(([x, r, ry, len]) => pan(pr, x, RL.y - 0.3, RL.z, r, ry, len));
+  for (let i = 0; i < 9; i++) garlic(pr, 9.2 + Math.sin(i * 2.4) * 0.8, RL.y - 1.8 - i * 0.85, RL.z + Math.cos(i * 2.4) * 0.8, 1.25, i);
+  pr.add(GEO.box(0.2, 9, 0.2), { pos: [9.2, RL.y - 4.5, RL.z], c: 0xb8a070, tone: 0.1 });
+  for (let i = 0; i < 16; i++) { const a = i * 2.4; pr.add(GEO.cone(0.3, 2.2, 4), { pos: [-0.3 + Math.cos(a) * 0.55, RL.y - 1.6 - i * 0.42, RL.z + Math.sin(a) * 0.55], rot: [Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], c: i % 3 ? 0xc81e14 : 0xe0401a, r: 0.25, tone: 0.2 }); }
+  for (const x of [-9.8, 4.6]) { pr.add(GEO.box(0.3, 6.5, 0.2), { pos: [x, RL.y - 3.4, RL.z], rot: [0, 0, 0.06], ...STEEL }); pr.add(GEO.lathe([[0, 0], [0.8, 0.2], [1.1, 0.9]], 6), { pos: [x - 0.2, RL.y - 7.4, RL.z], rot: [1.2, 0, 0], ...COPPER }); }
 
   // ---- pendant lamps
   LAMPS.forEach((l, i) => lamp(pr, l[0], l[1], l[2], M.copperLamps || i === 0));
@@ -351,11 +372,11 @@ export function buildRoom(M) {
   bougainvillea(fo, wl - 5, 60, R.z0 + 1.8, 300, 5.5, 30, 1.6, rd, g); bougainvillea(fo, wl + 5, 64, R.z0 + 2, 160, 8, 7, 1.6, rd, g); bougainvillea(fo, wr + 3, 60, R.z0 + 1.8, 150, 4, 16, 1.4, rd, g);
   vine(fo, wl - 6, 58, R.z0 + 2, 40, 5, 36, 1.2, rd, M.leafGlow); vine(fo, wr + 4, 56, R.z0 + 2, 20, 3, 20, 1.2, rd, M.leafGlow);
   // a long trailing vine with big leaves down the left edge of the hero frame (golden reference), from a beam hook
-  { let vx = -12.6, vz = 12.5; for (let i = 0; i < 16; i++) { const y = 17 - i * 0.62; vx += (rd() - 0.5) * 0.5; leaf(fo, [vx, y, vz + (rd() - 0.5) * 0.6], (i % 2 ? 1.2 : -1.9) + (rd() - 0.5), 0.5 + rd() * 0.8, 1.3 + rd() * 1.2, [0x4f8f2f, 0x6aa838, 0x86b03a, 0x3f7a2a][i % 4], 0.46, M.leafGlow); }
-    pr.add(GEO.box(0.12, 10, 0.12), { pos: [-12.6, 12.2, 12.5], c: 0x4a5a2a, tone: 0.2, jit: 0.25 }); }
+  if (!M.night) { let vx = -11.7, vz = 12.5; for (let i = 0; i < 17; i++) { const y = 17 - i * 0.62; vx += (rd() - 0.5) * 0.4; leaf(fo, [vx, y, vz + (rd() - 0.5) * 0.6], (i % 2 ? 1.2 : -1.9) + (rd() - 0.5), 0.5 + rd() * 0.8, 1.3 + rd() * 1.2, [0x3f7a2a, 0x4f8f2f, 0x5a9a34, 0x2f6a26][i % 4], 0.46, M.leafGlow * 0.5); }
+    pr.add(GEO.box(0.12, 11, 0.12), { pos: [-11.7, 11.8, 12.5], c: 0x4a5a2a, tone: 0.2, jit: 0.2 }); }
   // the planter that hangs into the top-left corner of the hero frame
-  pr.add(GEO.lathe([[0, 0], [1.6, 0.3], [2.4, 2.2]], 7), { pos: [-16, 21, 2], c: 0xa8552e, r: 0.85, tone: 0.18, jit: 0.06 }); pr.add(GEO.box(0.14, 34, 0.14), { pos: [-16, 40, 2], ...IRON });
-  bougainvillea(fo, -16, 22, 2, 420, 3.4, 10, 2.6, rd, g, 0.5); vine(fo, -17.5, 22, 2, 22, 2.6, 9, 2.4, rd, M.leafGlow);
+  pr.add(GEO.lathe([[0, 0], [1.6, 0.3], [2.4, 2.2]], 7), { pos: [-19.2, 20.4, 2], c: 0xa8552e, r: 0.85, tone: 0.18, jit: 0.06 }); pr.add(GEO.box(0.14, 34, 0.14), { pos: [-19.6, 40, 2], ...IRON });
+  bougainvillea(fo, -19.2, 21.4, 2, 520, 3.4, 8, 2.6, rd, g * 2.2, 0.75); vine(fo, -21, 22, 2, 22, 2.6, 8, 2.4, rd, M.leafGlow);
   // potted basil + geraniums on the window counter and the dais edge
   basilPot(pr, fo, -40, 13, -57, 0.8, rd); basilPot(pr, fo, 60, R.daisH, 14, 1.2, rd); basilPot(pr, fo, -70, R.daisH, 13, 1.3, rd);
 
@@ -367,7 +388,7 @@ export function buildRoom(M) {
     pr.add(GEO.cone(1.7, 1.3, 5), { pos: [px, y + 1.95, pz], ...IRON }); pr.add(GEO.cyl(1.3, 1.0, 0.35, 5), { pos: [px, y - 1.45, pz], ...IRON });
   }
   // ---- a painted dresser on the west wall: plates, jars and copper (the long empty wall of the wide shots)
-  pr.push([-96.5, 0, -16], [0, 1.5708, 0]);
+  pr.push([-96.5, 0, -16], [0, 1.5708, 0]); fo.push([-96.5, 0, -16], [0, 1.5708, 0]);
   pr.add(GEO.cbox(22, 12, 6.4, 0.4), { pos: [0, 6, 3.2], c: 0x4a7a6e, c2: TEAL, r: 0.75, tone: 0.2, jit: 0.12 }); pr.add(GEO.cbox(23.4, 1.1, 7.4, 0.3), { pos: [0, 12.5, 3.5], c: 0x8a7458, c2: 0xb09a78, r: 0.6, tone: 0.14, jit: 0.12 });
   for (const x of [-7.2, 0, 7.2]) pr.add(GEO.cbox(6.2, 9, 0.4, 0.15), { pos: [x, 6.2, 6.5], c: TEAL_D, c2: 0x4a968a, r: 0.75, tone: 0.2, jit: 0.06 });
   pr.add(GEO.cbox(22, 19, 0.6, 0.2), { pos: [0, 22.4, 0.6], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.1 }); for (const x of [-10.8, 10.8]) pr.add(GEO.cbox(0.9, 19, 4.4, 0.2), { pos: [x, 22.4, 2.4], c: TEAL_D, c2: TEAL, tone: 0.2, jit: 0.08 });
@@ -375,11 +396,11 @@ export function buildRoom(M) {
   for (const y of [19, 25.5]) { pr.add(GEO.cbox(21, 0.6, 4.2, 0.15), { pos: [0, y, 2.6], c: WOOD, tone: 0.16, jit: 0.06 }); for (let x = -9.4; x < 9.6; x += 2.3 + rd() * 0.8) { if (rd() < 0.35) pr.add(GEO.cyl(2.0, 2.0, 0.3, 9), { pos: [x, y + 2.4, 1.4], rot: [1.35, 0, 0], c: 0xece4d6, r: 0.28, tone: 0.1 }); else jar(pr, x, y + 0.3, 2.6 + rd(), 0.85 + 0.3 * rd(), 2.2 + rd() * 2, JARC[(rd() * 8) | 0], rd); } }
   for (let i = 0; i < 4; i++) pr.add(GEO.lathe([[0, 0], [1.6 + (i % 2) * 0.5, 0], [1.9 + (i % 2) * 0.5, 2.6 + (i % 3)]], 8), { pos: [-8 + i * 4.6, 13.1, 3.6], ...COPPER, jit: 0.06 });
   basilPot(pr, fo, 8.6, 13.1, 4, 0.8, rd);
-  pr.pop();
+  pr.pop(); fo.pop();
 
   // ---- a few barrels, sacks and crates so the far corners are not empty
   for (const [x, z, s] of [[-88, -52, 1], [-80, -56, 0.85], [86, 40, 1], [-88, 48, 1.1], [88, -10, 0.9]]) pr.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 9), { pos: [x, z > R.daisZ ? R.daisH : 0, z], scale: s, c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.24, jit: 0.15 });
-  for (const [x, z] of [[78, -56], [84, 52], [-74, 54], [70, 44]]) pr.add(GEO.cbox(9, 7, 8, 0.4), { pos: [x, (z > R.daisZ ? R.daisH : 0) + 3.5, z], rot: [0, x, 0], c: WOOD, c2: WOOD_L, r: 0.85, tone: 0.22, jit: 0.2 });
+  for (const [x, z] of [[90, -56], [84, 52], [-74, 54], [70, 44]]) pr.add(GEO.cbox(9, 7, 8, 0.4), { pos: [x, (z > R.daisZ ? R.daisH : 0) + 3.5, z], rot: [0, x, 0], c: WOOD, c2: WOOD_L, r: 0.85, tone: 0.22, jit: 0.2 });
   table(60, 96, 36, 48, 12.4, WOOD); table(-96, -66, 30, 42, 12.4, WOOD);
   for (let i = 0; i < 5; i++) pr.add(GEO.lathe([[0, 0], [2 + (i % 2), 0], [2.4 + (i % 2), 3 + (i % 3)]], 8), { pos: [64 + i * 7, 12.4 + R.daisH * 0, 42], ...(i % 2 ? COPPER : STEEL), jit: 0.06 });
 
@@ -387,14 +408,14 @@ export function buildRoom(M) {
   // (built at HERO.s scale: the rat is only 2.4 units long, and the tomatoes have to be about his height)
   const HS = HERO.s; for (const q of [pr, fo, cl]) { q.push([HERO.x, R.daisH + 0.012, HERO.z - 1.3], null, HS); q.jitK = HS; }
   const hx = 0, hz = 0, y0 = 0;
-  tomato(pr, fo, hx - 4.3, y0 + 0.82, hz - 4.4, 0.98, 1); tomato(pr, fo, hx + 6.1, y0 + 0.78, hz - 4.1, 0.94, 2); tomato(pr, fo, hx + 7.6, y0 + 0.6, hz - 5.6, 0.72, 4);
-  cheeseWedge(pr, hx + 2.3, y0, hz - 5.4, 0.85, 3.2, 2.3, 1.7, 1); cheeseWedge(pr, hx + 0.9, y0, hz - 4.5, -0.5, 1.1, 0.8, 0.6, 5);
-  crumbs(pr, hx + 2.6, y0, hz - 4.8, 26, 1.5, rd); crumbs(pr, hx - 0.5, y0, hz - 3.4, 9, 1.2, rd, 0xf0ead8);
-  garlic(pr, hx + 4.7, y0, hz - 4.4, 1.05, 1); garlic(pr, hx - 6.2, y0, hz - 6.5, 0.8, 3);
-  for (const [dx, dz, yw, pt, ln] of [[-4.0, -1.2, 0.5, -0.6, 1.4], [-3.1, -1.6, 1.4, -0.4, 1.15], [-4.6, -0.8, -0.5, -0.7, 1.5], [-3.6, -0.7, 2.2, -0.5, 1.1], [-2.7, -1.0, 0.9, -0.35, 0.95], [3.3, -3.9, 2.0, -0.3, 1.1], [3.9, -3.5, 3.4, -0.2, 0.9]]) leaf(fo, [hx + dx, y0 + 0.12, hz + dz], yw, pt, ln, 0x3f9a2a, 0.4);
+  if (M.night) tomato(pr, fo, hx - 6.1, y0 + 0.92, hz - 3.9, 1.1, 1); tomato(pr, fo, hx + 7.3, y0 + 0.86, hz - 4.3, 1.04, 2); tomato(pr, fo, hx + 8.9, y0 + 0.6, hz - 6.0, 0.72, 4);
+  cheeseWedge(pr, hx + 3.4, y0, hz - 5.6, 0.85, 3.2, 2.3, 1.7, 1); cheeseWedge(pr, hx + 2.0, y0, hz - 4.6, -0.5, 1.1, 0.8, 0.6, 5);
+  crumbs(pr, hx + 3.4, y0, hz - 4.8, 26, 1.5, rd); crumbs(pr, hx + 0.6, y0, hz - 3.4, 9, 1.2, rd, 0xf0ead8);
+  garlic(pr, hx + 5.7, y0, hz - 4.5, 1.15, 1); garlic(pr, hx - 8.6, y0, hz - 6.5, 0.8, 3);
+  for (const [dx, dz, yw, pt, ln] of [[-3.6, -1.3, 2.2, -0.9, 1.5], [-3.1, -0.9, 1.4, -0.7, 1.3], [-4.0, -1.0, 2.9, -1.05, 1.6], [-3.4, -0.6, 0.9, -0.6, 1.3], [-4.3, -1.5, 3.3, -0.85, 1.4], [-2.7, -0.5, 1.9, -0.45, 1.1], [4.4, -3.9, 2.0, -0.3, 1.1], [5.0, -3.5, 3.4, -0.2, 0.9]]) leaf(fo, [hx + dx - (dx > 0 ? 0 : M.night ? 0.3 : 0.15), y0 + 0.12, hz + dz + (dx > 0 ? 0 : M.night ? 0.3 : 0.5)], yw, pt, ln * (dx > 0 ? 1 : M.night ? 0.72 : 0.66), 0x2f7f24, 0.56);      // (kept low in the corner: the rat's tail has to read above them)
   // the checked cloth: a folded sheet in the bottom right corner (its own tiny procedural texture)
   const NX = 14, NZ = 9, cp = (i, j) => {
-    const u = i / NX, v = j / NZ, x = hx + 1.2 + u * 9.5 + v * 1.2 + 0.25 * Math.sin(v * 5 + u * 3), z = hz - 4.2 + v * 4.4 - u * 0.9 + 0.2 * Math.sin(u * 8);
+    const u = i / NX, v = j / NZ, x = hx + 2.0 + u * 9.5 + v * 1.2 + 0.25 * Math.sin(v * 5 + u * 3), z = hz - 4.2 + v * 4.4 - u * 0.9 + 0.2 * Math.sin(u * 8);
     const fold = 0.42 * Math.max(0, Math.sin(u * 9 + v * 4)) * (0.35 + u) + 0.3 * Math.max(0, Math.sin(v * 8 - u * 5 + 1)) * (0.3 + u) + 0.5 * Math.exp(-((u - 0.62) ** 2 + (v - 0.45) ** 2) * 14);       // creases + one pushed-up bulge
     return [x, y0 + 0.05 + (fold + 1.7 * u * u * v) * sstep(0, 0.12, u) * sstep(0, 0.1, v), z];
   }, cuv = (i, j) => [i / NX * 7.5, j / NZ * 3.6];

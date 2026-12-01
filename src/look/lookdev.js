@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { SHADE } from '../engine/pbr.js';
 import { Particles, P } from '../engine/particles.js';
-import { updateCharUniforms } from '../engine/charmat.js';
+import { updateCharUniforms, FACET_LOOK } from '../engine/charmat.js';
 import { Mouse } from '../world/mouse.js';
 import { makeCast } from '../world/cast.js';
 import { HP } from '../world/human.js';
@@ -19,33 +19,34 @@ const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 /** every knob of a mood in one place */
 function makeMood(name) {
-  const N = name !== 'golden', warm = lin(0xffb060), fire = lin(0xff8a3c), bake = [];
+  const N = name !== 'golden', warm = lin(N ? 0xffb060 : 0xffbe78), fire = lin(0xff9a4e), bake = [];
   LAMPS.forEach((l, i) => bake.push({ p: [l[0], l[1] - 1, l[2]], c: warm, k: (N ? 0.8 : 0.4) * (i < 4 ? 1 : 0.8), rad: 11 }));
   bake.push({ p: [OVEN.x, 17, OVEN.z - 5], c: fire, k: N ? 2.4 : 1.8, rad: 6.5 }, { p: [OVEN.x, 16, OVEN.z + 8], c: fire, k: N ? 0.9 : 0.5, rad: 15 });
   bake.push({ p: [CAULDRON.x, 1.0, CAULDRON.z], c: fire, k: N ? 2.4 : 0.9, rad: 8 });
   bake.push({ p: [STOVE.pan[0], STOVE.pan[1] + 2.5, STOVE.pan[2]], c: fire, k: N ? 1.0 : 1.3, rad: 8 });
   bake.push({ p: [WIN.uc + 3, 40, WIN.z + 6], c: N ? lin(0x3f62ff) : lin(0xffc488), k: N ? 1.7 : 1.2, rad: 24 });
-  bake.push({ p: [-8.5, 5, 12.5], c: lin(0xffa050), k: N ? 1.3 : 0.2, rad: 11 });                                    // the fire's pool on the dais round the rat
-  bake.push({ p: [CAULDRON.x + 5.5, 2.0, CAULDRON.z + 8], c: fire, k: N ? 2.6 : 0.9, rad: 7 });                 // the embers on the side of the cauldron that faces the hero camera
-  bake.push({ p: [0, 26, -14], c: warm, k: N ? 0.4 : 0.3, rad: 55 }, { p: [0, 24, 34], c: warm, k: N ? 0.16 : 0.2, rad: 50 });         // the lamps' glow on the far walls
+  bake.push({ p: [-7.2, 4.5, 14.2], c: lin(0xffa858), k: N ? 2.2 : 0.3, rad: 7 });                                    // the fire's pool on the dais round the rat
+  bake.push({ p: [CAULDRON.x + 5.5, 2.0, CAULDRON.z + 8], c: fire, k: N ? 2.6 : 0.9, rad: 7 });
+  bake.push({ p: [CAULDRON.x + 13, 13, CAULDRON.z + 12], c: warm, k: N ? 0.6 : 1.6, rad: 13 });                // the lamps' sheen on the cauldron's camera side                 // the embers on the side of the cauldron that faces the hero camera
+  bake.push({ p: [0, 26, -14], c: warm, k: N ? 0.4 : 0.62, rad: 55 }, { p: [0, 24, 34], c: warm, k: N ? 0.16 : 0.2, rad: 50 });         // the lamps' glow on the far walls
   for (const l of SCONCES) bake.push({ p: [l[0] + l[3] * 2.2, l[1] - 0.5, l[2] + l[4] * 2.2], c: warm, k: N ? 1.5 : 0.8, rad: 9 });               // lantern pools on the masonry
   bake.push({ p: [(STOVE.x0 + STOVE.x1) / 2, 4.5, STOVE.z1 + 3.5], c: fire, k: N ? 1.9 : 1.0, rad: 7.5 });                  // the stove's firebox door glows onto the floor in front of it
   bake.push({ p: [NICHE.uc, 33, R.z0 - 1], c: warm, k: N ? 1.3 : 0.7, rad: 8 });                             // the jar niche glows from inside
-  bake.amb = N ? [0.016, 0.024, 0.075] : [0.07, 0.05, 0.06];
+  bake.amb = N ? [0.016, 0.024, 0.075] : [0.095, 0.07, 0.078];
   if (!N) bake.push({ p: [-10, 3, -8], c: lin(0xffa860), k: 0.4, rad: 24 });                         // bounce of the sun patch on the floor
   const fill = [-1, 15, 27];                                             // a soft warm fill on the rat and the still life (stands for the lamp above the camera)
   return N ? {
-    night: true, name: 'night', bake, bg: 0x04061a, fog: [0x1a2262, 0.0062], hemi: [0x2c3c98, 0x150e32, 0.95], envDiffuse: 0.25, envK: 1.0,
-    keyDir: [-0.8, 0.42, -0.42], keyCol: 0x8098ff, keyK: 0.8, wet: 2.1, floorTint: [0.62, 0.85, 0.8], floorEnv: 0.7,             // the moon through the window
-    points: [[[LAMPS[0][0], LAMPS[0][1] - 6, LAMPS[0][2]], 0xffb060, 150, 0], [[-10.2, 5, 16.6], 0xffa458, 200, 0.2], [[OVEN.x, 17, OVEN.z + 2], 0xff8c3a, 300, 0.3], [fill, 0xffc890, 150, 0]],
-    rayCol: lin(0x5578ff), rayK: 0.14, lampRay: 0.2, flowerGlow: 0.35, leafGlow: 0.09, skyGain: 1.35, steam: 11, copperLamps: false,
+    night: true, name: 'night', bake, bg: 0x04061a, fog: [0x1a2262, 0.0062], hemi: [0x2c3c98, 0x150e32, 0.75], envDiffuse: 0.25, envK: 1.0,
+    keyDir: [-0.8, 0.42, -0.42], keyCol: 0x8098ff, keyK: 0.55, wet: 2.4, floorTint: [0.42, 0.5, 0.62], planks: [1, 1, 1], floorEnv: 0.6, floorAmb: 0.5, dent: 0.2,             // the moon through the window
+    points: [[[LAMPS[0][0], LAMPS[0][1] - 6, LAMPS[0][2]], 0xffb060, 150, 0], [[-10.0, 5.4, 18.0], 0xffc088, 260, 0.15], [[-7, 7, 0], 0xff9648, 500, 0.2], [[-2.5, 6.5, 21], 0xffc890, 60, 0]],
+    rayCol: lin(0x5578ff), rayK: 0.2, lampRay: 0.2, flowerGlow: 0.6, leafGlow: 0.09, skyGain: 2.3, steam: 20, copperLamps: false,
     grade: { exposure: 1.0, bloom: 0.3, threshold: 1.7, vig: 0.85, sat: 1.22, contrast: 1.12, grain: 0.02, shadowTint: [0.8, 0.9, 1.3], highTint: [1.1, 1.0, 0.84], lift: [0.01, 0.006, 0.04] },
   } : {
-    night: false, name: 'golden', bake, bg: 0x2a1a22, fog: [0xa06a52, 0.0054], hemi: [0x8a80c4, 0x4a3058, 1.5], envDiffuse: 0.4, envK: 1.1,
-    keyDir: [-0.8, 0.42, -0.42], keyCol: 0xffc888, keyK: 4.4, wet: 0.9, floorTint: [0.95, 0.7, 0.66], floorEnv: 0.35,                     // low sun through the window
-    points: [[[LAMPS[0][0], LAMPS[0][1] - 6, LAMPS[0][2]], 0xffc080, 190, 0], [[STOVE.pan[0], STOVE.pan[1] + 3, STOVE.pan[2]], 0xff8c3a, 300, 0.3], [[OVEN.x, 17, OVEN.z + 2], 0xff8c3a, 240, 0.3], [fill, 0xffd9b0, 230, 0]],
-    rayCol: lin(0xffc880), rayK: 0.6, lampRay: 0.45, flowerGlow: 0.2, leafGlow: 0.16, skyGain: 0.8, steam: 5, copperLamps: true,
-    grade: { exposure: 1.14, bloom: 0.3, threshold: 1.8, vig: 0.6, sat: 1.17, contrast: 1.1, grain: 0.02, shadowTint: [0.84, 0.95, 1.2], highTint: [1.1, 1.0, 0.85], lift: [0.018, 0.006, 0.032] },
+    night: false, name: 'golden', bake, bg: 0x2a1a22, fog: [0xa06a52, 0.0054], hemi: [0x9aa6ba, 0x5e4444, 1.2], envDiffuse: 0.4, envK: 1.1,
+    keyDir: [-0.8, 0.42, -0.42], keyCol: 0xffc888, keyK: 4.4, wet: 1.35, floorTint: [0.56, 0.38, 0.36], floorEnv: 0.7, dent: 0.1,                     // low sun through the window
+    points: [[[LAMPS[0][0], LAMPS[0][1] - 6, LAMPS[0][2]], 0xffc080, 190, 0], [[STOVE.pan[0] - 1.5, STOVE.pan[1] + 4, STOVE.pan[2] - 0.5], 0xff8c3a, 800, 0.3], [[-10.0, 5.4, 18.0], 0xffb878, 240, 0], [[-2.5, 6.5, 21], 0xffd9b0, 80, 0]],
+    rayCol: lin(0xffc880), rayK: 1.0, lampRay: 0.45, flowerGlow: 0.2, leafGlow: 0.16, skyGain: 0.8, steam: 5, copperLamps: true,
+    grade: { exposure: 1.2, bloom: 0.3, threshold: 1.8, vig: 0.72, sat: 1.17, contrast: 1.1, grain: 0.02, shadowTint: [0.84, 0.95, 1.2], highTint: [1.1, 1.0, 0.85], lift: [0.018, 0.006, 0.032] },
   };
 }
 
@@ -71,7 +72,11 @@ export class LookDev {
 
     // ---- atmosphere: rays, halos, flames, contact shadows
     const rays = this.rays = new Rays(96), L = [-M.keyDir[0], -M.keyDir[1], -M.keyDir[2]], ln = Math.hypot(...L), rd = this.rd;
-    for (let i = 0; i < 9; i++) {                                                           // shafts through the window panes
+    if (!M.night) for (let i = 0; i < 4; i++) {                                               // by day: four distinct beams, one per window bay, with dark air between them
+      const u = (i + 0.5) / 4 * 2 - 1, len = 78 + i * 6;
+      rays.ray([WIN.uc + u * WIN.hw * 0.8, WIN.sill + 13 + (1 - Math.abs(u)) * 14, WIN.z - 1], L.map((c, k) => (c / ln + (k === 1 ? (1.5 - i) * 0.07 : k === 0 ? (i - 1.5) * 0.03 : 0)) * len), 2.6, 7.5 + i, M.rayCol, M.rayK * (1.5 - 0.15 * i), true);      // (they fan out a little)
+    }
+    else for (let i = 0; i < 9; i++) {                                                      // by night: soft moon shafts through the window panes
       const u = (i % 3 + 0.5 + (rd() - 0.5) * 0.5) / 3 * 2 - 1, v = Math.floor(i / 3) / 2.6 + rd() * 0.2, len = 60 + rd() * 30;
       rays.ray([WIN.uc + u * WIN.hw * 0.85, WIN.sill + 5 + v * (WIN.vA + WIN.hw * 0.55 - WIN.sill - 5), WIN.z - 1], L.map((c, k) => (c / ln + (k === 1 ? (rd() - 0.5) * 0.12 : 0)) * len), 1.6 + rd() * 2, 5 + rd() * 4.5, M.rayCol, M.rayK * (0.6 + 0.9 * rd()), true);
     }
@@ -91,7 +96,7 @@ export class LookDev {
     wl.push({ p: [OVEN.x, 18, OVEN.z - 3], r: 4.5, c: lin(0xff6218, 4) }, { p: [CAULDRON.x + 2, 1.5, CAULDRON.z + 5], r: 3, c: lin(0xff5a18, M.night ? 4 : 1.5) }, { p: [STOVE.pan[0], STOVE.pan[1] + 2, STOVE.pan[2]], r: 2, c: lin(0xff7a28, M.night ? 3.5 : 5) });
     wl.push({ p: [(STOVE.x0 + STOVE.x1) / 2, 5.2, STOVE.z1 + 0.6], r: 2.6, c: lin(0xff6a20, 3) });
     for (const [dx, y] of [[-5, 30], [5, 30], [0, 44], [5, 52]]) wl.push({ p: [WIN.uc + dx, y, WIN.z - 3], r: 6.5, c: M.night ? lin(0x4a70ff, 0.5) : lin(0xffc890, 2.2) });
-    setWetLights(wl); WET.gain.value = M.wet ?? 1;
+    setWetLights(wl); WET.gain.value = M.wet ?? 1; WET.amb.value = M.floorAmb ?? 1;
     const fl = [];
     for (let i = 0; i < 7; i++) fl.push({ x: OVEN.x - 3.6 + i * 1.2, y: OVEN.base + 0.4, z: OVEN.z - 5 + (i % 3) * 0.8, s: 2.0 + (i % 3) * 0.8, h: 1.7 });
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fl.push({ x: CAULDRON.x + Math.cos(a) * 5.9 * CAULDRON.k, y: 0.7, z: CAULDRON.z + Math.sin(a) * 5.9 * CAULDRON.k, s: M.night ? 1.7 : 0.9, h: 1.5 }); }
@@ -110,6 +115,8 @@ export class LookDev {
 
     // the characters' own rim / wrap light: the sun by day, the glow of the cauldron fire at night
     this.charDir = M.night ? new THREE.Vector3(-0.72, 0.35, -0.6).normalize() : this.keyDir; this.charCol = M.night ? new THREE.Color(0xff9a50) : this.key.color; this.charK = M.night ? 1.8 : this.key.intensity * 0.45;
+    // the painterly facet dials of the characters, per mood (the defaults were tuned in a grey studio)
+    FACET_LOOK.vary.value = 0.12; FACET_LOOK.warm.value = 1.25; FACET_LOOK.violet.value = M.night ? 1.15 : 0.6; FACET_LOOK.rim.value = 0.7;
     this.placeCast();
     Object.assign(gfx.look, M.grade);
     this.setCam(+(Pq.get('cam') || 0));
@@ -124,11 +131,15 @@ export class LookDev {
     const blobs = [];
     // --- the rat, on the dais in front of the camera
     const m = this.mouse = new Mouse(app.models, { tier: app.quality.tier }); m.addTo(scene); m.setDetail(true); m.cheeseVisible = false;
-    const rp = N ? [HERO.x - 1.2, y0, HERO.z - 2.9] : [HERO.x - 1.7, y0, HERO.z - 2.8], hd = N ? Math.PI - 0.6 : Math.PI - 0.5;
+    const rp = N ? [HERO.x - 1.25, y0, HERO.z - 3.3] : [HERO.x - 1.5, y0, HERO.z - 3.7], hd = N ? 1.88 : 2.55;
     m.root.position.set(rp[0], rp[1], rp[2]); m.root.rotation.y = hd; m.setState('idle', 0.001);
+    // both references: on his haunches / all fours, chest up, a forepaw lifted, the head raised towards the chef
+    const base = (t) => { t.sway = 0; t.twist = 0; t.roll = 0; t.squash = 1; t.ika = 1; t.pLx = 0; t.pRx = 0; t.pLp = 0; t.pRp = 0; t.headR = 0; t.earS = 0; t.tailW = 0; };
     this.ratPose = N
-      ? (t) => { t.headY = -1.25; t.twist = -0.5; t.headP = -0.42; t.pelvis = -0.12; t.headR = -0.2; t.lookX = -0.7; t.lookY = 0.25; t.eye = 1.35; t.brow = -0.4; t.earB = -0.2; t.hipY = 0.44; t.mouth = 0.15; t.tailUp = 0.1; }       // crouched, looking back over his shoulder
-      : (t) => { t.headY = -0.5; t.headP = -0.75; t.lookY = 0.5; t.lookX = -0.3; t.eye = 1.25; t.earB = 0.05; t.lean = 0.02; t.pelvis = -0.08; };                                                                      // looking up at the chef
+      ? (t) => { base(t); t.hipY = 0.385; t.hipZ = 0.05; t.pelvis = -0.9; t.lean = 0.36; t.twist = -0.12; t.headP = 0.22; t.headY = -0.3; t.headR = -0.08; t.ika = 0.25; t.aLp = 0.35; t.aLe = 0.9; t.aRp = 0.75; t.aRe = 1.6; t.pRy = 0.16; t.pRz = 0.06; t.pRp = 0.4; t.pLy = 0.02; t.pLz = 0.1; t.lookX = -0.3; t.lookY = 0.3; t.eye = 1.35; t.brow = -0.4; t.earB = -0.22; t.mouth = 0.15; t.tailUp = 1.2; }
+      : (t) => { base(t); t.hipY = 0.4; t.hipZ = 0.04; t.pelvis = -0.75; t.lean = 0.3; t.headP = 0.05; t.headY = -0.5; t.headR = -0.1; t.twist = -0.15; t.ika = 0.3; t.aLp = 0.4; t.aLe = 1.0; t.aRp = 0.6; t.aRe = 1.3; t.pRy = 0.1; t.pRz = 0.05; t.pRp = 0.3; t.pLy = 0.02; t.pLz = 0.1; t.lookY = 0.45; t.lookX = -0.2; t.eye = 1.25; t.earB = -0.12; t.tailUp = 0.55; };
+    if (!N && m.facetMat) m.facetMat.userData.uniforms.uTint.value.setRGB(0.88, 0.8, 0.74);          // by day his coat is a warm mid-grey, not lilac
+    m.tail.material.userData.uniforms?.uTint.value.setRGB(2.3, 1.6, 1.6);                                 // the thin tail has to read against the floor: a clearer, lighter pink
     m.override = this.ratPose;
     for (let i = 0; i < 50; i++) m.update(1 / 60, { runRate: 0 });
     this.ratPos = V(rp); this.ratFwd = new THREE.Vector3(Math.sin(hd), 0, Math.cos(hd));
@@ -137,21 +148,34 @@ export class LookDev {
     // --- the chef
     const chef = this.chef = cast.chef(); scene.add(chef.root); HP.stand(chef.pose, 0);
     if (N) {            // lunging at the rat: one hand reaching, the frying pan raised
-      chef.root.position.set(8.5, 0, -14); chef.root.rotation.y = -0.45;
-      Object.assign(chef.pose, { y: -6.2, lean: 0.72, bend: 0.5, twist: -0.25, lLp: 1.45, lLk: 1.5, lRp: -0.55, lRk: 1.5, headP: -0.8, headY: 0.1, lookY: -0.3, gripL: 1 });
-      HP.shout(chef.pose, 0.3, 1); Object.assign(chef.pose, { mouth: 1.0, brow: 1, eye: 1.25 }); chef.apply(0.016);
+      chef.root.position.set(13, 0, -9); chef.root.rotation.y = -0.73;
+      Object.assign(chef.pose, { y: -9, lean: 0.72, bend: 0.35, twist: 0, lLp: 1.45, lLk: 1.5, lRp: -0.5, lRk: 1.5, headP: -1.05, headY: 0.25, headR: 0.08, lookY: -0.25, lookX: 0, gripL: 1 });
+      HP.shout(chef.pose, 0.3, 1); Object.assign(chef.pose, { mouth: 1.3, brow: 1, eye: 1.25 }); chef.apply(0.016);
       chef.root.updateMatrixWorld(true);
-      chef.reach(-1, new THREE.Vector3(-3.5, 5, 4), new THREE.Vector3(-8, 0, -10)); chef.reach(1, new THREE.Vector3(14.2, 12.2, -3.0), new THREE.Vector3(26, 5, -16));
+      chef.reach(-1, new THREE.Vector3(-2.6, 4.6, 9.5), new THREE.Vector3(-8, 0, -4)); chef.reach(1, new THREE.Vector3(15, 13, -1), new THREE.Vector3(28, 4, -14));
+      { // bared teeth: a pale row under the moustache with the dark of the mouth behind it (the sculpted head has no mouth interior). Placed from the eyes, so it follows the head sculpt.
+        const ey = chef.B.head.children.filter((c) => c.isMesh);
+        if (ey.length >= 2) {
+          const ec = ey[0].position.clone().add(ey[1].position).multiplyScalar(0.5), ed = ey[0].position.distanceTo(ey[1].position), tb = new FB(21);
+          tb.add(GEO.box(ed * 1.0, ed * 0.5, ed * 0.1), { pos: [0, -0.3 * ed, -0.08 * ed], c: 0x2a070c, tone: 0 });
+          for (let i = 0; i < 5; i++) tb.add(GEO.box(ed * 0.16, ed * 0.24, ed * 0.08), { pos: [(i - 2) * ed * 0.175, -0.12 * ed, 0], c: 0xf6eeda, e: 0.25, tone: 0.1 });
+          const teeth = tb.mesh(makeFacetMaterial(), (P, Nn, C, B, Rg, i) => { B[i] = 0.5; B[i + 1] = 0.4; B[i + 2] = 0.34; }, { cast: false });
+          teeth.position.set(ec.x, ec.y - ed * 1.08, ec.z + ed * 0.4); chef.B.head.add(teeth);
+        }
+      }
+      chef.j.arms[1].hand.rotation.set(1.2, 0, 0);                              // the wrist bent back: the open palm and the spread fingers face the lens
       // the frying pan in the raised fist: placed in the world at the hand (independent of the stand-in's hand bone frame, so it survives the character swap)
       chef.root.updateMatrixWorld(true); const pan = this.pan = this.fryingPan(), hp = chef.j.arms[0].hand.getWorldPosition(new THREE.Vector3());
-      const yA = new THREE.Vector3(-0.5, 0.82, 0.28).normalize(), zA = new THREE.Vector3(-0.25, -0.5, 0.83), xA = new THREE.Vector3().crossVectors(yA, zA).normalize(); zA.crossVectors(xA, yA);
-      pan.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); pan.position.copy(hp).addScaledVector(yA, -1.2); scene.add(pan);
+      const yA = new THREE.Vector3(-0.38, 0.88, 0.28).normalize(), zA = new THREE.Vector3(-0.25, -0.5, 0.83), xA = new THREE.Vector3().crossVectors(yA, zA).normalize(); zA.crossVectors(xA, yA);
+      pan.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); pan.scale.setScalar(0.6); pan.position.copy(hp).addScaledVector(yA, -0.7); scene.add(pan);
     } else {            // at the stove, in profile, one hand on the flaming pan
-      chef.root.position.set(15.5, 0, -22.5); chef.root.rotation.y = 1.45;
-      Object.assign(chef.pose, { lean: 0.1, bend: 0.12, headP: 0.12, headY: -0.15, brow: 0.5, gripR: 1 }); chef.apply(0.016); chef.root.updateMatrixWorld(true);
-      chef.reach(-1, new THREE.Vector3(STOVE.pan[0] - 7.2, STOVE.pan[1] + 1.6, STOVE.pan[2] + 0.9), new THREE.Vector3(14, 8, -8)); chef.reach(1, new THREE.Vector3(21, 15.5, -27), new THREE.Vector3(8, 10, -34));
+      chef.root.position.set(14.5, 0, -13); chef.root.rotation.y = 0.62;
+      Object.assign(chef.pose, { lean: 0.1, bend: 0.14, headP: 0.14, headY: -0.4, brow: 0.6, gripR: 1 }); chef.apply(0.016); chef.root.updateMatrixWorld(true);
+      chef.reach(-1, new THREE.Vector3(STOVE.pan[0] - 7.2, STOVE.pan[1] + 1.6, STOVE.pan[2] + 0.9), new THREE.Vector3(8, 6, 6)); chef.reach(1, new THREE.Vector3(19.5, 14.5, -14.5), new THREE.Vector3(8, 10, -24));
     }
     blobs.push({ x: chef.root.position.x, y: 0, z: chef.root.position.z, rx: 8, rz: 7, k: 0.75 });
+    // the chase camera (cam 3) looks past the rat at his pursuer
+    chef.root.updateMatrixWorld(true); const ch = chef.headPos(); this.chaseDir = new THREE.Vector3(ch.x - rp[0], 0, ch.z - rp[2]).normalize();
 
     // --- two cooks at work
     const put = (h, x, z, ry, pose, handL, handR) => {
@@ -161,14 +185,14 @@ export class LookDev {
     };
     const top = ISLAND.h + 0.9;
     if (N) {
-      this.cookA = put(cast.cookD(), -23.5, -35, 1.5, { lean: 0.16, bend: 0.2, headP: 0.35 }, [-15.5, top, -36.5], [-15, top, -33]);            // the woman chopping at the end of the island
-      this.cookB = put(cast.cookB(), -5, -45.5, 0, { lean: 0.1, bend: 0.15, headP: 0.3 }, [-2.5, top, -38.5], [-7.5, top, -38.5]);
+      this.cookA = put(cast.cookD(), -26, -25.5, 1.5, { lean: 0.16, bend: 0.2, headP: 0.35 }, [-18, top, -27.5], [-17.5, top, -24]);            // the woman chopping at the end of the island
+      this.cookB = put(cast.cookB(), -5, -36.5, 0, { lean: 0.1, bend: 0.15, headP: 0.3 }, [-2.5, top, -29.5], [-7.5, top, -29.5]);
     } else {
-      this.cookA = put(cast.cookD(), -35, -44.5, 0.1, { lean: 0.14, bend: 0.2, headP: 0.4, headY: 0.1 }, [-32.5, 13.4, -38], [-37, 13.4, -38]);       // chopping at the prep table
-      this.cookB = put(cast.cookB(), -12, -45.5, 0.9, { lean: 0.06, bend: 0.1, headY: 0.4 }, [-9, top, -38.8], [-13.5, top, -38.8]);
+      this.cookA = put(cast.cookD(), -26, -25.5, 1.3, { lean: 0.14, bend: 0.2, headP: 0.4, headY: 0.1 }, [-18, top, -27.5], [-17.5, top, -24]);       // chopping at the prep table
+      this.cookB = put(cast.cookE(), -8, -36.5, 0.3, { lean: 0.06, bend: 0.12, headP: 0.3, headY: 0.2 }, [-5.5, top, -29.8], [-10.5, top, -29.8]);
     }
     // contact shadows under the still life and the big furniture feet
-    for (const [dx, dz, r] of [[-4.3, -4.4, 1.5], [6.1, -4.1, 1.5], [7.6, -5.6, 1.1], [3.6, -6.1, 2.6], [4.7, -4.4, 1.0]]) blobs.push({ x: HERO.x + dx * HERO.s, y: y0, z: HERO.z - 1.3 + dz * HERO.s, rx: r * HERO.s, rz: r * HERO.s, k: 0.75 });
+    for (const [dx, dz, r] of [[-6.1, -3.9, N ? 1.6 : 0], [7.3, -4.3, 1.6], [8.9, -6.0, 1.1], [4.7, -6.3, 2.6], [5.7, -4.5, 1.1]]) blobs.push({ x: HERO.x + dx * HERO.s, y: y0, z: HERO.z - 1.3 + dz * HERO.s, rx: r * HERO.s, rz: r * HERO.s, k: 0.75 });
     this.blobs = new Blobs(blobs); scene.add(this.blobs.mesh);
   }
   /** a dark iron frying pan: grip at the origin, handle along +y, the inside of the pan faces +z */
@@ -176,20 +200,20 @@ export class LookDev {
     const b = new FB(9); b.dent = 0.3;
     b.add(GEO.lathe([[0, 0], [2.9, 0], [3.6, 1.1]], 10), { pos: [0, 8.6, -0.5], rot: [Math.PI / 2, 0, 0], c: 0x18161e, m: 0.9, r: 0.4, tone: 0.3, pair: false, jit: 0.06 });
     b.add(GEO.lathe([[3.5, 1.1], [2.8, 0.14], [0, 0.14]], 10), { pos: [0, 8.6, -0.5], rot: [Math.PI / 2, 0, 0], c: 0x767280, m: 0.9, r: 0.32, tone: 0.3, pair: false });
-    b.add(GEO.torus(3.55, 0.1, 4, 10), { pos: [0, 8.6, 0.6], c: 0xc8a08a, m: 1, r: 0.25, tone: 0.4, pair: false, e: 0.1 });
+    b.add(GEO.torus(3.55, 0.14, 4, 10), { pos: [0, 8.6, 0.6], c: 0xd8a888, m: 1, r: 0.25, tone: 0.4, pair: false, e: 0.3 });
     b.add(GEO.cbox(0.8, 6.4, 0.6, 0.18), { pos: [0, 2.4, 0], c: 0x141218, m: 0.5, r: 0.5, tone: 0.2 });
-    return b.mesh(makeFacetMaterial(), (P, N, C, B, Rg, i) => { const k = 0.35 + 0.5 * Math.max(0, -N[i] * 0.6 + N[i + 2] * 0.6); B[i] = k; B[i + 1] = k * 0.62; B[i + 2] = k * 0.5; });      // lit warm from the lamps below-left
+    return b.mesh(makeFacetMaterial(), (P, N, C, B, Rg, i) => { const a = Math.atan2(P[i + 1] - 8.6, P[i]), hl = N[i + 2] > 0.3 ? 2.6 * Math.pow(Math.max(0, Math.cos(a - 2.2)), 10) + 0.8 * Math.pow(Math.max(0, Math.cos(a + 0.6)), 6) : 0, k = 0.35 + 0.5 * Math.max(0, -N[i] * 0.6 + N[i + 2] * 0.6) + hl; B[i] = k; B[i + 1] = k * 0.66; B[i + 2] = k * 0.52; });      // lit warm from the lamps below-left
   }
 
   // ------------------------------------------------------------------ cameras
   setCam(i) {
-    const N = this.M.night, cy = R.daisH + 1.6, a = this.app.camera.aspect || 1.77, rp = this.ratPos, f = this.ratFwd;
+    const N = this.M.night, cy = R.daisH + 1.6, a = this.app.camera.aspect || 1.77, rp = this.ratPos, f = this.chaseDir;
     const C = [
       N ? { p: [HERO.x, cy, HERO.z + 1.0], t: [HERO.x + 3.6, cy + 4.6, HERO.z - 50], fov: 64, dof: [0.75, 4.6, 4.2, 500] }
-        : { p: [HERO.x - 0.4, cy, HERO.z + 1.0], t: [HERO.x + 7.0, cy + 4.6, HERO.z - 50], fov: 64, dof: [0.75, 4.6, 4.2, 500] },
+        : { p: [HERO.x - 0.4, R.daisH + 0.85, HERO.z + 1.0], t: [HERO.x + 7.0, R.daisH + 0.85 + 14.5, HERO.z - 50], fov: 64, dof: [0.75, 4.6, 4.2, 500] },
       { p: [33, 8.5, 40], t: [-18, 15, -44], fov: 58, dof: [0.5, 70, 60, 3] },
       { p: [36, 11, 3], t: [-40, 19, -46], fov: 56, dof: [0.5, 60, 50, 3] },
-      { p: [rp.x - f.x * 4.6 + 0.6, rp.y + 2.0, rp.z - f.z * 4.6 + 0.6], t: [rp.x + f.x * 14, rp.y + 5.0, rp.z + f.z * 14], fov: 50, dof: [0.7, 5, 4, 40] },
+      { p: [rp.x - f.x * 4.0 - f.z * 0.5, rp.y + 2.5, rp.z - f.z * 4.0 + f.x * 0.5], t: [rp.x + f.x * 14, rp.y + 6.0, rp.z + f.z * 14], fov: 50, dof: [0.7, 4.4, 4, 40] },
     ][i] || null;
     if (!C) return this.setCam(0);
     this.cam = C; this.camIndex = i; const cam = this.app.camera;
@@ -208,8 +232,8 @@ export class LookDev {
     this.acc += dt * M.steam;
     while (this.acc > 1) {
       this.acc--; const a = rd() * 6.283, r = rd() * 5.8 * CAULDRON.k, k = M.night ? 1 : 0.8;
-      ps.emit({ x: CAULDRON.x + Math.cos(a) * r, y: CAULDRON.rim + rd() * 3, z: CAULDRON.z + Math.sin(a) * r, vx: 1.5 + (rd() - 0.5) * 1.2, vy: 1.5 + rd() * 1.6, vz: (rd() - 0.5) * 1.2, life: 5 + rd() * 5, size: [2.2, 8 + rd() * 7], spin: (rd() - 0.5) * 0.6,
-        color: [0.95 * k, 0.62 * k, 0.42 * k], color2: M.night ? [0.45, 0.52, 0.9] : [0.8, 0.62, 0.5], alpha: M.night ? 0.24 : 0.15, add: 0.12, tex: rd() < 0.78 ? P.SMOKE : P.PUFF, drag: 0.12, fadeIn: 0.2 });
+      ps.emit({ x: CAULDRON.x + Math.cos(a) * r, y: CAULDRON.rim + rd() * 3, z: CAULDRON.z + Math.sin(a) * r, vx: -0.9 + (rd() - 0.5) * 1.2, vy: 1.6 + rd() * 1.6, vz: (rd() - 0.5) * 1.2, life: 5 + rd() * 5, size: [2.2, 7 + rd() * 6], spin: (rd() - 0.5) * 0.6,
+        color: M.night ? [1.7, 1.35, 1.1] : [0.8, 0.64, 0.53], color2: M.night ? [0.85, 0.9, 1.35] : [0.8, 0.62, 0.5], alpha: M.night ? 0.5 : 0.15, add: 0.16, tex: rd() < 0.78 ? P.SMOKE : P.PUFF, drag: 0.12, fadeIn: 0.2 });
       if (rd() < 0.35) ps.emit({ x: STOVE.pan[0] + (rd() - 0.5) * 3, y: STOVE.pan[1] + 2, z: STOVE.pan[2] + (rd() - 0.5) * 3, vx: 0.4, vy: 3 + rd() * 2, vz: -0.3, life: 4 + rd() * 3, size: [3, 12], spin: (rd() - 0.5) * 0.5,
         color: [1.3, 0.7, 0.4], color2: [0.6, 0.45, 0.5], alpha: M.night ? 0.08 : 0.2, add: 0.5, tex: P.SMOKE, drag: 0.15, fadeIn: 0.2 });
       if (rd() < 0.3) ps.emit({ x: OVEN.x + (rd() - 0.5) * 8, y: OVEN.vA + OVEN.hw - 1, z: OVEN.z + 1, vx: 0, vy: 2.5 + rd(), vz: 0.8, life: 4 + rd() * 2, size: [3, 11], color: [1.2, 0.55, 0.25], color2: [0.35, 0.3, 0.45], alpha: 0.12, add: 0.5, tex: P.SMOKE, drag: 0.2, fadeIn: 0.25 });

@@ -116,10 +116,10 @@ export function backdrop(M, WIN) {
   for (let i = 0; i < 60; i++) { const px = rd() * W, py = rd() * H * 0.6, s = 50 + rd() * 130; poly([[px, py], [px + s, py + (rd() - 0.5) * s], [px + (rd() - 0.5) * s, py + s * 0.6]], N ? `rgba(${30 + rd() * 40},${60 + rd() * 60},255,0.06)` : `rgba(255,${170 + rd() * 60},${150 + rd() * 80},0.1)`); }       // faceted sky: big translucent shards
   if (N) {
     for (let i = 0; i < 300; i++) { const s = rd() < 0.12 ? 2.4 : 1.3; x.fillStyle = `rgba(${200 + rd() * 55},${220 + rd() * 35},255,${0.3 + rd() * 0.7})`; x.fillRect(rd() * W, rd() * H * 0.55, s, s); }
-    const mx = W * 0.4, my = H * 0.3, g = x.createRadialGradient(mx, my, 20, mx, my, 250); g.addColorStop(0, 'rgba(150,190,255,0.8)'); g.addColorStop(0.22, 'rgba(80,130,255,0.34)'); g.addColorStop(0.55, 'rgba(50,90,230,0.12)'); g.addColorStop(1, 'rgba(40,80,220,0)');
+    const mx = W * 0.4, my = H * 0.3, g = x.createRadialGradient(mx, my, 20, mx, my, 250); g.addColorStop(0, 'rgba(170,205,255,0.95)'); g.addColorStop(0.22, 'rgba(90,140,255,0.45)'); g.addColorStop(0.55, 'rgba(50,90,230,0.12)'); g.addColorStop(1, 'rgba(40,80,220,0)');
     x.fillStyle = g; x.fillRect(mx - 260, my - 260, 520, 520);
-    for (let i = 0; i < 12; i++) { const a0 = i / 12 * 6.283, a1 = (i + 1) / 12 * 6.283, r = 47; poly([[mx, my], [mx + Math.cos(a0) * r, my + Math.sin(a0) * r], [mx + Math.cos(a1) * r, my + Math.sin(a1) * r]], `rgb(${214 + rd() * 36},${230 + rd() * 25},255)`); }
-    for (const [dx, dy, r] of [[-15, -11, 10], [13, 7, 13], [-5, 19, 8], [19, -17, 7], [-22, 12, 6]]) { x.fillStyle = 'rgba(140,172,232,0.55)'; x.beginPath(); x.arc(mx + dx, my + dy, r, 0, 6.3); x.fill(); }
+    for (let i = 0; i < 12; i++) { const a0 = i / 12 * 6.283, a1 = (i + 1) / 12 * 6.283, r = 58; poly([[mx, my], [mx + Math.cos(a0) * r, my + Math.sin(a0) * r], [mx + Math.cos(a1) * r, my + Math.sin(a1) * r]], `rgb(${214 + rd() * 36},${230 + rd() * 25},255)`); }
+    for (const [dx, dy, r] of [[-18, -13, 12], [16, 9, 15], [-6, 24, 9], [24, -21, 8], [-27, 15, 7]]) { x.fillStyle = 'rgba(150,180,236,0.5)'; x.beginPath(); x.arc(mx + dx, my + dy, r, 0, 6.3); x.fill(); }
   } else {
     const sx = W * 0.3, sy = H * 0.52, g = x.createRadialGradient(sx, sy, 10, sx, sy, 380); g.addColorStop(0, 'rgba(255,236,180,0.75)'); g.addColorStop(0.3, 'rgba(255,196,130,0.32)'); g.addColorStop(1, 'rgba(255,170,120,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);

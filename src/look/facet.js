@@ -24,7 +24,7 @@ export const GEO = {
 // The wet floor mirrors every lamp, fire and window as a soft pool of light. Those are far too many for real lights, so the
 // floor material carries its own list: for each source, how close does the mirrored view ray pass to it? (a fat specular lobe).
 // Every tile is a facet with its own slight tilt, so the pools break up tile by tile, like the painted references.
-export const WET = { n: 24, pos: { value: [] }, col: { value: [] }, gain: { value: 1 } };
+export const WET = { n: 24, pos: { value: [] }, col: { value: [] }, gain: { value: 1 }, amb: { value: 1 } };      // amb: how much of the sky / ambient light the wet floor takes (a dark wet floor at night lives on its reflections)
 for (let i = 0; i < WET.n; i++) { WET.pos.value.push(new THREE.Vector4(0, -999, 0, 1)); WET.col.value.push(new THREE.Vector3()); }
 export function setWetLights(list) {           // [{ p: [x,y,z], r: radius, c: [r,g,b] linear }]
   for (let i = 0; i < WET.n; i++) { const l = list[i]; if (l) { WET.pos.value[i].set(l.p[0], l.p[1], l.p[2], l.r); WET.col.value[i].set(l.c[0], l.c[1], l.c[2]); } else { WET.pos.value[i].set(0, -999, 0, 1); WET.col.value[i].set(0, 0, 0); } }
@@ -37,12 +37,12 @@ export function makeFacetMaterial(opts = {}) {
   const tex = !!opts.map;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uEnvDiffuse = SHADE.envDiffuse;
-    if (wet) { sh.uniforms.uWetPos = WET.pos; sh.uniforms.uWetCol = WET.col; sh.uniforms.uWetGain = WET.gain; }
+    if (wet) { sh.uniforms.uWetPos = WET.pos; sh.uniforms.uWetCol = WET.col; sh.uniforms.uWetGain = WET.gain; sh.uniforms.uWetAmb = WET.amb; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec3 aBake; varying vec3 vPbr; varying vec3 vBake;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vBake = aBake;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; varying vec3 vPbr; varying vec3 vBake;' + (wet ? `\nuniform vec4 uWetPos[${WET.n}]; uniform vec3 uWetCol[${WET.n}]; uniform float uWetGain;` : ''))
+      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; varying vec3 vPbr; varying vec3 vBake;' + (wet ? `\nuniform vec4 uWetPos[${WET.n}]; uniform vec3 uWetCol[${WET.n}]; uniform float uWetGain; uniform float uWetAmb;` : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vPbr.z + vBake * (1.0 - 0.45 * metalnessFactor));' + (wet ? `
@@ -52,6 +52,8 @@ export function makeFacetMaterial(opts = {}) {
   acc /= 1.0 + 0.4 * max(acc.r, max(acc.g, acc.b));                      // soft clip: a pool glows, it never becomes a second bulb
   totalEmissiveRadiance += acc * fr * gl * gl * uWetGain; }` : ''))
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif');
+    // the wet floor: the real lamps make a broad sheen, not a pin-point glare (its mirror pools are the list above)
+    if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = max(material.roughness, 0.34);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.4; reflectedLight.indirectDiffuse *= uWetAmb;');
   };
   m.customProgramCacheKey = () => 'facet' + (tex ? 't' : '') + (wet ? 'w' : '') + m.side;
   return m;
@@ -65,7 +67,7 @@ export class FB {
 
   /**
    * Add a three.js geometry. o: { pos, rot, scale, c (colour), c2 (colour at the top: vertical gradient), r (roughness), m (metal), e (glow),
-   *   jit (random vertex offset, world units; shared corners move together), tone (per-facet tone variation), pair (false: every triangle its own tone) }
+   *   jit (random vertex offset, world units; shared corners move together), tone (per-facet tone variation), hue (how much of it is a warm / cool shift, default 1), pair (false: every triangle its own tone) }
    */
   add(geo, o = {}) {
     const g = geo.index ? geo.toNonIndexed() : geo, a = g.attributes.position.array, n = (a.length / 9) | 0;
@@ -75,7 +77,7 @@ export class FB {
     _c.set(o.c ?? 0xffffff); const grad = o.c2 !== undefined; if (grad) _c2.set(o.c2);
     const r = o.r ?? 0.8, m = o.m ?? 0, e = o.e ?? 0, sd = this.seed + this.tris * 0.0131;
     for (let t = 0; t < n; t++) {
-      const k = 1 + tone * (hash((pair ? t >> 1 : t) + 0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(t * 1.7 + 0.3, sd + 3.1) * 2 - 1);
+      const k = 1 + tone * (hash((pair ? t >> 1 : t) + 0.5, sd) * 2 - 1), w = tone * 0.6 * (o.hue ?? 1) * (hash(t * 1.7 + 0.3, sd + 3.1) * 2 - 1);      // hue: 0 = the facets differ in value only (metal)
       for (let v = 0; v < 3; v++) {
         const s = (t * 3 + (flip ? 2 - v : v)) * 3, ty = (a[s + 1] - y0) / (y1 - y0 || 1);
         _v.set(a[s], a[s + 1], a[s + 2]).applyMatrix4(_m);
