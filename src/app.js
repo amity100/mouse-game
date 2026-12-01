@@ -44,6 +44,7 @@ export class App {
     if (P.has('look')) {
       // ?look=night|golden : the look-dev room of the new art direction (src/look). Nothing of the game or the old kitchen is built.
       this.lookdev = new LookDev(this);
+      if (P.has('lineup')) await (await import('./world/props.js')).lineup(this);      // debug: ?look=golden&lineup=1 stands every game prop in rows on the look-dev floor
       window.addEventListener('resize', () => this.resize());
       window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
       this.resize(); this.progress(0.95); await nextFrame();

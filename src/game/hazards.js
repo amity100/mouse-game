@@ -1,7 +1,8 @@
 // Things that try to flatten the hero. Every hazard is keyed to a distance along the run (sHit): its whole
 // performance is a function of "seconds until impact", so it plays identically at any frame-rate or in slow motion.
 import * as THREE from 'three';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { VFACET } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { blob } from '../engine/textures.js';
 import { L } from '../world/layout.js';
@@ -10,33 +11,33 @@ import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 const _v = new THREE.Vector3(), _f = {};
 const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
 
-// ------------------------------------------------------------- glowing "watch out" patches on the ground
+// ------------------------------------------------------------- ground markers: the shadow tells where it will land
+// No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark contact shadow: wide and faint
+// while the thing is far, it gathers into a small sharp dark core as the thing comes down, with at most a faint warm edge.
+function ringTex() {          // a thin soft ring, drawn once (no image files)
+  const s = 128, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), d = x.createImageData(s, s);
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const r = Math.hypot(i - s / 2 + 0.5, j - s / 2 + 0.5) / (s / 2), a = Math.exp(-(((r - 0.74) / 0.16) ** 2)), k = (j * s + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = a * 255; }
+  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
 export class Markers {
   constructor(scene, n = 8) {
-    const tex = blob(0.15, 1.2);
+    const soft = blob(0, 1.7), core = blob(0.45, 1.3), ring = ringTex(), geo = new THREE.PlaneGeometry(1, 1);
+    const mk = (map, color, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
     this.items = [];
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, color: 0xff3a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 3; scene.add(m);
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-      sh.rotation.x = -Math.PI / 2; sh.visible = false; sh.renderOrder = 2; scene.add(sh);
-      this.items.push({ m, sh, used: false });
-    }
+    for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x07040c, 3), m: mk(ring, 0xffa858, 3), used: false });
     this.t = 0;
   }
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
-  /** k: 0..1 urgency, w/d: size, shadow: 0..1 darkness of the falling shadow */
+  /** k: 0..1 how close the thing is (urgency), w/d: its footprint, shadow: 0..1 extra darkness (a thing dropping straight down), glow: 0..1 strength of the faint warm edge */
   show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0, glow = 1) {
     const i = this.items[this.k++]; if (!i) return;
-    i.used = true;
-    const pulse = 0.75 + 0.25 * Math.sin(this.t * (10 + k * 26));
-    i.m.visible = glow > 0; i.m.position.set(x, y + 0.05, z); i.m.rotation.z = rotY; i.m.scale.set(w * (1.25 - 0.25 * k), d * (1.25 - 0.25 * k), 1);
-    i.m.material.opacity = clamp(k * 1.4) * pulse * 0.95 * glow;
-    i.m.material.color.setRGB(3.2, 0.5 + 0.5 * (1 - k), 0.15);
-    i.sh.visible = shadow > 0; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(w * (1.6 - 0.7 * shadow), d * (1.6 - 0.7 * shadow), 1);
-    i.sh.material.opacity = shadow * 0.7;
+    i.used = true; k = clamp(k);
+    const e = k * k * (3 - 2 * k), pen = 1.75 - 0.55 * e, cs = 0.5 + 0.55 * e, dark = Math.max(e, shadow);
+    i.sh.visible = true; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(w * pen, d * pen, 1); i.sh.material.opacity = 0.2 + 0.36 * dark;            // the wide soft penumbra
+    i.core.visible = e > 0.02; i.core.position.set(x, y + 0.05, z); i.core.rotation.z = rotY; i.core.scale.set(w * cs * 1.25, d * cs * 1.25, 1); i.core.material.opacity = 0.8 * e * (0.75 + 0.25 * dark);      // the core: grows and sharpens
+    i.m.visible = glow > 0 && e > 0.05; i.m.position.set(x, y + 0.06, z); i.m.rotation.z = rotY; i.m.scale.set(w * cs * 1.5, d * cs * 1.5, 1); i.m.material.opacity = 0.085 * e * glow * (0.85 + 0.15 * Math.sin(this.t * 9));      // a faint warm edge
   }
-  end() { for (const i of this.items) if (!i.used) { i.m.visible = false; i.sh.visible = false; } }
+  end() { for (const i of this.items) if (!i.used) { i.m.visible = false; i.sh.visible = false; i.core.visible = false; } }
 }
 
 // ------------------------------------------------------------- base
@@ -120,7 +121,7 @@ export class Hazard {
 // and then does what such a thing does: rolls, rings round like a coin, bounces, topples. What it LOOKS like decides how
 // he gets past it: long and low = jump (or the free lane), tall = step aside, something scything past at ear height = slide.
 const LAND = 0.3;
-const thing = (fn) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = true; return m; };
+const thing = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 export const THROWN = {
   // a rolling pin lands across two lanes and rolls back at him
   pin: { kind: 'low', wide: 2, h: 1.0, fail: 'trip', act: 'roll', ahead: 5 * LAND, r: 0.5, tumble: 1.5, snd: 'thunk', build: (b) => PR.rollingPin(b, { len: 3.0, r: 0.5 }) },

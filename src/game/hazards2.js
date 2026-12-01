@@ -1,21 +1,20 @@
 // Runaway carts, things toppling off the pasta counter, a falling stool and the frying-pan duo.
 import * as THREE from 'three';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { F, VFACET, poly } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { Hazard } from './hazards.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, TAU, noise1 } from '../engine/util.js';
 const { C } = PR;
 const _f = {}, _v = new THREE.Vector3();
-const meshOf = (fn) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = true; return m; };
-const wheelMesh = (r, w = 0.8) => meshOf((b) => {
-  b.add(G.cyl(r, r, w, 16), { rot: [0, 0, Math.PI / 2], color: 0x1b1b1e, rough: 0.7 });
-  b.add(G.cyl(r * 0.55, r * 0.55, w * 1.08, 10), { rot: [0, 0, Math.PI / 2], color: 0xb9bdc1, rough: 0.3, metal: 1 });
-  for (let i = 0; i < 3; i++) b.add(G.box(w * 1.1, r * 1.5, r * 0.16), { rot: [i * Math.PI / 3, 0, 0], color: 0x8d9499, rough: 0.4, metal: 1 });
-});
+const meshOf = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
+const wheelMesh = (r, w = 0.8) => meshOf((b) => PR.wheel(b, r, w));
+const H = Math.PI / 2, WOOD = { color: C.wood, rough: 0.75, tone: 0.22, jit: 0.04 }, WOOD_D = { color: C.woodDark, rough: 0.75, tone: 0.2, jit: 0.03 }, WOOD_L = { color: C.woodLight, rough: 0.7, tone: 0.2, jit: 0.04 };
+const BRASS = { color: C.brass, metal: 1, rough: 0.3, tone: 0.26, pair: false, dent: 0.16 };
 
-// ---------------------------------------------------------------- carts
-function buildCart(variant) {
+// ---------------------------------------------------------------- carts: rustic timber, brass fittings, copper and crockery on board
+export function buildCart(variant) {
   const g = new THREE.Group(); const wheels = [];
   const addWheels = (pts, r, w) => { for (const [x, z] of pts) { const m = wheelMesh(r, w); m.position.set(x, r, z); g.add(m); wheels.push({ m, r }); } };
   if (variant === 'A') {
@@ -23,19 +22,19 @@ function buildCart(variant) {
     g.add(meshOf((b) => {
       const S = 2.625, Z = 5.0;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        b.add(G.cyl(0.26, 0.26, 10.8, 8), { pos: [sx * S, 7.5, sz * Z], color: C.steel, rough: 0.25, metal: 1 });
-        b.add(G.box(0.5, 1.1, 0.9), { pos: [sx * S, 2.3, sz * Z], color: 0x8d9499, rough: 0.35, metal: 1 });
+        b.add(F.tbox(0.62, 11.2, 0.62, 0.22), { pos: [sx * S, 7.6, sz * Z], rot: [0, 0.2 * sx, 0], ...WOOD_D });               // turned-down posts
+        b.add(F.cone(0.42, 0.7, 4), { pos: [sx * S, 13.5, sz * Z], rot: [0, 0.78, 0], ...BRASS });                              // finials
       }
       for (const y of [3.0, 12.4]) {
-        b.add(G.rbox(6.4, 0.3, 11.2, 0.12, 1), { pos: [0, y, 0], color: 0xc3c9cd, rough: 0.3, metal: 1 });
-        for (const sx of [-1, 1]) b.add(G.box(0.2, 0.9, 11.2), { pos: [sx * 3.2, y + 0.45, 0], color: 0xaeb5ba, rough: 0.3, metal: 1 });
-        for (const sz of [-1, 1]) b.add(G.box(6.4, 0.9, 0.2), { pos: [0, y + 0.45, sz * 5.6], color: 0xaeb5ba, rough: 0.3, metal: 1 });
+        for (let i = 0; i < 2; i++) b.add(F.tbox(3.2, 0.34, 11.2, 0.01, 0.01), { pos: [(i - 0.5) * 3.2, y, 0], rot: [0, 0, (i - 0.5) * 0.02], ...(i ? WOOD_L : WOOD) });      // plank shelf
+        for (const sx of [-1, 1]) b.add(F.tbox(0.24, 0.9, 11.2, 0, 0.02), { pos: [sx * 3.2, y + 0.45, 0], ...WOOD_D });
+        for (const sz of [-1, 1]) b.add(F.tbox(6.4, 0.9, 0.24, 0.02, 0), { pos: [0, y + 0.45, sz * 5.6], ...WOOD_D });
       }
-      b.add(G.capsule(0.28, 5.2, 8, 3), { pos: [0, 14.4, 5.9], rot: [0, 0, Math.PI / 2], color: C.steel, rough: 0.2, metal: 1 });
-      for (const sx of [-1, 1]) b.add(G.cyl(0.2, 0.2, 2.2, 6), { pos: [sx * 2.7, 13.5, 5.75], rot: [0.3, 0, 0], color: C.steel, rough: 0.25, metal: 1 });
+      PR.beam(b, [-2.9, 14.4, 5.95], [2.9, 14.4, 5.95], 0.5, WOOD_L);                                                             // push bar on brass brackets
+      for (const sx of [-1, 1]) b.add(F.tbox(0.3, 2.3, 0.3, 0.3), { pos: [sx * 2.7, 13.5, 5.75], rot: [0.3, 0, 0], ...BRASS });
       // load
-      PR.plateStack(b, -1.4, 12.75, -2.8, 9, 1.8); PR.plateStack(b, 1.5, 12.75, -3, 6, 1.8); PR.pot(b, 0.4, 12.75, 1.6, { r: 2.1, h: 2.8, lid: true, color: C.copper, seg: 16 });
-      PR.crate(b, 0, 3.3, -1.2, { w: 5.2, h: 3.2, d: 6 }); for (let i = 0; i < 5; i++) PR.tomato(b, -1.4 + (i % 3) * 1.3, 6.2, -2.2 + Math.floor(i / 3) * 1.6, 1.1);
+      PR.plateStack(b, -1.4, 12.75, -2.8, 5, 1.8); PR.plateStack(b, 1.5, 12.75, -3, 3, 1.8); PR.pot(b, 0.4, 12.75, 1.6, { r: 2.1, h: 2.8, lid: true, color: C.copper, seg: 7 });
+      PR.crate(b, 0, 3.3, -1.2, { w: 5.2, h: 3.2, d: 6 }); for (let i = 0; i < 4; i++) PR.tomato(b, -1.4 + (i % 3) * 1.3, 6.2, -2.2 + Math.floor(i / 3) * 1.6, 1.1);
       PR.sack(b, 0, 3.3, 3.6, { s: 0.6, ry: 1.5 });
     }));
     addWheels([[-2.625, -5], [2.625, -5], [-2.625, 5], [2.625, 5]], 1.15, 0.8);
@@ -44,11 +43,12 @@ function buildCart(variant) {
     // sack barrow leaning back with a pile of flour sacks: two wheels one lane apart
     g.add(meshOf((b) => {
       b.push([0, 1.3, 0.6], [-0.42, 0, 0]);
-      for (const sx of [-1, 1]) b.add(G.cyl(0.2, 0.2, 15, 8), { pos: [sx * 1.9, 7.2, 0], color: 0xb22a20, rough: 0.4, metal: 0.5 });
-      for (let i = 0; i < 4; i++) b.add(G.box(3.8, 0.3, 0.25), { pos: [0, 2.5 + i * 3.3, 0], color: 0xb22a20, rough: 0.4, metal: 0.5 });
-      b.add(G.box(4.6, 0.25, 3.4), { pos: [0, 0.2, -1.6], color: 0x8d9499, rough: 0.4, metal: 1 });
-      b.add(G.capsule(0.3, 3.2, 8, 3), { pos: [0, 14.6, 0.4], rot: [0, 0, Math.PI / 2], color: 0x1b1b1e, rough: 0.6 });
-      for (let i = 0; i < 3; i++) { b.push([0, 0.6 + i * 3.2, -1.9], [Math.PI / 2 * 0, 0, 0]); b.add(G.sphere(1, 12, 9), { pos: [(i % 2 ? 0.25 : -0.25), 1.5, 0], scale: [2.5, 1.6, 1.9], color: i === 1 ? 0xd2bf95 : 0xd9c7a0, rough: 0.9, ao: 0.3 }); b.pop(); }
+      for (const sx of [-1, 1]) b.add(F.tbox(0.5, 15, 0.5, 0.25), { pos: [sx * 1.9, 7.2, 0], ...WOOD_D, color: 0x8a3a22 });          // ox-blood painted shafts
+      for (let i = 0; i < 4; i++) b.add(F.tbox(3.8, 0.4, 0.3, 0.02, 0.1), { pos: [0, 2.5 + i * 3.3, 0], rot: [0, 0, (i % 2 ? 0.02 : -0.02)], ...WOOD, color: 0xa04a2a });
+      b.add(F.tbox(4.6, 0.28, 3.4, 0.03, 0.05), { pos: [0, 0.2, -1.6], ...BRASS, color: 0x3a3236, metal: 0.7 });                    // iron toe plate
+      PR.beam(b, [-1.9, 14.6, 0.4], [1.9, 14.6, 0.4], 0.55, WOOD_L);
+      for (let i = 0; i < 3; i++) b.add(F.lump(1, 1, (v) => { const k = 1 + 0.09 * Math.sin(v.x * 3.3 + i) * Math.sin(v.z * 4.1) + 0.06 * Math.sin(v.y * 5 + v.x * 2 + i); v.multiplyScalar(k); const q = 1 - 0.25 * v.y * v.y; v.x *= q; }),
+        { pos: [(i % 2 ? 0.25 : -0.25), 2.1 + i * 3.2, -1.9], rot: [0, i * 0.9, 0], scale: [2.5, 1.6, 1.9], color: i === 1 ? 0xc9b084 : 0xdcc8a0, color2: i === 1 ? 0xdcc8a0 : 0xead9b4, rough: 0.9, tone: 0.18, pair: false });      // flour sacks
       b.pop();
     }));
     addWheels([[-0.875, 0], [0.875, 0]], 1.45, 0.75);
@@ -56,22 +56,24 @@ function buildCart(variant) {
   } else {
     // long banquet trolley draped with a cloth that almost touches the floor: only a belly-slide gets under it
     g.add(meshOf((b) => {
-      b.add(G.rbox(9.6, 0.5, 13, 0.2, 1), { pos: [0, 9.4, 0], color: 0xf3efe6, rough: 0.8 });
-      // cloth hanging down the sides; front and back are open so you can see right under it
-      for (const sx of [-4.8, 4.8]) {
-        b.add(G.box(0.12, 7.6, 13), { pos: [sx, 5.5, 0], color: 0xb8261b, color2: 0xd23a2c, rough: 0.85 });
-        b.add(G.box(0.14, 0.5, 13), { pos: [sx, 1.72, 0], color: 0xf3efe6, rough: 0.8 });
+      b.add(F.tbox(9.6, 0.5, 13, 0.01, 0.01), { pos: [0, 9.4, 0], color: 0xf4ecdc, rough: 0.85, tone: 0.1, jit: 0.04 });
+      // the crimson cloth hanging down the sides in broad folds, a cream hem; front and back are open so you can see right under it
+      for (const sx of [-4.8, 4.8]) for (let i = 0; i < 6; i++) {
+        const z0 = -6.5 + i * 13 / 6, z1 = z0 + 13 / 6, o = (i % 2 ? 0.28 : -0.05) * Math.sign(sx), o2 = (i % 2 ? -0.05 : 0.28) * Math.sign(sx);
+        poly(b, [[sx, 9.3, z0], [sx, 9.3, z1], [sx + o2, 2.0, z1], [sx + o, 2.0, z0]], { color: i % 2 ? 0xb8201c : 0xcc2e26, rough: 0.9, tone: 0.14, out: [0, 5, 0] });
+        poly(b, [[sx, 9.3, z0], [sx, 9.3, z1], [sx + o2, 1.5, z1], [sx + o, 1.5, z0]], { color: 0x6e1418, rough: 0.9, tone: 0.14, out: [sx * 50, 5, 0] });      // (its inside, seen from under the trolley)
+        poly(b, [[sx + o, 2.0, z0], [sx + o2, 2.0, z1], [sx + o2, 1.5, z1], [sx + o, 1.5, z0]], { color: 0xf4ecdc, rough: 0.85, tone: 0.1, out: [0, 5, 0] });
       }
-      for (const sz of [-6.5, 6.5]) { b.add(G.box(9.6, 1.6, 0.12), { pos: [0, 8.5, sz], color: 0xb8261b, rough: 0.85 }); b.add(G.box(9.6, 0.35, 0.14), { pos: [0, 7.65, sz], color: 0xf3efe6, rough: 0.8 }); }
+      for (const sz of [-6.5, 6.5]) for (let i = 0; i < 4; i++) { const xa = -4.8 + i * 2.4, xb = xa + 2.4, dz = Math.sign(sz) * 0.06; poly(b, [[xa, 9.3, sz + dz], [xb, 9.3, sz + dz], [xb, 7.9 - (i % 2) * 0.3, sz + dz], [(xa + xb) / 2, 7.5, sz + dz * 3], [xa, 7.9 - ((i + 1) % 2) * 0.3, sz + dz]], { color: i % 2 ? 0xb8201c : 0xcc2e26, rough: 0.9, tone: 0.14, out: [0, 8.5, 0] }); }
       // the low under-shelf he has to slide beneath, loaded with crockery
-      for (const sz of [-6.2, 6.2]) b.add(G.box(9.2, 0.5, 0.3), { pos: [0, 1.6, sz], color: 0xe9b21c, rough: 0.5 });
-      for (let i = 0; i < 5; i++) PR.plateStack(b, -3.2 + i * 1.6, 1.75, (i % 2 ? -2 : 2.5), 4 + (i % 3), 1.5);
-      b.add(G.box(9.2, 0.4, 12.4), { pos: [0, 1.5, 0], color: 0x2b2b2e, rough: 0.6 });
+      for (const sz of [-6.2, 6.2]) b.add(F.tbox(9.2, 0.5, 0.34, 0.01, 0.1), { pos: [0, 1.6, sz], ...BRASS });
+      for (let i = 0; i < 3; i++) PR.plateStack(b, -3.2 + i * 3.2, 1.75, (i % 2 ? -2 : 2.5), 3 + (i % 2), 1.5);
+      b.add(F.tbox(9.2, 0.4, 12.4, 0.01, 0.01), { pos: [0, 1.5, 0], ...WOOD_D });
       // a three-tier cake and friends
-      for (let i = 0; i < 3; i++) { b.add(G.cyl(3.0 - i * 0.8, 3.0 - i * 0.8, 1.7, 22), { pos: [0, 10.6 + i * 1.8, -1.5], color: 0xfaf3e6, rough: 0.5 }); b.add(G.torus(3.0 - i * 0.8, 0.22, 6, 22), { pos: [0, 11.45 + i * 1.8, -1.5], rot: [Math.PI / 2, 0, 0], color: 0xe8607a, rough: 0.4 }); }
-      b.add(G.sphere(0.5, 10, 8), { pos: [0, 16.2, -1.5], color: 0xc4161c, rough: 0.2 });
-      PR.plateStack(b, -2.6, 9.65, 4, 7, 1.7); PR.plateStack(b, 2.4, 9.65, 4.2, 5, 1.7);
-      for (let i = 0; i < 4; i++) PR.bottle(b, -3.4 + i * 0.9, 9.65, -5.4, { h: 4.2, color: i % 2 ? C.wine : C.glassG });
+      for (let i = 0; i < 3; i++) { const r = 3.0 - i * 0.8; b.add(F.cyl(r * 0.96, r, 1.7, 8), { pos: [0, 10.6 + i * 1.8, -1.5], rot: [0, i * 0.4, 0], color: 0xfaf0dc, rough: 0.5, tone: 0.1 }); b.add(F.cyl(r * 1.04, r * 1.07, 0.4, 8, true), { pos: [0, 11.3 + i * 1.8, -1.5], rot: [0, i * 0.4, 0], color: 0xe2506e, rough: 0.4, tone: 0.24 }); }
+      b.add(F.ico(0.5, 0), { pos: [0, 16.2, -1.5], color: 0xc4161c, rough: 0.2, tone: 0.2 });
+      PR.plateStack(b, -2.6, 9.65, 4, 5, 1.7); PR.plateStack(b, 2.4, 9.65, 4.2, 3, 1.7);
+      for (let i = 0; i < 3; i++) PR.bottle(b, -3.2 + i * 1.1, 9.65, -5.4, { h: 4.2, color: i % 2 ? C.wine : C.glassG });
     }));
     addWheels([[-4.4, -5.6], [4.4, -5.6], [-4.4, 5.6], [4.4, 5.6]], 0.75, 0.6);
     g.userData = { len: 14, half: 4.4 };
@@ -79,6 +81,22 @@ function buildCart(variant) {
   g.userData.wheels = wheels;
   return g;
 }
+/** a thing that topples off the counter (centred on its own origin, as the fall animation spins it) */
+export const fallMesh = (it) => meshOf((b) => {
+  if (it === 'tomato') PR.tomato(b, 0, -0.42, 0, 1.25, true);
+  else if (it === 'garlic') PR.garlic(b, 0, -0.3, 0, 1.4);
+  else if (it === 'onion') PR.onion(b, 0, -0.46, 0, 1.2);
+  else if (it === 'crate') { PR.crate(b, 0, -1.6, 0, { w: 4.4, h: 3.2, d: 5.2, color: C.woodLight }); for (let i = 0; i < 6; i++) PR.pastaNest(b, -1.3 + (i % 3) * 1.3, 1.0, -1 + Math.floor(i / 3) * 1.8, 1.2); PR.doughBall(b, 0, 1.3, 0, 1.2); }
+});
+/** ... and what is left of it on the floor afterwards */
+export const restMesh = (it) => meshOf((b) => {
+  if (it === 'tomato') PR.tomatoSplat(b);
+  else if (it === 'crate') {
+    for (let i = 0; i < 5; i++) b.add(F.tbox(4.2, 0.22, 0.9, 0.02, 0.08), { pos: [(i - 2) * 0.5, 0.12 + i * 0.05, (i - 2) * 0.9], rot: [0, i * 0.7, (i % 2 ? 0.1 : -0.06)], color: i % 2 ? C.woodLight : C.wood, rough: 0.75, tone: 0.2, jit: 0.05 });      // splintered boards
+    for (let i = 0; i < 7; i++) PR.pastaNest(b, Math.cos(i * 0.9) * (1 + i * 0.3), 0.05, Math.sin(i * 0.9) * (1 + i * 0.28), 1.1);
+    PR.doughBall(b, 0.6, 0.05, -0.8, 1.2); PR.flourPile(b, 0, 0.03, 0, 3.2);
+  } else PR.garlic(b, 0, 0, 0, 1.3);
+});
 
 export class CartHazard extends Hazard {
   constructor(game, o) {
@@ -124,23 +142,11 @@ export class FallHazard extends Hazard {
     super({ type: 'fall', item: 'tomato', aim: 'random', fallT: 0.62, teeter: 0.75, tele: 0.8, zone: [0.75, 0.75], shadow: true, fail: 'splat', edgeLat: -7.6, edgeY: 13.2, ...o });
     this.type = 'fall-' + this.item; this.lead = 34;
     const it = this.item;
-    this.mesh = meshOf((b) => {
-      if (it === 'tomato') PR.tomato(b, 0, -0.42, 0, 1.25, true);
-      else if (it === 'garlic') PR.garlic(b, 0, -0.3, 0, 1.4);
-      else if (it === 'onion') PR.onion(b, 0, -0.46, 0, 1.2);
-      else if (it === 'crate') { PR.crate(b, 0, -1.6, 0, { w: 4.4, h: 3.2, d: 5.2, color: C.woodLight }); for (let i = 0; i < 6; i++) PR.pastaNest(b, -1.3 + (i % 3) * 1.3, 1.0, -1 + Math.floor(i / 3) * 1.8, 1.2); PR.doughBall(b, 0, 1.3, 0, 1.2); }
-    });
+    this.mesh = fallMesh(it);
     this.mesh.visible = false; game.scene.add(this.mesh);
     if (it === 'crate') { this.markerSize = [3.6, 3.4]; this.fail = 'flat'; }
     // what is left on the floor afterwards
-    this.rest = meshOf((b) => {
-      if (it === 'tomato') { b.add(G.sphere(1, 12, 6), { scale: [1.5, 0.07, 1.3], color: 0xc4201a, rough: 0.25 }); b.add(G.sphere(0.5, 8, 6), { pos: [0.2, 0.08, 0.1], scale: [1, 0.5, 1], color: 0xd4271c, rough: 0.25 }); for (let i = 0; i < 5; i++) b.add(G.sphere(0.2, 6, 4), { pos: [Math.cos(i * 1.4) * 1.5, 0.03, Math.sin(i * 1.4) * 1.3], scale: [1.3, 0.2, 1], color: 0xc4201a, rough: 0.25 }); }
-      else if (it === 'crate') {
-        for (let i = 0; i < 5; i++) b.add(G.box(4.2, 0.2, 0.9), { pos: [(i - 2) * 0.5, 0.12 + i * 0.05, (i - 2) * 0.9], rot: [0, i * 0.7, (i % 2 ? 0.1 : -0.06)], color: i % 2 ? C.woodLight : C.wood, rough: 0.75 });
-        for (let i = 0; i < 7; i++) PR.pastaNest(b, Math.cos(i * 0.9) * (1 + i * 0.3), 0.05, Math.sin(i * 0.9) * (1 + i * 0.28), 1.1);
-        PR.doughBall(b, 0.6, 0.05, -0.8, 1.2); PR.flourPile(b, 0, 0.03, 0, 3.2);
-      } else PR.garlic(b, 0, 0, 0, 1.3);
-    });
+    this.rest = restMesh(it);
     this.rest.visible = false; this.rest.castShadow = false; game.scene.add(this.rest);
     this.from = new THREE.Vector3(); this.to = new THREE.Vector3();
   }

@@ -8,7 +8,8 @@
 // and when they notice him they turn to the lens. He is already past them when it goes off: they are right behind him.
 import * as THREE from 'three';
 import { CineClip } from './game.js';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { F, VFACET } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP, hPose } from '../world/human.js';
 import { L } from '../world/layout.js';
@@ -39,18 +40,18 @@ export function buildStandoff(game, { handA, handB, pin, P2, P3, END2, R }) {
   const RAIL_Y = 23.6, WX = K.x0 + 0.72;
   const NZ = K.z0 + 0.72, HOOKS = [V(WX, RAIL_Y - 5.0, 30.6), V(54.3, RAIL_Y - 5.0, NZ)];      // where A's and B's pans hang (centre of the pan): west wall, and round the corner by the door post
   {
-    const b = new Builder();
-    b.add(G.cyl(0.17, 0.17, 11.6, 8), { pos: [WX, RAIL_Y, 31.3], rot: [Math.PI / 2, 0, 0], color: 0xa8563a, rough: 0.35, metal: 1 });
-    for (const z of [25.9, 31.3, 36.7]) b.add(G.box(0.75, 0.5, 0.34), { pos: [K.x0 + 0.37, RAIL_Y, z], color: 0x2a2420, rough: 0.6, metal: 0.8 });
-    for (const z of [27.3, 29.3, 30.6, 33.4, 35.6]) b.add(G.torus(0.3, 0.06, 5, 10), { pos: [WX, RAIL_Y - 0.42, z], rot: [0, Math.PI / 2, 0], color: 0x1d1d20, rough: 0.5, metal: 1 });
-    b.add(G.cyl(0.17, 0.17, 4.6, 8), { pos: [52.6, RAIL_Y, NZ], rot: [0, 0, Math.PI / 2], color: 0xa8563a, rough: 0.35, metal: 1 });
-    for (const x of [51.6, 54.3]) b.add(G.torus(0.3, 0.06, 5, 10), { pos: [x, RAIL_Y - 0.42, NZ], color: 0x1d1d20, rough: 0.5, metal: 1 });
+    const b = new FacetBuilder(), CU = { color: 0xc9713c, metal: 1, rough: 0.32, tone: 0.26, dent: 0.14 }, FE = { color: 0x2a2428, metal: 0.7, rough: 0.55, tone: 0.2, pair: false };
+    b.add(F.cyl(0.19, 0.19, 11.6, 5), { pos: [WX, RAIL_Y, 31.3], rot: [Math.PI / 2, 0, 0], ...CU });                                  // a hammered copper rail on wrought-iron brackets
+    for (const z of [25.9, 31.3, 36.7]) b.add(F.tbox(0.78, 0.55, 0.36, 0.3, 0.2), { pos: [K.x0 + 0.37, RAIL_Y, z], rot: [0, 0, Math.PI / 2], ...FE });
+    for (const z of [27.3, 29.3, 30.6, 33.4, 35.6]) b.add(F.torus(0.3, 0.07, 3, 5), { pos: [WX, RAIL_Y - 0.42, z], rot: [0, Math.PI / 2, 0], ...FE });      // the S-hooks
+    b.add(F.cyl(0.19, 0.19, 4.6, 5), { pos: [52.6, RAIL_Y, NZ], rot: [0, 0, Math.PI / 2], ...CU });
+    for (const x of [51.6, 54.3]) b.add(F.torus(0.3, 0.07, 3, 5), { pos: [x, RAIL_Y - 0.42, NZ], ...FE });
     b.push([WX, RAIL_Y - 5.6, 27.3], [0, 0, Math.PI / 2], 1); PR.fryingPan(b, 0, 0, 0, { r: 1.75, color: 0xb4683a, metal: 1, rough: 0.3 }); b.pop();      // a copper one nobody takes
     b.push([WX, RAIL_Y - 4.6, 35.6], [0, 0, Math.PI / 2], 1); PR.fryingPan(b, 0, 0, 0, { r: 1.1, color: 0x26262a, metal: 0.7, rough: 0.4 }); b.pop();
-    const m = b.mesh(VPBR); m.castShadow = true; scene.add(m);
+    const m = b.mesh(VFACET); m.castShadow = true; scene.add(m);
   }
   // the pin once it has left his hand
-  const pinFree = (() => { const b = new Builder(); PR.rollingPin(b, { len: 5, r: 0.5 }); const m = b.mesh(VPBR); m.castShadow = true; m.visible = false; scene.add(m); return m; })();
+  const pinFree = (() => { const b = new FacetBuilder(); PR.rollingPin(b, { len: 5, r: 0.5 }); const m = b.mesh(VFACET); m.castShadow = true; m.visible = false; scene.add(m); return m; })();
   const pv = { v: V(0, 0, 0), on: false, hit: false };
 
   // ---- what changes from one night to the next: derived from the run's seed, so a retry of the same run plays the same row

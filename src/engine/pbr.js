@@ -173,6 +173,54 @@ export class Builder {
 }
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
+// ---------- FACETS: the low-poly look ("every polygon a brush stroke") ----------
+// Builder.fadd(geo, o) is add() for faceted things. The geometry is taken apart into single triangles: each gets its own
+// flat normal and its own slightly different TONE, baked into the vertex colours (so nothing swims when the thing spins).
+// Metal facets also get their normal tilted a little: each one then mirrors another piece of the room (hammered copper).
+// Extra options: tone (0.12: how much a facet may differ), hue (1: part of it is a warm / cool shift; 0 for metal: value only),
+//   pair (two triangles of a quad share a tone), mono (the whole geometry one tone), split (the two halves of a quad differ a touch),
+//   jit (random corner offset, object units; shared corners move together), dent (normal tilt of metal facets), fleck [colour, share].
+// It lives on Builder itself, so a prop builder (world/props.js) makes facets whatever builder it is handed.
+const fhash = (x, y = 0, z = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+const _fl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _fw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _fk = new THREE.Color();
+Builder.prototype.fadd = function (geo, o = {}) {
+  const P = geo.attributes.position, ix = geo.index, nT = ((ix ? ix.count : P.count) / 3) | 0;
+  _m.copy(this.top); if (o.matrix) _m.multiply(o.matrix); if (o.pos || o.rot || o.scale !== undefined) _m.multiply(xform(o.pos, o.rot, o.scale));
+  const flip = _m.determinant() < 0, metal = o.metal ?? 0, rough = o.rough ?? 0.7, emit = o.emit ?? 0;
+  const tone = o.tone ?? 0.12, hue = o.hue ?? (metal > 0.5 ? 0 : 1), jit = o.jit ?? 0, dent = o.dent ?? (metal > 0.5 ? 0.14 : 0), split = o.split ?? 0.035;
+  const pair = o.pair ?? !/hedron|Cone/.test(geo.type), mono = !!o.mono, fleck = o.fleck || null;
+  let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; } if (y1 - y0 < 1e-5) y1 = y0 + 1;
+  _c1.set(o.color ?? 0xffffff); const grad = o.color2 !== undefined; if (grad) _c2.set(o.color2); if (fleck) _fk.set(fleck[0]);
+  const sd = this.fseed = (this.fseed ?? 0.37) + 1.618, pos = [], nor = [], col = [], pbr = [];
+  for (let t = 0; t < nT; t++) {
+    for (let v = 0; v < 3; v++) {
+      const i = ix ? ix.getX(t * 3 + v) : t * 3 + v, l = _fl[v].fromBufferAttribute(P, i), w = _fw[flip ? 2 - v : v].copy(l).applyMatrix4(_m);
+      if (jit) { const qx = Math.round(w.x * 24), qy = Math.round(w.y * 24), qz = Math.round(w.z * 24); w.x += (fhash(qx, qy, qz) - 0.5) * 2 * jit; w.y += (fhash(qy, qz, qx + 7) - 0.5) * 2 * jit; w.z += (fhash(qz, qx, qy + 13) - 0.5) * 2 * jit; }
+    }
+    const A = _fw[0], B = _fw[1], Cc = _fw[2];
+    let nx = (B.y - A.y) * (Cc.z - A.z) - (B.z - A.z) * (Cc.y - A.y), ny = (B.z - A.z) * (Cc.x - A.x) - (B.x - A.x) * (Cc.z - A.z), nz = (B.x - A.x) * (Cc.y - A.y) - (B.y - A.y) * (Cc.x - A.x);
+    const ln = Math.hypot(nx, ny, nz); if (ln < 1e-9) continue;                 // (the collapsed triangles on the axis of a lathe)
+    nx /= ln; ny /= ln; nz /= ln;
+    const tk = mono ? 0 : pair ? t >> 1 : t, k = (1 + tone * (fhash(tk + 0.5, sd) * 2 - 1)) * (1 + split * (t & 1 ? 1 : -1)), wv = tone * 0.6 * hue * (fhash(tk * 1.7 + 0.3, sd + 3.1) * 2 - 1), fk = fleck && fhash(tk * 3.3 + 0.7, sd + 7.7) < fleck[1];
+    let sx = nx, sy = ny, sz = nz;
+    if (dent) { sx += (fhash(t, sd + 1.7) - 0.5) * 2 * dent; sy += (fhash(t, sd + 5.3) - 0.5) * 2 * dent; sz += (fhash(t, sd + 9.1) - 0.5) * 2 * dent; const l2 = Math.hypot(sx, sy, sz) || 1; sx /= l2; sy /= l2; sz /= l2; }
+    for (let v = 0; v < 3; v++) {
+      const w = _fw[v], l = _fl[flip ? 2 - v : v], ty = (l.y - y0) / (y1 - y0);
+      if (fk) _out.copy(_fk); else { _out.copy(_c1); if (grad) _out.lerp(_c2, ty); }
+      if (o.ao) _out.multiplyScalar(1 - o.ao * (1 - Math.sqrt(clamp01(ty))));
+      if (o.paint) o.paint(l.x, l.y, l.z, nx, ny, nz, _out);
+      pos.push(w.x, w.y, w.z); nor.push(sx, sy, sz); col.push(_out.r * k * (1 + wv), _out.g * k, _out.b * k * (1 - wv)); pbr.push(rough, metal, emit);
+    }
+  }
+  const g = new THREE.BufferGeometry(), n = pos.length / 3, idx = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) idx[i] = i;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setAttribute('aPbr', new THREE.BufferAttribute(new Float32Array(pbr), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (n) this.geos.push(g);
+  return this;
+};
+/** a Builder whose add() makes facets too: old `b.add(G.box(...))` code comes out flat-shaded, each facet its own tone */
+export class FacetBuilder extends Builder { add(geo, o) { return this.fadd(geo, o); } }
+
 // quick one-off mesh from a single primitive
 export function part(geo, o = {}, material = VPBR) {
   return new Builder().add(geo, o).mesh(material, o);

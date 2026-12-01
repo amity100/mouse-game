@@ -12,7 +12,7 @@ export class Fx {
     }
   }
   ring(x, y, z, size = 2.2, col = [0.9, 0.85, 0.75], alpha = 0.5) {
-    this.ps.emit({ x, y: y + 0.12, z, life: 0.32, size: [size * 0.3, size], color: col, alpha, tex: P.RING, rot: 0, fadeIn: 0.05 });
+    this.ps.emit({ x, y: y + 0.12, z, life: 0.34, size: [size * 0.3, size * 1.05], color: [col[0] * 0.95, col[1] * 0.88, col[2] * 0.78], alpha: alpha * 0.5, tex: P.RING, rot: 0, fadeIn: 0.05 });      // (a faint roll of dust: half as strong, a touch warmer - the landing itself is told by the thing and its shadow)
   }
   sparkle(x, y, z, count = 7, col = [3.2, 2.3, 0.5]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
@@ -22,7 +22,7 @@ export class Fx {
     this.ps.emit({ x, y, z, life: 0.22, size: [0.5, 2.4], color: col, alpha: 0.55, add: 1, tex: P.PUFF, fadeIn: 0.02 });
   }
   /** a crumb picked up: two or three small glints where it was */
-  glint(x, y, z, count = 3, col = [2.4, 1.8, 0.5]) {
+  glint(x, y, z, count = 3, col = [2.6, 2.1, 1.0]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       const a = R() * 6.283, s = 1.5 + R() * 2.5;
       this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 1.5 + R() * 3, vz: Math.sin(a) * s, life: 0.2 + R() * 0.15, size: [0.26, 0.03], color: col, alpha: 0.9, add: 1, tex: P.GLINT, drag: 4, grav: 5, spin: (R() - 0.5) * 8 });

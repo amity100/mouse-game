@@ -17,7 +17,8 @@
 //   8 THE FIRST THROW  back on the chef: a rolling pin is already up behind his ear. It comes down where the thief was sitting -
 //                he is gone. The smash is the cut into the chase (run 1 looks BACK at him and at the chef coming after him)
 import * as THREE from 'three';
-import { Builder, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { VFACET } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { CineClip } from './game.js';
 import { HP } from '../world/human.js';
@@ -47,7 +48,7 @@ export function buildOpening(game, { P1, R, chef, crowd, cooks, wedge, setDoors 
   const T1 = 2.7, T2 = 3.95, T3 = 5.04, T4 = 6.4, T5 = 7.75, T6 = 8.1, T7 = 8.6, DUR = 9.55, JUMP = 4.72, BITE = 5.72, SENSE = 6.08, SCREAM = 7.05, LEAP = 8.9, HURL = 9.0, SMASH = 9.13;
   const EXIT = V(L.corr.x0 + 13, 0, L.corr.z1);      // the way out: the swing doors at the far end of the back corridor
   // the rolling pin he snatches and hurls (in his hand it is one of chef.inHand; this is the one that flies)
-  const pin = (() => { const b = new Builder(); PR.rollingPin(b, { len: 3.0, r: 0.5 }); const m = b.mesh(VPBR); m.castShadow = true; m.visible = false; m.rotation.order = 'YXZ'; game.scene.add(m); return m; })();
+  const pin = (() => { const b = new FacetBuilder(); PR.rollingPin(b, { len: 3.0, r: 0.5 }); const m = b.mesh(VFACET); m.castShadow = true; m.visible = false; m.rotation.order = 'YXZ'; game.scene.add(m); return m; })();
   const PIN0 = V(0, 0, 0), PIN_REST = V(-104.6, 0.5, -56.4);
   const SHORT0 = 5.6, SHORT_A = 0.8, SHORT_SKIP = 0.35, DUR_SHORT = DUR - SHORT0 - SHORT_SKIP;
   const S = { tt: 0 };                               // the clock the performances read

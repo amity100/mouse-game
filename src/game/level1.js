@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { buildRoutes, Path } from './path.js';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { VFACET } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
@@ -16,7 +17,7 @@ import { buildOpening, RUN1_KEY0 } from './opening.js';
 import { buildStandoff } from './standoff.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const mesh = (fn) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = true; return m; };
+const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 
 export function buildLevel(game) {
   const { P1, P2, P3 } = buildRoutes();
@@ -35,32 +36,26 @@ export function buildLevel(game) {
 
   // ------------------------------------------------------------------ set pieces that belong to the route
   { // the crate and stool he hops up
-    const b = new Builder(), f = {}; const c = P1.plats[1], st = P1.plats[2];
+    const b = new FacetBuilder(), f = {}; const c = P1.plats[1], st = P1.plats[2];
     P1.at((c.s0 + c.s1) / 2, f); PR.crate(b, f.x, 0, f.z, { w: 6.5, h: 4.4, d: 7.5, ry: f.heading + 0.2, open: false });
     P1.at((st.s0 + st.s1) / 2, f); PR.stool(b, f.x, 0, f.z, { h: 8.5, r: 2.5, ry: 0.4 });
     // the cheese delivery where it all starts
     PR.crate(b, -101.2, 0, -63.4, { w: 7, h: 4.5, d: 7, ry: 0.25, open: false });
     PR.cheeseWheel(b, -103.2, 4.5, -65.2, { r: 1.7, h: 1.2 }); PR.cheeseWheel(b, -103.1, 5.7, -65.1, { r: 1.45, h: 1.0, cut: true });
-    scene.add(b.mesh(VPBR));
+    scene.add(b.mesh(VFACET));
   }
   const CRATE_TOP = V(-100.0, 4.5, -62.2), WEDGE_AT = V(-100.9, 4.5, -63.1);
   const wedge = mesh((b) => { b.push([0, 0, 0], [0, 0.6, 0], 0.5); PR.cheeseWedge(b, { len: 1.5, w: 1.25, h: 0.9 }); b.pop(); });
   wedge.position.copy(WEDGE_AT); scene.add(wedge);
   // the chef's salad bowl
   const bowl = new THREE.Group(); const BOWL_H = 2.5, BOWL_R = 3.1;
-  { const m = mesh((b) => PR.bowl(b, 0, 0, 0, { r: BOWL_R, h: BOWL_H, seg: 26 })); m.rotation.x = Math.PI; m.position.y = BOWL_H; bowl.add(m); }
+  { const m = mesh((b) => PR.bowl(b, 0, 0, 0, { r: BOWL_R, h: BOWL_H, seg: 26, color: C.copper })); m.rotation.x = Math.PI; m.position.y = BOWL_H; bowl.add(m); }
   bowl.rotation.order = 'YXZ'; scene.add(bowl);
   // swing doors to the dining room
   const K = L.corr, doors = [];
   for (const s of [1, -1]) {
     const piv = new THREE.Group(); piv.position.set(s > 0 ? K.x0 + 3 : K.x1 - 3, 0, K.z1);
-    const m = mesh((b) => {
-      b.add(G.rbox(9.9, 29.4, 0.7, 0.2, 1), { pos: [s * 4.95, 14.8, 0], color: 0x2f6b46, color2: 0x3b8257, rough: 0.45 });
-      b.add(G.box(9.9, 4.5, 0.82), { pos: [s * 4.95, 2.5, 0], color: 0xb9bdc1, rough: 0.3, metal: 1 });
-      b.add(G.box(1.6, 5, 0.86), { pos: [s * 8.6, 14, 0], color: 0xc9a14a, rough: 0.3, metal: 1 });
-      b.add(G.torus(2.5, 0.35, 8, 24), { pos: [s * 4.95, 21, 0], color: 0xc9a14a, rough: 0.3, metal: 1 });
-      b.add(G.cyl(2.4, 2.4, 0.84, 24), { pos: [s * 4.95, 21, 0], rot: [Math.PI / 2, 0, 0], color: 0xffcf8a, rough: 0.2, emit: 3.2 });
-    });
+    const m = mesh((b) => PR.swingDoor(b, s));      // deep green boards, brass plates, a porthole glowing warm (world/props.js)
     piv.add(m); scene.add(piv); doors.push({ piv, s });
   }
   const setDoors = (a) => { for (const d of doors) d.piv.rotation.y = -d.s * a; };

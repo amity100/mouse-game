@@ -1,6 +1,7 @@
 // Performances: what each person in the kitchen does, moment to moment.
 import * as THREE from 'three';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { VFACET } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP, hPose, hCopy, hMix } from '../world/human.js';
 import { L } from '../world/layout.js';
@@ -116,7 +117,7 @@ export class LineCook {
     this.game = game; const h = this.h = game.cast[kind]();
     h.root.position.set(x, 0, z); h.root.rotation.y = Math.PI; game.scene.add(h.root);
     this.t = Math.random() * 10; this.style = style; this.seen = 0; this.said = false; this.base = Math.PI;
-    if (style === 'stir') { const b = new Builder(); PR.ladle(b, 0, 0, 0, { s: 1.4 }); const m = b.mesh(VPBR); h.hold(-1, m, [0, -1.7, 0.9], [0.25, 0, 0]); }
+    if (style === 'stir') { const b = new FacetBuilder(); PR.ladle(b, 0, 0, 0, { s: 1.4 }); const m = b.mesh(VFACET); h.hold(-1, m, [0, -1.7, 0.9], [0.25, 0, 0]); }
     this.lines = ['MAMMA MIA!', 'UN TOPO!', 'AIUTO!', 'CHE SCHIFO!'];
   }
   update(dt) {
@@ -199,8 +200,8 @@ export class Jumper {
 export class Chaser {
   constructor(game, kind, side) {
     this.game = game; this.side = side; const h = this.h = game.cast[kind](); game.scene.add(h.root);
-    this.pan = new THREE.Group(); const b = new Builder(); PR.fryingPan(b, 0, 0, 0, { r: 1.35, color: 0x26262a, metal: 0.7, rough: 0.4 });
-    const pm = b.mesh(VPBR); pm.castShadow = true; this.pan.add(pm); this.pan.visible = false; game.scene.add(this.pan);
+    this.pan = new THREE.Group(); const b = new FacetBuilder(); PR.fryingPan(b, 0, 0, 0, { r: 1.35, color: 0x26262a, metal: 0.7, rough: 0.4 });
+    const pm = b.mesh(VFACET); pm.castShadow = true; this.pan.add(pm); this.pan.visible = false; game.scene.add(this.pan);
     this.t = Math.random() * 5; this.s = 0; this.lat = side * 4.0; this.mode = 'idle'; this.swing = null; this.phase = Math.random() * 6;
     this.script = null; this.back = 9.4 + (side > 0 ? 1.0 : 0);
     this._sh = new THREE.Vector3(); this._pan = new THREE.Vector3(); this._hand = new THREE.Vector3(); this._pole = new THREE.Vector3();
