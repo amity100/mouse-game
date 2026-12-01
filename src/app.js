@@ -36,6 +36,7 @@ export class App {
     this.gfx = new Gfx(this.canvas);
     this.quality = new Quality(this.gfx, P.get('q'));
     if (P.has('pr')) { this.quality.pr = +P.get('pr'); this.quality.locked = true; }
+    if (P.has('samples')) { this.quality.s.samples = +P.get('samples'); this.gfx.configure({ samples: this.quality.s.samples }); }
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
     this.quality.resize();
     this.progress(0.15); await nextFrame();
