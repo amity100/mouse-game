@@ -382,6 +382,7 @@ export class Mouse {
     else if (st === 'dazed') P.dazed(t, this.time);
     else if (st === 'hero') P.hero(t, this.time);
     else P.idle(t, this.time);
+    this.stretchK = st === 'run' ? (params.stretch ?? 0) * (0.5 + 0.5 * Math.cos(this.phase - 5.53)) : 0;      // (long in the flight of each bound)
     if (this.override) this.override(t, dt, this.time);
     // acting layers on top of whatever he is doing
     this.lookK += (this.lookBack - this.lookK) * (1 - Math.exp(-(this.lookBack ? 13 : 8) * dt));
@@ -417,7 +418,7 @@ export class Mouse {
     this.nod.target = 0; this.nod.step(dt);
     this.bank.target = clamp(lat * 0.055, -0.5, 0.5); this.bank.step(dt);
     const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv));
-    this.pivot.scale.set(inv, sqv, inv);
+    this.pivot.scale.set(inv, sqv, inv * (1 + (this.stretchK || 0)));
     this.pivot.rotation.set(p.pitch, p.yaw + this.bank.x * 0.5, p.roll - this.bank.x, 'YXZ');
     // trunk: the pelvis pitches, the arch (`lean`) is shared along the spine so the back curves instead of hinging
     B.hips.position.set(this.HIP.x, this.HIP.y * (p.hipY / 0.5), this.HIP.z + p.hipZ);

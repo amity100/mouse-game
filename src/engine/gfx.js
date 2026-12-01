@@ -52,7 +52,8 @@ const FRAG_FINAL = /* glsl */`
 precision highp float;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDof; uniform float dof;
 uniform vec2 res; uniform float time;
-uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash;
+uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed;
+uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
 uniform vec3 shadowTint, highTint, flashColor, lift;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 in vec2 vUv; out vec4 o;
@@ -85,6 +86,17 @@ void main(){
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
+  // SPEED: thin radial streaks racing out past the edges of the frame (never over the middle, where he and the threats are)
+  if (speed > 0.01) {
+    vec2 sd = d * vec2(asp, 1.0); float sr = length(sd), ang = atan(sd.y, sd.x) * 0.15915 + 0.5;
+    float seg = ang * 220.0, id = floor(seg), hs = hash(vec2(id, 3.7)), ln = 1.0 - smoothstep(0.02, 0.07, abs(fract(seg) - 0.5));
+    float cyc = time * (1.4 + 1.6 * hs) + hs * 7.31, ph = fract(cyc), h2 = hash(vec2(id, floor(cyc)));      // (each streak flies out once, then another angle takes over)
+    float r0 = mix(0.28, 0.85, ph), len = 0.06 + 0.1 * speed;
+    float dash = smoothstep(r0 - len, r0, sr) * (1.0 - smoothstep(r0, r0 + 0.01, sr));
+    float on = step(0.8 - 0.3 * speed, h2) * smoothstep(0.28, 0.44, sr);
+    col += vec3(1.0, 0.97, 0.9) * ln * dash * on * speed * 0.8;
+  }
+  col += vec3(1.0, 0.95, 0.82) * (edge.x * smoothstep(0.1, 0.0, uv.x) + edge.y * smoothstep(0.9, 1.0, uv.x)) * 0.3;
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
   if (iris.z < 2.0) {
@@ -156,7 +168,7 @@ export class Gfx {
     this.mFinal = pass(FRAG_FINAL, {
       tScene: { value: null }, tBloom: { value: null }, tDof: { value: null }, dof: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
       bloom: { value: 0.6 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
-      sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 },
+      sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
       shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
       iris: { value: new THREE.Vector3(0.5, 0.5, 9) },
@@ -278,7 +290,7 @@ export class Gfx {
     u.tScene.value = this.rtScene.texture; u.tBloom.value = bloomTex;
     u.res.value.set(this.w, this.h); u.time.value = this.time;
     u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
-    u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash;
+    u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash; u.speed.value = L.speed ?? 0; u.edge.value.set(L.edgeL ?? 0, L.edgeR ?? 0);
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
     if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);

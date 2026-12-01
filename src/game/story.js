@@ -42,9 +42,9 @@ export function buildStory(game) {
   // PLAY camera (the owner chose "B"): a little higher, looking ahead and down at the path so the three lanes and what is coming
   // read, the rat centred and big, the kitchen still towering above: camera = rat - 15 * heading + 9 up; aim = rat + 26 * heading
   // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
-  const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 72 };
+  const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 80 };      // (vmax: room above the ~70 deg frame for the speed kicks)
   const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
-  const WIDE = { ...CAM, fovH: 38, vmax: 76 };      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
+  const WIDE = { ...CAM, height: 12.5, fovH: 38, vmax: 82 };      // (on the table: a touch lower, so the lens never rides up among the pot rack's copper)      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
   /** the same frame for a scripted shot, from a path frame f: pos / tgt into o */
   const lowCam = (f, o, back = 10, up = 3, aimUp = 12) => {
     o.px = f.x - f.fx * back; o.py = f.y + up; o.pz = f.z - f.fz * back; o.tx = f.x + f.fx * 30; o.ty = f.y + aimUp; o.tz = f.z + f.fz * 30; return o;
@@ -64,7 +64,7 @@ export function buildStory(game) {
     { s0: sStool - 0.8, s1: sStool + 0.6, y: 8.5 },           // the stool
     { s0: sTable, s1: PA.length + 10, y: T },                 // the table
   ];
-  PA.yFn = hopProfile(plats, 1.5); PA.lockFrom = plats[0].s1 - 3; PA.lockTo = PA.length + 10;      // (centred from the climb to the shock)
+  PA.yFn = hopProfile(plats, 1.5); PA.lockFrom = plats[0].s1 - 3; PA.lockTo = PA.length + 10;      // (centred from the climb to the shock: the table's west end is dressed right up to the lanes)
   // B: the hunt, east along the table top to the bowl at the far end
   const PB = new Path([{ x: X_HUNT, z: TZ }, { x: 64, z: TZ }], () => T);
   const X_BOWL = 53, END_B = X_BOWL - X_HUNT;
@@ -152,7 +152,7 @@ export function buildStory(game) {
       { s: 0, ...CAM },
       { s: sC0 - 6, ...CAM },
       { s: sC0 + 2, ...CAM, height: 13, lookY: 9 },           // the climb: up with him and above, so crate, stool and table top read as steps (and the crate never fills the lens)
-      { s: sTable + 2, ...CAM, height: 10, lookY: 11, side: 3.5 },      // (eased to the south side while he turns along the table: the pots on its north edge stay out of the lens)
+      { s: sTable + 2, ...WIDE, side: 2 },      // (eased to the south side while he turns along the table: the pots on its north edge stay out of the lens)
       { s: sTable + 12, ...WIDE },
     ],
     onEnter(g, c) {

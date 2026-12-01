@@ -4,7 +4,7 @@ import { clamp, ease } from '../engine/util.js';
 
 export const JUMP_T = 0.6, JUMP_H = 3.0, SLIDE_T = 0.62;
 const G = (8 * JUMP_H) / (JUMP_T * JUMP_T), V0 = (G * JUMP_T) / 2;
-const LANE_T = 0.13, BUFFER = 0.16;
+const LANE_T = 0.11, BUFFER = 0.2;      // (a snappy step aside; a swipe a moment early still counts)
 
 export class Player {
   constructor() { this.listeners = []; this.reset(); }

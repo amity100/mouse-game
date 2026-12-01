@@ -33,8 +33,9 @@ export class UI {
     this.root = root; root.dir = 'ltr';
     if (HE) root.classList.add('he');
     this.barT = el('div', 'bar top'); this.barB = el('div', 'bar bot');
-    this.hud = el('div', 'hud', `<div class="cheese"><i></i><b>0</b></div>`);
-    this.cheeseNum = this.hud.querySelector('b'); this.cheeseBox = this.hud.querySelector('.cheese');
+    this.hud = el('div', 'hud', `<div class="cheese"><i></i><b>0</b></div><div class="close"><i></i><b>0</b></div>`);
+    this.cheeseNum = this.hud.querySelector('.cheese b'); this.cheeseBox = this.hud.querySelector('.cheese');
+    this.closeBox = this.hud.querySelector('.close'); this.closeNum = this.closeBox.querySelector('b');
     this.bubbles = el('div', 'bubbles');
     this.hint = el('div', 'hint');
     this.toastEl = el('div', 'toast');
@@ -48,6 +49,12 @@ export class UI {
   setCheese(n, pop = true) {
     this.cheeseNum.textContent = n;
     if (pop) { this.cheeseBox.classList.remove('pop'); void this.cheeseBox.offsetWidth; this.cheeseBox.classList.add('pop'); }
+  }
+  /** close shaves this run: a tiny counter by the cheese (hidden until the first) */
+  setClose(n) { this.closeNum.textContent = n; this.closeBox.classList.toggle('on', n > 0); }
+  /** a threat just whooshed past him: the counter ticks (the flash at the screen's edge is drawn by the grade, gfx.js) */
+  nearMiss(n, side = 0) {
+    this.setClose(n); this.closeBox.classList.remove('pop'); void this.closeBox.offsetWidth; this.closeBox.classList.add('pop');
   }
   showHud(on) { this.hud.classList.toggle('on', on); }
   letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); this.boxed = on; if (on && this.tenseK) { this.tenseK = 0; this.barT.style.transform = ''; this.barB.style.transform = ''; } }

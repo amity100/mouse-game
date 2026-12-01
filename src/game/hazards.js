@@ -12,32 +12,38 @@ const _v = new THREE.Vector3(), _f = {};
 const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
 
 // ------------------------------------------------------------- ground markers: the shadow tells where it will land
-// No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark contact shadow: wide and faint
-// while the thing is far, it gathers into a small sharp dark core as the thing comes down, with at most a faint warm edge.
-function ringTex() {          // a thin soft ring, drawn once (no image files)
+// No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark shadow as wide as the lane it will
+// hit: faint and blurred while the thing is high and far, it darkens, tightens and sharpens into a lane-sized slab as it comes
+// down - so the player reads at a glance WHICH lane is about to be hit (and that the others are not).
+function slabTex(box, soft) {          // a soft dark rounded slab, drawn once (no image files)
   const s = 128, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), d = x.createImageData(s, s);
-  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const r = Math.hypot(i - s / 2 + 0.5, j - s / 2 + 0.5) / (s / 2), a = Math.exp(-(((r - 0.74) / 0.16) ** 2)), k = (j * s + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = a * 255; }
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
+    const u = Math.abs(i - s / 2 + 0.5) / (s / 2), v = Math.abs(j - s / 2 + 0.5) / (s / 2), q = Math.hypot(Math.max(0, u - box), Math.max(0, v - box)) / (1 - box);
+    const a = q >= 1 ? 0 : (1 - Math.min(1, Math.max(0, (q - (1 - soft)) / soft))) ** 1.6, k = (j * s + i) * 4;
+    d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = a * 255;
+  }
   x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
 export class Markers {
   constructor(scene, n = 8) {
-    const soft = blob(0, 1.7), core = blob(0.45, 1.3), ring = ringTex(), geo = new THREE.PlaneGeometry(1, 1);
+    const soft = slabTex(0.25, 1), core = slabTex(0.55, 0.45), geo = new THREE.PlaneGeometry(1, 1);
     const mk = (map, color, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
     this.items = [];
-    for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x07040c, 3), m: mk(ring, 0xffa858, 3), used: false });
+    for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), used: false });
     this.t = 0;
   }
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
-  /** k: 0..1 how close the thing is (urgency), w/d: its footprint, shadow: 0..1 extra darkness (a thing dropping straight down), glow: 0..1 strength of the faint warm edge */
-  show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0, glow = 1) {
+  /** k: 0..1 how close the thing is (urgency), w/d: its footprint across / along the run (never narrower than a lane),
+   *  shadow: 0..1 extra darkness (a thing dropping straight down). (glow: ignored - no arcade glow in this film) */
+  show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0) {
     const i = this.items[this.k++]; if (!i) return;
     i.used = true; k = clamp(k);
-    const e = k * k * (3 - 2 * k), pen = 1.75 - 0.55 * e, cs = 0.5 + 0.55 * e, dark = Math.max(e, shadow);
-    i.sh.visible = true; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(w * pen, d * pen, 1); i.sh.material.opacity = 0.2 + 0.36 * dark;            // the wide soft penumbra
-    i.core.visible = e > 0.02; i.core.position.set(x, y + 0.05, z); i.core.rotation.z = rotY; i.core.scale.set(w * cs * 1.25, d * cs * 1.25, 1); i.core.material.opacity = 0.8 * e * (0.75 + 0.25 * dark);      // the core: grows and sharpens
-    i.m.visible = glow > 0 && e > 0.05; i.m.position.set(x, y + 0.06, z); i.m.rotation.z = rotY; i.m.scale.set(w * cs * 1.5, d * cs * 1.5, 1); i.m.material.opacity = 0.085 * e * glow * (0.85 + 0.15 * Math.sin(this.t * 9));      // a faint warm edge
+    const e = Math.sqrt(k) * (1.5 - 0.5 * k), dark = Math.max(e, shadow), W = Math.max(w, L.lane * 0.92), D = Math.max(d, L.lane * 0.85);      // (it reads at once, then deepens)
+    const pen = 1.45 - 0.35 * e, cs = 0.72 + 0.28 * e;
+    i.sh.visible = true; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = 0.2 + 0.32 * dark;            // the wide soft penumbra
+    i.core.visible = e > 0.02; i.core.position.set(x, y + 0.05, z); i.core.rotation.z = rotY; i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark));      // the slab: grows and sharpens
   }
-  end() { for (const i of this.items) if (!i.used) { i.m.visible = false; i.sh.visible = false; i.core.visible = false; } }
+  end() { for (const i of this.items) if (!i.used) { i.sh.visible = false; i.core.visible = false; } }
 }
 
 // ------------------------------------------------------------- base

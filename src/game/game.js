@@ -18,6 +18,8 @@ import { Markers } from './hazards.js';
 import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
 
+const RUN_RATE = 31;      // the gallop: quick little bounds (he is really fast)
+const _taken = new Set();
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -41,12 +43,14 @@ class Pickups {
     scene.add(this.mesh, this.glint);
     this.items = []; this.fx = fx; this.time = 0; this.max = max; this.camera = null;
   }
-  add(clip, s, lane, y = 0.95, big = false) {
+  add(clip, s, lane, y = 0.95, big = false, dyn = false) {
     if (this.items.length >= this.max) return;
-    const f = clip.path.at(s, {});
-    this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0 });
+    const f = clip.path.at(s, this._f || (this._f = {}));
+    this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0, dyn });
   }
-  get total() { return this.items.reduce((n, i) => n + (i.big ? 5 : 1), 0); }
+  /** forget the trails laid for a clip (all clips: null) - they are laid again as its threats come */
+  clearDyn(clip = null) { this.items = this.items.filter((i) => !i.dyn || (clip && i.clip !== clip)); }
+  get total() { return this.items.reduce((n, i) => n + (i.dyn ? 0 : i.big ? 5 : 1), 0); }
   restore(clip, sFrom) { for (const i of this.items) if (i.clip === clip && i.s >= sFrom) i.taken = false; }
   restoreAll() { for (const i of this.items) i.taken = false; }
   collect(clip, s, px, py) {
@@ -105,12 +109,13 @@ export class RunClip {
     this.checkpoints = [{ s: this.s0 }, ...this.checkpoints].sort((a, b) => a.s - b.s);
     this.events.sort((a, b) => a.s - b.s);
   }
-  enter(fromS) {
+  enter(fromS, prev = null) {
     const g = this.game;
     this.s = fromS ?? this.s0;
     this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++;
     for (const h of this.hazards) h.reset(this.s, g);
-    g.player.reset(0); g.mouse.setState('run', 0.08); g.mouse.override = null;
+    g.pickups.clearDyn(this); (this._trails || (this._trails = new Set())).clear();
+    g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
     this.onEnter?.(g, this);
     this.path.at(this.s, this.frame); g.placeMouse(this.frame);
     // the shot is framed at once (a rewind cuts straight to it: the iris must open on him, not on where he was hit)
@@ -138,13 +143,17 @@ export class RunClip {
       else if (pl.coil) { m.setState('slide', 0.08); g.mparams.u = 0.05; }      // crouched, gathering himself for the jump
       else m.setState('run', 0.09);
     }
-    g.mparams.lateral = -pl.vx; g.mparams.runRate = 26;
+    g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
     let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
+    const trails = this._trails || (this._trails = new Set());
     for (const h of this.hazards) {
-      const r = h.update(this.s, dt, g, this);
+      const was = h.passed, r = h.update(this.s, dt, g, this);
       if (g.state !== 'play') return;
+      if (!was && h.passed && !h.off) g.passedThreat(h, this);
+      // the crumbs answer "which way": as soon as a threat is set, a trail is laid along the safe way through it
+      if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < 1.7) { trails.add(h); g.trail(this, h); } }
       if (!r) continue;
       if (r.blocked) for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); }
       if (r.danger) { need = r.need; if (r.slow < slow) slow = r.slow; }
@@ -159,9 +168,10 @@ export class RunClip {
       if (!hint.length) { const d = pl.lane <= 0 ? 1 : -1; if (!hot.has(pl.lane + d)) hint.push(d > 0 ? 'right' : 'left'); }
     }
     this.lastHint = hint;
-    g.slowTarget = slow;
-    // no arrows on screen: time slows down, the player sees what is coming and chooses. (lastHint only feeds the test autopilot.)
-    if (hint && slow < 1 && !g.taught) { g.taught = true; g.ui.tip?.(); }
+    // the world runs at its own speed while he dodges (the owner: no slow motion for dodging; the story beats keep theirs).
+    // No arrows on screen: the shadow says where it lands, the crumbs say which way. (lastHint only feeds the test autopilot.)
+    g.slowTarget = g.dodgeSlow ? slow : 1;
+    if (hint && !g.taught) { g.taught = true; g.ui.tip?.(); }
     const got = g.pickups.collect(this, this.s, pl.x, pl.y);
     if (got) g.addCheese(got);
     lerpKeys(this.camKeys, this.s, this.cam);
@@ -199,6 +209,8 @@ export class Game {
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
+    this.dodgeSlow = !!app.params?.has('oldgame');      // (the rejected old level keeps its slow-motion dodges)
+    this.burst = 0; this.close = 0; this.kickT = 0; this.bobK = 0;
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
     this.flash = 0;
     this.rampT = 0; this.rampScale = 1; this.dofWant = 0; this.tension = 0;
@@ -217,10 +229,10 @@ export class Game {
     pl.on((type, a) => {
       const p = m.root.position, gy = this.groundY;
       if (type === 'jump') { this.fx.dust(p.x, gy, p.z, 4, 2.2); this.audio?.sfx('jump'); }
-      else if (type === 'land') { m.land(a); this.fx.dust(p.x, gy, p.z, 5, 3); this.fx.ring(p.x, gy, p.z, 2.2); this.audio?.sfx('land', a); }
-      else if (type === 'lane') { this.audio?.sfx('swish'); const f = this.clip.frame; this.fx.dust(p.x - f.rx * a * 0.4, gy, p.z - f.rz * a * 0.4, 2, 2, 0.5); }
+      else if (type === 'land') { m.land(a); this.fx.dust(p.x, gy, p.z, 5, 3); this.fx.ring(p.x, gy, p.z, 2.2); this.audio?.sfx('land', a); this.director.punch(2.4); this.burst = Math.max(this.burst, 0.6); }
+      else if (type === 'lane') { this.audio?.sfx('swish'); const f = this.clip.frame; this.fx.dust(p.x - f.rx * a * 0.4, gy, p.z - f.rz * a * 0.4, 3, 3, 0.6); this.director.punch(0.9); }
       else if (type === 'bump') { m.bump(1); this.audio?.sfx('bump'); }
-      else if (type === 'slide') { this.audio?.sfx('slide'); this.fx.dust(p.x, gy, p.z, 4, 3); }
+      else if (type === 'slide') { this.audio?.sfx('slide'); this.fx.dust(p.x, gy, p.z, 4, 3); this.director.punch(1.6); this.burst = Math.max(this.burst, 0.5); }
       else if (type === 'dive') this.audio?.sfx('swish');
     });
     app.input.on((type) => this.onInput(type));
@@ -237,7 +249,8 @@ export class Game {
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.seen = {};
-    this.pickups.restoreAll();
+    this.pickups.restoreAll(); this.pickups.clearDyn();
+    this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.level.reroll?.(this);
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
@@ -249,8 +262,8 @@ export class Game {
   nextClip() {
     this.ci++;
     if (this.ci >= this.clips.length) { this.finish(); return; }
-    this.clip = this.clips[this.ci];
-    this.clip.enter();
+    const prev = this.clip; this.clip = this.clips[this.ci];
+    this.clip.enter(undefined, prev);
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
   }
   finish() {
@@ -262,6 +275,33 @@ export class Game {
     this.audio?.sfx('win');
   }
   addCheese(n) { this.cheese += n; this.ui.setCheese(this.cheese); this.audio?.sfx('cheese', this.cheese); }
+  /** lay the crumbs of the safe way through threat h: the free lane nearest him (step aside), an arc over it (jump), a line
+   *  low under it (slide). Other threats close by keep their lanes out of it. */
+  trail(clip, h) {
+    const pl = this.player, sp = clip.speed, s0 = Math.max(clip.s + 6, h.sHit - 1.0 * sp), s1 = h.sHit + (h.zone?.[1] ?? 1) + 3, pk = this.pickups;
+    const taken = _taken; taken.clear(); for (const l of h.lanes) taken.add(l);
+    if (h.kind === 'lane') for (const o of clip.hazards) if (o !== h && !o.off && o.kind === 'lane' && o.locked && !o.passed && Math.abs(o.sHit - h.sHit) < 0.7 * sp) for (const l of o.lanes) taken.add(l);
+    if (h.kind === 'lane' || (h.kind === 'low' && h.lanes.length < 3 && !taken.has(pl.lane))) {
+      let lane = null; for (const l of [pl.lane, pl.lane - 1, pl.lane + 1, -pl.lane, 0]) if (l >= -1 && l <= 1 && !taken.has(l)) { lane = l; break; }
+      if (lane === null) return;
+      for (let s = s0; s <= s1; s += 2.5) pk.add(clip, s, lane, 0.95, false, true);
+    } else if (h.kind === 'low') {
+      const a = h.sHit - 0.3 * sp, b = h.sHit + 0.3 * sp;      // (the arc of a jump that clears it)
+      for (let s = s0; s <= s1; s += 2.5) { const u = clamp((s - a) / (b - a)); pk.add(clip, s, pl.lane, 0.95 + 2.8 * 4 * u * (1 - u), false, true); }
+    } else for (let s = s0; s <= s1; s += 2.5) pk.add(clip, s, pl.lane, 0.7, false, true);
+  }
+  /** he just got past a threat: if it was in the next lane (or he went over / under it), a close shave - a whoosh, a flash at
+   *  that edge of the screen, the counter ticks, and a burst of speed */
+  passedThreat(h, clip) {
+    const pl = this.player; let side = 0, close = false;
+    if (h.kind === 'lane') { for (const l of h.lanes) if (Math.abs(l - pl.lane) === 1) { close = true; side = l - pl.lane; } }
+    else close = h.lanes.length > 0;
+    if (!close || this.state !== 'play') return;
+    const f = clip.frame, facing = this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1;
+    this.close++; this.burst = 1; this.director.punch(3);
+    this.ui.nearMiss?.(this.close, side * facing); this.audio?.sfx('whoosh', 0.8);
+    const L = this.app.gfx.look, sd = side * facing; if (sd <= 0) L.edgeL = 1; if (sd >= 0) L.edgeR = 1;      // (the light at the edge it passed: drawn by the grade, on the game's clock)
+  }
 
   onInput(type) {
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
@@ -368,6 +408,7 @@ export class Game {
     this.level.update?.(this, dt, dtReal);
     this.mouse.groundY = this.groundY;
     this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
+    this.mparams.stretch = this.state === 'play' && this.clip.type === 'run' ? 0.07 + 0.08 * this.burst : 0;      // (at full gallop he stretches out long)
     this.mouse.update(dt, this.mparams);
     // contact shadow
     const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
@@ -376,6 +417,20 @@ export class Game {
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
+    // SPEED: thin streaks at the screen's edges (stronger in a burst), dust kicked up behind his feet, a gallop bob in the lens
+    {
+      const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run';
+      this.burst = Math.max(0, this.burst - dtReal * 1.4);
+      const want = run ? 0.55 + 0.45 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
+      look.speed = damp(look.speed ?? 0, want, 5, dtReal);
+      look.edgeL = Math.max(0, (look.edgeL ?? 0) - dtReal * 3.5); look.edgeR = Math.max(0, (look.edgeR ?? 0) - dtReal * 3.5);
+      if (grounded && dt > 0) {
+        this.kickT -= dt;
+        if (this.kickT <= 0) { this.kickT = 0.045; const r = m.root, h = r.rotation.y, bx = -Math.sin(h), bz = -Math.cos(h); this.fx.kick(mp.x + bx * 1.5, this.groundY, mp.z + bz * 1.5, bx, bz); }
+      }
+      this.bobK = damp(this.bobK, grounded ? 1 : 0, 6, dtReal);
+      if (this.bobK > 0.01) { const cam = this.app.camera, ph = m.phase; cam.position.y += this.bobK * (0.09 * Math.sin(ph) + 0.03 * Math.sin(ph * 2 + 1)); cam.position.x += this.bobK * 0.04 * Math.sin(ph * 0.5); cam.updateMatrixWorld(); }
+    }
     // depth of field: on for the scripted shots, focused on the hero unless the shot says otherwise
     {
       const cam = this.app.camera, cine = this.state === 'play' && this.clip.type === 'cine';
@@ -429,7 +484,7 @@ export class Game {
     const facing = this.director.right.x * (f.rx ?? 1) + this.director.right.z * (f.rz ?? 0) < 0 ? -1 : 1;
     m.flinch?.(0.5 + k, side);
     this.director.impact(0.14 + 0.3 * k, -side * facing, 0.25 * k);
-    if (k > 0.45) { this.ramp(0.42, 0.1 + 0.1 * k); this.stop(0.03 + 0.03 * k); }
+    if (k > 0.45 && this.dodgeSlow) { this.ramp(0.42, 0.1 + 0.1 * k); this.stop(0.03 + 0.03 * k); }      // (no slow motion for a dodge: the world keeps its speed)
     if (k > 0.7) this.director.vertigo(7 + 5 * k, 0.7);
     if (k > 0.3) navigator.vibrate?.(12);
   }

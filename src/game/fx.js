@@ -75,6 +75,12 @@ export class Fx {
       this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 2 + R() * 6, vz: Math.sin(a) * s, life: 0.8 + R() * 0.7, size: [0.5, 0.4], color: [0.96, 0.95, 0.92], alpha: 1, tex: P.CRUMB, grav: 28, drag: 0.5, floor: 0.08, spin: (R() - 0.5) * 16, fadeIn: 0.02 });
     }
   }
+  /** his feet at full gallop: a little dust and a crumb or two flicked up and back (bx, bz: backwards, unit) */
+  kick(x, y, z, bx, bz) {
+    const s = 3 + R() * 4;
+    this.ps.emit({ x: x + (R() - 0.5) * 0.9, y: y + 0.1, z: z + (R() - 0.5) * 0.9, vx: bx * s + (R() - 0.5) * 1.5, vy: 0.6 + R() * 1.6, vz: bz * s + (R() - 0.5) * 1.5, life: 0.28 + R() * 0.22, size: [0.4, 1.5], color: [0.78, 0.7, 0.6], alpha: 0.26, tex: P.PUFF, drag: 4.5 });
+    if (R() < 0.45) this.ps.emit({ x, y: y + 0.15, z, vx: bx * (4 + R() * 5) + (R() - 0.5) * 3, vy: 2.5 + R() * 3.5, vz: bz * (4 + R() * 5) + (R() - 0.5) * 3, life: 0.35 + R() * 0.2, size: [0.16, 0.12], color: [0.62, 0.5, 0.38], alpha: 1, tex: P.CRUMB, grav: 28, drag: 0.8, floor: y + 0.05, spin: (R() - 0.5) * 14 });
+  }
   streaks(x, y, z, dx, dz, count = 3, col = [1, 1, 1]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       this.ps.emit({ x: x + (R() - 0.5) * 1.2, y: y + R() * 1.4, z: z + (R() - 0.5) * 1.2, vx: dx * 10, vz: dz * 10, life: 0.18, size: [1.6, 2.4], rot: Math.atan2(-dz, dx), color: col, alpha: 0.25, tex: P.STREAK, stretch: 2 });

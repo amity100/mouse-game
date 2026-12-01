@@ -75,3 +75,9 @@
 .tip { position: absolute; left: 0; right: 0; bottom: 2.5vh; text-align: center; font: 800 17px/1.2 Rubik, system-ui, sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); opacity: 0; z-index: 6; pointer-events: none; }
 .tip.on { animation: tip 2.6s ease-out both; }
 @keyframes tip { 0% { opacity: 0; } 12% { opacity: .92; } 75% { opacity: .92; } 100% { opacity: 0; } }
+
+/* close shaves: a tiny counter by the cheese, a quick light at the edge the threat passed */
+.close { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 40px; background: rgba(20,10,4,.45); border: 2px solid #1b0e06; font-size: 20px; line-height: 1; letter-spacing: .04em; text-shadow: 0 2px 0 #1b0e06; opacity: 0; transform: scale(.6); transition: opacity .25s, transform .25s; align-self: flex-start; }
+.close.on { opacity: .92; transform: none; }
+.close i { width: 22px; height: 14px; display: block; background: repeating-linear-gradient(180deg, #fff 0 2px, transparent 2px 5px); clip-path: polygon(0 0, 100% 40%, 100% 60%, 0 100%); opacity: .9; }
+.close.pop { animation: pop .25s ease-out; }
