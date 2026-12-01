@@ -21,7 +21,8 @@ import { clamp, lerp, smooth, ease } from '../engine/util.js';
 import { ThrowHazard, TS } from './hazards.js';
 import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
-import { PushedCart } from './storycast.js';
+import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
+import { Human } from '../world/human.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -62,10 +63,12 @@ export function buildStory(game) {
   // B: the hunt, east along the table top to the bowl at the far end
   const PB = new Path([{ x: X_HUNT, z: TZ }, { x: 64, z: TZ }], () => T);
   const X_BOWL = 53, END_B = X_BOWL - X_HUNT;
-  // C: flung off the north edge onto the tiles; on round the east end of the table and south, towards the service door
+  // C: flung off the north edge onto the tiles; on round the east end of the table and south, towards the service door ...
+  //    (PART 2a) where the trolleys come in: turned back west along the pasta counter (the aisle between it and the pass), round
+  //    its west end, east down the south aisle, and south out through the door into the back corridor
   const LAND = V(56, 0, -58);
-  const PC = new Path([{ x: LAND.x + 1, z: LAND.z }, { x: 70, z: -52, r: 6 }, { x: 68, z: -2, r: 8 }, { x: L.corrX, z: 40 }]);      // (he lands already turned away from the table, round its end)
-  const END_C = PC.nearest(68, -2);
+  const PC = new Path([{ x: LAND.x + 1, z: LAND.z }, { x: 70, z: -52, r: 6 }, { x: 67, z: L.aisleP, r: 9 }, { x: -73, z: L.aisleP, r: 12 }, { x: -73, z: L.aisleS, r: 12 }, { x: 60, z: L.aisleS, r: 9 }, { x: L.corrX, z: 90 }]);      // (he lands already turned away from the table, round its end)
+  const END_C = PC.nearest(L.corrX, 38);
 
   // ================================================================== set pieces belonging to the route
   {
@@ -97,9 +100,6 @@ export function buildStory(game) {
   const dist2 = (w, x, z) => (w.h.root.position.x - x) ** 2 + (w.h.root.position.z - z) ** 2;
   const nearestWorker = (x, z) => crowd.workers.reduce((a, w) => (dist2(w, x, z) < dist2(a, x, z) ? w : a));
   const answer = [nearestWorker(27, -55.3), nearestWorker(-12, -55.3), nearestWorker(17.2, -64.5), nearestWorker(-19.4, -64.5)], dishW = nearestWorker(74.2, -24);      // the cooks who may answer him
-  // the trolley that comes in through the service door at the very end (the first of part 2's): never reaches him in part 1
-  const cart = new PushedCart(game, { sHit: 85, lead: 400, linger: 0, go: 4.6, tele: 0.45 });      // (he sets off from the corridor ~2 s into the run: at the card he is in the doorway, coming in)      // (sHit beyond the end of the clip: at the cut to the card it is just inside the door)
-  cart.sideK = -1; cart.vCart = 5.5;
 
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
   const chefSay = (g, ln, life = 1.1, size = 0.8) => { const hp = chef.headPos(_v); g.say(ln, hp.x, hp.y + 4, hp.z, { life, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 0.9); };
@@ -335,18 +335,110 @@ export function buildStory(game) {
     p.brow = 1; p.mouth = 0.9; p.eye = 1.2;
   };
 
-  // ================================================================== 4b. ON TOWARDS THE DOOR (and a trolley is coming in)
+  // ================================================================== 4b. ON TOWARDS THE DOOR ... and PART 2a: TROLLEY, TROLLEY, TROLLEY,
+  //                                   THE PASTA COUNTER, THE CHAIR, OUT THROUGH THE DOOR
+  // One long run (the brief: no known running path - the route bends with the action):
+  //   south for the door - a waiter pushes a trolley in through it, its wheels on his line (a step to the free side) and a second
+  //   jams the doorway: one high moment over the corner, and he turns back WEST along the pasta counter - a banquet trolley as
+  //   wide as the aisle comes at him (only under it, flat) - a waiter hauls his trolley aside and the board of bread on it flies
+  //   across the aisle (over it) - the cook across the counter recoils and his shove sends a crate of pasta over the edge, a
+  //   rolling pin follows - round the counter's west end and back EAST along its other side, where the cook bolts ahead of him,
+  //   brushing everything on the edge over behind him (a sack of flour, a copper pot) and at the end a chair - the chef waiting at
+  //   the end of the aisle - and he turns south out through the door, now clear, into the back corridor.
+  const sAt = (x, z) => PC.nearest(x, z), AP = L.aisleP, AS = L.aisleS;
+  const S2 = { t1: sAt(68.3, -22), turn: sAt(67, AP), t2: sAt(42, AP), t3: sAt(8, AP), crate: sAt(-30, AP), pin: sAt(-48, AP), uturn: sAt(-73, -10), run0: sAt(-61, AS) - 3, sack: sAt(-10, AS), pot: sAt(12, AS), chair: sAt(42, AS), south: sAt(60, AS) };
+  const waiterB = () => { const h = new Human(game.app.models, { body: 'waiter', head: 'cookC', scale: 0.96, skin: 0xa8714c, iris: 0x2e1c10, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair: 0x15100d }, buttons: null }); game.people.push(h); return h; };
+  const waiterC = () => { const h = new Human(game.app.models, { body: 'waiter', head: 'waiter', scale: 1.02, skin: 0xf0c9a8, iris: 0x3d6f8f, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair: 0x3a2414 }, buttons: null }); game.people.push(h); return h; };
+  // 1. in through the door, at him: a loaded trolley, its wheels on his line; the waiter sees him late and hauls it further over
+  const T1 = new Trolley(game, { sHit: S2.t1, v: 11, go: 9, callAt: 3.3, reactAt: 0.85, lanes: [0, 1], lat: 2.625, swerve: 4 });
+  // ... and right behind it a second one stops in the doorway: the way out is shut
+  const T1b = new Trolley(game, { sHit: S2.turn - 4, v: 9, go: 9, callAt: 1.5, reactAt: -9, lanes: [], lat: 0, stopAlong: 19, who: waiterB, linger: 8 });
+  T1b.lines.call = 'LARGO, LARGO!';
+  // 2. down the aisle at him: a banquet trolley as wide as the aisle, its cloth to the floor at the sides: under it, flat
+  const T2 = new Trolley(game, { sHit: S2.t2, variant: 'banquet', kind: 'high', lanes: [-1, 0, 1], v: 6, go: 14, callAt: 3.2, reactAt: 0.3, tele: 0.75, hop: true, who: waiterC });
+  T2.lines.call = 'CALDO CALDO, SCOTTA!'; T2.lines.react = 'NON NEL MIO CARRELLO!';
+  // 3. the next waiter hauls his trolley aside when he sees the rat - and the board of bread on its front flies off across the aisle
+  const T3 = new Trolley(game, { sHit: S2.t3, v: 7, go: 14, lead: 42, callAt: -99, reactAt: 1.55, lanes: [], lat: 2.6, swerve: 8, who: waiterB });
+  T3.lines.react = 'IL MIO VASSOIO!';
+  const board = new BoardThrow(game, { sHit: S2.t3, lockAt: 1.3, lowTele: 1.2, slowScale: 0.4, source: () => T3.top }); board.arc = 5;
+  // 4. the pasta counter (its south edge is 8.5 to his right going west; its north edge 9 to his right coming back east)
+  const cook = new PanicCook(game, 'cookE', V(-30, 0, AS + 5.4));      // (the one who will run: at the counter's north side, his back to the south aisle)
+  const cookP = (() => { const f = PC.at(S2.crate - 5, {}); return new PanicCook(game, 'cookF', V(f.x + f.rx * 7, 0, f.z + f.rz * 7), Math.PI); })();      // (the one by the crate: on the rat's side, facing the counter)
+  const crate = new CounterCrate(game, { sHit: S2.crate, edgeLat: 7.9, lanes: [0, 1] });
+  const pin = new PinRoll(game, { sHit: S2.pin, edgeLat: 7.9 });
+  const sack = new CounterFall(game, { item: 'flour', sHit: S2.sack, edgeLat: 8.2, lanes: [0], teeter: 1.55 });      // (teetering from the moment the cook brushes past it)
+  const pot = new CounterFall(game, { item: 'pot', sHit: S2.pot, edgeLat: 8.2, lanes: [1], teeter: 1.55 });
+  // 5. the chair against the counter that the fleeing cook catches with his hip
+  const chair = new ChairFall(game, { sHit: S2.chair, side: 1, lanes: [1, 0], edgeLat: 9.4, fallT: 0.65, teeter: 1.5 });
+  for (const T of [T1, T1b, T2, T3]) T.w._owner = T;
+  // (the two cooks are only in the picture around their beats: draw calls)
+  cookP.h._owner = { get active() { return runC.s > S2.t2 && runC.s < S2.uturn; } }; cook.h._owner = { get active() { return runC.s > S2.uturn - 12; } };
+  const P2HZ = [T1, T1b, T2, T3, board, crate, pin, sack, pot, chair], lensThings = [board.mesh, crate.mesh, crate.rest, sack.mesh, sack.rest, pot.mesh, pot.rest];
+  const COOK_LAT = 7;
+  const glimpse = (g, c, sHit, t0, t1, pos, tgt, slow) => {      // a side look between tti t0 and t1 (eased in and out), slowing time
+    const w = bump(c.s, sHit - t0 * SPEED, sHit - t1 * SPEED, 0.45 * SPEED, 0.45 * SPEED);
+    if (w > 0.001) { dir.wantPos.lerp(pos, w); dir.wantTgt.lerp(tgt, w); g.slowTarget = Math.min(g.slowTarget, lerp(1, slow, w)); }
+    return w;
+  };
   const runC = new RunClip(game, {
     name: 'door', path: PC, speed: SPEED, s1: END_C,
-    camKeys: [{ s: 0, ...CAM }, { s: END_C, ...CAM }],
+    camKeys: [{ s: 0, ...CAM }, { s: S2.turn - 16, ...CAM }, { s: S2.turn - 4, ...CAM, height: 15, lookY: 7, dist: 15 }, { s: S2.turn + 8, ...CAM, height: 12, lookY: 8, dist: 14 }, { s: S2.t2 - 30, ...CAM }, { s: S2.t2 - 16, ...CAM, dist: 24, height: 3.4, lookY: 8.5 }, { s: S2.t2 + 10, ...CAM, dist: 24, height: 3.4, lookY: 8.5 }, { s: S2.t2 + 18, ...CAM }, { s: END_C, ...CAM }],
     onEnter(g, c) { g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; dir.blend(c.s < 1 ? 0.2 : 0.01); chef.mode = 'rage'; chef.show(null); chef.script = null; },
+    onUpdate(g, c) {
+      const mp = mouse.root.position, f = c.frame;
+      // the turn (the door jammed behind him) is taken from higher up and further back: the long aisle ahead and the next trolley in it
+      const wh = bump(c.s, S2.turn - 10, S2.turn + 6, 4, 6); if (wh > 0.001) g.slowTarget = Math.min(g.slowTarget, lerp(1, 0.6, wh));
+      // side glimpses at the named beats (each over before he has to swipe, so left stays left)
+      // (each from the free side, up and behind him: he stays in the bottom of the frame, the cause fills the rest)
+      const t1p = T1.g.position, fs = -Math.sign(T1.lat || 1);
+      glimpse(g, c, T1.sHit, 2.3, 1.15, _w.set(mp.x - f.fx * 9 + f.rx * fs * 4, 8, mp.z - f.fz * 9 + f.rz * fs * 4), _v.set(lerp(mp.x, t1p.x, 0.35), 6, lerp(mp.z, t1p.z, 0.35)), 0.5);
+      const cf = PC.at(crate.sHit, _g);
+      glimpse(g, c, crate.sHit, 2.6, 1.2, _w.set(mp.x - f.fx * 12 - f.rx * 1.5, 10, mp.z - f.fz * 12 - f.rz * 1.5), _v.set(lerp(mp.x, cf.x + cf.rx * 8, 0.6), 8, lerp(mp.z, cf.z + cf.rz * 8, 0.6)), 0.45);
+      const cpv = chair.pivot.position;
+      glimpse(g, c, chair.sHit, 2.0, 1.1, _w.set(mp.x - f.fx * 9 - f.rx * 3, 9, mp.z - f.fz * 9 - f.rz * 3), _v.set(lerp(mp.x, cpv.x, 0.4), 4, lerp(mp.z, cpv.z, 0.4)), 0.5);
+    },
   });
-  runC.hazards.push(cart);
+  runC.hazards.push(...P2HZ);
   runC.events.push({ s: 8, fn: (g) => { if (chef.h.skin.visible) chefSay(g, R.yell2, 1.0, 0.85); } });
+  for (const s of [S2.t2 - 34, S2.crate - 50, S2.uturn, S2.chair - 40]) runC.events.push({ s, fn: (g, c) => g.setCheckpoint(c, s) });
+  runC.events.push({ s: S2.chair + 2, fn: (g) => speak(g, chef.h, 'chef', 'VIENI QUA!', 0.85) }, { s: S2.south + 6, fn: (g) => speak(g, chef.h, 'chef', 'PRENDETELO!', 0.85) });
+  // the cooks speak only from the picture: the one by the crate as he sees the rat, and as it goes over; the other as he bolts
+  runC.events.push({ s: S2.crate - 2.8 * SPEED, fn: (g) => speak(g, cookP.h, 'cook', R.cookSee, 0.75) }, { s: S2.crate - 1.6 * SPEED, fn: (g) => speak(g, cookP.h, 'cook', R.cookKnock, 0.8) },
+    { s: S2.run0 + 6, fn: (g) => speak(g, cook.h, 'cook', 'AIUTO!', 0.75) });
+  runC.events.sort((a, b) => a.s - b.s);
+  line(runC, S2.uturn + 22, S2.uturn + 34, -1); line(runC, S2.chair + 14, S2.chair + 26, 1);
   clips.push(runC);
+  // the cook: at his board across the counter, then running away down the south aisle ahead of the rat
+  const cookRun = { x: 0, z: 0, yaw: Math.PI / 2, v: 1, look: 0.6 };
+  const cookUpdate = (dt) => {
+    let run = null;
+    if (runC.s > S2.run0) {
+      const d = runC.s - S2.run0, r = 3, x = cook.home.x + (d - r + r * Math.exp(-d / r));      // (about 30 ahead of the rat: he passes each thing on the edge ~2.2 s before the rat reaches it)
+      cookRun.x = Math.min(x, 84); cookRun.z = AS + COOK_LAT; cookRun.v = clamp((84 - x) / 6) * clamp(d / 3); cookRun.look = 0.6; run = cookRun;
+    }
+    for (const k of [cookP, cook]) if (!k.h._lensHid) k.h.root.visible = k.h._owner.active;
+    cookP.update(dt, (crate.sHit - runC.s) / SPEED, null);
+    cook.update(dt, runC.s > S2.uturn ? 2.6 + (S2.run0 - runC.s) / SPEED : 9, run && run.v > 0.02 ? run : null);      // (he looks round, starts - and bolts)
+    if (run && run.v <= 0.02) { cook.h.root.position.set(84, 0, AS + COOK_LAT); }
+  };
+
+  // ================================================================== 5. OUT: into the back corridor, a beat, and the card
+  const exF = {}, exP = V(0, 0, 0);
+  const exit = new CineClip(game, {
+    name: 'exit', dur: 1.7, bars: false, dof: 0.3,
+    onEnter(g) { exP.copy(dir.pos); this.said = false; dir.held(0.6); },
+    onUpdate(g, c, t) {
+      const mp = mouse.root.position; PC.at(END_C + SPEED * t, exF);
+      mp.set(exF.x, 0, exF.z); mouse.root.rotation.set(0, exF.heading, 0); mouse.setState('run', 0.1); g.mparams.runRate = 26; g.groundY = 0; g.slowTarget = 1;
+      // the lens stops in the doorway and lets him go, small, down the long corridor towards the next room
+      const k = ease.outCubic(clamp(t / 0.8));
+      dir.free(exP.x, lerp(exP.y, 5.5, k), exP.z + 3 * k, mp.x, lerp(mp.y + 6, mp.y + 3, k), mp.z + 8, lerp(CAM.fovH, 34, k), 0, 80);
+    },
+  });
+  clips.push(exit);
 
   // ================================================================== what changes from run to run
-  const R = { order: 'DUE RISOTTI! SUBITO!', yell: 'FERMO!', yell2: 'TORNA QUI!' };
+  const R = { order: 'DUE RISOTTI! SUBITO!', yell: 'FERMO!', yell2: 'TORNA QUI!', cookSee: 'MAMMA MIA!', cookKnock: 'LA PASTA!' };
   const ORDERS = ['DUE RISOTTI! SUBITO!', 'TAVOLO SETTE! FORZA!', 'TRE CARBONARA! SUBITO!', 'IL RISOTTO! ADESSO!'];
   const YELLS = ['FERMATI!', 'LADRO!', 'IL MIO FORMAGGIO!', 'TI PRENDO!'];
 
@@ -374,7 +466,12 @@ export function buildStory(game) {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
-    if (c === runC && cart.active) { cart.g.visible = !near(cart.g.position, 10); cart.w.root.visible = !near(cart.w.root.position, 11); }
+    if (c === runC) {
+      cookUpdate(dt);
+      // nothing that has fallen (or rolled, or skidded) may swell in front of the lens once he is past it
+      for (const o of lensThings) if (o.visible && near(o.position, 10)) o.visible = false;
+      if (pin.mesh.visible && near(pin.mesh.position, 8)) pin.mesh.visible = false;
+    }
     // the chef
     if (g.state === 'title' || c === opening || c === runA || (!play && c !== runB && c !== shock && c !== fling && c !== runC)) chefIdle(g, dt, g.playTime + (R.tt || 0));
     else if (c === shock) { chef.mode = 'cine'; const h = chef.h; HP.stand(h.pose, CS.t); shockPose(h.pose); lookAt(h, mouse.root.position, smooth((CS.t - 0.7) / 0.3)); h.apply(dt); h.handPos(1, chef.hand); }
@@ -394,21 +491,21 @@ export function buildStory(game) {
       // both hands on the bowl's rim while he has it (left hand on his left: he faces the rat across the table)
       if (bowling && thrown.tb < FL_HIT + 0.05) { const b = bowl.position, h = chef.h, rp = r.position; h.reach(1, _w.set(b.x - 3, b.y + 1.5, b.z + 0.5), _v.set(rp.x - 9, 10, rp.z)); h.reach(-1, _w.set(b.x + 3, b.y + 1.5, b.z + 0.5), _v.set(rp.x + 9, 10, rp.z)); }
       else chef.h.ikOff(-1);
-    } else if (c === runC) { chef.mode = 'rage'; chef.script = null; chef.update(dt, SPEED); for (const v of VEG) v.m.visible = false; }
+    } else if (c === runC) { chef.mode = 'rage'; chef.script = null; if (runC.s > S2.uturn) { chef.h.root.position.set(80, 0, -27.5); } chef.update(dt, SPEED); for (const v of VEG) v.m.visible = false; }      // (once he is round the counter, the chef waits for him at the far end of the south aisle)
     crowd.update?.(dt, g);
     // ... and nobody standing beside the route may fill the side of the frame as the low lens passes: hidden for those frames
     const run = play && c.type === 'run'; game.app.camera.getWorldDirection(camF); camF.y = 0; camF.normalize();
     for (const h of lensPeople) {
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
-      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && c === runB)) || (c === runC && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
-      if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = true; h._lensHid = false; }
+      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && c === runB)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
+      if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };
-  const lensPeople = [chef.h, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
+  const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 
   return {
-    clips, firstRun: 1, titleShot, update, hazards: [...throws, cart], routes: { PA, PB, PC },
+    clips, firstRun: 1, titleShot, update, hazards: [...throws, ...P2HZ], routes: { PA, PB, PC },
     titleMouse: () => true,
     end: { title: 'TOPO!', cont: 'continua…', story: true },      // (the card shows the time and how often he was caught: no cheese count, no stars)
     reroll(g) {
@@ -417,7 +514,18 @@ export function buildStory(game) {
       // what the chef grabs for each throw (never the same thing twice), and when
       const used = new Set();
       throws.forEach((th, i) => { const opts = SLOT[i].filter((n) => !used.has(n)), n = opts[Math.floor(rng() * opts.length)] ?? SLOT[i][0]; used.add(n); th.setItem(n); th.sHit = th.sBase + rng.range(-1.5, 1.5); th.failCount = 0; });
-      buildCs(); cart.sideK = -1; cart.lanes = [0, -1];
+      buildCs();
+      // part 2a: which side each trolley takes, where the crate and the things off the counter land, the exact beats, the calls
+      const side1 = rng.sign(); T1.lanes = [0, side1]; T1.lat = side1 * 2.625; T1.swerve = side1 * 4;
+      const side3 = rng.sign(); T3.lat = side3 * 2.6; T3.swerve = side3 * 8;
+      crate.lanes = rng() < 0.5 ? [-1, 0] : [0, 1];
+      const sl = rng.pick([-1, 0, 1]); sack.lanes = [sl]; pot.lanes = [rng.pick([-1, 0, 1].filter((l) => l !== sl))];
+      for (const h of [crate, pin, sack, pot, chair]) h.sHit = h.sBase + rng.range(-1.5, 1.5);
+      for (const h of P2HZ) h.failCount = 0;
+      R.cookSee = rng.pick(['MAMMA MIA!', 'UN TOPO!']); R.cookKnock = rng.pick(['NO NO NO NO!', 'LA PASTA!']);
+      T1.lines.call = rng.pick(['PERMESSO!', 'ATTENZIONE!', 'SCUSI, SCUSI!']); T1.lines.react = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
+      T2.lines.call = rng.pick(['CALDO CALDO, SCOTTA!', 'PERMESSO, PERMESSO!', 'OCCHIO! PASSO IO!']);
+      T3.lines.call = rng.pick(['IL CONTO AL TAVOLO TRE!', 'TAVOLO SETTE, DUE CARBONARE E UN TIRAMISÙ!']); T3.lines.react = rng.pick(['IL MIO VASSOIO!', 'MAMMA MIA, CHE SCHIFO!']);
     },
     failAnim(g, kind) {
       const flat = kind === 'flat';
