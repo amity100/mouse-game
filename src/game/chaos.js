@@ -25,6 +25,7 @@ import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
 import { speak, buildBanquet } from './storypart2.js';
+import { buildPanic } from './chef.js';
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _f = {}, _g = {};
@@ -34,24 +35,6 @@ const sp = (x, k) => (x / k > 30 ? x : k * Math.log(1 + Math.exp(x / k)));      
 
 const SP = 17;                          // the run on the table and across the floor: much faster than the old film (13.5)
 const T = L.A.top, TZ = L.tableZ;
-
-// ------------------------------------------------------------------------------------------------ knocked off the edge
-// A thing lying at the table's edge (seen from far off) that the chef's flailing elbow sends flying into the rat's lane:
-// a ThrowHazard whose "hand" is where it lay.
-class Knock extends ThrowHazard {
-  constructor(game, o) { super(game, { lead: 80, ...o }); this.rest = V(); this.arc = 2.5; }
-  anim(tti, dt, game, clip) {
-    if (!this.locked) { const m = this.mesh; m.visible = true; m.position.copy(this.rest); m.rotation.set(0, Math.PI / 2, 0); return; }
-    super.anim(tti, dt, game, clip);
-  }
-  onLock(game, clip) {
-    const f = clip.path.at(this.sHit, _f), n = this.lanes.length; let lat = 0; for (const l of this.lanes) lat += l; lat = lat / n * L.lane;
-    if (n === 2) lat += Math.sign(lat) * 0.3;
-    this.to.set(f.x + f.rx * lat, f.y, f.z + f.rz * lat); this.fw.set(f.fx, 0, f.fz); this.yaw = f.heading;
-    this.from.copy(this.rest); this.side.copy(this.to).sub(this.from); this.along = this.side.x * f.fx + this.side.z * f.fz; this.side.addScaledVector(this.fw, -this.along).setY(0);
-    this.mesh.visible = true; this.landed = false; game.audio?.sfx('clatter'); game.director.shake(0.12);
-  }
-}
 
 // ------------------------------------------------------------------------------------------------ a trolley crossing his way
 // A waiter pushes a loaded trolley ACROSS the rat's path (perpendicular), from one side (side +1 = from the rat's right), at a
@@ -141,29 +124,17 @@ export function buildChaos(game, X) {
   // ================================================================== the chef's station: a pot on the table, his pepper mill / ladle
   const XC = -21, ZC = -30.3, POT = V(XC + 0.6, T, -36.7);
   scene.add(mesh((b) => { PR.pot(b, POT.x, T, POT.z, { r: 2.3, h: 2.9, color: C.copper, seg: 9, inside: 0x9c2a14 }); PR.cuttingBoard(b, XC + 6.5, T, -36.2, { w: 5, d: 3, ry: 0.1 }); PR.tomato(b, XC + 6, T + 0.4, -36.4, 1.1); PR.onion(b, XC + 7.4, T + 0.3, -35.9, 1.0); }));
-  // the rat on the table: where the chef is (a function of the rat's x), so every replay agrees
-  const XSTOP = 50;                                 // he backs off ahead of the rat (from arm's length to a man's length) ... until the end of the table stops him
-  const plants = [];                                // rat x at each release: he plants (the gap shrinks towards arm's length) to fling
-  const gap = (xr) => { let g = 10.6 + 7 * smooth((xr + 31) / 22); for (const xp of plants) g -= 3.5 * bump(xr, xp - 9, xp + 2, 7, 7); return g; };
-  const chefX = (xr) => { const free = XC + sp(xr + gap(xr) - XC, 3); return XSTOP - sp(XSTOP - free, 2.2); };
   const CH = { t: 0, xr: -999, x: XC, yaw: Math.PI, ph: 0, mode: 'work', tf: 0, said: 0, flipX: 0 };
 
   // ================================================================== the table run
   const PT = new Path([{ x: X_SHOCK, z: TZ }, { x: 64, z: TZ }], () => T);
   const xOf = (s) => X_SHOCK + s;
-  const SLOT = [['mill', 'ladle'], ['pin', 'salami'], ['colander', 'tin', 'lid']];      // in his hand / at the edge by his elbow / grabbed and flung
-  const REL = 0.55;
-  const H1 = new ThrowHazard(game, { sHit: 25, items: SLOT[0], lockAt: REL, lowTele: REL, slowScale: 0.6, markerSize: [3.4, 4.6], source: () => chef.hand });
-  const H2 = new Knock(game, { sHit: 43, items: SLOT[1], lockAt: REL, lowTele: REL, slowScale: 0.6, markerSize: [3.4, 4.6], source: () => H2.rest });
-  const H3 = new ThrowHazard(game, { sHit: 61, items: SLOT[2], lockAt: REL, lowTele: REL, slowScale: 0.6, markerSize: [3.4, 4.6], source: () => chef.hand });
-  const TH = [H1, H2, H3], FLUNG = [H1, H3]; for (const h of TH) { h.arc = 3; h.lead = Math.max(h.lead, 44); }
   const END_T = 72;
-  const xRel = (h) => xOf(h.sHit - REL * SP);
-  const place = () => {
-    plants.length = 0; for (const h of TH) plants.push(xRel(h));
-    const x2 = chefX(xRel(H2)); H2.rest.set(x2 - 1.2, T + THROWN[H2.item].r * TS.k, L.A.z1 - 1.3);      // (where his elbow will be when it goes)
-    CH.flipX = chefX(xOf(END_T) + 0.1 * SP);
-  };
+  // THE PANIC (chef.js): the chef as a frightened man, and the three accidents of his panic that the rat has to get past.
+  // What is thrown is a real prop: lying on the table, taken in a hand, let go, flying on its own.
+  const PN = buildPanic(game, { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd: X.quietCrowd });
+  const TH = PN.hazards;
+  const place = () => { PN.place(); CH.flipX = PN.chefX(xOf(END_T) + 0.1 * SP); };
   const BOWL0 = V(0, T, -38.0);
   const table = new RunClip(game, {
     name: 'table', path: PT, speed: SP, s1: END_T,
@@ -175,7 +146,7 @@ export function buildChaos(game, X) {
     },
     onUpdate(g, c) {
       // keep the man in the picture: the aim leans towards him (he is beside the lens' line, a man's length ahead)
-      const r = chef.h.root.position, k = 0.45;
+      const r = PN.lean, k = 0.45;      // (where he would be without his stumbles: the lanes must not shake with him)
       dir.wantTgt.x += (r.x - dir.wantTgt.x) * k * 0.3; dir.wantTgt.z += (r.z - dir.wantTgt.z) * k;
       dir.wantPos.z -= 2.2;      // (a step to the north side: the chef and the table's edge stay inside the frame)
     },
@@ -383,42 +354,16 @@ export function buildChaos(game, X) {
     const xr = CH.mode === 'work' || CH.mode === 'table' ? (mp.y > T - 1 && mp.x > X_LAND - 6 ? mp.x : -999) : CH.xr;
     if (CH.mode === 'work' || CH.mode === 'table') CH.xr = xr;
     const u = (xr - X_LAND) / SP;            // seconds since he landed on the table
+    // at his pot, the panic along the table, and his elbow coming back onto the bowl: chef.js (one performance, no cut)
+    if (CH.mode === 'work' || CH.mode === 'table' || (CH.mode === 'flip' && CH.tf < FL.hit + 0.06)) {
+      const xe = CH.mode === 'flip' ? CH.xr + SP * CH.tf : xr; PN.perform(g, dt, t, (xe - X_LAND) / SP, xe); CH.x = r.position.x;
+      if (CH.mode === 'flip') { bowlAt(CH.tf); const cp = g.app.camera.position; r.visible = (cp.x - CH.x) ** 2 + (cp.z - r.position.z) ** 2 > 12 * 12; }
+      return;
+    }
     HP.stand(p, t);
-    let x = XC, z = ZC, yawWant = Math.PI, holding = null, stir = 1;
-    // at work: seasoning / stirring the pot in front of him, the free hand calling the order
-    const bark = smooth(Math.sin(t * 0.8) * 3 - 1.5);
-    p.bend = 0.18; p.headP += 0.25; p.lookY = -0.3; p.aRp = 0.4 + 0.8 * bark + 0.2 * Math.sin(t * 11) * bark; p.aRe = 0.6 + 0.5 * bark; p.aRa = 0.3; HP.shout(p, t, 0.7 * bark);
-    if (CH.mode === 'work' || CH.mode === 'table') {
-      if (u > -0.2) {
-        const glance = bump(u, 0.02, 0.26, 0.06, 0.08), snap = smooth((u - 0.42) / 0.06), scream = bump(u, 0.6, 1.05, 0.05, 0.2), panic = smooth((u - 0.75) / 0.3);
-        if (glance > 0.01) { lookAt(h, mp, 0.8 * glance); p.headP -= 0.2 * glance; }
-        if (snap > 0) {
-          // THE DOUBLE-TAKE: head whips round, he jolts up off his heels, eyes like plates, hands fly up
-          stir = 1 - snap; lookAt(h, mp, snap); const jolt = Math.exp(-Math.max(0, u - 0.42) * 6) * snap;
-          p.y += 1.8 * jolt; p.lean -= 0.18 * snap; p.eye = lerp(p.eye, 1.75, snap); p.brow = lerp(p.brow, -0.9, snap); p.mouth = lerp(p.mouth, 0.35, snap); p.bend -= 0.1 * snap;
-          p.aRp = lerp(p.aRp, 1.6, snap); p.aRe = lerp(p.aRe, 1.6, snap); p.aRa = lerp(p.aRa, 0.7, snap); p.aLp = lerp(p.aLp, 1.4, snap); p.aLe = lerp(p.aLe, 1.5, snap); p.aLa = lerp(p.aLa, 0.6, snap);
-        }
-        if (scream > 0.01) { p.mouth = lerp(p.mouth, 1.25, scream); p.headP -= 0.25 * scream; p.y += 0.6 * scream; p.aRp = lerp(p.aRp, 2.7, scream); p.aLp = lerp(p.aLp, 2.6, scream); p.aRe = lerp(p.aRe, 0.9, scream); p.aLe = lerp(p.aLe, 0.9, scream); p.headR += 0.1 * Math.sin(t * 30) * scream; }
-        if (panic > 0) {
-          // PANIC: he backs off along the table, a man's length ahead of the rat, flailing - facing it all the way
-          x = chefX(xr); z = ZC + 0.8 * panic; yawWant = Math.atan2(mp.x - x, mp.z - z);
-          const dx = x - (CH.x ?? x); CH.ph -= Math.abs(dx) * TAU / 20;
-          const run = dt > 1e-5 ? clamp(Math.abs(dx) / dt / 14) : 0;
-          HP.run(_pr, CH.ph, 0.75 * run); for (const k of LEGK) p[k] = lerp(p[k], _pr[k], panic * clamp(run * 3));
-          p.lean -= 0.2 * panic; p.bend += 0.05; p.y += 0.3 * Math.abs(Math.sin(CH.ph));
-          const fl = panic * (1 - scream);
-          p.aRp = lerp(p.aRp, 1.7 + 1.0 * Math.sin(t * 13), fl); p.aRa = lerp(p.aRa, 0.7 + 0.4 * Math.sin(t * 9), fl); p.aRe = lerp(p.aRe, 1.3 + 0.5 * Math.sin(t * 11), fl);
-          p.aLp = lerp(p.aLp, 1.8 + 0.9 * Math.sin(t * 12 + 2), fl); p.aLa = lerp(p.aLa, 0.6 + 0.4 * Math.sin(t * 8 + 1), fl); p.aLe = lerp(p.aLe, 1.2 + 0.5 * Math.sin(t * 10 + 1), fl);
-          p.mouth = Math.max(p.mouth, 0.7 + 0.3 * Math.abs(Math.sin(t * 9))); p.eye = 1.6; p.brow = -0.8; lookAt(h, mp, 0.7 * panic);
-          // the elbow: his right arm comes down hard on the table's edge as he backs past what lies there
-          const te = (xr - xRel(H2)) / SP, el = bump(te, -0.22, 0.05, 0.08, 0.15);
-          if (el > 0.01) { p.aRp = lerp(p.aRp, 0.6, el); p.aRa = lerp(p.aRa, 1.25, el); p.aRe = lerp(p.aRe, 2.1, el); p.twist -= 0.3 * el; p.bend += 0.12 * el; }
-          // the throws: what is in his hand (or what he snatches off the table) flung at close range, left arm
-          for (const th of FLUNG) { const tau = (xr - xRel(th)) / SP; if (tau > -0.78 && tau < 0.62) { if (chef.throwPose(p, tau)) holding = th.item; break; } }
-        }
-        if (!H1.locked) holding = H1.item;      // (the mill / ladle he was cooking with, until he flings it)
-      } else holding = H1.item;
-    } else {
+    let x = XC, z = ZC, yawWant = Math.PI;
+    p.bend = 0.18; p.headP += 0.25; p.lookY = -0.3; p.aRp = 0.4; p.aRe = 0.6; p.aRa = 0.3;
+    {
       // the flip and after: his elbow bangs the bowl, he cowers from the shower of vegetables ... then stands there, aghast
       const tf = CH.mode === 'flip' ? CH.tf : 9;
       x = CH.flipX; z = ZC + 0.8; yawWant = Math.atan2(BOWL0.x - 8 - x, BOWL0.z - z);
@@ -432,19 +377,10 @@ export function buildChaos(game, X) {
     let dy = yawWant - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.set(0, r.rotation.y + dy * (1 - Math.exp(-14 * dt)), 0);
     CH.x = x; r.position.set(x, 0, z);
     if (CH.mode === 'flip') { const cp = g.app.camera.position; r.visible = CH.tf < FL.hit + 0.05 && (cp.x - x) ** 2 + (cp.z - z) ** 2 > 12 * 12; }      // (once the lens rides the fling, no sleeve may wander into it) else if (!r.visible && !h._lensHid) r.visible = true;      // (never a sleeve across the lens while it rides the fling)
-    if (holding !== chef.holding) chef.show(holding);
-    h.apply(dt);
-    // stirring: the hand (and what is in it) goes round the pot
-    if (stir > 0.05 && x === XC) { const a = t * 4.2; h.reach(1, _b.set(POT.x + Math.cos(a) * 1.0 - 0.6, T + 4.2 + 0.3 * Math.sin(a * 2), POT.z + Math.sin(a) * 0.8 + 0.8), _c.set(XC + 9, 10, ZC - 2)); } else h.ikOff(1);
+    if (chef.holding) chef.show(null);
+    h.ikOff(1); h.ikOff(-1); h.apply(dt);
     h.handPos(1, chef.hand);
-    if (g.state === 'play') {
-      if (CH.said === 0 && u > 0.42 && u < 0.6) { CH.said = 1; speak(g, h, 'chef', 'EH?!', 0.75); }
-      if (CH.said <= 1 && u > 0.6 && u < 1.0) { CH.said = 2; g.ui.clearBubbles(); speak(g, h, 'chef', R.scream, 1.2); g.audio?.sfx('sting'); dir.impact(0.25, 1, 0.1); X.quietCrowd(false); for (const w of crowd.workers) { w.said = true; w.seenAt = w.t; w.yell = 0.5; } }
-    }
-    if (u < 0) CH.said = 0;
   };
-  const LEGK = ['lLp', 'lLk', 'lLa', 'lRp', 'lRk', 'lRa', 'y'], _pr = {}; HP.stand(_pr, 0);
-  const R = { scream: 'TOPO!!!' };
 
   // the scream: a breath of slow motion while it hits ("oh no")
   const screamSlow = (g) => {
@@ -459,8 +395,6 @@ export function buildChaos(game, X) {
     const c = g.clip;
     chefPerform(g, dt);
     if (c === table || c === X.runA) screamSlow(g);
-    // what lies at the table's edge is there from the start (the hazard only takes over on the table)
-    if (c !== table && CH.mode === 'work') { const m = H2.mesh; m.visible = true; m.position.copy(H2.rest); m.rotation.set(0, Math.PI / 2, 0); }
     // a thrown thing he has run past must not swell in front of the lens
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
@@ -469,12 +403,12 @@ export function buildChaos(game, X) {
   return {
     clips, update, chefPerform, hazards: [...TH, ...XH], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c),
     onRunA(g) { CH.mode = 'work'; },
-    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); place(); resetBowl(); for (const x of XH) x.shove = 0; },
+    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; },
     reroll(g) {
       const rng = g.rng, used = new Set();
-      // what he flings / knocks (never the same thing twice), and exactly when
-      TH.forEach((th, i) => { const opts = SLOT[i].filter((n) => !used.has(n)), n = opts[Math.floor(rng() * opts.length)] ?? SLOT[i][0]; used.add(n); th.setItem(n); th.sHit = th.sBase + rng.range(-1.2, 1.2); th.failCount = 0; });
-      R.scream = rng() < 0.6 ? 'TOPO!!!' : 'UN TOPO!!!';
+      // the table (chef.js rolls the panic from these: the same six draws as ever, so the traffic's dice do not move)
+      const dr = [rng(), rng.range(-1.2, 1.2), rng(), rng.range(-1.2, 1.2), rng(), rng.range(-1.2, 1.2)];
+      PN.RUN.scream = rng() < 0.6 ? 'TOPO!!!' : 'UN TOPO!!!';
       const e2 = Math.floor(rng() * 4096) % 2;
       // the traffic: which pattern at the first crossing (the gap in the middle / two lanes from one side), the beats, the calls
       const pat = rng.pick(['pair', 'west2', 'east2']);
@@ -493,8 +427,8 @@ export function buildChaos(game, X) {
       X3.lines.react = rng.pick(['ODDIO, UN TOPO!', 'MAMMA MIA, CHE SCHIFO!']);
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
       end2 = e2 ^ (land1 === LANDS.wall) ? ENDS.sack : ENDS.shelf; parked.visible = end2 === ENDS.shelf; sackM.visible = end2 === ENDS.sack; XA.off = end2 === ENDS.shelf;      // (where the wheel spins him to)
-      place();
-      g.chaosPick = `land=${land1 === LANDS.wall ? 'wall' : 'skid'} end=${end2 === ENDS.sack ? 'sack' : 'shelf'} first=${pat} last=${X3.lanes.join(',')}`;      // (for the tools: which variants this run plays)
+      PN.reroll(g, dr); place();
+      g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} end=${end2 === ENDS.sack ? 'sack' : 'shelf'} first=${pat} last=${X3.lanes.join(',')}`;      // (for the tools: which variants this run plays)
     },
   };
 }

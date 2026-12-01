@@ -128,7 +128,7 @@ export class Hazard {
 // sails over the hero's head and comes down LAND seconds ahead of him - in front of him, where the player can read it -
 // and then does what such a thing does: rolls, rings round like a coin, bounces, topples. What it LOOKS like decides how
 // he gets past it: long and low = jump (or the free lane), tall = step aside, something scything past at ear height = slide.
-const LAND = 0.3;
+export const LAND = 0.3;
 /** how big the thrown things are (the film scales them with its bigger rat) */
 export const TS = { k: 1 };
 const thing = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -199,6 +199,7 @@ export class ThrowHazard extends Hazard {
       ry = this.yaw + u * 16; rx = 0.12 * Math.sin(u * 9);
       if (u > 1.42) m.visible = false;      // (gone before it reaches the lens: nothing may come between the camera and the hero)
     } else if (t < 0) {
+      if (this.fly) { this.fly(tti, m); return; }      // (chef.js Toss: a true parabola from the hand that let it go / a shove along the table)
       // in the air: an arc out of his hand, tumbling end over end, squared up as it lands
       const u = clamp(1 + t / (this.rel - LAND));
       x = lerp(fr.x, to.x + fw.x * ah, u); z = lerp(fr.z, to.z + fw.z * ah, u); y = lerp(fr.y, to.y + I.r * TS.k, u * u) + (this.arc ?? 4) * u * (1 - u);      // (a flat arc: it must not rear up in front of the lens on its way down)
