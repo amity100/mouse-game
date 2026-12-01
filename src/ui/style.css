@@ -61,6 +61,7 @@
 .stars i.on { color: #ffe24a; animation: star .4s cubic-bezier(.2,1.8,.4,1) var(--d) both; text-shadow: 0 0 26px rgba(255,210,60,.8); }
 @keyframes star { from { transform: scale(0) rotate(-140deg); } }
 .rows { display: grid; gap: 7px; margin: 8px auto 18px; }
+.card h1 + .rows { margin-top: 26px; }
 .rows div { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 18px 6px; background: rgba(20,10,4,.72); border: 3px solid #1b0e06; border-radius: 12px; font-size: 26px; letter-spacing: .06em; }
 .rows b { font-weight: 400; font-size: 34px; color: #ffe24a; } .rows small { font-size: 20px; opacity: .7; }
 .btns { display: flex; gap: 12px; justify-content: center; }
@@ -71,6 +72,6 @@
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 20; }
 
 /* the one quiet caption shown the first time the world slows down */
-.tip { position: absolute; left: 0; right: 0; bottom: 15vh; text-align: center; font: 800 17px/1.2 Rubik, system-ui, sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); opacity: 0; z-index: 6; pointer-events: none; }
+.tip { position: absolute; left: 0; right: 0; bottom: 2.5vh; text-align: center; font: 800 17px/1.2 Rubik, system-ui, sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); opacity: 0; z-index: 6; pointer-events: none; }
 .tip.on { animation: tip 2.6s ease-out both; }
 @keyframes tip { 0% { opacity: 0; } 12% { opacity: .92; } 75% { opacity: .92; } 100% { opacity: 0; } }

@@ -108,8 +108,8 @@ export class PushedCart extends CartHazard {
     const U = this.g.userData, path = clip.path, d0 = this.dist(0);
     const sC = this.sHit + d0 - this.dist(tti);
     // his line: out a little wider at first, in to the middle lane as he squeezes past the cook's back; once past, he pulls over
-    const half = U.half, after = smooth((-tti - 0.05) / 0.55);
-    const center = this.sideK * (half + 1.4 * smooth((tti - 1.0) / 1.2) + 6.5 * after) + 0.25 * noise1(tti * 0.7 + 3);
+    const half = U.half, after = smooth((-tti - 0.04) / 0.4);
+    const center = this.sideK * (half + 1.4 * smooth((tti - 1.0) / 1.2) + 8.5 * after) + 0.25 * noise1(tti * 0.7 + 3);
     const f = path.at(Math.max(0, sC), _f), moving = tti < this.go;
     const rat = moving ? 1 : 0;
     this.g.position.set(f.x + f.rx * center, f.y + Math.abs(noise1(tti * 21)) * 0.06 * rat, f.z + f.rz * center);
@@ -196,7 +196,7 @@ export class ShovedCrate extends FallHazard {
   onImpact(game) {
     // (the crash without the big flour cloud of the counter version: it must not hide the rat from the lens)
     const t = this.to; this.mesh.visible = false; this.rest.visible = true; this.rest.position.set(t.x, t.y, t.z); this.rest.rotation.y = this.heading + 0.5;
-    game.fx.flour(t.x, 0.5, t.z, 8, 2.2); game.fx.chunks(t.x, 0.8, t.z, 14, [0.85, 0.7, 0.35], 8, 0.45); game.fx.ring(t.x, 0, t.z, 5, [1, 1, 0.95], 0.6);
+    game.fx.flour(t.x, 0.4, t.z, 4, 1.3); game.fx.chunks(t.x, 0.6, t.z, 10, [0.85, 0.7, 0.35], 6, 0.3);      // (small: the dust must not drift into the lens) game.fx.ring(t.x, 0, t.z, 5, [1, 1, 0.95], 0.6);
     game.director.shake(0.45); game.audio?.sfx('crash'); game.nearMiss?.(t.x, t.z, 0.9);
   }
 }

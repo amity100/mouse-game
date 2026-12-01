@@ -98,6 +98,8 @@ export class Hazard {
       if (this.locked && this.hits(pl)) { this.failCount++; game.fail(this.fail, { hazard: this }); return null; }
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
     if (!this.locked) return null;
+    // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt
+    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05) { pl.coilOk = true; if (!pl.coil && !pl.coilBy) pl.coilBy = this; } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(); }      // (only the throw he crouched for lets him go)
     // ground marker
     if (this.marker && tti < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - tti / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
@@ -154,7 +156,8 @@ export class ThrowHazard extends Hazard {
   setItem(name) {
     const I = THROWN[name]; this.item = name; this.def = I; this.type = name; this.kind = I.kind; this.h = I.h ?? 1; this.fail = I.fail ?? 'bonk';
     // a thing to step round: time slows as it leaves his hand. A thing to jump or slide under: only once the move started NOW would clear it
-    this.tele = I.kind === 'lane' ? this.rel : I.kind === 'low' ? 0.45 : 0.5; this.zone = I.kind === 'lane' ? [0.7, 0.9] : [0.55, 0.55];
+    // (lowTele: the level may give the low ones the same long reading as the rest; the player's crouch keeps an early jump fair)
+    this.tele = I.kind === 'lane' ? this.rel : I.kind === 'low' ? (this.lowTele ?? 0.45) : 0.5; this.coilAt = I.kind === 'low' && this.lowTele ? 0.3 : 0; this.zone = I.kind === 'lane' ? [0.7, 0.9] : [0.55, 0.55];
     for (const k in this.meshes) this.meshes[k].visible = false;
     if (!this.meshes[name]) { const m = this.meshes[name] = thing(I.build); m.visible = false; m.rotation.order = 'YXZ'; this.game.scene.add(m); }
     this.mesh = this.meshes[name];

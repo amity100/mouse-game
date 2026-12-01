@@ -14,6 +14,7 @@ export class Player {
     this.slideT = -1; this.vx = 0; this.buffer = null; this.bufferT = 0;
     this.locked = false;     // script has taken over (auto-hops etc.)
     this.hold = false;
+    this.coil = false; this.coilOk = false; this.coilT = 0; this.coilBy = null;      // a jump asked for early: crouched, ready to spring (see release)
   }
   on(fn) { this.listeners.push(fn); }
   emit(type, a) { for (const f of this.listeners) f(type, a); }
@@ -27,12 +28,16 @@ export class Player {
       if (n < -1 || n > 1) { this.emit('bump', d); return; }
       this.lane = n; this.fromX = this.x; this.laneT = 0; this.emit('lane', d);
     } else if (dir === 'up') {
-      if (!this.air) this._jump(); else { this.buffer = 'up'; this.bufferT = BUFFER; }
+      // (something low is coming but still too far to clear: he crouches now and springs at the right moment, never too soon)
+      if (!this.air && this.coilOk) { if (!this.coil) { this.coil = true; this.coilT = 0; } }
+      else if (!this.air) this._jump(); else { this.buffer = 'up'; this.bufferT = BUFFER; }
     } else if (dir === 'down') {
       if (this.air) { this.vy = Math.min(this.vy, -V0 * 1.7); this.buffer = 'down'; this.bufferT = 0.4; this.emit('dive'); }
-      else this._slide();
+      else { this.coil = false; this._slide(); }
     }
   }
+  /** the coiled jump goes off (the threat that asked for it calls this when a jump would clear it) */
+  release() { if (this.coil) { this.coil = false; if (!this.air) this._jump(); } }
   _jump() { this.slideT = -1; this.air = true; this.airT = 0; this.vy = V0; this.emit('jump'); }
   _slide() { this.slideT = 0; this.emit('slide'); }
   update(dt) {
@@ -57,7 +62,8 @@ export class Player {
       if (this.hold && this.slideT > SLIDE_T * 0.55) this.slideT = SLIDE_T * 0.55;
       if (this.slideT >= SLIDE_T) { this.slideT = -1; this.emit('slideEnd'); }
     }
-    this.hold = false;
+    if (this.coil && (this.coilT += dt) > 1.6) this.release();
+    this.hold = false; this.coilOk = false; if (!this.coil) this.coilBy = null;      // (the nearest low threat in reach claims the next crouch)
     if (this.bufferT > 0) this.bufferT -= dt;
   }
   get jumpU() { return clamp(this.airT / JUMP_T); }

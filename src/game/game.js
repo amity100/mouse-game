@@ -133,6 +133,7 @@ export class RunClip {
       if (this.wasHop) { this.wasHop = false; m.land(0.8); g.fx.dust(m.root.position.x, f.y, m.root.position.z, 4, 2.5); g.audio?.sfx('land', 0.6); }
       if (pl.air) { m.setState('air', 0.06); g.mparams.u = pl.jumpU; g.mparams.vy = pl.vyN; }
       else if (pl.sliding) { m.setState('slide', 0.05); g.mparams.u = pl.slideU; }
+      else if (pl.coil) { m.setState('slide', 0.08); g.mparams.u = 0.05; }      // crouched, gathering himself for the jump
       else m.setState('run', 0.09);
     }
     g.mparams.lateral = -pl.vx; g.mparams.runRate = 26;

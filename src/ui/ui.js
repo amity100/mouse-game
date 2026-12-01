@@ -16,6 +16,8 @@ const STR = {
   cheese: HE ? 'גבינות' : 'CHEESE',
   squashed: HE ? 'נמעכת' : 'SPLATS',
   time: HE ? 'זמן' : 'TIME',
+  caught: HE ? 'נתפסת' : 'CAUGHT',
+  storyText: (t, f) => HE ? `גנבתי לשף את הגבינה ב-${t} שניות${f ? ` ונתפסתי ${f} פעמים` : ' בלי להיתפס אפילו פעם אחת'}. TOPO! 🐭🧀` : `I stole the chef's cheese in ${t}s${f ? ` and got caught ${f} times` : ' without being caught once'}. TOPO! 🐭🧀`,
   close: HE ? '!כמעט' : 'CLOSE!',
   perfect: HE ? '!מושלם' : 'PERFECT!',
   shareText: (c, f) => HE ? `ברחתי מהמטבח עם ${c} גבינות${f ? ` ונמעכתי רק ${f} פעמים` : ' בלי להימעך אפילו פעם אחת'}. נראה אותך 🐭🧀` : `I escaped the kitchen with ${c} cheese${f ? ` and got splatted only ${f} times` : ' without a single splat'}. Beat that 🐭🧀`,
@@ -100,11 +102,11 @@ export class UI {
     this.results.innerHTML = `
       <div class="card">
         <h1>${d.title ?? STR.escaped}</h1>
-        <div class="stars">${stars}</div>
+        ${d.story ? '' : `<div class="stars">${stars}</div>`}
         <div class="rows">
-          <div><span>${STR.cheese}</span><b>${d.cheese}<small>/${d.total}</small></b></div>
-          <div><span>${STR.squashed}</span><b>${d.fails}</b></div>
+          ${d.story ? '' : `<div><span>${STR.cheese}</span><b>${d.cheese}<small>/${d.total}</small></b></div>`}
           <div><span>${STR.time}</span><b>${d.time.toFixed(1)}<small>s</small></b></div>
+          <div><span>${d.story ? STR.caught : STR.squashed}</span><b>${d.fails}</b></div>
         </div>
         <div class="btns"><button class="again" data-ui>${STR.again}</button><button class="share" data-ui>${STR.share}</button></div>
         <p>${d.cont ?? STR.cont}</p>
@@ -112,7 +114,7 @@ export class UI {
     this.results.classList.add('on');
     this.results.querySelector('.again').onclick = () => { this.results.classList.remove('on'); onAgain(); };
     this.results.querySelector('.share').onclick = async () => {
-      const text = STR.shareText(d.cheese, d.fails), url = location.href.split('?')[0];
+      const text = d.story ? STR.storyText(d.time.toFixed(1), d.fails) : STR.shareText(d.cheese, d.fails), url = location.href.split('?')[0];
       try { if (navigator.share) await navigator.share({ title: 'TOPO!', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); this.toast(STR.copied); } } catch {}
     };
   }
