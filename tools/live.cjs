@@ -32,7 +32,7 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
   // swipe a few times with real touch events while the game runs
   const swipe = async (dx, dy) => { const cdp = await ctx.newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 600 }] }); for (let i = 1; i <= 4; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200 + dx * i / 4, y: 600 + dy * i / 4 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const before = await p.evaluate(() => ({ lane: window.__app.game.player.lane, clip: window.__app.game.clip.name, s: window.__app.game.clip.s }));
-  await p.waitForFunction(() => window.__app.game.clip.name === 'table', null, { timeout: 90000 });
+  await p.waitForFunction(() => window.__app.game.clip.type === 'run' && window.__app.game.state === 'play', null, { timeout: 90000 });      // (the first interactive run, whatever the level calls it)
   await swipe(80, 0); await p.waitForTimeout(400);
   const l1 = await p.evaluate(() => window.__app.game.player.lane);
   await swipe(-80, 0); await swipe(-80, 0); await p.waitForTimeout(400);

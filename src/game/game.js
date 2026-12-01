@@ -13,6 +13,7 @@ import { blob } from '../engine/textures.js';
 import { L } from '../world/layout.js';
 import { damp, clamp, lerp, smooth, mulberry32, ease } from '../engine/util.js';
 import { buildLevel } from './level1.js';
+import { buildStory } from './story.js';
 import { Markers } from './hazards.js';
 import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
@@ -205,7 +206,7 @@ export class Game {
     this.markers = new Markers(this.scene); this.seen = {};
     this.focusPoint = new THREE.Vector3(); this.focusSet = false; this.dofRange = 9;
 
-    const lvl = buildLevel(this);
+    const lvl = app.params?.has('oldgame') ? buildLevel(this) : buildStory(this);      // the new film; the rejected one only behind ?oldgame=1
     this.clips = lvl.clips; this.level = lvl;
     this.ci = 0; this.clip = null; this.cp = { ci: lvl.firstRun, s: null };
 
@@ -254,7 +255,7 @@ export class Game {
     const total = this.pickups.total, pct = this.cheese / Math.max(1, total);
     const stars = 1 + (this.fails <= 2 ? 1 : 0) + (this.fails === 0 && pct > 0.6 ? 1 : 0);
     this.ui.showHud(false); this.ui.hideHint();
-    this.ui.showResults({ cheese: this.cheese, total, fails: this.fails, time: this.playTime, stars }, () => this.startRun(true));
+    this.ui.showResults({ cheese: this.cheese, total, fails: this.fails, time: this.playTime, stars, ...(this.level.end || {}) }, () => this.startRun(true));
     this.audio?.sfx('win');
   }
   addCheese(n) { this.cheese += n; this.ui.setCheese(this.cheese); this.audio?.sfx('cheese', this.cheese); }
@@ -285,6 +286,8 @@ export class Game {
   /** the hero got hit: play the gag, iris out, rewind to the last checkpoint */
   fail(kind = 'squash', info = {}) {
     if (this.state !== 'play') return;
+    // debug (?immortal=1): the threat lands on him and he runs on - for filming every threat un-dodged
+    if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++;
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint();

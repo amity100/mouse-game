@@ -99,7 +99,7 @@ export class UI {
     const stars = [0, 1, 2].map((i) => `<i class="${i < d.stars ? 'on' : ''}" style="--d:${0.35 + i * 0.22}s">★</i>`).join('');
     this.results.innerHTML = `
       <div class="card">
-        <h1>${STR.escaped}</h1>
+        <h1>${d.title ?? STR.escaped}</h1>
         <div class="stars">${stars}</div>
         <div class="rows">
           <div><span>${STR.cheese}</span><b>${d.cheese}<small>/${d.total}</small></b></div>
@@ -107,7 +107,7 @@ export class UI {
           <div><span>${STR.time}</span><b>${d.time.toFixed(1)}<small>s</small></b></div>
         </div>
         <div class="btns"><button class="again" data-ui>${STR.again}</button><button class="share" data-ui>${STR.share}</button></div>
-        <p>${STR.cont}</p>
+        <p>${d.cont ?? STR.cont}</p>
       </div>`;
     this.results.classList.add('on');
     this.results.querySelector('.again').onclick = () => { this.results.classList.remove('on'); onAgain(); };

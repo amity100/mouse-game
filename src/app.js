@@ -119,7 +119,7 @@ export class App {
 
   // debug autopilot: does what the hints would tell a player to do
   bot() {
-    const g = this.game, c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play') return;
+    const g = this.game, c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play' || this.params.has('nobot') || this.params.get('botoff') === c.name) return;      // (debug: ?nobot=1 never plays, ?botoff=<clip> sits that clip out)
     if (c.lastHint && c.lastHint.length) g.player.input(c.lastHint[0]);
   }
 
