@@ -54,7 +54,7 @@ class Pickups {
     for (const i of this.items) {
       if (i.taken || i.clip !== clip) continue;
       const ds = i.s - s; if (ds > 1.1 || ds < -1.1) continue;
-      if (Math.abs(i.lane * L.lane - px) > 1.15) continue;
+      if (Math.abs(i.lane * L.lane - px) > 0.66 * L.lane) continue;
       const base = clip.frame.y;
       if (Math.abs(i.y - (base + py + 0.9)) > 1.7) continue;
       i.taken = true; i.pop = 1; got += i.big ? 5 : 1;
@@ -113,6 +113,8 @@ export class RunClip {
     g.player.reset(0); g.mouse.setState('run', 0.08); g.mouse.override = null;
     this.onEnter?.(g, this);
     this.path.at(this.s, this.frame); g.placeMouse(this.frame);
+    // the shot is framed at once (a rewind cuts straight to it: the iris must open on him, not on where he was hit)
+    lerpKeys(this.camKeys, this.s, this.cam); this.cam.turn = 0; this.onCam?.(g, this, this.cam); g.director.rig(this.frame, g.player.x, g.player.y, this.cam, 0);
     g.ui.showHud(true); g.ui.letterbox(false);
   }
   checkpointBefore(s) { let c = this.checkpoints[0]; for (const k of this.checkpoints) if (k.s <= s + 0.01) c = k; return c; }
@@ -369,7 +371,7 @@ export class Game {
     this.mouse.update(dt, this.mparams);
     // contact shadow
     const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
-    const bs = 1.5 * (1 + h * 0.12) * (this.mouse.root.visible ? 1 : 0);
+    const bs = 1.5 * (this.mouse.size / 1.55) * (1 + h * 0.12) * (this.mouse.root.visible ? 1 : 0);
     this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);

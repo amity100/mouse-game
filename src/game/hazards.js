@@ -60,7 +60,7 @@ export class Hazard {
     if (this.aim === 'player') this.lanes = [];
     this.onReset?.(game, this.passed);
   }
-  blocks(x) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < 1.0) return true; return false; }
+  blocks(x) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < 0.55 * L.lane) return true; return false; }      // (about half a lane: scales with the lane width)
   hits(pl) {
     if (this.kind === 'lane') return this.blocks(pl.x);
     if (this.kind === 'low') return pl.y < this.h && (this.lanes.length === 3 || this.blocks(pl.x));
@@ -123,6 +123,8 @@ export class Hazard {
 // and then does what such a thing does: rolls, rings round like a coin, bounces, topples. What it LOOKS like decides how
 // he gets past it: long and low = jump (or the free lane), tall = step aside, something scything past at ear height = slide.
 const LAND = 0.3;
+/** how big the thrown things are (the film scales them with its bigger rat) */
+export const TS = { k: 1 };
 const thing = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 export const THROWN = {
   // a rolling pin lands across two lanes and rolls back at him
@@ -143,7 +145,7 @@ export const THROWN = {
   pan: { kind: 'high', wide: 1, fail: 'bonk', act: 'skim', r: 0, tumble: 0, snd: 'whoosh', build: (b) => PR.fryingPan(b, 0, 0, 0, { r: 1.5, color: PR.C.copper, metal: 1, rough: 0.3 }) },
 };
 /** a thing as he grips it (for the hand of whoever throws it) */
-export const thrownMesh = (name) => thing(THROWN[name].build);
+export const thrownMesh = (name) => { const m = thing(THROWN[name].build); m.scale.setScalar(TS.k); return m; };
 
 export class ThrowHazard extends Hazard {
   constructor(game, o) {
@@ -159,7 +161,7 @@ export class ThrowHazard extends Hazard {
     // (lowTele: the level may give the low ones the same long reading as the rest; the player's crouch keeps an early jump fair)
     this.tele = I.kind === 'lane' ? this.rel : I.kind === 'low' ? (this.lowTele ?? 0.45) : 0.5; this.coilAt = I.kind === 'low' && this.lowTele ? 0.3 : 0; this.zone = I.kind === 'lane' ? [0.7, 0.9] : [0.55, 0.55];
     for (const k in this.meshes) this.meshes[k].visible = false;
-    if (!this.meshes[name]) { const m = this.meshes[name] = thing(I.build); m.visible = false; m.rotation.order = 'YXZ'; this.game.scene.add(m); }
+    if (!this.meshes[name]) { const m = this.meshes[name] = thing(I.build); m.scale.setScalar(TS.k); m.visible = false; m.rotation.order = 'YXZ'; this.game.scene.add(m); }
     this.mesh = this.meshes[name];
   }
   roll() { this.rolled = true; }
@@ -182,7 +184,7 @@ export class ThrowHazard extends Hazard {
   anim(tti, dt, game) {
     if (!this.locked) return;                 // still in his hand (actors.js shows it there)
     const m = this.mesh, I = this.def, a = I.act, to = this.to, fw = this.fw, fr = this.from, t = LAND - tti;      // t: seconds since it landed
-    let x = to.x, y = to.y + I.r, z = to.z, rx = 0, ry = this.yaw, rz = 0, off = 0;
+    const ah = (I.ahead ?? 0) * TS.k; let x = to.x, y = to.y + I.r * TS.k, z = to.z, rx = 0, ry = this.yaw, rz = 0, off = 0;
     if (a === 'skim') {
       // sideways it is over his lane early (the player reads which); then it comes straight down it, flat and spinning
       const u = 1 - tti / this.rel, e = ease.outQuad(clamp(u)), d = clamp(u - 1, 0, 1);
@@ -192,20 +194,20 @@ export class ThrowHazard extends Hazard {
       if (u > 1.42) m.visible = false;      // (gone before it reaches the lens: nothing may come between the camera and the hero)
     } else if (t < 0) {
       // in the air: an arc out of his hand, tumbling end over end, squared up as it lands
-      const u = clamp(1 + t / (this.rel - LAND)), ah = I.ahead ?? 0;
-      x = lerp(fr.x, to.x + fw.x * ah, u); z = lerp(fr.z, to.z + fw.z * ah, u); y = lerp(fr.y, to.y + I.r, u * u) + 4 * u * (1 - u);      // (a flat arc: it must not rear up in front of the lens on its way down)
+      const u = clamp(1 + t / (this.rel - LAND));
+      x = lerp(fr.x, to.x + fw.x * ah, u); z = lerp(fr.z, to.z + fw.z * ah, u); y = lerp(fr.y, to.y + I.r * TS.k, u * u) + (this.arc ?? 4) * u * (1 - u);      // (a flat arc: it must not rear up in front of the lens on its way down)
       rz = (1 - u) * TAU * I.tumble; if (a === 'coin') { ry += u * 22; rx = 0.4; }
     } else {
       if (!this.landed) {
-        this.landed = true; const ah = I.ahead ?? 0, lx = to.x + fw.x * ah, lz = to.z + fw.z * ah;
+        this.landed = true; const lx = to.x + fw.x * ah, lz = to.z + fw.z * ah;
         game.fx.dust(lx, to.y, lz, 6, 4, 0.6); game.fx.ring(lx, to.y, lz, 3.2, [1, 0.95, 0.8], 0.6); if (I.snd === 'clang') game.fx.sparks(lx, to.y + 0.2, lz, 7);
         if (this.item === 'tin') game.fx.chunks(lx, to.y + 0.5, lz, 5, [0.8, 0.1, 0.05], 5, 0.3);
         game.director.shake(0.22); game.audio?.sfx(I.snd); game.nearMiss?.(lx, lz, I.wide > 1 ? 0.75 : 0.6);
       }
       const hop = Math.exp(-7 * t) * Math.abs(Math.sin(t * 15));
-      if (a === 'roll') { off = tti > 0 ? 5 * tti : -2.5 * (1 - Math.exp(2 * tti)); rx = (off - I.ahead) / 0.5; y += 0.8 * hop; }
-      else if (a === 'slide') { const k = Math.exp(-6 * t); off = I.ahead * k; ry += 0.5 * k * Math.cos(t * 9); y += 0.6 * hop; }
-      else if (a === 'coin') { const tilt = I.tilt * Math.exp(-2.3 * t); ry += t * (9 + 6 * Math.exp(-t)); rx = tilt; y += I.R * Math.sin(tilt); }
+      if (a === 'roll') { off = tti > 0 ? 5 * tti * TS.k : -2.5 * TS.k * (1 - Math.exp(2 * tti)); rx = (off - ah) / (0.5 * TS.k); y += 0.8 * hop; }
+      else if (a === 'slide') { const k = Math.exp(-6 * t); off = ah * k; ry += 0.5 * k * Math.cos(t * 9); y += 0.6 * hop; }
+      else if (a === 'coin') { const tilt = I.tilt * Math.exp(-2.3 * t); ry += t * (9 + 6 * Math.exp(-t)); rx = tilt; y += I.R * TS.k * Math.sin(tilt); }
       else if (a === 'top') { ry += t * 15; rx = 0.2 + 1.25 * ease.inQuad(clamp((t - 1.1) / 0.5)); y += 0.5 * hop; }
       else if (a === 'topple') { rx = -(0.22 * Math.exp(-4 * t) * Math.sin(t * 19) + 1.48 * ease.inQuad(clamp((t - 0.22) / 0.3))); y += 0.5 * hop + 0.4 * clamp((t - 0.22) / 0.3); }
       else if (a === 'bounce') { const tb = Math.max(tti, -0.6); off = 7 * tb; y += Math.abs(Math.sin(Math.PI * tb / 0.15)) * 2.1 * clamp(0.35 + tb * 1.3, 0, 1) * (tti > -0.6 ? 1 : 0); rz = tb * 13; }
