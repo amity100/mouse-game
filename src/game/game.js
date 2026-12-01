@@ -27,7 +27,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 /** a four-point star, drawn once: the tiny glint on a crumb */
 function glintTex() {
   const s = 64, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), d = x.createImageData(s, s);
-  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const u = Math.abs(i - s / 2 + 0.5) / (s / 2), v = Math.abs(j - s / 2 + 0.5) / (s / 2), r = Math.hypot(u, v), a = Math.max(Math.exp(-r * r * 260), Math.exp(-v * v * 900) * (1 - u) ** 3 * 0.9, Math.exp(-u * u * 900) * (1 - v) ** 3 * 0.9), k = (j * s + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = Math.min(1, a) * 255; }
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const u = Math.abs(i - s / 2 + 0.5) / (s / 2), v = Math.abs(j - s / 2 + 0.5) / (s / 2), r = Math.hypot(u, v), a = Math.max(Math.exp(-r * r * 260), Math.exp(-v * v * 900) * (1 - u) ** 5 * 0.6, Math.exp(-u * u * 900) * (1 - v) ** 5 * 0.6), k = (j * s + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = Math.min(1, a) * 255; }
   x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
 // Small pale wedges and crumbs LYING on the table / floor where the route runs (the ones along a jump hang in its arc, barely
@@ -80,7 +80,8 @@ class Pickups {
       _q.setFromEuler(_e); _p.set(i.x, py, i.z); _s.setScalar(sc);
       _m.compose(_p, _q, _s); this.mesh.setMatrixAt(n, _m);
       // the glint: a small star over the wedge, flaring up for a moment every couple of seconds
-      const w = Math.max(0, Math.sin(t * 2.3 + i.seed * 5.1)), g = (0.3 + 0.8 * w ** 12) * sc;
+      const cd = this.camera ? Math.hypot(i.x - this.camera.position.x, py - this.camera.position.y, i.z - this.camera.position.z) : 0;
+      const w = Math.max(0, Math.sin(t * 2.3 + i.seed * 5.1)), g = (0.3 + 0.8 * w ** 12) * sc * Math.max(0, Math.min(1, (36 - cd) / 12));      // (far crumbs: no star - a speck of light there only flickers)
       _p.y = py + 0.36 * sc; _s.setScalar(g); if (cq) _q.copy(cq);
       _m.compose(_p, _q, _s); this.glint.setMatrixAt(n++, _m);
     }

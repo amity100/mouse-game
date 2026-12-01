@@ -11,9 +11,13 @@ const FRAG_PREFILTER = /* glsl */`
 precision highp float;
 uniform sampler2D tSrc; uniform vec2 texel; uniform float threshold; uniform float knee;
 in vec2 vUv; out vec4 o;
+// a broken pixel (Inf / NaN from a shader on some phone GPUs) must never reach the bloom or the tone curve: there it became a
+// white halo round a black core ("white lines" along the crumb trail on a phone). Finite values pass untouched.
+bool okv(vec3 c){ return all(lessThan(abs(c), vec3(6.0e4))); }
+vec3 safe(vec3 c){ return mix(vec3(0.0), c, lessThan(abs(c), vec3(6.0e4))); }
 void main(){
-  vec3 c = texture(tSrc, vUv + texel * vec2(-1.0,-1.0)).rgb + texture(tSrc, vUv + texel * vec2(1.0,-1.0)).rgb
-         + texture(tSrc, vUv + texel * vec2(-1.0, 1.0)).rgb + texture(tSrc, vUv + texel * vec2(1.0, 1.0)).rgb;
+  vec3 c = safe(texture(tSrc, vUv + texel * vec2(-1.0,-1.0)).rgb) + safe(texture(tSrc, vUv + texel * vec2(1.0,-1.0)).rgb)
+         + safe(texture(tSrc, vUv + texel * vec2(-1.0, 1.0)).rgb) + safe(texture(tSrc, vUv + texel * vec2(1.0, 1.0)).rgb);
   c = min(c * 0.25, vec3(14.0));
   float br = max(c.r, max(c.g, c.b));
   float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
@@ -58,6 +62,10 @@ uniform vec3 shadowTint, highTint, flashColor, lift;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+// a broken pixel (Inf / NaN from a shader on some phone GPUs) must never reach the bloom or the tone curve: there it became a
+// white halo round a black core ("white lines" along the crumb trail on a phone). Finite values pass untouched.
+bool okv(vec3 c){ return all(lessThan(abs(c), vec3(6.0e4))); }
+vec3 safe(vec3 c){ return mix(vec3(0.0), c, lessThan(abs(c), vec3(6.0e4))); }
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main(){
   vec2 uv = vUv; vec2 d = uv - 0.5;
@@ -67,6 +75,15 @@ void main(){
     vec2 k = d * dot(d, d) * ca;
     col = vec3(texture(tScene, uv + k).r, texture(tScene, uv).g, texture(tScene, uv - k).b);
   } else col = texture(tScene, uv).rgb;
+  if (!okv(col)) {            // a broken pixel: take what its finite neighbours show instead
+    vec2 t = 2.0 / res; vec3 acc = vec3(0.0); float n = 0.0, k;
+    vec3 a = texture(tScene, uv + vec2(t.x, 0.0)).rgb; k = okv(a) ? 1.0 : 0.0; acc += safe(a) * k; n += k;
+    a = texture(tScene, uv - vec2(t.x, 0.0)).rgb; k = okv(a) ? 1.0 : 0.0; acc += safe(a) * k; n += k;
+    a = texture(tScene, uv + vec2(0.0, t.y)).rgb; k = okv(a) ? 1.0 : 0.0; acc += safe(a) * k; n += k;
+    a = texture(tScene, uv - vec2(0.0, t.y)).rgb; k = okv(a) ? 1.0 : 0.0; acc += safe(a) * k; n += k;
+    col = n > 0.0 ? acc / n : vec3(0.0);
+  }
+  col = min(col, vec3(48.0));
   if (dof > 0.001) { vec4 b = texture(tDof, uv); col = mix(col, b.rgb, smoothstep(0.02, 0.55, b.a) * dof); }
   col += texture(tBloom, uv).rgb * bloom;
   col *= exposure;
@@ -110,17 +127,21 @@ const FRAG_DOF = /* glsl */`
 precision highp float;
 uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 texel; uniform float near, far, focus, range, radius, farScale;
 in vec2 vUv; out vec4 o;
+// a broken pixel (Inf / NaN from a shader on some phone GPUs) must never reach the bloom or the tone curve: there it became a
+// white halo round a black core ("white lines" along the crumb trail on a phone). Finite values pass untouched.
+bool okv(vec3 c){ return all(lessThan(abs(c), vec3(6.0e4))); }
+vec3 safe(vec3 c){ return mix(vec3(0.0), c, lessThan(abs(c), vec3(6.0e4))); }
 float viewZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
 float coc(vec2 uv){ float vz = viewZ(texture(tDepth, uv).r); float d = vz - focus; return clamp((abs(d) - range * 0.18) / (d < 0.0 ? range * 0.7 : range * farScale), 0.0, 1.0); }
 const vec2 TAPS[12] = vec2[12](vec2(0.0, 0.29), vec2(0.4, -0.2), vec2(-0.5, -0.1), vec2(0.15, 0.68), vec2(-0.62, 0.4), vec2(0.72, 0.22),
   vec2(-0.22, -0.74), vec2(0.5, -0.68), vec2(-0.9, -0.3), vec2(0.92, -0.25), vec2(-0.4, 0.9), vec2(0.35, 0.93));
 void main(){
   float c0 = coc(vUv);
-  vec3 acc = texture(tScene, vUv).rgb; float w = 1.0;
+  vec3 acc = safe(texture(tScene, vUv).rgb); float w = 1.0;
   for (int i = 0; i < 12; i++) {
     vec2 uv = vUv + TAPS[i] * texel * radius * c0;
     float ci = coc(uv), wi = smoothstep(0.0, 0.35, ci) + 0.05;       // sharp things do not smear into the blur
-    acc += min(texture(tScene, uv).rgb, vec3(8.0)) * wi; w += wi;
+    acc += min(safe(texture(tScene, uv).rgb), vec3(8.0)) * wi; w += wi;
   }
   o = vec4(acc / w, c0);
 }`;
