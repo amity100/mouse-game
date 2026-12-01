@@ -59,7 +59,7 @@ export function noise3(x, y, z) {
 export const fbm3 = (x, y, z, oct = 3) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { s += a * noise3(x * f, y * f, z * f); a *= 0.5; f *= 2.03; } return s; };
 
 // ---------------------------------------------------------------- the sculpt
-const T = { sphere: 0, ellipsoid: 1, cone: 2, box: 3, torus: 4, arc: 5, cyl: 6, loft: 7, lid: 8 };
+const T = { sphere: 0, ellipsoid: 1, cone: 2, box: 3, torus: 4, arc: 5, cyl: 6, loft: 7, lid: 8, hull: 9 };
 
 // slopes for a monotone cubic through values v at knots t (no overshoot: a radius never dips below its keys)
 function monoSlopes(v, t) {
@@ -103,6 +103,7 @@ export class Sculpt {
     else if (type === T.torus || type === T.arc) br = P[0] + P[1];
     else if (type === T.cyl) br = Math.hypot(P[0], P[1]);
     else if (type === T.lid) br = P[0];
+    else if (type === T.hull) { bc = o.bc; br = o.br; }
     const wc = mPoint(M, bc);
     const weights = c.weights ? Object.entries(c.weights).map(([n, w]) => [this.rig.index(n), w]) : (c.bone === null ? [[0, 1]] : [[this.rig.index(c.bone), 1]]);
     this.prims.push({
@@ -122,6 +123,29 @@ export class Sculpt {
   /** part of a ring in the local XY plane, symmetric about +Y, half-angle `ang` */
   arc(R, r, ang, o) { return this._add(T.arc, [R, r, Math.sin(ang), Math.cos(ang)], o); }
   cyl(h, r, round, o) { return this._add(T.cyl, [h, r, round], o); }
+  /**
+   * HULL: the convex solid spanned by a handful of points - a chiselled block with flat sides and hard edges, which is what
+   * the facet look wants (the decimator finds the planes and keeps the edges). o.round rounds every edge by that radius.
+   */
+  hull(pts, o = {}) {
+    const n = pts.length, planes = [], eps = 1e-5;
+    let cx = 0, cy = 0, cz = 0; for (const q of pts) { cx += q[0] / n; cy += q[1] / n; cz += q[2] / n; }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+      const a = pts[i], b = pts[j], c = pts[k];
+      let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const l = Math.hypot(nx, ny, nz); if (l < 1e-9) continue; nx /= l; ny /= l; nz /= l;
+      let d = nx * a[0] + ny * a[1] + nz * a[2], pos = 0, neg = 0;
+      for (const q of pts) { const s = nx * q[0] + ny * q[1] + nz * q[2] - d; if (s > eps) pos++; else if (s < -eps) neg++; }
+      if (pos && neg) continue;
+      if (pos) { nx = -nx; ny = -ny; nz = -nz; d = -d; }
+      let dup = false; for (let q = 0; q < planes.length; q += 4) if (planes[q] * nx + planes[q + 1] * ny + planes[q + 2] * nz > 0.99999 && Math.abs(planes[q + 3] - d) < 1e-4) { dup = true; break; }
+      if (!dup) planes.push(nx, ny, nz, d);
+    }
+    if (planes.length < 16) throw new Error('hull: flat or degenerate (' + JSON.stringify(pts) + ')');
+    let br = 0; for (const q of pts) br = Math.max(br, Math.hypot(q[0] - cx, q[1] - cy, q[2] - cz));
+    const r = o.round || 0; if (r) for (let q = 3; q < planes.length; q += 4) planes[q] -= r;
+    return this._add(T.hull, [r, ...planes], { ...o, bc: [cx, cy, cz], br });
+  }
   /** carve: the last added primitive becomes a subtraction */
   cut() { this.prims[this.prims.length - 1].op = 1; return this; }
   /** a chain of round cones through points [[x,y,z,r], ...] */
@@ -316,6 +340,12 @@ export class Sculpt {
       case 5: {
         const ax = Math.abs(lx), k = P[3] * ax > P[2] * ly ? ax * P[2] + ly * P[3] : Math.sqrt(ax * ax + ly * ly);
         d = Math.sqrt(Math.max(0, ax * ax + ly * ly + lz * lz + P[0] * P[0] - 2 * P[0] * k)) - P[1]; break;
+      }
+      case 9: {
+        const r = P[0], n = P.length; d = -1e9;
+        if (r > 0) { let ox = 0; for (let q = 1; q < n; q += 4) { const e = P[q] * lx + P[q + 1] * ly + P[q + 2] * lz - P[q + 3]; if (e > d) d = e; if (e > 0) ox += e * e; } d = (d > 0 ? Math.sqrt(ox) : d) - r; }
+        else for (let q = 1; q < n; q += 4) { const e = P[q] * lx + P[q + 1] * ly + P[q + 2] * lz - P[q + 3]; if (e > d) d = e; }
+        break;
       }
       case 8: {
         const r = Math.sqrt(lx * lx + ly * ly + lz * lz);

@@ -228,6 +228,15 @@ diffuseColor.rgb *= uTint;
   // light through thin flesh: an ear held against the light glows
   float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin;
   reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * uKeyCol * back * 0.55;
+  // faceted hair of the version-2 heads (fur 0.8, tools/sculpt/models/human.mjs): near-black hair would swallow its
+  // planes, so the facets that face the key catch a warm brown light and a broad sheen - the locks of a moustache read
+  float hairV2 = smoothstep(0.6, 0.72, vMisc.z) * (1.0 - smoothstep(0.88, 0.95, vMisc.z));
+  if (hairV2 > 0.0) {
+    float hl = clamp(ndl, 0.0, 1.0);
+    reflectedLight.directDiffuse += (alb * 2.2 + vec3(0.016, 0.01, 0.006)) * uKeyCol * hl * hairV2;
+    reflectedLight.directSpecular += vec3(0.05, 0.035, 0.024) * uKeyCol * pow(max(dot(normal, normalize(uKeyDirV + vd)), 0.0), 6.0) * hairV2 * cao;
+    reflectedLight.indirectDiffuse += vec3(0.006, 0.005, 0.009) * hairV2;
+  }
   // a soft warm rim
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl);
   reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uKeyCol * rim * uRim * cao;

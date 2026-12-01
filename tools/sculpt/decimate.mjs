@@ -10,7 +10,9 @@
 // Knobs: target (triangles), importance, borderW (how stiff material borders are), even (how much it prefers evenly sized
 // facets over following curvature), flip (smallest allowed cosine between a facet's normal before / after a collapse).
 
-export function decimate(mesh, S, { target = 1500, importance = null, borderW = 40, even = 6e-4, flip = 0.25, shape = 1.2, softW = 0.12, log = false } = {}) {
+//   apart (per-vertex numbers) + apartMax: two vertices whose values differ by more may never be joined (the two lips: the
+//   value is the jaw weight); toneAmp(x, y, z, material) scales the random tone of a facet (1 = the full range).
+export function decimate(mesh, S, { target = 1500, importance = null, borderW = 40, even = 6e-4, flip = 0.25, shape = 1.2, softW = 0.12, log = false, apart = null, apartMax = 0.3, toneAmp = null } = {}) {
   const t0 = Date.now();
   const nvIn = mesh.nv, P = mesh.position, idx = mesh.index, MAT = mesh.mat, nm = S.mats.length;
   const hard = S.mats.map((m) => !m.soft);
@@ -83,6 +85,7 @@ export function decimate(mesh, S, { target = 1500, importance = null, borderW = 
   // ---- can u collapse onto v, and what does it cost?  (Infinity = not allowed)
   const nbU = new Set(), nbV = new Set(), n0 = [0, 0, 0];
   const cost = (u, v) => {
+    if (apart && Math.abs(apart[u] - apart[v]) > apartMax) return Infinity;
     const kind = edgeKind(u, v); if (kind === 3) return Infinity;
     const nOnEdge = et.length;
     // a vertex on a hard border may only slide along that border; a corner of borders never moves
@@ -166,7 +169,9 @@ export function decimate(mesh, S, { target = 1500, importance = null, borderW = 
       if (vm0 === C) { if (vm1 !== C) wm[vm1] += bl; } else if (vm1 === C) wm[vm0] += 1 - bl; else if (!hard[C] || !hard[vm0]) wm[vm0] += (1 - bl) * 0.5;
     }
     let m1 = C, w1 = 0; for (let m = 0; m < nm; m++) if (m !== C && wm[m] > w1) { w1 = wm[m]; m1 = m; }
-    const blend = Math.round(255 * Math.min(1, w1 / 3)), tone = Math.floor(rnd() * 256); ao /= 3;
+    let tone = Math.floor(rnd() * 256); ao /= 3;
+    if (toneAmp) { const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3; tone = Math.round(127.5 + (tone - 127.5) * toneAmp((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3, C)); }
+    const blend = Math.round(255 * Math.min(1, w1 / 3));
     for (let k = 0; k < 3; k++, q++) {
       const r = T[t * 3 + k];
       for (let c = 0; c < 3; c++) { o.position[q * 3 + c] = P[r * 3 + c]; o.normal[q * 3 + c] = mesh.normal[r * 3 + c]; if (o.flow) o.flow[q * 3 + c] = mesh.flow[r * 3 + c]; }
@@ -179,4 +184,59 @@ export function decimate(mesh, S, { target = 1500, importance = null, borderW = 
   if (log) console.log(`   facets: ${ntStart} -> ${nt} tris  ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   o.trisBefore = ntStart;
   return o;
+}
+
+/**
+ * Surface nets put one vertex in every cell, so where two sheets of the surface pass through the same cell (the bottom of a
+ * sharp crevice: a moustache against a cheek, a tuft of hair against the skull) four triangles end up on one edge. Such an
+ * edge - and everything round it - can never be collapsed. This pulls the sheets apart again: the triangles round each
+ * vertex are grouped into fans (neighbours across an ordinary edge, or the two that bound the same solid wedge at a bad
+ * edge) and every fan after the first gets its own copy of the vertex. Nothing moves; the result is a new mesh for decimate().
+ */
+export function splitNonManifold(mesh) {
+  const rep = mesh.rep, idx = mesh.index, P = mesh.position, nt = idx.length / 3, nv = mesh.nv;
+  const key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), E = new Map();
+  for (let t = 0; t < nt; t++) { const a = rep[idx[t * 3]], b = rep[idx[t * 3 + 1]], c = rep[idx[t * 3 + 2]]; if (a === b || b === c || a === c) continue; for (const [u, v] of [[a, b], [b, c], [c, a]]) { const k = key(u, v); let l = E.get(k); if (!l) E.set(k, l = []); l.push(t); } }
+  // which triangles belong together across each edge
+  const par = new Int32Array(nt * 3); for (let i = 0; i < par.length; i++) par[i] = i;            // union-find over triangle corners
+  const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  const corner = (t, v) => (rep[idx[t * 3]] === v ? t * 3 : rep[idx[t * 3 + 1]] === v ? t * 3 + 1 : t * 3 + 2);
+  const join = (t1, t2, u, v) => { for (const w of [u, v]) { const a = find(corner(t1, w)), b = find(corner(t2, w)); if (a !== b) par[a] = b; } };
+  const bad = new Set(); let nBad = 0, nFixed = 0;
+  for (const [k, l] of E) {
+    const u = Math.floor(k / 4194304), v = k - u * 4194304;
+    if (l.length === 2) { join(l[0], l[1], u, v); continue; }
+    if (l.length < 2) continue;
+    nBad++; bad.add(u); bad.add(v);
+    if (l.length !== 4) continue;
+    // sort the four triangles round the edge, then pair the ones that enclose a wedge of the solid
+    const ax = [P[v * 3] - P[u * 3], P[v * 3 + 1] - P[u * 3 + 1], P[v * 3 + 2] - P[u * 3 + 2]], al = Math.hypot(...ax) || 1; ax[0] /= al; ax[1] /= al; ax[2] /= al;
+    const info = l.map((t) => {
+      const a = rep[idx[t * 3]], b = rep[idx[t * 3 + 1]], c = rep[idx[t * 3 + 2]], w = a !== u && a !== v ? a : b !== u && b !== v ? b : c;
+      let r = [P[w * 3] - P[u * 3], P[w * 3 + 1] - P[u * 3 + 1], P[w * 3 + 2] - P[u * 3 + 2]]; const d = r[0] * ax[0] + r[1] * ax[1] + r[2] * ax[2]; r = [r[0] - ax[0] * d, r[1] - ax[1] * d, r[2] - ax[2] * d];
+      const e1 = [P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]], e2 = [P[c * 3] - P[a * 3], P[c * 3 + 1] - P[a * 3 + 1], P[c * 3 + 2] - P[a * 3 + 2]];
+      return { t, r, n: [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]] };
+    });
+    const r0 = info[0].r, s0 = [ax[1] * r0[2] - ax[2] * r0[1], ax[2] * r0[0] - ax[0] * r0[2], ax[0] * r0[1] - ax[1] * r0[0]];
+    for (const q of info) q.a = Math.atan2(q.r[0] * s0[0] + q.r[1] * s0[1] + q.r[2] * s0[2], q.r[0] * r0[0] + q.r[1] * r0[1] + q.r[2] * r0[2]);
+    info.sort((p, q) => p.a - q.a);
+    const inside01 = info[0].n[0] * info[1].r[0] + info[0].n[1] * info[1].r[1] + info[0].n[2] * info[1].r[2] < 0;        // is the wedge from triangle 0 to triangle 1 solid?
+    if (inside01) { join(info[0].t, info[1].t, u, v); join(info[2].t, info[3].t, u, v); } else { join(info[1].t, info[2].t, u, v); join(info[3].t, info[0].t, u, v); }
+    nFixed++;
+  }
+  if (!nBad) return mesh;
+  // every fan after the first gets its own vertices
+  const extra = [], repOut = Array.from(rep), index = Array.from(idx), firstFan = new Map(), fanRep = new Map(), copy = new Map();
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) {
+    const c = idx[t * 3 + k], r = rep[c]; if (!bad.has(r)) continue;
+    const f = find(t * 3 + k);
+    if (!firstFan.has(r)) firstFan.set(r, f);
+    if (firstFan.get(r) === f) continue;
+    let R = fanRep.get(f); if (R === undefined) { R = nv + extra.length; extra.push(r); repOut.push(R); fanRep.set(f, R); }
+    if (c === r) { index[t * 3 + k] = R; continue; }
+    const ck = c * 4194304 + f; let d = copy.get(ck); if (d === undefined) { d = nv + extra.length; extra.push(c); repOut.push(R); copy.set(ck, d); }
+    index[t * 3 + k] = d;
+  }
+  const n2 = nv + extra.length, grow = (A, c) => { if (!A) return A; const B = new A.constructor(n2 * c); B.set(A.subarray(0, nv * c)); for (let i = 0; i < extra.length; i++) for (let q = 0; q < c; q++) B[(nv + i) * c + q] = A[extra[i] * c + q]; return B; };
+  return { ...mesh, position: grow(P, 3), normal: grow(mesh.normal, 3), mat: grow(mesh.mat, 4), skinI: grow(mesh.skinI, 4), skinW: grow(mesh.skinW, 4), misc: grow(mesh.misc, 4), flow: grow(mesh.flow, 3), index, rep: Int32Array.from(repOut), nv: n2, nbrs: null, nmFixed: nFixed, nmBad: nBad };
 }
