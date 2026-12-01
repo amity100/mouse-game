@@ -26,6 +26,8 @@ export const GEO = {
 // Every tile is a facet with its own slight tilt, so the pools break up tile by tile, like the painted references.
 export const WET = { n: 24, pos: { value: [] }, col: { value: [] }, gain: { value: 1 }, amb: { value: 1 } };      // amb: how much of the sky / ambient light the wet floor takes (a dark wet floor at night lives on its reflections)
 for (let i = 0; i < WET.n; i++) { WET.pos.value.push(new THREE.Vector4(0, -999, 0, 1)); WET.col.value.push(new THREE.Vector3()); }
+/** how much of the REAL lights the static set takes (its lamps and fires are baked): 1 = as the characters; the game mood may lower it */
+export const SET = { key: { value: 1 } };
 export function setWetLights(list) {           // [{ p: [x,y,z], r: radius, c: [r,g,b] linear }]
   for (let i = 0; i < WET.n; i++) { const l = list[i]; if (l) { WET.pos.value[i].set(l.p[0], l.p[1], l.p[2], l.r); WET.col.value[i].set(l.c[0], l.c[1], l.c[2]); } else { WET.pos.value[i].set(0, -999, 0, 1); WET.col.value[i].set(0, 0, 0); } }
 }
@@ -36,13 +38,13 @@ export function makeFacetMaterial(opts = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
   const tex = !!opts.map;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uEnvDiffuse = SHADE.envDiffuse;
+    sh.uniforms.uEnvDiffuse = SHADE.envDiffuse; sh.uniforms.uSetKey = SET.key;
     if (wet) { sh.uniforms.uWetPos = WET.pos; sh.uniforms.uWetCol = WET.col; sh.uniforms.uWetGain = WET.gain; sh.uniforms.uWetAmb = WET.amb; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec3 aBake; varying vec3 vPbr; varying vec3 vBake;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vBake = aBake;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; varying vec3 vPbr; varying vec3 vBake;' + (wet ? `\nuniform vec4 uWetPos[${WET.n}]; uniform vec3 uWetCol[${WET.n}]; uniform float uWetGain; uniform float uWetAmb;` : ''))
+      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; uniform float uSetKey; varying vec3 vPbr; varying vec3 vBake;' + (wet ? `\nuniform vec4 uWetPos[${WET.n}]; uniform vec3 uWetCol[${WET.n}]; uniform float uWetGain; uniform float uWetAmb;` : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vPbr.z + vBake * (1.0 - 0.45 * metalnessFactor));' + (wet ? `
@@ -51,7 +53,8 @@ export function makeFacetMaterial(opts = {}) {
   for (int i = 0; i < ${WET.n}; i++) { vec3 tl = (viewMatrix * vec4(uWetPos[i].xyz, 1.0)).xyz - pv; float t = max(dot(tl, rv), 0.0); vec3 c = tl - rv * t; c.y *= 0.2; float s = uWetPos[i].w + t * (0.016 + 0.22 * roughnessFactor); acc += uWetCol[i] * exp(-dot(c, c) / (s * s)) * (uWetPos[i].w * uWetPos[i].w) / (s * s); }
   acc /= 1.0 + 0.4 * max(acc.r, max(acc.g, acc.b));                      // soft clip: a pool glows, it never becomes a second bulb
   totalEmissiveRadiance += acc * fr * gl * gl * uWetGain; }` : ''))
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif');
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= uSetKey; reflectedLight.directSpecular *= uSetKey;');
     // the wet floor: the real lamps make a broad sheen, not a pin-point glare (its mirror pools are the list above)
     if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = max(material.roughness, 0.34);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.4; reflectedLight.indirectDiffuse *= uWetAmb;');
   };

@@ -278,7 +278,7 @@ export class Gfx {
     u.tScene.value = this.rtScene.texture; u.tBloom.value = bloomTex;
     u.res.value.set(this.w, this.h); u.time.value = this.time;
     u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
-    u.sat.value = L.sat; u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash;
+    u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash;
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
     if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);

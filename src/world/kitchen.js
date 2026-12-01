@@ -7,10 +7,14 @@ import { L } from './layout.js';
 import * as PR from './props.js';
 import { STATIONS } from './crowd.js';
 import { dressTrattoria } from './kitDress.js';
+import { buildSet } from '../look/set.js';
 const { C } = PR;
 const PI = Math.PI, H = PI / 2;
 
-export function buildKitchen() {
+/** the set of the game: the faceted kitchen + corridor of the new look (src/look/set.js). ?oldset keeps the previous realistic kitchen reachable for comparison. */
+export function buildKitchen() { return new URLSearchParams(location.search).has('oldset') ? buildKitchenOld() : buildSet(); }
+
+function buildKitchenOld() {
   const root = new THREE.Group(); root.name = 'kitchen';
   const fx = { flames: [], shafts: [], steam: [], practicals: [] };
   const rng = mulberry32(20240);

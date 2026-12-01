@@ -11,7 +11,9 @@ import { Mouse } from './world/mouse.js';
 import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
-import { makeCharMaterial, updateCharUniforms } from './engine/charmat.js';
+import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
+import { SHADE } from './engine/pbr.js';
+import { SET } from './look/facet.js';
 import { makeCast } from './world/cast.js';
 import { HP } from './world/human.js';
 import { Game } from './game/game.js';
@@ -52,7 +54,7 @@ export class App {
     }
     scene.background = new THREE.Color(0x1c110b);
     scene.fog = new THREE.FogExp2(0x2b1a10, 0.0036);
-    scene.environment = buildEnvironment(this.gfx.renderer);
+    scene.environment = buildEnvironment(this.gfx.renderer, !P.has('oldset'));
     scene.environmentIntensity = 1.0;
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.4, 420);
     this.progress(0.3); await nextFrame();
@@ -61,6 +63,14 @@ export class App {
     this.quality.onChange = (what) => { if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize); };
     this.kitchen = buildKitchen();
     scene.add(this.kitchen.root);
+    const M = this.kitchen.mood;
+    if (M) {            // the new look: the set brings its mood (sun, fill, haze, grade, how the characters' facets are painted)
+      scene.background.set(M.bg); scene.fog.color.set(M.fog[0]); scene.fog.density = M.fog[1]; scene.environmentIntensity = M.envK;
+      SHADE.envDiffuse.value = M.envDiffuse; SET.key.value = M.setKey; this.lights.setMood(M);
+      for (const k in M.facet) FACET_LOOK[k].value = M.facet[k];
+      Object.assign(this.gfx.look, M.grade);
+      if (this.debug) console.log('SET ' + JSON.stringify(this.kitchen.stats));
+    }
     this.progress(0.6); await nextFrame();
 
     this.particles = new Particles(800);

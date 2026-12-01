@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // A tiny "studio kitchen" that only exists to be reflected in steel, copper, glass and wet tiles.
-export function buildEnvironment(renderer) {
+export function buildEnvironment(renderer, golden = false) {
   const s = new THREE.Scene();
   const flat = (w, h, rgb, pos, rot) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]), side: THREE.DoubleSide, toneMapped: false }));
@@ -10,6 +10,19 @@ export function buildEnvironment(renderer) {
     s.add(m); return m;
   };
   const H = Math.PI / 2;
+  if (golden) {
+    // the new look at golden hour: a dark, warm room (violet up in the vaults), the sunset in the west windows, small warm lamps, the fires of the range.
+    // Kept dim: the wet floor gets its light pools from its own list (src/look/facet.js), the copper its sparkle from here.
+    flat(120, 120, [0.09, 0.045, 0.04], [0, -22, 0], [-H, 0, 0]); flat(120, 120, [0.035, 0.024, 0.04], [0, 22, 0], [H, 0, 0]);
+    flat(120, 44, [0.14, 0.075, 0.06], [0, 0, -60]); flat(120, 44, [0.12, 0.07, 0.06], [0, 0, 60], [0, Math.PI, 0]); flat(120, 44, [0.1, 0.07, 0.085], [-60, 0, 0], [0, H, 0]); flat(120, 44, [0.2, 0.11, 0.07], [60, 0, 0], [0, -H, 0]);
+    for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) flat(3.2, 3.2, [9, 5.2, 2.0], [i * 22, 15, j * 30], [H, 0, 0]);
+    for (const zz of [-36, -12, 12, 36]) { flat(8, 16, [5.5, 3.5, 1.9], [-59.5, 6, zz], [0, H, 0]); }
+    for (const zz of [-10, 22]) flat(8, 14, [1.5, 1.1, 1.0], [59.5, 6, zz], [0, -H, 0]);
+    flat(60, 4, [3.4, 1.2, 0.3], [6, -9, -59.5]); flat(40, 9, [1.6, 0.9, 0.45], [-12, 0, 59.5], [0, Math.PI, 0]);
+    const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(s, 0.03); pm.dispose();
+    s.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    return rt.texture;
+  }
   // room shell: terracotta below, smoky timber above, cream plaster all round (kept fairly neutral, so that reflections do not tint everything orange)
   flat(120, 120, [0.22, 0.13, 0.09], [0, -22, 0], [-H, 0, 0]);
   flat(120, 120, [0.11, 0.085, 0.065], [0, 22, 0], [H, 0, 0]);
@@ -68,8 +81,23 @@ export class LightRig {
       scene.add(p); this.points.push(p);
     }
     this.practicals = [];   // {x,y,z,color,intensity,flicker}
+    this.lastF = new THREE.Vector3(1e9, 0, 0);
     this.time = 0;
     this.rimDir = new THREE.Vector3(0.5, 0.55, -0.7).normalize();
+  }
+  /** the mood of the new look (src/look/set.js MOOD): the low sun as key, a violet sky fill from the other side, and a second, dim and cool
+   *  state for the corridor (blended in by where the action is). Without a mood the rig stays as it always was. */
+  setMood(M) {
+    this.mood = M; this.dir.fromArray(M.sun).normalize(); this.rimDir.fromArray(M.fillDir).normalize();
+    this.kA = new THREE.Color(M.keyCol); this.kB = new THREE.Color(M.keyCorr[0]); this.hA = new THREE.Color(M.hemi[0]); this.hB = new THREE.Color(M.hemiCorr[0]); this.gA = new THREE.Color(M.hemi[1]); this.gB = new THREE.Color(M.hemiCorr[1]);
+    this.rim.color.set(M.fill[0]); this.key.shadow.normalBias = 0.2; this.key.shadow.radius = 3;
+    this.blend(0);
+  }
+  blend(c) {
+    const M = this.mood; this.corr = c;
+    this.key.color.lerpColors(this.kA, this.kB, c); this.key.intensity = M.keyK + (M.keyCorr[1] - M.keyK) * c;
+    this.hemi.color.lerpColors(this.hA, this.hB, c); this.hemi.groundColor.lerpColors(this.gA, this.gB, c); this.hemi.intensity = M.hemi[2] + (M.hemiCorr[2] - M.hemi[2]) * c;
+    this.rim.intensity = M.fill[1] * (1 - 0.4 * c);
   }
   setShadowSize(s) {
     this.key.shadow.mapSize.set(s, s);
@@ -80,6 +108,7 @@ export class LightRig {
   }
   update(focus, dt) {
     this.time += dt;
+    if (this.mood) { const c = Math.min(1, Math.max(0, (focus.z - 30) / 26)), k = c * c * (3 - 2 * c); if (Math.abs(k - this.corr) > 0.002) this.blend(k); }
     // keep the shadow frustum on the action, snapped to shadow texels so shadows never shimmer
     _f.copy(this.dir).negate();
     _r.crossVectors(_v.set(0, 1, 0), _f).normalize();
@@ -99,12 +128,14 @@ export class LightRig {
     if (P.length) {
       for (const p of P) p.d = (p.x - focus.x) ** 2 + (p.y - focus.y) ** 2 * 0.3 + (p.z - focus.z) ** 2;
       const near = [...P].sort((a, b) => a.d - b.d).slice(0, this.points.length);
+      // a cut to another part of the set (the action jumps): the lights are there at once, no hand-over fade (a cutaway is over before a fade would be)
+      const jump = this.mood && (focus.x - this.lastF.x) ** 2 + (focus.z - this.lastF.z) ** 2 > 900; this.lastF.copy(focus);
       for (const L of this.points) {
         const u = L.userData;
-        if (u.cur && !near.includes(u.cur)) { u.fade -= dt * 3; if (u.fade <= 0) { u.cur = null; u.fade = 0; } }
+        if (u.cur && !near.includes(u.cur)) { u.fade -= dt * 3; if (u.fade <= 0 || jump) { u.cur = null; u.fade = 0; } }
         if (!u.cur) {
           const cand = near.find((n) => !this.points.some((q) => q.userData.cur === n));
-          if (cand) { u.cur = cand; u.fade = 0; L.position.set(cand.x, cand.y, cand.z); L.color.copy(cand.color); }
+          if (cand) { u.cur = cand; u.fade = jump ? 1 : 0; L.position.set(cand.x, cand.y, cand.z); L.color.copy(cand.color); }
         } else if (near.includes(u.cur)) u.fade = Math.min(1, u.fade + dt * 3);
         if (u.cur) {
           const fl = 1 + u.cur.flicker * (Math.sin(this.time * 17 + u.cur.seed) * 0.5 + Math.sin(this.time * 31.7 + u.cur.seed * 2) * 0.3 + Math.sin(this.time * 7.3 + u.cur.seed) * 0.2);

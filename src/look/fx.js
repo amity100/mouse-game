@@ -106,7 +106,7 @@ export class Blobs {
 
 /** the view through the window, painted once on a canvas in the same faceted manner: sky, moon or sunset, a hill town with lit windows.
  *  It hangs close behind the window, so the hero camera sees its middle half: moon / town are composed for that. */
-export function backdrop(M, WIN) {
+export function backdropTex(M) {
   const W = 768, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rd = rng(M.night ? 5 : 9), N = M.night;
   const sky = x.createLinearGradient(0, 0, 0, H);
   if (N) { sky.addColorStop(0, '#04092c'); sky.addColorStop(0.3, '#0a1c66'); sky.addColorStop(0.6, '#173a9c'); sky.addColorStop(1, '#0c1a52'); }
@@ -152,7 +152,19 @@ export function backdrop(M, WIN) {
   if (!N) for (let i = 0; i < 26; i++) { const u = rd(), b = hill(u) + 16 + rd() * 190, s = 9 + rd() * 11; poly([[u * W - s * 0.3, b], [u * W + s * 0.3, b], [u * W, b - s * 3]], ['#3a5a3a', '#2f4a34', '#4a6a3a'][i % 3]); }       // cypresses
   if (N) { const g = x.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(255,160,80,0)'); g.addColorStop(1, 'rgba(255,150,70,0.14)'); x.fillStyle = g; x.fillRect(0, H * 0.5, W, H * 0.5); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 66.7), new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false }));
+  return t;
+}
+export function backdrop(M, WIN) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 66.7), new THREE.MeshBasicMaterial({ map: backdropTex(M), fog: false, toneMapped: false }));
   m.material.color.setScalar(M.skyGain); m.position.set(WIN.uc - 3, 42, WIN.z - 11);
   return m;
+}
+/** the same painting behind several walls of windows, as ONE mesh: list = [{ a: [x, y, z] bottom left, b: [x, y, z] bottom right, h, rep }] (the picture repeats mirrored along a long wall) */
+export function backdrops(M, list) {
+  const t = backdropTex(M); t.wrapS = THREE.MirroredRepeatWrapping; t.needsUpdate = true;
+  const P = [], U = [], I = [];
+  list.forEach((q, i) => { const { a, b, h, rep = 1 } = q; P.push(a[0], a[1], a[2], b[0], b[1], b[2], b[0], b[1] + h, b[2], a[0], a[1] + h, a[2]); U.push(0, 0, rep, 0, rep, 1, 0, 1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false, side: THREE.DoubleSide }));
+  m.material.color.setScalar(M.skyGain); m.name = 'backdrop'; return m;
 }

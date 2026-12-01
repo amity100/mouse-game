@@ -1,13 +1,16 @@
 // Living details of the set: burner flames, light shafts, steam, the odd flambé flare.
 import * as THREE from 'three';
 import { P } from '../engine/particles.js';
+import { WET } from '../look/facet.js';
 
 export class Ambient {
   constructor(scene, fx, particles, lights) {
     this.fx = fx; this.ps = particles; this.lights = lights;
     this.time = 0;
     // warm kitchen haze: distance melts into a golden-brown glow instead of going black, so the lamps bloom
-    if (scene.fog && scene.fog.isFogExp2) { scene.fog.color.setRGB(0.15, 0.115, 0.09); scene.fog.density = 0.0034; }
+    const M = this.mood = fx.mood || null; this.scene = scene;                   // the new look brings its own haze: warm in the kitchen, cool and thicker in the corridor
+    if (M) { this.fogA = new THREE.Color(M.fog[0]); this.fogB = new THREE.Color(M.fogCorr[0]); scene.fog.color.copy(this.fogA); scene.fog.density = M.fog[1]; this.wetT = 0; this.dustAcc = 0; WET.gain.value = M.wet; }
+    else if (scene.fog && scene.fog.isFogExp2) { scene.fog.color.setRGB(0.15, 0.115, 0.09); scene.fog.density = 0.0034; }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
 
     // --- flames ---
@@ -78,7 +81,7 @@ export class Ambient {
     for (const pr of fx.practicals) lights.practicals.push({ x: pr.x, y: pr.y, z: pr.z, color: new THREE.Color(pr.color).lerp(white, pr.keep ? 0 : 0.68), intensity: pr.intensity * (pr.keep ? 1 : PK), flicker: pr.flicker ?? 0.1, seed: Math.random() * 100, flare: pr.flare, base: pr.intensity * (pr.keep ? 1 : PK), next: 1 + Math.random() * 5, group: pr.group });
     this.steamAcc = fx.steam.map(() => Math.random());
     // the kitchen's small dressing is one big merged set that can never be frustum-culled: switch it off while the camera is deep in the corridor
-    this.dress = ['trattoria', 'trattoriaSmall', 'trattoriaLeaves', 'trattoriaAtlas'].map((n) => scene.getObjectByName(n)).filter(Boolean);
+    this.dress = fx.hide || ['trattoria', 'trattoriaSmall', 'trattoriaLeaves', 'trattoriaAtlas'].map((n) => scene.getObjectByName(n)).filter(Boolean);
     this.dressOn = true;
   }
 
@@ -86,7 +89,27 @@ export class Ambient {
     this.time += dt;
     this.flameMat.uniforms.time.value = this.time;
     const on = !(cam.z > 72); if (on !== this.dressOn) { this.dressOn = on; for (const m of this.dress) m.visible = on; }
-    const ps = this.ps, k = ps.scale;
+    const ps = this.ps, k = ps.scale, M = this.mood;
+    if (M) {
+      const far = cam.z > -30; if (far !== this.farOn) { this.farOn = far; for (const m of this.fx.hideFar) m.visible = far; }
+      const fx = this.fx, c = Math.min(1, Math.max(0, (cam.z - 28) / 30));
+      fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time;
+      this.scene.fog.color.lerpColors(this.fogA, this.fogB, c); this.scene.fog.density = M.fog[1] + (M.fogCorr[1] - M.fog[1]) * c;
+      // the wet floor mirrors the 24 lamps / fires / windows nearest to the camera (re-chosen a few times a second, nothing allocated)
+      if ((this.wetT -= dt) <= 0) {
+        this.wetT = 0.2; const W = fx.wet, n = Math.min(WET.n, W.length);
+        for (let i = 0; i < W.length; i++) { const l = W[i]; l.d = (l.p[0] - cam.x) ** 2 + (l.p[2] - cam.z) ** 2; }
+        for (let i = 0; i < n; i++) { let m = i; for (let j = i + 1; j < W.length; j++) if (W[j].d < W[m].d) m = j; const l = W[m]; W[m] = W[i]; W[i] = l; WET.pos.value[i].set(l.p[0], l.p[1], l.p[2], l.r); WET.col.value[i].set(l.c[0], l.c[1], l.c[2]); }
+        for (let i = n; i < WET.n; i++) { WET.pos.value[i].set(0, -999, 0, 1); WET.col.value[i].set(0, 0, 0); }
+      }
+      // dust motes drifting in the light round the camera
+      this.dustAcc += dt * 9 * k;
+      while (this.dustAcc > 1) {
+        this.dustAcc--;
+        ps.emit({ x: cam.x + (Math.random() - 0.5) * 56, y: 1 + Math.random() * 26, z: cam.z + (Math.random() - 0.5) * 56, vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.3) * 0.4, vz: (Math.random() - 0.5) * 0.5,
+          life: 5 + Math.random() * 5, size: [0.1 + Math.random() * 0.2, 0.1], color: c > 0.5 ? [1.6, 1.5, 2.2] : [3.2, 2.1, 1.0], alpha: 0.45 + Math.random() * 0.4, add: 1, tex: P.PUFF, fadeIn: 0.3 });
+      }
+    }
     // steam (only near the camera)
     const st = this.fx.steam;
     for (let i = 0; i < st.length; i++) {
@@ -99,8 +122,8 @@ export class Ambient {
         ps.emit({
           x: e.x + (Math.random() - 0.5) * e.size * 0.5, y: e.y, z: e.z + (Math.random() - 0.5) * e.size * 0.5,
           vx: (Math.random() - 0.5) * 0.8, vy: 2.2 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 0.8 + 0.3,
-          life: 2.4 + Math.random() * 1.4, size: [e.size * 0.7, e.size * 3.2], spin: (Math.random() - 0.5) * 0.8,
-          color: [1.0, 0.9, 0.76], color2: [0.85, 0.78, 0.7], alpha: 0.13, tex: Math.random() < 0.5 ? P.SMOKE : P.PUFF, drag: 0.25, fadeIn: 0.25,
+          life: (e.big ? 5 : 2.4) + Math.random() * (e.big ? 4 : 1.4), size: [e.size * 0.7, e.size * (e.big ? 2.2 : 3.2)], spin: (Math.random() - 0.5) * 0.8,
+          color: M ? [0.95, 0.74, 0.58] : [1.0, 0.9, 0.76], color2: M ? [0.8, 0.64, 0.56] : [0.85, 0.78, 0.7], alpha: M ? 0.15 : 0.13, add: M ? 0.16 : 0, tex: Math.random() < 0.5 ? P.SMOKE : P.PUFF, drag: 0.25, fadeIn: 0.25,
         });
       }
     }
