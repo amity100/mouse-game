@@ -79,7 +79,7 @@ export class App {
     this.ambient = new Ambient(scene, this.kitchen.fx, this.particles, this.lights);
     this.input = new Input(document.body);
     this.uiLayer = new UI(this.ui);
-    this.audio = new AudioSys();
+    this.audio = new AudioSys(); this.audio.preload?.();          // start downloading the generated voices and beds on the title screen (decoding waits for the tap)
     this.focus = new THREE.Vector3(0, 0, -40);
     this.progress(0.8); await nextFrame();
     if (!P.has('nogame')) this.game = new Game(this);

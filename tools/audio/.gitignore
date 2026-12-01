@@ -1,0 +1,8 @@
+# post-processed float PCM (~80 MB, rebuilt from cache/raw by `gen.mjs pack`) and partial downloads / temp files.
+# cache/raw (the generated originals, ~7 MB), cache/stt, budget.json and reject.json are kept: they are what was paid for.
+cache/proc/
+cache/**/*.part
+cache/**/*.tmp*
+cache/**/*.body.json
+cache/gen.log
+cache/run*.out
