@@ -8,7 +8,7 @@
 const { open } = require('../play/serve.cjs');
 const fs = require('node:fs'); const path = require('node:path');
 // the film (buildStory) and what it imports; the old level (level1 / level2 / opening / standoff, behind ?oldgame=1) is not swept
-const FILM = ['src/game/story.js', 'src/game/chaos.js', 'src/game/storypart2.js', 'src/game/storycast.js', 'src/game/chef.js', 'src/game/hazards.js', 'src/game/hazards2.js', 'src/game/actors.js', 'src/game/game.js', 'src/world/crowd.js'];
+const FILM = ['src/game/story.js', 'src/game/chaos.js', 'src/game/storypart2.js', 'src/game/storycast.js', 'src/game/storeroom.js', 'src/game/chef.js', 'src/game/hazards.js', 'src/game/hazards2.js', 'src/game/actors.js', 'src/game/game.js', 'src/world/crowd.js'];
 function sweep() {
   const lines = [], sfx = [], roles = [];
   for (const f of FILM) {
@@ -17,7 +17,7 @@ function sweep() {
       if (/^\s*\/\//.test(L)) return;
       for (const m of L.matchAll(/sfx\?*\.?\(([^)]*)\)/g)) for (const q of m[1].matchAll(/(?<![=!]==? )'([a-zA-Z0-9]+)'/g)) sfx.push([q[1], at]);      // (not the 'x' of a comparison)
       for (const m of L.matchAll(/\bsnd: '([a-zA-Z0-9]+)'/g)) sfx.push([m[1], at]);
-      for (const m of L.matchAll(/(?:voice\??\.?\(|speak\([^,]+,[^,]+,\s*|shout\([^,]+,[^,]+,\s*|\.voice = |callRole: )'(\w+)'/g)) roles.push([m[1], at]);
+      for (const m of L.matchAll(/(?:voice\??\.?\(|speak\([^,]+,[^,]+,\s*|shout\([^,]+,[^,]+,\s*|\bsay\(g, [^,]+,[^,]+,\s*|\.voice = |callRole: |who: )'(\w+)'/g)) roles.push([m[1], at]);
       if (/toast\(|bubble\('(?:CRASH|GO)/.test(L)) return;
       for (const m of L.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)) { const t = m[2].replace(/\\'/g, "'"); if (/[A-ZÀ-Ý]{2}/.test(t) && !/[a-z]/.test(t) && /[!?.]$/.test(t)) lines.push([t, at]); }
     });

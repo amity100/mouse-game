@@ -65,6 +65,10 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
       for (const n of names) { A.sfx(n, 1); await sleep(40); } A.sfx('hit', 'flat'); A.sfx('cheese', 5);
       const beds = []; for (const s of ['intro', 'chase', 'silence', 'chase2', 'corridor', 'dining', 'diningChase', 'finale', 'kitchen']) { A.scene(s); A.update(0.016, 1); beds.push(s + '>' + (A.bed ? A.bed.name : 'none')); }
       out.beds = beds.join(' ');
+      // the generated music: decoded, a seamless loop, music(true) plays it, music(false) stops it, scene('intro') too
+      const mi = man && man.music && man.music.chase; out.music = !mi ? 'NO MUSIC IN THE MANIFEST' : !A.bufs[mi.file] ? 'not decoded' : (() => {
+        const bf = A.bufs[mi.file]; A.music(true); const on = A.musicPlaying(); A.music(false, 0); const off = !A.musicPlaying(); A.music(true); A.scene('intro'); const off2 = !A.musicPlaying();
+        return `${bf.numberOfChannels} ch, loop ${(mi.samples / man.sr).toFixed(2)} s (from ${mi.from} s of the piece), on ${on}, off ${off}, off at scene intro ${off2}`; })();
       const up = A.update; A.update = (dt) => up.call(A, dt, 0.2);           // hold slow motion (the game calls update every frame)
       await sleep(600); out.slowLP = Math.round(A.lp.frequency.value); out.slowBed = +A.busB.gain.value.toFixed(3);
       A.update = up; await sleep(600); out.normBed = +A.busB.gain.value.toFixed(3); out.normLP = Math.round(A.lp.frequency.value);
@@ -75,6 +79,8 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
     console.log('  take rotation (chef TOPO!!! x3):', r.rotation);
     console.log('  script lines ->\n    ' + r.legacy.join('\n    '));
     console.log('  scenes -> beds:', r.beds);
+    console.log('  music:', r.music);
+    if (!offline && !/on true, off true, off at scene intro true/.test(r.music)) allOk = false;
     console.log('  slow motion: master low-pass', r.slowLP, 'Hz, bed gain', r.slowBed, '-> normal', r.normLP, 'Hz', r.normBed, '| sfx names without a clip:', r.sfxMissing.join(',') || 'none');
     console.log('  calls served:', JSON.stringify(r.calls));
     await p.waitForTimeout(2000);

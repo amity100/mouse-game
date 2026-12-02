@@ -3,6 +3,10 @@
 //    public/audio/manifest.json and a handful of mono mp3 sprites are fetched and decoded once, already during the boot
 //    (preload(): an OfflineAudioContext decodes them, no user gesture needed; the boot waits for the opening's sprites,
 //    whenReady(), with a timeout). voice() / sfx() / scene() play slices of them (source.start(when, offset, duration)).
+//  * GENERATED MUSIC (ElevenLabs music, manifest.music.chase): one seamless stereo loop, loaded like the beds but not waited
+//    for at the boot. music(true) starts it, music(false, fade) fades it out. In the film: it starts with the chef's scream at
+//    the table (the scream's sting is its cue, MUSIC_CUE), fades out at the gap (storeroom.js), and every new run or restart
+//    goes back to no music. It ducks under the voices like the room does.
 //  * SYNTHESIS (below, kept but OFF): behind the one switch SYNTH_FALLBACK, whatever is not loaded (yet), missing or failed
 //    to fetch used to fall back to it (the synthesised room, formant voices, synth sfx). With the switch off (the default)
 //    those calls are simply silent; the synthesised tarantella music is not part of the switch.
@@ -62,6 +66,9 @@ const FAN = 0.2, SIZ = 0.034, MUR = 0.11;   // bed calibration (linear gain at s
 export const SYNTH_FALLBACK = false;
 // the self-made (synthesised) tarantella: off until the owner decides on music (?music=1 turns it on to compare)
 export const SYNTH_MUSIC = false;
+const MUSIC_LVL = 0.42;    // the generated music's level (its file is -18 LUFS; the voices are -16, the room beds -24) ...
+const MUSIC_DUCK = 0.4;    // ... under a voice line
+const MUSIC_CUE = 'sting'; // the sfx that starts it: the chef's scream at the table is the film's only sting (chef.js)
 const GATE_N = 4;          // the boot waits for the first GATE_N sprites of the load order (the opening's bed, chef, sfx, crew)
 const GATE_MS = 6000;      // ... but never longer than this: then the title comes up and whatever is not decoded yet is silent
 const DL_SLOTS = 2;        // the later sprites: downloads at a time, in priority order (the opening's GATE_N all start at once:
@@ -78,6 +85,7 @@ export class AudioSys {
     this.ctx = null; this.ready = false; this.musicBuf = null; this.musicBuf2 = null; this.musicSrc = null; this.musicSrc2 = null;
     this.rate = 1; this.ts = 1; this.duckT = 0; this.sceneName = ''; this.muted = false; this.base = 1; this.frozen = false; this.wantMusic = false;
     this.live = 0; this.voices = 0; this.scn = SCN.intro; this._duck = false; this._slow = false; this.tickN = 0; this.driftT = 0;
+    this.gm = null; this._gmWant = false; this._vxBy = {};      // the generated music: what is playing; whether it is wanted (starts when decoded)
     this.musicOn = SYNTH_MUSIC || (typeof location !== 'undefined' && /[?&]music=1(&|$)/.test(location.search || ''));
     this.synth = SYNTH_FALLBACK || (typeof location !== 'undefined' && /[?&]synthfb=1(&|$)/.test(location.search || ''));
     // generated clips: manifest, decoded sprites (file -> AudioBuffer), indexes, the playing bed, counters for the checks
@@ -137,6 +145,7 @@ export class AudioSys {
     this.busB = this._g(0); this.busB.connect(this.master);                  // the generated ambience bed (no reverb send: it is a room already)
     this.busM = this._g(0); this.busM.connect(this.master);
     this.busM2 = this._g(0); this.busM2.connect(this.busM);
+    this.busGM = this._g(MUSIC_LVL); this.busGM.connect(this.master);     // the generated music (after the slow-motion low-pass, like all of the room)
     this.busS = this._g(0.9); this.busS.connect(this.master);
     this.busV = this._g(0.95); this.busV.connect(this.master);
     this.busA = this._g(0); this.busA.connect(this.master);
@@ -202,6 +211,7 @@ export class AudioSys {
     const S = this.scn, d = this.duckT > 0;
     this.busA.gain.setTargetAtTime(S.amb * (d ? 0.55 : 1), t, d ? 0.06 : Math.max(tc, 0.25));
     if (this.busB) this.busB.gain.setTargetAtTime(this.bedLive ? S.amb * (BED_LVL[this.sceneName] || 1) * (d ? 0.6 : 1) * (this._slow ? 0.5 : 1) : 0, t, d ? 0.07 : Math.max(tc, 0.3));
+    if (this.busGM) this.busGM.gain.setTargetAtTime(MUSIC_LVL * (d ? MUSIC_DUCK : 1) * (this._slow ? 0.7 : 1), t, d ? 0.08 : 0.35);
     if (!this.frozen) this.busM.gain.setTargetAtTime(this.musicSrc ? S.mus * (d ? 0.38 : 1) : 0, t, d ? 0.06 : Math.max(tc, 0.2));
   }
 
@@ -306,13 +316,36 @@ export class AudioSys {
     this.busM.gain.cancelScheduledValues(c.currentTime); this._mix(c.currentTime, 0.08);
   }
   _mrate(fn) { if (this.musicSrc) fn(this.musicSrc.playbackRate); if (this.musicSrc2) fn(this.musicSrc2.playbackRate); }
-  startMusic() { this.wantMusic = true; }
+  startMusic() { this.wantMusic = true; this.music(false, 0.15); }      // (a new run: no music until the scream)
+  // the generated music: on = start it (now, or the moment it is decoded), off = fade it out over `fade` s. A second start while
+  // it plays (the scream again after a rewind) leaves it running. With the self-made tarantella switched on (?music=1) it stays out.
+  music(on, fade = on ? 0.8 : 1.2) {
+    this._gmWant = !!on && !this.musicOn;
+    if (!this.ready) return;
+    if (this._gmWant) this._gmStart(fade); else this._gmStop(fade);
+  }
+  musicPlaying() { return !!this.gm; }
+  _gmStart(fade) {
+    const info = this.man?.music?.chase, buf = info && this.bufs[info.file];
+    if (this.gm || !buf) return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain();
+    if (info.lead == null) info.lead = Math.max(0, this.shift[info.file] || 0);      // (decoder padding before the loop, as for the beds)
+    s.buffer = buf; s.loop = true; s.loopStart = info.lead; s.loopEnd = Math.min(buf.duration, info.lead + info.samples / (this.man.sr || 44100));
+    g.gain.value = 0; g.gain.setTargetAtTime(1, t, Math.max(0.02, fade / 3)); s.connect(g); g.connect(this.busGM); s.start(t, info.lead);
+    this.gm = { s, g }; this._log('music', 'chase', 'clip (start)');
+  }
+  _gmStop(fade) {
+    const m = this.gm; if (!m) return; this.gm = null;
+    const t = this.ctx.currentTime;
+    try { m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); if (fade > 0.02) { m.g.gain.setTargetAtTime(0, t, fade / 4); m.s.stop(t + fade * 1.5); } else m.s.stop(t); } catch {}
+    this._log('music', 'chase', 'stop (fade ' + fade + ' s)');
+  }
   scene(name) {
     if (!this.ready) { this.sceneName = name; return; }
     if (!SCN[name]) return;
     try {
       const t = this.ctx.currentTime; this.sceneName = name;
-      if (name === 'intro') { this.frozen = false; this.busM.gain.cancelScheduledValues(t); this.busM.gain.setTargetAtTime(0, t, 0.05); this._stopMusic(); }
+      if (name === 'intro') { this.frozen = false; this.busM.gain.cancelScheduledValues(t); this.busM.gain.setTargetAtTime(0, t, 0.05); this._stopMusic(); this.music(false, 0.3); }
       else if (name === 'silence') {
         if (this.musicSrc) { const r = this.rate; this._mrate((p) => { p.cancelScheduledValues(t); p.setValueAtTime(r, t); p.exponentialRampToValueAtTime(0.05, t + 0.35); }); this.busM.gain.cancelScheduledValues(t); this.busM.gain.setTargetAtTime(0, t + 0.25, 0.05); }
         this.frozen = true;
@@ -376,7 +409,7 @@ export class AudioSys {
   async _fetchAll() {
     const man = await this.manifest(); if (!man) { this._gateDone(false); return null; }
     const files = Object.keys(man.files), cur = man.beds?.[BED_OF[this.sceneName] || 'intro']?.file;
-    const pri = [cur, man.beds?.intro?.file, 'voices_chef.mp3', 'sfx.mp3', 'voices_crew.mp3', man.beds?.chase?.file, 'voices_hands.mp3'].filter((f) => f && files.includes(f));
+    const pri = [cur, man.beds?.intro?.file, 'voices_chef.mp3', 'sfx.mp3', 'voices_crew.mp3', man.music?.chase?.file, 'voices_hands.mp3', man.beds?.chase?.file].filter((f) => f && files.includes(f));
     const order = [...new Set([...pri, ...files])];
     this._gateFiles = order.slice(0, GATE_N); this._gateLeft = this._gateFiles.length; if (!this._gateLeft) this._gateDone(true);
     // the opening's sprites all at once; the later ones DL_SLOTS at a time in that order, only once the opening's are in (or after
@@ -435,6 +468,7 @@ export class AudioSys {
     this.shift[f] = this._onsetShift(buf, man.files[f]); this.bufs[f] = buf; this.loadMs[f] = Math.round(now() - t0); this.decBy[f] = by;
     const sn = SCN[this.sceneName] ? this.sceneName : 'intro';
     if (this.ready && man.beds?.[BED_OF[sn]]?.file === f) { this._bedScene(sn); this._applyScene(sn, 0.8); }
+    if (this.ready && this._gmWant && man.music?.chase?.file === f) this._gmStart(1.5);      // (wanted before it was in: it comes in now)
     this._settled(f, true);
   }
   _settled(f, ok) {
@@ -511,6 +545,7 @@ export class AudioSys {
     s.start(t, Math.max(0, c.offset + skip + (this.shift[c.file] || 0) - 0.003), len);
     this.live++; if (isVoice) this.vxLive++; else this.sxLive++;
     s.onended = () => { this.live--; if (isVoice) this.vxLive--; else this.sxLive--; try { g.disconnect(); } catch {} };
+    this._last = { s, g, end: t + len / rate };
     return len / rate;
   }
   _sfxClip(name, A, raw) {
@@ -544,7 +579,7 @@ export class AudioSys {
   }
   _fadeBed(b, fade) { const t = this.ctx.currentTime; try { b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, fade / 3); b.s.stop(t + fade * 1.6); } catch {} }
   // for the checks: what is loaded and how many calls were served by clips vs synthesis
-  clipInfo() { return { manifest: !!this.man, files: this.man ? Object.keys(this.man.files).length : 0, loaded: Object.keys(this.bufs), loadMs: this.loadMs, decodedBy: this.decBy, gate: this.gate, synthFallback: this.synth, shift: this.shift, clips: this.man ? this.man.clips.length : 0, bed: this.bed ? this.bed.name : null, ...this.stats }; }
+  clipInfo() { return { manifest: !!this.man, files: this.man ? Object.keys(this.man.files).length : 0, loaded: Object.keys(this.bufs), loadMs: this.loadMs, decodedBy: this.decBy, gate: this.gate, synthFallback: this.synth, shift: this.shift, clips: this.man ? this.man.clips.length : 0, bed: this.bed ? this.bed.name : null, music: this.gm ? 'playing' : this._gmWant ? 'wanted (not decoded yet)' : 'off', ...this.stats }; }
 
   // ------------------------------------------------------------------ ambience events (all quiet, placed in the room)
   _ambEv(k) {
@@ -603,6 +638,7 @@ export class AudioSys {
 
   sfx(name, a = 1) {
     if (!this.ready) return;
+    if (name === MUSIC_CUE) this.music(true);
     const A = typeof a === 'number' && isFinite(a) ? Math.max(0.05, Math.min(3, a)) : 1;
     try { if (this._sfxClip(name, A, a)) { this.stats.sfxClips++; this._log('sfx', name, 'clip'); return; } } catch {}
     this.stats.sfxMissed++;                                    // no clip (yet): silent, unless the synthesised fallback is on
@@ -695,7 +731,10 @@ export class AudioSys {
     if (!this.ready) return;
     const p = typeof power === 'number' && isFinite(power) ? Math.max(0.4, Math.min(2, power)) : 1;
     const id = who + ': ' + text;
-    try { const c = this._pickVoice(who, text); if (c) { if (this.vxLive >= 4) { this._log('voice', id, 'dropped (4 voices busy)'); return; } const d = this._play(c, this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true); if (d > 0) { this.stats.voiceClips++; this._log('voice', id, 'clip' + (norm(c.text) === norm(text) ? '' : ' (as "' + c.text + '")')); this.duck(Math.min(2.6, d + 0.2)); return; } } } catch {}
+    try { const c = this._pickVoice(who, text); if (c) {
+      // one man, one line at a time: a new line from the same speaker cuts the one he is still saying (he interrupts himself)
+      const pv = this._vxBy[who]; if (pv && pv.end > this.ctx.currentTime + 0.05) { const t = this.ctx.currentTime; try { pv.g.gain.cancelScheduledValues(t); pv.g.gain.setTargetAtTime(0, t, 0.02); pv.s.stop(t + 0.12); } catch {} this._log('voice', who + ': ' + pv.text, 'cut by his next line'); }
+      if (this.vxLive >= 4) { this._log('voice', id, 'dropped (4 voices busy)'); return; } const d = this._play(c, this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true); if (d > 0) { this._vxBy[who] = { ...this._last, text }; this.stats.voiceClips++; this._log('voice', id, 'clip' + (norm(c.text) === norm(text) ? '' : ' (as "' + c.text + '")')); this.duck(Math.min(2.6, d + 0.2)); return; } } } catch {}
     this.stats.voiceMissed++; this.stats.lastMissed = id + (this.man ? '' : ' (no manifest yet)');     // no clip (yet): silent, unless the fallback is on
     if (!this.synth) { this._log('voice', id, this.man ? 'silent (not decoded / no line)' : 'silent (no clips yet)'); return; }
     this.stats.voiceSynth++; this.stats.lastSynth = id + (this.man ? '' : ' (no manifest yet)'); this._log('voice', id, 'synth');

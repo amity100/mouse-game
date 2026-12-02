@@ -198,7 +198,10 @@ export class Kick extends Hazard {
     this.game = game; this.cause = KT.see;      // (for the tools: from this tti on the cause is in the picture)
     const h = this.w = typeof this.who === 'function' ? this.who() : game.cast[this.who](); game.scene.add(h.root); h.root.visible = false;
     h.root.userData.tag = `kick@${this.sHit}`;
-    this.lines = { see: 'ODDIO, UN TOPO!' }; this.said = 0; this.stamped = false; this.walkPh = 0; this.prevLat = null; this._wv = undefined;
+    // his lines (lines.js waiter.kick): a startled cry as he hops back, then "shoo! shoo!" as he stamps; spoken with his own
+    // voice (the cast's 'waiterA' -> its voice in audio.js). (lines.see, still rolled by the chaos, is no longer spoken.)
+    this.lines = { see: 'ODDIO, UN TOPO!', hop: 'AAH!', stamp: 'SCIÒ! SCIÒ!' }; this.voice = typeof this.who === 'string' ? this.who : 'waiter';
+    this.said = 0; this.stamped = false; this.walkPh = 0; this.prevLat = null; this._wv = undefined;
     this.measure();
   }
   /** the kicking leg is the one on the lens' side; where its sole comes down at full stretch, in his own frame (x: his left, z: ahead) */
@@ -280,7 +283,11 @@ export class Kick extends Hazard {
       }
     }
     if (tti > KT.down + 0.05) this.stamped = false;
-    if (game.state === 'play' && this.said === 0 && tti < KT.see - 0.05 && tti > KT.set) { this.said = 1; shout(game, h, 'waiter', this.lines.see, 0.7); }
+    // (his head - where a bubble would hang - is out of the frame at both moments: the lens is low on the rat and he comes in from
+    // its edge; then he is heard without a bubble)
+    const cry = (text, size) => { if (!shout(game, h, this.voice, text, size)) game.audio?.voice(this.voice, text); };
+    if (game.state === 'play' && this.said === 0 && tti < KT.see - 0.05 && tti > KT.set) { this.said = 1; cry(this.lines.hop, 0.7); }
+    if (game.state === 'play' && this.said === 1 && tti < KT.swing && tti > KT.hold) { this.said = 2; cry(this.lines.stamp, 0.8); }      // (the first "sciò" lands with the stamp)
     if (tti > KT.see + 0.2) this.said = 0;
     // never switched on or off in the picture: on while he is out of it, off only when the lens comes right up to him
     const cp = game.app.camera.position, wx = cp.x - r.position.x, wz = cp.z - r.position.z, near = wx * wx + wz * wz < 13 * 13;

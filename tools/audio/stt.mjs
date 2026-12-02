@@ -3,6 +3,7 @@
 //   node tools/audio/stt.mjs            (transcripts cached in tools/audio/cache/stt/<sprite>.<hash>.json)
 // Takes that do not say the line are written to tools/audio/cache/reject.json; `gen.mjs gen` then records one
 // alternative for each and `pack` uses it.
+//   node tools/audio/stt.mjs --lines='STAI ZITTO!|AAH!'   only those lines' takes, each heard on its own (no whole-sprite pass)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -13,7 +14,7 @@ const man = JSON.parse(fs.readFileSync(path.join(A, 'manifest.json'), 'utf8'));
 const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]+/g, ' ').trim();
 const rows = [], rejects = [], onsets = {};
 // t/d, p/b, c/g, f/v are what a transcriber confuses on a shouted or whispered word
-const loose = (t) => t.replace(/d/g, 't').replace(/b/g, 'p').replace(/g/g, 'c').replace(/v/g, 'f');
+const loose = (t) => t.replace(/\bshow\b/g, 'scio').replace(/d/g, 't').replace(/b/g, 'p').replace(/g/g, 'c').replace(/v/g, 'f');   // ("sciò" /ʃɔ/ is written as English "show")
 function stt(file, cf) {
   if (!fs.existsSync(cf)) {
     fs.mkdirSync(path.dirname(cf), { recursive: true });
@@ -30,7 +31,16 @@ function judge(c, ws) {
   const laughOk = c.role === 'chef' && c.situation === 'bowl';
   return { heard, events, ok: loose(sw) === loose(ww) && (laughOk || !events.some((e) => /risat/.test(e))) };
 }
-for (const f of Object.keys(man.files).filter((f) => f.startsWith('voices_'))) {
+const ONLY = (process.argv.find((a) => a.startsWith('--lines=')) || '').slice(8).split('|').filter(Boolean);
+if (ONLY.length) {
+  for (const c of man.clips.filter((c) => c.kind === 'voice' && ONLY.includes(c.text) && c.src)) {
+    const raw = path.join(HERE, 'cache/raw/voice', c.src + '.mp3'); if (!fs.existsSync(raw)) continue;
+    const j = judge(c, stt(raw, path.join(HERE, 'cache/stt/clip_' + c.src + '.json')));
+    rows.push({ role: c.role, text: c.text, take: c.take, ...j }); if (!j.ok) rejects.push(c.src);
+    console.log(`${j.ok ? 'ok  ' : 'BAD '} ${c.role} "${c.text}" t${c.take} (${c.voice}): heard "${j.heard}" ${j.events.join(' ')}`);
+  }
+}
+for (const f of ONLY.length ? [] : Object.keys(man.files).filter((f) => f.startsWith('voices_'))) {
   const h = crypto.createHash('sha1').update(fs.readFileSync(path.join(A, f))).digest('hex').slice(0, 12);
   const cf = path.join(HERE, 'cache/stt', f.replace('.mp3', '') + '.' + h + '.json');
   const words = stt(path.join(A, f), cf);

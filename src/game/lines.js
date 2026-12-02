@@ -21,7 +21,7 @@ export const VOICE = {
   cook: {
     answer: ['SÌ, CHEF!', 'SUBITO, CHEF!'],
     work: ['OCCHIO ALLA SCHIENA!', 'DIETRO DI TE!', 'PASSO!'],                         // watch your back / behind you / coming through
-    react: ['MAMMA MIA!', 'UN TOPO!', 'AIUTO!', "MA CHE È 'STA ROBA?!"],
+    react: ['MAMMA MIA!', 'UN TOPO!', 'AIUTO!', "MA CHE È 'STA ROBA?!", 'CHE SCHIFO!', 'MADONNA!', 'ODDIO!', 'EHI! LADRO!'],   // ... how gross! / good Lord! / oh God! / hey, thief!
     knock: ['NO NO NO NO!', 'LA PASTA!', 'OPS!'],                                       // as he knocks the crate off the counter
   },
   // the woman cook
@@ -33,16 +33,20 @@ export const VOICE = {
   waiter: {
     push: ['PERMESSO!', 'ATTENZIONE!', 'PERMESSO, PERMESSO!', 'CALDO CALDO, SCOTTA!', 'OCCHIO! PASSO IO!', 'LARGO, LARGO!', 'SCUSI, SCUSI!'],
     order: ['TAVOLO SETTE, DUE CARBONARE E UN TIRAMISÙ!', 'IL CONTO AL TAVOLO TRE!', 'UNA MARGHERITA SENZA FRETTA... SUBITO!'],
-    react: ['ODDIO, UN TOPO!', 'MAMMA MIA, CHE SCHIFO!', 'IL MIO VASSOIO!', 'MADONNA SANTA!', 'NON NEL MIO CARRELLO!'],
+    react: ['ODDIO, UN TOPO!', 'MAMMA MIA, CHE SCHIFO!', 'IL MIO VASSOIO!', 'MADONNA SANTA!', 'NON NEL MIO CARRELLO!', 'EHI! LADRO!'],
+    kick: ['AAH!', 'SCIÒ! SCIÒ!'],                                                     // the waiter who kicks: startled as he hops back / shoo! shoo! as he stamps
   },
-  // the two kitchen hands in the back room: A (big, red cap) screams at B (small, blue cap) with a rolling pin
+  // the two kitchen hands in the back room: A (big, red cap) screams at B (small, blue cap) with a rolling pin.
+  // The storeroom's row (storeroom.js): the bearded one with the pin speaks with the handA voice, the young one with handB.
   handA: {
-    row: ['MA COSA HAI FATTO?!', 'È TUTTO BRUCIATO!', 'SEI UN DISASTRO!', 'IL SUGO! IL MIO SUGO!'],
-    notice: ['...TOPO.'],
+    row: ['MA COSA HAI FATTO?!', 'È TUTTO BRUCIATO!', 'SEI UN DISASTRO!', 'IL SUGO! IL MIO SUGO!',
+      'TI HO DETTO MILLE VOLTE!', 'GUARDAMI QUANDO TI PARLO!'],                       // I told you a thousand times! / look at me when I talk to you!
+    notice: ['...TOPO.', 'MALEDETTO TOPO!'],                                          // ... / damn rat!
     attack: ['PRENDILO!!!', 'ACCHIAPPALO!', 'PRENDI QUESTO!', 'ANCORA!'],
   },
   handB: {
     row: ['SCUSA! SCUSA, CHEF!', 'NON È COLPA MIA!', 'MA IO...'],
+    fight: ['STAI ZITTO!', 'E TU ALLORA?!', 'COME TI PERMETTI?!', "MA CHE C'ENTRO IO?!"],   // shut up! / and what about you?! / how dare you?! / what's it got to do with me?!
     attack: ['ADDOSSO!', 'ECCO!', 'TOPOLINO!'],
   },
 };
@@ -80,4 +84,13 @@ export const SCENES = {
   chase2: 'a narrow stone corridor behind a restaurant kitchen, muffled kitchen noise, running footsteps echo',
   dining: 'a warm Italian trattoria dining room: murmur of diners, cutlery on china, glasses clinking, soft laughter',
   finale: 'a cosy Italian street at dusk outside a trattoria, distant scooter, people chatting',
+};
+
+// music (ElevenLabs music generation, instrumental): name -> [prompt, length in s]. The generator cuts a seamless loop out of
+// it (tools/audio/music.mjs); audio.js plays 'chase' from the chef's scream at the table to the gap in the storeroom.
+export const MUSIC = {
+  chase: ['A fast, comic Italian tarantella for a cartoon chase: a little rat runs for its life through a busy restaurant kitchen. ' +
+    'Instrumental only. Mandolin tremolo playing a quick, cheeky minor-key melody, accordion pumping off-beat chords, upright bass ' +
+    'bouncing on the beat, tambourine driving a steady 6/8 gallop. Bright, playful, frantic, around 160 BPM. Constant tempo and ' +
+    'energy from the first beat to the last: no intro, no breaks, no slowing down, no ending and no fade out, so it can loop.', 56],
 };

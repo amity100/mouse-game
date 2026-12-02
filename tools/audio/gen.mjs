@@ -16,11 +16,12 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as D from './dsp.mjs';
+import * as MU from './music.mjs';
 import { CAST, TTS_MODEL } from './cast.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
 const CACHE = path.join(HERE, 'cache'), OUT = path.join(ROOT, 'public/audio');
-const { VOICE, SFX, SCENES } = await import(pathToFileURL(path.join(ROOT, 'src/game/lines.js')).href);
+const { VOICE, SFX, SCENES, MUSIC = {} } = await import(pathToFileURL(path.join(ROOT, 'src/game/lines.js')).href);
 const API = 'https://api.elevenlabs.io/v1';
 const args = process.argv.slice(2), cmd = args.find((a) => !a.startsWith('--')) || 'gen';
 const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? '1']; }));
@@ -49,8 +50,12 @@ const DIR = {
   'handA.attack': ['[shouting]', '[furious] [shouting]', '[battle cry] [shouting]'],
   'handB.row': ['[panicked]', '[whimpering]', '[nervous]'],
   'handB.attack': ['[nervous] [shouting]', '[shouting]', '[excited] [shouting]'],
+  'handB.fight': ['[angry] [shouting]', '[furious] [shouting]', '[defiant] [shouting]'],
+  'waiter.kick': ['[startled] [shouting]', '[panicked] [shouting]', '[startled]'],
 };
-const LINE_DIR = { 'MA CHE...': ['[gasps] [stunned]', '[confused]'], 'CHE SCHIFO!': ['[disgusted]', '[disgusted] [shouting]', '[grossed out]'], 'MAMMA MIA, CHE SCHIFO!': ['[disgusted] [shouting]', '[dramatic]', '[gasps] [disgusted]'] };
+const LINE_DIR = { 'MA CHE...': ['[gasps] [stunned]', '[confused]'], 'CHE SCHIFO!': ['[disgusted]', '[disgusted] [shouting]', '[grossed out]'], 'MAMMA MIA, CHE SCHIFO!': ['[disgusted] [shouting]', '[dramatic]', '[gasps] [disgusted]'],
+  'MALEDETTO TOPO!': ['[furious] [shouting]', '[angry] [shouting]', '[furious]'], 'EHI! LADRO!': ['[angry] [shouting]', '[outraged] [shouting]', '[shouting]'],
+  'AAH!': ['[startled] [screams]', '[gasps] [startled]', '[screams]'], 'SCIÒ! SCIÒ!': ['[angry] [shouting]', '[shouting]', '[annoyed] [shouting]'] };
 // sentence case (all-caps can be read as acronyms); a "...X!" joke gets the shout after the pause
 function speakable(text) {
   let s = text.toLowerCase().replace(/(^|[.!?]\s+|^\.\.\.|^')([a-zàèéìòù])/g, (m, p, c) => p + c.toUpperCase());
@@ -83,7 +88,7 @@ function sfxPrompt(name, desc) {
   const room = /rat|small animal|tiny|paws|claws/.test(desc) ? 'close-up, on the tiled floor of a restaurant kitchen' : 'in a tiled Italian restaurant kitchen, close perspective';
   return `${desc}, ${room}. Realistic high-quality foley recording, one single isolated sound${MUSIC_OK.has(name) ? '' : ', no music'}${VOICE_OK.has(name) ? '' : ', no voices, no speech'}.`;
 }
-const BED_DUR = 22, BED_LUFS = -24;
+const BED_DUR = 22, BED_LUFS = -24, MUSIC_LUFS = -18;
 const bedPrompt = (desc) => `${desc}. Realistic, authentic ambience field recording, continuous and even, no music, no single loud sound.`;
 
 // ------------------------------------------------------------------ the plan
@@ -106,6 +111,11 @@ function plan() {
     const body = { text: bedPrompt(desc), duration_seconds: BED_DUR, prompt_influence: 0.35, loop: true };
     jobs.push({ kind: 'bed', name, take: 1, body, key: hash({ k: 'bed', body }), cost: BED_DUR * 40, group: 'bed_' + name });
   }
+  // music: one instrumental take per piece (Eleven Music; cost: about 30 credits a second, as measured on this account)
+  for (const [name, [prompt, dur]] of Object.entries(MUSIC)) {
+    const body = { prompt, music_length_ms: Math.round(dur * 1000), model_id: 'music_v1', force_instrumental: true };
+    jobs.push({ kind: 'music', name, take: 1, body, key: hash({ k: 'music', body }), cost: Math.round(dur * 30), group: 'music_' + name });
+  }
   for (const [name, desc] of Object.entries(SFX)) {
     const takes = SFX_TAKES[name] || 1, dur = SFX_DUR[name] || 1;
     for (let take = 1; take <= takes; take++) {
@@ -118,7 +128,7 @@ function plan() {
 // generation order: breadth first (take 1 of the core voices, beds, sfx, the other voices; then takes 2, then 3)
 function rank(j) {
   const core = j.kind === 'voice' && ['chef', 'waiter', 'cook'].includes(j.role);
-  const tier = core ? 0 : j.kind === 'bed' ? 1 : j.kind === 'sfx' ? 2 : 3;
+  const tier = core ? 0 : j.kind === 'bed' ? 1 : j.kind === 'sfx' ? 2 : j.kind === 'music' ? 4 : 3;
   return (j.take - 1) * 10 + tier;
 }
 const rawPath = (j, alt = 0) => path.join(CACHE, 'raw', j.kind, j.key + (alt ? '_r' + alt : '') + '.mp3');
@@ -147,7 +157,7 @@ async function post(url, body, file) {
   try { fs.unlinkSync(bf); } catch {}
   return { ok: false, code: 'retries', msg: 'gave up' };
 }
-const endpoint = (j) => j.kind === 'voice' ? `${API}/text-to-speech/${j.voiceId}?output_format=mp3_44100_96` : `${API}/sound-generation?output_format=mp3_44100_96`;
+const endpoint = (j) => j.kind === 'voice' ? `${API}/text-to-speech/${j.voiceId}?output_format=mp3_44100_96` : j.kind === 'music' ? `${API}/music?output_format=mp3_44100_192` : `${API}/sound-generation?output_format=mp3_44100_96`;
 
 // ------------------------------------------------------------------ post-processing (cached)
 function processClip(j, file) {
@@ -174,7 +184,7 @@ let REJ = null; const rejected = (f) => (REJ ||= new Set((() => { try { return J
 function chooseFile(j) {
   const a = rawPath(j), b = rawPath(j, 1);
   if (!fs.existsSync(a)) return null;
-  if (!fs.existsSync(b)) return a;
+  if (!fs.existsSync(b)) return j.kind === 'voice' && rejected(a) ? null : a;      // (a take the transcript rejected, with no alternative yet: left out)
   if (rejected(a) !== rejected(b)) return rejected(a) ? b : a;
   if (j.kind === 'sfx') return processClip(j, b).length > processClip(j, a).length ? b : a;
   if (j.kind !== 'voice') return a;
@@ -255,10 +265,20 @@ function pack() {
   fs.mkdirSync(OUT, { recursive: true });
   const jobs = plan(), groups = new Map();
   for (const j of jobs) { if (!groups.has(j.group)) groups.set(j.group, []); groups.get(j.group).push(j); }
-  const man = { v: 1, sr: D.SR, gap: GAP, files: {}, beds: {}, clips: [] };
+  const man = { v: 1, sr: D.SR, gap: GAP, files: {}, beds: {}, music: {}, clips: [] };
   let missing = [];
   for (const [g, list] of groups) {
     const file = g + '.mp3';
+    if (g.startsWith('music_')) {
+      // a seamless stereo loop cut out of the piece (music.mjs), -18 LUFS, 160 kbps; the loop's samples are what the game loops
+      const j = list[0], f = chooseFile(j); if (!f) { missing.push(g); continue; }
+      const x = MU.decodeStereo(f), lp = MU.findLoop(x), y = MU.normaliseStereo(MU.cutLoop(x, lp), MUSIC_LUFS);
+      MU.encodeStereo(y, path.join(OUT, file), 160);
+      man.music[j.name] = { file, duration: +(y[0].length / D.SR).toFixed(4), samples: y[0].length, from: +(lp.start / D.SR).toFixed(3), loopScore: lp.score, seam: lp.seamCorr };
+      man.files[file] = { bytes: fs.statSync(path.join(OUT, file)).size, kind: 'music', ...fileStamp(file) };
+      console.log(`music ${j.name}: loop ${(lp.start / D.SR).toFixed(2)}-${(lp.end / D.SR).toFixed(2)} s of ${(x[0].length / D.SR).toFixed(1)} s (match ${lp.score}, seam correlation ${lp.seamCorr})`);
+      continue;
+    }
     if (g.startsWith('bed_')) {
       const j = list[0], f = chooseFile(j); if (!f) { missing.push(g); continue; }
       const x = processClip(j, f); D.encodeMp3(x, path.join(OUT, file), 64);

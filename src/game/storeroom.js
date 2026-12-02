@@ -56,9 +56,10 @@ export const SR = {
 const T_UP = 1.4;                            // the wind-up begins this long before the blow (the owner: ~1.4 s from visible cause to impact)
 const W = (lat, z, o = V()) => o.set(ST.cx - lat, 0, z);
 
-// the row (all recorded in lines.js: the bearded one speaks with the 'handA' voice, the young one with 'handB')
-const A_ROW = ['MA COSA HAI FATTO?!', 'È TUTTO BRUCIATO!', 'SEI UN DISASTRO!', 'IL SUGO! IL MIO SUGO!'];
-const B_ROW = ['NON È COLPA MIA!', 'MA IO...'];
+// the row: two hot-tempered men, both giving as good as they get (all recorded in lines.js: the bearded one speaks with the
+// 'handA' voice - handA.row - the young one with 'handB' - handB.fight)
+const A_ROW = ['TI HO DETTO MILLE VOLTE!', 'GUARDAMI QUANDO TI PARLO!', 'SEI UN DISASTRO!', 'MA COSA HAI FATTO?!'];      // I told you a thousand times! / look at me when I talk to you! / you're a disaster! / what have you done?!
+const B_ROW = ['STAI ZITTO!', 'E TU ALLORA?!', 'COME TI PERMETTI?!', "MA CHE C'ENTRO IO?!"];                          // shut up! / and what about you?! / how dare you?! / what's it got to do with me?!
 const BEAT = 0.2, LEAD = 0.12, TURN = 1.65;       // seconds per shouted syllable; the breath before; one man's turn
 const syll = (s) => clamp((s.match(/[AEIOUÈÉÙÀÒÌ]+/g) || []).length, 3, 6);
 
@@ -468,9 +469,10 @@ export function buildStoreroom(game, X) {
       carryDir(h, _pdc, notice > 0.5 ? smooth((st.v - 18) / 8) : 0); fistOn(h, 1, _pdc, 0.9, true, 0.55); resetHand(h, -1);
     }
     // ---- lines
-    if (notice > 0.5) say(g, 'topo', h, 'handA', '...TOPO.', 0.6);
+    if (notice > 0.5) say(g, 'topo', h, 'handA', 'MALEDETTO TOPO!', 0.8);      // (damn rat!)
     else if (RW.A && RW.u >= LEAD && rz > 64 && rz < SR.N0) say(g, 'row' + RW.n, h, 'handA', RW.text, 0.8);
-    if (t1 < T_UP + 0.15 && t1 > 0.6) say(g, 'go', h, 'handA', RUN.go, 0.95);
+    if (LN.said.has('topo') && LN.topoT === undefined) LN.topoT = gt;
+    if (t1 < T_UP + 0.15 && t1 > 0.6 && !(gt - LN.topoT < 1.4)) say(g, 'go', h, 'handA', RUN.go, 0.95);      // (not over his own "MALEDETTO TOPO!": it comes ~0.4 s before)
     if (t3 < 0.9 && t3 > 0.2) say(g, 'x3', h, 'handA', RUN.b3, 0.85);
   };
 
@@ -637,7 +639,9 @@ export function buildStoreroom(game, X) {
     onUpdate(g, c) { lean(c); },
   });
   store.hazards.push(...hazards);
-  const resetLines = (s) => { const rz = PR_.at(s, _g).z; LN.said.clear(); if (rz > SR.N0) { LN.said.add('topo'); for (let n = 0; n < 12; n++) { LN.said.add('row' + n); LN.said.add('b' + n); } } };
+  // (a turn of the row already under way where the clip picks up - escape -> storeroom, a retry - is not started over: its line
+  // was said, or would now come in late)
+  const resetLines = (s) => { const rz = PR_.at(s, _g).z, tr = Math.max(0, (rz - 64) / SP); LN.said.clear(); LN.topoT = undefined; if (rz > SR.N0) { LN.said.add('topo'); LN.topoT = -99; for (let n = 0; n < 12; n++) { LN.said.add('row' + n); LN.said.add('b' + n); } } else for (let n = 0; n * TURN + LEAD <= tr; n++) { LN.said.add('row' + n); LN.said.add('b' + n); } };
   // a line of crumbs down the corridor (optional: the escape is a breather)
   for (let s = sAtZ(36); s < sAtZ(66); s += 2.6) game.pickups.add(escape, s, -1);
   for (let s = sAtZ(78); s < sAtZ(88); s += 2.6) game.pickups.add(escape, s, 1);
@@ -651,6 +655,7 @@ export function buildStoreroom(game, X) {
     name: 'gap', dur: 2.25, bars: false, dof: 0.3,
     onEnter(g) {
       mine = true; P0.copy(mouse.root.position); this.c0 = { px: dir.pos.x, py: dir.pos.y, pz: dir.pos.z, tx: dir.tgt.x, ty: dir.tgt.y, tz: dir.tgt.z }; this.in = this.whack = false;
+      g.audio?.music?.(false, 1.8);      // (the chase music, on since the chef's scream, fades out as he slips through)
       g.player.reset(0); mouse.override = null; dir.held(0.7);
     },
     onUpdate(g, c, t, dt) {
@@ -701,7 +706,7 @@ export function buildStoreroom(game, X) {
     clips, hazards, route: { path: PR_, S_STORE, S_END, sAtZ, sB },
     owns: (c) => clips.includes(c),
     update,
-    reset() { const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); LN.said.clear();  for (const s of [M.hb, M.ca]) s.had = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
+    reset() { const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); au?.music?.(false, 0.3); LN.said.clear(); LN.topoT = undefined;  for (const s of [M.hb, M.ca]) s.had = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
     reroll(g) {
       const rng = g.rng;
       for (const a of [roll.a, roll.b]) for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), q = a[i]; a[i] = a[j]; a[j] = q; }
