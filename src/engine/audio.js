@@ -60,6 +60,8 @@ const FAN = 0.2, SIZ = 0.034, MUR = 0.11;   // bed calibration (linear gain at s
 // (yet) cover. false = anything not loaded yet, missing or failed is simply silent. (?synthfb=1 turns it on for a side-by-side
 // comparison.) The synthesised tarantella MUSIC (renderMusic) is separate and not affected.
 export const SYNTH_FALLBACK = false;
+// the self-made (synthesised) tarantella: off until the owner decides on music (?music=1 turns it on to compare)
+export const SYNTH_MUSIC = false;
 const GATE_N = 4;          // the boot waits for the first GATE_N sprites of the load order (the opening's bed, chef, sfx, crew)
 const GATE_MS = 6000;      // ... but never longer than this: then the title comes up and whatever is not decoded yet is silent
 const DL_SLOTS = 2;        // the later sprites: downloads at a time, in priority order (the opening's GATE_N all start at once:
@@ -76,6 +78,7 @@ export class AudioSys {
     this.ctx = null; this.ready = false; this.musicBuf = null; this.musicBuf2 = null; this.musicSrc = null; this.musicSrc2 = null;
     this.rate = 1; this.ts = 1; this.duckT = 0; this.sceneName = ''; this.muted = false; this.base = 1; this.frozen = false; this.wantMusic = false;
     this.live = 0; this.voices = 0; this.scn = SCN.intro; this._duck = false; this._slow = false; this.tickN = 0; this.driftT = 0;
+    this.musicOn = SYNTH_MUSIC || (typeof location !== 'undefined' && /[?&]music=1(&|$)/.test(location.search || ''));
     this.synth = SYNTH_FALLBACK || (typeof location !== 'undefined' && /[?&]synthfb=1(&|$)/.test(location.search || ''));
     // generated clips: manifest, decoded sprites (file -> AudioBuffer), indexes, the playing bed, counters for the checks
     this.man = null; this.bufs = {}; this.shift = {}; this.loadMs = {}; this.vIdx = {}; this.vAny = new Map(); this.sIdx = {}; this.bed = null; this.bedLive = false;
@@ -105,7 +108,7 @@ export class AudioSys {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { this.ctx = new AC(); this.t0 = now(); this.log.length = 0; this._build(this.ctx); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { this.ready = false; return; }
     this._ctxOk();
-    this.renderMusic().then((b) => { this.musicBuf = b; }).catch(() => {});
+    if (this.musicOn) this.renderMusic().then((b) => { this.musicBuf = b; }).catch(() => {});
     this.preload();                                   // (if the boot did not start the clips, they load now, decoded by this context)
     if (this._retry.length) this._retryLoad();
   }
@@ -295,7 +298,7 @@ export class AudioSys {
   }
   _stopMusic() { try { this.musicSrc?.stop(); } catch {} try { this.musicSrc2?.stop(); } catch {} this.musicSrc = null; this.musicSrc2 = null; }
   _playMusic(rate = 1) {
-    if (!this.ready || !this.musicBuf) return;
+    if (!this.musicOn || !this.ready || !this.musicBuf) return;
     this._stopMusic();
     const c = this.ctx, t = c.currentTime + 0.02;
     const s = this.musicSrc = c.createBufferSource(); s.buffer = this.musicBuf; s.loop = true; s.playbackRate.value = rate; this.rate = rate; s.connect(this.busM); s.start(t);

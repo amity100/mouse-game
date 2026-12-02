@@ -701,7 +701,7 @@ export function buildStoreroom(game, X) {
     clips, hazards, route: { path: PR_, S_STORE, S_END, sAtZ, sB },
     owns: (c) => clips.includes(c),
     update,
-    reset() { LN.said.clear(); for (const s of [M.hb, M.ca]) s.had = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
+    reset() { const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); LN.said.clear();  for (const s of [M.hb, M.ca]) s.had = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
     reroll(g) {
       const rng = g.rng;
       for (const a of [roll.a, roll.b]) for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), q = a[i]; a[i] = a[j]; a[j] = q; }
