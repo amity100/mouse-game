@@ -27,6 +27,10 @@ import { buildChaos, CrossCart } from './chaos.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
+// ONE HIT = BACK TO THE START (the owner, round 1): where a hit sends him back to - the first stride of the kitchen run, off the
+// crate with the cheese already in his teeth (the opening is not played again). While the iris opens on him there, what comes
+// first is already on its way (retryPreroll). With &rewind=1 (a test flag) a hit goes back a second or two instead, as before.
+export const RETRY = { clip: 'kitchen', s: 0 };
 const _v = V(0, 0, 0), _w = V(0, 0, 0), _f = {}, _g = {};
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
 
@@ -34,10 +38,10 @@ const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b
 // A broom stands at the aisle's edge (propped, leaning back towards the north wall). A wobble ... it slips, falls across the aisle with a clatter and
 // lies flat right across all three lanes, low: the one answer is a jump. Nobody's doing - it simply goes (the cause in the
 // picture: it is seen standing, wobbling, falling). Everything is a function of tti, so the opening, a rewind and slow motion agree.
-const T_WOB = 1.75, T_TIP = 1.3, T_FLAT = 0.9;      // (tti: it starts to rock / goes / is down - the opening's tail shows the rocking)
+const T_WOB = 1.85, T_TIP = 1.4, T_FLAT = 1.0;      // (tti: it starts to rock / goes / is down - the opening's tail shows the rocking. Round 1: it goes 1.4 s ahead, falling as fast as ever)
 class Topple extends Hazard {
   constructor(game, path, sHit, o) {
-    super({ type: 'broom', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, zone: [0.7, 0.9], fail: 'trip', marker: false, slow: false, slowScale: 1, lead: 80, linger: 40, sHit, ...o });
+    super({ type: 'broom', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: T_TIP, cause: T_WOB, coilAt: 0.3, zone: [0.7, 0.9], fail: 'trip', marker: false, slow: false, slowScale: 1, lead: 80, linger: 40, sHit, ...o });
     this.game = game; this.path = path;
     const f = path.at(sHit, {}), lat = o.foot;
     this.root = new THREE.Group(); this.root.position.set(f.x + f.rx * lat + f.fx * o.along, 0, f.z + f.rz * lat + f.fz * o.along); this.root.rotation.y = f.heading;
@@ -155,6 +159,7 @@ export function buildStory(game) {
   const dist2 = (w, x, z) => (w.h.root.position.x - x) ** 2 + (w.h.root.position.z - z) ** 2;
   const nearestWorker = (x, z) => crowd.workers.reduce((a, w) => (dist2(w, x, z) < dist2(a, x, z) ? w : a));
   const answer = [nearestWorker(27, -55.3), nearestWorker(-12, -55.3), nearestWorker(17.2, -64.5), nearestWorker(-19.4, -64.5)], dishW = nearestWorker(74.2, -24);      // the cooks who may answer him
+  const pastryW = answer[0]; pastryW.off = false; pastryW.h._owner = { get active() { return !pastryW.off; } };      // (the pastry cook: off in the runs where a cook at the table needs her spot)
 
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
   const chefSay = (g, ln, life = 1.1, size = 0.8) => { const hp = chef.headPos(_v); g.say(ln, hp.x, hp.y + 4, hp.z, { life, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 0.9); };
@@ -185,7 +190,7 @@ export function buildStory(game) {
       else { mp.set(opF.x, 0, AN); mouse.setState(t < go ? 'freeze' : 'run', 0.1); g.mparams.runRate = 26; }
       // the chef barks an order; the range answers (one voice at a time, each in the picture)
       if (t > 0.35 && this.said === 0) { this.said = 1; chefSay(g, R.order, 1.0, 0.7); }
-      if (t > 1.1 && this.said === 1) { this.said = 2; for (const w of answer) { const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
+      if (t > 1.1 && this.said === 1) { this.said = 2; for (const w of answer) { if (!w.h.root.visible) continue; const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
       // the camera: high over the south aisle, the whole kitchen in service, the chef barking at the far end ... then one swoop down behind him
       const drift = t / OP_DUR, drop = ease.inOutCubic(clamp((t - 1.0) / (OP_DUR - 1.0)));
       opD.px = opA.px + 6 * drift; opD.py = opA.py - 4 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
@@ -240,7 +245,7 @@ export function buildStory(game) {
   for (let i = 0; i < 4; i++) { const s = sTable + 11 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.0 + 1.3 * Math.sin(Math.PI * u)); }
   /** the kitchen's threats played on the run's clock while the opening is still on (virtual s: SPEED * (t - OP_DUR)) */
   const kitchenPreroll = (g, t, dt) => {
-    const sv = SPEED * (t - OP_DUR);
+    const sv = RETRY.s + SPEED * (t - OP_DUR);
     for (const h of KH) {
       if (h.off || sv < h.sHit - h.lead) continue;
       if (!h.active) { h.active = true; h.onShow?.(g, runA); }
@@ -601,6 +606,14 @@ export function buildStory(game) {
 
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
+    retry: RETRY,
+    /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
+    retryPreroll(g, tLeft, dt) { if (RETRY.clip === runA.name) kitchenPreroll(g, OP_DUR - tLeft, dt); },
+    /** a restart: every clip's threats and people back to the start, nothing of the attempt left about */
+    restart(g) {
+      for (const h of KH) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
+      chef.h.root.visible = true; chef.h._lensHid = false;      // (the bowl fling hides him from its lens: he is back at his pot)
+    },
     titleMouse: () => true,
     end: { title: 'TOPO!', cont: 'continua…', story: true },      // (the card shows the time and how often he was caught: no cheese count, no stars)
     reroll(g) {
@@ -618,6 +631,9 @@ export function buildStory(game) {
       for (const h of [crate, pin, sack, pot, chair]) h.sHit = h.sBase + rng.range(-1.5, 1.5);
       for (const h of P2HZ) h.failCount = 0;
       chaos.reroll(g);
+      // (round 1: with two things on the table a cook's beat comes further down it, where the pastry cook works - in those runs she
+      // is not at her station (switched once, as the run starts: never in the picture), so nobody stands in front of him)
+      pastryW.off = chaos.cookInRun(); pastryW.h.root.visible = !pastryW.off; pastryW.h._lensHid = false;
       R.cookSee = rng.pick(['MAMMA MIA!', 'UN TOPO!']); R.cookKnock = rng.pick(['NO NO NO NO!', 'LA PASTA!']);
       T1.lines.call = rng.pick(['PERMESSO!', 'ATTENZIONE!', 'SCUSI, SCUSI!']); T1.lines.react = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
       T2.lines.call = rng.pick(['CALDO CALDO, SCOTTA!', 'PERMESSO, PERMESSO!', 'OCCHIO! PASSO IO!']);

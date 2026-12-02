@@ -25,7 +25,7 @@ import * as PR from '../world/props.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, noise1, TAU } from '../engine/util.js';
-import { ThrowHazard, THROWN, TS, LAND, Smash } from './hazards.js';
+import { ThrowHazard, THROWN, TS, Smash, aheadOf } from './hazards.js';
 import { lookAt } from './actors.js';
 import { speak } from './storypart2.js';
 const { C } = PR;
@@ -38,11 +38,16 @@ const sp = (x, k) => (x / k > 30 ? x : k * Math.log(1 + Math.exp(x / k)));      
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 
-export const REL = 1.0;                 // a thing leaves the hand (or the table's edge) this long before the rat reaches its mark: the cause is seen a full second ahead
+// (round 1 of the owner's new direction: the cause 1.4 s ahead, not 1.0 - from an EARLIER RELEASE, never a slower thing. Every
+// throw happens 0.4 s sooner in the rat's run; the thing flies exactly as fast and as long as before (FLIGHT), so it comes down
+// 0.7 s before he gets there and lies, spins, rocks or rolls in his lane while he sees it and steps round it.)
+export const REL = 1.4;                 // a thing leaves the hand (or the table's edge) this long before the rat reaches its mark: the cause is seen 1.4 s ahead
+export const FLIGHT = 0.7;              // ... and is in the air this long (as before): it comes down REL - FLIGHT ahead of him
 // THE THROW, in tti (seconds before the rat reaches the mark): reach for it, the fingers close, lift it to the shoulder, the
 // cock (in front of the shoulder), the fling (from rest to the thing's own speed), the release (REL), the follow-through, back
 // to the guard. A hand that already holds the thing starts from the guard at T_FCOCK. (The fling itself: T_COCK - REL.)
-export const T_REACH = 1.8, T_GRIP = 1.5, T_LIFT = 1.45, T_COCK = 1.22, T_FCOCK = 1.36, T_FOLLOW = 0.8, T_BACK = 0.5;
+// (each moment as long as before, all of it 0.4 s sooner: the man moves at the same speed)
+export const T_REACH = 2.2, T_GRIP = 1.9, T_LIFT = 1.85, T_COCK = 1.62, T_FCOCK = 1.76, T_FOLLOW = 1.2, T_BACK = 0.9;
 // how each thing sits in a hand (hand space: palm +z, fingers -y), and how it lies on the table
 const GRIP = { pan: [0, 0, -1.3], lid: [1.2, 0, 0], colander: [1.2, 0, 0] }, GRIPQ = {};
 const REST_Y = { tin: 1.05, mill: 0, colander: 0.05, salami: 0.5, pin: 0.5, lid: 0.12, ladle: 0, tomato: 0.95, onion: 0.9, spoon: 0.1 };
@@ -134,7 +139,7 @@ function armFrame(hm, side) {
 const armLen = (hm) => (hm.UP + hm.FORE + 1.6 * (hm.opt.handScale || 1)) * hm.opt.scale;
 /** the flight of a Toss from a release point: where it comes down (out) and the velocity it leaves with (vel) */
 function launch(hz, from, lanes, out, vel, clip) {
-  const Tf = hz.rel - LAND, I = hz.def, ah = (I.ahead ?? 0) * TS.k;
+  const Tf = hz.rel - hz.land, I = hz.def, ah = aheadOf(I, hz.land);
   if (hz.locked) out.set(hz.to.x + hz.fw.x * ah, hz.to.y + I.r * TS.k, hz.to.z + hz.fw.z * ah);
   else hz.aimAt(clip, lanes, from, out);
   return vel.set((out.x - from.x) / Tf, (out.y - from.y) / Tf + 4 * hz.arc / Tf, (out.z - from.z) / Tf);
@@ -158,11 +163,11 @@ export function throwBody(p, tti, grab, s) {
 // ThrowHazard that flies from exactly where it was: 'lob' = a parabola (apex `arc` above the chord: he throws too high),
 // tumbling; 'skid' = shoved along the table top, spinning to rest across the lanes.
 export class Toss extends ThrowHazard {
-  constructor(game, o) { super(game, { lockAt: REL, lowTele: REL, slowScale: 0.6, markerSize: [3.4, 4.6], lead: 90, ...o }); this.mode = 'lob'; this.arc = 6; this.rest = V(); this.spin = 1; }
+  constructor(game, o) { super(game, { lockAt: REL, lowTele: REL, land: REL - FLIGHT, slowScale: 0.6, markerSize: [3.4, 4.6], lead: 90, ...o }); this.mode = 'lob'; this.arc = 6; this.rest = V(); this.spin = 1; }
   /** where it will come down if it were let go for these lanes (out), and the launch direction from `from` (dir, unit) */
   aimAt(clip, lanes, from, out, dir) {
     const f = clip.path.at(this.sHit, _f), n = lanes.length || 1; let lat = 0; for (const l of lanes) lat += l; lat = lat / n * L.lane; if (n === 2) lat += Math.sign(lat) * 0.3;
-    const ah = (this.def.ahead ?? 0) * TS.k, Tf = this.rel - LAND;
+    const ah = aheadOf(this.def, this.land), Tf = this.rel - this.land;
     out.set(f.x + f.rx * lat + f.fx * ah, f.y + this.def.r * TS.k, f.z + f.rz * lat + f.fz * ah);
     if (dir) dir.set((out.x - from.x) / Tf, (out.y - from.y) / Tf + 4 * this.arc / Tf, (out.z - from.z) / Tf).normalize();
     return out;
@@ -176,7 +181,7 @@ export class Toss extends ThrowHazard {
   }
   /** in the air (or sliding): tti from REL down to LAND */
   fly(tti, m) {
-    const I = this.def, Tf = this.rel - LAND, u = clamp((this.rel - tti) / Tf), ah = (I.ahead ?? 0) * TS.k, to = this.to, fw = this.fw, fr = this.from;
+    const I = this.def, Tf = this.rel - this.land, u = clamp((this.rel - tti) / Tf), ah = aheadOf(I, this.land), to = this.to, fw = this.fw, fr = this.from;
     const lx = to.x + fw.x * ah, lz = to.z + fw.z * ah, ly = to.y + I.r * TS.k;
     if (this.mode === 'skid') {
       // shoved: it shoots out from under his hand, slows, and spins round to lie across the runway
@@ -203,7 +208,9 @@ export function buildPanic(game, X) {
 
   // ---- the script of this run (rolled in reroll): which accidents, with what, his stumbles, his noise
   const RUN = { seed: 3.1, trips: [], hunt: 'MALEDETTO!', scream: 'TOPO!!!', oops: 'OPS!', pick: '', crash: false };
-  const SBASE = [19, 38.5, 58], GAP = REL * SP + 1.3;
+  // (round 1: TWO things on the table, not three - the moves 1.5-1.8 s apart, not ~1.1. The first is let go as he screams, as
+  // before - its mark 0.4 s further on, for the earlier release; the second is the chef's own panic or a cook's, in turn)
+  const SBASE = [25.8, 53], GAP = 1.5 * SP, GAPV = 0.3 * SP;
   const SL = SBASE.map((s, i) => ({ i, kind: i === 0 ? 'fright' : i === 1 ? 'grab' : 'bump', side: -1, tti: 99, rest: V(), restYaw: 0, held: false, hz: null }));
   for (const S of SL) { S.hz = new Toss(game, { sHit: SBASE[S.i], items: ['ladle'], source: () => S.hz.mesh.position }); S.hz.slot = S; }
   const hazards = SL.map((S) => S.hz);      // (+ the cook's Smash: below)
@@ -259,7 +266,7 @@ export function buildPanic(game, X) {
   cT.tag = 'thrower'; cS.tag = 'smasher';      // (for the witness tools)
   const pinM = mesh((b) => PR.rollingPin(b, { len: 3.0, r: 0.5 })); pinM.scale.setScalar(TS.k); pinM.visible = false; scene.add(pinM);
   const PIN_GRIP = 2.08 * TS.k, PIN_END = 4.74 * TS.k, PIN_HIT = 6.6;      // (held by one handle: from the fist to the barrel's middle / to its far end / to where it strikes: near the tip, so it reaches no further than the lane it is brought down on)
-  const SM = new Smash(game, { sHit: 40, reach: [-1, 0], covers: (l) => (l === 0 ? [0, -1] : [l]) }); SM.off = true;      // (lane 0: the pin lies across it and the near lane; the far lane is always free)
+  const SM = new Smash(game, { sHit: 40, lockAt: REL, tele: REL, reach: [-1, 0], covers: (l) => (l === 0 ? [0, -1] : [l]) }); SM.off = true;      // (the lane set as the pin goes up: 1.4 s ahead)      // (lane 0: the pin lies across it and the near lane; the far lane is always free)
   const CO = { tx: 0, sx: 0, tSaid: false, sSaid: 0, ph: 0 };
   const _U = V(), _Hh = V(), _pd = V(), _tg = V(), _X1 = V(1, 0, 0);
   const lensHide = (hm, tti) => {      // (once his beat is over, a cook the lens is coming up to would be a giant cut by the frame's edge: gone)
@@ -274,7 +281,7 @@ export function buildPanic(game, X) {
     r.position.set(CO.tx, 0, NZ); const f = PT.at(hz.sHit, _f);
     const yaw = Math.atan2(mp.x - CO.tx, mp.z - NZ); let dy = wrap(yaw - r.rotation.y); r.rotation.set(0, r.rotation.y + dy * (1 - Math.exp(-8 * dt)), 0);
     HP.stand(p, t + 3.1);
-    const see = smooth((2.0 - tti) / 0.12), jolt = see * Math.exp(-Math.max(0, 2.0 - tti) * 6), after = smooth((T_BACK + 0.1 - tti) / 0.3);
+    const see = smooth((REL + 1.0 - tti) / 0.12), jolt = see * Math.exp(-Math.max(0, REL + 1.0 - tti) * 6), after = smooth((T_BACK + 0.1 - tti) / 0.3);
     // at work: sorting tomatoes at the edge, the one in her left hand at her waist (the hand on the runway's side), the right at the table
     p.bend += 0.12 * (1 - see); p.headP += 0.3 * (1 - see); p.lookY = -0.3 * (1 - see); p.aLp = 0.55; p.aLe = 1.1; p.aLa = 0.12; p.aRp = 0.7; p.aRe = 0.6; p.aRa = 0.1; p.gripL = 1;
     if (see > 0) { lookAt(cT, mp, 0.9 * see); HP.flinch(cT.pose, t, see * (1 - after) * 0.7, jolt, 2.7); p.mouth = Math.max(p.mouth, 0.7 * see); }
@@ -284,8 +291,8 @@ export function buildPanic(game, X) {
     cT.ikOff(1); cT.ikOff(-1); cT.apply(dt);
     const held = throwArm(game, CLIP, S, cT, tti, false, DBG, dt);
     if (!hz.locked && !hz.off) { hz.mesh.visible = true; if (held) carry(hz.mesh, cT, S.side, hz.item); else hz.mesh.visible = false; }
-    if (g.state === 'play' && !CO.tSaid && tti < 0.85 && tti > 0.5) { CO.tSaid = true; shout(g, cT, 'woman', RUN.cookLine, 0.75); }      // (once it has left her hand: a bubble over her while she throws would hide the throw)
-    if (tti > 1.2) CO.tSaid = false;      // (a rewind to before it: she says it again)
+    if (g.state === 'play' && !CO.tSaid && tti < REL - 0.15 && tti > REL - 0.5) { CO.tSaid = true; shout(g, cT, 'woman', RUN.cookLine, 0.75); }      // (once it has left her hand: a bubble over her while she throws would hide the throw)
+    if (tti > REL + 0.2) CO.tSaid = false;      // (a rewind to before it: she says it again)
     lensHide(cT, tti);
   };
   /** he: his rolling pin on his shoulder ... sees it, raises the pin over his head and brings it down on the rat's lane */
@@ -296,7 +303,7 @@ export function buildPanic(game, X) {
     // where the pin comes down: on the lane the rat is in (before it is set), then where it was set
     if (SM.locked) _tg.copy(SM.target); else { const f = PT.at(SM.sHit, _f), l = SM.pickLanes(game.player.lane)[0] * L.lane; _tg.set(f.x + f.rx * l, f.y, f.z + f.rz * l); }
     _tg.y = T + 0.5 * TS.k;
-    const see = smooth((2.0 - tti) / 0.15), up = smooth((1.22 - tti) / 0.26), down = ease.inQuad(clamp((0.22 - tti) / 0.22)), lift = smooth((-0.32 - tti) / 0.45);
+    const see = smooth((REL + 1.0 - tti) / 0.15), up = smooth((REL + 0.22 - tti) / 0.26), down = ease.inQuad(clamp((0.22 - tti) / 0.22)), lift = smooth((-0.32 - tti) / 0.45);      // (the pin up over his head 1.4 s ahead and held there, following the rat; the blow itself as quick as ever)
     const yaw = Math.atan2(lerp(mp.x, _tg.x, up) - CO.sx, lerp(mp.z, _tg.z, up) - NZ); let dy = wrap(yaw - r.rotation.y); r.rotation.set(0, r.rotation.y + dy * (1 - Math.exp(-8 * dt)), 0);
     HP.stand(p, t + 1.3);
     p.headY += 0.25 * Math.sin(t * 0.7) * (1 - see); p.aRp = 0.35; p.aRe = 0.5; p.aRa = 0.15;
@@ -326,14 +333,14 @@ export function buildPanic(game, X) {
     if (DBG && tti <= 0 && !CO.pinLogged) { CO.pinLogged = true; const f = PT.at(SM.sHit, _f), lat = (q) => (q.x - f.x) * f.rx + (q.z - f.z) * f.rz; _b.copy(_H).addScaledVector(_pd, PIN_END); console.log(`P PIN lanes=${SM.lanes} target=${(lat(_tg) / L.lane).toFixed(2)} fist=${(lat(_H) / L.lane).toFixed(2)} tip=${(lat(_b) / L.lane).toFixed(2)} tipY=${(_b.y - T).toFixed(2)} (lanes, in lane widths)`); }
     if (tti > 0.5) CO.pinLogged = false;
     if (g.state === 'play') {
-      if (CO.sSaid === 0 && tti < 1.12 && tti > 0.8) { CO.sSaid = 1; shout(g, cS, 'handA', RUN.cookLine, 0.85, -8); }      // (as the pin goes up - the bubble at his chest, so it never hides the pin over his head)
-      if (tti > 1.4) CO.sSaid = 0;      // (a rewind to before it: he says it again)
+      if (CO.sSaid === 0 && tti < REL + 0.12 && tti > REL - 0.2) { CO.sSaid = 1; shout(g, cS, 'handA', RUN.cookLine, 0.85, -8); }      // (as the pin goes up - the bubble at his chest, so it never hides the pin over his head)
+      if (tti > REL + 0.4) CO.sSaid = 0;      // (a rewind to before it: he says it again)
     }
     lensHide(cS, tti); pinM.visible = cS.root.visible;
   };
   /** how much the lens should lean to a cook (0..1): in place before his cause (the pin going up, the throw) and back on the
    *  chef before the chef's own next cause - which comes ~1.1 s later; what the cook let fly lands beside the rat, in frame anyway */
-  const cookLean = (s) => { let w = 0; for (const S of SL) if (S.kind === 'throw' || S.kind === 'smash') { const tti = (S.hz.sHit - s) / SP; w = Math.max(w, smooth((1.7 - tti) / 0.3) * (1 - smooth((0.85 - tti) / 0.4))); } return w; };
+  const cookLean = (s) => { let w = 0; for (const S of SL) if (S.kind === 'throw' || S.kind === 'smash') { const tti = (S.hz.sHit - s) / SP; w = Math.max(w, smooth((REL + 0.7 - tti) / 0.3) * (1 - smooth((0.1 - tti) / 0.4))); } return w; };      // (held until it comes down: his is the last thing on the table, the chef's next is the bowl)
 
   // ---- per frame
   const CS = { ph: 0, x: XC, z: ZC, said: 0, dt: 1 / 60 }, DBG = !!game.app.params?.has('chefdbg');
@@ -481,11 +488,11 @@ export function buildPanic(game, X) {
       if (CS.said === 0 && u > 0.42 && u < 0.6) { CS.said = 1; shout(g, h, 'chef', 'EH?!', 0.75); }
       if (CS.said <= 1 && u > 0.6 && u < 1.0) { CS.said = 2; g.ui.clearBubbles(); shout(g, h, 'chef', RUN.scream, 1.0); g.audio?.sfx('sting'); dir.impact(0.25, 1, 0.1); quietCrowd(false); for (const w of crowd.workers) { w.said = true; w.seenAt = w.t; w.yell = 0.5; } }
       if (CS.said === 2 && u > 0.86 && u < 1.1) { CS.said = 3; g.audio?.sfx('stomp', 0.8); }
-      const SC = SL.find((S) => S.i > 0 && CHEF_KINDS.includes(S.kind)) || SL[2], uh = TAU0 + (SC.hz.sHit - 4) / SP; if (CS.said === 3 && u > uh && u < uh + 0.3) { CS.said = 4; shout(g, h, 'chef', RUN.hunt, 0.9); }
+      const SC = SL.find((S) => S.i > 0 && CHEF_KINDS.includes(S.kind)) || SL[SL.length - 1], uh = TAU0 + (SC.hz.sHit - 4) / SP; if (CS.said === 3 && u > uh && u < uh + 0.3) { CS.said = 4; shout(g, h, 'chef', RUN.hunt, 0.9); }
       if (CS.said === 4 && u > U_END - 0.36 && u < U_END) { CS.said = 5; shout(g, h, 'chef', 'PRESO!', 0.9); }
     }
     if (u < 0) CS.said = 0;
-    { const SC = SL.find((S) => S.i > 0 && CHEF_KINDS.includes(S.kind)) || SL[2], uh = TAU0 + (SC.hz.sHit - 4) / SP; if (u < uh - 0.05 && CS.said > 3) CS.said = 3; if (u < U_END - 0.4 && CS.said > 4) CS.said = 4; }      // (a rewind into the table: the later lines come again)
+    { const SC = SL.find((S) => S.i > 0 && CHEF_KINDS.includes(S.kind)) || SL[SL.length - 1], uh = TAU0 + (SC.hz.sHit - 4) / SP; if (u < uh - 0.05 && CS.said > 3) CS.said = 3; if (u < U_END - 0.4 && CS.said > 4) CS.said = 4; }      // (a rewind into the table: the later lines come again)
   };
 
   /** where the things lie at the start of a run (from the script): at the table's edge, where his hand will be passing */
@@ -511,25 +518,27 @@ export function buildPanic(game, X) {
     // which accidents follow the first fright, and with what (never the same thing twice)
     // after the fright: a cook across the table, then one more thing of his own (the cook always in the middle slot: further
     // down the table the pastry cook works where he would stand - and, from the lens, right in front of anybody beyond her)
-    const order = [['smash', 'grab'], ['throw', 'bump'], ['smash', 'bump'], ['throw', 'crash']][low(dr[0], 4)];
-    SL[0].kind = 'fright'; SL[1].kind = order[0]; SL[2].kind = order[1];
+    // (round 1: two things, so the second is one of them in turn: a cook's, or the chef's own)
+    SL[0].kind = 'fright'; SL[1].kind = ['smash', 'throw', 'grab', 'bump', 'crash'][low(dr[0], 5)];
     SL.forEach((S, i) => {
       const opts = KINDS[S.kind].filter((n) => !used.has(n)), n = opts[low(dr[i * 2] * 7.13 % 1, opts.length)] ?? opts[0]; if (S.kind !== 'smash') used.add(n);
-      const hz = S.hz; hz.setItem(n); const q = (dr[i * 2 + 1] + 1.2) / 2.4; hz.sHit = i ? SL[i - 1].hz.sHit + GAP + 2.3 * q : 18 + 2 * q;      // (never clockwork - but the next thing only starts once he is past the last: one decision at a time)
+      const cook = S.kind === 'throw' || S.kind === 'smash';      // (a cook's beat comes as early as it may: further down the table she would stand beyond the pastry station - hidden for these runs, story.js - and out of the picture)
+      const hz = S.hz; hz.setItem(n); const q = (dr[i * 2 + 1] + 1.2) / 2.4; hz.sHit = i ? SL[i - 1].hz.sHit + GAP + GAPV * q * (cook ? 0.25 : 1) : SBASE[0] - 1 + 2 * q;      // (never clockwork - 1.5 to 1.8 s apart - and the next thing only starts once he is past the last: one decision at a time)
       hz.failCount = 0; hz.off = S.kind === 'smash'; if (hz.off) hz.mesh.visible = false;      // (a smash is the cook's pin, not a thrown thing)
       // (a frightened man's throw: an overhand fling, released a little upwards - not a lob into the rafters)
       hz.mode = S.kind === 'bump' ? 'skid' : S.kind === 'crash' ? 'pop' : 'lob'; hz.arc = S.kind === 'fright' || S.kind === 'throw' ? 5 : S.kind === 'grab' ? 4.6 : S.kind === 'crash' ? 8 : 0; hz.spin = low(dr[i * 2] * 3.7 % 1, 2) ? 1 : -1;
       S.side = S.kind === 'throw' ? 1 : -1;      // (the chef throws with his right, the hand on the runway's side; the cook across the table with her left)
+      hz.cause = S.kind === 'grab' ? T_REACH : S.kind === 'bump' ? REL + 0.42 : S.kind === 'crash' ? REL + 0.45 : T_FCOCK;      // (for the tools: from this tti on his doing it is in the picture - the reach, the hand coming up, the shove, the cook walking into him)
     });
-    const sm = SL.find((S) => S.kind === 'smash'); SM.off = !sm; if (sm) SM.sHit = sm.hz.sHit; SM.failCount = 0;
+    const sm = SL.find((S) => S.kind === 'smash'); SM.off = !sm; if (sm) SM.sHit = sm.hz.sHit; SM.failCount = 0; SM.cause = REL + 0.22;      // (the pin starts up over his head)
     RUN.cookLine = sm ? ['PRENDILO!!!', 'PRENDI QUESTO!', 'ACCHIAPPALO!'][low(Math.abs(dr[5]) * 5.3 % 1, 3)] : ['AAAH! UN TOPO!', 'CHE SCHIFO!', 'PRENDETELO!'][low(Math.abs(dr[5]) * 5.3 % 1, 3)];      // (from the same dice: the traffic's draws do not move)
-    RUN.crash = order.includes('crash'); RUN.oops = rng.pick(['OPS!', 'NO NO NO NO!', 'MAMMA MIA!', 'AIUTO!']);
+    RUN.crash = SL.some((S) => S.kind === 'crash'); RUN.oops = rng.pick(['OPS!', 'NO NO NO NO!', 'MAMMA MIA!', 'AIUTO!']);
     RUN.seed = rng() * 50; RUN.hunt = rng.pick(['MALEDETTO!', 'LADRO!', 'IL MIO FORMAGGIO!']);      // (he has seen what is in its teeth: the fright turns)
     RUN.extra = [{ x: xOf(rng.range(24, 30)), a: rng.range(0, 2.4) }, { x: xOf(rng.range(42, 48)), a: rng.range(0, 2.4) }];      // (a trip or two of his own, between the accidents)
     RUN.pick = `chef=${SL.map((S) => S.kind + ':' + (S.kind === 'smash' ? 'pin' : S.hz.item)).join(',')}`;
   };
   const reset = () => { CK.said = false; ck.root.visible = false; CO.tSaid = false; CO.sSaid = 0; cT.root.visible = cS.root.visible = pinM.visible = false; for (const hm of [cT, cS]) { hm.ikOff(1); hm.ikOff(-1); } CS.said = 0; CS.x = XC; CS.z = ZC; CS.ph = 0; h.ikOff(1); h.ikOff(-1); for (const S of SL) S.prevH = null; };
-  SL[0].hz.setItem('ladle'); SL[1].hz.setItem('tin'); SL[2].hz.setItem('salami'); SL[2].hz.mode = 'skid'; place();      // (the table as it lies before the first roll: the title shot)
+  SL[0].hz.setItem('ladle'); SL[1].hz.setItem('salami'); SL[1].hz.mode = 'skid'; SL[1].kind = 'bump'; place();      // (the table as it lies before the first roll: the title shot)
   hazards.push(SM);
-  return { hazards, perform, place, reroll, reset, chefX, envX, lean, RUN, SL, U_END, cookLean, cooks: [cT, cS], aisle: () => CS.z - (ZC + 0.8) };      // (aisle: how far he is out from the table's edge)
+  return { hazards, perform, place, reroll, reset, chefX, envX, lean, RUN, SL, U_END, cookLean, cooks: [cT, cS], aisle: () => CS.z - (ZC + 0.8), cookInRun: () => SL.some((S) => S.kind === 'throw' || S.kind === 'smash') };      // (aisle: how far he is out from the table's edge)
 }

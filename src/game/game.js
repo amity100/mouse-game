@@ -21,6 +21,11 @@ import { T as STR } from '../ui/ui.js';
 const RUN_RATE = 31;      // the gallop: quick little bounds (he is really fast)
 const RETRY_LEAD = 1.7, RETRY_MIN = 1.03;      // a hit: he picks up again about RETRY_LEAD (at least RETRY_MIN) s of run before what got him
 const FAIL_GAG = 0.72, FAIL_CLOSE = 0.3, FAIL_OPEN = 0.3;      // the hit: the gag, the iris closing on him, (rewind) the iris opening - then he runs
+// ONE HIT = BACK TO THE START (the owner): a hit ends the attempt and the run starts again from the level's retry point
+// (level.retry, story.js RETRY). While the iris opens on him there, the world is already moving (level.retryPreroll: what comes
+// first is on its way), so he sees it come before he runs. The old 1-2 s rewind is kept behind the test flag &rewind=1 (and for
+// the old level, ?oldgame=1) so the tools can measure every section past a fail.
+const RETRY_OPEN = 0.36;
 const IN_BUF = 0.25;      // a swipe made while he cannot act (the iris, a cut) still counts if the run resumes within this
 const _taken = new Set();
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
@@ -119,7 +124,7 @@ export class RunClip {
   enter(fromS, prev = null) {
     const g = this.game;
     this.s = fromS ?? this.s0;
-    this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++;
+    this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++; this.lastHint = null;      // (no hint left over from an attempt before)
     for (const h of this.hazards) h.reset(this.s, g);
     g.pickups.clearDyn(this, fromS ?? -Infinity); (this._trails || (this._trails = new Set())).clear();      // (a rewind keeps the trails laid before the restart: they were counted)
     g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
@@ -232,6 +237,8 @@ export class Game {
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
     this.dodgeSlow = !!app.params?.has('oldgame');      // (the rejected old level keeps its slow-motion dodges)
+    this.oneHit = !app.params?.has('rewind') && !app.params?.has('oldgame');      // a hit = back to the start of the run (test flag &rewind=1: the old rewind)
+    this.forgive = !app.params?.has('oldgame');      // the forgiving hit test (hazards.js): a near miss is a dodge
     this.burst = 0; this.close = 0; this.kickT = 0; this.bobK = 0;
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
     this.flash = 0;
@@ -277,7 +284,8 @@ export class Game {
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
     this.state = 'play'; this.ci = skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.level.firstRun, s: null };
-    this.clip = this.clips[this.ci]; this.clip.enter();
+    this.level.restart?.(this);      // (AGAIN from the end card: nothing of the last run left about either)
+    this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter();
     this.director.cut();
     this.audio?.startMusic();
   }
@@ -329,7 +337,7 @@ export class Game {
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
     // a swipe while he cannot act (the iris after a hit, the last instant of a cut) is kept for a moment: if the run picks up
     // within IN_BUF it is done then (a swipe a beat early is never lost)
-    if (type !== 'tap' && (this.state === 'fail' || (this.state === 'play' && this.clip.type === 'cine'))) this.pend = { type, t: this.clockT };
+    if (type !== 'tap' && (this.state === 'fail' || (this.state === 'play' && this.clip.type === 'cine'))) this.pend = { type, t: this.clockT, open: this.state === 'fail' && this.rewound };      // (open: made while the iris opens on the restart - it is done as he runs)
     if (this.state !== 'play') return;
     if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 1.0) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
     if (type === 'tap') return;
@@ -382,7 +390,8 @@ export class Game {
       this.rewound = true; g.iris.r = 0;
       this.restoreCheckpoint();
     } else if (this.failT >= T1 + 0.04) {
-      const k = (this.failT - T1 - 0.04) / FAIL_OPEN;      // (the world holds still while it opens: he sees what is coming before it moves)
+      const open = this.oneHit ? RETRY_OPEN : FAIL_OPEN, k = (this.failT - T1 - 0.04) / open;      // (a rewind: the world holds still while it opens, he sees what is coming before it moves. A restart: what comes first is already on its way)
+      if (this.oneHit) this.level.retryPreroll?.(this, Math.max(0, open * (1 - k)), dt);
       const sp2 = _p.set(m.x, m.y + 0.8, m.z).project(this.app.camera);
       g.iris.x = clamp(sp2.x * 0.5 + 0.5, 0.1, 0.9); g.iris.y = clamp(sp2.y * 0.5 + 0.5, 0.1, 0.9);
       g.iris.r = lerp(0, 1.5, ease.outCubic(k));
@@ -390,6 +399,7 @@ export class Game {
     }
   }
   restoreCheckpoint() {
+    if (this.oneHit && this.level.retry) { this.restartRun(); return; }
     const cp = this.cp, clip = this.clips[cp.ci], h = this.failInfo?.hazard;
     // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
     let s = cp.s ?? clip.s0 ?? 0;
@@ -404,6 +414,24 @@ export class Game {
     this.mouse.resetTail();
     this.director.cut();
     this.frozen = 0.001;
+  }
+
+  /** ONE HIT = BACK TO THE START: the run again from the level's retry point (the opening is not played again: he already has the
+   *  cheese), as it was at the start - the same roll of the dice (he meets the same run again), every crumb back, the count at 0,
+   *  nothing of the attempt left lying about or standing where it was. What is kept: how often he was caught, and the clock. */
+  restartRun() {
+    const R = this.level.retry, ci = Math.max(0, this.clips.findIndex((c) => c.name === R.clip)), clip = this.clips[ci];
+    this.cheese = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
+    this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.timeScale = 1;
+    this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
+    this.app.particles.clear(); this.ui.clearBubbles();
+    this.mouse.squashExtra = 1; this.mouse.cheeseVisible = true; this.mouse.root.visible = true; this.mouse.override = null; this.mouse.lookBack = 0;
+    this.level.failReset?.(this);
+    this.level.restart?.(this);      // (every clip's threats and people back to where they were at the start)
+    this.director.cut();      // (before the clip frames its shot: the lens takes the run's own heading, not the one it died facing)
+    clip.enter(R.s);
+    this.mouse.resetTail();
+    this.director.cut();
   }
 
   // ----- per frame
@@ -436,7 +464,7 @@ export class Game {
       this.level.resultsShot?.(this, dt);
     }
     this.markers.end();
-    if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
+    if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (p.open || this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
     this.level.update?.(this, dt, dtReal);
     this.mouse.groundY = this.groundY;
     this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);

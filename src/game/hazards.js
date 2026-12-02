@@ -11,6 +11,10 @@ import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 const _v = new THREE.Vector3(), _f = {};
 const LONG_SPRING = 0.7;      // a crouched jump springs this long before the thing (player.js: the longest bound, less what it comes down past)
 const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
+// FORGIVING HITS (the owner, with one hit = back to the start: "much more forgiving"): a near miss is a dodge. Only a rat clearly
+// in the path is hit: well inside the lane it lands on (not just brushing its edge), well inside its length along the run, and
+// for something low, under the top of a jump that has hardly started. (game.forgive: off for the old level)
+export const FORGIVE = { lat: 0.4, along: 0.72, low: 0.62 };
 
 // ------------------------------------------------------------- ground markers: the shadow tells where it will land
 // No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark shadow as wide as the lane it will
@@ -67,11 +71,12 @@ export class Hazard {
     if (this.aim === 'player') this.lanes = [];
     this.onReset?.(game, this.passed);
   }
-  blocks(x) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < 0.55 * L.lane) return true; return false; }      // (about half a lane: scales with the lane width)
-  hits(pl) {
-    if (this.kind === 'lane') return this.blocks(pl.x);
-    if (this.kind === 'low') return pl.y < this.h && (this.lanes.length === 3 || this.blocks(pl.x));
-    if (this.kind === 'high') return !pl.sliding && (this.lanes.length === 3 || this.blocks(pl.x));
+  blocks(x, k = 0.55) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < k * L.lane) return true; return false; }      // (about half a lane: scales with the lane width)
+  hits(pl, fg = false) {
+    const k = fg ? FORGIVE.lat : 0.55;      // (forgiving: only well inside the lane)
+    if (this.kind === 'lane') return this.blocks(pl.x, k);
+    if (this.kind === 'low') return pl.y < this.h * (fg ? FORGIVE.low : 1) && (this.lanes.length === 3 || this.blocks(pl.x, k));
+    if (this.kind === 'high') return !pl.sliding && (this.lanes.length === 3 || this.blocks(pl.x, k));
     return false;
   }
   inDanger(pl) {
@@ -101,8 +106,9 @@ export class Hazard {
     if (!this.impacted && tti <= 0) { this.impacted = true; this.onImpact?.(game, clip); }
     if (this.passed) return null;
     if (s >= this.sHit - this.zone[0] - 1.2 && s <= this.sHit + this.zone[1] + 0.8 && this.kind === 'high' && pl.sliding) pl.hold = true;
-    if (s >= this.sHit - this.zone[0] && s <= this.sHit + this.zone[1]) {
-      if (this.locked && this.hits(pl)) { this.failCount++; game.fail(this.fail, { hazard: this }); return null; }
+    const zf = game.forgive ? FORGIVE.along : 1;      // (forgiving: only the middle of its length along the run)
+    if (s >= this.sHit - this.zone[0] * zf && s <= this.sHit + this.zone[1] * zf) {
+      if (this.locked && this.hits(pl, game.forgive)) { this.failCount++; game.fail(this.fail, { hazard: this }); return null; }
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
     if (!this.locked) return null;
     // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt
@@ -132,12 +138,15 @@ export class Hazard {
 // and then does what such a thing does: rolls, rings round like a coin, bounces, topples. What it LOOKS like decides how
 // he gets past it: long and low = jump (or the free lane), tall = step aside, something scything past at ear height = slide.
 export const LAND = 0.3;
+/** how far ahead of its mark a thrown thing comes down (it then rolls / bounces back to the mark by the time he gets there),
+ *  for a thing that lands `land` s before he reaches the mark */
+export const aheadOf = (I, land = LAND) => (I.aheadV ? I.aheadV * land * (I.act === 'bounce' ? 1 : TS.k) : (I.ahead ?? 0) * TS.k);
 /** how big the thrown things are (the film scales them with its bigger rat) */
 export const TS = { k: 1 };
 const thing = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 export const THROWN = {
   // a rolling pin lands across two lanes and rolls back at him
-  pin: { kind: 'low', wide: 2, h: 1.0, fail: 'trip', act: 'roll', ahead: 5 * LAND, r: 0.5, tumble: 1.5, snd: 'thunk', build: (b) => PR.rollingPin(b, { len: 3.0, r: 0.5 }) },
+  pin: { kind: 'low', wide: 2, h: 1.0, fail: 'trip', act: 'roll', aheadV: 5, r: 0.5, tumble: 1.5, snd: 'thunk', build: (b) => PR.rollingPin(b, { len: 3.0, r: 0.5 }) },
   // a whole salami slaps down right across the table and skids: there is no way round it
   salami: { kind: 'low', wide: 3, h: 1.0, fail: 'trip', act: 'slide', ahead: 1.6, r: 0.5, tumble: 1, snd: 'thud', build: (b) => PR.salami(b, 0, -0.5, 0, { len: 6.8 }) },
   // a pot lid comes in like a frisbee and rings round on its rim
@@ -145,14 +154,14 @@ export const THROWN = {
   // a ladle stands on its bowl, spinning like a top
   ladle: { kind: 'lane', wide: 1, act: 'top', r: 0, tumble: 2, snd: 'clang', build: (b) => { b.push([0, 4.6, 0], null, 1.15); PR.ladle(b, 0, 0, 0, { s: 1 }); b.pop(); } },
   // a tin of tomatoes comes bouncing down the lane
-  tin: { kind: 'lane', wide: 1, fail: 'splat', act: 'bounce', ahead: 7 * LAND, r: 0.95, tumble: 2, snd: 'thud', build: (b) => PR.can(b, 0, -1.05, 0, { r: 0.9, h: 2.1, color: 0xc4261b }) },
+  tin: { kind: 'lane', wide: 1, fail: 'splat', act: 'bounce', aheadV: 7, r: 0.95, tumble: 2, snd: 'thud', build: (b) => PR.can(b, 0, -1.05, 0, { r: 0.9, h: 2.1, color: 0xc4261b }) },
   // the pepper mill lands on its foot, rocks ... and comes down like a tree
   mill: { kind: 'lane', wide: 1, act: 'topple', r: 0, tumble: 1.5, snd: 'thunk', build: (b) => PR.mill(b, 0, 0, 0, 1.6) },
   // a colander claps down like a helmet and wobbles (a taste of the bowl to come)
   colander: { kind: 'lane', wide: 1, act: 'coin', tilt: 0.5, R: 1.5, r: 0.05, tumble: 1, snd: 'clang', build: (b) => PR.colander(b, { r: 1.5 }) },
   // what a cook has in her hand: a tomato bursts flat where it lands (the lane is a red mess), an onion bounces on down the lane
   tomato: { kind: 'lane', wide: 1, fail: 'splat', act: 'splat', r: 0.55, tumble: 1.2, snd: 'splat', build: (b) => PR.tomato(b, 0, -0.55, 0, 1.15, true) },
-  onion: { kind: 'lane', wide: 1, act: 'bounce', ahead: 7 * LAND, r: 0.6, tumble: 2, snd: 'thud', build: (b) => PR.onion(b, 0, -0.6, 0, 1.2) },
+  onion: { kind: 'lane', wide: 1, act: 'bounce', aheadV: 7, r: 0.6, tumble: 2, snd: 'thud', build: (b) => PR.onion(b, 0, -0.6, 0, 1.2) },
   // a copper pan never lands at all: it scythes down his lane at ear height, from behind
   pan: { kind: 'high', wide: 1, fail: 'bonk', act: 'skim', r: 0, tumble: 0, snd: 'whoosh', build: (b) => PR.fryingPan(b, 0, 0, 0, { r: 1.5, color: PR.C.copper, metal: 1, rough: 0.3 }) },
 };
@@ -163,6 +172,7 @@ export class ThrowHazard extends Hazard {
   constructor(game, o) {
     super({ type: 'throw', aim: 'player', lockAt: 0.85, tele: 0.85, zone: [0.7, 0.9], fail: 'bonk', shadow: true, markerSize: [1.7, 2.2], lead: 34, linger: 46, items: ['ladle'], ...o });
     this.game = game; this.rel = this.lockAt; this.meshes = {}; this.source = o.source;      // source(): where it leaves his hand (a THREE.Vector3)
+    this.land = o.land ?? LAND;      // (when it comes down, in s before he reaches the mark: a thing let go earlier comes down earlier - never slower)
     this.from = new THREE.Vector3(); this.to = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.side = new THREE.Vector3(); this.yaw = 0; this.along = 0; this.landed = false;
     this.setItem(this.items[0]);
   }
@@ -195,8 +205,8 @@ export class ThrowHazard extends Hazard {
   }
   anim(tti, dt, game) {
     if (!this.locked) return;                 // still in his hand (actors.js shows it there)
-    const m = this.mesh, I = this.def, a = I.act, to = this.to, fw = this.fw, fr = this.from, t = LAND - tti;      // t: seconds since it landed
-    const ah = (I.ahead ?? 0) * TS.k; let x = to.x, y = to.y + I.r * TS.k, z = to.z, rx = 0, ry = this.yaw, rz = 0, off = 0;
+    const m = this.mesh, I = this.def, a = I.act, to = this.to, fw = this.fw, fr = this.from, t = this.land - tti;      // t: seconds since it landed
+    const ah = aheadOf(I, this.land); let x = to.x, y = to.y + I.r * TS.k, z = to.z, rx = 0, ry = this.yaw, rz = 0, off = 0;
     if (a === 'skim') {
       // sideways it is over his lane early (the player reads which); then it comes straight down it, flat and spinning
       const u = 1 - tti / this.rel, e = ease.outQuad(clamp(u)), d = clamp(u - 1, 0, 1);
@@ -207,7 +217,7 @@ export class ThrowHazard extends Hazard {
     } else if (t < 0) {
       if (this.fly) { this.fly(tti, m); return; }      // (chef.js Toss: a true parabola from the hand that let it go / a shove along the table)
       // in the air: an arc out of his hand, tumbling end over end, squared up as it lands
-      const u = clamp(1 + t / (this.rel - LAND));
+      const u = clamp(1 + t / (this.rel - this.land));
       x = lerp(fr.x, to.x + fw.x * ah, u); z = lerp(fr.z, to.z + fw.z * ah, u); y = lerp(fr.y, to.y + I.r * TS.k, u * u) + (this.arc ?? 4) * u * (1 - u);      // (a flat arc: it must not rear up in front of the lens on its way down)
       rz = (1 - u) * TAU * I.tumble; if (a === 'coin') { ry += u * 22; rx = 0.4; }
     } else {

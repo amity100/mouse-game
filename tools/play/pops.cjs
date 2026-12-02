@@ -3,7 +3,7 @@
 // after): a pop. With where on screen (screen x of its centre, -1..1) and how big it is (screen height fraction).
 const { open } = require('./serve.cjs');
 (async () => {
-  const seeds = (process.argv[2] || '1,2').split(',').map(Number); const S = await open();
+  const seeds = (process.argv[2] || '1,2').split(',').flatMap((x) => { const m = x.match(/^(\d+)-(\d+)$/); if (m) { const a = []; for (let i = +m[1]; i <= +m[2]; i++) a.push(i); return a; } return [+x]; }); const S = await open();
   for (const seed of seeds) {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } });
     await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1`));

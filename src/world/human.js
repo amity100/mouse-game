@@ -380,3 +380,25 @@ export const HP = {
     return p;
   },
 };
+
+// ------------------------------------------------------------------ A KICK AT SOMETHING ON THE FLOOR (a new pose; round 1, the startled waiter)
+// What a man does when a rat runs at his feet and he has got over the fright: the weight back onto one leg, the other knee comes
+// up in front of him with the foot cocked under it (lift: the cause, held while he takes aim, arms out for balance) ... and the
+// leg shoots out and down, the knee straightening, the sole flat to stamp the floor a stride in front of him (swing), leaning
+// back to reach. s = +1 kicks with the right leg, -1 with the left. A pose overlay like HP.smash: call after HP.stand / HP.walk.
+export function kickPose(p, lift = 0, swing = 0, s = 1) {
+  if (lift <= 0 && swing <= 0) return p;
+  const K = s > 0 ? 'lR' : 'lL', St = s > 0 ? 'lL' : 'lR', up = Math.max(lift, swing), A = s > 0 ? 'aR' : 'aL', B = s > 0 ? 'aL' : 'aR';
+  // the kicking leg: thigh up in front, knee folded, foot cocked ... then the thigh down and forward, the knee straight, the sole down
+  p[K + 'p'] = lerp(lerp(p[K + 'p'], 1.45, lift), 0.58, swing); p[K + 'k'] = lerp(lerp(p[K + 'k'], 1.85, lift), 0.06, swing); p[K + 'a'] = lerp(lerp(p[K + 'a'], 0.3, lift), -0.25, swing); p[K + 's'] = lerp(p[K + 's'], 0.04, up);
+  // the standing leg takes him, its foot staying on the floor: the knee gives a little under the cocked leg, deeply as he reaches out
+  p[St + 'p'] = lerp(lerp(p[St + 'p'], 0.3, lift), 0.55, swing); p[St + 'k'] = lerp(lerp(p[St + 'k'], 0.62, lift), 1.15, swing); p[St + 'a'] = lerp(lerp(p[St + 'a'], 0.3, lift), 0.6, swing);
+  p.y = lerp(lerp(p.y, -0.35, lift), -1.5, swing); p.lean = lerp(lerp(p.lean, -0.06, lift), -0.1, swing); p.bend += 0.04 * lift - 0.04 * swing; p.tilt += 0.03 * s * up; p.twist += 0.05 * s * swing;
+  // arms out to the sides for balance (never behind him), the one on the kicking side flung a little higher as he kicks
+  p[A + 'p'] = lerp(p[A + 'p'], 0.55 + 0.35 * swing, up); p[A + 'a'] = lerp(p[A + 'a'], 0.85, up); p[A + 'e'] = lerp(p[A + 'e'], 0.45, up);
+  p[B + 'p'] = lerp(p[B + 'p'], 0.7, up); p[B + 'a'] = lerp(p[B + 'a'], 0.75, up); p[B + 'e'] = lerp(p[B + 'e'], 0.6, up);
+  p.gripL = lerp(p.gripL, 0.15, up); p.gripR = lerp(p.gripR, 0.15, up);
+  // eyes down on it, teeth set
+  p.headP += 0.28 * up; p.lookY -= 0.35 * up; p.brow = lerp(p.brow, 0.7, up); p.mouth = Math.max(p.mouth, 0.35 * lift + 0.6 * swing); p.eye = lerp(p.eye, 1.3, up);
+  return p;
+}

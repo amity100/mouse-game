@@ -6,10 +6,9 @@
 //      his elbow sends things flying off the edge at the rat, he grabs the next thing and flings that too.
 //   2. THE BOWL: backed into the end of the table, his elbow bangs the big bowl of vegetables: it flips and catapults the rat
 //      (FLING: no input, the lens rides with him, a look at his face at the top, a hard landing) onto the floor beyond the table.
-//   3. CROSS TRAFFIC: full service. Waiters push loaded trolleys ACROSS his way from both sides, not at him: each sees him late
-//      and hauls up - the gap is where he lives; a banquet trolley rolls on and he must go flat under it.
-//   4. The last waiter, in fright, shoves his trolley on: the wheel catches him and spins him across the floor to the pasta
-//      counter (FLING). A beat to shake his head. "continua..."
+//   3. ON THE FLOOR (round 1 of the owner's new direction): a startled waiter tries to kick him (step aside), then ONE serving
+//      trolley comes across his way and its waiter hauls up with it right across (flat under it) - and the run ends at END_X,
+//      where the next room's run will take over. (The three trolley crossings and the wheel fling are out: see 03078a7.)
 // Every threat is somebody's doing, in the same shot; every performance is a function of where the rat is (s / x) or of the
 // clip's clock, so slow motion, rewinds and check-points all agree.
 import * as THREE from 'three';
@@ -18,14 +17,13 @@ import { Path } from './path.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { VFACET, F, poly } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
-import { HP, Human } from '../world/human.js';
+import { HP, Human, kickPose } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, noise1, TAU } from '../engine/util.js';
 import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
-import { speak } from './storypart2.js';
-import { buildPanic, swatPose } from './chef.js';
+import { buildPanic, swatPose, shout } from './chef.js';
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _f = {}, _g = {};
@@ -147,8 +145,8 @@ export class CrossCart extends Hazard {
     // went flat early for the banquet trolley (on sight, as it rolls in): he stays down until he is out the other side
     if (this.kind === 'high' && game.player.sliding && tti > 0 && tti < 1.5) game.player.hold = true;
     if (game.state === 'play') {
-      if (this.said === 0 && this.lines.call && tti < 1.5 && tti > 0.9) { this.said = 1; speak(game, h, 'waiter', this.lines.call); }
-      if (this.said <= 1 && this.lines.react && tti < this.halt && tti > 0) { this.said = 2; speak(game, h, 'waiter', this.lines.react, 0.75); }
+      if (this.said === 0 && this.lines.call && tti < 1.5 && tti > 0.9) { this.said = 1; shout(game, h, 'waiter', this.lines.call, 0.7); }      // (shout: the bubble kept inside the frame)
+      if (this.said <= 1 && this.lines.react && tti < this.halt && tti > 0) { this.said = 2; shout(game, h, 'waiter', this.lines.react, 0.75); }
     }
     if (moving && tti < 1.4 && tti > -0.6 && Math.random() < 0.25) game.fx.dust(x - f.rx * s * this.len * 0.4, 0, z - f.rz * s * this.len * 0.4, 1, 1.4, 0.5);
     // nothing huge at the lens: the trolley and its waiter leave the frame the moment the camera would be in them
@@ -166,6 +164,110 @@ export class CrossCart extends Hazard {
     if (this.walker) { const want = wx * wx + wz * wz > 8 * 8; if (want !== this._wv) { if (!inView(game, r.position.x, r.position.z)) this._wv = want; } r.visible = this._wv ?? false; }
   }
   onImpact(game) { if (this.lanes.length) { game.audio?.sfx('cartPass'); game.nearMiss?.(this.g.position.x, this.g.position.z, 0.5); } }
+}
+
+// ------------------------------------------------------------------------------------------------ the startled waiter's kick
+// (round 1, the owner: "a startled waiter: he sees the rat, jumps back in fright and tries to KICK it".) A waiter walking across
+// the floor from the side sees the rat come down off the bowl and run at his feet: he stops dead and hops back, hands up (the
+// fright) ... then, all nerve, his knee comes up in front of him, the foot cocked (THE CAUSE, 1.4 s ahead: he holds it there,
+// hopping in on his other leg to get at it) - and as the rat comes level the leg shoots out and the sole stamps the tiles on the
+// rat's lane. Step aside, away from him. It comes down on the lane the rat is in as the knee comes up (or on the middle one when
+// the rat is in the far lane, out of his reach) and covers exactly what is seen: that lane and the near lane the leg crosses to
+// get there - never the far lane. Where his sole lands is read off his own posed skeleton (measure), so what is hit is what is
+// seen. A function of tti like everything else (the bowl fling pre-rolls him), at a man's own speed: a waiter's walk, a hop, a
+// kick as quick as a kick.
+const KT = { see: 1.85, lift: 1.62, up: 1.4, hopEnd: 0.42, swing: 0.3, down: 0.08, hold: -0.16, back: -0.5 };
+const FOOT_C = 1.0;      // (the middle of the sole, ahead of the ankle, in his own units)
+const K_ANG = 0.55;      // (to kick he turns this far from straight across towards the oncoming rat: he kicks AT it, his knee coming up
+                         // seen from the side, and in the narrow portrait frame he is still in the picture as the rat comes level)
+export class Kick extends Hazard {
+  constructor(game, o) {
+    super({ type: 'kick', kind: 'lane', aim: 'player', lockAt: KT.up, tele: KT.up, zone: [1.6, 1.4], fail: 'flat', marker: false, lead: 90, linger: 40, side: 1, who: 'waiterA', ...o });
+    this.game = game; this.cause = KT.lift;      // (for the tools: from this tti on the cause is in the picture)
+    const h = this.w = typeof this.who === 'function' ? this.who() : game.cast[this.who](); game.scene.add(h.root); h.root.visible = false;
+    h.root.userData.tag = `kick@${this.sHit}`;
+    this.lines = { see: 'ODDIO, UN TOPO!' }; this.said = 0; this.stamped = false; this.walkPh = 0; this.prevLat = null; this._wv = undefined;
+    this.measure();
+  }
+  /** the kicking leg is the one on the lens' side; where its sole comes down at full stretch, in his own frame (x: his left, z: ahead) */
+  measure() {
+    const h = this.w, p = h.pose, r = h.root; this.foot = {};
+    r.position.set(0, 0, 0); r.rotation.set(0, 0, 0);
+    for (const ks of [1, -1]) {
+      HP.stand(p, 0); kickPose(p, 1, 1, ks); h.apply(0); r.updateMatrixWorld(true);
+      h.j.legs[ks > 0 ? 1 : 0].ankle.getWorldPosition(_a);
+      this.foot[ks] = { x: _a.x, y: _a.y, z: _a.z + FOOT_C * h.opt.scale };
+    }
+    if (this.game.app.params?.has('kickdbg')) console.log(`KICK foot L=${JSON.stringify(this.foot[-1])} R=${JSON.stringify(this.foot[1])}`);
+  }
+  get ks() { return -this.side; }      // (side +1: he comes from the rat's right, facing across to the left - his left leg is the lens' side)
+  pickLanes(lane) { const S = this.side, l = lane === -S ? 0 : lane; return l === S ? [S] : [0, S]; }
+  /** the lateral (from the path's centre line, towards his side) where the middle of his sole comes down, for these lanes */
+  target(lanes) { const S = this.side; return lanes.length === 1 ? S * (L.lane + 0.2) : S * 0.6; }      // (on the middle lane: a little to his side of its centre, so the toe never reaches the far lane)
+  /** how far the lens leans towards him (0..1): from just before the knee comes up until the kick is past (the table's operator does the same for the chef) */
+  lean(s) { const tti = (this.sHit - s) / SP; return smooth((KT.see + 0.2 - tti) / 0.4) * (1 - smooth((0.15 - tti) / 0.3)); }      // (let go as he kicks: the lens must not keep him in the picture as it comes up to him)
+  /** where he stands, turned K_ANG towards the rat, to put his sole at lateral tgt: {lat, al} (al: along the path from the mark) */
+  stance(tgt) {
+    const f = this.foot[this.ks], S = this.side, c = Math.cos(K_ANG), sn = Math.sin(K_ANG);
+    // (his facing, in the path's right/forward: (-S cos, -sin); his left: (sin, -S cos). The sole's offset from where he stands:
+    // f.x along his left + f.z along his facing)
+    return { lat: tgt + f.z * S * c - f.x * sn, al: f.x * S * c + f.z * sn };
+  }
+  onShow(game) { if (this.w.root.visible) { this._wv = true; return; } this._wv = !inView(game || this.game, this.w.root.position.x, this.w.root.position.z) ? true : undefined; this.w.root.visible = !!this._wv; }      // (never switched on in the picture: he walks into it)
+  onHide() { this.w.root.visible = false; this._wv = undefined; }
+  onReset() { const on = this.w.root.visible; this._wv = on ? true : undefined; this.said = 0; this.stamped = false; this.prevLat = null; }      // (already on his way - pre-rolled by the fling - he stays on as the run picks up)
+  anim(tti, dt, game, clip) {
+    const S = this.side, f = clip.path.at(this.sHit, _f), h = this.w, p = h.pose, r = h.root, pl = game.player;
+    const st0 = this.stance(S * (L.lane + 0.2)), home = Math.abs(st0.lat) + 0.8, back = home + 2.2;
+    // where he aims: the rat's lane as the knee comes up (then it is set)
+    const aim = this.locked ? this.lanes : this.pickLanes(pl.lane), st = this.stance(this.target(aim));
+    // where he is across the floor: walking in ... stopped dead ... a hop back ... hopping in to his kick
+    const walk = HUMAN * sp(tti - KT.see, 0.05), hopB = smooth((KT.see - 0.02 - tti) / 0.24), hopIn = ease.inOutQuad(clamp((KT.up - 0.05 - tti) / (KT.up - 0.05 - KT.hopEnd)));
+    const away = smooth((KT.back + 0.1 - tti) / 0.35);      // (once it is past his foot he hops back out of its way again)
+    let lat = home + walk + (back - home) * hopB; lat = lerp(lat, Math.abs(st.lat), hopIn) + 2.6 * away;
+    const al = lerp(st0.al - 4 + 1.2 * hopB, st.al, hopIn) + 1.2 * away;      // (he walks in down the middle of the south aisle, clear of the pasta counter's corner, and hops up to his kick)
+    // facing: straight across as he walks; on seeing it he turns towards it (the way he will kick)
+    const turn = smooth((KT.see - 0.05 - tti) / 0.3) * K_ANG, dr = -S * Math.cos(turn), df = -Math.sin(turn), yaw = Math.atan2(dr * f.rx + df * f.fx, dr * f.rz + df * f.fz);
+    r.position.set(f.x + f.rx * S * lat + f.fx * al, 0, f.z + f.rz * S * lat + f.fz * al); r.rotation.set(0, yaw, 0);
+    // the body
+    const t = this.sHit * 0.37 - tti;
+    HP.stand(p, t);
+    const dl = this.prevLat === null ? 0 : Math.abs(lat - this.prevLat); this.prevLat = lat; this.walkPh += dl * TAU / 21;
+    const wk = clamp((tti - KT.see) * 8); if (wk > 0) HP.walk(p, this.walkPh, 0.9 * wk, 1);
+    p.headY = 0.25 * Math.sin(tti * 1.1) * wk; p.lookY = -0.1;
+    const see = smooth((KT.see - tti) / 0.1), jolt = see * Math.exp(-Math.max(0, KT.see - tti) * 7);
+    const lift = smooth((KT.lift - tti) / (KT.lift - KT.up)) * (1 - smooth((KT.hold - tti) / (KT.hold - KT.back)));
+    const swing = ease.inQuad(clamp((KT.swing - tti) / (KT.swing - KT.down))) * (1 - smooth((KT.hold - tti) / (KT.hold - KT.back)));
+    const fright = see * (1 - lift);
+    if (see > 0) { lookAt(h, game.mouse.root.position, 0.9 * see); HP.flinch(p, t, fright, jolt, 5.3); p.y += 1.1 * Math.sin(Math.PI * clamp((KT.see - 0.02 - tti) / 0.24)) * (1 - lift); }      // (the hop back)
+    // hopping in on his standing leg, the knee up and the foot cocked, eyes on it
+    const hop = Math.abs(Math.sin(Math.PI * 2 * clamp((KT.up - 0.05 - tti) / (KT.up - 0.05 - KT.hopEnd)))) * hopIn * (1 - hopIn) * 4;
+    kickPose(p, lift, swing, this.ks); p.y += 0.7 * hop * (1 - swing);
+    // after: the leg back under him, a stagger, staring after it with his arms up
+    const after = smooth((KT.back + 0.05 - tti) / 0.3);
+    if (after > 0) { lookAt(h, game.mouse.root.position, 0.8 * after); p.aRp = lerp(p.aRp, 1.2, after); p.aRe = lerp(p.aRe, 1.4, after); p.aLp = lerp(p.aLp, 0.9, after); p.aLe = lerp(p.aLe, 1.2, after); p.mouth = lerp(p.mouth, 0.8, after); p.brow = lerp(p.brow, 0.9, after); p.lean -= 0.05 * after; }
+    h.ikOff(1); h.ikOff(-1); h.apply(dt);
+    // the stamp
+    if (!this.stamped && tti <= KT.down && tti > -0.3) {
+      this.stamped = true; const fx = f.x + f.rx * this.target(aim), fz = f.z + f.rz * this.target(aim);
+      if (game.state === 'play') { game.audio?.sfx('stomp', 1.0); game.fx.dust(fx, 0, fz, 6, 3.5, 0.6); game.director.shake(0.16); game.nearMiss?.(fx, fz, 0.6); }
+      if (game.app.params?.has('kickdbg')) {      // (the check: where the sole really is against the lanes it covers)
+        h.j.legs[this.ks > 0 ? 1 : 0].ankle.getWorldPosition(_a); const lat = (q) => ((q.x - f.x) * f.rx + (q.z - f.z) * f.rz) / L.lane, al = (q) => (q.x - f.x) * f.fx + (q.z - f.z) * f.fz;
+        _c.set(Math.sin(r.rotation.y), 0, Math.cos(r.rotation.y)); _b.copy(_a).addScaledVector(_c, FOOT_C * 2.2); const heel = _c.multiplyScalar(-0.8).add(_a);
+        console.log(`KICK lanes=${this.lanes} pl=${pl.lane} ankle lat=${lat(_a).toFixed(2)} y=${_a.y.toFixed(2)} along=${al(_a).toFixed(2)} | toe lat=${lat(_b).toFixed(2)} heel lat=${lat(heel).toFixed(2)} (lane widths; lanes at -1,0,1, each +-0.5)`);
+      }
+    }
+    if (tti > KT.down + 0.05) this.stamped = false;
+    if (game.state === 'play' && this.said === 0 && tti < KT.see - 0.05 && tti > KT.lift) { this.said = 1; shout(game, h, 'waiter', this.lines.see, 0.7); }
+    if (tti > KT.see + 0.2) this.said = 0;
+    // never switched on or off in the picture: on while he is out of it, off only when the lens comes right up to him
+    const cp = game.app.camera.position, wx = cp.x - r.position.x, wz = cp.z - r.position.z, near = wx * wx + wz * wz < 13 * 13;
+    if (this._wv === undefined) { if (!inView(game, r.position.x, r.position.z)) this._wv = true; }
+    else if (this._wv === near) { if (!inView(game, r.position.x, r.position.z) || wx * wx + wz * wz < 9 * 9) this._wv = !near; }
+    if (game.app.params?.has('kickdbg') && this._dv !== this._wv) { this._dv = this._wv; console.log(`KICKVIS tti=${tti.toFixed(2)} wv=${this._wv} d=${Math.sqrt(wx * wx + wz * wz).toFixed(1)} inView=${inView(game, r.position.x, r.position.z)} clip=${game.clip.name} pos=${r.position.x.toFixed(1)},${r.position.z.toFixed(1)} cam=${cp.x.toFixed(1)},${cp.z.toFixed(1)}`); }
+    r.visible = !!this._wv;
+  }
+  onImpact() {}
 }
 
 export function buildChaos(game, X) {
@@ -314,32 +416,25 @@ export function buildChaos(game, X) {
     if (done && !bowlAt.rang) { bowlAt.rang = true; game.audio?.sfx('pot'); }
   };
 
-  // ================================================================== 3. CROSS TRAFFIC (the floor east of the table, full service)
+  // ================================================================== 3. ON THE FLOOR (the owner, round 1: the three trolley crossings out)
+  // Down off the bowl, on the floor east of the table, south towards the pass. Two things, ~1.45 s apart, each with its cause
+  // 1.4 s ahead and each asking for a different move:
+  //   KICK     a waiter crossing the floor sees the rat land, hops back in fright - and then lifts his knee, foot cocked, and
+  //            kicks at it as it comes level: the sole stamps the rat's lane. Step aside (away from him).
+  //   TROLLEY  ONE serving trolley, pushed across the floor from one side or the other (as it happens); the waiter sees the rat
+  //            and hauls up with it right across the way, its cloth a hand above the tiles: flat under it.
+  // ... and the run ends at END_X, on the floor before the pass, where the next room's run will take over (the wheel fling and
+  // its landing are out, as the owner asked: see 03078a7 for them).
   const mkWaiter = (head, scale, skin, hair) => () => { const h = new Human(game.app.models, { body: 'waiter', head, scale, skin, iris: 0x2e1c10, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair }, buttons: null }); game.people.push(h); return h; };
-  const waiterB = mkWaiter('cookC', 0.96, 0xa8714c, 0x15100d), waiterC = mkWaiter('waiter', 1.02, 0xf0c9a8, 0x3a2414);
-  // The rhythm (SP 17: one beat ~ 1 s): a passer-by ... X1 step aside ... a passer-by ... X2 flat under ... a passer-by ... X3
-  // step aside / the wheel. Everybody walks at a waiter's pace and halts HALT s before he gets there, so what is in the way
-  // has settled ~0.85 s before he reaches it: see it, decide, swipe.
-  // X1: out of the south aisle (from his right, the west) - and, in one pattern, one pushed out from the dish station (left)
-  // (both haul their trolleys back the instant he is past: the lens, coming on behind him, never runs into one)
-  const X1w = new CrossCart(game, { sHit: 17.5, side: 1, who: 'waiterA', yank: 10, yankT: 0.6 });
-  const X1e = new CrossCart(game, { sHit: 18.5, side: -1, range: 7.5, who: waiterB, yank: 10, yankT: 0.6 });
-  // X2: a banquet trolley pushed across the floor from the dish station side; the waiter sees him and hauls up with it right
-  // across the way, its cloth a hand above the tiles: only flat under it
-  const X2 = new CrossCart(game, { sHit: 34, side: -1, variant: 'banquet', kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.0, yank: true, who: waiterC });
-  // X3: pushed out from the dish station side, two lanes; the waiter sees him ... and in fright shoves on (the second fling)
-  const X3 = new CrossCart(game, { sHit: 50.5, side: -1, range: 6, who: 'waiterA' });
-  // and the kitchen beyond, never in his way: a trolley crossing far ahead by the door
-  const XA = new CrossCart(game, { sHit: 62, side: 1, through: true, stop: -4, lanes: [], lead: 34, who: waiterB });
-  // ... and cooks hurrying across with pots and plates from both sides, a beat ahead of him: the floor is never still
-  // (each crosses ~2 s ahead of him, well beyond the next thing in his way - seen between and over the trolleys, never in front
-  // of what he has to read - and is long gone before he gets there)
-  // (each is switched on and off only while out of the picture: CrossCart.anim)
-  const W0 = new CrossCart(game, { sHit: 37, side: -1, through: true, stop: -38, lanes: [], variant: 'plates', who: 'cookB', lead: 48 });
-  const W1 = new CrossCart(game, { sHit: 54, side: 1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookB', lead: 60 });
-  const W2 = new CrossCart(game, { sHit: 63, side: -1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookC', lead: 60 });      // (across while the banquet is behind him: off to the side before the last trolley needs reading)
-  const XH = [X1w, X1e, X2, X3, XA, W0, W1, W2], FIRST = [X1w, X1e, W0];
-  const END_X = 53.5;
+  const waiterB = mkWaiter('cookC', 0.96, 0xa8714c, 0x15100d);
+  const END_X = 53.5;      // (the hand-off: path PX and this point do not move)
+  const KICK = new Kick(game, { sHit: 22.5, side: 1, who: 'waiterA' });
+  // (narrow, like the kitchen's serving cart, so he is out from under it well before END_X; pushed by a waiter who freezes when he
+  // sees the rat - the trolley right across - and yanks it back the instant the rat shoots under)
+  const CART = new CrossCart(game, { sHit: 47, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.4, halt: 1.4, yank: true, who: waiterB, lead: 70, linger: 16 });
+  CART.cause = 1.6;      // (for the tools: he sees the rat and hauls up 1.6 s ahead; the trolley is in the picture rolling in long before)
+  // (no passers-by crossing in front of him any more: the stage is the kicker's, then the trolley's)
+  const XH = [KICK, CART], FIRST = [KICK, CART];
   const traffic = new RunClip(game, {
     name: 'traffic', path: PX, speed: SP, s1: END_X,
     camKeys: [{ s: 0, ...CAM }, { s: END_X, ...CAM }],
@@ -348,61 +443,12 @@ export function buildChaos(game, X) {
       dir.heading = PX.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0;      // (the fling already put the lens behind him: no swing round)
       for (const x of FIRST) { if (c.s < 1 && x.preSaid) x.said = x.preSaid; x.preSaid = 0; }
     },
+    onUpdate(g, c) {
+      // THE OPERATOR leans the aim a few degrees towards the waiter for his beat: his knee coming up and the kick stay in the picture
+      const k = 4.2 * KICK.side * KICK.lean(c.s), f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
+    },
   });
   traffic.hazards.push(...XH);
-
-  // ================================================================== 4. the wheel: spun across the floor to the pasta counter, a beat, the card
-  const SHELF = V(46.5, 0, 8.6), SACK = V(48.6, 0, -0.6);
-  const sackM = mesh((b) => { PR.sack(b, SACK.x, 0, SACK.z, { s: 0.8, ry: 0.6, color: 0xe2d4b4 }); PR.flourPile(b, SACK.x + 1.8, 0.02, SACK.z + 1.2, 2.2); PR.crate(b, 45.5, 0, -0.6, { w: 5, h: 3.6, d: 4.4, ry: 0.1 }); }); scene.add(sackM);
-  const parked = buildCart('A'); parked.position.copy(SHELF); parked.rotation.y = Math.PI / 2 + 0.08; scene.add(parked); parked.traverse((o) => { if (o.isMesh && o !== parked.children[0]) o.castShadow = false; });      // (a trolley left by the pass: its bottom shelf is a hiding place)
-  // where he ends up, and the lens for the beat (low, on his face; he looks at us)
-  const ENDS = { shelf: { at: V(SHELF.x + 1, 0, SHELF.z - 0.1), cam: V(2.6, 1.9, -6.4) }, sack: { at: V(SACK.x + 3.4, 0, SACK.z + 2.4), cam: V(7.5, 2.6, 2.5) } };
-  for (const k in ENDS) { const e = ENDS[k]; e.face = Math.atan2(e.cam.x, e.cam.z); }
-  let end2 = ENDS.shelf;
-  const F2 = { hit: 0.1, stop: 0.72, dur: 1.85 }, Q0 = V(), Q1 = V(), c2 = {}, c3 = {}, SHK = { t: 0, k: 0 };
-  const shakePose = (p) => { const t = SHK.t, sh = SHK.k; p.headY += 0.55 * Math.sin(t * 40) * sh; p.headR += 0.2 * Math.sin(t * 40 + 1) * sh; p.eye = 1.3 - 0.4 * sh; p.mouth = 0.1; };
-  const fling2 = new CineClip(game, {
-    name: 'wheel', dur: F2.dur, bars: false, dof: 0.3,
-    onEnter(g) {
-      this.hit = this.stopped = this.gulp = false; g.player.reset(0); mouse.override = null; dir.held(1.2);
-      Q0.copy(mouse.root.position); Q1.copy(end2.at); this.c0 = { px: dir.pos.x, py: dir.pos.y, pz: dir.pos.z, tx: dir.tgt.x, ty: dir.tgt.y, tz: dir.tgt.z };
-      this.yaw0 = mouse.root.rotation.y;
-    },
-    onUpdate(g, c, t, dt) {
-      const mp = mouse.root.position;
-      // the waiter's shove: his trolley lurches on, its front wheel catches the rat
-      X3.shove = ease.outCubic(clamp(t / 0.16)); for (const x of XH) if (x.active && !x.off) x.anim((x.sHit - END_X) / SP - t, dt, g, traffic);      // (the kitchen goes on)
-      g.slowTarget = t > F2.hit && t < F2.hit + 0.16 ? 0.45 : 1;
-      if (t < F2.hit) { mp.set(Q0.x + PX.at(END_X, _g).fx * SP * t, 0, Q0.z + SP * t); mouse.setState('run', 0.05); }
-      else if (t < F2.stop) {
-        if (!this.hit) { this.hit = true; this.q = mp.clone(); g.stop(0.06); dir.impact(0.6, 1, 0.3); g.audio?.sfx('hit'); g.audio?.sfx('squeak'); g.fx.stars(mp.x, 1.5, mp.z, 6); mouse.setState('tumble', 0.04); }
-        // spinning across the tiles on his back, fast
-        const u = (t - F2.hit) / (F2.stop - F2.hit), e = ease.outQuad(u);
-        mp.set(lerp(this.q.x, Q1.x, e), 0.4 + 1.2 * Math.sin(Math.PI * clamp(u * 2.2)) * (1 - u), lerp(this.q.z, Q1.z, e)); g.groundY = 0;
-        mouse.root.rotation.set(0.5 * Math.sin(u * 12), this.yaw0 - TAU * 2.25 * e, Math.PI * 0.4 * (1 - u));
-        mouse.override = ratFace;
-        if (Math.random() < 0.4) g.fx.dust(mp.x, 0, mp.z, 1, 1.5, 0.5);
-      } else {
-        if (!this.stopped) {
-          this.stopped = true; dir.impact(0.45, -1, 0.3); g.fx.dust(mp.x, 0, mp.z, 6, 3);
-          if (end2 === ENDS.shelf) { g.audio?.sfx('plates'); } else { g.audio?.sfx('thud'); g.fx.flour(SACK.x + 1, 2, SACK.z + 1, 10, 2); }
-          mouse.setState('dazed', 0.08);
-        }
-        // the "phew": he sits there a moment, shakes his head, swallows
-        const u = t - F2.stop; mp.copy(Q1); mp.y = end2 === ENDS.sack ? 0.6 * Math.max(0, Math.sin(Math.PI * clamp(u / 0.25))) : 0; mouse.root.rotation.set(0, end2.face, 0);
-        if (u > 0.45) mouse.setState('freeze', 0.15);
-        SHK.t = t; SHK.k = bump(u, 0.5, 0.95, 0.06, 0.08); mouse.override = u > 0.45 ? shakePose : null;
-        if (u > 1.0 && !this.gulp) { this.gulp = true; g.audio?.sfx('gulp'); }
-      }
-      // the lens: whipped round after him (always on him, low), arriving where it will hold his face for the beat
-      const k = ease.inOutCubic(clamp((t - 0.03) / (F2.stop + 0.15))), ka = smooth(t / 0.14);
-      c2.px = lerp(this.c0.px, Q1.x + end2.cam.x, k); c2.py = lerp(this.c0.py, end2.cam.y, k); c2.pz = lerp(this.c0.pz, Q1.z + end2.cam.z, k);
-      c2.tx = lerp(this.c0.tx, mp.x, ka); c2.ty = lerp(this.c0.ty, mp.y + 1.1, ka); c2.tz = lerp(this.c0.tz, mp.z, ka);
-      dir.free(c2.px, c2.py, c2.pz, c2.tx, c2.ty, c2.tz, lerp(48, 40, k), 0.1 * Math.sin(clamp((t - F2.hit) / 0.6) * 9) * (1 - k), 90);
-      g.focusAt(mp.x, mp.y + 1, mp.z);
-    },
-    onExit(g) { mouse.override = null; },
-  });
 
   // ================================================================== the chef, every frame
   const chefPerform = (g, dt) => {
@@ -447,7 +493,7 @@ export function buildChaos(game, X) {
   };
 
   // ================================================================== per frame (called by the story after its clip)
-  const clips = [table, fling1, traffic, fling2];
+  const clips = [table, fling1, traffic];
   const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
@@ -457,39 +503,29 @@ export function buildChaos(game, X) {
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
     // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
-    const down = c === fling1 || c === traffic || c === fling2; if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
+    const down = c === fling1 || c === traffic; if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
   };
   return {
-    clips, update, chefPerform, hazards: [...TH, ...XH], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c),
+    clips, update, chefPerform, hazards: [...TH, ...XH], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
     reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; },
+    /** a restart (one hit = back to the start): nothing of the last attempt stays on the floor - every one of them back off-stage */
+    restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } this.reset(); },
     reroll(g) {
       const rng = g.rng, used = new Set();
       // the table (chef.js rolls the panic from these: the same six draws as ever, so the traffic's dice do not move)
       const dr = [rng(), rng.range(-1.2, 1.2), rng(), rng.range(-1.2, 1.2), rng(), rng.range(-1.2, 1.2)];
       PN.RUN.scream = rng() < 0.6 ? 'TOPO!!!' : 'UN TOPO!!!';
-      const e2 = Math.floor(rng() * 4096) % 2;
-      // the traffic: which pattern at the first crossing (the gap in the middle / two lanes from one side), the beats, the calls
-      rng.pick([0, 1, 2]);      // (the play pass: the 'pair' left him nothing to do at the first crossing - the gap was where he lands - and 'east2'
-      // put him in the one lane the last trolley cannot reach. Only 'west2' asks for a move at both. The draw is kept: the dice after it do not move)
-      const pat = 'west2';
-      X1w.off = pat === 'east2'; X1e.off = pat === 'west2';
-      X1w.stop = pat === 'west2' ? -1.5 : 1.5; X1w.lanes = pat === 'west2' ? [1, 0] : pat === 'pair' ? [1] : [];
-      X1e.stop = pat === 'east2' ? -1.5 : 1.5; X1e.lanes = pat === 'east2' ? [-1, 0] : pat === 'pair' ? [-1] : [];
-      X1e.range = X1e.stop + 6;
-      // X3: two lanes, or just the near one (then the shove catches him all the same)
-      rng(); const two = pat !== 'west2'; X3.stop = two ? -1.5 : 1.5;      // (after west2 he is in the left lane: one swipe, never two in one breath; after the pair, in the middle: two lanes, so there is always a move to make)
-      X3.lanes = two ? [-1, 0] : [-1]; X3.range = X3.stop + 6;
-      for (const x of [X1w, X1e, X2, X3]) { x.sHit = x.sBase + rng.range(-0.8, 0.8); x.failCount = 0; }
-      // (the play lens all the way: the three lanes and what is coming always in the picture)
-      traffic.camKeys = [{ s: 0, ...CAM }, { s: END_X, ...CAM }];
-      X1w.lines.call = rng.pick(['PERMESSO!', 'LARGO, LARGO!', 'ATTENZIONE!']); X1w.lines.react = pat === 'east2' ? null : null;
-      X2.lines.call = rng.pick(['CALDO CALDO, SCOTTA!', 'OCCHIO! PASSO IO!']); X2.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MADONNA SANTA!']);
-      X3.lines.react = rng.pick(['ODDIO, UN TOPO!', 'MAMMA MIA, CHE SCHIFO!']);
+      // the floor: which side the waiter who kicks is crossing from, the beats, the calls. (The trolley always comes from the pass
+      // side, west: on the dish station's side there is no room for it to roll in from.)
+      const ks = KICK.side;      // (he comes from the south aisle's side: on the other, the dishwasher's corner has no room to walk in from)
+      KICK.lines.see = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
+      KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.2 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.42-1.46 s apart; out from under the trolley ~0.2 s before END_X)
+      traffic.camKeys = [{ s: 0, ...CAM }, { s: END_X, ...CAM }];      // (the play lens all the way: the three lanes and what is coming always in the picture)
+      CART.lines.call = null; CART.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MAMMA MIA, CHE SCHIFO!']);      // (one line: as he sees the rat and hauls up)
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
-      end2 = e2 ^ (land1 === LANDS.wall) ? ENDS.sack : ENDS.shelf; parked.visible = end2 === ENDS.shelf; sackM.visible = end2 === ENDS.sack; XA.off = end2 === ENDS.shelf;      // (where the wheel spins him to)
       PN.reroll(g, dr); place();
-      g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} end=${end2 === ENDS.sack ? 'sack' : 'shelf'} first=${pat} last=${X3.lanes.join(',')}`;      // (for the tools: which variants this run plays)
+      g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} kick=${ks > 0 ? 'right' : 'left'}`;      // (for the tools: which variants this run plays)
     },
   };
 }
