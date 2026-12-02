@@ -56,13 +56,13 @@ const headFacets = (target) => (mesh, S) => ({ target, borderW: 60, importance: 
 // on top of a face mask; big planes on the hat, the hair and the back of the skull; fairly even triangles that still find the
 // creases; the lips may never be welded together (they open with the jaw); and the per-facet tone barely varies on skin.
 const headFacetsV2 = (F, target, lo = false) => (mesh, S) => {
-  const k = 1 / 0.66, E = F.eye, W = F.w, ji = S.rig.index('jaw'), hat = S.matIndex.hat, hair = S.matIndex.hair;
+  const k = 1 / 0.66, E = F.eye, W = F.w, ji = S.rig.index('jaw'), hat = S.matIndex.hat, hair = S.matIndex.hair, NZ = F.noseZ ?? 3.2;
   const cl = (v) => Math.max(0, Math.min(1, v)), ss = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, bump = (d, r) => 1 - ss(r * 0.5, r, d);
   // skin is a few big planes (importance below 1); the features take the budget
   const imp = (x, y, z, v) => {
     x *= k; y *= k; z *= k; const ax = Math.abs(x), m = mesh.mat[v * 4], M = S.matIndex;
     const eye = bump(Math.hypot(ax - E.x * W, (y - E.y) * 1.1, (z - E.z - 0.5) * 0.6), 1.0);
-    const nose = bump(Math.hypot(ax * 1.0, (y - 2.1) * 0.75, (z - 3.2) * 0.8), 1.0);
+    const nose = bump(Math.hypot(ax * 1.0, (y - 2.1) * 0.75, (z - NZ) * 0.8), 1.0);
     const mouth = bump(Math.hypot(ax * 0.7, (y - 1.0) * 1.6, (z - 2.0) * 0.5), 0.95);
     const ear = bump(Math.hypot((ax - 3.0) * 1.2, (y - 2.6) * 0.7, z * 0.8), 0.9);
     const front = ss(0.2, 1.6, z);
@@ -71,7 +71,7 @@ const headFacetsV2 = (F, target, lo = false) => (mesh, S) => {
     else if (m === hair) s = 0.3 + (lo ? 0.7 : 0.95) * front;                             // moustache and brows: their outlines are the face's drawing. The hair at the back is a few big blocks
     else if (m === M.eyewhite) s = lo ? 1.3 : 1.9;
     else if (m === M.tooth) s = lo ? 1.6 : 2.2;
-    else if (m === M.mouth || m === M.tongue) s = lo ? 0.7 : 1.0;
+    else if (m === M.mouth || m === M.tongue) s = F.mouth === 'shut' ? 0.45 : lo ? 0.7 : 1.0;       // (a shut mouth: its inside only shows in a shout)
     return s;
   };
   // the jaw weight of each vertex: a collapse may not join two vertices that move differently when the mouth opens
@@ -98,7 +98,8 @@ for (const [name, F] of Object.entries(FACES)) {
     const mo = { cell: 0.085, aoStep: 0.16, thick: 0.6, smoothW: 4, relax: 1 }, S = sculptHead(F), t0 = Date.now(), mesh = meshSculpt(S, mo), t1 = Date.now(); finishHead(F)(mesh, S);
     console.log(`   head.${name}: ${S.prims.length} prims, meshed ${mesh.index.length / 3} tris in ${((t1 - t0) / 1000).toFixed(1)}s, painted in ${((Date.now() - t1) / 1000).toFixed(1)}s`);
     const clean = splitNonManifold(mesh); if (clean !== mesh) console.log(`   pulled apart ${clean.nmFixed} of ${clean.nmBad} pinched edges`);
-    addMesh('head.' + name, clean, S, headFacetsV2(F, 2600), S.extra); addMesh('head.' + name + '.lo', clean, S, headFacetsV2(F, 1100, true), S.extra); continue;
+    const [nHi, nLo] = F.facets || [2600, 1100];
+    addMesh('head.' + name, clean, S, headFacetsV2(F, nHi), S.extra); addMesh('head.' + name + '.lo', clean, S, headFacetsV2(F, nLo, true), S.extra); continue;
   }
   add('head.' + name, sculptHead(F), { cell: 0.125, aoStep: 0.18, thick: 0.6, smoothW: 4, relax: 4 }, finishHead(F), headFacets(1150)); add('head.' + name + '.lo', sculptHead(F), { cell: 0.26, aoStep: 0.22, thick: 0.6, smoothW: 2 }, finishHead(F), headFacets(460));
 }
