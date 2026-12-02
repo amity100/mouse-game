@@ -122,7 +122,7 @@ export class Human {
     for (const m of skinGroup.children) if (!this.bodyMeshes.includes(m)) m.castShadow = false;
     this.fingers = [hl.byName, hr.byName];
     // ---- the apron: real cloth, drawn two-sided
-    if (models.has('body.' + opt.body + '.cloth')) { const cm = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.cloth')), M.cloth); cm.bind(bodySkel, new THREE.Matrix4()); cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; skinGroup.add(cm); this.cloth = cm; }
+    if (opt.cloth !== false && models.has('body.' + opt.body + '.cloth')) { const cm = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.cloth')), M.cloth); cm.bind(bodySkel, new THREE.Matrix4()); cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; skinGroup.add(cm); this.cloth = cm; }
 
     // ---- eyes: fixed glossy spheres; the shader paints iris and pupil where he is looking. The lids are part of the sculpted head.
     this.eyes = [];

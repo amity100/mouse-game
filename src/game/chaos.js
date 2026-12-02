@@ -457,7 +457,7 @@ export function buildChaos(game, X) {
   const mkWaiter = (head, scale, skin, hair) => () => { const h = new Human(game.app.models, { body: 'waiter', head, scale, skin, iris: 0x2e1c10, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair }, buttons: null }); game.people.push(h); return h; };
   const waiterB = mkWaiter('cookC', 0.96, 0xa8714c, 0x15100d);
   const END_X = 53.5;      // (the hand-off: path PX and this point do not move)
-  const KICK = new Kick(game, { sHit: 22.5, side: 1, who: 'waiterA' });
+  const KICK = new Kick(game, { sHit: 22.5, side: 1, who: 'waiterK' });
   // (round 2, the owner: a trolley that PASSES. A waiter crossing the floor at his own walking pace towing a low banquet trolley
   // behind him - its cloth a hand above the tiles - that happens to be right across the rat's way as he gets there: flat under it.
   // Neither stops; on they go, out of the picture. He walks AHEAD of it, so nobody crosses in front of the lens after the rat has gone
