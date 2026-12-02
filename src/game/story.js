@@ -23,15 +23,15 @@ import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
-import { buildChaos, CrossCart, inView } from './chaos.js';
+import { buildChaos, inView, sideRng } from './chaos.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
-// ONE HIT = BACK TO THE START (the owner): where a hit (and AGAIN on the end card) sends him back to - round 2: the last, empty
-// stretch of the tutorial, after he has broken into the run (the opening and the lessons are not played again: he has the cheese
-// and knows the moves). From here he runs ~2.2 s at full speed before the broom starts to go. With &rewind=1 (a test flag) a hit
-// goes back a second or two instead, as before.
-export const RETRY = { clip: 'sneak', s: 72.5 };
+// ONE HIT = BACK TO THE START (the owner): where a hit (and AGAIN on the end card) sends him back to - round 3: the first stride
+// of the kitchen run, just after the tutorial's lessons (the opening and the lessons are not played again: he has the cheese and
+// knows the moves). From here he runs ~2 s at full speed round the counter's end and up the west floor before the broom goes.
+// With &rewind=1 (a test flag) a hit goes back a second or two instead, as before.
+export const RETRY = { clip: 'kitchen', s: 0 };
 const _v = V(0, 0, 0), _w = V(0, 0, 0), _f = {}, _g = {};
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
 
@@ -39,7 +39,7 @@ const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b
 // A broom stands at the aisle's edge (propped, leaning back towards the north wall). A wobble ... it slips, falls across the aisle with a clatter and
 // lies flat right across all three lanes, low: the one answer is a jump. Nobody's doing - it simply goes (the cause in the
 // picture: it is seen standing, wobbling, falling). Everything is a function of tti, so the opening, a rewind and slow motion agree.
-const T_WOB = 1.85, T_TIP = 1.4, T_FLAT = 1.0;      // (tti: it starts to rock / goes / is down - the opening's tail shows the rocking. Round 1: it goes 1.4 s ahead, falling as fast as ever)
+const T_WOB = 1.75, T_TIP = 1.3, T_FLAT = 0.9;      // (tti: it starts to rock / goes / is down. Round 3: back to the pre-round-1 timing - no early rocking)
 class Topple extends Hazard {
   constructor(game, path, sHit, o) {
     super({ type: 'broom', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: T_TIP, cause: T_WOB, coilAt: 0.3, zone: [0.7, 0.9], fail: 'trip', marker: false, slow: false, slowScale: 1, lead: 80, linger: 40, sHit, ...o });
@@ -77,68 +77,116 @@ class Topple extends Hazard {
 }
 
 // ------------------------------------------------------------------------------------------------ the tutorial's lessons
-// Things that simply lie about the west floor (nobody has noticed the rat yet): a mop bucket standing in his lane (step aside), a
-// hose lying right across (jump), a wooden drying rack with its cloths hanging low across the way (slide). A miss is no fail: he
-// knocks into it - the bucket tips and skids off, the hose jerks, the cloths swing - staggers, and runs on.
-const WOODR = { color: 0x9a6a3c, rough: 0.75, tone: 0.2, jit: 0.04 };
-function buildBucket() {
-  return mesh((b) => { b.push([0, 0, 0], null, 0.82); PR.mopBucket(b, 0, 0, 0, 0.4); b.pop(); b.add(F.cyl(1.85, 1.85, 0.12, 9), { pos: [0, 3.2, 0], color: 0x6a7a78, rough: 0.2, tone: 0.3 }); });      // (with dirty water in it)
-}
-function buildHose() {      // a green garden hose snaking right across the aisle, a brass nozzle at one end
-  return mesh((b) => {
-    const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14, x = -8.5 + 17 * u; pts.push([x, 0.42, 0.9 * Math.sin(u * 7.5) + 0.4 * Math.sin(u * 17)]); }
-    for (let i = 0; i < pts.length - 1; i++) PR.beam(b, pts[i], pts[i + 1], 0.84, { color: 0x3f8a2b, rough: 0.55, tone: 0.24 });
-    PR.beam(b, pts[pts.length - 1], [9.6, 0.45, pts[pts.length - 1][2] + 0.3], 0.62, { color: C.brass, metal: 1, rough: 0.35, tone: 0.26 });
-  });
-}
-function buildRack() {      // a clothes horse standing across the aisle: tea towels hanging from its top rail to a hand above the tiles
-  const HB = 2.05, TOP = 6.4;
-  return mesh((b) => {
-    for (const x of [-6.9, 6.9]) { PR.beam(b, [x, 0, -1.3], [x, TOP + 0.3, 0], 0.42, WOODR); PR.beam(b, [x, 0, 1.3], [x, TOP + 0.3, 0], 0.42, WOODR); PR.beam(b, [x, 1.0, -1.05], [x, 1.0, 1.05], 0.3, WOODR); }
-    PR.beam(b, [-7.2, TOP, 0], [7.2, TOP, 0], 0.4, WOODR); PR.beam(b, [-7.2, TOP - 1.2, 0.25], [7.2, TOP - 1.2, 0.25], 0.3, WOODR);
-    const cols = [0xf2ede2, 0xb8433a, 0xece3cf, 0x7a8f5a, 0xf2ede2, 0xc9a24a];      // (kitchen tea towels: cream, brick, linen, sage, cream, mustard)
-    for (let i = 0; i < 6; i++) {
-      const x0 = -6.3 + i * 2.1, w = 1.95, hang = TOP - HB;
-      b.add(F.tbox(w, hang, 0.1, 0.02, 0), { pos: [x0 + w / 2, HB + hang / 2, 0.05 + (i % 2) * 0.12], rot: [0.03 * (i % 3 - 1), 0, 0.02 * (i % 2 ? 1 : -1)], color: cols[i], rough: 0.9, tone: 0.12 });
-      b.add(F.tbox(w, 0.28, 0.13, 0, 0), { pos: [x0 + w / 2, HB + 0.5, 0.06 + (i % 2) * 0.12], color: cols[i] === 0xf2ede2 ? 0xc8231f : 0xf2ede2, rough: 0.9, tone: 0.1 });      // (a stripe near the hem)
+// (round 3, the owner: "there can be static things, but not a person ... the obstacles at the start should be very random ... the
+// trolley should really look like it was just left there at random, and really carry some food".) Things a kitchen has lying
+// about, set down or dropped as if by accident, one on the floor of the pass aisle for each move - which thing, its exact spot, its
+// angle and the side its pile stands on roll per run (its own dice: story.js rollLessons):
+//   STEP   a little crate of tomatoes or a basket of onions set down a touch askew in the middle of the aisle: step aside
+//   JUMP   a sack of flour slumped off its pile right across the aisle, or a bundle of leeks spilled out of a crate: over it
+//   SLIDE  a two-shelf service trolley (13 long) parked at an angle by the counter, loaded with food, its lower shelf at his head: flat under it
+// What each covers is what it is: the crate stays inside the middle lane, the sack, the leeks and the trolley reach well past
+// the outer lanes. A miss is no fail: he knocks into it (the crate tips, flour puffs, the leeks scatter, the trolley rocks),
+// staggers and runs on. (Local frame of a lesson: x across the run, to his right; z along it, ahead; y up.)
+const WOODR = { color: 0x9a6a3c, rough: 0.75, tone: 0.2, jit: 0.04 }, STEELR = { color: 0xc9ced2, metal: 0.8, rough: 0.3, tone: 0.26, pair: false, dent: 0.14 };
+const LESSON_PROPS = {
+  // a small produce crate (3.0 across x 2.4 along), heaped with tomatoes
+  tomatoes: (b) => { PR.crate(b, 0, 0, 0, { w: 3.0, h: 2.0, d: 2.4 }); for (let i = 0; i < 7; i++) PR.tomato(b, -0.95 + (i % 3) * 0.95 + (i > 5 ? 0.45 : 0), 1.55 + (i > 2 ? 0.35 : 0) + (i > 5 ? 0.35 : 0), -0.55 + ((i / 3) | 0) * 0.55, 0.78, true); },
+  // a wicker basket of onions (r 1.45)
+  onions: (b) => {
+    b.add(F.lathe([[0, 0], [1.15, 0], [1.3, 0.3], [1.45, 1.6], [1.5, 1.75], [1.36, 1.75], [1.22, 0.35], [0, 0.32]], 9), { color: 0xb08a4a, color2: 0xd2ad66, rough: 0.85, tone: 0.24, jit: 0.05 });
+    for (const y of [0.55, 1.05]) b.add(F.cyl(1.36 + y * 0.09, 1.34 + y * 0.09, 0.16, 9, true), { pos: [0, y, 0], color: 0x8a6430, rough: 0.9, tone: 0.2 });
+    for (let i = 0; i < 6; i++) { const a = i * 1.2 + 0.3, r = i < 5 ? 0.62 : 0; PR.onion(b, Math.cos(a) * r, 1.1 + (i === 5 ? 0.45 : 0), Math.sin(a) * r, 0.9); }
+  },
+  // a sack of flour slumped right across (11.6 long, low), its open neck spilling a little flour; its pile stands by the counter (x ~ +9)
+  sack: (b) => {
+    b.add(F.lump(1, 1, (v) => { const k = 1 + 0.08 * Math.sin(v.x * 3.3 + 1) * Math.sin(v.z * 4.1) + 0.05 * Math.sin(v.y * 6 + v.x * 3); v.multiplyScalar(k); if (v.y < -0.6) v.y = -0.6 - (v.y + 0.6) * 0.15; }),
+      { pos: [-1.0, 0.62, 0], rot: [0, 0.05, 0.03], scale: [4.9, 0.95, 2.2], color: 0xc9bc9c, color2: 0xebe2cc, rough: 0.95, tone: 0.16, pair: false });
+    for (const x of [-3.6, -3.1]) b.add(F.tbox(0.32, 0.12, 3.6, 0, 0), { pos: [x, 1.52, 0], rot: [0, 0.05, 0], color: 0x2f5b9a, rough: 0.9, tone: 0.12 });      // (the mill's blue bands printed on it)
+    b.add(F.tbox(2.6, 0.1, 2.0, 0, 0), { pos: [-1.0, 1.55, 0], color: 0xb8261e, rough: 0.9, tone: 0.12 });      // (and its red label: FARINA)
+    b.add(F.lathe([[0.75, 0], [0.55, 0.35], [0.95, 0.9], [0, 0.85]], 6), { pos: [3.9, 0.75, 0.1], rot: [0, 0, -1.45], scale: [1.1, 1, 0.9], color: 0xc9b088, rough: 0.9, tone: 0.2 });      // the neck, open
+    PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
+    PR.sack(b, 6.6, 0, 1.5, { s: 0.82, ry: 0.4, color: 0xd2bc8e }); PR.sack(b, 6.8, 0, -1.6, { s: 0.78, ry: -0.3, color: 0xc9b083 }); PR.sack(b, 6.7, 3.3, -0.1, { s: 0.6, ry: 1.2, color: 0xd8c496 });
+  },
+  // a bundle of leeks spilled across from a crate tipped on its side by the counter (x ~ +9)
+  leeks: (b) => {
+    const leek = (x, z, ry, len, y = 0.45) => {
+      b.push([x, y, z], [0, ry, 0]);
+      b.add(F.cyl(0.46, 0.42, len * 0.55, 6), { pos: [-len * 0.2, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xece6cf, color2: 0xf6f2e2, rough: 0.6, tone: 0.14 });      // the white shaft
+      b.add(F.cone(0.55, len * 0.5, 5), { pos: [len * 0.31, 0.05, 0], rot: [0, 0, -Math.PI / 2], scale: [1, 1, 0.6], color: 0x3f7a2c, color2: 0x6aa04a, rough: 0.6, tone: 0.2 });      // the green fan
+      b.add(F.cone(0.3, 0.5, 5), { pos: [-len * 0.49, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xc9c0a0, rough: 0.9, tone: 0.2 });      // the root
+      b.pop();
+    };
+    const L = [[-3.2, -0.6, 0.12, 6.4], [-0.8, 0.5, -0.1, 6.8], [1.4, -0.3, 0.18, 6.2], [2.8, 0.5, -0.06, 6.4], [-2.4, 1.2, 0.3, 6.0], [0.2, -1.3, -0.22, 6.4], [1.9, 1.4, 0.08, 5.8]];
+    L.forEach(([x, z, ry, len], i) => leek(x, z, ry, len, i > 4 ? 0.95 : 0.45));
+    b.push([6.5, 0, 0.3], [0, 0.35, 0]); b.push([0, 1.8, 0], [0, 0, -1.5]); PR.crate(b, 0, -1.8, 0, { w: 3.6, h: 3.4, d: 4.0 }); b.pop(); b.pop();      // (the crate they came out of, on its side)
+    leek(5.6, 0.2, 2.8, 5.6, 1.0); leek(6.0, 1.2, 3.0, 5.2, 1.6);
+  },
+  // a two-shelf service trolley (15 across x 5.4 along), parked: lower shelf underside at 2.2, upper at 5.6; the push bar at its +x end
+  // a two-shelf service trolley (13 across x 5.4 along), parked: WIRE shelves (a steel rim and rods), the lower one's underside at 2.2,
+  // the upper at 4.3; the push bar at its +x end. What it carries stands at its two ends (|x| > 4.6), the middle of both shelves open:
+  // from the lens behind him he is seen through the rods as he goes under it and out the other side - never hidden by the bread.
+  trolley: (b, load) => {
+    const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 4.3, ROD = { color: 0xb8bec4, metal: 0.8, rough: 0.35, tone: 0.2, pair: false };
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.add(F.cyl(0.24, 0.24, S2 + 0.4, 6), { pos: [sx * (LX - 0.4), (S2 + 0.4) / 2 + 0.3, sz * (WZ - 0.35)], ...STEELR }); b.push([sx * (LX - 0.4), 0.55, sz * (WZ - 0.35)]); PR.wheel(b, 0.55, 0.4); b.pop(); }
+    for (const y of [S1, S2]) {
+      for (const sz of [-1, 1]) b.add(F.tbox(LX * 2, 0.42, 0.2, 0, 0), { pos: [0, y + 0.21, sz * (WZ - 0.1)], ...STEELR });      // the rim, long sides
+      for (const sx of [-1, 1]) b.add(F.tbox(0.2, 0.42, WZ * 2, 0, 0), { pos: [sx * (LX - 0.1), y + 0.21, 0], ...STEELR });      // the rim, short sides
+      for (let i = 1; i < 10; i++) b.add(F.tbox(LX * 2 - 0.2, 0.08, 0.08, 0, 0), { pos: [0, y + 0.3, -WZ + i * WZ / 5], ...ROD });      // the rods
     }
-  });
-}
+    PR.beam(b, [LX + 0.5, S2 + 1.9, -WZ + 0.5], [LX + 0.5, S2 + 1.9, WZ - 0.5], 0.42, { color: 0x2a2a2e, rough: 0.5, tone: 0.2 });      // the push bar (black grip)
+    for (const sz of [-1, 1]) PR.beam(b, [LX - 0.4, S2 + 0.2, sz * (WZ - 0.5)], [LX + 0.5, S2 + 1.9, sz * (WZ - 0.5)], 0.22, STEELR);
+    const T = S2 + 0.38, B = S1 + 0.38;
+    if (load === 0) { PR.cheeseWheel(b, -5.3, T, 0.1, { r: 1.05, h: 1.0 }); PR.loaf(b, 5.3, T, -1.0, { ry: 1.5, s: 0.7 }); PR.loaf(b, 5.4, T, 1.0, { ry: 1.7, s: 0.7 }); PR.crate(b, -5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.tomato(b, -5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.66); PR.sack(b, 5.3, B, 0, { s: 0.36, ry: 0.2, color: 0xcdb48a }); }
+    else if (load === 1) { PR.plateStack(b, -5.3, T, 0, 4, 1.05); PR.pot(b, 5.3, T, 0, { r: 1.0, h: 1.2, color: C.copper, seg: 9, lid: true }); PR.loaf(b, -5.3, B, -0.9, { ry: 1.5, s: 0.7 }); PR.loaf(b, -5.4, B, 1.0, { ry: 1.6, s: 0.65 }); PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.onion(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.7); }
+    else { for (const x of [-5.3, 5.4]) PR.baguette(b, x, T, 0, { len: 4.6, ry: Math.PI / 2 + (x > 0 ? 0.1 : -0.08), s: 0.85 }); PR.baguette(b, -5.0, T + 0.5, 0.3, { len: 4.2, ry: Math.PI / 2 + 0.2, s: 0.8 }); PR.cheeseWheel(b, -5.3, B, 0, { r: 1.05, h: 0.9 }); PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.tomato(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.66); }
+  },
+};
+// (which props each move may be, and what it is to the rules: kind, the half-extents it really covers (across, along), its height)
+const LESSON_KIND = { step: ['tomatoes', 'onions'], jump: ['sack', 'leeks'], slide: ['trolley'] };
+const LESSON_FOOT = { tomatoes: [1.5, 1.2], onions: [1.5, 1.5], sack: [5.4, 1.15], leeks: [5.9, 1.9], trolley: [6.5, 2.7] };
 class Lesson extends Hazard {
-  constructor(game, path, sHit) {
-    super({ type: 'lesson', kind: 'lane', lanes: [0], aim: 'fixed', tele: 1.8, zone: [1.8, 1.8], marker: false, slow: false, slowScale: 1, lead: 60, linger: 24, sHit, fail: 'trip' });
-    this.game = game; this.path = path; this.what = null; this.lane = 0; this.knockT = -1; this.off = true;
+  constructor(game, path) {
+    super({ type: 'lesson', kind: 'lane', lanes: [0], aim: 'fixed', tele: 1.3, zone: [2.5, 2.5], marker: false, slow: false, slowScale: 1, lead: 140, linger: 30, sHit: 0, fail: 'trip' });
+    this.game = game; this.path = path; this.what = null; this.prop = null; this.knockT = -1; this.off = true;
     this.root = new THREE.Group(); this.root.visible = false; game.scene.add(this.root);
-    this.m = { step: buildBucket(), jump: buildHose(), slide: buildRack() };
-    for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k === 'step'; this.root.add(this.m[k]); }      // (the phone budget: only the bucket casts a shadow draw; the hose lies flat, the rack's cloths are thin)
+    this.m = {};
+    for (const k in LESSON_PROPS) {
+      if (k === 'trolley') { for (let i = 0; i < 3; i++) this.m['trolley' + i] = mesh((b) => LESSON_PROPS.trolley(b, i)); }
+      else this.m[k] = mesh((b) => LESSON_PROPS[k](b));
+    }
+    for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k === 'tomatoes' || k === 'onions'; this.root.add(this.m[k]); }      // (the phone budget: the low things and the trolley cast no shadow draw - the baked floor and the lens carry them)
   }
-  /** what this slot teaches this run (null: nothing here); lane: the bucket's lane */
-  set(what, lane = 0) {
-    this.what = what; this.off = !what; this.knockT = -1; this.stumbled = false;
-    for (const k in this.m) { this.m[k].visible = k === what; this.m[k].position.set(0, 0, 0); this.m[k].rotation.set(0, 0, 0); }
-    this.root.visible = !!what; if (!what) return;
-    this.kind = what === 'step' ? 'lane' : what === 'jump' ? 'low' : 'high'; this.lanes = what === 'step' ? [lane] : [-1, 0, 1];
-    this.zone = what === 'step' ? [1.8, 1.8] : what === 'jump' ? [1.1, 1.1] : [1.2, 1.2]; this.h = 1.0; this.coilAt = what === 'jump' ? 0.3 : 0;
-    const f = this.path.at(this.sHit, _f), lat = what === 'step' ? lane * L.lane : 0;
-    this.root.position.set(f.x + f.rx * lat, 0, f.z + f.rz * lat); this.root.rotation.set(0, f.heading, 0);
+  /** this run's lesson: what (step / jump / slide), which prop (and load), where (s along the path), across offset, yaw, mirrored */
+  set(o) {
+    this.what = o?.what ?? null; this.off = !this.what; this.knockT = -1; this.stumbled = false; this.o = o;
+    for (const k in this.m) this.m[k].visible = false;
+    this.root.visible = !!this.what; if (!this.what) return;
+    const key = o.prop === 'trolley' ? 'trolley' + (o.load ?? 0) : o.prop; this.prop = this.m[key]; this.prop.visible = true; this.prop.position.set(0, 0, 0); this.prop.rotation.set(0, o.flip ? Math.PI : 0, 0);
+    this.sHit = o.s; const f = this.path.at(this.sHit, _f), foot = LESSON_FOOT[o.prop], c = Math.cos(o.yaw), s = Math.abs(Math.sin(o.yaw));
+    this.root.position.set(f.x + f.rx * o.off, 0, f.z + f.rz * o.off); this.root.rotation.set(0, f.heading + o.yaw, 0);
+    // what it covers along the run (its footprint turned by yaw; across the outer lanes, a long thing's angle moves it along a little)
+    const al = foot[1] * c + foot[0] * s * (o.what === 'step' ? 1 : 0) + (o.what === 'step' ? 0 : Math.min(foot[0], 4.5 + Math.abs(o.off)) * s);
+    this.kind = o.what === 'step' ? 'lane' : o.what === 'jump' ? 'low' : 'high'; this.lanes = o.what === 'step' ? [0] : [-1, 0, 1];
+    this.zone = o.what === 'step' ? [al + 1.1, al + 1.1] : o.what === 'jump' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3];
+    this.h = 1.0; this.coilAt = o.what === 'jump' ? 0.3 : 0;
   }
-  onReset() { this.knockT = -1; this.stumbled = false; if (this.what) for (const k in this.m) { this.m[k].position.set(0, 0, 0); this.m[k].rotation.set(0, 0, 0); } }
+  onReset() { this.knockT = -1; this.stumbled = false; if (this.prop) { this.prop.position.set(0, 0, 0); this.prop.rotation.set(0, this.o?.flip ? Math.PI : 0, 0); } }
   onShow() { this.root.visible = !!this.what; }
   /** a miss: no fail - he knocks into it and staggers on */
   soft(game) {
-    this.knockT = 0; const p = this.root.position;
+    this.knockT = 0; const p = game.mouse.root.position;
     game.mouse.bump(1.4); game.mouse.flinch?.(0.9, 0); game.director.shake(0.12); game.director.punch(2); navigator.vibrate?.(25);
-    game.audio?.sfx('bump', 1); game.audio?.sfx(this.what === 'step' ? 'clatter' : this.what === 'jump' ? 'thud' : 'swish', 0.7);
-    game.fx.dust(p.x, 0, p.z, 5, 2.5, 0.5);
+    game.audio?.sfx('bump', 1); game.audio?.sfx(this.what === 'step' ? 'clatter' : this.what === 'jump' ? 'thud' : 'clang', 0.7);
+    if (this.o.prop === 'sack') game.fx.dust(p.x, 0.5, p.z, 10, 3.5, 0.9); else game.fx.dust(p.x, 0, p.z, 5, 2.5, 0.5);
   }
   anim(tti, dt, game) {
-    // (gone flat on the hand's word, well before the rack - at a creep a slide alone would be over before he gets there: he stays down until he is under it)
+    // (gone flat for the trolley on the hand's word: he stays down until he is out from under it)
     if (this.what === 'slide' && game?.player.sliding && tti > 0 && tti < this.tele + 0.2) game.player.hold = true;
     if (this.knockT < 0 || !this.what) return;
-    const t = (this.knockT += dt), m = this.m[this.what];
-    if (this.what === 'step') { const u = ease.outCubic(clamp(t / 0.3)); m.rotation.set(-1.45 * u, 0.4 * u, 0); m.position.set(0.8 * u, 0.6 * Math.sin(Math.PI * clamp(t / 0.3)), 2.6 * u); }      // (tipped over, skidding on)
-    else if (this.what === 'jump') { const k = Math.exp(-6 * t); m.position.set(0, 0.35 * k * Math.abs(Math.sin(t * 22)), 0.8 * (1 - k)); }      // (the hose jerks and drags a little)
-    else { const k = Math.exp(-3 * t); m.rotation.set(0.32 * k * Math.sin(t * 9), 0, 0); }      // (the rack rocks, the cloths swing)
+    const t = (this.knockT += dt), m = this.prop, fl = this.o.flip ? Math.PI : 0;
+    if (this.what === 'step') { const u = ease.outCubic(clamp(t / 0.3)); m.rotation.set(-1.2 * u, fl + 0.5 * u, 0); m.position.set(0.6 * u * Math.sign(this.o.off || 1), 0.5 * Math.sin(Math.PI * clamp(t / 0.3)), 2.2 * u); }      // (knocked over, skidding on)
+    else if (this.what === 'jump') { const k = Math.exp(-6 * t); m.position.set(0, 0.25 * k * Math.abs(Math.sin(t * 22)), 0.6 * (1 - k)); }      // (shoved along a little)
+    else { const k = Math.exp(-3.5 * t); m.rotation.set(0.05 * k * Math.sin(t * 14), fl, 0.03 * k * Math.sin(t * 11)); m.position.set(0, 0, 0.5 * (1 - k)); }      // (the trolley rocks and rolls back a hand)
   }
 }
 
@@ -156,7 +204,6 @@ export function buildStory(game) {
   // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
   const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 80 };      // (vmax: room above the ~70 deg frame for the speed kicks)
   const CAM0 = { ...CAM, dist: 13, height: 16.5, follow: 0.6 };
-  const CAMC = { ...CAM0, height: 22, lookY: 0 };      // (round the poster's corner, off the sneak into the north aisle: high over the delivery crates)
   const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
   // (on the table: wider, so the people beside it read whole - the chef on the aisle side, the cooks across it - following the
   // rat's lane less, and tipped down a little: less of the hanging copper, more of the runway)
@@ -170,12 +217,18 @@ export function buildStory(game) {
   const freeLerp = (a, b, k, fov, vmax = 90) => dir.free(lerp(a.px, b.px, k), lerp(a.py, b.py, k), lerp(a.pz, b.pz, k), lerp(a.tx, b.tx, k), lerp(a.ty, b.ty, k), lerp(a.tz, b.tz, k), fov, 0, vmax);
 
   // ================================================================== the route
-  // A: out of the north-west corner (the crate of the title), east along the NORTH aisle, then crate -> stool -> table top,
+  // (round 3: no loop. He starts FARTHER off, in the pass aisle - between the pasta counter and the pass - and runs the kitchen's
+  //  own way round to the table, at full speed from the first stride: west down the pass aisle (the tutorial: three things lying
+  //  about), round the west end of the counter, north up the open west floor (the broom), east into the north aisle, and the crate,
+  //  the stool and the table as before - X_LAND and everything on the table unchanged.)
+  // T: the tutorial, the pass aisle west to the retry point (RETRY: the kitchen run's first stride, after the lessons)
+  const AN = L.aisleN, TZ = L.tableZ, AP = L.aisleP, X_T0 = 28, X_RET = -60, XN = -79;      // (XN: the west floor leg - east of the wet-floor sign and the mop man's corner, west of the table's end)
+  const PTU = new Path([{ x: X_T0, z: AP }, { x: X_RET, z: AP }]);
+  // A: from the retry point round the counter's end, up the west floor, into the NORTH aisle, then crate -> stool -> table top,
   //    and east along the middle of the table (its edges are dressed: the runway is the middle strip)
-  const AN = L.aisleN, TZ = L.tableZ, X0 = -95;      // (the play pass: the run starts where he lands off the crate - every unit of floor is a beat)
   const X_SHOCK = -30, SH_DUR = 1.0, X_HUNT = X_SHOCK + SPEED * SH_DUR;
-  const K1S = 16.6, K2S = 33.8, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the kitchen's two beats: K2 a narrow serving cart, behind him and clear of the climb's crate before the first hop)
-  const PA = new Path([{ x: X0, z: AN }, { x: -58, z: AN, r: 5 }, { x: -40, z: TZ, r: 5 }, { x: X_SHOCK, z: TZ }]);
+  const K1S = 53, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the broom: ~2 s of calm run from the retry point to its tip, on the straight up the west floor)
+  const PA = new Path([{ x: X_RET, z: AP }, { x: XN, z: AP, r: 14 }, { x: XN, z: AN, r: 9 }, { x: -58, z: AN, r: 5 }, { x: -40, z: TZ, r: 5 }, { x: X_SHOCK, z: TZ }]);
   const sC0 = PA.nearest(-58, AN), sCrate = sC0 + 4, sStool = sC0 + 10, sTable = sC0 + 15.5;
   const plats = [
     { s0: 0, s1: sC0 + 1.2, y: 0 },
@@ -234,137 +287,129 @@ export function buildStory(game) {
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
   const chefSay = (g, ln, life = 1.1, size = 0.8) => { const hp = chef.headPos(_v); g.say(ln, hp.x, hp.y + 4, hp.z, { life, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 0.9); };
 
-  // ================================================================== 1. THE OPENING (from high over the corner, down to the floor behind him)
+  // ================================================================== 1. THE OPENING (from high over the kitchen, down to the floor behind him)
+  // (round 3: he starts in the pass aisle, far from the table - the lens comes down to him there, already on his way)
   const POSTER = V(-100.3, 4.5, -60.6);
-  const OP_DUR = 2.6, HOP = [0.25, 0.6], DOWN = V(-95, 0, AN);      // (quicker: the overview, then straight down behind him)
-  const opA = { px: -46, py: 30, pz: -20, tx: 14, ty: 9, tz: -38 }, opB = {}, opF = {}, opD = {};
+  const OP_DUR = 2.6;      // (quicker: the overview, then straight down behind him)
+  const opA = { px: 52, py: 32, pz: 14, tx: -24, ty: 5, tz: -24 }, opB = {}, opF = {}, opD = {};
   const opening = new CineClip(game, {
     name: 'opening', dur: OP_DUR, bars: false, dof: 0.3, skippable: true,
     onEnter(g) {
       g.quiet = true; quietCrowd(true); mouse.cheeseVisible = true; mouse.override = null; this.said = 0; dir.held(0.4);
       chef.mode = 'cine'; chef.script = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0);
-      PA.at(0, opF); playFrame(opF, opB, CAM0); chaos.reset();
+      PTU.at(0, opF); playFrame(opF, opB, CAM); chaos.reset();
       for (const h of KH) h.reset(-999, g);
-      lessons[0].set('step', 0); lessons[1].set('jump'); lessons[2].set('slide'); lessons[3].set(null);      // (the sneak's things lie about from the first picture of the kitchen: never switched on in front of him)
+      placeLessons();      // (the things lie about from the first picture of the kitchen: never switched on in front of him)
     },
     onUpdate(g, c, t, dt) {
       const mp = mouse.root.position;
-      // the rat: on the crate, cheese in his teeth, looking down the aisle ... then down off it and away
-      // (down while the lens is still high: he scurries to the mouth of the aisle and waits there, nose out, for the camera)
-      const go = OP_DUR - 0.15, rx = DOWN.x + SPEED * (t - HOP[1]);
-      if (t < HOP[0]) { mp.copy(POSTER); mouse.root.rotation.set(0, Math.PI / 2 - 0.25, 0); mouse.setState('freeze', 0.1); g.groundY = POSTER.y; }
-      else if (t < HOP[1]) {
-        const u = (t - HOP[0]) / (HOP[1] - HOP[0]);
-        mp.set(lerp(POSTER.x, DOWN.x, u), lerp(POSTER.y, 0, u * u) + 2.2 * Math.sin(Math.PI * u), lerp(POSTER.z, DOWN.z, u)); g.groundY = u > 0.5 ? 0 : POSTER.y;
-        mouse.root.rotation.set(0, Math.PI / 2, 0); mouse.setState('air', 0.08); g.mparams.u = u; g.mparams.vy = 1 - 2 * u;
-      } else if (rx < opF.x) { mp.set(rx, 0, AN); g.groundY = 0; mouse.setState('run', 0.08); g.mparams.runRate = 26; }
-      else { mp.set(opF.x, 0, AN); mouse.setState(t < go ? 'freeze' : 'run', 0.1); g.mparams.runRate = 26; }
+      // the rat: in the shadow of the counter's end, the cheese in his teeth, nose out ... and away as the lens comes down to him
+      mp.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, opF.heading, 0); mouse.setState(t < OP_DUR - 0.15 ? 'freeze' : 'run', 0.1); g.mparams.runRate = 26; g.groundY = 0;
       // the chef barks an order; the range answers (one voice at a time, each in the picture)
       if (t > 0.35 && this.said === 0) { this.said = 1; chefSay(g, R.order, 1.0, 0.7); }
       if (t > 1.1 && this.said === 1) { this.said = 2; for (const w of answer) { if (!w.h.root.visible) continue; const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
-      // the camera: high over the south aisle, the whole kitchen in service, the chef barking at the far end ... then one swoop down behind him
+      // the camera: high over the east end, the whole kitchen in service, the chef barking at his pot ... then one swoop down behind him
       const drift = t / OP_DUR, drop = ease.inOutCubic(clamp((t - 1.0) / (OP_DUR - 1.0)));
-      opD.px = opA.px + 6 * drift; opD.py = opA.py - 4 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
+      opD.px = opA.px - 5 * drift; opD.py = opA.py - 3 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
       freeLerp(opD, opB, drop, lerp(50, CAM.fovH, drop), lerp(80, CAM.vmax, drop));
-      g.focusAt(lerp(-30, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-45, mp.z, drop));
+      g.focusAt(lerp(-8, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-30, mp.z, drop));
     },
     onExit(g) { mouse.root.rotation.set(0, opF.heading, 0); },
   });
   clips.push(opening);
 
-  // ================================================================== 1b. THE SNEAK (round 2: the tutorial, as approved)
-  // Off the crate with the cheese and nobody has noticed him yet: he sneaks a loop round the open west floor at a creep (TUT.V),
-  // and the kitchen teaches him its three moves with things that simply lie about - one at a time, far apart, nothing thrown:
-  //   a mop bucket standing in his lane: step aside / a hose lying right across: jump / a drying rack, its cloths hanging low: slide
-  // A small hand on the screen (ui.js finger) draws the swipe before each, only until he has done that move once. A miss is no
-  // fail: a soft stumble, and the first missed lesson comes once more in the spare slot. Then he breaks into the run (TUT.V -> SPEED)
-  // for the last, empty stretch round into the north aisle, where the kitchen's own run takes over (the broom). RETRY is on that
-  // stretch: a hit never replays a lesson, and the retry runs ~2.2 s at full speed before the broom starts to go.
-  const TUT = { V: 9, SLOT: [21.5, 41.5, 59, 75], RAMP: 10, DEMO: 1.8, SPARE_AT: 44 };      // (each slot on a straight: the bucket just before the first corner, the hose half-way south, the rack as he turns west, the spare further west)
-  const PTU = new Path([{ x: -95, z: AN }, { x: -64, z: AN, r: 7 }, { x: -64, z: -33, r: 6 }, { x: -98, z: -33, r: 6 }, { x: -98, z: AN, r: 3 }, { x: -94.9, z: AN }]);      // (the west leg at z -33: the mop's head sweeps to -27)
-  const TL = PTU.length;
-  const MOVE = { step: 'lane', jump: 'up', slide: 'down' };
-  const lessons = TUT.SLOT.map((s) => new Lesson(game, PTU, s));
-  const LS = { missed: null, spare: false, rampAt: TUT.SLOT[2] + 3.5, retry: false, shown: null };
+  // ================================================================== 1b. THE TUTORIAL (round 3: the pass aisle, at full speed)
+  // Nobody has noticed him yet and nobody is in his way. Things lie about the pass aisle the way a kitchen leaves them, one for each
+  // move (Lesson above: which thing, its exact spot, its angle and its side roll per run, and the order of the three). A small hand
+  // on the screen (ui.js finger) performs each swipe on the game's own clock - its stroke ends at the moment to swipe - the first
+  // time that move is needed, and goes as soon as he has done it; never on a retry. A miss is no fail: a soft stumble. Then the
+  // kitchen run takes over at RETRY (its first stride): ~2 s of calm floor before the broom.
+  const TL = PTU.length, MOVE = { step: 'lane', jump: 'up', slide: 'down' };
+  const HAND = { show: 1.3, swipe: 0.45 }, LIFT = { h: 12, look: 2, k: (d) => smooth(d / 8) };      // (tti: the hand comes down on the glass / its stroke ends - the moment to swipe)
+  const lessons = [0, 1, 2].map(() => new Lesson(game, PTU));
+  const LS = { pick: null, shown: null, fromTut: false };
   game.movesDone = game.movesDone || { lane: false, up: false, down: false };      // (for this visit: once he has done a move, its hand is never shown again)
   game.player.on((type) => { if (type === 'lane') game.movesDone.lane = true; else if (type === 'jump') game.movesDone.up = true; else if (type === 'slide') game.movesDone.down = true; });
   game.taught = true;      // (no "swipe to dodge" caption in this film: the hand teaches)
-  const sneakSpeed = (s) => (s < LS.rampAt ? TUT.V : lerp(TUT.V, SPEED, smooth((s - LS.rampAt) / TUT.RAMP)));
-  const sneak = new RunClip(game, {
-    name: 'sneak', path: PTU, speed: TUT.V,
-    camKeys: [{ s: 0, ...CAM0 }, { s: TL - 14, ...CAM0 }, { s: TL - 5, ...CAMC }, { s: TL, ...CAMC }],      // (the opening's last frame all the way: a little closer and higher than the play frame - round the tight corners of the west floor it stays clear of the crates and barrels, and it hands over to the kitchen run in the poster's corner as before)
+  /** the hand for the threat tti s ahead that asks for dir (null: none) */
+  const hand = (g, want, tti = 0) => {
+    if (!want) { if (LS.shown) { LS.shown = null; g.ui.fingerOff?.(); } return; }
+    LS.shown = want; g.ui.finger?.(want, (HAND.show - tti) / (HAND.show - HAND.swipe), clamp((tti + 0.1) / 0.2));
+  };
+  /** this run's things, where they lie (rolled in reroll, from their own dice) */
+  const placeLessons = () => { for (let i = 0; i < 3; i++) lessons[i].set(LS.pick?.[i] || null); };
+  const rollLessons = (g) => {
+    const r = sideRng(g, 11), order = r() < 0.5 ? ['step', 'jump', 'slide'] : ['jump', 'step', 'slide'];      // (the trolley always last: the lens passes over its load ~1 s after him - no hand may be up then)
+    LS.pick = order.map((what, i) => {
+      const prop = r.pick(LESSON_KIND[what]), s = 26 * (i + 1) + r.range(-2, 2), flip = r() < 0.5;
+      if (what === 'step') return { what, prop, s, off: r.range(-0.3, 0.3), yaw: r.range(-0.35, 0.35), flip };      // (inside the middle lane, a touch askew)
+      if (what === 'jump') return { what, prop, s, off: r.range(-0.8, 0.8), yaw: r.range(-0.14, 0.14), flip };      // (still past both outer lanes)
+      return { what, prop, load: r.int(0, 2), s, off: r.sign() * r.range(0.5, 1.2), yaw: r.sign() * r.range(0.07, 0.22), flip };      // (never square in the middle: pushed to one side and askew; its legs outside the lanes, one end by a counter)
+    });
+    g.tutPick = LS.pick.map((o) => `${o.what}:${o.prop}${o.load ?? ''}@${o.s.toFixed(1)} off=${o.off.toFixed(2)} yaw=${o.yaw.toFixed(2)}${o.flip ? ' flip' : ''}`).join(' | ');
+  };
+  const tutorial = new RunClip(game, {
+    name: 'tutorial', path: PTU, speed: SPEED,
+    camKeys: [{ s: 0, ...CAM }, { s: TL, ...CAM }],
     onEnter(g, c) {
-      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true);
-      LS.retry = c.s > 1; LS.missed = null; LS.spare = false; LS.shown = null; g.ui.fingerOff?.();
-      dir.blend(LS.retry ? 0.01 : opening.t < OP_DUR - 0.05 ? 0.01 : 0.35);      // (the opening tapped away: a cut straight to the play frame)
-      // (the bucket, the hose and the rack lie where they lie; a retry starts past them - nothing left to teach - and he runs)
-      lessons[0].set(LS.retry ? null : 'step', 0); lessons[1].set('jump'); lessons[2].set('slide'); lessons[3].set(null);      // (the bucket stands in the north aisle - the kitchen run's own floor: on a retry it is not there)
-      LS.rampAt = LS.retry ? -1e9 : TUT.SLOT[2] + 3.5;
-      c.speed = sneakSpeed(c.s);
+      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); hand(g, null);
+      dir.blend(opening.t < OP_DUR - 0.05 ? 0.01 : 0.35);      // (the opening tapped away: a cut straight to the play frame)
+      placeLessons();
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1;
     },
-    onUpdate(g, c, dt) {
-      c.speed = sneakSpeed(c.s);
-      g.mparams.runRate = 31 * (0.42 + 0.58 * c.speed / SPEED);      // (a creep: shorter, slower steps)
-      // (the bucket stands in the north aisle, which the kitchen run comes back along: once he is round the corner and it is out of the
-      // picture, it has been taken away)
-      { const B = lessons[0]; if (B.root.visible && B.passed && c.s > B.sHit + 8 && !inView(g, B.root.position.x, B.root.position.z, 4, 2)) B.root.visible = false; }
-      if (!LS.retry) {
-        // the first missed lesson comes again in the spare slot - switched on while it is out of the picture (decided after the second)
-        if (!LS.missed) for (const L of lessons.slice(0, 2)) if (L.stumbled) { LS.missed = L.what; break; }
-        if (!LS.spare && c.s > TUT.SPARE_AT) {
-          const L = lessons[3], f = PTU.at(L.sHit, _f);
-          if (!LS.missed) LS.spare = true;
-          else if (!inView(g, f.x, f.z, 5, 2) || c.s > TUT.SPARE_AT + 9) { LS.spare = true; if (!inView(g, f.x, f.z, 5, 2)) { L.set(LS.missed, g.player.lane); LS.rampAt = TUT.SLOT[3] + 3.5; } }
-        }
-        // the hand: before the next lesson ahead, only if he has not done that move yet
-        let next = null; for (const L of lessons) if (!L.off && !L.passed && L.sHit - c.s < TUT.DEMO * TUT.V && L.sHit - c.s > -1) { next = L; break; }
-        const mv = next && MOVE[next.what], want = next && !g.movesDone[mv] ? (next.what === 'step' ? (g.player.lane > -1 && !next.lanes.includes(g.player.lane - 1) ? 'left' : 'right') : mv) : null;
-        if (want !== LS.shown) { LS.shown = want; if (want) g.ui.finger?.(want); else g.ui.fingerOff?.(); }
+    onUpdate(g, c) {
+      LS.fromTut = true;      // (the kitchen run that follows keeps the lens up over the trolley; a restart clears this. NB: a run clip's onExit is never called)
+      // the hand: before the next thing ahead, only if he has not done that move yet (to step aside: away from the way the thing leans)
+      let want = null, tt = 0;
+      for (const Ls of lessons) {
+        if (Ls.off || Ls.passed) continue; const tti = (Ls.sHit - c.s) / SPEED; if (tti > HAND.show || tti < -0.1) continue;
+        if (!g.movesDone[MOVE[Ls.what]] && (Ls.what !== 'step' || Ls.lanes.includes(g.player.lane))) { want = Ls.what === 'step' ? (Ls.o.off > 0 ? 'left' : 'right') : MOVE[Ls.what]; tt = tti; }
+        break;
       }
-      // the kitchen's first things are already on their way as he comes round into the north aisle (on the run's own clock)
-      const sv = c.s - TL;
-      for (const h of KH) { if (h.off || sv < h.sHit - h.lead) continue; if (!h.active) { h.active = true; h.onShow?.(g, runA); } h.anim((h.sHit - sv) / SPEED, dt, g, runA); }
+      hand(g, want, tt);
     },
-    onExit(g) { g.ui.fingerOff?.(); LS.shown = null; },
+    // (the trolley - always the last thing - is the one tall thing: as the lens comes up to it, behind him, it rises and looks a little
+    // higher, so its load passes under the picture and never covers him; the kitchen run's first keys bring it down again)
+    onCam(g, c, cam) { const k = LIFT.k(c.s - (lessons[2].sHit - 6)); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; },
   });
-  sneak.hazards.push(...lessons);
-  if (RETRY.s < TUT.SLOT[2] + 3.5 + TUT.RAMP || RETRY.s > TL - 5.8 - SPEED * 2) console.warn('RETRY is not on the empty full-speed stretch');      // (the retry must not replay a lesson, and must leave ~2 s before the broom)
-  clips.push(sneak);
+  tutorial.hazards.push(...lessons);
+  clips.push(tutorial);
 
   // ================================================================== 2. THE RUN AND THE CLIMB
   const runA = new RunClip(game, {
     name: 'kitchen', path: PA, speed: SPEED,
     camKeys: [
-      { s: 0, ...CAMC },      // (the run starts in the poster's corner: the lens comes round it high - over the crate and its cheeses, not behind them - and eases back to the play frame)
-      { s: 13, ...CAM },
+      { s: 0, ...CAM },
+      { s: 4, ...CAM, side: 4.5, follow: 0.4 }, { s: 25, ...CAM, side: 4.5, follow: 0.4 },      // (round the counter's end the lens keeps to the inside of the turn: swinging wide it would run into the pass)
+      { s: 36, ...CAM },
       { s: sC0 - 6, ...CAM },
       { s: sC0 + 2, ...CAM, height: 13, lookY: 9 },           // the climb: up with him and above, so crate, stool and table top read as steps (and the crate never fills the lens)
       { s: sTable + 2, ...WIDE, side: 2 },      // (eased to the south side while he turns along the table: the pots on its north edge stay out of the lens)
       { s: sTable + 12, ...WIDE },
     ],
     onEnter(g, c) {
-      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(0.01);      // (straight on from the sneak)
+      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(0.01); hand(g, null);      // (straight on from the tutorial)
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); chef.h.root.position.copy(CHEF0); chef.h.root.rotation.set(0, CHEF_YAW, 0);
       bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1; chaos.reset();
+    },
+    // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
+    onCam(g, c, cam) { if (LS.fromTut) { const k = 1 - smooth((c.s - 1) / 10); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; } },
+    onUpdate(g, c) {
+      // (the broom is the first thing that asks for a jump for real: if he never jumped in the tutorial, the hand shows him - the first time only)
+      const tti = (broom.sHit - c.s) / SPEED;
+      hand(g, !g.movesDone.up && !g.fails && !broom.passed && tti < HAND.show && tti > -0.1 ? 'up' : null, tti);
     },
   });
   const line = (clip, s0, s1, lane, step = 2.6) => { for (let s = s0; s <= s1; s += step) pk.add(clip, s, lane); };
   clips.push(runA);
-  // ---- THE KITCHEN TEACHES (the play pass). Before the scream nobody is against him: innocent kitchen traffic, each with its
-  // cause in the picture a good second ahead, each asking for ONE move, alone - and the crumbs lay the answer:
-  //   K1 JUMP   a broom leaning by a mop bucket slips and slaps down flat right across the aisle: over it
-  //   K2 SLIDE  a waiter wheels a banquet trolley across the aisle and hauls up, its cloth a hand above the tiles: under it, flat
-  //   (and, for the keen, a swipe up as he bounds from the stool to the table takes the crumbs hanging over the hop)
-  // The first is already under way as the lens comes down behind him (the opening's tail plays it on the run's clock).
+  // ---- THE KITCHEN (after the lessons). Before the table nobody is against him and nobody is in his way: the one thing is a
+  // broom, propped against two crates at the west floor's edge, that slips and slaps down flat right across his way (its cause in
+  // the picture: it rocks, it goes): over it. (round 3: the waiter who wheeled a banquet trolley across the north aisle and stopped
+  // dead in the middle is gone - a person before the table, "fixed in the middle as if for the game". The parked food trolley of
+  // the tutorial teaches the slide.)
+  // (and, for the keen, a swipe up as he bounds from the stool to the table takes the crumbs hanging over the hop)
   const broom = new Topple(game, PA, K1S, BROOM);      // (propped against the crates behind it)
-  // (a long serving trolley - 19.5 across - so that, halted across the aisle, the waiter at its far end stands just outside the
-  // frame's right edge for the whole beat: never a giant cut by the edge. What the player reads is the trolley sliding in from
-  // the side, a second and more ahead.)
-  const kCart = new CrossCart(game, { sHit: K2S, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.4, halt: 1.05, yank: true, lead: 60, linger: 16, who: 'waiterA' });
-  const KH = [broom, kCart];
-  kCart.offHide = true;      // (his far end is just outside the frame: while he is out of the picture he costs no draws)
-  { const w = kCart.w, base = w.setLod.bind(w), sh = w.setShadows.bind(w); w.setLod = () => base(true); w.setShadows = () => sh(false); kCart.g.traverse((o) => { o.castShadow = false; }); }      // (the phone budget: a background figure in its light meshes; the trolley casts no shadow draw)
+  const KH = [broom];
   runA.hazards.push(...KH);
   // THE CLIMB AND THE SCREAM, for the keen (optional, no fail, the timing of the climb untouched): crumbs hanging high where only a
   // swipe up - a bound on top of the hop - reaches them. One go each, about every half second to second:
@@ -561,7 +606,7 @@ export function buildStory(game) {
   //   rolling pin follows - round the counter's west end and back EAST along its other side, where the cook bolts ahead of him,
   //   brushing everything on the edge over behind him (a sack of flour, a copper pot) and at the end a chair - the chef waiting at
   //   the end of the aisle - and he turns south out through the door, now clear, into the back corridor.
-  const sAt = (x, z) => PC.nearest(x, z), AP = L.aisleP, AS = L.aisleS;
+  const sAt = (x, z) => PC.nearest(x, z), AS = L.aisleS;
   const S2 = { t1: sAt(68.3, -22), turn: sAt(67, AP), t2: sAt(42, AP), t3: sAt(8, AP), crate: sAt(-30, AP), pin: sAt(-48, AP), uturn: sAt(-73, -10), run0: sAt(-61, AS) - 3, sack: sAt(-10, AS), pot: sAt(12, AS), chair: sAt(42, AS), south: sAt(60, AS) };
   const waiterB = () => { const h = new Human(game.app.models, { body: 'waiter', head: 'cookC', scale: 0.96, skin: 0xa8714c, iris: 0x2e1c10, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair: 0x15100d }, buttons: null }); game.people.push(h); return h; };
   const waiterC = () => { const h = new Human(game.app.models, { body: 'waiter', head: 'waiter', scale: 1.02, skin: 0xf0c9a8, iris: 0x3d6f8f, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair: 0x3a2414 }, buttons: null }); game.people.push(h); return h; };
@@ -661,12 +706,15 @@ export function buildStory(game) {
 
   // ================================================================== title: the poster (the delivery corner, the approved frame)
   const titlePose = (p) => { const t = R.tt || 0; p.eye = 1.16; p.brow = -0.05; p.mouth = 0; p.headY = 0.28 * Math.sin(t * 0.45); p.headP -= 0.12; p.lookY = 0.1; p.tailUp = 0.08; };
+  const TITLE = { cam: [35.5, 3.5, 5.0, -10, 8, 0.9], fov: 31, yaw: 1.5 };
   const titleShot = (g, t) => {
     R.tt = t;
-    mouse.root.position.copy(POSTER); mouse.root.rotation.set(0, -1.05, 0); mouse.setState('freeze', 0.01); mouse.override = titlePose; mouse.cheeseVisible = true; g.groundY = POSTER.y;
-    dir.held(0.35); const a = Math.sin(t * 0.22);
-    dir.free(-108.3 + 0.25 * a, 7.2 + 0.05 * Math.sin(t * 0.4), -59.8 + 0.1 * a, -80, 10.5, -59.3, 31, 0, 72);
-    g.dofScale = 6; g.focusPoint?.set(POSTER.x, POSTER.y + 2, POSTER.z); g.focusSet = true;
+    // (round 3: where the opening finds him - in the pass aisle under a lamp, the cheese in his teeth, looking back at us; the aisle he
+    // will run down stretching away behind him to the sunlit west windows)
+    PTU.at(0, opF); mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, TITLE.yaw, 0); mouse.setState('freeze', 0.01); mouse.override = titlePose; mouse.cheeseVisible = true; g.groundY = 0;
+    dir.held(0.35); const a = Math.sin(t * 0.22), C0 = TITLE.cam;
+    dir.free(C0[0] + 0.25 * a, C0[1] + 0.05 * Math.sin(t * 0.4), C0[2] + 0.1 * a, C0[3], C0[4], C0[5], TITLE.fov, 0, 72);
+    g.dofScale = 6; g.focusPoint?.set(opF.x, 1.6, opF.z); g.focusSet = true;
   };
   // the chef at his station before he knows: barking at the pasta counter, back to the table
   const chefIdle = (g, dt, t) => {
@@ -682,14 +730,19 @@ export function buildStory(game) {
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
     broom.root.visible = g.state !== 'title';      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
+    // (round 3: before the table nobody may be on his way, or walking about beside it - "the people start only when he gets onto the
+    // table". Until he is up the crate (sC0): the store porter is held at the cooler door, out of the way, and the mop man has gone
+    // for clean water, his mop with him - his corner of the west floor is right beside the run. Both go and come back only while
+    // out of the picture.)
+    const early = g.state === 'title' || c === opening || c === tutorial || (c === runA && runA.s < sC0);
     // (the store porter is held at the cooler door - in the walk-in, out of the way - while the rat sneaks the west floor: a man a few
     // strides from the lens would be a giant in the picture. He goes in and comes out only while out of the picture)
-    if (porter) { porter.hold = g.state === 'title' || c === opening || c === sneak; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
+    if (porter) { porter.hold = early; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
     // (... and the mop man has gone for clean water: his station is on the sneak's south-west corner, and as the lens swings round
     // it he would be a giant a few strides away. Away and back only while out of the picture)
     // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
-    if (c !== sneak && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
-    if (mopW) { mopW.away = c === sneak; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; }
+    if (c !== tutorial && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
+    if (mopW) { mopW.away = early; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
     if (c === runC) {
@@ -730,16 +783,22 @@ export function buildStory(game) {
     }
   };
   chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA });
-  clips.splice(3); clips.push(...chaos.clips);      // (opening, the sneak, the kitchen, then the chaos)
+  clips.splice(3); clips.push(...chaos.clips);      // (opening, the tutorial, the kitchen, then the chaos)
   const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     retry: RETRY,
     /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
-    retryPreroll() {},      // (round 2: the retry point is on an empty stretch - nothing needs to be on its way yet)
+    retryPreroll() {},      // (the retry point is on an empty stretch - nothing needs to be on its way yet: the broom goes ~2 s later)
     /** a restart: every clip's threats and people back to the start, nothing of the attempt left about */
     restart(g) {
+      // (round 3: while the iris is shut - nothing is switched in front of him: the tutorial's things are put away (a fresh run's
+      // opening lays them out again), and the people who must not be about before the table are gone already - the mop man and his
+      // mop off for water, the porter back at the cooler door)
+      LS.fromTut = false; for (const Ls of lessons) Ls.root.visible = false;
+      if (mopW) { mopW.away = true; mopW.h.root.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; }
+      if (porter) { porter.hold = true; porter.h.root.visible = false; porter.h._lensHid = false; porter.state = 0; porter.wait = 0.95; porter.vel = 0; porter.h.root.position.set(-106, 0, -41.5); porter.h.root.rotation.set(0, -Math.PI / 2, 0); }
       for (const h of [...KH, ...lessons]) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
       chef.h.root.visible = true; chef.h._lensHid = false;      // (the bowl fling hides him from its lens: he is back at his pot)
     },
@@ -760,6 +819,7 @@ export function buildStory(game) {
       for (const h of [crate, pin, sack, pot, chair]) h.sHit = h.sBase + rng.range(-1.5, 1.5);
       for (const h of P2HZ) h.failCount = 0;
       chaos.reroll(g);
+      rollLessons(g); placeLessons();      // (round 3: the tutorial's things, from their own dice - after everything else, so nothing else moves)
       // (round 1: with two things on the table a cook's beat comes further down it, where the pastry cook works - in those runs she
       // is not at her station (switched once, as the run starts: never in the picture), so nobody stands in front of him)
       pastryW.off = chaos.cookInRun(); pastryW.h.root.visible = !pastryW.off; pastryW.h._lensHid = false;

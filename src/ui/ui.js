@@ -84,13 +84,39 @@ export class UI {
     this.tipEl.classList.remove('on'); void this.tipEl.offsetWidth; this.tipEl.classList.add('on');
   }
 
-  /** the tutorial's hand (round 2): a small hand drawing the swipe dir ('left' | 'right' | 'up' | 'down') on the screen, low centre,
-   *  over and over until fingerOff. No words; it never points at anything in the world. */
-  finger(dir) {
-    if (!this.fingerEl) { this.fingerEl = el('div', 'finger', `<div class="fx"><i class="trail"></i><i class="ring"></i>${HAND}</div>`); this.root.append(this.fingerEl); }
-    const f = this.fingerEl; f.className = 'finger ' + dir; void f.offsetWidth; f.classList.add('on'); this.fingerDir = dir;      // (restarts the stroke from its beginning)
+  /** the tutorial's hand (round 3): a small hand that performs the exact swipe ('left' | 'right' | 'up' | 'down') low in the
+   *  middle of the screen, driven by the game's own clock (u, 0..1+): it comes down on the glass (u 0..0.42, a ring as it touches),
+   *  draws the stroke along a gentle arc with a bright trail behind the fingertip (u 0.42..1: the stroke ends at u = 1, the moment
+   *  to swipe), and stays lifted at the end while the trail fades. A faint arc shows the whole way from the first moment. No words;
+   *  it never points at anything in the world. Call every frame while it shows; fingerOff() hides it. */
+  finger(dir, u = 0, alpha = 1) {
+    if (!this.fingerEl) {
+      this.fingerEl = el('div', 'finger', `<svg class="fsvg" viewBox="-70 -70 140 140" aria-hidden="true"><path class="guide"/><path class="trail"/><circle class="ring" r="11"/></svg>${HAND}`);
+      this.root.append(this.fingerEl); const q = (c) => this.fingerEl.querySelector(c);
+      this.fg = { guide: q('.guide'), trail: q('.trail'), ring: q('.ring'), hand: q('.hand'), dir: null, len: 1 };
+    }
+    const F = this.fg, f = this.fingerEl;
+    if (F.dir !== dir) {
+      // the stroke: a gentle arc (a thumb's flick) from A to B through the control point C, in px from the hand's spot
+      const P = { right: [-42, 6, 0, -10, 42, 6], left: [42, 6, 0, -10, -42, 6], up: [4, 42, -8, 0, 4, -42], down: [4, -42, -8, 0, 4, 42] }[dir];
+      F.P = P; F.dir = dir; const d = `M ${P[0]} ${P[1]} Q ${P[2]} ${P[3]} ${P[4]} ${P[5]}`;
+      F.guide.setAttribute('d', d); F.trail.setAttribute('d', d); F.len = F.trail.getTotalLength?.() || 90;
+      F.trail.style.strokeDasharray = `0 ${F.len + 10}`; f.className = 'finger on ' + dir;
+    }
+    if (this.fingerDir !== dir) f.classList.add('on');
+    this.fingerDir = dir; this.fingerU = u;
+    const P = F.P, ease = (x) => x * x * (3 - 2 * x), down = ease(Math.min(1, u / 0.42)), k = ease(Math.max(0, Math.min(1, (u - 0.42) / 0.58))), lift = Math.max(0, Math.min(1, (u - 1) / 0.25));
+    const bx = (1 - k) * (1 - k) * P[0] + 2 * (1 - k) * k * P[2] + k * k * P[4], by = (1 - k) * (1 - k) * P[1] + 2 * (1 - k) * k * P[3] + k * k * P[5];
+    const press = 1.12 - 0.16 * down + 0.12 * lift;
+    F.hand.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) scale(${press.toFixed(3)})`;
+    F.hand.style.opacity = (Math.min(1, u / 0.12) * (1 - 0.55 * lift)).toFixed(3);
+    F.ring.setAttribute('cx', P[0]); F.ring.setAttribute('cy', P[1]);
+    const rk = Math.max(0, Math.min(1, (u - 0.3) / 0.25)); F.ring.style.opacity = (rk > 0 && rk < 1 ? Math.sin(Math.PI * rk) : 0).toFixed(3); F.ring.setAttribute('r', (6 + 10 * rk).toFixed(1));
+    const tl = F.len * k; F.trail.style.strokeDasharray = `${tl.toFixed(1)} ${(F.len + 10).toFixed(1)}`; F.trail.style.opacity = (k > 0 ? 0.95 * (1 - 0.8 * lift) : 0).toFixed(3);
+    F.guide.style.opacity = (0.28 * Math.min(1, u / 0.2) * (1 - lift)).toFixed(3);
+    f.style.opacity = alpha.toFixed(3);
   }
-  fingerOff() { if (this.fingerEl) this.fingerEl.classList.remove('on'); this.fingerDir = null; }
+  fingerOff() { if (this.fingerEl) { this.fingerEl.classList.remove('on'); this.fingerEl.style.opacity = ''; } this.fingerDir = null; this.fingerU = 0; }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */
   bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {

@@ -41,13 +41,13 @@ const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFA
 // (round 1 of the owner's new direction: the cause 1.4 s ahead, not 1.0 - from an EARLIER RELEASE, never a slower thing. Every
 // throw happens 0.4 s sooner in the rat's run; the thing flies exactly as fast and as long as before (FLIGHT), so it comes down
 // 0.7 s before he gets there and lies, spins, rocks or rolls in his lane while he sees it and steps round it.)
-export const REL = 1.4;                 // a thing leaves the hand (or the table's edge) this long before the rat reaches its mark: the cause is seen 1.4 s ahead
+export const REL = 1.0;                 // a thing leaves the hand (or the table's edge) this long before the rat reaches its mark (round 3, the owner: people at natural speed - back from round 1's early release of 1.4)
 export const FLIGHT = 0.7;              // ... and is in the air this long (as before): it comes down REL - FLIGHT ahead of him
 // THE THROW, in tti (seconds before the rat reaches the mark): reach for it, the fingers close, lift it to the shoulder, the
 // cock (in front of the shoulder), the fling (from rest to the thing's own speed), the release (REL), the follow-through, back
 // to the guard. A hand that already holds the thing starts from the guard at T_FCOCK. (The fling itself: T_COCK - REL.)
 // (each moment as long as before, all of it 0.4 s sooner: the man moves at the same speed)
-export const T_REACH = 2.2, T_GRIP = 1.9, T_LIFT = 1.85, T_COCK = 1.62, T_FCOCK = 1.76, T_FOLLOW = 1.2, T_BACK = 0.9;
+export const T_REACH = 1.8, T_GRIP = 1.5, T_LIFT = 1.45, T_COCK = 1.22, T_FCOCK = 1.36, T_FOLLOW = 0.8, T_BACK = 0.5;      // (round 3: the pre-round-1 values)
 // how each thing sits in a hand (hand space: palm +z, fingers -y), and how it lies on the table
 const GRIP = { pan: [0, 0, -1.3], lid: [1.2, 0, 0], colander: [1.2, 0, 0] }, GRIPQ = {};
 // THE FIST GRIP (a thing with a handle or a neck: the chef's ladle, his pepper mill): the handle lies ACROSS the palm, the fingers
@@ -225,7 +225,7 @@ export function buildPanic(game, X) {
   const RUN = { seed: 3.1, trips: [], hunt: 'MALEDETTO!', scream: 'TOPO!!!', oops: 'OPS!', pick: '', crash: false };
   // (round 1: TWO things on the table, not three - the moves 1.5-1.8 s apart, not ~1.1. The first is let go as he screams, as
   // before - its mark 0.4 s further on, for the earlier release; the second is the chef's own panic or a cook's, in turn)
-  const SBASE = [25.8, 53], GAP = 1.5 * SP, GAPV = 0.3 * SP;
+  const SBASE = [19, 53], GAP = 1.5 * SP, GAPV = 0.3 * SP;      // (round 3: the first mark back 0.4 s with the release, so it still leaves his hand as he screams)
   const SL = SBASE.map((s, i) => ({ i, kind: i === 0 ? 'fright' : i === 1 ? 'grab' : 'bump', side: -1, tti: 99, rest: V(), restYaw: 0, held: false, hz: null }));
   for (const S of SL) { S.hz = new Toss(game, { sHit: SBASE[S.i], items: ['ladle'], source: () => S.hz.mesh.position }); S.hz.slot = S; }
   const hazards = SL.map((S) => S.hz);      // (+ the cook's Smash: below)

@@ -1,11 +1,12 @@
 // node tools/play/restart.cjs <seed> [clip:k ... again] : ONE HIT = BACK TO THE START, checked. Plays the run on the autopilot, except that
-// it lets the k-th threat that asks for a move in <clip> hit him once (default: kitchen:1, table:1, traffic:1); then the autopilot
+// it lets the k-th threat that asks for a move in <clip> hit him once (default: kitchen:1, table:1, traffic:1, tutorial:1 - a lesson
+// missed: a stumble, no fail, the rest of the run the same); then the autopilot
 // plays the restart to the end card. Checks: exactly one fail; no page errors; the restart picks up at the retry point; every threat
 // of the second pass is the same (what, where, which lanes) as on a fresh run; nobody pops in or out in the picture on the second
 // pass who does not on a fresh run (pops.cjs: the same rule); the draw calls at a kitchen sample are the same as on the fresh run (nothing of the last attempt left about).
 const { open } = require('./serve.cjs');
 (async () => {
-  const seed = +(process.argv[2] || 1), cases = process.argv.slice(3).length ? process.argv.slice(3) : ['kitchen:1', 'table:1', 'traffic:1'];
+  const seed = +(process.argv[2] || 1), cases = process.argv.slice(3).length ? process.argv.slice(3) : ['kitchen:1', 'table:1', 'traffic:1', 'tutorial:1'];
   const S = await open(); let bad = 0; const again = cases.includes('again'); if (again) cases.splice(cases.indexOf('again'), 1);
   const play = async (clipName, k) => {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } }); const errs = [];
@@ -26,7 +27,7 @@ const { open } = require('./serve.cjs');
           const h = c.lastHint && c.lastHint.length ? c.lastHint.join() : '';
           if (h && h !== key && c.name === clipName && !skipH && pass === 0) { n++; if (n === k) skipH = c.hazards.filter((z) => !z.off && z.locked && !z.passed && (z.sHit - c.s) / c.speed > 0 && z.inDanger(g.player)).sort((x, y) => x.sHit - y.sHit)[0] || null; }
           key = h;
-          if (h && !(skipH && pass === 0)) g.player.input(c.lastHint[0]);
+          if (h && !(skipH && pass === 0 && !skipH.passed)) g.player.input(c.lastHint[0]);      // (round 3: once the skipped threat is behind him - a lesson, which never fails him - he plays on)
           for (const z of c.hazards) if (!z.off && z.locked && z.active && !seen[pass].has(z) && (z.sHit - c.s) / c.speed < 1.25 && (z.sHit - c.s) / c.speed > 0) { seen[pass].add(z); passes[pass].push(`${c.name}:${z.item || z.variant || z.type}@${z.sHit.toFixed(1)}[${z.lanes.join(',')}]`); }
           if (c.name === 'kitchen' && c.s >= 15 && !sampled) { sampled = true; a.frame(1 / 60); calls.push(a.gfx.stats.calls); }
         }
@@ -45,16 +46,19 @@ const { open } = require('./serve.cjs');
   console.log(`seed ${seed} fresh run: ${fresh.state} fails=${fresh.fails} kitchen calls=${fresh.calls[0]} threats: ${fresh.passes[0].join(' ')} | its own pops (pops.cjs rule): ${fresh.pops.length}`);
   for (const cs of cases) {
     const [clipName, kk] = cs.split(':'); const r = await play(clipName, +kk);
-    const run = (l) => l.filter((x) => !x.startsWith('sneak:')).join(' ');      // (the tutorial's lessons are never met again after a hit: compare the run itself)
+    const run = (l) => l.filter((x) => !x.startsWith('tutorial:')).join(' ');      // (the tutorial's lessons are never met again after a hit: compare the run itself)
     const second = r.passes[1] || [], same = run(second) === run(fresh.passes[0]);
     const left = [...fresh.pops], extra = r.pops.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; });      // (pops a fresh run does not have)
-    const ok = r.fails === 1 && r.state === 'results' && !r.errs.length && same && !extra.filter((x) => !x.endsWith('screen)')).length && Math.abs(r.calls[1] - fresh.calls[0]) <= 2;      // (+-2 calls: the kitchen's own people are on their own random rounds)
+    const tut = clipName === 'tutorial', all = (l) => l.filter((x) => !x.startsWith('tutorial:')).join(' ');      // (a missed lesson: no fail at all - one pass, the run after it as on a fresh run)
+    const ok = tut ? r.fails === 0 && r.state === 'results' && !r.errs.length && all(r.passes[0]) === all(fresh.passes[0]) && !r.pops.filter((x) => !fresh.pops.includes(x)).length
+      : r.fails === 1 && r.state === 'results' && !r.errs.length && same && !extra.filter((x) => !x.endsWith('screen)')).length && Math.abs(r.calls[1] - fresh.calls[0]) <= 2;      // (+-2 calls: the kitchen's own people are on their own random rounds)
     if (!ok) bad++;
+    if (tut) { console.log(`${cs.padEnd(10)} missed ${r.skipped}: ${ok ? 'OK' : 'PROBLEM'} | fails=${r.fails} ${r.state} | the run after it ${all(r.passes[0]) === all(fresh.passes[0]) ? 'same as fresh' : 'DIFFERS'}${r.errs.length ? ' | ERRORS ' + r.errs.join('; ') : ''}`); continue; }
     console.log(`${cs.padEnd(10)} hit by ${r.skipped}: ${ok ? 'OK' : 'PROBLEM'} | fails=${r.fails} ${r.state} | restart at ${r.restart} | kitchen calls ${r.calls.join('->')} (fresh ${fresh.calls[0]}) | second pass ${same ? 'same as fresh' : 'DIFFERS: ' + second.join(' ')} | pops not on a fresh run: ${extra.length ? extra.join('; ') + ' [second-pass pops at: ' + r.popAt.join(', ') + ']' : 'none'}${r.errs.length ? ' | ERRORS ' + r.errs.join('; ') : ''}`);
   }
   if (again) {      // AGAIN from the end card: a whole run, then the next (startRun(true): no opening) - the same checks, without the fail
-    const run = (l) => l.filter((x) => !x.startsWith('sneak:')).join(' ');
-    const r = await play('again', 0), second = r.passes[1] || [], same = run(second) === run(fresh.passes[0]) && !second.some((x) => x.startsWith('sneak:'));
+    const run = (l) => l.filter((x) => !x.startsWith('tutorial:')).join(' ');
+    const r = await play('again', 0), second = r.passes[1] || [], same = run(second) === run(fresh.passes[0]) && !second.some((x) => x.startsWith('tutorial:'));
     const left = [...fresh.pops], extra = r.pops.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; });
     const ok = r.fails === 0 && r.state === 'results' && !r.errs.length && same && !extra.filter((x) => !x.endsWith('screen)')).length && Math.abs(r.calls[1] - fresh.calls[0]) <= 2;
     if (!ok) bad++;

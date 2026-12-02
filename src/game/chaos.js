@@ -19,7 +19,7 @@ import { VFACET, F, poly } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP, Human, kickPose } from '../world/human.js';
 import { L } from '../world/layout.js';
-import { clamp, lerp, smooth, ease, noise1, TAU } from '../engine/util.js';
+import { clamp, lerp, smooth, ease, noise1, TAU, mulberry32 } from '../engine/util.js';
 import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
@@ -50,6 +50,10 @@ export function inView(game, x, z, r = 14, y = 13) {
   const cam = game.app.camera; _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
   _sph.center.set(x, y, z); _sph.radius = r; return _fr.intersectsSphere(_sph);
 }
+
+/** a stream of dice of its own for a run (round 3): new things rolled per run never move the dice the rest of the film already uses
+ *  (the same seed, the same run, everywhere else). salt: which stream. Unseeded play: as random as g.rng itself. */
+export function sideRng(game, salt) { const sd = +(game.app.params?.get('seed') ?? 0) || ((Math.random() * 1e9) | 0); return mulberry32((Math.imul(sd, 2654435761) + Math.imul(salt, 40503)) >>> 0); }
 
 // ------------------------------------------------------------------------------------------------ the banquet trolley, LOW
 // (the play pass: the old one stood 9.6 tall under a three-tier cake, and from the chase lens its cloth filled half the frame as
@@ -174,6 +178,37 @@ export class CrossCart extends Hazard {
   onImpact(game) { if (this.lanes.length) { game.audio?.sfx('cartPass'); game.nearMiss?.(this.g.position.x, this.g.position.z, 0.5); } }
 }
 
+// ------------------------------------------------------------------------------------------------ the passing trolley (round 3)
+// (the owner: "someone who is passing there with a trolley anyway, and it looks completely random ... sometimes the trolley is
+// more ahead, sometimes more behind, because it's really passing, and the player has to move according to the situation".)
+// A waiter towing a low banquet trolley on his own way across the floor (from the pass towards the dish station), at his walking
+// pace, whatever the rat does. Only WHEN he passes changes from run to run (seeded, its own dice): his trolley may just have
+// cleared the way as the rat gets there (EARLY: nothing to do), its tail may still be over the far lane or two (TAIL1 / TAIL2:
+// step aside behind it, or flat under it), or it may be right across all three (FULL: flat under it). Never later than that: a
+// trolley that crossed behind the rat would cross between him and the lens (and its waiter, walking ahead of it, through the
+// rat's lanes). What is hit is what is seen: the trolley's real place at that instant against the rat's (hits), and the lanes
+// the hint and the crumbs use are the ones it really covers while he passes (setPhase).
+// stop: where its near (leading) edge is, across the run, as he reaches its line; the classes keep its tail clear of the lanes'
+// edges, so it is either plainly over a lane or plainly not.
+export const PASS = { EARLY: [-28.5, -26.2], TAIL1: [-24.4, -23.2], TAIL2: [-21.8, -20.4], FULL: [-12.6, -9.8] };
+export class PassingCart extends CrossCart {
+  constructor(game, o) { super(game, o); this.phase = 'FULL'; this.tt = 9; }
+  /** the lateral span (lo, hi) of the trolley across the run, tti s before he reaches its line */
+  span(tti, o = this._sp || (this._sp = [0, 0])) { const a = this.a(tti), b = a + this.len; o[0] = this.side > 0 ? a : -b; o[1] = this.side > 0 ? b : -a; return o; }
+  /** visibly under it: the rat's middle inside the trolley's span (the forgiving test: a whisker inside its ends) */
+  covers(x, tti) { const sp = this.span(tti); return x > sp[0] + 0.1 && x < sp[1] - 0.1; }
+  hits(pl) { return !pl.sliding && this.covers(pl.x, this.tt); }
+  /** this run's moment: the class and the exact stop; the lanes it really covers while he passes (for the hint and the crumbs) */
+  setPhase(cls, stop) {
+    this.phase = cls; this.stop = stop;
+    const z0 = this.zone[0] * 0.72 / SP, z1 = this.zone[1] * 0.72 / SP; this.lanes = [];
+    for (const l of [-1, 0, 1]) for (let t = z0; t >= -z1; t -= 0.01) if (this.covers(l * L.lane, t)) { this.lanes.push(l); break; }
+    this.halt = cls === 'FULL' ? 0.35 : cls === 'EARLY' ? -9 : 0.15;      // (when he notices the rat behind him: a glance back - he never stops)
+  }
+  anim(tti, dt, game, clip) { this.tt = tti; super.anim(tti, dt, game, clip); }
+  inDanger(pl) { return !pl.sliding && this.lanes.includes(pl.lane); }
+}
+
 // ------------------------------------------------------------------------------------------------ the startled waiter's kick
 // (round 1, the owner: "a startled waiter: he sees the rat, jumps back in fright and tries to KICK it".) A waiter walking across
 // the floor from the side sees the rat come down off the bowl and run at his feet: he stops dead and hops back, hands up (the
@@ -188,7 +223,7 @@ export class CrossCart extends Hazard {
 // Then he squares up to it - weight back, knees soft, the guard up, eyes on the rat, shuffling in to get at it: the cause, set 1.4 s
 // ahead. The kick itself short and sharp: the knee leads up (knee), the leg drives down onto the lane (swing .. down), and the moment
 // it has missed he hops back again, out of the lens' way - never a giant at the edge of the frame.)
-const KT = { see: 1.85, set: 1.62, up: 1.4, shuffle: 0.5, knee: 0.42, swing: 0.24, down: 0.08, hold: -0.1, away: 0.3 };
+const KT = { see: 1.4, set: 1.15, up: 1.0, shuffle: 0.5, knee: 0.42, swing: 0.24, down: 0.08, hold: -0.1, away: 0.3 };      // (round 3, the owner: people at natural speed - no guard held for a second: he sees it, hops back, squares up, two quick steps in and kicks; the lane set 1.0 s ahead like everything else)
 const FOOT_C = 1.0;      // (the middle of the sole, ahead of the ankle, in his own units)
 const K_ANG = 0.55;      // (to kick he turns this far from straight across towards the oncoming rat: he kicks AT it, his knee coming up
                          // seen from the side, and in the narrow portrait frame he is still in the picture as the rat comes level)
@@ -463,8 +498,11 @@ export function buildChaos(game, X) {
   // Neither stops; on they go, out of the picture. He walks AHEAD of it, so nobody crosses in front of the lens after the rat has gone
   // under (a waiter pushing from behind would): he is over the rat's lanes ~0.35 s before the rat gets there, the trolley right
   // across them while the rat is under it. Narrow, so the rat is out from under it well before END_X.)
-  const CART = new CrossCart(game, { sHit: 47, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], through: true, tow: true, stop: -11.5, tele: 1.4, halt: 0.75, who: waiterB, lead: 70, linger: 40 });      // (stop: where its near edge is as he gets there - right across all three lanes from 0.15 s before to 0.12 s after, its tail clear of the lens' line when the lens gets there)
-  CART.cause = 1.35;      // (for the tools: the waiter and the trolley come into the picture from the side ~1.35 s ahead - checked on the sheet)
+  // (round 3: PassingCart - the same waiter and trolley, but WHEN he passes is this run's own: see PASS above. tele 1.3: the hint
+  // and the bots' clock - nothing about it is decided late (his walk is his own), and he and his trolley are in the picture from
+  // 1.6 s (he comes late) to 2.8 s (he is early) ahead.)
+  const CART = new PassingCart(game, { sHit: 47, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], through: true, tow: true, stop: -11.5, tele: 1.3, halt: 0.35, who: waiterB, lead: 70, linger: 40 });
+  CART.cause = 1.3;      // (for the tools: when the waiter comes into the picture - set per run in reroll)
   // (no passers-by crossing in front of him any more: the stage is the kicker's, then the trolley's)
   const XH = [KICK, CART], FIRST = [KICK, CART];
   // (the play lens, tipped up a little once he is down on the floor: the waiters here stand and walk a few strides from him, and in
@@ -481,8 +519,11 @@ export function buildChaos(game, X) {
     onUpdate(g, c) {
       // THE OPERATOR leans the aim a few degrees towards the waiter for his beat: his knee coming up and the kick stay in the picture
       // ... and towards the waiter coming in with the trolley, so he and it are in the picture 1.4 s ahead (let go as he crosses)
-      const ct = (CART.sHit - c.s) / SP, kc = 3.5 * CART.side * smooth((1.75 - ct) / 0.3) * (1 - smooth((1.0 - ct) / 0.3));
+      // (round 3: towards him while he is still out on the side he comes from - wherever his walk has him this run - and back as he crosses)
+      const ct = (CART.sHit - c.s) / SP, wl = CART.a(ct) + CART.len / 2 - CART.back, kc = CART.side * clamp(0.35 * wl, 0, 3.5) * smooth((2.4 - ct) / 0.3) * (1 - smooth((0.3 - ct) / 0.3));
       const k = 4.2 * KICK.side * KICK.lean(c.s) + kc, f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
+      // (... and tipped up a little while he walks across close in front of the rat - the runs where he passes late: he stays a whole man)
+      dir.wantTgt.y += 3 * clamp(1 - (Math.abs(wl) - 4) / 10) * bump(ct, 0.25, 1.4, 0.2, 0.25);
     },
   });
   traffic.hazards.push(...XH);
@@ -560,12 +601,15 @@ export function buildChaos(game, X) {
       const ks = KICK.side;      // (he comes from the south aisle's side: on the other, the dishwasher's corner has no room to walk in from)
       KICK.lines.see = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
       KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.2 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.42-1.46 s apart; out from under the trolley ~0.2 s before END_X)
+      // (round 3: when the passing waiter gets there - from its own dice, so nothing after it moves: see PASS)
+      { const r2 = sideRng(g, 47), u = r2(), cls = u < 0.25 ? 'EARLY' : u < 0.45 ? 'TAIL1' : u < 0.65 ? 'TAIL2' : 'FULL'; CART.setPhase(cls, r2.range(...PASS[cls]));
+        let tc = 0.5; while (tc < 3 && CART.side * (CART.a(tc) + CART.len / 2 - CART.back) < 0.315 * (15 + SP * tc) + 3.5) tc += 0.02; CART.cause = tc; }      // (when he comes into the picture from the side, with the lens leaning his way)
       traffic.camKeys = TRAFFIC_CAM;
       CART.lines.call = null; CART.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MAMMA MIA, CHE SCHIFO!']);      // (one line: as he sees the rat and hauls up)
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
       PN.reroll(g, dr); place();
       SR.reroll(g);      // STOREROOM HOOK (5/5) (its dice come after all of the chaos's own)
-      g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} kick=${ks > 0 ? 'right' : 'left'}`;      // (for the tools: which variants this run plays)
+      g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} kick=${ks > 0 ? 'right' : 'left'} trolley=${CART.phase}:${CART.stop.toFixed(1)}[${CART.lanes}]`;      // (for the tools: which variants this run plays)
     },
   };
 }

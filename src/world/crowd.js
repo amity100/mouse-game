@@ -224,7 +224,7 @@ export function buildCrowd(game) {
       b.add(G.rbox(4.2, 0.7, 1.4, 0.3, 2), { pos: [0, 0.35, 0], color: 0xb9b5aa, rough: 0.95 });
       for (let i = 0; i < 9; i++) b.add(G.capsule(0.17, 1.5, 5, 2), { pos: [-1.8 + i * 0.45, 0.2, 0.9], rot: [H - 0.1, 0, (i - 4) * 0.08], color: i % 2 ? 0xc9c5ba : 0xa9a59a, rough: 0.95 });
     });
-    scene.add(mop);
+    scene.add(mop); w.prop = mop;      // (round 3: the story sends him off for clean water - his mop goes with him)
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;
       HP.stand(p, t); life(w, p, 0.5);
