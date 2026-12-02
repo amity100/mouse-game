@@ -50,6 +50,12 @@ export const FLIGHT = 0.7;              // ... and is in the air this long (as b
 export const T_REACH = 2.2, T_GRIP = 1.9, T_LIFT = 1.85, T_COCK = 1.62, T_FCOCK = 1.76, T_FOLLOW = 1.2, T_BACK = 0.9;
 // how each thing sits in a hand (hand space: palm +z, fingers -y), and how it lies on the table
 const GRIP = { pan: [0, 0, -1.3], lid: [1.2, 0, 0], colander: [1.2, 0, 0] }, GRIPQ = {};
+// THE FIST GRIP (a thing with a handle or a neck: the chef's ladle, his pepper mill): the handle lies ACROSS the palm, the fingers
+// closed round it, the thing's own length (its +y) out past the thumb - held like a hammer, the wrist straight. at: how far up the
+// thing (its own units) the fist is; tilt: how far its length leans from the knuckles' line towards the fingertips (a real grip is a
+// little diagonal across the palm); seat: the middle of the handle in the curl of the fingers (hand space, before the hand's scale)
+const FIST = { ladle: { at: 3.25, tilt: 0.3, seat: [0, -1.5, 0.62] }, mill: { at: 1.25, tilt: 0.22, seat: [0, -1.45, 0.95] } }, FISTQ = {};
+const fistQ = (item, side) => FISTQ[item + side] || (FISTQ[item + side] = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, side * (Math.PI / 2 - FIST[item].tilt))));
 const REST_Y = { tin: 1.05, mill: 0, colander: 0.05, salami: 0.5, pin: 0.5, lid: 0.12, ladle: 0, tomato: 0.95, onion: 0.9, spoon: 0.1 };
 const KINDS = { fright: ['ladle', 'mill'], grab: ['tin', 'colander', 'mill'], bump: ['salami', 'pin'], crash: ['lid'], throw: ['tomato', 'onion'], smash: ['pin'] };
 const CHEF_KINDS = ['grab', 'bump', 'crash'];      // (the chef's own accidents; 'throw' and 'smash' are the cooks')
@@ -147,8 +153,14 @@ function launch(hz, from, lanes, out, vel, clip) {
 /** the prop of a thrown thing in a hand: it copies the hand's transform (so it is carried, and leaves from exactly there) */
 export function carry(m, hm, side, item) {
   const a = hm.j.arms[side > 0 ? 0 : 1], hs = hm.opt.handScale || 1; a.hand.updateWorldMatrix(true, false);
+  const F = FIST[item];
+  if (F) {      // (in the fist: the handle through the curl of the fingers, the thing placed from the fist)
+    m.position.set(F.seat[0], F.seat[1], F.seat[2]).applyMatrix4(a.hand.matrixWorld); a.hand.getWorldQuaternion(m.quaternion); m.quaternion.multiply(fistQ(item, side));
+    m.position.addScaledVector(_gy.set(0, 1, 0).applyQuaternion(m.quaternion), -F.at * m.scale.y); return;
+  }
   m.position.set(0, -1.6 + 0.1 / hs, 0.5 + 0.05 / hs).applyMatrix4(a.hand.matrixWorld); a.hand.getWorldQuaternion(m.quaternion); m.quaternion.multiply(gripQ(item));
 }
+const _gy = new THREE.Vector3();
 /** a throw's body (before apply): bending to the thing, the cock, the fling and its follow-through. s = +1 for the right arm */
 export function throwBody(p, tti, grab, s) {
   const rk = grab ? bump(tti, T_GRIP - 0.08, T_REACH, 0.12, 0.14) : 0;
@@ -201,6 +213,9 @@ export class Toss extends ThrowHazard {
 export function buildPanic(game, X) {
   const { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd, bowl } = X;
   const h = chef.h, mouse = game.mouse, dir = game.director, scene = game.scene;
+  // (THE GRIP: what he holds is held by his HANDS - the light meshes have none, and with them the thing hung at the end of a bare
+  // forearm as the rat came up onto the table. While the lens is anywhere near his table he keeps his full meshes.)
+  { const lod = h.setLod.bind(h), cp = game.app.camera.position; h.setLod = (lo) => lod(lo && Math.hypot(h.root.position.x - cp.x, h.root.position.z - cp.z) > 95 * (game.lodDist || 44) / 44); }      // (with the quality tier, as the cast's own cut-off: 95 / 73 / 52)
   const TAU0 = (X_SHOCK - X_LAND) / SP, xOf = (s) => X_SHOCK + s;      // (tau at the table clip's start)
   const U_END = TAU0 + END_T / SP;                                    // (tau as the rat reaches the bowl)
   const XSTOP = 50, EDGE = L.A.z1;

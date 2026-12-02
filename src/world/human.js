@@ -412,23 +412,44 @@ export function kickPose(p, lift = 0, swing = 0, s = 1) {
 // conventions as HP (they write into a pose object). The arms of the attacks are the scene's (two-bone IK onto the spot);
 // these give the body under them: weight, the knees and the hips.
 export const HQ = {
-  // ARGUING HARD. r: talk (0..1: he has the floor), beat (the stressed syllable, 0..1), w (weight from foot to foot, -1..1),
-  // t (clock), fist (the left hand holds something: it only swings with him). Speaking: up on the front foot, chest out,
-  // the chin thrust at him on every stressed syllable, the free hand doing the talking (bunched fingers shaken at him, then
-  // the open palm). Listening: squared up, chin up, the head shaking, the free hand chopping a "no".
+  // ARGUING HARD. r: talk (0..1: he has the floor), beat (the stressed syllable, 0..1), jaw, w (weight from foot to foot, -1..1),
+  // t (his clock), hn (his head's own small moves), fist / pan (the left hand holds something), G: the gestures on now and how much
+  // (a pool: point, up, forehead, bunch, lean, stepIn, chop, panShake when he talks; headShake, turnAway, scoff, flingOut, shrug,
+  // stepBack when he listens - the scene draws them per run, so no two turns and no two men alike). Speaking: up on the front foot,
+  // chest out, the chin thrust at him on every stressed syllable; listening: squared up, chin up.
   argue(p, r, k = 1) {
     if (k <= 0) return p;
-    const tk = r.talk, b = r.beat * tk, w = r.w, t = r.t, L = (key, v) => { p[key] = lerp(p[key], v, k); };
-    const shake = Math.sin(t * 9.5) * (0.4 + 0.6 * tk), no = Math.sin(t * 6.2) * (1 - tk);
+    const tk = r.talk, b = r.beat * tk, w = r.w, t = r.t, L = (key, v) => { p[key] = lerp(p[key], v, k); }, G = r.G || {}, g = (n) => Math.min(1, (G[n] || 0) * k), ph = (n) => G[n + 'Ph'] || 0;
+    const shake = Math.sin(t * 9.5) * (0.4 + 0.6 * tk), hn = r.hn || [0, 0];
     // the legs: a staggered stance, the front (left) foot a little forward, the weight rocking onto it as he talks
-    L('lLp', 0.22 + 0.06 * w); L('lLk', 0.16 + 0.1 * tk); L('lLs', 0.1); L('lLa', -0.06); L('lRp', -0.14); L('lRk', 0.1 + 0.08 * (1 - tk)); L('lRs', 0.08); L('lRa', 0.12);
-    L('y', -0.35 - 0.25 * tk + 0.12 * b); L('lean', 0.04 + 0.08 * tk + 0.05 * b); L('bend', -0.04 + 0.12 * tk + 0.12 * b); L('turn', 0.06 * w); L('tilt', 0.03 * w); L('twist', -0.08 * w + 0.06 * b); L('side', -0.04 * w);
-    L('headP', -0.18 * (1 - tk) - 0.08 + 0.2 * b); L('headY', 0.18 * no); L('headR', 0.06 * w + 0.05 * b);
-    // the free (right) hand: talking = forearm up, fingers bunched, shaken at him; listening = a flat-hand chop across
-    L('aRp', lerp(0.55 + 0.1 * no, 0.95 + 0.12 * shake + 0.15 * b, tk)); L('aRe', lerp(1.25, 1.75 - 0.25 * b, tk)); L('aRa', lerp(0.35 + 0.15 * no, 0.25, tk)); L('aRt', lerp(-0.3, 0.45, tk));
-    p.gripR = lerp(p.gripR, lerp(0.15, 0.65, tk), k);
-    if (r.fist) { L('aLp', 0.18 + 0.12 * b + 0.05 * w); L('aLe', 0.45 + 0.15 * tk); L('aLa', 0.16); L('aLt', 0.1); p.gripL = 1; }            // (the pin: only swinging with him, never raised)
-    else { L('aLp', lerp(0.45, 0.8 + 0.15 * Math.sin(t * 7 + 1), tk)); L('aLe', lerp(1.35, 1.55, tk)); L('aLa', lerp(0.45, 0.3, tk)); L('aLt', lerp(0.4, -0.3, tk)); p.gripL = lerp(p.gripL, 0.2, k); }      // (both hands talk: the left open, palm up)
+    L('lLp', 0.22 + 0.06 * w); L('lLk', 0.16 + 0.1 * tk + 0.05 * Math.max(0, w)); L('lLs', 0.1); L('lLa', -0.06); L('lRp', -0.14); L('lRk', 0.1 + 0.08 * (1 - tk) + 0.05 * Math.max(0, -w)); L('lRs', 0.08); L('lRa', 0.12);
+    L('y', -0.35 - 0.25 * tk + 0.12 * b - 0.08 * Math.abs(w)); L('lean', 0.04 + 0.08 * tk + 0.05 * b); L('bend', -0.04 + 0.12 * tk + 0.12 * b); L('turn', 0.06 * w); L('tilt', 0.04 * w); L('twist', -0.08 * w + 0.06 * b); L('side', -0.05 * w);
+    L('headP', -0.14 * (1 - tk) - 0.08 + 0.2 * b + hn[1]); L('headY', hn[0] + 0.04 * w); L('headR', 0.06 * w + 0.05 * b + 0.5 * hn[1]);
+    // the free (right) hand: talking = forearm up, fingers bunched, shaken at him; listening = hanging, tense
+    L('aRp', lerp(0.42 + 0.05 * w, 0.95 + 0.12 * shake + 0.15 * b, tk)); L('aRe', lerp(0.95, 1.75 - 0.25 * b, tk)); L('aRa', lerp(0.26, 0.25, tk)); L('aRt', lerp(-0.15, 0.45, tk));
+    p.gripR = lerp(p.gripR, lerp(0.4, 0.65, tk), k);
+    const S = (key, v, x) => { if (x > 0.001) p[key] = lerp(p[key], v, x); };
+    let x;
+    // --- talking
+    if ((x = g('point')) > 0) { S('aRp', 1.25 + 0.08 * b, x); S('aRe', 0.42 - 0.3 * b, x); S('aRa', 0.04, x); S('aRt', 0, x); p.gripR = lerp(p.gripR, 0.8, x); p.lean += 0.05 * x; p.headP += 0.06 * x; }      // a finger jabbed at him
+    if ((x = g('up')) > 0) { S('aRp', 2.45, x); S('aRe', 0.55, x); S('aRa', 0.4, x); S('aRt', 0.2, x); p.gripR = lerp(p.gripR, 0.05, x); p.bend -= 0.1 * x; p.headP -= 0.22 * x; p.y += 0.15 * x; }      // the hand thrown up at the ceiling
+    if ((x = g('forehead')) > 0) { S('aRp', 1.7, x); S('aRe', 2.3, x); S('aRa', 0.12, x); S('aRt', 0.55, x); p.gripR = lerp(p.gripR, 0.1, x); p.headP += 0.18 * x; p.headR += 0.1 * x; p.bend += 0.05 * x; }      // the hand clapped to his forehead
+    if ((x = g('bunch')) > 0) { S('aRp', 1.05 + 0.16 * Math.sin(t * 11 + ph('bunch')), x); S('aRe', 1.85, x); S('aRa', 0.2, x); S('aRt', 0.5, x); p.gripR = lerp(p.gripR, 0.85, x); }      // the fingers bunched, shaken in his face
+    if ((x = g('lean')) > 0) { p.lean += 0.12 * x; p.bend += 0.1 * x; p.headP += 0.1 * x; p.y -= 0.2 * x; }      // leaning in at him
+    if ((x = g('stepIn')) > 0) { p.bend -= 0.06 * x; p.headP -= 0.1 * x; p.y += 0.1 * x; }      // (the step is the scene's: chest out, chin up)
+    if ((x = g('chop')) > 0) { const c = Math.abs(Math.sin(t * 6.5 + ph('chop'))); S('aRp', 0.5 + 0.45 * c, x); S('aRe', 1.0, x); S('aRa', 0.5, x); S('aRt', -0.45, x); p.gripR = lerp(p.gripR, 0.02, x); p.headY += 0.08 * x * Math.sin(t * 6.5 + ph('chop')); }      // the flat hand chopped down: no, no, no
+    // --- listening
+    if ((x = g('headShake')) > 0) { p.headY += 0.26 * x * Math.sin(t * 8.5 + ph('headShake')); p.headP -= 0.06 * x; }
+    if ((x = g('turnAway')) > 0) { p.twist -= 0.22 * x; p.headY -= 0.38 * x; p.headP -= 0.1 * x; S('aRp', 0.3, x); S('aRe', 0.55, x); S('aRa', 0.6, x); S('aRt', -0.3, x); p.gripR = lerp(p.gripR, 0.05, x); }      // turning away from it all, a hand flung out
+    if ((x = g('scoff')) > 0) { p.lean -= 0.08 * x; p.headP -= 0.2 * x; p.headR += 0.15 * x; S('aRp', -0.15, x); S('aRa', 0.75, x); S('aRe', 1.85, x); S('aRt', 0.5, x); p.gripR = lerp(p.gripR, 0.6, x); }      // the head back, a hand on his hip
+    if ((x = g('flingOut')) > 0) { S('aRp', 0.55, x); S('aRa', 1.05, x); S('aRe', 0.35, x); S('aRt', -0.7, x); p.gripR = lerp(p.gripR, 0, x); p.headR -= 0.08 * x; }      // the hand flung out, palm up: and so?
+    if ((x = g('shrug')) > 0) { S('aRp', 0.4, x); S('aRe', 1.5, x); S('aRa', 0.5, x); S('aRt', -0.7, x); p.gripR = lerp(p.gripR, 0.02, x); p.y += 0.12 * x; p.headR += 0.14 * x; p.side += 0.05 * x; }      // what do you want from me
+    if ((x = g('stepBack')) > 0) { p.lean -= 0.05 * x; p.headP -= 0.08 * x; }
+    // the left hand: what it holds
+    const pz = g('panShake');
+    if (r.pan) { L('aLp', 0.5 + 0.28 * b + 0.2 * tk); L('aLe', 1.2 - 0.25 * tk - 0.2 * b); L('aLa', 0.1); L('aLt', -0.1); if (pz > 0) { S('aLp', 0.95 + 0.12 * Math.sin(t * 13 + ph('panShake')), pz); S('aLe', 0.75, pz); } p.gripL = 1; }      // (the burnt pan: held out at him - LOOK at it - and shaken)
+    else if (r.fist) { L('aLp', 0.18 + 0.12 * b + 0.05 * w); L('aLe', 0.45 + 0.15 * tk); L('aLa', 0.16); L('aLt', 0.1); p.gripL = 1; }            // (the pin: only swinging with him, never raised)
+    else { L('aLp', lerp(0.45, 0.8 + 0.15 * Math.sin(t * 7 + 1), tk)); L('aLe', lerp(1.35, 1.55, tk)); L('aLa', lerp(0.45, 0.3, tk)); L('aLt', lerp(0.4, -0.3, tk)); p.gripL = lerp(p.gripL, 0.2, k); }
     p.brow = lerp(p.brow, 1, k); p.eye = lerp(p.eye, 1.12 + 0.15 * b, k); p.mouth = lerp(p.mouth, lerp(0.05, r.jaw, tk), k); p.lookY = lerp(p.lookY, -0.05, k);
     return p;
   },
@@ -437,6 +458,28 @@ export const HQ = {
     if (k <= 0) return p;
     p.y += 0.3 * j; p.bend -= 0.05 * j; p.aLe += 0.12 * j; p.aRe += 0.1 * j;
     p.eye = lerp(p.eye, 1.5, k); p.brow = lerp(p.brow, -0.6, k); p.mouth = lerp(p.mouth, 0.35, k); p.lookY = lerp(p.lookY, -0.5, k); p.headP += 0.28 * k;
+    return p;
+  },
+  // THE START (a man who has just seen a rat run at his feet), over whatever he was doing (k; j: the first instant, decaying), in his
+  // own way (style): 0 THROWN BACK - up on his toes for an instant, the hips back, the chest hollowed, the free hand (s = -1: the
+  // right) snatched up open by his chest; 1 RECOILING - the whole man lurches back from it, head and chest pulled back, both arms
+  // flung up and out, palms to it; 2 SHRINKING - knees giving, hunched, both hands snatched up in front of his face, rigid. amp: how
+  // big. The step back is the scene's.
+  startle(p, k = 1, j = 0, s = -1, style = 0, amp = 1) {
+    if (k <= 0) return p;
+    const A = s < 0 ? 'aR' : 'aL', O = s < 0 ? 'aL' : 'aR', K = k * amp, L = (key, v) => { p[key] = lerp(p[key], v, k); };
+    if (style === 1) {
+      p.y += 0.45 * j * k - 0.3 * K; p.lean -= 0.2 * K + 0.1 * j; p.bend -= 0.08 * K; p.headP -= 0.22 * K + 0.1 * j; p.lLk += 0.2 * k; p.lRk += 0.25 * k;
+      L(A + 'p', 1.3 + 0.2 * j); L(A + 'a', 0.95); L(A + 'e', 0.55); L(A + 't', -0.55); L(O + 'p', 1.0 + 0.15 * j); L(O + 'a', 0.65); L(O + 'e', 0.75); L(O + 't', -0.3);
+    } else if (style === 2) {
+      p.y -= 0.9 * K - 0.3 * j * k; p.bend += 0.2 * K; p.lean += 0.04 * k; p.headP += 0.1 * K; p.lLk += 0.35 * k; p.lRk += 0.35 * k; p.lLp += 0.18 * k; p.lRp += 0.18 * k;
+      L(A + 'p', 1.05 + 0.1 * j); L(A + 'e', 2.1); L(A + 'a', 0.3); L(A + 't', 0.2); L(O + 'p', 0.85); L(O + 'e', 1.7); L(O + 'a', 0.25);
+    } else {
+      p.y += 0.6 * j * k - 0.25 * K; p.lean -= 0.1 * K + 0.07 * j; p.bend += 0.1 * K - 0.1 * j; p.headP -= 0.1 * j; p.lLk += 0.15 * k; p.lRk += 0.2 * k;
+      L(A + 'p', 0.75 + 0.2 * j); L(A + 'e', 1.9); L(A + 'a', 0.45 + 0.1 * j); L(A + 't', 0.1);
+    }
+    p[s < 0 ? 'gripR' : 'gripL'] = lerp(p[s < 0 ? 'gripR' : 'gripL'], 0.0, k);
+    p.eye = lerp(p.eye, 1.6, k); p.brow = lerp(p.brow, -0.8, k);
     return p;
   },
   // DOWN TO THE FLOOR: knees and hips (not the back alone): s 0..1 how deep (1 = a deep squat, the hips back over the heels),
