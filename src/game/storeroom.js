@@ -1152,7 +1152,9 @@ export function buildStoreroom(game, X) {
     // (the two of them are principals here: their full meshes - faces, hands - from well before they fill the frame)
   };
   // (the cut-off follows the quality tier, as the cast's own does: 44 / 34 / 24 -> 78 / 60 / 43)
-  for (const h of [hb, ca]) { const lod = h.setLod.bind(h); h.setLod = (lo) => lod(lo && Math.hypot(h.root.position.x - camP.x, h.root.position.z - camP.z) > 78 * (game.lodDist || 44) / 44); }
+  // (and once the rat is IN the storeroom, always the full meshes, on every tier: the startle and the grab start while they are still
+  // far off, and on a phone's lower tier the cut-off would have them play it in the light meshes, with no real hands)
+  for (const h of [hb, ca]) { const lod = h.setLod.bind(h); h.setLod = (lo) => lod(lo && game.clip !== store && game.clip !== gap && Math.hypot(h.root.position.x - camP.x, h.root.position.z - camP.z) > 78 * (game.lodDist || 44) / 44); }
   /** from the kitchen: can the lens see them at all? Only down the corridor - its line to them has to pass the arched door (x 55..69
    *  at z 24) and the corridor's open end (x 52..72 at z 138). Otherwise they are not drawn (nor posed). */
   const sight = () => {
