@@ -231,8 +231,13 @@ export function buildStory(game) {
   kCart.offHide = true;      // (his far end is just outside the frame: while he is out of the picture he costs no draws)
   { const w = kCart.w, base = w.setLod.bind(w), sh = w.setShadows.bind(w); w.setLod = () => base(true); w.setShadows = () => sh(false); kCart.g.traverse((o) => { o.castShadow = false; }); }      // (the phone budget: a background figure in its light meshes; the trolley casts no shadow draw)
   runA.hazards.push(...KH);
-  // the bonus over the stool -> table hop: only a jump (on top of the bound) reaches them
-  for (let i = 0; i < 4; i++) { const s = sStool + 1.2 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.6 + 1.6 * Math.sin(Math.PI * u)); }
+  // THE CLIMB AND THE SCREAM, for the keen (optional, no fail, the timing of the climb untouched): crumbs hanging high where only a
+  // swipe up - a bound on top of the hop - reaches them. One go each, about every half second to second:
+  //   over the crate and the hop up to the stool (a jump as he comes off the floor), over the stool -> table hop, and on the table while the
+  //   chef does his double-take and screams (the story moment plays exactly as before; the crumbs only hang there)
+  for (const [s, y] of [[sCrate - 0.1, 3.8], [sCrate + 2.4, 3.8], [sCrate + 4.2, 4.0]]) pk.add(runA, s, 0, y);      // (over the crate's middle and the hop up to the stool: where a bound off the floor carries him; never within reach of the hops' own arcs)
+  for (let i = 0; i < 4; i++) { const s = sStool + 2.6 + i * 1.0, u = (i + 0.5) / 4; pk.add(runA, s, 0, 4.0 + 1.0 * Math.sin(Math.PI * u)); }      // (the top of the stool -> table hop)
+  for (let i = 0; i < 4; i++) { const s = sTable + 11 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.0 + 1.3 * Math.sin(Math.PI * u)); }
   /** the kitchen's threats played on the run's clock while the opening is still on (virtual s: SPEED * (t - OP_DUR)) */
   const kitchenPreroll = (g, t, dt) => {
     const sv = SPEED * (t - OP_DUR);
