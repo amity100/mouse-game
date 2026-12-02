@@ -45,14 +45,16 @@ const { open } = require('./serve.cjs');
   console.log(`seed ${seed} fresh run: ${fresh.state} fails=${fresh.fails} kitchen calls=${fresh.calls[0]} threats: ${fresh.passes[0].join(' ')} | its own pops (pops.cjs rule): ${fresh.pops.length}`);
   for (const cs of cases) {
     const [clipName, kk] = cs.split(':'); const r = await play(clipName, +kk);
-    const second = r.passes[1] || [], same = second.join(' ') === fresh.passes[0].join(' ');
+    const run = (l) => l.filter((x) => !x.startsWith('sneak:')).join(' ');      // (the tutorial's lessons are never met again after a hit: compare the run itself)
+    const second = r.passes[1] || [], same = run(second) === run(fresh.passes[0]);
     const left = [...fresh.pops], extra = r.pops.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; });      // (pops a fresh run does not have)
     const ok = r.fails === 1 && r.state === 'results' && !r.errs.length && same && !extra.filter((x) => !x.endsWith('screen)')).length && Math.abs(r.calls[1] - fresh.calls[0]) <= 2;      // (+-2 calls: the kitchen's own people are on their own random rounds)
     if (!ok) bad++;
     console.log(`${cs.padEnd(10)} hit by ${r.skipped}: ${ok ? 'OK' : 'PROBLEM'} | fails=${r.fails} ${r.state} | restart at ${r.restart} | kitchen calls ${r.calls.join('->')} (fresh ${fresh.calls[0]}) | second pass ${same ? 'same as fresh' : 'DIFFERS: ' + second.join(' ')} | pops not on a fresh run: ${extra.length ? extra.join('; ') + ' [second-pass pops at: ' + r.popAt.join(', ') + ']' : 'none'}${r.errs.length ? ' | ERRORS ' + r.errs.join('; ') : ''}`);
   }
   if (again) {      // AGAIN from the end card: a whole run, then the next (startRun(true): no opening) - the same checks, without the fail
-    const r = await play('again', 0), second = r.passes[1] || [], first = fresh.passes[0].join(' '), same = second.join(' ') === first;
+    const run = (l) => l.filter((x) => !x.startsWith('sneak:')).join(' ');
+    const r = await play('again', 0), second = r.passes[1] || [], same = run(second) === run(fresh.passes[0]) && !second.some((x) => x.startsWith('sneak:'));
     const left = [...fresh.pops], extra = r.pops.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; });
     const ok = r.fails === 0 && r.state === 'results' && !r.errs.length && same && !extra.filter((x) => !x.endsWith('screen)')).length && Math.abs(r.calls[1] - fresh.calls[0]) <= 2;
     if (!ok) bad++;

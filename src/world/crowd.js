@@ -244,9 +244,10 @@ export function buildCrowd(game) {
     const w = make(cook('cookStout', 'cookB', 0.96, 0xd8a47e, 0x3a5a36, 0x5a3418, 0x6b5a3a, 0x8a6a2a), -106, -41.5, -H);
     const A = { x: -106, z: -41.5 }, B = { x: -99.5, z: -3 };
     const crate = mk((b) => { PR.crate(b, 0, 0, 0, { w: 6.6, h: 3.6, d: 4.6 }); PR.tomato(b, -1.8, 3.3, 0.4, 1.2); PR.tomato(b, -0.3, 3.3, -0.6, 1.1); PR.tomato(b, 1.2, 3.4, 0.5, 1.2); PR.pepper(b, 2.2, 3.3, -0.7, 1, C.pepperG); PR.tomato(b, 0.4, 3.3, 0.9, 1.0); });
-    w.h.root.add(crate); w.state = 0; w.wait = 1; w.alarm = 26;
+    w.h.root.add(crate); w.state = 0; w.wait = 1; w.alarm = 26; w.role = 'porter';      // (role: the story holds him at the cooler door while the rat sneaks past: w.hold)
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale, SPEED = 10.5;
+      if (w.hold) { if (w.state === 1 || w.state === 2) w.state = 3; else if (w.state === 0) w.wait = Math.max(w.wait, 0.95); }      // (held: back to the cooler door, and he waits there, a crate in his arms)
       HP.stand(p, t); life(w, p, 0.4);
       let carry = 0, dip = 0;
       if (w.state === 0) { faceTo(w, -H, dt); w.vel = damp(w.vel, 0, 10, dt); w.wait -= dt; dip = pulse(1 - w.wait / 1.8, 0.1, 0.7, 0.25); carry = w.wait < 0.9 ? 1 : 0; if (w.wait <= 0) w.state = 1; }      // picks one up at the cooler door

@@ -108,7 +108,10 @@ export class Hazard {
     if (s >= this.sHit - this.zone[0] - 1.2 && s <= this.sHit + this.zone[1] + 0.8 && this.kind === 'high' && pl.sliding) pl.hold = true;
     const zf = game.forgive ? FORGIVE.along : 1;      // (forgiving: only the middle of its length along the run)
     if (s >= this.sHit - this.zone[0] * zf && s <= this.sHit + this.zone[1] * zf) {
-      if (this.locked && this.hits(pl, game.forgive)) { this.failCount++; game.fail(this.fail, { hazard: this }); return null; }
+      if (this.locked && this.hits(pl, game.forgive)) {
+        if (this.soft) { this.passed = true; this.stumbled = true; this.soft(game, clip); return null; }      // (the tutorial: no fail - a soft stumble, and he runs on)
+        this.failCount++; game.fail(this.fail, { hazard: this }); return null;
+      }
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
     if (!this.locked) return null;
     // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt

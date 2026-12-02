@@ -283,9 +283,11 @@ export class Game {
     this.level.reroll?.(this);
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
-    this.state = 'play'; this.ci = skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.level.firstRun, s: null };
+    // (AGAIN from the end card: where a hit sends him - round 2, past the tutorial's lessons, which he has been through)
+    const R = skipIntro ? this.level.retry : null, rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
+    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.level.firstRun, s: null };
     this.level.restart?.(this);      // (AGAIN from the end card: nothing of the last run left about either)
-    this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter();
+    this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter(rci >= 0 ? R.s : undefined);
     this.director.cut();
     this.audio?.startMusic();
   }

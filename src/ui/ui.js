@@ -26,6 +26,8 @@ const STR = {
 };
 export const T = STR;
 
+// the tutorial's hand: index finger up, the others folded, the thumb along - white, outlined by its own shadow (style.css .finger)
+const HAND = `<svg class="hand" viewBox="0 0 46 58" aria-hidden="true"><g fill="#fff"><rect x="9.5" y="0" width="9" height="30" rx="4.5"/><rect x="17" y="16" width="8.5" height="17" rx="4.2"/><rect x="24" y="19" width="8" height="15" rx="4"/><rect x="30.5" y="22.5" width="7.5" height="13" rx="3.7"/><path d="M9.5 24 C3 23 -0.5 29 3 34 L10 45 C12 52 17 56 24 56 L29 56 C35 56 38.5 51 38.5 45 L38.5 30 L9.5 30 Z"/></g><g fill="none" stroke="#9aa4b0" stroke-width="1" stroke-linecap="round"><path d="M18.5 22 L18.5 30"/><path d="M25.3 25 L25.3 32"/><path d="M31.8 27 L31.8 33"/></g></svg>`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class UI {
@@ -81,6 +83,14 @@ export class UI {
     if (!this.tipEl) { this.tipEl = el('div', 'tip', STR.swipe); this.root.append(this.tipEl); }
     this.tipEl.classList.remove('on'); void this.tipEl.offsetWidth; this.tipEl.classList.add('on');
   }
+
+  /** the tutorial's hand (round 2): a small hand drawing the swipe dir ('left' | 'right' | 'up' | 'down') on the screen, low centre,
+   *  over and over until fingerOff. No words; it never points at anything in the world. */
+  finger(dir) {
+    if (!this.fingerEl) { this.fingerEl = el('div', 'finger', `<div class="fx"><i class="trail"></i><i class="ring"></i>${HAND}</div>`); this.root.append(this.fingerEl); }
+    const f = this.fingerEl; f.className = 'finger ' + dir; void f.offsetWidth; f.classList.add('on'); this.fingerDir = dir;      // (restarts the stroke from its beginning)
+  }
+  fingerOff() { if (this.fingerEl) this.fingerEl.classList.remove('on'); this.fingerDir = null; }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */
   bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {

@@ -23,14 +23,15 @@ import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
-import { buildChaos, CrossCart } from './chaos.js';
+import { buildChaos, CrossCart, inView } from './chaos.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
-// ONE HIT = BACK TO THE START (the owner, round 1): where a hit sends him back to - the first stride of the kitchen run, off the
-// crate with the cheese already in his teeth (the opening is not played again). While the iris opens on him there, what comes
-// first is already on its way (retryPreroll). With &rewind=1 (a test flag) a hit goes back a second or two instead, as before.
-export const RETRY = { clip: 'kitchen', s: 0 };
+// ONE HIT = BACK TO THE START (the owner): where a hit (and AGAIN on the end card) sends him back to - round 2: the last, empty
+// stretch of the tutorial, after he has broken into the run (the opening and the lessons are not played again: he has the cheese
+// and knows the moves). From here he runs ~2.2 s at full speed before the broom starts to go. With &rewind=1 (a test flag) a hit
+// goes back a second or two instead, as before.
+export const RETRY = { clip: 'sneak', s: 72.5 };
 const _v = V(0, 0, 0), _w = V(0, 0, 0), _f = {}, _g = {};
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
 
@@ -75,6 +76,72 @@ class Topple extends Hazard {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ the tutorial's lessons
+// Things that simply lie about the west floor (nobody has noticed the rat yet): a mop bucket standing in his lane (step aside), a
+// hose lying right across (jump), a wooden drying rack with its cloths hanging low across the way (slide). A miss is no fail: he
+// knocks into it - the bucket tips and skids off, the hose jerks, the cloths swing - staggers, and runs on.
+const WOODR = { color: 0x9a6a3c, rough: 0.75, tone: 0.2, jit: 0.04 };
+function buildBucket() {
+  return mesh((b) => { b.push([0, 0, 0], null, 0.82); PR.mopBucket(b, 0, 0, 0, 0.4); b.pop(); b.add(F.cyl(1.85, 1.85, 0.12, 9), { pos: [0, 3.2, 0], color: 0x6a7a78, rough: 0.2, tone: 0.3 }); });      // (with dirty water in it)
+}
+function buildHose() {      // a green garden hose snaking right across the aisle, a brass nozzle at one end
+  return mesh((b) => {
+    const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14, x = -8.5 + 17 * u; pts.push([x, 0.42, 0.9 * Math.sin(u * 7.5) + 0.4 * Math.sin(u * 17)]); }
+    for (let i = 0; i < pts.length - 1; i++) PR.beam(b, pts[i], pts[i + 1], 0.84, { color: 0x3f8a2b, rough: 0.55, tone: 0.24 });
+    PR.beam(b, pts[pts.length - 1], [9.6, 0.45, pts[pts.length - 1][2] + 0.3], 0.62, { color: C.brass, metal: 1, rough: 0.35, tone: 0.26 });
+  });
+}
+function buildRack() {      // a clothes horse standing across the aisle: tea towels hanging from its top rail to a hand above the tiles
+  const HB = 2.05, TOP = 6.4;
+  return mesh((b) => {
+    for (const x of [-6.9, 6.9]) { PR.beam(b, [x, 0, -1.3], [x, TOP + 0.3, 0], 0.42, WOODR); PR.beam(b, [x, 0, 1.3], [x, TOP + 0.3, 0], 0.42, WOODR); PR.beam(b, [x, 1.0, -1.05], [x, 1.0, 1.05], 0.3, WOODR); }
+    PR.beam(b, [-7.2, TOP, 0], [7.2, TOP, 0], 0.4, WOODR); PR.beam(b, [-7.2, TOP - 1.2, 0.25], [7.2, TOP - 1.2, 0.25], 0.3, WOODR);
+    const cols = [0xf2ede2, 0xb8433a, 0xece3cf, 0x7a8f5a, 0xf2ede2, 0xc9a24a];      // (kitchen tea towels: cream, brick, linen, sage, cream, mustard)
+    for (let i = 0; i < 6; i++) {
+      const x0 = -6.3 + i * 2.1, w = 1.95, hang = TOP - HB;
+      b.add(F.tbox(w, hang, 0.1, 0.02, 0), { pos: [x0 + w / 2, HB + hang / 2, 0.05 + (i % 2) * 0.12], rot: [0.03 * (i % 3 - 1), 0, 0.02 * (i % 2 ? 1 : -1)], color: cols[i], rough: 0.9, tone: 0.12 });
+      b.add(F.tbox(w, 0.28, 0.13, 0, 0), { pos: [x0 + w / 2, HB + 0.5, 0.06 + (i % 2) * 0.12], color: cols[i] === 0xf2ede2 ? 0xc8231f : 0xf2ede2, rough: 0.9, tone: 0.1 });      // (a stripe near the hem)
+    }
+  });
+}
+class Lesson extends Hazard {
+  constructor(game, path, sHit) {
+    super({ type: 'lesson', kind: 'lane', lanes: [0], aim: 'fixed', tele: 1.8, zone: [1.8, 1.8], marker: false, slow: false, slowScale: 1, lead: 60, linger: 24, sHit, fail: 'trip' });
+    this.game = game; this.path = path; this.what = null; this.lane = 0; this.knockT = -1; this.off = true;
+    this.root = new THREE.Group(); this.root.visible = false; game.scene.add(this.root);
+    this.m = { step: buildBucket(), jump: buildHose(), slide: buildRack() };
+    for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k === 'step'; this.root.add(this.m[k]); }      // (the phone budget: only the bucket casts a shadow draw; the hose lies flat, the rack's cloths are thin)
+  }
+  /** what this slot teaches this run (null: nothing here); lane: the bucket's lane */
+  set(what, lane = 0) {
+    this.what = what; this.off = !what; this.knockT = -1; this.stumbled = false;
+    for (const k in this.m) { this.m[k].visible = k === what; this.m[k].position.set(0, 0, 0); this.m[k].rotation.set(0, 0, 0); }
+    this.root.visible = !!what; if (!what) return;
+    this.kind = what === 'step' ? 'lane' : what === 'jump' ? 'low' : 'high'; this.lanes = what === 'step' ? [lane] : [-1, 0, 1];
+    this.zone = what === 'step' ? [1.8, 1.8] : what === 'jump' ? [1.1, 1.1] : [1.2, 1.2]; this.h = 1.0; this.coilAt = what === 'jump' ? 0.3 : 0;
+    const f = this.path.at(this.sHit, _f), lat = what === 'step' ? lane * L.lane : 0;
+    this.root.position.set(f.x + f.rx * lat, 0, f.z + f.rz * lat); this.root.rotation.set(0, f.heading, 0);
+  }
+  onReset() { this.knockT = -1; this.stumbled = false; if (this.what) for (const k in this.m) { this.m[k].position.set(0, 0, 0); this.m[k].rotation.set(0, 0, 0); } }
+  onShow() { this.root.visible = !!this.what; }
+  /** a miss: no fail - he knocks into it and staggers on */
+  soft(game) {
+    this.knockT = 0; const p = this.root.position;
+    game.mouse.bump(1.4); game.mouse.flinch?.(0.9, 0); game.director.shake(0.12); game.director.punch(2); navigator.vibrate?.(25);
+    game.audio?.sfx('bump', 1); game.audio?.sfx(this.what === 'step' ? 'clatter' : this.what === 'jump' ? 'thud' : 'swish', 0.7);
+    game.fx.dust(p.x, 0, p.z, 5, 2.5, 0.5);
+  }
+  anim(tti, dt, game) {
+    // (gone flat on the hand's word, well before the rack - at a creep a slide alone would be over before he gets there: he stays down until he is under it)
+    if (this.what === 'slide' && game?.player.sliding && tti > 0 && tti < this.tele + 0.2) game.player.hold = true;
+    if (this.knockT < 0 || !this.what) return;
+    const t = (this.knockT += dt), m = this.m[this.what];
+    if (this.what === 'step') { const u = ease.outCubic(clamp(t / 0.3)); m.rotation.set(-1.45 * u, 0.4 * u, 0); m.position.set(0.8 * u, 0.6 * Math.sin(Math.PI * clamp(t / 0.3)), 2.6 * u); }      // (tipped over, skidding on)
+    else if (this.what === 'jump') { const k = Math.exp(-6 * t); m.position.set(0, 0.35 * k * Math.abs(Math.sin(t * 22)), 0.8 * (1 - k)); }      // (the hose jerks and drags a little)
+    else { const k = Math.exp(-3 * t); m.rotation.set(0.32 * k * Math.sin(t * 9), 0, 0); }      // (the rack rocks, the cloths swing)
+  }
+}
+
 export function buildStory(game) {
   const scene = game.scene, pk = game.pickups, mouse = game.mouse, dir = game.director, SPEED = 16, T = L.A.top;      // (faster: the owner's verdict)
   const clips = [];
@@ -89,6 +156,7 @@ export function buildStory(game) {
   // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
   const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 80 };      // (vmax: room above the ~70 deg frame for the speed kicks)
   const CAM0 = { ...CAM, dist: 13, height: 16.5, follow: 0.6 };
+  const CAMC = { ...CAM0, height: 22, lookY: 0 };      // (round the poster's corner, off the sneak into the north aisle: high over the delivery crates)
   const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
   // (on the table: wider, so the people beside it read whole - the chef on the aisle side, the cooks across it - following the
   // rat's lane less, and tipped down a little: less of the hanging copper, more of the runway)
@@ -159,6 +227,8 @@ export function buildStory(game) {
   const dist2 = (w, x, z) => (w.h.root.position.x - x) ** 2 + (w.h.root.position.z - z) ** 2;
   const nearestWorker = (x, z) => crowd.workers.reduce((a, w) => (dist2(w, x, z) < dist2(a, x, z) ? w : a));
   const answer = [nearestWorker(27, -55.3), nearestWorker(-12, -55.3), nearestWorker(17.2, -64.5), nearestWorker(-19.4, -64.5)], dishW = nearestWorker(74.2, -24);      // the cooks who may answer him
+  const porter = crowd.workers.find((w) => w.role === 'porter'); if (porter) porter.h._owner = { get active() { return !porter.hold; } };
+  const mopW = nearestWorker(-92, -19); if (mopW) { mopW.away = false; mopW.h._owner = { get active() { return !mopW.away; } }; }
   const pastryW = answer[0]; pastryW.off = false; pastryW.h._owner = { get active() { return !pastryW.off; } };      // (the pastry cook: off in the runs where a cook at the table needs her spot)
 
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
@@ -175,6 +245,7 @@ export function buildStory(game) {
       chef.mode = 'cine'; chef.script = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0);
       PA.at(0, opF); playFrame(opF, opB, CAM0); chaos.reset();
       for (const h of KH) h.reset(-999, g);
+      lessons[0].set('step', 0); lessons[1].set('jump'); lessons[2].set('slide'); lessons[3].set(null);      // (the sneak's things lie about from the first picture of the kitchen: never switched on in front of him)
     },
     onUpdate(g, c, t, dt) {
       const mp = mouse.root.position;
@@ -196,17 +267,76 @@ export function buildStory(game) {
       opD.px = opA.px + 6 * drift; opD.py = opA.py - 4 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
       freeLerp(opD, opB, drop, lerp(50, CAM.fovH, drop), lerp(80, CAM.vmax, drop));
       g.focusAt(lerp(-30, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-45, mp.z, drop));
-      kitchenPreroll(g, t, dt);
     },
     onExit(g) { mouse.root.rotation.set(0, opF.heading, 0); },
   });
   clips.push(opening);
 
+  // ================================================================== 1b. THE SNEAK (round 2: the tutorial, as approved)
+  // Off the crate with the cheese and nobody has noticed him yet: he sneaks a loop round the open west floor at a creep (TUT.V),
+  // and the kitchen teaches him its three moves with things that simply lie about - one at a time, far apart, nothing thrown:
+  //   a mop bucket standing in his lane: step aside / a hose lying right across: jump / a drying rack, its cloths hanging low: slide
+  // A small hand on the screen (ui.js finger) draws the swipe before each, only until he has done that move once. A miss is no
+  // fail: a soft stumble, and the first missed lesson comes once more in the spare slot. Then he breaks into the run (TUT.V -> SPEED)
+  // for the last, empty stretch round into the north aisle, where the kitchen's own run takes over (the broom). RETRY is on that
+  // stretch: a hit never replays a lesson, and the retry runs ~2.2 s at full speed before the broom starts to go.
+  const TUT = { V: 9, SLOT: [21.5, 41.5, 59, 75], RAMP: 10, DEMO: 1.8, SPARE_AT: 44 };      // (each slot on a straight: the bucket just before the first corner, the hose half-way south, the rack as he turns west, the spare further west)
+  const PTU = new Path([{ x: -95, z: AN }, { x: -64, z: AN, r: 7 }, { x: -64, z: -33, r: 6 }, { x: -98, z: -33, r: 6 }, { x: -98, z: AN, r: 3 }, { x: -94.9, z: AN }]);      // (the west leg at z -33: the mop's head sweeps to -27)
+  const TL = PTU.length;
+  const MOVE = { step: 'lane', jump: 'up', slide: 'down' };
+  const lessons = TUT.SLOT.map((s) => new Lesson(game, PTU, s));
+  const LS = { missed: null, spare: false, rampAt: TUT.SLOT[2] + 3.5, retry: false, shown: null };
+  game.movesDone = game.movesDone || { lane: false, up: false, down: false };      // (for this visit: once he has done a move, its hand is never shown again)
+  game.player.on((type) => { if (type === 'lane') game.movesDone.lane = true; else if (type === 'jump') game.movesDone.up = true; else if (type === 'slide') game.movesDone.down = true; });
+  game.taught = true;      // (no "swipe to dodge" caption in this film: the hand teaches)
+  const sneakSpeed = (s) => (s < LS.rampAt ? TUT.V : lerp(TUT.V, SPEED, smooth((s - LS.rampAt) / TUT.RAMP)));
+  const sneak = new RunClip(game, {
+    name: 'sneak', path: PTU, speed: TUT.V,
+    camKeys: [{ s: 0, ...CAM0 }, { s: TL - 14, ...CAM0 }, { s: TL - 5, ...CAMC }, { s: TL, ...CAMC }],      // (the opening's last frame all the way: a little closer and higher than the play frame - round the tight corners of the west floor it stays clear of the crates and barrels, and it hands over to the kitchen run in the poster's corner as before)
+    onEnter(g, c) {
+      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true);
+      LS.retry = c.s > 1; LS.missed = null; LS.spare = false; LS.shown = null; g.ui.fingerOff?.();
+      dir.blend(LS.retry ? 0.01 : opening.t < OP_DUR - 0.05 ? 0.01 : 0.35);      // (the opening tapped away: a cut straight to the play frame)
+      // (the bucket, the hose and the rack lie where they lie; a retry starts past them - nothing left to teach - and he runs)
+      lessons[0].set(LS.retry ? null : 'step', 0); lessons[1].set('jump'); lessons[2].set('slide'); lessons[3].set(null);      // (the bucket stands in the north aisle - the kitchen run's own floor: on a retry it is not there)
+      LS.rampAt = LS.retry ? -1e9 : TUT.SLOT[2] + 3.5;
+      c.speed = sneakSpeed(c.s);
+      chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1;
+    },
+    onUpdate(g, c, dt) {
+      c.speed = sneakSpeed(c.s);
+      g.mparams.runRate = 31 * (0.42 + 0.58 * c.speed / SPEED);      // (a creep: shorter, slower steps)
+      // (the bucket stands in the north aisle, which the kitchen run comes back along: once he is round the corner and it is out of the
+      // picture, it has been taken away)
+      { const B = lessons[0]; if (B.root.visible && B.passed && c.s > B.sHit + 8 && !inView(g, B.root.position.x, B.root.position.z, 4, 2)) B.root.visible = false; }
+      if (!LS.retry) {
+        // the first missed lesson comes again in the spare slot - switched on while it is out of the picture (decided after the second)
+        if (!LS.missed) for (const L of lessons.slice(0, 2)) if (L.stumbled) { LS.missed = L.what; break; }
+        if (!LS.spare && c.s > TUT.SPARE_AT) {
+          const L = lessons[3], f = PTU.at(L.sHit, _f);
+          if (!LS.missed) LS.spare = true;
+          else if (!inView(g, f.x, f.z, 5, 2) || c.s > TUT.SPARE_AT + 9) { LS.spare = true; if (!inView(g, f.x, f.z, 5, 2)) { L.set(LS.missed, g.player.lane); LS.rampAt = TUT.SLOT[3] + 3.5; } }
+        }
+        // the hand: before the next lesson ahead, only if he has not done that move yet
+        let next = null; for (const L of lessons) if (!L.off && !L.passed && L.sHit - c.s < TUT.DEMO * TUT.V && L.sHit - c.s > -1) { next = L; break; }
+        const mv = next && MOVE[next.what], want = next && !g.movesDone[mv] ? (next.what === 'step' ? (g.player.lane > -1 && !next.lanes.includes(g.player.lane - 1) ? 'left' : 'right') : mv) : null;
+        if (want !== LS.shown) { LS.shown = want; if (want) g.ui.finger?.(want); else g.ui.fingerOff?.(); }
+      }
+      // the kitchen's first things are already on their way as he comes round into the north aisle (on the run's own clock)
+      const sv = c.s - TL;
+      for (const h of KH) { if (h.off || sv < h.sHit - h.lead) continue; if (!h.active) { h.active = true; h.onShow?.(g, runA); } h.anim((h.sHit - sv) / SPEED, dt, g, runA); }
+    },
+    onExit(g) { g.ui.fingerOff?.(); LS.shown = null; },
+  });
+  sneak.hazards.push(...lessons);
+  if (RETRY.s < TUT.SLOT[2] + 3.5 + TUT.RAMP || RETRY.s > TL - 5.8 - SPEED * 2) console.warn('RETRY is not on the empty full-speed stretch');      // (the retry must not replay a lesson, and must leave ~2 s before the broom)
+  clips.push(sneak);
+
   // ================================================================== 2. THE RUN AND THE CLIMB
   const runA = new RunClip(game, {
     name: 'kitchen', path: PA, speed: SPEED,
     camKeys: [
-      { s: 0, ...CAM0 },      // (the run starts in the poster's corner: the lens starts closer and higher - over the crate and its cheeses, not behind them - and eases back to the play frame)
+      { s: 0, ...CAMC },      // (the run starts in the poster's corner: the lens comes round it high - over the crate and its cheeses, not behind them - and eases back to the play frame)
       { s: 13, ...CAM },
       { s: sC0 - 6, ...CAM },
       { s: sC0 + 2, ...CAM, height: 13, lookY: 9 },           // the climb: up with him and above, so crate, stool and table top read as steps (and the crate never fills the lens)
@@ -214,7 +344,7 @@ export function buildStory(game) {
       { s: sTable + 12, ...WIDE },
     ],
     onEnter(g, c) {
-      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(c.s < 1 ? (opening.t < OP_DUR - 0.05 ? 0.01 : 0.35) : 0.01);      // (skipped: a cut straight to the play frame - the broom is already on its way and he must see it)
+      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(0.01);      // (straight on from the sneak)
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); chef.h.root.position.copy(CHEF0); chef.h.root.rotation.set(0, CHEF_YAW, 0);
       bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1; chaos.reset();
     },
@@ -243,15 +373,6 @@ export function buildStory(game) {
   for (const [s, y] of [[sCrate - 0.1, 3.8], [sCrate + 2.4, 3.8], [sCrate + 4.2, 4.0]]) pk.add(runA, s, 0, y);      // (over the crate's middle and the hop up to the stool: where a bound off the floor carries him; never within reach of the hops' own arcs)
   for (let i = 0; i < 4; i++) { const s = sStool + 2.6 + i * 1.0, u = (i + 0.5) / 4; pk.add(runA, s, 0, 4.0 + 1.0 * Math.sin(Math.PI * u)); }      // (the top of the stool -> table hop)
   for (let i = 0; i < 4; i++) { const s = sTable + 11 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.0 + 1.3 * Math.sin(Math.PI * u)); }
-  /** the kitchen's threats played on the run's clock while the opening is still on (virtual s: SPEED * (t - OP_DUR)) */
-  const kitchenPreroll = (g, t, dt) => {
-    const sv = RETRY.s + SPEED * (t - OP_DUR);
-    for (const h of KH) {
-      if (h.off || sv < h.sHit - h.lead) continue;
-      if (!h.active) { h.active = true; h.onShow?.(g, runA); }
-      h.anim((h.sHit - sv) / SPEED, dt, g, runA);
-    }
-  };
   // THE CHAOS (chaos.js) takes over from the table: it replaces the old shock / hunt / bowl / door / exit, which are still
   // built below but no longer played
   let chaos = null;
@@ -561,6 +682,14 @@ export function buildStory(game) {
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
     broom.root.visible = g.state !== 'title';      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
+    // (the store porter is held at the cooler door - in the walk-in, out of the way - while the rat sneaks the west floor: a man a few
+    // strides from the lens would be a giant in the picture. He goes in and comes out only while out of the picture)
+    if (porter) { porter.hold = g.state === 'title' || c === opening || c === sneak; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
+    // (... and the mop man has gone for clean water: his station is on the sneak's south-west corner, and as the lens swings round
+    // it he would be a giant a few strides away. Away and back only while out of the picture)
+    // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
+    if (c !== sneak && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
+    if (mopW) { mopW.away = c === sneak; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; }
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
     if (c === runC) {
@@ -601,17 +730,17 @@ export function buildStory(game) {
     }
   };
   chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA });
-  clips.splice(2); clips.push(...chaos.clips);      // (opening, kitchen, then the chaos)
+  clips.splice(3); clips.push(...chaos.clips);      // (opening, the sneak, the kitchen, then the chaos)
   const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     retry: RETRY,
     /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
-    retryPreroll(g, tLeft, dt) { if (RETRY.clip === runA.name) kitchenPreroll(g, OP_DUR - tLeft, dt); },
+    retryPreroll() {},      // (round 2: the retry point is on an empty stretch - nothing needs to be on its way yet)
     /** a restart: every clip's threats and people back to the start, nothing of the attempt left about */
     restart(g) {
-      for (const h of KH) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
+      for (const h of [...KH, ...lessons]) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
       chef.h.root.visible = true; chef.h._lensHid = false;      // (the bowl fling hides him from its lens: he is back at his pot)
     },
     titleMouse: () => true,

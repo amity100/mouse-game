@@ -119,17 +119,19 @@ export class CrossCart extends Hazard {
     const yaw = Math.atan2(s * f.rx, s * f.rz), sx = Math.sin(yaw), cz = Math.cos(yaw);
     this.g.position.set(x, Math.abs(noise1(tti * 21 + s)) * 0.07 * moving, z);
     const brake = bump(tti, this.halt - 0.45, this.halt + 0.04, 0.1, 0.12) * (this.through ? 0 : 1);
-    this.g.rotation.set(-0.035 * brake, yaw, noise1(tti * 13 + 3) * 0.015 * moving);      // (the load lurches as he hauls up)
-    for (const w of this.wheels) w.m.rotation.x = -a / w.r;
-    // the waiter behind the bar, walking it
+    const tw = this.tow ? -1 : 1;      // (tow: he walks ahead of it and pulls it along behind him - its bar end leads)
+    this.g.rotation.set(-0.035 * brake, this.tow ? yaw + Math.PI : yaw, noise1(tti * 13 + 3) * 0.015 * moving);      // (the load lurches as he hauls up)
+    for (const w of this.wheels) w.m.rotation.x = -a / w.r * tw;
+    // the waiter behind the bar, walking it (towing: ahead of it, one hand back on the bar)
     const h = this.w, r = h.root, p = h.pose;
-    r.position.set(x + sx * this.back, 0, z + cz * this.back); r.rotation.y = yaw + Math.PI;
+    r.position.set(x + sx * this.back * tw, 0, z + cz * this.back * tw); r.rotation.y = yaw + Math.PI;
     const da = this.prevA === null ? 0 : Math.abs(a - this.prevA); this.prevA = a;
     const v = dt > 1e-5 ? da / dt : 0; this.walkPh += da * TAU / 21;
     HP.stand(p, tti); const amt = clamp(v / this.v);
-    if (amt > 0.02) HP.walk(p, this.walkPh, (this.walker ? 1.15 : 0.9) * amt, 0);
+    if (amt > 0.02) HP.walk(p, this.walkPh, (this.walker ? 1.15 : 0.9) * amt, this.tow ? 0.7 : 0);
     if (this.walker) { p.aRp = 1.05; p.aRe = 1.25; p.aRa = 0.15; p.aLp = 1.0; p.aLe = 1.3; p.aLa = 0.15; p.headY = 0.3 * Math.sin(tti * 2 + s); p.bend -= 0.26; p.lean -= 0.05; }      // (arms round the pot, eyes on where he is going)
-    p.bend += 0.26; p.lean += 0.12 * amt; p.headP -= 0.15; p.headY = 0.2 * Math.sin(tti * 1.3 + s); p.gripL = p.gripR = 1;
+    if (this.tow) { p.lean += 0.08 * amt; p.headY = 0.15 * Math.sin(tti * 1.3 + s); p.gripR = 1; p.gripL = 0.3; }      // (pulling: upright, leaning into the walk, eyes ahead)
+    else { p.bend += 0.26; p.lean += 0.12 * amt; p.headP -= 0.15; p.headY = 0.2 * Math.sin(tti * 1.3 + s); p.gripL = p.gripR = 1; }
     // he sees him late: a jolt, eyes wide, leaning back on the bar to haul it up (the banquet waiter: a hop as he shoots under)
     const ts = this.halt + 0.2, see = this.walker ? 0 : smooth((ts - tti) / 0.15) * (1 - smooth((-tti - 1.0) / 0.4));
     if (see > 0.01) { lookAt(h, game.mouse.root.position, 0.9 * see); p.eye = lerp(p.eye, 1.55, see); p.brow = lerp(p.brow, -0.7, see); p.mouth = lerp(p.mouth, 0.9, see); p.y += 0.7 * see * Math.exp(-Math.max(0, ts - tti) * 5); p.lean -= 0.22 * see; p.bend -= 0.1 * see; }
@@ -138,7 +140,12 @@ export class CrossCart extends Hazard {
     if (this.shove > 0) { p.lean += 0.3 * this.shove; p.bend += 0.2 * this.shove; p.lRp -= 0.5 * this.shove; p.mouth = 1; p.eye = 1.6; }
     h.apply(dt);
     if (this.walker) { h.ikOff(1); h.ikOff(-1); }
-    else if (hop < 0.3) {
+    else if (this.tow) {
+      // his right hand back on the bar behind him, at his hip, the elbow down and a little out: the other arm swings with the walk
+      // (he faces (-sx, -cz), the trolley is behind him along (sx, cz); his right is (cz, -sx))
+      const q = -1, by = this.barY - 1.2; this.bar[0].set(x - sx * this.barZ - cz * q * this.barW * 0.6, by, z - cz * this.barZ + sx * q * this.barW * 0.6);
+      this.pole.set(r.position.x + sx * 3 + cz * 5, 6, r.position.z + cz * 3 - sx * 5); h.ikOff(1); h.reach(q, this.bar[0], this.pole);
+    } else if (hop < 0.3) {
       for (let i = 0; i < 2; i++) { const q = i ? -1 : 1; this.bar[i].set(x + sx * this.barZ - cz * q * this.barW, this.barY, z + cz * this.barZ + sx * q * this.barW); }
       for (let i = 0; i < 2; i++) { const q = i ? -1 : 1; this.pole.set(r.position.x - cz * q * 8, 10, r.position.z + sx * q * 8); h.reach(q, this.bar[i], this.pole); }
     } else { h.ikOff(1); h.ikOff(-1); }
@@ -176,14 +183,18 @@ export class CrossCart extends Hazard {
 // get there - never the far lane. Where his sole lands is read off his own posed skeleton (measure), so what is hit is what is
 // seen. A function of tti like everything else (the bowl fling pre-rolls him), at a man's own speed: a waiter's walk, a hop, a
 // kick as quick as a kick.
-const KT = { see: 1.85, lift: 1.62, up: 1.4, hopEnd: 0.42, swing: 0.3, down: 0.08, hold: -0.16, back: -0.5 };
+// (round 2, the owner: "every human motion fully realistic". The startle: a jump back onto his heels, hands up in front of his chest.
+// Then he squares up to it - weight back, knees soft, the guard up, eyes on the rat, shuffling in to get at it: the cause, set 1.4 s
+// ahead. The kick itself short and sharp: the knee leads up (knee), the leg drives down onto the lane (swing .. down), and the moment
+// it has missed he hops back again, out of the lens' way - never a giant at the edge of the frame.)
+const KT = { see: 1.85, set: 1.62, up: 1.4, shuffle: 0.5, knee: 0.42, swing: 0.24, down: 0.08, hold: -0.1, away: 0.3 };
 const FOOT_C = 1.0;      // (the middle of the sole, ahead of the ankle, in his own units)
 const K_ANG = 0.55;      // (to kick he turns this far from straight across towards the oncoming rat: he kicks AT it, his knee coming up
                          // seen from the side, and in the narrow portrait frame he is still in the picture as the rat comes level)
 export class Kick extends Hazard {
   constructor(game, o) {
     super({ type: 'kick', kind: 'lane', aim: 'player', lockAt: KT.up, tele: KT.up, zone: [1.6, 1.4], fail: 'flat', marker: false, lead: 90, linger: 40, side: 1, who: 'waiterA', ...o });
-    this.game = game; this.cause = KT.lift;      // (for the tools: from this tti on the cause is in the picture)
+    this.game = game; this.cause = KT.see;      // (for the tools: from this tti on the cause is in the picture)
     const h = this.w = typeof this.who === 'function' ? this.who() : game.cast[this.who](); game.scene.add(h.root); h.root.visible = false;
     h.root.userData.tag = `kick@${this.sHit}`;
     this.lines = { see: 'ODDIO, UN TOPO!' }; this.said = 0; this.stamped = false; this.walkPh = 0; this.prevLat = null; this._wv = undefined;
@@ -205,7 +216,7 @@ export class Kick extends Hazard {
   /** the lateral (from the path's centre line, towards his side) where the middle of his sole comes down, for these lanes */
   target(lanes) { const S = this.side; return lanes.length === 1 ? S * (L.lane + 0.2) : S * 0.6; }      // (on the middle lane: a little to his side of its centre, so the toe never reaches the far lane)
   /** how far the lens leans towards him (0..1): from just before the knee comes up until the kick is past (the table's operator does the same for the chef) */
-  lean(s) { const tti = (this.sHit - s) / SP; return smooth((KT.see + 0.2 - tti) / 0.4) * (1 - smooth((0.15 - tti) / 0.3)); }      // (let go as he kicks: the lens must not keep him in the picture as it comes up to him)
+  lean(s) { const tti = (this.sHit - s) / SP; return smooth((KT.see + 0.2 - tti) / 0.4) * (1 - smooth((0.1 - tti) / 0.3)); }      // (let go as he kicks: the lens must not keep him in the picture as it comes up to him)
   /** where he stands, turned K_ANG towards the rat, to put his sole at lateral tgt: {lat, al} (al: along the path from the mark) */
   stance(tgt) {
     const f = this.foot[this.ks], S = this.side, c = Math.cos(K_ANG), sn = Math.sin(K_ANG);
@@ -219,33 +230,43 @@ export class Kick extends Hazard {
   anim(tti, dt, game, clip) {
     const S = this.side, f = clip.path.at(this.sHit, _f), h = this.w, p = h.pose, r = h.root, pl = game.player;
     const st0 = this.stance(S * (L.lane + 0.2)), home = Math.abs(st0.lat) + 0.8, back = home + 2.2;
-    // where he aims: the rat's lane as the knee comes up (then it is set)
+    // where he aims: the rat's lane as he squares up to it (then it is set)
     const aim = this.locked ? this.lanes : this.pickLanes(pl.lane), st = this.stance(this.target(aim));
-    // where he is across the floor: walking in ... stopped dead ... a hop back ... hopping in to his kick
-    const walk = HUMAN * sp(tti - KT.see, 0.05), hopB = smooth((KT.see - 0.02 - tti) / 0.24), hopIn = ease.inOutQuad(clamp((KT.up - 0.05 - tti) / (KT.up - 0.05 - KT.hopEnd)));
-    const away = smooth((KT.back + 0.1 - tti) / 0.35);      // (once it is past his foot he hops back out of its way again)
-    let lat = home + walk + (back - home) * hopB; lat = lerp(lat, Math.abs(st.lat), hopIn) + 2.6 * away;
-    const al = lerp(st0.al - 4 + 1.2 * hopB, st.al, hopIn) + 1.2 * away;      // (he walks in down the middle of the south aisle, clear of the pasta counter's corner, and hops up to his kick)
+    // where he is: walking in across the floor ... stopped dead, a jump back ... shuffling in to his kick ... and back again after it
+    const walk = HUMAN * sp(tti - KT.see, 0.05), hopB = smooth((KT.see - 0.02 - tti) / 0.24), inn = ease.inOutQuad(clamp((KT.set - tti) / (KT.set - KT.shuffle)));
+    const away = ease.outCubic(clamp((KT.hold - tti) / KT.away));
+    const lat = lerp(home + walk + (back - home) * hopB, Math.abs(st.lat), inn) + 6.6 * away;
+    const al = lerp(st0.al - 4 + 1.2 * hopB, st.al, inn) + 1.6 * away;      // (he walks in down the middle of the south aisle, clear of the pasta counter's corner)
     // facing: straight across as he walks; on seeing it he turns towards it (the way he will kick)
-    const turn = smooth((KT.see - 0.05 - tti) / 0.3) * K_ANG, dr = -S * Math.cos(turn), df = -Math.sin(turn), yaw = Math.atan2(dr * f.rx + df * f.fx, dr * f.rz + df * f.fz);
+    const turn = smooth((KT.see - 0.05 - tti) / 0.3) * K_ANG * (1 - 0.6 * away), dr = -S * Math.cos(turn), df = -Math.sin(turn), yaw = Math.atan2(dr * f.rx + df * f.fx, dr * f.rz + df * f.fz);
     r.position.set(f.x + f.rx * S * lat + f.fx * al, 0, f.z + f.rz * S * lat + f.fz * al); r.rotation.set(0, yaw, 0);
-    // the body
+    // the body: steps over the ground he really covers (the walk, the shuffle in), the fright, the guard, the kick
     const t = this.sHit * 0.37 - tti;
     HP.stand(p, t);
-    const dl = this.prevLat === null ? 0 : Math.abs(lat - this.prevLat); this.prevLat = lat; this.walkPh += dl * TAU / 21;
-    const wk = clamp((tti - KT.see) * 8); if (wk > 0) HP.walk(p, this.walkPh, 0.9 * wk, 1);
+    const dl = this.prevLat === null ? 0 : Math.abs(lat - this.prevLat); this.prevLat = lat; this.walkPh += dl * TAU / (tti > KT.see ? 21 : 9);
+    const wk = clamp((tti - KT.see) * 8), sh = bump(tti, KT.shuffle, KT.set, 0.1, 0.12) * clamp(dl / Math.max(dt, 1e-4) / 10);
+    if (wk > 0) HP.walk(p, this.walkPh, 0.9 * wk, 1);
+    else if (sh > 0.01) HP.walk(p, this.walkPh, 0.45 * sh, 0);      // (short quick steps in)
     p.headY = 0.25 * Math.sin(tti * 1.1) * wk; p.lookY = -0.1;
     const see = smooth((KT.see - tti) / 0.1), jolt = see * Math.exp(-Math.max(0, KT.see - tti) * 7);
-    const lift = smooth((KT.lift - tti) / (KT.lift - KT.up)) * (1 - smooth((KT.hold - tti) / (KT.hold - KT.back)));
-    const swing = ease.inQuad(clamp((KT.swing - tti) / (KT.swing - KT.down))) * (1 - smooth((KT.hold - tti) / (KT.hold - KT.back)));
-    const fright = see * (1 - lift);
-    if (see > 0) { lookAt(h, game.mouse.root.position, 0.9 * see); HP.flinch(p, t, fright, jolt, 5.3); p.y += 1.1 * Math.sin(Math.PI * clamp((KT.see - 0.02 - tti) / 0.24)) * (1 - lift); }      // (the hop back)
-    // hopping in on his standing leg, the knee up and the foot cocked, eyes on it
-    const hop = Math.abs(Math.sin(Math.PI * 2 * clamp((KT.up - 0.05 - tti) / (KT.up - 0.05 - KT.hopEnd)))) * hopIn * (1 - hopIn) * 4;
-    kickPose(p, lift, swing, this.ks); p.y += 0.7 * hop * (1 - swing);
-    // after: the leg back under him, a stagger, staring after it with his arms up
-    const after = smooth((KT.back + 0.05 - tti) / 0.3);
-    if (after > 0) { lookAt(h, game.mouse.root.position, 0.8 * after); p.aRp = lerp(p.aRp, 1.2, after); p.aRe = lerp(p.aRe, 1.4, after); p.aLp = lerp(p.aLp, 0.9, after); p.aLe = lerp(p.aLe, 1.2, after); p.mouth = lerp(p.mouth, 0.8, after); p.brow = lerp(p.brow, 0.9, after); p.lean -= 0.05 * after; }
+    const ready = smooth((KT.set + 0.05 - tti) / 0.2);
+    const lift = smooth((KT.knee - tti) / (KT.knee - KT.swing)) * (1 - smooth((KT.hold + 0.02 - tti) / 0.2));
+    const swing = ease.inQuad(clamp((KT.swing - tti) / (KT.swing - KT.down))) * (1 - smooth((KT.hold + 0.02 - tti) / 0.2));
+    if (see > 0) {
+      lookAt(h, game.mouse.root.position, 0.9 * see);
+      // the fright: up off his heels and back, the hands snatched up in front of his chest (HP.flinch's guard) ...
+      HP.flinch(p, t, see * (1 - ready), jolt, 5.3); p.y += 1.1 * Math.sin(Math.PI * clamp((KT.see - 0.02 - tti) / 0.24)) * (1 - ready);
+      // ... then squared up to it: the weight back on his heels, knees soft, the guard still up, chin down at it
+      HP.guard(p, t, ready * (1 - swing), 5.3, 0.45); p.y -= 0.45 * ready * (1 - lift); p.lean -= 0.06 * ready; p.lLk += 0.28 * ready * (1 - lift); p.lRk += 0.28 * ready * (1 - lift); p.lLp += 0.1 * ready; p.lRp += 0.1 * ready;
+      p.brow = lerp(p.brow, 0.6, ready); p.mouth = lerp(p.mouth, 0.35, ready); p.eye = lerp(p.eye, 1.45, ready);
+    }
+    kickPose(p, lift, swing, this.ks);
+    // after: he hops back out of its way (and the lens'), the hands snatched up again, staring after it
+    if (away > 0) {
+      const hp = Math.sin(Math.PI * away);
+      p.y += 1.2 * hp; p.lLk += 0.4 * hp; p.lRk += 0.5 * hp; p.lLp += 0.15 * hp; p.lRp += 0.2 * hp; p.lean -= 0.08 * hp;
+      HP.guard(p, t, away, 5.3, 0.6); lookAt(h, game.mouse.root.position, 0.45 * away); p.headP -= 0.15 * away; p.mouth = lerp(p.mouth, 0.8, away); p.eye = 1.5;
+    }
     h.ikOff(1); h.ikOff(-1); h.apply(dt);
     // the stamp
     if (!this.stamped && tti <= KT.down && tti > -0.3) {
@@ -258,7 +279,7 @@ export class Kick extends Hazard {
       }
     }
     if (tti > KT.down + 0.05) this.stamped = false;
-    if (game.state === 'play' && this.said === 0 && tti < KT.see - 0.05 && tti > KT.lift) { this.said = 1; shout(game, h, 'waiter', this.lines.see, 0.7); }
+    if (game.state === 'play' && this.said === 0 && tti < KT.see - 0.05 && tti > KT.set) { this.said = 1; shout(game, h, 'waiter', this.lines.see, 0.7); }
     if (tti > KT.see + 0.2) this.said = 0;
     // never switched on or off in the picture: on while he is out of it, off only when the lens comes right up to him
     const cp = game.app.camera.position, wx = cp.x - r.position.x, wz = cp.z - r.position.z, near = wx * wx + wz * wz < 13 * 13;
@@ -429,15 +450,21 @@ export function buildChaos(game, X) {
   const waiterB = mkWaiter('cookC', 0.96, 0xa8714c, 0x15100d);
   const END_X = 53.5;      // (the hand-off: path PX and this point do not move)
   const KICK = new Kick(game, { sHit: 22.5, side: 1, who: 'waiterA' });
-  // (narrow, like the kitchen's serving cart, so he is out from under it well before END_X; pushed by a waiter who freezes when he
-  // sees the rat - the trolley right across - and yanks it back the instant the rat shoots under)
-  const CART = new CrossCart(game, { sHit: 47, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.4, halt: 1.4, yank: true, who: waiterB, lead: 70, linger: 16 });
-  CART.cause = 1.6;      // (for the tools: he sees the rat and hauls up 1.6 s ahead; the trolley is in the picture rolling in long before)
+  // (round 2, the owner: a trolley that PASSES. A waiter crossing the floor at his own walking pace towing a low banquet trolley
+  // behind him - its cloth a hand above the tiles - that happens to be right across the rat's way as he gets there: flat under it.
+  // Neither stops; on they go, out of the picture. He walks AHEAD of it, so nobody crosses in front of the lens after the rat has gone
+  // under (a waiter pushing from behind would): he is over the rat's lanes ~0.35 s before the rat gets there, the trolley right
+  // across them while the rat is under it. Narrow, so the rat is out from under it well before END_X.)
+  const CART = new CrossCart(game, { sHit: 47, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], through: true, tow: true, stop: -11.5, tele: 1.4, halt: 0.75, who: waiterB, lead: 70, linger: 40 });      // (stop: where its near edge is as he gets there - right across all three lanes from 0.15 s before to 0.12 s after, its tail clear of the lens' line when the lens gets there)
+  CART.cause = 1.35;      // (for the tools: the waiter and the trolley come into the picture from the side ~1.35 s ahead - checked on the sheet)
   // (no passers-by crossing in front of him any more: the stage is the kicker's, then the trolley's)
   const XH = [KICK, CART], FIRST = [KICK, CART];
+  // (the play lens, tipped up a little once he is down on the floor: the waiters here stand and walk a few strides from him, and in
+  // the play frame they were cut off at the chest - giants. A little higher aim keeps each one whole while the lanes still read.)
+  const TRAFFIC_CAM = [{ s: 0, ...CAM }, { s: 9, ...CAM, lookY: 6.5 }, { s: END_X, ...CAM, lookY: 6.5 }];
   const traffic = new RunClip(game, {
     name: 'traffic', path: PX, speed: SP, s1: END_X,
-    camKeys: [{ s: 0, ...CAM }, { s: END_X, ...CAM }],
+    camKeys: TRAFFIC_CAM,
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; dir.blend(c.s < 1 ? 0.12 : 0.01); CH.mode = 'after'; for (const v of VEG) v.m.visible = false;
       dir.heading = PX.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0;      // (the fling already put the lens behind him: no swing round)
@@ -445,7 +472,9 @@ export function buildChaos(game, X) {
     },
     onUpdate(g, c) {
       // THE OPERATOR leans the aim a few degrees towards the waiter for his beat: his knee coming up and the kick stay in the picture
-      const k = 4.2 * KICK.side * KICK.lean(c.s), f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
+      // ... and towards the waiter coming in with the trolley, so he and it are in the picture 1.4 s ahead (let go as he crosses)
+      const ct = (CART.sHit - c.s) / SP, kc = 3.5 * CART.side * smooth((1.75 - ct) / 0.3) * (1 - smooth((1.0 - ct) / 0.3));
+      const k = 4.2 * KICK.side * KICK.lean(c.s) + kc, f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
     },
   });
   traffic.hazards.push(...XH);
@@ -521,7 +550,7 @@ export function buildChaos(game, X) {
       const ks = KICK.side;      // (he comes from the south aisle's side: on the other, the dishwasher's corner has no room to walk in from)
       KICK.lines.see = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
       KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.2 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.42-1.46 s apart; out from under the trolley ~0.2 s before END_X)
-      traffic.camKeys = [{ s: 0, ...CAM }, { s: END_X, ...CAM }];      // (the play lens all the way: the three lanes and what is coming always in the picture)
+      traffic.camKeys = TRAFFIC_CAM;
       CART.lines.call = null; CART.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MAMMA MIA, CHE SCHIFO!']);      // (one line: as he sees the rat and hauls up)
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
       PN.reroll(g, dr); place();

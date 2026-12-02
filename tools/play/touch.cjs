@@ -40,7 +40,7 @@ const { open } = require('./serve.cjs');
   await p.waitForFunction(() => { const g = window.__app.game; return g.state === 'play' && g.clip.type === 'run'; }, null, { timeout: 60000 });
   await p.waitForTimeout(300);
   // hold the run still (the world does not advance: no threat, no climb lock) so every case starts from the same footing
-  await p.evaluate(() => { const g = window.__app.game; g.clip.speed = 1e-4; g.clip.s = Math.min(g.clip.s, 3); });
+  await p.evaluate(() => { const g = window.__app.game, c = g.clip; c.speed = 1e-4; c.s = Math.min(c.s, 3); const f = c.onUpdate; if (f) c.onUpdate = (g2, c2, dt) => { f.call(c2, g2, c2, dt); c2.speed = 1e-4; }; });      // (the sneak sets its own pace every frame: held here too)
   const fps = await p.evaluate(() => { const m = window.__M.ms.slice(-30); return +(1000 / (m.reduce((a, b) => a + b, 0) / m.length)).toFixed(1); });
   console.log(`live loop ~${fps} fps (headless swiftshader); clip ${await p.evaluate(() => window.__app.game.clip.name)}`);
   const swipe = async (dx, dy, moves = 4, x0 = 206, y0 = 640) => { await touch('touchStart', [{ x: x0, y: y0 }]); for (let i = 1; i <= moves; i++) await touch('touchMove', [{ x: x0 + dx * i / moves, y: y0 + dy * i / moves }]); await touch('touchEnd', moves ? [] : []); };
