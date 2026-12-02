@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path } from './path.js';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET } from '../world/facetprops.js';
+import { VFACET, F, poly } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP, Human } from '../world/human.js';
 import { L } from '../world/layout.js';
@@ -24,7 +24,7 @@ import { clamp, lerp, smooth, ease, noise1, TAU } from '../engine/util.js';
 import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
-import { speak, buildBanquet } from './storypart2.js';
+import { speak } from './storypart2.js';
 import { buildPanic, swatPose } from './chef.js';
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -45,30 +45,74 @@ const T = L.A.top, TZ = L.tableZ;
 // player decides. `through`: it never stops (passers-by, never in his way). Afterwards it rolls on. `shove` (0..1, set by a
 // scene) = the waiter shoves it on in fright.
 const HUMAN = 19, HALT = 0.85;
-class CrossCart extends Hazard {
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
+/** is a figure at (x, z) (radius r, ~human height) anywhere in the picture right now? (then it must not be switched on or off) */
+export function inView(game, x, z, r = 14, y = 13) {
+  const cam = game.app.camera; _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+  _sph.center.set(x, y, z); _sph.radius = r; return _fr.intersectsSphere(_sph);
+}
+
+// ------------------------------------------------------------------------------------------------ the banquet trolley, LOW
+// (the play pass: the old one stood 9.6 tall under a three-tier cake, and from the chase lens its cloth filled half the frame as
+// he went under it.) The same trolley cut down: the top at 6.2, the cloth from there to a hand above the tiles at the sides,
+// its bottom shelf just as low (underside ~1.9: only flat on his belly). From the lens he looks over it. A tall brass push bar
+// at the back for the waiter, at his hands' height.
+const WOOD_D = { color: C.woodDark, rough: 0.75, tone: 0.2, jit: 0.03 }, WOOD_L = { color: C.woodLight, rough: 0.7, tone: 0.2, jit: 0.04 };
+const BRASS = { color: C.brass, metal: 1, rough: 0.3, tone: 0.26, pair: false, dent: 0.16 };
+export function buildLowBanquet(WX = 4.8, LZ = 7) {      // (WX: half its depth along his run, LZ: half its length across it - the kitchen's serving cart is narrow and long)
+  const g = new THREE.Group(), TOP = 6.2, HEM = 2.35, SH = 1.95, BAR = 11.6, nPl = WX > 3 ? 3 : 2, k = LZ / 7, L2 = LZ * 2;
+  g.add(mesh((b) => {
+    b.add(F.tbox(WX * 2, 0.45, L2, 0.01, 0.01), { pos: [0, TOP, 0], color: 0xf4ecdc, rough: 0.85, tone: 0.1, jit: 0.04 });
+    const nP = Math.round(6 * k); for (const sx of [-WX, WX]) for (let i = 0; i < nP; i++) {
+      const z0 = -LZ + i * L2 / nP, z1 = z0 + L2 / nP, o = (i % 2 ? 0.24 : -0.05) * Math.sign(sx), o2 = (i % 2 ? -0.05 : 0.24) * Math.sign(sx);
+      poly(b, [[sx, TOP - 0.1, z0], [sx, TOP - 0.1, z1], [sx + o2, HEM, z1], [sx + o, HEM, z0]], { color: i % 2 ? 0xb8201c : 0xcc2e26, rough: 0.9, tone: 0.14, out: [0, 4, 0] });
+      poly(b, [[sx, TOP - 0.1, z0], [sx, TOP - 0.1, z1], [sx + o2, HEM - 0.45, z1], [sx + o, HEM - 0.45, z0]], { color: 0x6e1418, rough: 0.9, tone: 0.14, out: [sx * 50, 4, 0] });
+      poly(b, [[sx + o, HEM, z0], [sx + o2, HEM, z1], [sx + o2, HEM - 0.45, z1], [sx + o, HEM - 0.45, z0]], { color: 0xf4ecdc, rough: 0.85, tone: 0.1, out: [0, 4, 0] });
+    }
+    for (const sz of [-LZ, LZ]) for (let i = 0; i < 4; i++) { const xa = -WX + i * WX / 2, xb = xa + WX / 2, dz = Math.sign(sz) * 0.06; poly(b, [[xa, TOP - 0.1, sz + dz], [xb, TOP - 0.1, sz + dz], [xb, TOP - 1.2 - (i % 2) * 0.25, sz + dz], [(xa + xb) / 2, TOP - 1.5, sz + dz * 3], [xa, TOP - 1.2 - ((i + 1) % 2) * 0.25, sz + dz]], { color: i % 2 ? 0xb8201c : 0xcc2e26, rough: 0.9, tone: 0.14, out: [0, 5, 0] }); }
+    // the bottom shelf he has to get under, crockery on it, brass rails; corner posts
+    b.add(F.tbox(WX * 2 - 0.4, 0.4, L2 - 0.6, 0.01, 0.01), { pos: [0, SH + 0.2, 0], ...WOOD_D });
+    for (const sz of [-LZ + 0.4, LZ - 0.4]) b.add(F.tbox(WX * 2 - 0.4, 0.5, 0.34, 0.01, 0.1), { pos: [0, SH + 0.5, sz], ...BRASS });
+    for (let i = 0; i < nPl; i++) PR.plateStack(b, (i - (nPl - 1) / 2) * (WX > 3 ? 3.2 : 2.2), SH + 0.4, (i % 2 ? -2 : 2.5) * k, 3 + (i % 2), 1.5);
+    for (const sx of [-WX + 0.4, WX - 0.4]) for (const sz of [-LZ + 0.6, LZ - 0.6]) b.add(F.tbox(0.45, TOP - SH, 0.45, 0.2), { pos: [sx, (TOP + SH) / 2, sz], ...WOOD_D });
+    // on top: a little two-tier cake, plates, a few glasses' worth of bottles (low: the lens looks over them)
+    for (let i = 0; i < 2; i++) { const r = Math.min(2.3, WX - 0.5) - i * 0.75; b.add(F.cyl(r * 0.96, r, 1.25, 8), { pos: [0, TOP + 0.85 + i * 1.3, -1.5 * k], rot: [0, i * 0.4, 0], color: 0xfaf0dc, rough: 0.5, tone: 0.1 }); b.add(F.cyl(r * 1.04, r * 1.07, 0.32, 8, true), { pos: [0, TOP + 1.35 + i * 1.3, -1.5 * k], rot: [0, i * 0.4, 0], color: 0xe2506e, rough: 0.4, tone: 0.24 }); }
+    PR.plateStack(b, -WX * 0.54, TOP + 0.22, 3.6 * k, 4, 1.7); PR.plateStack(b, WX * 0.5, TOP + 0.22, 3.8 * k, 3, 1.7);
+    for (let i = 0; i < 2; i++) PR.bottle(b, -WX * 0.62 + i * 1.2, TOP + 0.22, -5.2 * k, { h: 3.4, color: i % 2 ? C.wine : C.glassG });
+    // the push bar, up on brass stays at the waiter's hands
+    PR.beam(b, [-3, BAR, LZ + 0.6], [3, BAR, LZ + 0.6], 0.45, WOOD_L);
+    for (const sx of [-1, 1]) PR.beam(b, [sx * 2.8, TOP, LZ - 0.4], [sx * 2.8, BAR, LZ + 0.6], 0.3, BRASS);
+    for (const [x, z] of [[-WX + 0.4, -LZ + 0.8], [WX - 0.4, -LZ + 0.8], [-WX + 0.4, LZ - 0.8], [WX - 0.4, LZ - 0.8]]) { b.push([x, 0.9, z]); PR.wheel(b, 0.9, 0.6); b.pop(); }
+  }));
+  g.userData = { len: L2, half: WX, wheels: [], barZ: LZ + 0.6, barY: BAR, barW: Math.min(2.4, WX - 0.2), back: LZ + 2.9 };
+  return g;
+}
+
+export class CrossCart extends Hazard {
   constructor(game, o) {
     super({ type: 'cross', kind: 'lane', aim: 'fixed', lanes: [], tele: 0.95, slowScale: 1, fail: 'flat', marker: false, lead: 64, linger: 14,
       v: HUMAN, halt: HALT, side: 1, stop: 1.5, through: false, range: 99, variant: 'A', who: 'waiterA', ...o });
     this.game = game;
     const walker = this.variant === 'pot' || this.variant === 'plates';      // (a cook hurrying across with a stock-pot / a stack of plates in his arms: no trolley, never in the way)
-    const g = this.g = this.variant === 'banquet' ? buildBanquet() : walker ? Object.assign(new THREE.Group(), { userData: { len: 2, wheels: [], back: 1 } }) : buildCart('A'); g.visible = false; game.scene.add(g);
-    const U = g.userData; this.len = U.len; this.wheels = U.wheels; this.half = this.variant === 'banquet' ? 4.9 : 3.2;
+    const g = this.g = this.variant === 'banquet' ? buildLowBanquet(this.depth ?? 4.8, this.long ?? 7) : walker ? Object.assign(new THREE.Group(), { userData: { len: 2, wheels: [], back: 1 } }) : buildCart('A'); g.visible = false; game.scene.add(g);
+    const U = g.userData; this.len = U.len; this.wheels = U.wheels; this.half = this.variant === 'banquet' ? U.half + 0.1 : 3.2;
     for (const w of this.wheels) w.m.castShadow = false;      // (the phone budget: four spinning wheels, no four shadow draws)
     this.zone = this.variant === 'banquet' ? [this.half + 0.9, this.half + 0.3] : [this.half + 1.5, this.half + 0.7];
     this.back = U.back ?? 8.6; this.barZ = U.barZ ?? 5.95; this.barY = U.barY ?? 14.4; this.barW = U.barW ?? 2.1;
     const h = this.w = typeof this.who === 'function' ? this.who() : game.cast[this.who](); game.scene.add(h.root); h.root.visible = false;
+    h.root.userData.tag = g.userData.tag = `${this.variant}@${this.sHit}`;      // (for the tools)
     this.walkPh = 0; this.prevA = null; this.said = 0; this.shove = 0; this.bar = [V(), V()]; this.pole = V(); this.lines = { call: null, react: null };
     if (walker) { this.pot = mesh((b) => (this.variant === 'pot' ? PR.pot(b, 0, 0, 0, { r: 2.0, h: 2.6, color: C.copper, seg: 9, lid: true }) : PR.plateStack(b, 0, 0, 0, 6, 1.9))); this.pot.castShadow = false; h.hold(-1, this.pot, [0, -2.4, 2.2], [0, 0, 0]); this.walker = true; }
   }
-  onShow() { this.g.visible = true; this.w.root.visible = true; }
+  onShow(game) { this.g.visible = true; this.w.root.visible = !this.walker || !inView(game || this.game, this.w.root.position.x, this.w.root.position.z); }      // (a passer-by never appears in the picture: he walks into it)
   onHide() { this.g.visible = false; this.w.root.visible = false; }
-  onReset() { this.g.visible = false; this.w.root.visible = false; this.said = 0; this.prevA = null; this.shove = 0; }
+  onReset() { const on = this.walker && this.w.root.visible; this.g.visible = false; this.w.root.visible = false; this.said = 0; this.prevA = null; this.shove = 0; this._wv = on ? true : undefined; }      // (a passer-by already on his way - pre-rolled by the fling - stays on as the run picks up)
   /** the front edge's distance from the path's centre line on his own side, tti seconds before the rat reaches his line */
   a(tti) {
     if (this.through) return this.stop + this.v * tti;
     // (frozen in fright till the lens has gone by, then on his way; the banquet waiter yanks his trolley back the instant the rat
     // shoots under it, so its cloth is out of the lens' way before the camera gets there)
-    const a = this.stop + this.v * sp(tti - this.halt, 0.07) - 0.8 * this.v * sp(-tti - 1.3, 0.15) - 4.6 * this.shove + (this.yank ? 14 * smooth((-tti + 0.02) / 0.42) : 0);
+    const a = this.stop + this.v * sp(tti - this.halt, 0.07) - 0.8 * this.v * sp(-tti - 1.3, 0.15) - 4.6 * this.shove + (this.yank ? (this.yank === true ? 14 : this.yank) * smooth((-tti + 0.02) / (this.yankT ?? 0.42)) : 0);      // (yank: how far he hauls it back, over yankT s)
     return Math.min(a, this.range);      // (from the dish-station side there is no room: he only pushes out from the wall)
   }
   anim(tti, dt, game, clip) {
@@ -109,10 +153,17 @@ class CrossCart extends Hazard {
     if (moving && tti < 1.4 && tti > -0.6 && Math.random() < 0.25) game.fx.dust(x - f.rx * s * this.len * 0.4, 0, z - f.rz * s * this.len * 0.4, 1, 1.4, 0.5);
     // nothing huge at the lens: the trolley and its waiter leave the frame the moment the camera would be in them
     const cp = game.app.camera.position, dx = cp.x - x, dz = cp.z - z, al = dx * sx + dz * cz, ac = dx * cz - dz * sx;
-    const inCart = Math.abs(al) < this.len / 2 + 4.5 && Math.abs(ac) < this.half + 8, wx = cp.x - r.position.x, wz = cp.z - r.position.z;
-    this.g.visible = !inCart; r.visible = !inCart && wx * wx + wz * wz > 13 * 13;
-    // a passer-by close to the lens and cut by the frame's edge (a giant leg striding through the side of the picture): gone
-    if (this.walker && r.visible) { const e = game.app.camera.matrixWorld.elements, px = r.position.x - cp.x, py = 13 - cp.y, pz = r.position.z - cp.z, zc = -(px * e[8] + py * e[9] + pz * e[10]), xc = px * e[0] + py * e[1] + pz * e[2]; if (zc < 30 && Math.abs(xc) > 0.33 * zc - 4) r.visible = false; }
+    const inCart = Math.abs(al) < this.len / 2 + 4.5 && Math.abs(ac) < this.half + 8 && cp.y < 18, wx = cp.x - r.position.x, wz = cp.z - r.position.z;      // (a lens high over it is not in it)
+    // (the waiter is taken out of the way of a lens that comes up close to him - but switched off or back on only where he is out
+    // of the picture or right at the lens: never a pop at the frame's edge)
+    this.g.visible = !inCart;
+    if (!this.walker) { const d2 = wx * wx + wz * wz, want = !inCart && d2 > 13 * 13; if (want !== r.visible && (d2 < 9 * 9 || inCart || !inView(game, r.position.x, r.position.z))) r.visible = want; }
+    // (offHide: switched off whenever he is wholly out of the picture - the switch is never seen - and back on the moment any of him could be)
+    if (this.offHide && !this.walker) r.visible = !inCart && wx * wx + wz * wz > 13 * 13 && inView(game, r.position.x, r.position.z, 7);
+    if (this.walker && this._wv === undefined) this._wv = !inView(game, r.position.x, r.position.z);      // (first frame: on only if out of the picture)
+    // a passer-by is never switched on or off while he is in the picture (no pops at the frame's edge): he walks in and out of it.
+    // (He crosses well ahead of the rat: the lens never comes near him. Only right at the lens - inside him - is he taken out.)
+    if (this.walker) { const want = wx * wx + wz * wz > 8 * 8; if (want !== this._wv) { if (!inView(game, r.position.x, r.position.z)) this._wv = want; } r.visible = this._wv ?? false; }
   }
   onImpact(game) { if (this.lanes.length) { game.audio?.sfx('cartPass'); game.nearMiss?.(this.g.position.x, this.g.position.z, 0.5); } }
 }
@@ -208,7 +259,7 @@ export function buildChaos(game, X) {
       }
       animVeg(g, t - FL.hit, dt);
       // the traffic's first beat is already on its way as he lands: the first trolleys and the passer-by roll in on its clock
-      if (t > FL.dur - 0.55) for (const x of FIRST) if (!x.off) { if (!x.active) { x.active = true; x.onShow(); } x.anim(x.sHit / SP + (FL.dur - t), dt, g, traffic); x.preSaid = x.said; }      // (a call made here is not made again)
+      for (const x of FIRST) if (!x.off) { if (!x.active) { x.active = true; x.onShow(g); } x.anim(x.sHit / SP + (FL.dur - t), dt, g, traffic); x.preSaid = x.said; }      // (from the start of the fling - far off, out of the way - so nothing pops into the shot; a call made here is not made again)
       // THE LENS: rides the throw - chases him, banks, whips round to his face at the top, falls with him, takes the landing,
       // and settles behind him on the floor (facing the new way) in one eased move before the traffic needs a swipe
       if (t < FL.hit) {
@@ -270,8 +321,9 @@ export function buildChaos(game, X) {
   // step aside / the wheel. Everybody walks at a waiter's pace and halts HALT s before he gets there, so what is in the way
   // has settled ~0.85 s before he reaches it: see it, decide, swipe.
   // X1: out of the south aisle (from his right, the west) - and, in one pattern, one pushed out from the dish station (left)
-  const X1w = new CrossCart(game, { sHit: 17.5, side: 1, who: 'waiterA' });
-  const X1e = new CrossCart(game, { sHit: 18.5, side: -1, range: 7.5, who: waiterB });
+  // (both haul their trolleys back the instant he is past: the lens, coming on behind him, never runs into one)
+  const X1w = new CrossCart(game, { sHit: 17.5, side: 1, who: 'waiterA', yank: 10, yankT: 0.6 });
+  const X1e = new CrossCart(game, { sHit: 18.5, side: -1, range: 7.5, who: waiterB, yank: 10, yankT: 0.6 });
   // X2: a banquet trolley pushed across the floor from the dish station side; the waiter sees him and hauls up with it right
   // across the way, its cloth a hand above the tiles: only flat under it
   const X2 = new CrossCart(game, { sHit: 34, side: -1, variant: 'banquet', kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.0, yank: true, who: waiterC });
@@ -282,9 +334,10 @@ export function buildChaos(game, X) {
   // ... and cooks hurrying across with pots and plates from both sides, a beat ahead of him: the floor is never still
   // (each crosses ~2 s ahead of him, well beyond the next thing in his way - seen between and over the trolleys, never in front
   // of what he has to read - and is long gone before he gets there)
+  // (each is switched on and off only while out of the picture: CrossCart.anim)
   const W0 = new CrossCart(game, { sHit: 37, side: -1, through: true, stop: -38, lanes: [], variant: 'plates', who: 'cookB', lead: 48 });
-  const W1 = new CrossCart(game, { sHit: 54, side: 1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookB', lead: 48 });
-  const W2 = new CrossCart(game, { sHit: 63, side: -1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookC', lead: 48 });      // (across while the banquet is behind him: off to the side before the last trolley needs reading)
+  const W1 = new CrossCart(game, { sHit: 54, side: 1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookB', lead: 60 });
+  const W2 = new CrossCart(game, { sHit: 63, side: -1, v: 20, through: true, stop: -40, lanes: [], variant: 'pot', who: 'cookC', lead: 60 });      // (across while the banquet is behind him: off to the side before the last trolley needs reading)
   const XH = [X1w, X1e, X2, X3, XA, W0, W1, W2], FIRST = [X1w, X1e, W0];
   const END_X = 53.5;
   const traffic = new RunClip(game, {
@@ -403,7 +456,8 @@ export function buildChaos(game, X) {
     // a thrown thing he has run past must not swell in front of the lens
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
-    const down = c === fling1 || c === traffic || c === fling2; if (X.dishW) X.dishW.h.root.visible = !down;
+    // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
+    const down = c === fling1 || c === traffic || c === fling2; if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
   };
   return {
     clips, update, chefPerform, hazards: [...TH, ...XH], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c),
@@ -416,7 +470,9 @@ export function buildChaos(game, X) {
       PN.RUN.scream = rng() < 0.6 ? 'TOPO!!!' : 'UN TOPO!!!';
       const e2 = Math.floor(rng() * 4096) % 2;
       // the traffic: which pattern at the first crossing (the gap in the middle / two lanes from one side), the beats, the calls
-      const pat = rng.pick(['pair', 'west2', 'east2']);
+      rng.pick([0, 1, 2]);      // (the play pass: the 'pair' left him nothing to do at the first crossing - the gap was where he lands - and 'east2'
+      // put him in the one lane the last trolley cannot reach. Only 'west2' asks for a move at both. The draw is kept: the dice after it do not move)
+      const pat = 'west2';
       X1w.off = pat === 'east2'; X1e.off = pat === 'west2';
       X1w.stop = pat === 'west2' ? -1.5 : 1.5; X1w.lanes = pat === 'west2' ? [1, 0] : pat === 'pair' ? [1] : [];
       X1e.stop = pat === 'east2' ? -1.5 : 1.5; X1e.lanes = pat === 'east2' ? [-1, 0] : pat === 'pair' ? [-1] : [];

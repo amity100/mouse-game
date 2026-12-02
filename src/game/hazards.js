@@ -9,6 +9,7 @@ import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 
 const _v = new THREE.Vector3(), _f = {};
+const LONG_SPRING = 0.7;      // a crouched jump springs this long before the thing (player.js: the longest bound, less what it comes down past)
 const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
 
 // ------------------------------------------------------------- ground markers: the shadow tells where it will land
@@ -105,7 +106,9 @@ export class Hazard {
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
     if (!this.locked) return null;
     // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt
-    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05) { pl.coilOk = true; if (!pl.coil && !pl.coilBy) pl.coilBy = this; } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(); }      // (only the throw he crouched for lets him go)
+    // (a jump asked for in that time is a longer bound that comes down past it - or, earlier still, a crouch that springs when it can: player.js)
+    if (this.kind === 'low' && pl.air && s > this.sHit - this.zone[0] - 0.7 * clip.speed && s < this.sHit + this.zone[1]) pl.overLow = true;      // (he is going over it: a swipe down waits for the landing)
+    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
     // ground marker
     if (this.marker && tti < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - tti / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);

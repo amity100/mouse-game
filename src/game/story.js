@@ -13,22 +13,63 @@ import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path, hopProfile } from './path.js';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET } from '../world/facetprops.js';
+import { VFACET, F } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease } from '../engine/util.js';
-import { ThrowHazard, TS } from './hazards.js';
+import { ThrowHazard, TS, Hazard } from './hazards.js';
 import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
-import { buildChaos } from './chaos.js';
+import { buildChaos, CrossCart } from './chaos.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
 const _v = V(0, 0, 0), _w = V(0, 0, 0), _f = {}, _g = {};
 const bump = (u, a, b, ea, eb = ea) => smooth((u - a) / ea) * (1 - smooth((u - b) / eb));
+
+// ------------------------------------------------------------------------------------------------ K1: the broom (the play pass)
+// A broom stands at the aisle's edge (propped, leaning back towards the north wall). A wobble ... it slips, falls across the aisle with a clatter and
+// lies flat right across all three lanes, low: the one answer is a jump. Nobody's doing - it simply goes (the cause in the
+// picture: it is seen standing, wobbling, falling). Everything is a function of tti, so the opening, a rewind and slow motion agree.
+const T_WOB = 1.75, T_TIP = 1.3, T_FLAT = 0.9;      // (tti: it starts to rock / goes / is down - the opening's tail shows the rocking)
+class Topple extends Hazard {
+  constructor(game, path, sHit, o) {
+    super({ type: 'broom', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, zone: [0.7, 0.9], fail: 'trip', marker: false, slow: false, slowScale: 1, lead: 80, linger: 40, sHit, ...o });
+    this.game = game; this.path = path;
+    const f = path.at(sHit, {}), lat = o.foot;
+    this.root = new THREE.Group(); this.root.position.set(f.x + f.rx * lat + f.fx * o.along, 0, f.z + f.rz * lat + f.fz * o.along); this.root.rotation.y = f.heading;
+    // (local: +y up the handle, +z along the run, -x towards his right - the way it falls)
+    // (chunky and bright: from the chase lens it has to read at a glance as a bar lying right across the way)
+    this.stick = mesh((b) => {
+      b.add(F.tbox(1.5, 1.1, 5.2, 0.1, 0.12), { pos: [0, 1.75, 0], color: 0x7a4a26, rough: 0.7, tone: 0.2 });                                  // the stock
+      b.add(F.tbox(1.4, 1.5, 5.0, -0.2, -0.14), { pos: [0, 0.78, 0], color: 0xe0bc62, rough: 0.95, tone: 0.2, jit: 0.06 });                 // the bristles, splayed
+      b.add(F.cyl(0.55, 0.6, 14.4, 7), { pos: [0, 9.5, 0], color: 0xc2261c, rough: 0.45, tone: 0.24 });                                    // the handle, painted red
+      b.add(F.cyl(0.62, 0.62, 0.7, 7), { pos: [0, 16.9, 0], color: 0xf0e2c0, rough: 0.5, tone: 0.2 });                                     // a cream cap
+    });
+    this.stick.rotation.order = 'ZXY'; this.stick.castShadow = false; this.root.add(this.stick); game.scene.add(this.root);      // (the phone budget: one draw, no shadow draw)
+    this.lean = o.lean; this.pose(this.lean);
+  }
+  pose(th, lift = 0, slip = 0) { this.stick.rotation.set(0, 0, th); this.stick.position.set(-slip, lift, 0); }      // (slip: the foot skidding out towards the aisle)
+  onReset() { this.slapped = false; this.pose(this.lean); }
+  anim(tti, dt, game) {
+    const P = Math.PI / 2;
+    // (propped against the crates: its foot skids out a little - the handle slides down the crate's edge, rocking - and over it goes)
+    const slip = 0.9 * smooth((T_WOB - tti) / (T_WOB - T_TIP));
+    if (tti > T_TIP) { const w = bump(tti, T_TIP, T_WOB, 0.06, 0.12); this.pose(this.lean * (1 - 0.35 * slip) + 0.05 * w * Math.sin((T_WOB - tti) * 21), 0, slip); }
+    else if (tti > T_FLAT) { const u = (T_TIP - tti) / (T_TIP - T_FLAT), th0 = this.lean * 0.65; this.pose(th0 + (P - th0) * u * u, 0, slip); }      // (slow to go, then fast: it falls)
+    else {
+      const k = T_FLAT - tti; this.pose(P - 0.1 * Math.abs(Math.sin(k * 16)) * Math.exp(-k * 8), 0.04, slip);      // (a bounce or two on the tiles)
+      if (!this.slapped && k < 0.3) {
+        this.slapped = true; const f = this.path.at(this.sHit, _g);
+        game.audio?.sfx('clatter', 0.9); game.audio?.sfx('thud', 0.6); game.fx.dust(f.x, f.y, f.z, 7, 4, 0.6); game.director.shake(0.12);
+      }
+    }
+    if (tti > T_FLAT + 0.05) this.slapped = false;
+  }
+}
 
 export function buildStory(game) {
   const scene = game.scene, pk = game.pickups, mouse = game.mouse, dir = game.director, SPEED = 16, T = L.A.top;      // (faster: the owner's verdict)
@@ -43,10 +84,13 @@ export function buildStory(game) {
   // read, the rat centred and big, the kitchen still towering above: camera = rat - 15 * heading + 9 up; aim = rat + 26 * heading
   // + 2 up; vertical fov ~70. The low dramatic frame (LOW, the old L1) is kept for the story moments.
   const CAM = { dist: 18.75, height: 14.06, ahead: 26, lookY: 1.62, fovH: 35, follow: 0.85, followY: 0.2, lag: 7, vmax: 80 };      // (vmax: room above the ~70 deg frame for the speed kicks)
+  const CAM0 = { ...CAM, dist: 13, height: 16.5, follow: 0.6 };
   const LOW = { dist: 12.5, height: 4.7, ahead: 30, lookY: 11.6, fovH: 41.5, follow: 0.5, followY: 0.2, lag: 7, vmax: 84 };
   // (on the table: wider, so the people beside it read whole - the chef on the aisle side, the cooks across it - following the
   // rat's lane less, and tipped down a little: less of the hanging copper, more of the runway)
   const WIDE = { ...CAM, height: 13.5, fovH: 42, vmax: 84, follow: 0.65, lookY: -1.4 };      // (on the table: a touch lower, so the lens never rides up among the pot rack's copper)      // on the table: a touch wider so the chef beside the table stays a whole figure      // a touch wider on the table (towards L1w): the chef across the aisle stays a whole figure (no further back, and following his lane only a little: the table's edge dressing would come between)
+  /** the play lens (the rig's CAM frame, exactly) at a path frame f: the opening comes down to it, so the run picks up without a move */
+  const playFrame = (f, o, K = CAM0) => { const D = K.dist * 0.8, H = K.height * 0.64, sd = K.side ?? 0; o.px = f.x - f.fx * D + f.rx * sd; o.py = f.y + H; o.pz = f.z - f.fz * D + f.rz * sd; o.tx = f.x + f.fx * K.ahead; o.ty = f.y + K.lookY + 0.38; o.tz = f.z + f.fz * K.ahead; return o; };
   /** the same frame for a scripted shot, from a path frame f: pos / tgt into o */
   const lowCam = (f, o, back = 10, up = 3, aimUp = 12) => {
     o.px = f.x - f.fx * back; o.py = f.y + up; o.pz = f.z - f.fz * back; o.tx = f.x + f.fx * 30; o.ty = f.y + aimUp; o.tz = f.z + f.fz * 30; return o;
@@ -56,8 +100,9 @@ export function buildStory(game) {
   // ================================================================== the route
   // A: out of the north-west corner (the crate of the title), east along the NORTH aisle, then crate -> stool -> table top,
   //    and east along the middle of the table (its edges are dressed: the runway is the middle strip)
-  const AN = L.aisleN, TZ = L.tableZ, X0 = -84;
+  const AN = L.aisleN, TZ = L.tableZ, X0 = -95;      // (the play pass: the run starts where he lands off the crate - every unit of floor is a beat)
   const X_SHOCK = -30, SH_DUR = 1.0, X_HUNT = X_SHOCK + SPEED * SH_DUR;
+  const K1S = 16.6, K2S = 33.8, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the kitchen's two beats: K2 a narrow serving cart, behind him and clear of the climb's crate before the first hop)
   const PA = new Path([{ x: X0, z: AN }, { x: -58, z: AN, r: 5 }, { x: -40, z: TZ, r: 5 }, { x: X_SHOCK, z: TZ }]);
   const sC0 = PA.nearest(-58, AN), sCrate = sC0 + 4, sStool = sC0 + 10, sTable = sC0 + 15.5;
   const plats = [
@@ -85,6 +130,9 @@ export function buildStory(game) {
     // the delivery in the north-west corner (the poster): the crate he sits on
     PR.crate(b, -101.2, 0, -63.4, { w: 7, h: 4.5, d: 7, ry: 0.25, open: false });
     PR.cheeseWheel(b, -103.2, 4.5, -65.2, { r: 1.7, h: 1.2 }); PR.cheeseWheel(b, -103.1, 5.7, -65.1, { r: 1.45, h: 1.0, cut: true });
+    // K1: the two crates at the aisle's north edge the broom stands propped against (its handle rests on the top crate's edge)
+    // (their near faces at -7.4 across the run: the handle, leaning back at 0.21 rad, rests on the top crate's edge, 8.4 up)
+    PA.at(K1S, f); { const at = (lat, al, y, o) => PR.crate(b, f.x + f.rx * lat + f.fx * al, y, f.z + f.rz * lat + f.fz * al, o); at(-10.6, 0, 0, { w: 6.4, h: 4.4, d: 6.0, ry: f.heading + 0.04, open: false }); at(-10.3, 0.3, 4.4, { w: 5.8, h: 4.0, d: 5.6, ry: f.heading - 0.05 }); }
     scene.add(b.mesh(VFACET));
   }
   // the chef's bowl of vegetables, on the table at the east end
@@ -120,9 +168,10 @@ export function buildStory(game) {
     onEnter(g) {
       g.quiet = true; quietCrowd(true); mouse.cheeseVisible = true; mouse.override = null; this.said = 0; dir.held(0.4);
       chef.mode = 'cine'; chef.script = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0);
-      PA.at(0, opF); lowCam(opF, opB); chaos.reset();
+      PA.at(0, opF); playFrame(opF, opB, CAM0); chaos.reset();
+      for (const h of KH) h.reset(-999, g);
     },
-    onUpdate(g, c, t) {
+    onUpdate(g, c, t, dt) {
       const mp = mouse.root.position;
       // the rat: on the crate, cheese in his teeth, looking down the aisle ... then down off it and away
       // (down while the lens is still high: he scurries to the mouth of the aisle and waits there, nose out, for the camera)
@@ -142,6 +191,7 @@ export function buildStory(game) {
       opD.px = opA.px + 6 * drift; opD.py = opA.py - 4 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
       freeLerp(opD, opB, drop, lerp(50, CAM.fovH, drop), lerp(80, CAM.vmax, drop));
       g.focusAt(lerp(-30, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-45, mp.z, drop));
+      kitchenPreroll(g, t, dt);
     },
     onExit(g) { mouse.root.rotation.set(0, opF.heading, 0); },
   });
@@ -151,22 +201,47 @@ export function buildStory(game) {
   const runA = new RunClip(game, {
     name: 'kitchen', path: PA, speed: SPEED,
     camKeys: [
-      { s: 0, ...CAM },
+      { s: 0, ...CAM0 },      // (the run starts in the poster's corner: the lens starts closer and higher - over the crate and its cheeses, not behind them - and eases back to the play frame)
+      { s: 13, ...CAM },
       { s: sC0 - 6, ...CAM },
       { s: sC0 + 2, ...CAM, height: 13, lookY: 9 },           // the climb: up with him and above, so crate, stool and table top read as steps (and the crate never fills the lens)
       { s: sTable + 2, ...WIDE, side: 2 },      // (eased to the south side while he turns along the table: the pots on its north edge stay out of the lens)
       { s: sTable + 12, ...WIDE },
     ],
     onEnter(g, c) {
-      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(c.s < 1 ? (opening.t < OP_DUR - 0.05 ? 1.1 : 0.35) : 0.01);      // (skipped: the lens still comes down in one move)
+      g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(c.s < 1 ? (opening.t < OP_DUR - 0.05 ? 0.01 : 0.35) : 0.01);      // (skipped: a cut straight to the play frame - the broom is already on its way and he must see it)
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); chef.h.root.position.copy(CHEF0); chef.h.root.rotation.set(0, CHEF_YAW, 0);
       bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1; chaos.reset();
     },
   });
-  // a few crumbs to the side on the floor: the first swipes are the player's own idea
   const line = (clip, s0, s1, lane, step = 2.6) => { for (let s = s0; s <= s1; s += step) pk.add(clip, s, lane); };
-  line(runA, 6, 14, 1); line(runA, 19, 26, -1);
   clips.push(runA);
+  // ---- THE KITCHEN TEACHES (the play pass). Before the scream nobody is against him: innocent kitchen traffic, each with its
+  // cause in the picture a good second ahead, each asking for ONE move, alone - and the crumbs lay the answer:
+  //   K1 JUMP   a broom leaning by a mop bucket slips and slaps down flat right across the aisle: over it
+  //   K2 SLIDE  a waiter wheels a banquet trolley across the aisle and hauls up, its cloth a hand above the tiles: under it, flat
+  //   (and, for the keen, a swipe up as he bounds from the stool to the table takes the crumbs hanging over the hop)
+  // The first is already under way as the lens comes down behind him (the opening's tail plays it on the run's clock).
+  const broom = new Topple(game, PA, K1S, BROOM);      // (propped against the crates behind it)
+  // (a long serving trolley - 19.5 across - so that, halted across the aisle, the waiter at its far end stands just outside the
+  // frame's right edge for the whole beat: never a giant cut by the edge. What the player reads is the trolley sliding in from
+  // the side, a second and more ahead.)
+  const kCart = new CrossCart(game, { sHit: K2S, side: 1, variant: 'banquet', depth: 2.4, long: 9.75, kind: 'high', lanes: [-1, 0, 1], stop: -5.6, tele: 1.4, halt: 1.05, yank: true, lead: 60, linger: 16, who: 'waiterA' });
+  const KH = [broom, kCart];
+  kCart.offHide = true;      // (his far end is just outside the frame: while he is out of the picture he costs no draws)
+  { const w = kCart.w, base = w.setLod.bind(w), sh = w.setShadows.bind(w); w.setLod = () => base(true); w.setShadows = () => sh(false); kCart.g.traverse((o) => { o.castShadow = false; }); }      // (the phone budget: a background figure in its light meshes; the trolley casts no shadow draw)
+  runA.hazards.push(...KH);
+  // the bonus over the stool -> table hop: only a jump (on top of the bound) reaches them
+  for (let i = 0; i < 4; i++) { const s = sStool + 1.2 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.6 + 1.6 * Math.sin(Math.PI * u)); }
+  /** the kitchen's threats played on the run's clock while the opening is still on (virtual s: SPEED * (t - OP_DUR)) */
+  const kitchenPreroll = (g, t, dt) => {
+    const sv = SPEED * (t - OP_DUR);
+    for (const h of KH) {
+      if (h.off || sv < h.sHit - h.lead) continue;
+      if (!h.active) { h.active = true; h.onShow?.(g, runA); }
+      h.anim((h.sHit - sv) / SPEED, dt, g, runA);
+    }
+  };
   // THE CHAOS (chaos.js) takes over from the table: it replaces the old shock / hunt / bowl / door / exit, which are still
   // built below but no longer played
   let chaos = null;
@@ -475,6 +550,7 @@ export function buildStory(game) {
   const camP = game.app.camera.position, near = (o, r) => (o.x - camP.x) ** 2 + (o.z - camP.z) ** 2 < r * r;      // (horizontal distance to the lens)
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
+    broom.root.visible = g.state !== 'title';      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
     if (c === runC) {
@@ -547,7 +623,7 @@ export function buildStory(game) {
       mouse.override = null; mouse.setState(flat ? 'idle' : 'dazed', 0.05); mouse.squashExtra = flat ? 0.1 : 1;
       if (kind === 'splat') g.fx.chunks(mouse.root.position.x, 1, mouse.root.position.z, 12, [0.75, 0.06, 0.03], 6, 0.4);
     },
-    failUpdate(g, kind, t) { if (kind === 'flat') mouse.squashExtra = t < 0.7 ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - 0.7) / 0.5))); },
+    failUpdate(g, kind, t) { if (kind === 'flat') mouse.squashExtra = t < 0.36 ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - 0.36) / 0.42))); },      // (flat as a pancake ... and boing, back up, before the iris closes)
     failReset(g) { mouse.root.rotation.set(0, mouse.root.rotation.y, 0); },
     resultsShot(g, dt) { mouse.setState('idle', 0.3); },
   };

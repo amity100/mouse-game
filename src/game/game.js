@@ -19,6 +19,9 @@ import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
 
 const RUN_RATE = 31;      // the gallop: quick little bounds (he is really fast)
+const RETRY_LEAD = 1.7, RETRY_MIN = 1.03;      // a hit: he picks up again about RETRY_LEAD (at least RETRY_MIN) s of run before what got him
+const FAIL_GAG = 0.72, FAIL_CLOSE = 0.3, FAIL_OPEN = 0.3;      // the hit: the gag, the iris closing on him, (rewind) the iris opening - then he runs
+const IN_BUF = 0.25;      // a swipe made while he cannot act (the iris, a cut) still counts if the run resumes within this
 const _taken = new Set();
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -48,10 +51,13 @@ class Pickups {
     const f = clip.path.at(s, this._f || (this._f = {}));
     this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0, dyn });
   }
-  /** forget the trails laid for a clip (all clips: null) - they are laid again as its threats come */
-  clearDyn(clip = null) { this.items = this.items.filter((i) => !i.dyn || (clip && i.clip !== clip)); }
-  get total() { return this.items.reduce((n, i) => n + (i.dyn ? 0 : i.big ? 5 : 1), 0); }
+  /** forget the trails laid for a clip from sFrom on (all clips: null) - they are laid again as its threats come */
+  clearDyn(clip = null, sFrom = -Infinity) { this.items = this.items.filter((i) => !i.dyn || (clip && (i.clip !== clip || i.s < sFrom))); }
+  /** every crumb there is to find this run: the ones lying about AND the trails laid so far (the count can never pass it) */
+  get total() { return this.items.reduce((n, i) => n + (i.big ? 5 : 1), 0); }
   restore(clip, sFrom) { for (const i of this.items) if (i.clip === clip && i.s >= sFrom) i.taken = false; }
+  /** a rewind to sFrom in a clip: what he had picked up from there on is put back (returns how much that was) */
+  takeBack(clip, sFrom) { let n = 0; for (const i of this.items) if (i.clip === clip && i.s >= sFrom && i.taken) { n += i.big ? 5 : 1; i.taken = false; } this.clearDyn(clip, sFrom); return n; }
   restoreAll() { for (const i of this.items) i.taken = false; }
   collect(clip, s, px, py) {
     let got = 0;
@@ -115,15 +121,30 @@ export class RunClip {
     this.s = fromS ?? this.s0;
     this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++;
     for (const h of this.hazards) h.reset(this.s, g);
-    g.pickups.clearDyn(this); (this._trails || (this._trails = new Set())).clear();
+    g.pickups.clearDyn(this, fromS ?? -Infinity); (this._trails || (this._trails = new Set())).clear();      // (a rewind keeps the trails laid before the restart: they were counted)
     g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
     this.onEnter?.(g, this);
+    // (whatever is already under way as the run picks up is in its place in the very first picture - not switched off for a frame)
+    for (const h of this.hazards) if (!h.off && !h.active && this.s >= h.sHit - h.lead && this.s <= h.sHit + (h.linger ?? 60)) { h.active = true; h.onShow?.(g, this); h.anim?.((h.sHit - this.s) / this.speed, 0, g, this); }
     this.path.at(this.s, this.frame); g.placeMouse(this.frame);
     // the shot is framed at once (a rewind cuts straight to it: the iris must open on him, not on where he was hit)
     lerpKeys(this.camKeys, this.s, this.cam); this.cam.turn = 0; this.onCam?.(g, this, this.cam); g.director.rig(this.frame, g.player.x, g.player.y, this.cam, 0);
     g.ui.showHud(true); g.ui.letterbox(false);
   }
   checkpointBefore(s) { let c = this.checkpoints[0]; for (const k of this.checkpoints) if (k.s <= s + 0.01) c = k; return c; }
+  /** where to pick up again after threat h got him: about RETRY_LEAD s before it - never less than its own reading time
+   *  (it plays from its cause: thrown, pushed in) - at a moment when nothing else is under way (no other threat between being
+   *  set and being behind him), so nothing is ever replayed from mid-air. Never before `floor` (the section's start / check-point). */
+  retryFrom(h, floor) {
+    if (!h) return floor;
+    const sp = this.speed, win = (o) => Math.max(o.aim === 'player' ? o.lockAt : 0, o.tele ?? 0, 0.9) + 0.04;
+    const threats = this.hazards.filter((o) => o !== h && !o.off && (o.aim === 'player' || o.lanes.length) && o.sHit < h.sHit + 1);
+    const free = (s) => s >= floor && !threats.some((o) => s > o.sHit - win(o) * sp && s < o.sHit + o.zone[1] + 0.1);
+    const min = Math.max(RETRY_MIN, win(h) - 0.01);
+    for (let lead = RETRY_LEAD; lead >= min; lead -= 0.02) { const s = Math.max(floor, h.sHit - lead * sp); if (free(s)) return s; }
+    for (let s = h.sHit - RETRY_LEAD * sp; s > floor; s -= 0.25) if (free(s)) return s;
+    return floor;
+  }
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
     this.s += this.speed * dt;
@@ -147,7 +168,7 @@ export class RunClip {
     g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
-    let slow = 1, need = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
+    let slow = 1, need = null, needT = 1e9; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
     const trails = this._trails || (this._trails = new Set());
     for (const h of this.hazards) {
       const was = h.passed, r = h.update(this.s, dt, g, this);
@@ -157,7 +178,7 @@ export class RunClip {
       if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < 1.7) { trails.add(h); g.trail(this, h); } }
       if (!r) continue;
       if (r.blocked) for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); }
-      if (r.danger) { need = r.need; if (r.slow < slow) slow = r.slow; }
+      if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
     }
     let hint = null;
     if (need === 'up' || need === 'down') hint = [need];
@@ -306,9 +327,13 @@ export class Game {
 
   onInput(type) {
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
+    // a swipe while he cannot act (the iris after a hit, the last instant of a cut) is kept for a moment: if the run picks up
+    // within IN_BUF it is done then (a swipe a beat early is never lost)
+    if (type !== 'tap' && (this.state === 'fail' || (this.state === 'play' && this.clip.type === 'cine'))) this.pend = { type, t: this.clockT };
     if (this.state !== 'play') return;
     if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 1.0) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
     if (type === 'tap') return;
+    if (this.clip.type !== 'run') return;
     let dir = type;
     if (type === 'left' || type === 'right') {
       // swipes are screen-relative: if the camera is looking back at the hero, mirror them
@@ -332,7 +357,7 @@ export class Game {
     if (this.state !== 'play') return;
     // debug (?immortal=1): the threat lands on him and he runs on - for filming every threat un-dodged
     if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
-    this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++;
+    this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++; this.pend = null;
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint();
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
@@ -349,14 +374,15 @@ export class Game {
     const g = this.app.gfx, m = this.mouse.root.position;
     // iris closes on the hero, then we rewind
     const sp = _p.set(m.x, m.y + 0.8, m.z).project(this.app.camera);
-    if (this.failT > 1.05 && this.failT < 1.5) {
+    const T1 = FAIL_GAG + FAIL_CLOSE;
+    if (this.failT > FAIL_GAG && this.failT < T1) {
       g.iris.x = clamp(sp.x * 0.5 + 0.5, 0.1, 0.9); g.iris.y = clamp(sp.y * 0.5 + 0.5, 0.1, 0.9);
-      g.iris.r = lerp(1.4, 0, ease.inCubic((this.failT - 1.05) / 0.4));
-    } else if (this.failT >= 1.5 && !this.rewound) {
+      g.iris.r = lerp(1.4, 0, ease.inCubic((this.failT - FAIL_GAG) / FAIL_CLOSE));
+    } else if (this.failT >= T1 && !this.rewound) {
       this.rewound = true; g.iris.r = 0;
       this.restoreCheckpoint();
-    } else if (this.failT >= 1.6) {
-      const k = (this.failT - 1.6) / 0.35;
+    } else if (this.failT >= T1 + 0.04) {
+      const k = (this.failT - T1 - 0.04) / FAIL_OPEN;      // (the world holds still while it opens: he sees what is coming before it moves)
       const sp2 = _p.set(m.x, m.y + 0.8, m.z).project(this.app.camera);
       g.iris.x = clamp(sp2.x * 0.5 + 0.5, 0.1, 0.9); g.iris.y = clamp(sp2.y * 0.5 + 0.5, 0.1, 0.9);
       g.iris.r = lerp(0, 1.5, ease.outCubic(k));
@@ -364,14 +390,17 @@ export class Game {
     }
   }
   restoreCheckpoint() {
-    const cp = this.cp;
-    this.cheese = this.cheeseAtCp; this.ui.setCheese(this.cheese, false);
-    this.ci = cp.ci; this.clip = this.clips[this.ci];
+    const cp = this.cp, clip = this.clips[cp.ci], h = this.failInfo?.hazard;
+    // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
+    let s = cp.s ?? clip.s0 ?? 0;
+    if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, s);
+    this.retryS = s;
+    this.cheese = Math.max(0, this.cheese - this.pickups.takeBack(clip, s)); this.ui.setCheese(this.cheese, false);
+    this.ci = cp.ci; this.clip = clip;
     this.app.particles.clear(); this.ui.clearBubbles();
     this.mouse.squashExtra = 1; this.mouse.cheeseVisible = true; this.mouse.root.visible = true; this.mouse.override = null;
     this.level.failReset?.(this);
-    this.pickups.restore(this.clip, cp.s ?? this.clip.s0);
-    this.clip.enter(cp.s ?? undefined);
+    this.clip.enter(s);
     this.mouse.resetTail();
     this.director.cut();
     this.frozen = 0.001;
@@ -380,6 +409,7 @@ export class Game {
   // ----- per frame
   update(dtReal) {
     if (this.hidden) return;
+    this.clockT = (this.clockT || 0) + dtReal;
     // time scale: slow motion + hit-stop
     let slowWant = this.slowTarget;
     if (this.rampT > 0) { this.rampT -= dtReal; if (this.state === 'play') slowWant = Math.min(slowWant, this.rampScale); }
@@ -406,6 +436,7 @@ export class Game {
       this.level.resultsShot?.(this, dt);
     }
     this.markers.end();
+    if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
     this.level.update?.(this, dt, dtReal);
     this.mouse.groundY = this.groundY;
     this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
