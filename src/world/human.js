@@ -406,3 +406,57 @@ export function kickPose(p, lift = 0, swing = 0, s = 1) {
   p.headP += 0.3 * up; p.lookY -= 0.35 * up; p.brow = lerp(p.brow, 0.75, up); p.mouth = Math.max(p.mouth, 0.3 * lift + 0.55 * swing); p.eye = lerp(p.eye, 1.3, up);
   return p;
 }
+
+// ------------------------------------------------------------------ THE STOREROOM ROW (src/game/storeroom.js): two hot-tempered men
+// having a shouting match on the edge of a fight - and then two startled men trying to swat a rat on the floor. Same
+// conventions as HP (they write into a pose object). The arms of the attacks are the scene's (two-bone IK onto the spot);
+// these give the body under them: weight, the knees and the hips.
+export const HQ = {
+  // ARGUING HARD. r: talk (0..1: he has the floor), beat (the stressed syllable, 0..1), w (weight from foot to foot, -1..1),
+  // t (clock), fist (the left hand holds something: it only swings with him). Speaking: up on the front foot, chest out,
+  // the chin thrust at him on every stressed syllable, the free hand doing the talking (bunched fingers shaken at him, then
+  // the open palm). Listening: squared up, chin up, the head shaking, the free hand chopping a "no".
+  argue(p, r, k = 1) {
+    if (k <= 0) return p;
+    const tk = r.talk, b = r.beat * tk, w = r.w, t = r.t, L = (key, v) => { p[key] = lerp(p[key], v, k); };
+    const shake = Math.sin(t * 9.5) * (0.4 + 0.6 * tk), no = Math.sin(t * 6.2) * (1 - tk);
+    // the legs: a staggered stance, the front (left) foot a little forward, the weight rocking onto it as he talks
+    L('lLp', 0.22 + 0.06 * w); L('lLk', 0.16 + 0.1 * tk); L('lLs', 0.1); L('lLa', -0.06); L('lRp', -0.14); L('lRk', 0.1 + 0.08 * (1 - tk)); L('lRs', 0.08); L('lRa', 0.12);
+    L('y', -0.35 - 0.25 * tk + 0.12 * b); L('lean', 0.04 + 0.08 * tk + 0.05 * b); L('bend', -0.04 + 0.12 * tk + 0.12 * b); L('turn', 0.06 * w); L('tilt', 0.03 * w); L('twist', -0.08 * w + 0.06 * b); L('side', -0.04 * w);
+    L('headP', -0.18 * (1 - tk) - 0.08 + 0.2 * b); L('headY', 0.18 * no); L('headR', 0.06 * w + 0.05 * b);
+    // the free (right) hand: talking = forearm up, fingers bunched, shaken at him; listening = a flat-hand chop across
+    L('aRp', lerp(0.55 + 0.1 * no, 0.95 + 0.12 * shake + 0.15 * b, tk)); L('aRe', lerp(1.25, 1.75 - 0.25 * b, tk)); L('aRa', lerp(0.35 + 0.15 * no, 0.25, tk)); L('aRt', lerp(-0.3, 0.45, tk));
+    p.gripR = lerp(p.gripR, lerp(0.15, 0.65, tk), k);
+    if (r.fist) { L('aLp', 0.18 + 0.12 * b + 0.05 * w); L('aLe', 0.45 + 0.15 * tk); L('aLa', 0.16); L('aLt', 0.1); p.gripL = 1; }            // (the pin: only swinging with him, never raised)
+    else { L('aLp', lerp(0.45, 0.8 + 0.15 * Math.sin(t * 7 + 1), tk)); L('aLe', lerp(1.35, 1.55, tk)); L('aLa', lerp(0.45, 0.3, tk)); L('aLt', lerp(0.4, -0.3, tk)); p.gripL = lerp(p.gripL, 0.2, k); }      // (both hands talk: the left open, palm up)
+    p.brow = lerp(p.brow, 1, k); p.eye = lerp(p.eye, 1.12 + 0.15 * b, k); p.mouth = lerp(p.mouth, lerp(0.05, r.jaw, tk), k); p.lookY = lerp(p.lookY, -0.05, k);
+    return p;
+  },
+  // CAUGHT MID-WORD: a jolt through the whole body (j: the first instant, decaying), the eyes go wide and down to the floor
+  freeze(p, k = 1, j = 0) {
+    if (k <= 0) return p;
+    p.y += 0.3 * j; p.bend -= 0.05 * j; p.aLe += 0.12 * j; p.aRe += 0.1 * j;
+    p.eye = lerp(p.eye, 1.5, k); p.brow = lerp(p.brow, -0.6, k); p.mouth = lerp(p.mouth, 0.35, k); p.lookY = lerp(p.lookY, -0.5, k); p.headP += 0.28 * k;
+    return p;
+  },
+  // DOWN TO THE FLOOR: knees and hips (not the back alone): s 0..1 how deep (1 = a deep squat, the hips back over the heels),
+  // f = how far the trunk tips forward over the knees (0..1), split = one foot forward (+1 left / -1 right)
+  squat(p, s = 1, f = 0.5, split = 1) {
+    if (s <= 0) return p;
+    const F = split > 0 ? 'lL' : 'lR', B = split > 0 ? 'lR' : 'lL', ln = 0.35 * s + 0.35 * f;
+    p.y -= 5.0 * s; p.lean += ln; p.bend += 0.45 * f * s;
+    p[F + 'p'] += 1.15 * s + ln * 0.6; p[F + 'k'] += 1.75 * s; p[F + 'a'] += 0.55 * s;
+    p[B + 'p'] += 0.75 * s + ln * 0.6; p[B + 'k'] += 1.6 * s; p[B + 'a'] += 0.75 * s;
+    p.lLs += 0.12 * s; p.lRs += 0.12 * s; p.headP -= 0.32 * f * s; p.lookY -= 0.25 * s;
+    return p;
+  },
+  // A FULL-LENGTH DIVE onto the belly: arms out past the head, the body long, the legs trailing (the scene tips the whole man
+  // and carries him); flat = he is down (the legs splay a little, the face up off the floor, shouting)
+  dive(p, k = 1, flat = 0) {
+    if (k <= 0) return p;
+    for (const [key, v] of [['aLp', 2.95], ['aRp', 2.7], ['aLe', 0.15], ['aRe', 0.3], ['aLa', 0.22 + 0.15 * flat], ['aRa', 0.3 + 0.15 * flat], ['lLp', -0.12], ['lRp', -0.05], ['lLk', 0.35 - 0.2 * flat], ['lRk', 0.55 - 0.3 * flat], ['lLs', 0.12 * flat], ['lRs', 0.14 * flat], ['lLa', -0.6 * flat], ['lRa', -0.6 * flat], ['lean', 0], ['bend', -0.1 - 0.15 * flat], ['twist', 0], ['turn', 0], ['tilt', 0], ['side', 0]]) p[key] = lerp(p[key], v, k);
+    p.headP = lerp(p.headP, -0.55 - 0.25 * flat, k); p.y = lerp(p.y, 0, k); p.gripL = p.gripR = lerp(p.gripL, 0.05, k);
+    p.mouth = lerp(p.mouth, 1.0, k); p.eye = lerp(p.eye, 1.4, k); p.brow = lerp(p.brow, 1, k);
+    return p;
+  },
+};
