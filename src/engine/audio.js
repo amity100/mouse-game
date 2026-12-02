@@ -1,9 +1,11 @@
 // The game's sound. Two layers:
-//  * GENERATED CLIPS (ElevenLabs, made by tools/audio/gen.mjs from the line bank src/game/lines.js): after unlock()
-//    public/audio/manifest.json and a handful of mono mp3 sprites are fetched and decoded once (the scene beds and the
-//    chef first); voice() / sfx() / scene() play slices of them (source.start(when, offset, duration)).
-//  * SYNTHESIS (below, unchanged): whatever is not loaded (yet), missing or failed to fetch falls back to it, so the
-//    game is never silent offline, before the clips arrive, or for a line / sound that is not in the bank.
+//  * GENERATED CLIPS (ElevenLabs, made by tools/audio/gen.mjs from the line bank src/game/lines.js):
+//    public/audio/manifest.json and a handful of mono mp3 sprites are fetched and decoded once, already during the boot
+//    (preload(): an OfflineAudioContext decodes them, no user gesture needed; the boot waits for the opening's sprites,
+//    whenReady(), with a timeout). voice() / sfx() / scene() play slices of them (source.start(when, offset, duration)).
+//  * SYNTHESIS (below, kept but OFF): behind the one switch SYNTH_FALLBACK, whatever is not loaded (yet), missing or failed
+//    to fetch used to fall back to it (the synthesised room, formant voices, synth sfx). With the switch off (the default)
+//    those calls are simply silent; the synthesised tarantella music is not part of the switch.
 // The synthesis layer:
 //  * ambience: a layered, living restaurant kitchen (extractor fan, sizzle, pots, plates, knives, the order bell,
 //    the dining room behind the doors, far-away shouting) that follows scene()
@@ -53,15 +55,41 @@ const toks = (t) => t.split(' ').filter(Boolean);
 const SIT_GUESS = [[/topo/, ['shock', 'react', 'notice', 'attack', 'hunt']], [/\?/, ['shock', 'lost', 'react', 'row']], [/!.*!|!!/, ['hunt', 'attack', 'push', 'react', 'row']]];
 const SIT_DEFAULT = ['orders', 'work', 'push', 'attack', 'hunt', 'answer', 'react', 'row'];
 const FAN = 0.2, SIZ = 0.034, MUR = 0.11;   // bed calibration (linear gain at scene level 1)
+// THE switch for the old synthesised fallback: the synthesised room (fan / sizzle / murmur beds, their drift, the random room
+// events and the far-away formant walla), the formant voices and the synth sfx that stood in for anything the clips did not
+// (yet) cover. false = anything not loaded yet, missing or failed is simply silent. (?synthfb=1 turns it on for a side-by-side
+// comparison.) The synthesised tarantella MUSIC (renderMusic) is separate and not affected.
+export const SYNTH_FALLBACK = false;
+const GATE_N = 4;          // the boot waits for the first GATE_N sprites of the load order (the opening's bed, chef, sfx, crew)
+const GATE_MS = 6000;      // ... but never longer than this: then the title comes up and whatever is not decoded yet is silent
+const DL_SLOTS = 2;        // the later sprites: downloads at a time, in priority order (the opening's GATE_N all start at once:
+                           // a refill would wait for the main thread, which is busy building the set)
+const REST_MS = 25000;     // the later sprites wait for the opening's to be in (or this long, should one of those hang)
+const DECODE_MS = 20000;   // a decode that never settles counts as failed ...
+const OFFLINE_MS = 6000;   // ... sooner for the early (offline) decoder: after its first failure it is dropped, and that sprite and
+                           // the rest are decoded by the game's own context after the tap (the old path)
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const within = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
 
 export class AudioSys {
   constructor() {
     this.ctx = null; this.ready = false; this.musicBuf = null; this.musicBuf2 = null; this.musicSrc = null; this.musicSrc2 = null;
     this.rate = 1; this.ts = 1; this.duckT = 0; this.sceneName = ''; this.muted = false; this.base = 1; this.frozen = false; this.wantMusic = false;
     this.live = 0; this.voices = 0; this.scn = SCN.intro; this._duck = false; this._slow = false; this.tickN = 0; this.driftT = 0;
+    this.synth = SYNTH_FALLBACK || (typeof location !== 'undefined' && /[?&]synthfb=1(&|$)/.test(location.search || ''));
     // generated clips: manifest, decoded sprites (file -> AudioBuffer), indexes, the playing bed, counters for the checks
     this.man = null; this.bufs = {}; this.shift = {}; this.loadMs = {}; this.vIdx = {}; this.vAny = new Map(); this.sIdx = {}; this.bed = null; this.bedLive = false;
-    this.vxLive = 0; this.sxLive = 0; this.stats = { voiceClips: 0, voiceSynth: 0, sfxClips: 0, sfxSynth: 0, loadErrors: 0 };
+    // (voiceMissed / sfxMissed: calls no clip could serve = what used to go to the synthesis; silent with the switch off)
+    this.vxLive = 0; this.sxLive = 0; this.stats = { voiceClips: 0, voiceSynth: 0, voiceMissed: 0, sfxClips: 0, sfxSynth: 0, sfxMissed: 0, ambSynth: 0, loadErrors: 0 };
+    this.t0 = now(); this.log = []; this.gate = null; this.decBy = {}; this._retry = []; this._paused = false;
+    this._gateFiles = null; this._gateLeft = 0; this._gate = new Promise((r) => { this._gateDone = r; });
+    this._whenCtx = new Promise((r) => { this._ctxOk = r; });
+    // a safety net for the unlock: a context that is still suspended (created by a swipe, which is not a user activation, or
+    // interrupted by the system) is resumed by the next real gesture
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const kick = () => { const c = this.ctx; if (c && !this._paused && c.state !== 'running' && c.state !== 'closed') { try { c.resume(); } catch {} } };
+      for (const e of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, kick, { capture: true, passive: true });
+    }
     // random ambience events: k = name, a..b = seconds between firings, t = countdown
     this.ev = [
       { k: 'crackle', a: 0.35, b: 1.5, t: 0.4 }, { k: 'bubble', a: 0.3, b: 1.1, t: 0.6 }, { k: 'plates', a: 2.2, b: 5.5, t: 1.4 },
@@ -71,14 +99,17 @@ export class AudioSys {
     ];
   }
 
+  // the first tap: the game's AudioContext is created inside the gesture (as always); the clips are usually decoded already
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    try { this.ctx = new AC(); this._build(this.ctx); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { this.ready = false; return; }
+    try { this.ctx = new AC(); this.t0 = now(); this.log.length = 0; this._build(this.ctx); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { this.ready = false; return; }
+    this._ctxOk();
     this.renderMusic().then((b) => { this.musicBuf = b; }).catch(() => {});
-    this._loadClips().catch(() => {});
+    this.preload();                                   // (if the boot did not start the clips, they load now, decoded by this context)
+    if (this._retry.length) this._retryLoad();
   }
-  setPaused(p) { if (!this.ctx) return; try { if (p) this.ctx.suspend(); else this.ctx.resume(); } catch {} }
+  setPaused(p) { this._paused = p; if (!this.ctx) return; try { if (p) this.ctx.suspend(); else this.ctx.resume(); } catch {} }
   toggleMute() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.9; if (this.busVX) this.busVX.gain.value = this.muted ? 0 : 0.9; return this.muted; }
 
   // ------------------------------------------------------------------ graph
@@ -126,6 +157,13 @@ export class AudioSys {
     // ambience placement
     this.panL = this._pan(-0.6, this.busA); this.panR = this._pan(0.6, this.busA); this.panC = this.busA; this.pans = [this.panL, this.panR, this.panC];
     this.wlp = this._f('lowpass', 1700, 0.5); this.busW = this._g(1); this.busW.connect(this.wlp); this.wlp.connect(this.busA); const wr = this._g(0.8); this.wlp.connect(wr); wr.connect(this.rev);
+    if (this.synth) this._synthBeds(c);          // (the synthesised room is not even built with the switch off)
+    this.ready = true;
+    const sn = SCN[this.sceneName] ? this.sceneName : 'intro';
+    this._bedScene(sn);                          // the clips decoded during the boot: the generated room starts with the first tap
+    this._applyScene(sn, 0.4);
+  }
+  _synthBeds(c) {
     // bed 1: extractor fan - rumble, a duct resonance, air, motor hum
     const fan = this._loop(0.7, 0.3); this.fanG = this._g(0);
     const f1 = this._f('lowpass', 190, 0.7), f2 = this._f('bandpass', 96, 5), f3 = this._f('bandpass', 640, 0.5), g2 = this._g(1.5), g3 = this._g(0.16);
@@ -144,15 +182,15 @@ export class AudioSys {
       this._lfo(lf, 0.32, g.gain); this._lfo(lf * 0.37 + 0.2, 0.18, g.gain); this._lfo(0.13 + i * 0.09, dr, b.frequency);
     });
     this.murLP.connect(this.murG); this.murG.connect(this.busA);
-    this.ready = true;
-    this._applyScene(SCN[this.sceneName] ? this.sceneName : 'intro', 0.4);
   }
 
   _applyScene(name, tc = 0.5) {
     const S = SCN[name]; if (!S || !this.ready) return;
     const t = this.ctx.currentTime, k = this.bedLive ? 0 : 1; this.scn = S;      // a generated bed replaces the synthesised beds
-    this.fanG.gain.setTargetAtTime(S.fan * FAN * k, t, tc); this.sizG.gain.setTargetAtTime(S.siz * SIZ * k, t, tc);
-    this.murG.gain.setTargetAtTime(S.mur * MUR * k, t, tc); this.murLP.frequency.setTargetAtTime(S.mlp, t, tc);
+    if (this.fanG) {             // (only built with the synthesised fallback on)
+      this.fanG.gain.setTargetAtTime(S.fan * FAN * k, t, tc); this.sizG.gain.setTargetAtTime(S.siz * SIZ * k, t, tc);
+      this.murG.gain.setTargetAtTime(S.mur * MUR * k, t, tc); this.murLP.frequency.setTargetAtTime(S.mlp, t, tc);
+    }
     this.revG.gain.setTargetAtTime(S.rev, t, 0.2); this.echoIn.gain.setTargetAtTime(S.echo, t, 0.2);
     this.busM2.gain.setTargetAtTime(S.hot, t, 0.6);
     this._mix(t, tc);
@@ -281,6 +319,7 @@ export class AudioSys {
       else { this.base = 1; if (this.frozen || !this.musicSrc) { this.frozen = false; this.scn = SCN[name]; this._playMusic(1); } }
       this._bedScene(name);
       this._applyScene(name, name === 'silence' ? 0.12 : 0.5);
+      this._log('scene', name, this.bed ? 'clip (bed ' + this.bed.name + ')' : this.synth ? 'synth' : 'silent (bed not decoded)');
     } catch {}
   }
   duck(sec) { if (sec > 0) this.duckT = Math.max(this.duckT, sec); }
@@ -296,42 +335,117 @@ export class AudioSys {
       const d = this.duckT > 0; if (d !== this._duck) { this._duck = d; this._mix(t); }
       // living ambience: beds drift, random events fire
       const S = this.scn, ev = this.ev;
-      if (this.bedLive) return;            // the generated bed is the whole room: no synthesised drift, events or walla
+      // the generated bed is the whole room: no synthesised drift, events or walla (and none at all with the fallback off:
+      // until the bed is decoded the room is silent)
+      if (this.bedLive || !this.synth) return;
       if ((this.driftT -= dt) <= 0) { this.driftT = rnd(1.5, 3.5); this.sizG.gain.setTargetAtTime(S.siz * SIZ * rnd(0.6, 1.35), t, 0.9); this.murG.gain.setTargetAtTime(S.mur * MUR * rnd(0.75, 1.25), t, 1.2); }
-      for (let i = 0; i < ev.length; i++) { const e = ev[i], r = S.ev[e.k]; if (!r) continue; e.t -= dt * r; if (e.t <= 0) { e.t = rnd(e.a, e.b); if (this.live < AMB_CAP) this._ambEv(e.k); } }
+      for (let i = 0; i < ev.length; i++) { const e = ev[i], r = S.ev[e.k]; if (!r) continue; e.t -= dt * r; if (e.t <= 0) { e.t = rnd(e.a, e.b); if (this.live < AMB_CAP) { this.stats.ambSynth++; this._ambEv(e.k); } } }
     } catch {}
   }
 
   // ------------------------------------------------------------------ generated clips (ElevenLabs sprites, see tools/audio)
-  // Loaded once after unlock(): manifest, then each sprite fetched + decoded in turn (the bed of the current scene and the
-  // chef first). Nothing here throws to the game: a failed fetch / decode just leaves that part to the synthesis.
-  // optional hook: start the downloads before the first tap (no AudioContext needed); unlock() then only decodes
-  preload() { if (!this._pre) { this._pre = this._fetchAll(); this._pre.catch(() => {}); } return this._pre; }
+  // Loaded once, as early as possible: the boot calls preload() (no AudioContext and no gesture needed: an OfflineAudioContext
+  // decodes), the first tap only creates the game's context and plays what is ready. Manifest, then the sprites in priority
+  // order (the bed of the current scene, the chef, the sfx, the crew first), DL_SLOTS downloads at a time, each decoded as soon
+  // as it arrives (one decode at a time; a slow or hung file never holds up the others). Nothing here throws to the game: a
+  // failed fetch / decode leaves that part silent (or to the synthesis, with the switch on).
+  // manifest() only fetches the (small) manifest: the boot asks for it first thing, so the sprite downloads can start the moment
+  // preload() is called. preload(false) only fetches (the manifest for the tools); preload() also decodes.
+  manifest() {
+    if (!this._man) {
+      this._man = (typeof fetch !== 'function' ? Promise.resolve(null) : fetch('audio/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)))
+        .then((m) => (m && m.files && Array.isArray(m.clips) ? m : null), () => null);
+    }
+    return this._man;
+  }
+  preload(decode = true) {
+    if (!this._pre) { this._pre = this._fetchAll(); this._pre.catch(() => {}); }
+    if (decode && !this._loading) { this._loading = this._loadClips(); this._loading.catch(() => {}); }
+    return this._pre;
+  }
+  // the boot waits on this before the title is playable: true once the opening's sprites (the first GATE_N of the load order)
+  // are decoded, false when one failed or the wait ran out (the title comes up anyway; what is not decoded yet is silent)
+  whenReady(ms = GATE_MS) {
+    const t = now(); this.preload();
+    return Promise.race([this._gate, new Promise((r) => setTimeout(() => r(false), ms))]).then((ok) => { this.gate = { ok, waitedMs: Math.round(now() - t), decoded: Object.keys(this.bufs).length }; return ok; });
+  }
+  gateFrac() { const g = this._gateFiles; return g && g.length ? g.filter((f) => this.bufs[f]).length / g.length : 0; }
   async _fetchAll() {
-    if (typeof fetch !== 'function') return null;
-    let man = null;
-    try { const r = await fetch('audio/manifest.json', { cache: 'no-cache' }); if (!r.ok) return null; man = await r.json(); } catch { return null; }
-    if (!man || !man.files || !Array.isArray(man.clips)) return null;
+    const man = await this.manifest(); if (!man) { this._gateDone(false); return null; }
     const files = Object.keys(man.files), cur = man.beds?.[BED_OF[this.sceneName] || 'intro']?.file;
-    const pri = [cur, 'voices_chef.mp3', man.beds?.intro?.file, man.beds?.chase?.file, 'sfx.mp3', 'voices_crew.mp3'].filter((f) => f && files.includes(f));
+    const pri = [cur, man.beds?.intro?.file, 'voices_chef.mp3', 'sfx.mp3', 'voices_crew.mp3', man.beds?.chase?.file, 'voices_hands.mp3'].filter((f) => f && files.includes(f));
     const order = [...new Set([...pri, ...files])];
-    // every download starts now (?v= = content hash, so a re-voiced sprite is never taken from a stale cache)
-    const dl = new Map(order.map((f) => { const v = man.files[f].v, p = fetch('audio/' + f + (v ? '?v=' + v : '')).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); p.catch(() => {}); return [f, p]; }));
+    this._gateFiles = order.slice(0, GATE_N); this._gateLeft = this._gateFiles.length; if (!this._gateLeft) this._gateDone(true);
+    // the opening's sprites all at once; the later ones DL_SLOTS at a time in that order, only once the opening's are in (or after
+    // REST_MS, should one of those hang), so they never share the line. ?v= = content hash: never a stale cached sprite.
+    const dl = new Map(), go = {}, queue = [...order], gate = new Set(this._gateFiles); let busy = 0, gateIn = gate.size, open = !gateIn;
+    for (const f of order) { const p = new Promise((res) => { go[f] = res; }); p.catch(() => {}); dl.set(f, p); }
+    const get = (f) => { const v = man.files[f].v, p = fetch('audio/' + f + (v ? '?v=' + v : '')).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); go[f](p); return p; };
+    const pump = () => {
+      while (queue.length && (gate.has(queue[0]) || (open && busy < DL_SLOTS))) {
+        const f = queue.shift(); busy++;
+        const done = () => { busy--; if (gate.has(f) && --gateIn === 0) open = true; pump(); };
+        get(f).then(done, done);
+      }
+    };
+    setTimeout(() => { open = true; pump(); }, REST_MS); pump();
     return { man, order, dl };
   }
   async _loadClips() {
-    if (this.man) return;
-    const pre = await this.preload(); if (!pre || this.man) return;
+    const pre = await this.preload(false); if (!pre) return;
     const { man, order, dl } = pre;
-    this.man = man; this._index(man);
-    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
-    // decoding is one file at a time in priority order (what the opening needs first, bounded memory spikes)
-    for (const f of order) {
+    if (!this.man) { this.man = man; this._index(man); }
+    const t0 = this._tLoad = now(); let q = Promise.resolve();
+    // each sprite is decoded as soon as its download is in (one decode at a time: bounded memory spikes)
+    await Promise.all(order.map((f) => dl.get(f).then(
+      (ab) => (q = q.then(() => this._decodeOne(f, ab, man, t0))),
+      () => { this.stats.loadErrors++; this._settled(f, false); })));
+    await q;
+  }
+  async _decodeOne(f, ab, man, t0) {
+    let buf = null, by = null;
+    try {
+      const c = await this._decoder(); by = c === this.ctx ? 'context' : 'offline';
+      buf = await within(this._decode(ab, c), by === 'offline' ? OFFLINE_MS : DECODE_MS);
+    } catch {
+      // the early (offline) decoder did not take it: drop it, and fetch this sprite again for the game's own context once that
+      // exists (its bytes went to the failed decode); the sprites still queued wait for that context
+      if (by === 'offline') { this._oc = null; this._retry.push(f); } else this.stats.loadErrors++;
+      if (by === 'offline' && this.ctx) this._retryLoad();
+      this._settled(f, false); return;
+    }
+    this._take(f, buf, man, t0, by);
+  }
+  // the decoder: the game's context once it exists, before the tap an OfflineAudioContext (AudioBuffers are not tied to the
+  // context that decoded them); without one (a very old browser) the decoding waits for the tap
+  async _decoder() {
+    if (this.ctx) return this.ctx;
+    if (this._oc === undefined) {
+      this._oc = null;
+      try { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) this._oc = new OAC(1, 1, (this.man && this.man.sr) || 44100); } catch { this._oc = null; }
+    }
+    if (this._oc) return this._oc;
+    if (this._gateLeft > 0) { this._gateLeft = 0; this._gateDone(false); }      // (nothing to wait for at the boot)
+    await this._whenCtx; return this.ctx;
+  }
+  _take(f, buf, man, t0, by) {
+    this.shift[f] = this._onsetShift(buf, man.files[f]); this.bufs[f] = buf; this.loadMs[f] = Math.round(now() - t0); this.decBy[f] = by;
+    const sn = SCN[this.sceneName] ? this.sceneName : 'intro';
+    if (this.ready && man.beds?.[BED_OF[sn]]?.file === f) { this._bedScene(sn); this._applyScene(sn, 0.8); }
+    this._settled(f, true);
+  }
+  _settled(f, ok) {
+    if (!this._gateFiles || !this._gateFiles.includes(f) || this._gateLeft <= 0) return;
+    if (!ok) { this._gateLeft = 0; this._gateDone(false); return; }      // (no point holding the title for a file that failed)
+    if (--this._gateLeft === 0) this._gateDone(true);
+  }
+  async _retryLoad() {
+    const files = this._retry.splice(0), man = this.man; if (!man) return;
+    for (const f of files) {
+      if (this.bufs[f]) continue;
       try {
-        const buf = await this._decode(await dl.get(f));
-        this.shift[f] = this._onsetShift(buf, man.files[f]); this.bufs[f] = buf; this.loadMs[f] = Math.round(now() - t0);
-        const sn = SCN[this.sceneName] ? this.sceneName : 'intro';
-        if (this.ready && man.beds?.[BED_OF[sn]]?.file === f) { this._bedScene(sn); this._applyScene(sn, 0.8); }
+        const v = man.files[f].v, r = await fetch('audio/' + f + (v ? '?v=' + v : '')); if (!r.ok) throw 0;
+        this._take(f, await this._decode(await r.arrayBuffer(), this.ctx), man, this._tLoad || this.t0, 'context (retry)');
       } catch { this.stats.loadErrors++; }
     }
   }
@@ -343,7 +457,7 @@ export class AudioSys {
     while (i < n && Math.abs(d[i]) < 1e-3) i++;
     return i >= n ? 0 : Math.max(-0.05, Math.min(0.1, i / buf.sampleRate - info.onset));
   }
-  _decode(ab) { return new Promise((res, rej) => { try { const p = this.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } }); }
+  _decode(ab, c = this.ctx) { return new Promise((res, rej) => { try { const p = c.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } }); }
   _index(man) {
     for (const c of man.clips) {
       if (c.kind === 'voice') {
@@ -427,7 +541,7 @@ export class AudioSys {
   }
   _fadeBed(b, fade) { const t = this.ctx.currentTime; try { b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, fade / 3); b.s.stop(t + fade * 1.6); } catch {} }
   // for the checks: what is loaded and how many calls were served by clips vs synthesis
-  clipInfo() { return { manifest: !!this.man, files: this.man ? Object.keys(this.man.files).length : 0, loaded: Object.keys(this.bufs), loadMs: this.loadMs, shift: this.shift, clips: this.man ? this.man.clips.length : 0, bed: this.bed ? this.bed.name : null, ...this.stats }; }
+  clipInfo() { return { manifest: !!this.man, files: this.man ? Object.keys(this.man.files).length : 0, loaded: Object.keys(this.bufs), loadMs: this.loadMs, decodedBy: this.decBy, gate: this.gate, synthFallback: this.synth, shift: this.shift, clips: this.man ? this.man.clips.length : 0, bed: this.bed ? this.bed.name : null, ...this.stats }; }
 
   // ------------------------------------------------------------------ ambience events (all quiet, placed in the room)
   _ambEv(k) {
@@ -487,10 +601,15 @@ export class AudioSys {
   sfx(name, a = 1) {
     if (!this.ready) return;
     const A = typeof a === 'number' && isFinite(a) ? Math.max(0.05, Math.min(3, a)) : 1;
-    try { if (this._sfxClip(name, A, a)) { this.stats.sfxClips++; return; } } catch {}
-    this.stats.sfxSynth++;
+    try { if (this._sfxClip(name, A, a)) { this.stats.sfxClips++; this._log('sfx', name, 'clip'); return; } } catch {}
+    this.stats.sfxMissed++;                                    // no clip (yet): silent, unless the synthesised fallback is on
+    if (!this.synth) { this._log('sfx', name, this.sIdx[name] ? 'silent (busy / not decoded)' : this.man ? 'silent (not in the bank)' : 'silent (no clips yet)'); return; }
+    this.stats.sfxSynth++; this._log('sfx', name, 'synth');
     try { this._sfx(name, A, a); } catch {}
   }
+  // for the checks: every voice / sfx / scene call since the tap and how it was served (the first 400)
+  _log(k, id, by) { if (this.log.length < 400) this.log.push({ t: Math.round(now() - this.t0), k, id, by }); }
+  callLog() { return this.log.slice(); }
   _sfx(name, A, raw) {
     switch (name) {
       case 'jump': this._tone('triangle', 1500, 2900, 0.07, 0.09); this._tone('sine', 250, 430, 0.08, 0.12); this._noise('bandpass', 700, 2600, 0.16, 0.09, 1.2, 0, null, 0.03); break;
@@ -572,8 +691,11 @@ export class AudioSys {
   voice(who, text, power = 1) {
     if (!this.ready) return;
     const p = typeof power === 'number' && isFinite(power) ? Math.max(0.4, Math.min(2, power)) : 1;
-    try { const c = this._pickVoice(who, text); if (c) { if (this.vxLive >= 4) return; const d = this._play(c, this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true); if (d > 0) { this.stats.voiceClips++; this.duck(Math.min(2.6, d + 0.2)); return; } } } catch {}
-    this.stats.voiceSynth++; this.stats.lastSynth = who + ': ' + text + (this.man ? '' : ' (no manifest yet)');
+    const id = who + ': ' + text;
+    try { const c = this._pickVoice(who, text); if (c) { if (this.vxLive >= 4) { this._log('voice', id, 'dropped (4 voices busy)'); return; } const d = this._play(c, this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true); if (d > 0) { this.stats.voiceClips++; this._log('voice', id, 'clip' + (norm(c.text) === norm(text) ? '' : ' (as "' + c.text + '")')); this.duck(Math.min(2.6, d + 0.2)); return; } } } catch {}
+    this.stats.voiceMissed++; this.stats.lastMissed = id + (this.man ? '' : ' (no manifest yet)');     // no clip (yet): silent, unless the fallback is on
+    if (!this.synth) { this._log('voice', id, this.man ? 'silent (not decoded / no line)' : 'silent (no clips yet)'); return; }
+    this.stats.voiceSynth++; this.stats.lastSynth = id + (this.man ? '' : ' (no manifest yet)'); this._log('voice', id, 'synth');
     try { const d = this._speak(who, text, p, null); if (d > 0) this.duck(Math.min(1.8, d + 0.25)); } catch {}
   }
   _speak(who, text, power, o) {

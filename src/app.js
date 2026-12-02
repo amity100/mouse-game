@@ -40,6 +40,9 @@ export class App {
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
     this.quality.resize();
     this.progress(0.15); await nextFrame();
+    // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
+    // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
+    this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
     this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href);
     this.progress(0.25); await nextFrame();
 
@@ -53,6 +56,7 @@ export class App {
       this.resize(); this.progress(0.95); await nextFrame();
       return;
     }
+    if (!P.has('shot')) this.audio.preload();          // (not for screenshots and simulations)
     scene.background = new THREE.Color(0x1c110b);
     scene.fog = new THREE.FogExp2(0x2b1a10, 0.0036);
     scene.environment = buildEnvironment(this.gfx.renderer, !P.has('oldset'));
@@ -80,7 +84,6 @@ export class App {
     this.ambient = new Ambient(scene, this.kitchen.fx, this.particles, this.lights);
     this.input = new Input(document.body);
     this.uiLayer = new UI(this.ui);
-    this.audio = new AudioSys(); this.audio.preload?.();          // start downloading the generated voices and beds on the title screen (decoding waits for the tap)
     this.focus = new THREE.Vector3(0, 0, -40);
     this.progress(0.8); await nextFrame();
     if (!P.has('nogame')) this.game = new Game(this);
@@ -134,6 +137,14 @@ export class App {
       if (c[6]) { this.camera.fov = c[6]; this.camera.updateProjectionMatrix(); }
       this.focus.set(c[3], 0, c[5]);
       if (P.has('focus')) { const f = P.get('focus').split(',').map(Number); this.focus.set(f[0], f[1], f[2]); }
+    }
+    // the title is playable only once the opening's sounds are decoded (or the audio's own timeout ran out: then silent until
+    // they are in, never the old synthesis)
+    const g0 = this.game, playable = g0 && !['shot', 'sim', 'clip', 'cam', 'mouse', 'human', 'sculpt'].some((k) => P.has(k));
+    if (playable && this.audio?.whenReady) {
+      let on = true; const bar = () => { if (on) { this.progress(0.95 + 0.05 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
+      await this.audio.whenReady(); on = false; this.progress(1);
+      if (this.debug) console.log('AUDIO GATE ' + JSON.stringify(this.audio.gate));
     }
     document.getElementById('boot').style.display = 'none';
     if (P.has('studio')) {

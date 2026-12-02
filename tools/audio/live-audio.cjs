@@ -1,5 +1,6 @@
-// Live check of the generated audio in the built game (docs/): manifest + sprites load after the first tap, every bank
-// line / sfx / scene is served by a clip, the lines the script speaks map onto clips, and nothing breaks offline.
+// Live check of the generated audio in the built game (docs/): manifest + sprites load (during the boot), every bank
+// line / sfx / scene is served by a clip, the lines the script speaks map onto clips, nothing is synthesised (the old
+// fallback is off: SYNTH_FALLBACK in src/engine/audio.js), and offline the game runs on, silent, without errors.
 //   npx vite build && node tools/audio/live-audio.cjs
 const { chromium } = require('playwright');
 const http = require('node:http'); const fs = require('node:fs'); const path = require('node:path');
@@ -23,8 +24,9 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
     let info = null;
     // what the opening itself played in its first 8 s (before any call of ours): clips or synthesis fallbacks
     await p.waitForTimeout(8000);
-    const early = await p.evaluate(() => ({ ...window.__app.audio.stats, loadMs: window.__app.audio.loadMs }));
-    console.log(`${offline ? 'OFFLINE' : 'ONLINE'}: first 8 s of the game served by: voice clips ${early.voiceClips}, voice synth ${early.voiceSynth}, sfx clips ${early.sfxClips}, sfx synth ${early.sfxSynth} (last synth voice: ${early.lastSynth || '-'}); decoded at (ms after the tap's fetch):`, JSON.stringify(early.loadMs));
+    const early = await p.evaluate(() => ({ ...window.__app.audio.stats, loadMs: window.__app.audio.loadMs, gate: window.__app.audio.gate, synth: window.__app.audio.synth, room: !!window.__app.audio.fanG }));
+    console.log(`${offline ? 'OFFLINE' : 'ONLINE'}: first 8 s of the game served by: voice clips ${early.voiceClips}, voice synth ${early.voiceSynth}, voice silent ${early.voiceMissed}, sfx clips ${early.sfxClips}, sfx synth ${early.sfxSynth}, sfx silent ${early.sfxMissed}, synth room events ${early.ambSynth}, synth room built ${early.room} (fallback switch ${early.synth}; last missed voice: ${early.lastMissed || '-'}); boot gate ${JSON.stringify(early.gate)}; decoded at (ms after the preload started):`, JSON.stringify(early.loadMs));
+    if (early.voiceSynth || early.sfxSynth || early.ambSynth || early.room) allOk = false;
     if (!offline) {
       await p.waitForFunction(() => { const i = window.__app.audio.clipInfo?.(); return i && i.manifest && i.loaded.length >= i.files; }, null, { timeout: 60000 }).catch(() => {});
       // decoder alignment in THIS browser: measured shift per sprite, bed loop points and the seam in the decoded buffer
@@ -55,18 +57,18 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
       const tk = []; for (let i = 0; i < 3; i++) { const k = A._pickVoice('chef', 'TOPO!!!'); tk.push(k && k.take); } out.rotation = tk.join(',');
       // what the script (as it is in this copy) speaks, with roles not in the cast
       const legacy = [['chef', 'DUE RISOTTI!'], ['waiter', 'SI CHEF!'], ['chef', 'PRESO! HA HA!'], ['chef', 'TI HO!'], ['waiter', 'LARGO!'], ['waiter', 'PISTA!!'], ['handB', 'FERMO!'], ['handA', 'topo.'], ['cook', 'TAVOLO SEI!'], ['cookA', 'SUBITO, CHEF!'], ['waiterB', 'PERMESSO!'], ['woman', 'OH!'], ['nobody', 'CIAO!']];
-      out.legacy = legacy.map(([w, t]) => { const k = A._pickVoice(w, t); return `${w} "${t}" -> ${k ? `${k.role} "${k.text}" t${k.take} (${k.voice})` : 'synth'}`; });
+      out.legacy = legacy.map(([w, t]) => { const k = A._pickVoice(w, t); return `${w} "${t}" -> ${k ? `${k.role} "${k.text}" t${k.take} (${k.voice})` : 'no clip (silent)'}`; });
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       out.sfxMissing = []; for (const n of ['squeak', 'scurry', 'jump', 'land', 'slide', 'skid', 'gulp', 'bump', 'fall', 'cheese', 'whoosh', 'swish', 'throw', 'thunk', 'clang', 'pan', 'pot', 'clatter', 'crash', 'splat', 'thud', 'hit', 'chop', 'glass', 'plates', 'stomp', 'bowl', 'veg', 'chair', 'cratecreak', 'cartPass', 'cartRoll', 'door', 'doors', 'bell', 'gasp', 'murmur', 'sizzle', 'sting', 'win', 'cork']) if (!A.sIdx[n]) out.sfxMissing.push(n);
       for (const [w, t] of [['chef', 'UN TOPO!!!'], ['waiter', 'PERMESSO!'], ['cookB', 'MAMMA MIA!'], ['handA', 'PRENDILO!!!']]) { A.voice(w, t, 1.2); await sleep(150); }
       const names = ['squeak', 'scurry', 'jump', 'land', 'slide', 'skid', 'gulp', 'bump', 'fall', 'cheese', 'whoosh', 'swish', 'throw', 'thunk', 'clang', 'pan', 'pot', 'clatter', 'crash', 'splat', 'thud', 'hit', 'chop', 'glass', 'plates', 'stomp', 'bowl', 'veg', 'chair', 'cratecreak', 'cartPass', 'cartRoll', 'door', 'doors', 'bell', 'gasp', 'murmur', 'sizzle', 'sting', 'win', 'cork', 'notInBank'];
       for (const n of names) { A.sfx(n, 1); await sleep(40); } A.sfx('hit', 'flat'); A.sfx('cheese', 5);
-      const beds = []; for (const s of ['intro', 'chase', 'silence', 'chase2', 'corridor', 'dining', 'diningChase', 'finale', 'kitchen']) { A.scene(s); A.update(0.016, 1); beds.push(s + '>' + (A.bed ? A.bed.name : 'synth')); }
+      const beds = []; for (const s of ['intro', 'chase', 'silence', 'chase2', 'corridor', 'dining', 'diningChase', 'finale', 'kitchen']) { A.scene(s); A.update(0.016, 1); beds.push(s + '>' + (A.bed ? A.bed.name : 'none')); }
       out.beds = beds.join(' ');
       const up = A.update; A.update = (dt) => up.call(A, dt, 0.2);           // hold slow motion (the game calls update every frame)
       await sleep(600); out.slowLP = Math.round(A.lp.frequency.value); out.slowBed = +A.busB.gain.value.toFixed(3);
       A.update = up; await sleep(600); out.normBed = +A.busB.gain.value.toFixed(3); out.normLP = Math.round(A.lp.frequency.value);
-      const s1 = A.stats; out.calls = { voiceClips: s1.voiceClips - s0.voiceClips, voiceSynth: s1.voiceSynth - s0.voiceSynth, sfxClips: s1.sfxClips - s0.sfxClips, sfxSynth: s1.sfxSynth - s0.sfxSynth, loadErrors: s1.loadErrors };
+      const s1 = A.stats; out.calls = { voiceClips: s1.voiceClips - s0.voiceClips, voiceSynth: s1.voiceSynth - s0.voiceSynth, voiceSilent: s1.voiceMissed - s0.voiceMissed, sfxClips: s1.sfxClips - s0.sfxClips, sfxSynth: s1.sfxSynth - s0.sfxSynth, sfxSilent: s1.sfxMissed - s0.sfxMissed, synthRoomEvents: s1.ambSynth - s0.ambSynth, loadErrors: s1.loadErrors };
       return out;
     });
     console.log('  bank lines matched:', r.bankLines - r.bankMiss.length, '/', r.bankLines, r.bankMiss.length ? 'MISS: ' + r.bankMiss.join(' | ') : '');
@@ -81,7 +83,9 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
     console.log('  ' + (errs.length ? errs.join('\n  ') : 'no errors'));
     if (errs.length) allOk = false;
     if (!offline && (r.bankMiss.length || info.loaded.length < info.files)) allOk = false;
-    if (offline && (r.calls.voiceSynth === 0 || r.calls.sfxSynth === 0)) allOk = false;
+    // nothing is synthesised any more: offline every call is silent (and counted as such), online only what is not in the bank
+    if (r.calls.voiceSynth || r.calls.sfxSynth || r.calls.synthRoomEvents) allOk = false;
+    if (offline && (r.calls.voiceSilent === 0 || r.calls.sfxSilent === 0)) allOk = false;
     await ctx.close();
   }
   await b.close(); server.close();
