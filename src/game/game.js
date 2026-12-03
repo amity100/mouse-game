@@ -377,7 +377,7 @@ export class Game {
     this.failS = this.clip?.s;
     this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true);
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
-    this.ui.hideHint();
+    this.ui.hideHint(); this.ui.fingerOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
     this.flash = 0.5;
     const p = this.mouse.root.position;

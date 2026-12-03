@@ -1122,9 +1122,19 @@ export function buildStoreroom(game, X) {
     name: 'storeroom', path: PR_, speed: SP, s0: S_STORE, s1: S_END,
     camKeys: [{ s: S_STORE, ...CAM }, { s: sAtZ(104), ...APPROACH }, { s: sAtZ(SR.N0 - 1), ...APPROACH }, { s: sAtZ(SR.N0 + 9), ...ROOM }, { s: S_END, ...ROOM }],
     onEnter(g, c) { g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true; if (c.s <= S_STORE + 0.5) dir.blend(0.01); resetLines(c.s); aimOnly(c.s); ctReset(c.s); const z = PR_.at(c.s, _g).z; if (Math.abs(z - M.rz) > 4) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; } if (z < rzAt(SR.tT)) PINF.on = false; },
-    onUpdate(g, c) { lean(c); },
+    onUpdate(g, c) { lean(c); duckHand(g, c); },
   });
   store.hazards.push(...hazards);
+  // THE BAT asks for the one move nothing else in here does - down, under it - and a jump looks as likely: the tutorial's hand shows
+  // the slide (its stroke ends 0.45 s before the blow, the moment to swipe), on every attempt - a rewind too - until he is down.
+  const HAND_SHOW = 1.3, HAND_SWIPE = 0.45, DH = { on: false, slid: false, s: -1 };
+  const duckHand = (g, c) => {
+    const tti = (B3.sHit - c.s) / c.speed;
+    if (c.s < DH.s - 0.5) DH.slid = false; DH.s = c.s;      // (a rewind: back before it, the hand again)
+    if (g.player.sliding && tti < HAND_SHOW && tti > -0.3) DH.slid = true;
+    if (!B3.off && !DH.slid && tti < HAND_SHOW && tti > -0.1) { DH.on = true; g.ui.finger?.('down', (HAND_SHOW - tti) / (HAND_SHOW - HAND_SWIPE), clamp((tti + 0.1) / 0.2)); }
+    else if (DH.on) { DH.on = false; g.ui.fingerOff?.(); }
+  };
   /** this run's plan: where he is when they see him, who sees it first and how long the other takes, how each of them starts, where
    *  the four blows fall, the misses, the stumbles, the row's turns and gestures - never the same twice. (The run's dice: as many
    *  draws from them as ever - the other sections' dice do not move - and a stream of our own seeded from them; a restart of the
