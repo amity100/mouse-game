@@ -18,7 +18,7 @@ const { open } = require('./serve.cjs');
   const S = await open(); let bad = 0;
   for (const seed of seeds) for (const cs of cases) {
     const p = await S.browser.newPage(); const errs = []; p.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 300)));
-    await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+    await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1&lives=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate((cs) => {
       const a = window.__app, g = a.game, pl = g.player, CL = g.climb || null;
       const D = g.climbDbg || (() => { const PA = g.level.routes.PA, sC0 = PA.nearest(-58, -59.5); return { PA, sC0, sTable: sC0 + 15.5, plats: [0, 0, 0, { y: 13 }] }; })(), T = D.plats[3].y;      // (a build without the rule: the same numbers, for the comparison)

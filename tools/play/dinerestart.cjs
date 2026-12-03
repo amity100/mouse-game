@@ -9,7 +9,7 @@ const { open } = require('./serve.cjs');
   const [seed = '1', clipA = 'baby', clipB = 'uproar'] = process.argv.slice(2);
   const S = await open(); const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } }); const errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+  await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1&lives=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
   const r = await p.evaluate(([clipA, clipB]) => {
     const a = window.__app, g = a.game, d = window.__dn; g.startRun(false);
     const r3 = (x) => Math.round(x * 100) / 100, sig = () => {

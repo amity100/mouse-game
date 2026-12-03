@@ -25,7 +25,7 @@ const fs = require('node:fs');
   const S = await open(); const all = [];
   for (const seed of seeds) {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } }); p.on('pageerror', (e) => console.log('ERR', e.message));
-    await p.goto(S.url(`?shot=1&q=low&pr=0.3&seed=${seed}&nobot=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+    await p.goto(S.url(`?shot=1&q=low&pr=0.3&seed=${seed}&nobot=1&lives=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     if (opt.cause) await p.evaluate(() => { window.__causeOnly = true; });
     const r = await p.evaluate(([fps, step, TOL]) => {
       const a = window.__app, g = a.game, cam = a.camera, THREE = a.THREE || null;

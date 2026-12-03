@@ -17,7 +17,7 @@ const { open } = require('./serve.cjs');
     const r = await p.evaluate(([clipName, k]) => {
       const a = window.__app, g = a.game, F = g.forgive ? 0.72 : 1; g.startRun(false);
       let n = 0, key = '', skipH = null, hitT = null, hitS = null, hitClip = null, ctrlT = null, restartS = null, restartClip = null, againT = null, t = 0, sp = 0, kind = '', first = null, firstOpenT = null, firstLandT = null;
-      for (let i = 0; i < 60 * 60; i++) {
+      for (let i = 0; i < 60 * 110; i++) {      // (110 s of sim: the whole run with the opening and the dining room)
         t = i / 60; const c = g.clip;
         if (g.state === 'results') break;
         if (g.state === 'play' && c.type === 'run') {

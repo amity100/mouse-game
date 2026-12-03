@@ -14,6 +14,23 @@
 .cheese i { width: 34px; height: 30px; display: block; background: linear-gradient(160deg,#ffe36a,#f7b21c); clip-path: polygon(0 100%, 100% 100%, 100% 18%); position: relative; filter: drop-shadow(0 2px 0 #1b0e06); }
 .cheese i::after { content: ''; position: absolute; right: 18%; bottom: 22%; width: 22%; height: 26%; border-radius: 50%; background: #c98312; box-shadow: -11px 4px 0 -1px #c98312; }
 .cheese.pop { animation: pop .22s ease-out; }
+.hud { align-items: flex-start; }
+.hl { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+/* his lives: hearts under the cheese; the one he loses pops, cracks and empties */
+.lives { display: none; gap: 5px; padding-left: 7px; }
+.lives.on { display: flex; }
+.lives i { width: 27px; height: 25px; display: block; filter: drop-shadow(0 2px 0 #1b0e06); }
+.lives svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.lives .full { fill: #ec3340; stroke: #1b0e06; stroke-width: 2.6; stroke-linejoin: round; transition: fill .25s; }
+.lives .shine { fill: #fff; opacity: .75; transition: opacity .25s; }
+.lives .crack { fill: none; stroke: #1b0e06; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.lives i.off .full { fill: rgba(40,22,14,.62); }
+.lives i.off .shine { opacity: 0; }
+.lives i.off .crack { opacity: .9; }
+.lives i.lost { animation: heartLost .75s cubic-bezier(.3,1.4,.5,1); }
+.lives i.back { animation: heartBack .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes heartLost { 0% { transform: scale(1); } 18% { transform: scale(1.7) rotate(-14deg); } 40% { transform: scale(.8) rotate(10deg); } 60% { transform: translateX(-2px) rotate(-5deg); } 80% { transform: translateX(2px); } 100% { transform: none; } }
+@keyframes heartBack { 0% { transform: scale(.3); } 100% { transform: none; } }
 @keyframes pop { 30% { transform: scale(1.22) rotate(-4deg); } 100% { transform: none; } }
 
 /* speech bubbles */

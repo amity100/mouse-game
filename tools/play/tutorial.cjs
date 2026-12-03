@@ -12,7 +12,7 @@ const { open } = require('./serve.cjs');
   for (const seed of seeds) for (const mode of ['obey-0', 'obey-.15', 'obey+.15', 'ignore', 'retry']) {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } }); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+    await p.goto(S.url(`?shot=1&q=low&pr=0.4&seed=${seed}&nobot=1&lives=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate((mode) => {
       const a = window.__app, g = a.game, ui = g.ui; g.startRun(false);
       const off = mode === 'obey-.15' ? -0.15 : mode === 'obey+.15' ? 0.15 : 0, obey = mode.startsWith('obey') || mode === 'retry';

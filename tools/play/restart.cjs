@@ -11,7 +11,7 @@ const { open } = require('./serve.cjs');
   const play = async (clipName, k) => {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } }); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    await p.goto(S.url(`?shot=1&q=high&pr=0.4&seed=${seed}&nobot=1`));
+    await p.goto(S.url(`?shot=1&q=high&pr=0.4&seed=${seed}&nobot=1&lives=1`));
     await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate(([clipName, k]) => {
       const a = window.__app, g = a.game, cam = a.camera; g.startRun(false);

@@ -21,11 +21,13 @@ import { T as STR } from '../ui/ui.js';
 const RUN_RATE = 31;      // the gallop: quick little bounds (he is really fast)
 const RETRY_LEAD = 1.7, RETRY_MIN = 1.03;      // a hit: he picks up again about RETRY_LEAD (at least RETRY_MIN) s of run before what got him
 const FAIL_GAG = 0.72, FAIL_CLOSE = 0.3, FAIL_OPEN = 0.3;      // the hit: the gag, the iris closing on him, (rewind) the iris opening - then he runs
-// ONE HIT = BACK TO THE START (the owner): a hit ends the attempt and the run starts again from the level's retry point
+// BACK TO THE START (the owner): the last of his LIVES ends the attempt and the run starts again from the level's retry point
+// (the hits before it rewind him a couple of seconds, as below; ?lives=1: every hit is the last)
 // (level.retry, story.js RETRY). While the iris opens on him there, the world is already moving (level.retryPreroll: what comes
 // first is on its way), so he sees it come before he runs. The old 1-2 s rewind is kept behind the test flag &rewind=1 (and for
 // the old level, ?oldgame=1) so the tools can measure every section past a fail.
 const RETRY_OPEN = 0.36;
+const LIVES = 3;      // hits he can take in a run before it is back to the start (for now, while the game is being tried out: 3)
 const IN_BUF = 0.25;      // a swipe made while he cannot act (the iris, a cut) still counts if the run resumes within this
 const _taken = new Set();
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
@@ -237,7 +239,10 @@ export class Game {
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
     this.dodgeSlow = !!app.params?.has('oldgame');      // (the rejected old level keeps its slow-motion dodges)
-    this.oneHit = !app.params?.has('rewind') && !app.params?.has('oldgame');      // a hit = back to the start of the run (test flag &rewind=1: the old rewind)
+    // LIVES: the first hits only rewind him a couple of seconds (to just before what got him); the last one sends him back to the
+    // start of the run, and he has them all again. ?lives=1: one hit = back to the start. &rewind=1 (tests) / oldgame: never back.
+    this.maxLives = app.params?.has('rewind') || app.params?.has('oldgame') ? Infinity : Math.max(1, Math.round(+(app.params?.get('lives') ?? LIVES)) || LIVES);
+    this.lives = this.maxLives; this.oneHit = this.maxLives <= 1;      // (oneHit: set at each hit - this one sends him back to the start)
     this.forgive = !app.params?.has('oldgame');      // the forgiving hit test (hazards.js): a near miss is a dodge
     this.burst = 0; this.close = 0; this.kickT = 0; this.bobK = 0;
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
@@ -276,6 +281,7 @@ export class Game {
   }
   startRun(skipIntro = false) {
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
+    this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.seen = {};
     this.pickups.restoreAll(); this.pickups.clearDyn();
@@ -368,6 +374,8 @@ export class Game {
     // debug (?immortal=1): the threat lands on him and he runs on - for filming every threat un-dodged
     if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++; this.pend = null;
+    this.failS = this.clip?.s;
+    this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true);
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint();
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
@@ -406,6 +414,8 @@ export class Game {
     // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
     let s = cp.s ?? clip.s0 ?? 0;
     if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, s);
+    // (a blow that is not one of the run's threats - the mop on the climb: a couple of seconds before where it got him, not the section's start)
+    else if (clip === this.clip && clip.type === 'run' && this.failS !== undefined) s = clip.retryFrom({ sHit: this.failS, aim: null, lanes: [], zone: [0, 0] }, s);
     this.retryS = s;
     this.cheese = Math.max(0, this.cheese - this.pickups.takeBack(clip, s)); this.ui.setCheese(this.cheese, false);
     this.ci = cp.ci; this.clip = clip;
@@ -426,6 +436,7 @@ export class Game {
     this.cheese = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.timeScale = 1;
     this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
+    this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);      // (back at the start: all his lives again)
     this.app.particles.clear(); this.ui.clearBubbles();
     this.mouse.squashExtra = 1; this.mouse.cheeseVisible = true; this.mouse.root.visible = true; this.mouse.override = null; this.mouse.lookBack = 0;
     this.level.failReset?.(this);

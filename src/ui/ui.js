@@ -28,6 +28,7 @@ export const T = STR;
 
 // the tutorial's hand: index finger up, the others folded, the thumb along - white, outlined by its own shadow (style.css .finger)
 const HAND = `<svg class="hand" viewBox="0 0 46 58" aria-hidden="true"><g fill="#fff"><rect x="9.5" y="0" width="9" height="30" rx="4.5"/><rect x="17" y="16" width="8.5" height="17" rx="4.2"/><rect x="24" y="19" width="8" height="15" rx="4"/><rect x="30.5" y="22.5" width="7.5" height="13" rx="3.7"/><path d="M9.5 24 C3 23 -0.5 29 3 34 L10 45 C12 52 17 56 24 56 L29 56 C35 56 38.5 51 38.5 45 L38.5 30 L9.5 30 Z"/></g><g fill="none" stroke="#9aa4b0" stroke-width="1" stroke-linecap="round"><path d="M18.5 22 L18.5 30"/><path d="M25.3 25 L25.3 32"/><path d="M31.8 27 L31.8 33"/></g></svg>`;
+const HEART = `<svg viewBox="0 0 32 29" aria-hidden="true"><path class="full" d="M16 27.5C9 22 2 16.6 2 9.6 2 5.2 5.4 2 9.4 2c2.8 0 5 1.5 6.6 3.9C17.6 3.5 19.8 2 22.6 2 26.6 2 30 5.2 30 9.6c0 7-7 12.4-14 17.9z"/><path class="crack" d="M16 6l-2.4 5 3.6 2.6-2.8 5.4"/><ellipse class="shine" cx="9.6" cy="8.4" rx="3" ry="2.1" transform="rotate(-28 9.6 8.4)"/></svg>`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class UI {
@@ -35,7 +36,8 @@ export class UI {
     this.root = root; root.dir = 'ltr';
     if (HE) root.classList.add('he');
     this.barT = el('div', 'bar top'); this.barB = el('div', 'bar bot');
-    this.hud = el('div', 'hud', `<div class="cheese"><i></i><b>0</b></div><div class="close"><i></i><b>0</b></div>`);
+    this.hud = el('div', 'hud', `<div class="hl"><div class="cheese"><i></i><b>0</b></div><div class="lives"></div></div><div class="close"><i></i><b>0</b></div>`);
+    this.livesBox = this.hud.querySelector('.lives');
     this.cheeseNum = this.hud.querySelector('.cheese b'); this.cheeseBox = this.hud.querySelector('.cheese');
     this.closeBox = this.hud.querySelector('.close'); this.closeNum = this.closeBox.querySelector('b');
     this.bubbles = el('div', 'bubbles');
@@ -51,6 +53,16 @@ export class UI {
   setCheese(n, pop = true) {
     this.cheeseNum.textContent = n;
     if (pop) { this.cheeseBox.classList.remove('pop'); void this.cheeseBox.offsetWidth; this.cheeseBox.classList.add('pop'); }
+  }
+  /** his lives: n of max hearts full; `lost`: the one just lost pops and empties. (One life only: no hearts.) */
+  setLives(n, max, lost = false) {
+    const box = this.livesBox, on = Number.isFinite(max) && max > 1; box.classList.toggle('on', on); if (!on) return;
+    if (box.children.length !== max) box.innerHTML = Array.from({ length: max }, () => `<i>${HEART}</i>`).join('');
+    [...box.children].forEach((h, i) => {
+      h.classList.toggle('off', i >= n);
+      if (lost && i === n) { h.classList.remove('lost'); void h.offsetWidth; h.classList.add('lost'); }
+      else if (!lost && i < n && h.classList.contains('lost')) { h.classList.remove('lost'); h.classList.remove('back'); void h.offsetWidth; h.classList.add('back'); }
+    });
   }
   /** close shaves this run: a tiny counter by the cheese (hidden until the first) */
   setClose(n) { this.closeNum.textContent = n; this.closeBox.classList.toggle('on', n > 0); }

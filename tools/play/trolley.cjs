@@ -9,7 +9,7 @@ const { open } = require('./serve.cjs');
   const S = await open(); let bad = 0; const count = {};
   for (const seed of seeds) {
     const p = await S.browser.newPage({ viewport: { width: 200, height: 400 } }); p.on('pageerror', (e) => console.log('ERR', e.message));
-    await p.goto(S.url(`?shot=1&q=low&pr=0.3&seed=${seed}&nobot=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+    await p.goto(S.url(`?shot=1&q=low&pr=0.3&seed=${seed}&nobot=1&lives=1`)); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate(() => {
       const g = window.__app.game; g.startRun(false);
       const ti = g.clips.findIndex((c) => c.name === 'traffic'), clip = g.clips[ti], C = clip.hazards.find((h) => h.phase), K = clip.hazards.find((h) => h.type === 'kick');
