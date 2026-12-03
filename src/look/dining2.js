@@ -71,30 +71,36 @@ const TABLES = [
   // the window aisle (his left, behind the arcade): one per bay
   { id: 'E1', x: 67, z: 324, a: [0.12, PI + 0.12, PI / 2 + 0.2], who: ['a.lady', 'a.gent', ''] },            // the couple by the first window: she faces back up the hall (towards the hole), he has his back to it
   { id: 'E2', x: 73, z: 357.5, a: [0.3, 3.4, 4.85], who: ['d', 'd', ''] },
-  { id: 'E3', x: 72, z: 402.5, a: [0.2, 1.75, 3.3, 4.85], who: ['d', '', 'd', 'd'] },
+  { id: 'E3', x: 75, z: 402.5, a: [0.2, 1.75, 3.3, 4.85], who: ['d', '', 'd', 'd'] },
   { id: 'E4', x: 73, z: 447.5, a: [0.1, 3.3, 4.8], who: ['d', 'd', 'd'] },
   { id: 'E5', x: 72, z: 492.5, a: [0.4, 2.0, 3.55, 5.1], who: ['d', 'd', '', 'd'] },
   { id: 'E6', x: 73, z: 536, a: [3.0, 4.6, 1.5], who: ['d', 'd', ''] },
   // by the aisle, his right (the feet)
-  { id: 'F1', x: 20, z: 333, a: [0.5, 2.1, 3.65, 5.2], who: ['d', 'a.elder', 'd', 'd'] },                    // the old man with his glass of red, his back half to the aisle
-  { id: 'F2', x: 19, z: 359, a: [0.9, 2.5, 4.0, 5.5], who: ['d', 'd', '', 'd'] },
+  // (v36: HE THREADS THE TABLES. Four stand right ON the aisle, staggered right / left / right / left, their skirts a stride from his
+  // outer lanes and their chairs round the far side, so the way from the hole is a slalom of red cloth and not a clear corridor)
+  { id: 'F1', x: 26.5, z: 345, a: [3.76, 4.71, 5.66], who: ['d', 'a.elder', 'd'] },                         // the old man with his glass of red, facing the aisle
+  { id: 'A1', x: 51.5, z: 357.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the arcade's second arch
+  { id: 'F2', x: 26.5, z: 366, a: [3.76, 5.66], who: ['d', 'd'] },
+  { id: 'A2', x: 51.5, z: 396.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the third arch: he turns west round it
   { id: 'W1', x: -32, z: 322, a: [0.9, 2.5, 4.05, 5.6], who: ['d', 'd', '', 'd'] },
   { id: 'W2', x: -34, z: 352, a: [0.2, 1.8, 3.35, 4.9], who: ['d', '', 'd', 'd'] },
   { id: 'W6', x: -6, z: 347, a: [0.3, 1.9, 3.45, 5.0], who: ['d', 'd', 'd', ''] },
   // the way west (z 404): a row either side of it, each with a chair backing onto his way
-  { id: 'N1', x: 14, z: 383.0, a: [0, 1.7, PI, 4.6], who: ['a.push', 'd', 'd', ''] },
+  { id: 'N1', x: 14, z: 383.0, a: [0, 1.7], who: ['a.push', 'd'] },
+  { id: 'N3', x: -3, z: 391, a: [PI], who: ['d'] },                                                           // (v36) between the two that shove their chairs out: its skirt is the north side of his way
+  { id: 'S0', x: 20, z: 417, a: [0.9, 5.38], who: ['d', 'd'] },                                               // (v36) close on his left as he turns in between the rows
   { id: 'S1', x: -3, z: 425.0, a: [PI, 1.5, 0.05, 4.75], who: ['a.push', 'd', '', 'd'] },
-  { id: 'N2', x: -20, z: 383.0, a: [0, 1.6, PI + 0.1, 4.7], who: ['a.push', '', 'd', 'd'] },
+  { id: 'N2', x: -20, z: 383.0, a: [0, PI + 0.1, 4.7], who: ['a.push', 'd', 'd'] },
   // the middle of the floor
   { id: 'M1', x: 2, z: 456, a: [0.4, 2.0, 3.55, 5.1], who: ['d', 'd', '', 'd'] },
-  { id: 'M2', x: 26, z: 440, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
+  { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
   { id: 'M3', x: 26, z: 474, a: [0.6, 2.2, 3.75, 5.3], who: ['d', 'd', 'd', ''] },
   // the way back east (z 508) and then slantwise through the tables to the front door: the uproar
-  { id: 'DN', x: -4, z: 490.4, a: [PI, 1.45, 4.8], who: ['d', 'd', 'd'] },
-  { id: 'S2', x: -16, z: 525.6, a: [PI, 4.4, 0.3], who: ['d', 'd', ''] },
-  { id: 'R1', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['a.sit', 'a.sit'], dyn: true },                      // the table that goes over
-  { id: 'L1', x: 33.5, z: 510.6, a: [0.6, 2.4, 3.6], who: ['d', 'd', 'd'] },
-  { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6, 0.0], who: ['d', '', 'd'] },
+  { id: 'DN', x: 4, z: 494.5, a: [PI, 1.45], who: ['d', 'd'] },
+  { id: 'S2', x: -18, z: 521.5, a: [0.0, 5.1], who: ['d', 'd'] },
+  { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['a.sit', 'a.sit'], dyn: true },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
+  { id: 'R3', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['d', 'd'] },
+  { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6], who: ['d', 'd'] },
   { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5, 3.9], who: ['d', 'd', ''] },
   { id: 'W4', x: -34, z: 540, a: [1.6, 3.15, 4.7], who: ['d', 'd', 'd'] },
   { id: 'W5', x: -8, z: 550, a: [PI, 1.5, 4.7], who: ['d', 'd', 'd'] },
@@ -503,6 +509,7 @@ export function buildDiningSet(game, X = {}) {
     }
     for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); }
     for (let z = z0 + 4; z < z1; z += 9) OCC.push([x, z, hw + 1.5]);
+    for (let z = z0 + 3; z < z1; z += 9) bake.push({ p: [x, 2.6, z], c: candle, k: 0.8, rad: 12 });      // (v36) the floor's warm bounce under the cloth: the rat and the baby are READ in there
     blobs.push({ x, y: 0, z: zc, rx: hw + 2.6, rz: len / 2 + 2.5, k: 0.6 });
     tables.push(tt);
   }
@@ -783,18 +790,19 @@ export function buildDiningSet(game, X = {}) {
   let tier = app.quality?.tier || 'high';
   const setLodTier = (t) => {
     tier = t;
-    for (const m of furn) m.castShadow = t !== 'low';
+    for (const m of furn) m.castShadow = t === 'high';      // (v36: med too - the tables and chairs stand on their painted blobs; a second pass of 30k triangles for shadows nobody misses)
     people?.setLodTier(t);
   };
   setLodTier(tier);
 
   let time = 0;
+  const BANDFAR = { high: 1e9, med: 150, low: 105 };      // (v36) med / low: the bays of tables beyond this are not drawn (the hall's far end is haze and candle glow at that range)
   const frustum = new THREE.Frustum(), _pm = new THREE.Matrix4();
   const inView = (box) => frustum.intersectsBox(box);
   const update = (dt, cam = app.camera) => {
     time += dt;
     rays.mat.uniforms.time.value = time; fl2.mat.uniforms.time.value = time;
-    if (cam) { cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const b of banded) b.m.visible = inView(b.box); }
+    if (cam) { cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const far = BANDFAR[tier], cz = cam.position.z; for (const b of banded) b.m.visible = inView(b.box) && Math.max(b.box.min.z - cz, cz - b.box.max.z) < far; }
     people?.update(dt, time, cam, cam ? inView : null);
   };
   const reset = () => { time = 0; people?.reset(); };

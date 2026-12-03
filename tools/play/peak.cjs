@@ -6,7 +6,7 @@ const { open } = require('./serve.cjs');
   const extra = process.argv[3] || ''; const S = await open();
   for (const seed of seeds) {
     const p = await S.browser.newPage({ viewport: { width: 412, height: 915 } });
-    await p.goto(S.url(`?shot=1&q=high&pr=0.3&seed=${seed}${extra}`));
+    await p.goto(S.url(`?shot=1${/[?&]q=/.test(extra) ? '' : '&q=high'}&pr=0.3&seed=${seed}${extra}`));      // (extraQuery '&q=med' / '&q=low': the same run at that quality)
     await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate(() => {
       const a = window.__app, g = a.game; g.startRun(false); const top = [], per = {};
@@ -17,9 +17,9 @@ const { open } = require('./serve.cjs');
         if (i % 6 === 0) { a.frame(1 / 60); const st = a.gfx.stats, c = g.clip.name; top.push({ t: +(i / 60).toFixed(1), c, calls: st.calls, tris: st.tris }); per[c] = per[c] || { calls: 0, tris: 0 }; per[c].calls = Math.max(per[c].calls, st.calls); per[c].tris = Math.max(per[c].tris, st.tris); }
       }
       top.sort((x, y) => y.calls - x.calls);
-      return { top: top.slice(0, 5), maxTris: Math.max(...top.map((x) => x.tris)), per };
+      const tt = top.slice().sort((x, y) => y.tris - x.tris)[0]; return { top: top.slice(0, 5), maxTris: tt.tris, maxAt: `${tt.t}s ${tt.c}`, per };
     });
-    console.log(`seed ${seed}: peak calls ${r.top[0].calls} (${r.top.map((x) => `${x.calls}@${x.t}s ${x.c}`).join(', ')}) | peak tris ${r.maxTris} | per clip ${Object.entries(r.per).map(([k, v]) => `${k} ${v.calls}/${(v.tris / 1000).toFixed(0)}k`).join(', ')}`);
+    console.log(`seed ${seed}: peak calls ${r.top[0].calls} (${r.top.map((x) => `${x.calls}@${x.t}s ${x.c}`).join(', ')}) | peak tris ${r.maxTris} (${r.maxAt}) | per clip ${Object.entries(r.per).map(([k, v]) => `${k} ${v.calls}/${(v.tris / 1000).toFixed(0)}k`).join(', ')}`);
     await p.close();
   }
   await S.close();

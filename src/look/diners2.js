@@ -127,8 +127,12 @@ export function buildDiners(game, anchors, { DINE, root, clocheTray, band, nb = 
       palette: { jacket: suit[0], trim: body === 'suit' ? 0x7a1826 : suit[0], apron: body === 'suit' ? 0xf4f1ea : suit[1], trousers: suit[1], dress: suit[0], skirt: suit[1], leg: body === 'nonna' ? 0x6a5850 : skin, shoe: 0x1a1416, sole: 0x0c0a0a, hair: head === 'elder' || head === 'nonna' ? 0xb9b6b0 : hair, hat: hair, lip: 0xb5343a, petal: 0xf2ece2, gold: 0xd9a84a, pearl: 0xf0ebe0 } });
     h.setLod(true); return h;
   });
-  const bands = Array.from({ length: nb }, () => ({ near: new Bake(), far: new Bake(), z0: 1e9, z1: -1e9, n: 0 }));
-  const put = (h, z) => { const b = bands[band(z)]; b.near.human(h); b.far.human(h, true); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); b.n++; };
+  // (v36) ONE near and ONE far mesh for the whole room, and each person's own run of indices remembered: per frame the people who
+  // are in the lens's view are picked one by one - near ones from the near mesh, the rest from the far - and the two index buffers
+  // are rewritten when the pick changes. (Before: a whole bay of people switched together, by z alone, seen or not: up to 80k
+  // triangles of diners, most of them behind the lens or outside the frame.)
+  const bkN = new Bake(), bkF = new Bake(), persons = [];
+  const put = (h, z) => { const n0 = bkN.idx.length, f0 = bkF.idx.length; bkN.human(h); bkF.human(h, true); persons.push({ x: h.root.position.x, z: h.root.position.z, n0, nn: bkN.idx.length - n0, f0, fn: bkF.idx.length - f0, st: 0 }); };
   const seatsByWho = {};
   let nCrowd = 0;
   for (const t of anchors.tables) for (const s of t.seats) {
@@ -154,12 +158,10 @@ export function buildDiners(game, anchors, { DINE, root, clocheTray, band, nb = 
     if (tA5) stand(tA5.x - 6, tA5.z - 12, Math.atan2(6, 12), false);
   }
   const mat = makeCharFacet({ person: true, gloss: 0.3 });
-  const crowd = bands.map((b, i) => {
-    if (!b.n) return null;
-    const near = b.near.mesh(mat, 'd2crowd' + i), far = b.far.mesh(mat, 'd2crowdFar' + i); far.visible = false; group.add(near, far);
-    near.geometry.computeBoundingBox(); near.frustumCulled = far.frustumCulled = false;      // (culled by update()'s inView: a band's sphere is far too big)
-    return { near, far, z0: b.z0 - 14, z1: b.z1 + 14, box: near.geometry.boundingBox.clone().expandByScalar(6) };
-  }).filter(Boolean);
+  const srcN = Uint32Array.from(bkN.idx), srcF = Uint32Array.from(bkF.idx);
+  const near = bkN.mesh(mat, 'd2crowd'), far = bkF.mesh(mat, 'd2crowdFar'); group.add(near, far);
+  for (const [m, src] of [[near, srcN], [far, srcF]]) { m.frustumCulled = false; m.userData.full = src.length / 3; const ia = new THREE.BufferAttribute(new Uint32Array(src.length), 1); ia.setUsage(THREE.DynamicDrawUsage); m.geometry.setIndex(ia); m.geometry.setDrawRange(0, 0); m.visible = false; }
+  const crowd = [{ near, far }];
   // a few passers-by on the far pavement of the street outside (baked, the far kind: specks through the door)
   if (anchors.street?.people?.length) {
     const sbk = new Bake();
@@ -172,12 +174,26 @@ export function buildDiners(game, anchors, { DINE, root, clocheTray, band, nb = 
   const principals = {}, live = [], tray = null;
 
   // ---- per frame
-  const _cam = new THREE.Vector3();
+  const _cam = new THREE.Vector3(), _fw = new THREE.Vector3();
   let tier = 'high';
-  const NEAR = { high: 30, med: 26, low: 14 }, FULL = { high: 50, med: 35, low: 0 }, FARMAX = { high: 95, med: 85, low: 70 };
+  const NEAR = { high: 30, med: 17, low: 0 }, FARMAX = { high: 100, med: 78, low: 60 };
   const update = (dt, t, cam, inView) => {
     if (cam) _cam.copy(cam.position);
-    for (const c of crowd) { const d = Math.max(0, c.z0 - _cam.z, _cam.z - c.z1), nr = d < NEAR[tier], v = !inView || inView(c.box); c.near.visible = nr && v; c.far.visible = !nr && v && d < FARMAX[tier]; }      // (beyond FARMAX the far tables' people are specks behind the nearer tables, in the haze: not drawn)
+    // each person: 0 not drawn (behind the lens, outside the frame, or a speck beyond FARMAX in the haze), 1 near, 2 far
+    let ch = false;
+    if (cam) {
+      cam.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl, th = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect + 0.12, pitch = Math.abs(_fw.y) > 0.75;
+      for (const q of persons) {
+        const dx = q.x - _cam.x, dz = q.z - _cam.z, al = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx), d = Math.hypot(dx, dz);
+        const st = (!pitch && (al < -9 || lat > Math.max(al, 0) * th + 11)) || d > FARMAX[tier] ? 0 : d < NEAR[tier] ? 1 : 2;
+        if (st !== q.st) { q.st = st; ch = true; }
+      }
+    } else for (const q of persons) if (q.st !== 2) { q.st = 2; ch = true; }
+    if (ch) {
+      const iN = near.geometry.index, iF = far.geometry.index; let n = 0, f = 0;
+      for (const q of persons) { if (q.st === 1) { iN.array.set(srcN.subarray(q.n0, q.n0 + q.nn), n); n += q.nn; } else if (q.st === 2) { iF.array.set(srcF.subarray(q.f0, q.f0 + q.fn), f); f += q.fn; } }
+      near.geometry.setDrawRange(0, n); far.geometry.setDrawRange(0, f); iN.needsUpdate = iF.needsUpdate = true; near.visible = n > 0; far.visible = f > 0; near.userData.tris = n / 3; far.userData.tris = f / 3;
+    }
   };
   const reset = () => { update(0, 0, null); };
   /** stop the crossing waiter where his lane passes x, mid-stride, walking west (dir 1) or east (-1); or anywhere ({ x, z, heading }: a composed still, the preview's reference shot). null lets him walk again */
@@ -186,5 +202,5 @@ export function buildDiners(game, anchors, { DINE, root, clocheTray, band, nb = 
   reset();
   const tri = (ms) => ms.reduce((a, m) => a + m.userData.tris, 0);
   return { group, principals, live, tray, update, reset, setLodTier, holdWaiter,
-    stats: { crowd: nCrowd, crowdNearTris: tri(crowd.map((c) => c.near)), crowdFarTris: tri(crowd.map((c) => c.far)), live: live.length } };
+    stats: { crowd: nCrowd, crowdNearTris: near.userData.full, crowdFarTris: far.userData.full, live: live.length } };
 }
