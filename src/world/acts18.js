@@ -801,3 +801,4 @@ DinerActor.prototype._feet = function (dt, skip) {
   _feet0.call(this, dt, skip);
   if (skip && this._stompT) { const h = this.h, r = h.root; legIK(h, skip, this._stompT, this._w(skip * 0.3, 0.1, 1, _t2).sub(r.position).setY(0.1), r.rotation.y + skip * 0.1, this._stompToe || 0); }
 };
+export { armIK, handAim, headAim };

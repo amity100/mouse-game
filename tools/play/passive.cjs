@@ -5,7 +5,7 @@
 // Exits 1, loudly, if any asked-for move was not punished. KNOWN (listed, not failed): the storeroom's grab.
 const { open } = require('./serve.cjs');
 const KNOWN = (clip, type) => clip === 'storeroom' && type === 'grab';
-const MUST = ['feet', 'chairs', 'baby'];      // in these every threat is aimed at where he is: each one must ask, and land
+const MUST = ['feet', 'chairs', 'baby', 'uproar'];      // in these every threat is aimed at where he is: each one must ask, and land
 (async () => {
   const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
   const seeds = (args.find((a) => !a.startsWith('--')) || '1').split(',').flatMap((x) => { const m = x.match(/^(\d+)-(\d+)$/); if (m) { const r = []; for (let i = +m[1]; i <= +m[2]; i++) r.push(i); return r; } return [+x]; });

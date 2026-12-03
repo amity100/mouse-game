@@ -88,7 +88,8 @@ class Pickups {
       if (i.taken || (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70) continue;
       const behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
       if (behind <= 0) continue;
-      const air = i.y - i.gy > 1.2, sc = (i.big ? 2.3 : 1.4) * behind, py = air ? i.y - 0.25 : i.gy + 0.03;
+      const air = i.y - i.gy > 1.2, py = air ? i.y - 0.25 : i.gy + 0.03, lensK = this.camera ? Math.max(0, Math.min(1, (Math.hypot(i.x - this.camera.position.x, py - this.camera.position.y, i.z - this.camera.position.z) - 3.5) / 3)) : 1, sc = (i.big ? 2.3 : 1.4) * behind * lensK;      // (lensK: a wedge never swells into the lens - a shot that looks back at him runs over the ones ahead of him)
+      if (lensK <= 0) continue;
       if (air) _e.set(0.35, i.seed * 2.4 + t * 0.5, 0.2); else _e.set(0, i.seed * 2.4, 0);
       _q.setFromEuler(_e); _p.set(i.x, py, i.z); _s.setScalar(sc);
       _m.compose(_p, _q, _s); this.mesh.setMatrixAt(n, _m);
