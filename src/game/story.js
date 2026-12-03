@@ -17,7 +17,8 @@ import { VFACET, F } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
-import { clamp, lerp, smooth, ease } from '../engine/util.js';
+import { clamp, lerp, smooth, ease, damp, dampAngle } from '../engine/util.js';
+import { POSES, POSE_KEYS, makePose } from '../world/mouse.js';
 import { ThrowHazard, TS, Hazard } from './hazards.js';
 import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
@@ -87,58 +88,135 @@ class Topple extends Hazard {
 // What each covers is what it is: the crate stays inside the middle lane, the sack, the leeks and the trolley reach well past
 // the outer lanes. A miss is no fail: he knocks into it (the crate tips, flour puffs, the leeks scatter, the trolley rocks),
 // staggers and runs on. (Local frame of a lesson: x across the run, to his right; z along it, ahead; y up.)
+// (round 4, the owner: "the things in the tutorial should be more polished, like the rest of the game's beautiful visual style" - so they
+// are dressed the way the set dresses its own: every board and every vegetable its own tone, darker towards the floor (ao), worn
+// edges (jit), wicker woven, burlap printed, a label on the crate, and what fell out of each lying at its foot)
 const WOODR = { color: 0x9a6a3c, rough: 0.75, tone: 0.2, jit: 0.04 }, STEELR = { color: 0xc9ced2, metal: 0.8, rough: 0.3, tone: 0.26, pair: false, dent: 0.14 };
+const WICKER = 0x7a4e22, WICKER_L = 0xc49a58, CANE = { color: 0x6e4420, color2: 0xa87a40, rough: 0.85, tone: 0.2, jit: 0.02 };
+/** woven: every other strand of a row in shadow, the rows offset (local coords of a lathe: the angle round it and the height) */
+const weave = (n, rows) => (x, y, z, nx, ny, nz, c) => { if (Math.sin(Math.atan2(z, x) * n + Math.floor(y * rows) * Math.PI) > 0.15) c.multiplyScalar(0.66); };
+const flakes = (b, pts, color) => { for (const [x, z, r] of pts) b.fadd(F.tris([[0, 0, 0], [0.32, 0, 0.08], [0.1, 0, 0.3]]), { pos: [x, 0.03, z], rot: [0, r, 0], color, rough: 0.9, tone: 0.1 }); };
+/** a leek lying along +x (root at -x): the white shaft greening up, three blades fanning, the root's hairs */
+const leek = (b, x, z, ry, len, y = 0.45, s = 1) => {
+  b.push([x, y, z], [0, ry, 0], s);
+  b.fadd(F.cyl(0.4, 0.45, len * 0.56, 7), { pos: [-len * 0.2, 0, 0], rot: [0, 0, Math.PI / 2], color: 0x9cc76a, color2: 0xf2efe0, rough: 0.55, tone: 0.1, jit: 0.015 });
+  for (const [a, dy, dz, k] of [[0, 0.08, 0, 1], [0.5, 0.0, 0.2, 0.9], [-0.45, 0.02, -0.2, 0.86]]) b.fadd(F.cone(0.48, len * 0.5 * k, 4), { pos: [len * 0.31 + len * 0.25 * (k - 1), dy, dz], rot: [a, a * 0.25, -Math.PI / 2], scale: [1, 1, 0.3], color: 0x74ab4c, color2: 0x2f6424, rough: 0.6, tone: 0.18 });
+  b.fadd(F.cyl(0.4, 0.33, 0.12, 7), { pos: [-len * 0.49, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xb9ad86, rough: 0.9, tone: 0.1 });
+  for (let i = 0; i < 5; i++) b.fadd(F.cone(0.05, 0.4, 3), { pos: [-len * 0.49 - 0.2, Math.sin(i * 2.1) * 0.22, Math.cos(i * 2.1) * 0.22], rot: [Math.sin(i * 1.3) * 0.5, 0, Math.PI / 2 + Math.cos(i * 1.7) * 0.4], color: 0xcabd96, rough: 0.9, tone: 0.1 });
+  b.pop();
+};
 const LESSON_PROPS = {
-  // a small produce crate (3.0 across x 2.4 along), heaped with tomatoes
-  tomatoes: (b) => { PR.crate(b, 0, 0, 0, { w: 3.0, h: 2.0, d: 2.4 }); for (let i = 0; i < 7; i++) PR.tomato(b, -0.95 + (i % 3) * 0.95 + (i > 5 ? 0.45 : 0), 1.55 + (i > 2 ? 0.35 : 0) + (i > 5 ? 0.35 : 0), -0.55 + ((i / 3) | 0) * 0.55, 0.78, true); },
-  // a wicker basket of onions (r 1.45)
-  onions: (b) => {
-    b.add(F.lathe([[0, 0], [1.15, 0], [1.3, 0.3], [1.45, 1.6], [1.5, 1.75], [1.36, 1.75], [1.22, 0.35], [0, 0.32]], 9), { color: 0xb08a4a, color2: 0xd2ad66, rough: 0.85, tone: 0.24, jit: 0.05 });
-    for (const y of [0.55, 1.05]) b.add(F.cyl(1.36 + y * 0.09, 1.34 + y * 0.09, 0.16, 9, true), { pos: [0, y, 0], color: 0x8a6430, rough: 0.9, tone: 0.2 });
-    for (let i = 0; i < 6; i++) { const a = i * 1.2 + 0.3, r = i < 5 ? 0.62 : 0; PR.onion(b, Math.cos(a) * r, 1.1 + (i === 5 ? 0.45 : 0), Math.sin(a) * r, 0.9); }
-  },
-  // a sack of flour slumped right across (11.6 long, low), its open neck spilling a little flour; its pile stands by the counter (x ~ +9)
-  sack: (b) => {
-    b.add(F.lump(1, 1, (v) => { const k = 1 + 0.08 * Math.sin(v.x * 3.3 + 1) * Math.sin(v.z * 4.1) + 0.05 * Math.sin(v.y * 6 + v.x * 3); v.multiplyScalar(k); if (v.y < -0.6) v.y = -0.6 - (v.y + 0.6) * 0.15; }),
-      { pos: [-1.0, 0.62, 0], rot: [0, 0.05, 0.03], scale: [4.9, 0.95, 2.2], color: 0xc9bc9c, color2: 0xebe2cc, rough: 0.95, tone: 0.16, pair: false });
-    for (const x of [-3.6, -3.1]) b.add(F.tbox(0.32, 0.12, 3.6, 0, 0), { pos: [x, 1.52, 0], rot: [0, 0.05, 0], color: 0x2f5b9a, rough: 0.9, tone: 0.12 });      // (the mill's blue bands printed on it)
-    b.add(F.tbox(2.6, 0.1, 2.0, 0, 0), { pos: [-1.0, 1.55, 0], color: 0xb8261e, rough: 0.9, tone: 0.12 });      // (and its red label: FARINA)
-    b.add(F.lathe([[0.75, 0], [0.55, 0.35], [0.95, 0.9], [0, 0.85]], 6), { pos: [3.9, 0.75, 0.1], rot: [0, 0, -1.45], scale: [1.1, 1, 0.9], color: 0xc9b088, rough: 0.9, tone: 0.2 });      // the neck, open
-    PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
-    PR.sack(b, 6.6, 0, 1.5, { s: 0.82, ry: 0.4, color: 0xd2bc8e }); PR.sack(b, 6.8, 0, -1.6, { s: 0.78, ry: -0.3, color: 0xc9b083 }); PR.sack(b, 6.7, 3.3, -0.1, { s: 0.6, ry: 1.2, color: 0xd8c496 });
-  },
-  // a bundle of leeks spilled across from a crate tipped on its side by the counter (x ~ +9)
-  leeks: (b) => {
-    const leek = (x, z, ry, len, y = 0.45) => {
-      b.push([x, y, z], [0, ry, 0]);
-      b.add(F.cyl(0.46, 0.42, len * 0.55, 6), { pos: [-len * 0.2, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xece6cf, color2: 0xf6f2e2, rough: 0.6, tone: 0.14 });      // the white shaft
-      b.add(F.cone(0.55, len * 0.5, 5), { pos: [len * 0.31, 0.05, 0], rot: [0, 0, -Math.PI / 2], scale: [1, 1, 0.6], color: 0x3f7a2c, color2: 0x6aa04a, rough: 0.6, tone: 0.2 });      // the green fan
-      b.add(F.cone(0.3, 0.5, 5), { pos: [-len * 0.49, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xc9c0a0, rough: 0.9, tone: 0.2 });      // the root
+  // a small produce crate (3.0 across x 2.4 along), heaped with tomatoes, basil on top; the grower's paper label on its faces (nothing on the
+  // tiles round a step prop: a stumble tips the whole mesh over)
+  tomatoes: (b) => {
+    PR.crate(b, 0, 0, 0, { w: 3.0, h: 2.0, d: 2.4 });
+    b.fadd(F.box(2.5, 0.2, 1.9), { pos: [0, 1.22, 0], color: 0x3a1a10, rough: 0.9, tone: 0.1 });      // (the bed of the heap, in the boards' shadow)
+    [[-0.9, -0.55], [0, -0.62], [0.9, -0.5], [-0.95, 0.1], [0.05, 0.05], [0.95, 0.15], [-0.85, 0.65], [0.1, 0.7], [0.9, 0.62]].forEach(([x, z], i) => PR.tomato(b, x, 1.3, z, 0.8 + 0.06 * ((i * 7) % 3), true));
+    for (const [x, z] of [[-0.45, -0.28], [0.5, -0.22], [-0.42, 0.4], [0.5, 0.38]]) PR.tomato(b, x, 1.92, z, 0.8, true);
+    PR.tomato(b, 0.05, 2.5, 0.05, 0.76, true);
+    for (const f of [-1, 1]) {      // the grower's label on both long faces (a lesson may stand turned round): kraft paper, a red tomato printed on it, its lines of type
+      b.push([0, 0, 0], [0, f > 0 ? Math.PI : 0, 0]);
+      b.fadd(F.box(1.5, 0.74, 0.04), { pos: [0, 1.0, -1.24], rot: [0, 0, 0.03], color: 0xc4ad84, color2: 0xdccaa2, rough: 0.9, tone: 0.05 });
+      b.fadd(F.cyl(0.21, 0.21, 0.03, 8), { pos: [-0.45, 1.0, -1.27], rot: [Math.PI / 2, 0, 0], color: 0xc41c14, rough: 0.6, tone: 0.05 });
+      b.fadd(F.cone(0.12, 0.08, 5), { pos: [-0.45, 1.2, -1.27], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.3], color: 0x3f8a2a, rough: 0.6, tone: 0.05 });
+      for (let i = 0; i < 3; i++) b.fadd(F.box(0.55 - i * 0.12, 0.07, 0.03), { pos: [0.27, 1.17 - i * 0.16, -1.27], color: 0x5a2a1a, rough: 0.9, tone: 0.05 });
       b.pop();
-    };
-    const L = [[-3.2, -0.6, 0.12, 6.4], [-0.8, 0.5, -0.1, 6.8], [1.4, -0.3, 0.18, 6.2], [2.8, 0.5, -0.06, 6.4], [-2.4, 1.2, 0.3, 6.0], [0.2, -1.3, -0.22, 6.4], [1.9, 1.4, 0.08, 5.8]];
-    L.forEach(([x, z, ry, len], i) => leek(x, z, ry, len, i > 4 ? 0.95 : 0.45));
-    b.push([6.5, 0, 0.3], [0, 0.35, 0]); b.push([0, 1.8, 0], [0, 0, -1.5]); PR.crate(b, 0, -1.8, 0, { w: 3.6, h: 3.4, d: 4.0 }); b.pop(); b.pop();      // (the crate they came out of, on its side)
-    leek(5.6, 0.2, 2.8, 5.6, 1.0); leek(6.0, 1.2, 3.0, 5.2, 1.6);
+    }
+    PR.leaf(b, -0.6, 2.15, -0.1, 0.9, 0.6, 0.5, C.basil); PR.leaf(b, 0.7, 2.1, 0.35, 0.8, 2.4, 0.4, C.basil);
   },
-  // a two-shelf service trolley (15 across x 5.4 along), parked: lower shelf underside at 2.2, upper at 5.6; the push bar at its +x end
+  // a woven basket of onions (r 1.45): cane rim and side hoops, the onions heaped over the rim
+  onions: (b) => {
+    b.fadd(F.lathe([[0, 0.05], [1.05, 0], [1.2, 0.2], [1.36, 1.0], [1.45, 1.55]], 13), { color: WICKER, color2: WICKER_L, rough: 0.85, tone: 0.16, jit: 0.02, ao: 0.45, paint: weave(16, 3.6) });
+    b.fadd(F.cyl(1.36, 1.36, 0.1, 13), { pos: [0, 1.28, 0], color: 0x3a2412, rough: 0.9, tone: 0.1 });
+    b.fadd(F.torus(1.46, 0.13, 4, 13), { pos: [0, 1.58, 0], rot: [Math.PI / 2, 0, 0], ...CANE });
+    for (const s of [-1, 1]) b.fadd(F.torus(0.5, 0.09, 4, 8, Math.PI), { pos: [s * 1.42, 1.55, 0], rot: [0, Math.PI / 2, 0], ...CANE });
+    [[0, 0], [0.78, 0.2], [-0.7, 0.35], [0.25, -0.75], [-0.4, -0.6], [0.6, 0.75], [-0.3, 0.8], [0.85, -0.45], [-0.85, -0.25]].forEach(([x, z], i) => PR.onion(b, x, 1.3 + (i ? 0 : 0.42), z, 0.86 + 0.07 * ((i * 5) % 3)));
+    PR.onion(b, 0.38, 1.82, 0.22, 0.8); PR.onion(b, -0.36, 1.78, -0.16, 0.82);
+  },
+  // a burlap sack of flour slumped right across (11.6 long, low): printed (the mill's red label, two blue bands), its seam, its open neck
+  // tied with twine and spilling a little; its pile stands by the counter (x ~ +9)
+  sack: (b) => {
+    // its print goes on as thin tiles laid ON the cloth (the body's own facets are too coarse to paint a label crisply):
+    // sackAt(ux, a) is the cloth's point at unit-x ux, angle a round its long axis (0 = the top, + towards the far side), and its normal
+    const SP = new THREE.Vector3(-1.0, 0.62, 0), SQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.05, 0.03)), SS = new THREE.Vector3(4.9, 0.98, 2.15);
+    const shape = (v) => {
+      const k = 1 + 0.07 * Math.sin(v.x * 3.3 + 1) * Math.sin(v.z * 4.1) + 0.05 * Math.sin(v.y * 6 + v.x * 3); v.multiplyScalar(k);
+      if (v.y < -0.55) v.y = -0.55 - (v.y + 0.55) * 0.12;
+      v.y += 0.1 * Math.cos(v.x * 1.4) - 0.06;
+      if (v.x > 0.72) { const q = (v.x - 0.72) / 0.3; v.y *= 1 - 0.4 * q; v.z *= 1 - 0.45 * q; }
+      return v;
+    };
+    const at = (ux, a) => { const r = Math.sqrt(1 - ux * ux); return shape(new THREE.Vector3(ux, r * Math.cos(a), r * Math.sin(a))).multiply(SS).applyQuaternion(SQ).add(SP); };
+    const decal = (ux0, ux1, a0, a1, nx, na, o, lift = 0.035) => {
+      for (let i = 0; i < nx; i++) for (let j = 0; j < na; j++) {
+        const ux = ux0 + (ux1 - ux0) * (i + 0.5) / nx, a = a0 + (a1 - a0) * (j + 0.5) / na, p = at(ux, a);
+        const tx = at(ux + 0.01, a).sub(at(ux - 0.01, a)), ta = at(ux, a + 0.01).sub(at(ux, a - 0.01));
+        const lx = tx.length() * (ux1 - ux0) / nx / 0.02 * 1.04, la = ta.length() * (a1 - a0) / na / 0.02 * 1.06;
+        const X = tx.normalize(), N = new THREE.Vector3().crossVectors(ta, X).normalize(), Z = new THREE.Vector3().crossVectors(X, N);
+        b.pushMatrix(new THREE.Matrix4().makeBasis(X, N, Z).setPosition(p.addScaledVector(N, lift)));
+        b.fadd(F.box(lx, 0.03, la), { rough: 0.9, tone: 0.06, pair: false, ...o }); b.pop();
+      }
+    };
+    b.fadd(F.lump(1, 2, shape), { pos: SP.toArray(), rot: [0, 0.05, 0.03], scale: SS.toArray(), color: 0xbfae86, color2: 0xebe1c6, rough: 0.95, tone: 0.12, jit: 0.015, ao: 0.35, pair: false,
+      paint: (x, y, z, nx, ny, nz, c) => c.multiplyScalar(0.95 + 0.05 * Math.sin(x * 61 + z * 47) * Math.sin(z * 43 - x * 29)) });
+    for (const ux of [-0.56, -0.46]) decal(ux - 0.028, ux + 0.028, -1.45, 1.45, 1, 16, { color: 0x2f5b9a });      // the mill's two blue bands, round it
+    decal(-0.3, 0.22, -0.5, 0.5, 3, 4, { color: 0xb3241c });      // its red label (FARINA) ...
+    decal(-0.18, 0.1, 0.1, 0.24, 2, 1, { color: 0xf0e4c8 }, 0.06); decal(-0.12, 0.04, -0.12, -0.03, 1, 1, { color: 0xf0e4c8 }, 0.06);      // ... printed in cream
+    decal(-0.27, 0.19, 0.4, 0.46, 3, 1, { color: 0xf0e4c8 }, 0.055); decal(-0.27, 0.19, -0.46, -0.4, 3, 1, { color: 0xf0e4c8 }, 0.055);
+    b.fadd(F.lathe([[0.75, 0], [0.55, 0.35], [0.95, 0.9], [0, 0.85]], 7), { pos: [3.9, 0.72, 0.1], rot: [0, 0, -1.45], scale: [1.1, 1, 0.9], color: 0xb39a6c, color2: 0xd8c398, rough: 0.9, tone: 0.16, jit: 0.02 });      // the neck, open
+    b.fadd(F.torus(0.58, 0.08, 4, 9), { pos: [3.75, 0.74, 0.1], rot: [0, Math.PI / 2, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // the twine round it ...
+    b.fadd(F.cyl(0.05, 0.05, 1.6, 4), { pos: [4.2, 0.06, -0.75], rot: [Math.PI / 2, 0.5, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // ... its loose end on the tiles
+    PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
+    b.fadd(F.cyl(1.5, 1.8, 0.05, 11), { pos: [5.0, 0.02, 0.1], color: C.flour, rough: 0.95, tone: 0.05, jit: 0.15 });      // (dusted white round it)
+    PR.sack(b, 6.6, 0, 1.5, { s: 0.82, ry: 0.4, color: 0xc9b083 }); PR.sack(b, 6.8, 0, -1.6, { s: 0.78, ry: -0.3, color: 0xbfa67a }); PR.sack(b, 6.7, 3.3, -0.1, { s: 0.6, ry: 1.2, color: 0xd2bc8e });
+  },
+  // a bundle of leeks spilled across from a crate tipped on its side by the counter (x ~ +9): three still tied with twine
+  leeks: (b) => {
+    for (const [x, z, ry, len, y] of [[-0.8, 0.5, -0.1, 6.8, 0.45], [1.4, 0.05, 0.18, 6.2, 0.45], [2.8, 0.5, -0.06, 6.4, 0.45], [-2.4, 1.2, 0.3, 6.0, 0.45], [1.9, 1.4, 0.08, 5.8, 0.95]]) leek(b, x, z, ry, len, y);
+    for (const dz of [-0.42, 0, 0.42]) leek(b, -1.4, -1.0 + dz, 0.03, 6.0, dz ? 0.42 : 0.8);      // (the tied three: all of it inside the footprint, +-1.9 along the run - the jump's zone)
+    b.fadd(F.torus(0.95, 0.09, 4, 10), { pos: [-2.6, 0.55, -1.0], rot: [0, Math.PI / 2, 0], scale: [1, 0.7, 1.2], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });
+    b.push([6.5, 0, 0.3], [0, 0.35, 0]); b.push([0, 1.8, 0], [0, 0, -1.5]); PR.crate(b, 0, -1.8, 0, { w: 3.6, h: 3.4, d: 4.0 }); b.pop(); b.pop();      // (the crate they came out of, on its side)
+    leek(b, 5.6, 0.2, 2.8, 5.6, 1.0); leek(b, 6.0, 1.2, 3.0, 5.2, 1.6);
+    flakes(b, [[-1.5, 0.2, 0.4], [3.6, -0.9, 2.2], [0.9, 1.9, 1.3]], 0x6b4a2a);      // (a little earth off their roots)
+  },
   // a two-shelf service trolley (13 across x 5.4 along), parked: WIRE shelves (a steel rim and rods), the lower one's underside at 2.2,
   // the upper at 4.3; the push bar at its +x end. What it carries stands at its two ends (|x| > 4.6), the middle of both shelves open:
   // from the lens behind him he is seen through the rods as he goes under it and out the other side - never hidden by the bread.
   trolley: (b, load) => {
     const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 4.3, ROD = { color: 0xb8bec4, metal: 0.8, rough: 0.35, tone: 0.2, pair: false };
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.add(F.cyl(0.24, 0.24, S2 + 0.4, 6), { pos: [sx * (LX - 0.4), (S2 + 0.4) / 2 + 0.3, sz * (WZ - 0.35)], ...STEELR }); b.push([sx * (LX - 0.4), 0.55, sz * (WZ - 0.35)]); PR.wheel(b, 0.55, 0.4); b.pop(); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      b.add(F.cyl(0.24, 0.24, S2 + 0.4, 6), { pos: [sx * (LX - 0.4), (S2 + 0.4) / 2 + 0.3, sz * (WZ - 0.35)], ...STEELR });
+      b.add(F.cyl(0.36, 0.36, 0.5, 8), { pos: [sx * (LX - 0.4), S2 + 0.55, sz * (WZ - 0.35)], color: 0x2a2a2e, rough: 0.6, tone: 0.15 });      // (the rubber bumpers on the corners)
+      b.add(F.box(0.5, 0.6, 0.5), { pos: [sx * (LX - 0.4), 0.95, sz * (WZ - 0.35)], ...STEELR });      // (the castor's fork)
+      b.push([sx * (LX - 0.4), 0.55, sz * (WZ - 0.35)]); PR.wheel(b, 0.55, 0.4); b.pop();
+    }
     for (const y of [S1, S2]) {
       for (const sz of [-1, 1]) b.add(F.tbox(LX * 2, 0.42, 0.2, 0, 0), { pos: [0, y + 0.21, sz * (WZ - 0.1)], ...STEELR });      // the rim, long sides
       for (const sx of [-1, 1]) b.add(F.tbox(0.2, 0.42, WZ * 2, 0, 0), { pos: [sx * (LX - 0.1), y + 0.21, 0], ...STEELR });      // the rim, short sides
       for (let i = 1; i < 10; i++) b.add(F.tbox(LX * 2 - 0.2, 0.08, 0.08, 0, 0), { pos: [0, y + 0.3, -WZ + i * WZ / 5], ...ROD });      // the rods
+      for (const sx of [-1, 0, 1]) b.add(F.tbox(0.1, 0.1, WZ * 2 - 0.2, 0, 0), { pos: [sx * (LX - 2.6), y + 0.18, 0], ...ROD });      // (the cross bars under them)
     }
     PR.beam(b, [LX + 0.5, S2 + 1.9, -WZ + 0.5], [LX + 0.5, S2 + 1.9, WZ - 0.5], 0.42, { color: 0x2a2a2e, rough: 0.5, tone: 0.2 });      // the push bar (black grip)
     for (const sz of [-1, 1]) PR.beam(b, [LX - 0.4, S2 + 0.2, sz * (WZ - 0.5)], [LX + 0.5, S2 + 1.9, sz * (WZ - 0.5)], 0.22, STEELR);
+    // a cloth over the push bar: cream, the red stripe of the house
+    b.fadd(F.box(0.08, 2.3, 1.7), { pos: [LX + 0.62, S2 + 0.75, -0.6], rot: [0, 0, 0.05], color: 0xd9d0c0, color2: 0xf2ece0, rough: 0.95, tone: 0.08, jit: 0.03 });
+    b.fadd(F.box(0.09, 0.28, 1.72), { pos: [LX + 0.63, S2 + 0.2, -0.6], rot: [0, 0, 0.05], color: 0xb02a20, rough: 0.9, tone: 0.06 });
     const T = S2 + 0.38, B = S1 + 0.38;
-    if (load === 0) { PR.cheeseWheel(b, -5.3, T, 0.1, { r: 1.05, h: 1.0 }); PR.loaf(b, 5.3, T, -1.0, { ry: 1.5, s: 0.7 }); PR.loaf(b, 5.4, T, 1.0, { ry: 1.7, s: 0.7 }); PR.crate(b, -5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.tomato(b, -5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.66); PR.sack(b, 5.3, B, 0, { s: 0.36, ry: 0.2, color: 0xcdb48a }); }
-    else if (load === 1) { PR.plateStack(b, -5.3, T, 0, 4, 1.05); PR.pot(b, 5.3, T, 0, { r: 1.0, h: 1.2, color: C.copper, seg: 9, lid: true }); PR.loaf(b, -5.3, B, -0.9, { ry: 1.5, s: 0.7 }); PR.loaf(b, -5.4, B, 1.0, { ry: 1.6, s: 0.65 }); PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.onion(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.7); }
-    else { for (const x of [-5.3, 5.4]) PR.baguette(b, x, T, 0, { len: 4.6, ry: Math.PI / 2 + (x > 0 ? 0.1 : -0.08), s: 0.85 }); PR.baguette(b, -5.0, T + 0.5, 0.3, { len: 4.2, ry: Math.PI / 2 + 0.2, s: 0.8 }); PR.cheeseWheel(b, -5.3, B, 0, { r: 1.05, h: 0.9 }); PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); for (let i = 0; i < 4; i++) PR.tomato(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 1.2, -1.2 + i * 0.8, 0.66); }
+    const tomCrate = (x, y) => { PR.crate(b, x, y, 0, { w: 2.0, h: 1.2, d: 3.8 }); b.fadd(F.box(1.6, 0.15, 3.3), { pos: [x, y + 0.75, 0], color: 0x3a1a10, rough: 0.9, tone: 0.1 }); for (let i = 0; i < 6; i++) PR.tomato(b, x + (i % 2 ? 0.45 : -0.45), y + 0.85, -1.3 + ((i / 2) | 0) * 1.3 + (i % 2) * 0.3, 0.7, true); };
+    if (load === 0) {
+      PR.cheeseWheel(b, -5.3, T, 0.2, { r: 1.05, h: 1.0, cut: true }); b.push([-5.2, T, -1.7], [0, 0.4, 0]); PR.cheeseWedge(b, { len: 1.1, w: 0.9, h: 0.75 }); b.pop();
+      PR.cuttingBoard(b, 5.35, T, 0, { w: 2.0, d: 4.4, ry: 0.04 }); PR.loaf(b, 5.3, T + 0.32, -1.0, { ry: 1.5, s: 0.7 }); PR.loaf(b, 5.4, T + 0.32, 1.0, { ry: 1.7, s: 0.7 });
+      tomCrate(-5.3, B); PR.sack(b, 5.3, B, 0, { s: 0.36, ry: 0.2, color: 0xc9b083 });
+    } else if (load === 1) {
+      PR.plateStack(b, -5.3, T, -0.6, 4, 1.05); PR.plateStack(b, -5.2, T, 1.4, 2, 0.9); PR.pot(b, 5.3, T, 0, { r: 1.0, h: 1.2, color: C.copper, seg: 9, lid: true });
+      PR.loaf(b, -5.3, B, -0.9, { ry: 1.5, s: 0.7 }); PR.loaf(b, -5.4, B, 1.0, { ry: 1.6, s: 0.65 });
+      PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); b.fadd(F.box(1.6, 0.15, 3.3), { pos: [5.3, B + 0.75, 0], color: 0x2a1a0e, rough: 0.9, tone: 0.1 }); for (let i = 0; i < 6; i++) PR.onion(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 0.85, -1.3 + ((i / 2) | 0) * 1.3 + (i % 2) * 0.3, 0.72);
+    } else {
+      b.fadd(F.lathe([[0, 0.05], [0.8, 0], [1.02, 0.9], [1.1, 1.2]], 11), { pos: [5.4, T, 0], scale: [1, 1, 1.9], color: WICKER, color2: WICKER_L, rough: 0.85, tone: 0.16, ao: 0.4, paint: weave(12, 3) });      // a bread basket ...
+      for (const [dz, r] of [[-0.6, 0.12], [0.05, -0.1], [0.65, 0.2]]) PR.baguette(b, 5.4 + r, T + 0.5, dz, { len: 4.2, ry: Math.PI / 2 + r, s: 0.8 });      // ... of baguettes
+      PR.baguette(b, -5.3, T, 0.4, { len: 4.6, ry: Math.PI / 2 - 0.08, s: 0.85 }); PR.baguette(b, -5.0, T + 0.5, -0.3, { len: 4.2, ry: Math.PI / 2 + 0.2, s: 0.8 });
+      PR.cheeseWheel(b, -5.3, B, 0, { r: 1.05, h: 0.9 }); tomCrate(5.3, B);
+    }
   },
 };
 // (which props each move may be, and what it is to the rules: kind, the half-extents it really covers (across, along), its height)
@@ -153,6 +231,7 @@ class Lesson extends Hazard {
     for (const k in LESSON_PROPS) {
       if (k === 'trolley') { for (let i = 0; i < 3; i++) this.m['trolley' + i] = mesh((b) => LESSON_PROPS.trolley(b, i)); }
       else this.m[k] = mesh((b) => LESSON_PROPS[k](b));
+      for (const j in this.m) this.m[j].name ||= 'lesson:' + j;
     }
     for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k === 'tomatoes' || k === 'onions'; this.root.add(this.m[k]); }      // (the phone budget: the low things and the trolley cast no shadow draw - the baked floor and the lens carry them)
   }
@@ -195,6 +274,7 @@ export function buildStory(game) {
   const clips = [];
   // the approved low lens wants a rat 1.7x bigger, lanes wide enough that three of him never overlap, and kitchen things to match
   L.lane = 3.0; mouse.size = 2.64; mouse.root.scale.setScalar(mouse.size); TS.k = 1.6;
+  if (game.audio) game.audio.ear = mouse.root.position;      // (the listener for lines heard from a distance - audio.js voice(..., at): the rat)
 
   // ================================================================== the main camera (the approved frame, L1)
   // camera = rat - 10 * heading + 3 up; aim = rat + 30 * heading + 12 up; vertical fov ~80. (the rig scales dist by 0.8 and
@@ -282,39 +362,153 @@ export function buildStory(game) {
   const answer = [nearestWorker(27, -55.3), nearestWorker(-12, -55.3), nearestWorker(17.2, -64.5), nearestWorker(-19.4, -64.5)], dishW = nearestWorker(74.2, -24);      // the cooks who may answer him
   const porter = crowd.workers.find((w) => w.role === 'porter'); if (porter) porter.h._owner = { get active() { return !porter.hold; } };
   const mopW = nearestWorker(-92, -19); if (mopW) { mopW.away = false; mopW.h._owner = { get active() { return !mopW.away; } }; }
+  game.climbDbg = { PA, sC0, sCrate, sStool, sTable, plats, mopW };      // (the tools' handle on the climb)
   const pastryW = answer[0]; pastryW.off = false; pastryW.h._owner = { get active() { return !pastryW.off; } };      // (the pastry cook: off in the runs where a cook at the table needs her spot)
 
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
   const chefSay = (g, ln, life = 1.1, size = 0.8) => { const hp = chef.headPos(_v); g.say(ln, hp.x, hp.y + 4, hp.z, { life, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 0.9); };
 
-  // ================================================================== 1. THE OPENING (from high over the kitchen, down to the floor behind him)
-  // (round 3: he starts in the pass aisle, far from the table - the lens comes down to him there, already on his way)
-  const POSTER = V(-100.3, 4.5, -60.6);
-  const OP_DUR = 2.6;      // (quicker: the overview, then straight down behind him)
-  const opA = { px: 52, py: 32, pz: 14, tx: -24, ty: 5, tz: -24 }, opB = {}, opF = {}, opD = {};
+  // ================================================================== 1. THE OPENING: HE FINDS THE CHEESE (round 4, the owner)
+  // "Before the demonstration, like a cinematic scene: he runs, finds the cheese lying there as if it really fell somewhere, takes
+  // it, looks ahead at the restaurant - he is planning his escape - a moment, and then he runs, and the demonstration starts."
+  // Where: the east end of the pass aisle, just short of the tutorial's start. Somebody was cutting cheese on a board at the pass's
+  // edge (the wheel cut open, the knife put down, crumbs) and a wedge went over the edge: it lies on the tiles at the pass's foot.
+  // He comes in the way he will run (west), so the find, the take, the look and the start all face the same way.
+  //   1 THE FIND  portrait-tall, across the aisle: the board at the top of the frame, the tiles at the bottom. He runs in from the
+  //               east, brakes, finds it: nose down, sniffing
+  //   2 THE TAKE  low and close at his side: the last sniffs, the bite, back on his haunches with it in his teeth
+  //   3 THE LOOK  his face: the eyes go up the aisle and narrow, the ears come forward
+  //   4 THE WAY   the reverse, low over his shoulder: the long aisle west, the things lying about in it, the sunlit windows
+  //   5 GO        down on all fours and away (an S out from the pass's foot into the middle lane, speeding up evenly) while the
+  //               lens rises into the play frame behind him: the tutorial picks up on that frame, at full speed
+  // Tapped away (after 1 s, game.js): onExit gives him the cheese and the tutorial starts on the play frame. Never on a retry.
+  const OPX = { stop: V(36.55, 0, 11.5), yaw: -Math.PI / 2, arrive: 1.45, run: 6.6, wedge: V(34.85, 0, 11.65), wedgeRot: [0.18, 2.5, 1.62], take: 2.3, bite: 2.75, look: 3.55, way: 4.75, go: 5.95 };
+  // GO: a cubic from where he sat to the tutorial's first stride (PTU at 0, heading west), speeding up evenly to SPEED
+  const GO = (() => {
+    const P = [[OPX.stop.x, OPX.stop.z], [33.6, OPX.stop.z], [31.6, AP], [X_T0, AP]], n = 64, pts = [], len = [0];
+    const at = (u) => { const v = 1 - u; return [0, 1].map((k) => v * v * v * P[0][k] + 3 * v * v * u * P[1][k] + 3 * v * u * u * P[2][k] + u * u * u * P[3][k]); };
+    for (let i = 0; i <= n; i++) { pts.push(at(i / n)); if (i) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+    const total = len[n];
+    const pos = (d, o) => { d = clamp(d, 0, total); let i = 1; while (i < n && len[i] < d) i++; const u = (d - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]); o.x = lerp(pts[i - 1][0], pts[i][0], u); o.z = lerp(pts[i - 1][1], pts[i][1], u); o.heading = Math.atan2(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return o; };
+    return { total, pos, dur: (2 * total) / SPEED };
+  })();
+  const OP_DUR = OPX.go + GO.dur;      // (~7.2 s)
+  // the board at the pass's edge: a wheel cut open, the knife put down beside it, crumbs on the board and on the tiles below
+  {
+    const bx = 37.3, bz = L.pass.z0 + 0.95, top = L.pass.top;      // (pushed out over the edge: from the floor its lip, the wheel and the knife's handle show)
+    const opBoard = mesh((b) => {
+      PR.cuttingBoard(b, bx, top, bz, { w: 5.6, d: 3.6, ry: 0.16 });
+      b.push([bx + 0.8, top + 0.32, bz + 0.3], [0, 2.2, 0]); PR.cheeseWheel(b, 0, 0, 0, { r: 1.75, h: 1.25, cut: true }); b.pop();
+      b.push([bx - 1.5, top + 0.36, bz - 0.55], [0, -1.35, 0]); b.push([0, 0, 0], [-Math.PI / 2, 0, 0]); PR.knife(b, { len: 3.1, handle: 1.5 }); b.pop(); b.pop();
+      for (const [x, z, r] of [[bx - 1.9, bz - 1.25, 0.4], [bx + 0.2, bz - 1.35, 2.1]]) { b.push([x, top + 0.32, z], [0, r, 0], 0.8); PR.cheeseCrumb(b); b.pop(); }      // (the bits the knife made)
+      for (const [x, z, r] of [[36.2, 13.0, 0.09], [35.6, 12.6, 0.07], [36.8, 12.7, 0.06], [35.3, 12.2, 0.06]]) b.fadd(new THREE.TetrahedronGeometry(r), { pos: [x, r * 0.5, z], rot: [x, z, 0], color: 0xe9dcae, rough: 0.8, tone: 0.2, pair: false });      // (and what broke off it on the tiles, below the edge)
+    }); opBoard.name = 'opBoard'; scene.add(opBoard);
+  }
+  // the wedge on the tiles: the very cheese he carries (the same model), lying on its side where it came to rest
+  const wedge = new THREE.Group(); scene.add(wedge); wedge.visible = false;
+  { const src = mouse.cheese.children[0], m = new THREE.Mesh(src.geometry, src.material); m.castShadow = true; src.geometry.computeBoundingBox(); src.geometry.boundingBox.getCenter(m.position).negate(); wedge.add(m); }
+  let wedgeSet = false;
+  const placeWedge = () => {
+    if (!wedgeSet) {      // (its size: the cheese in his teeth, as the rig scales it; then it is set down on the tiles)
+      wedgeSet = true; mouse.root.updateMatrixWorld(true); mouse.cheese.children[0].getWorldScale(_w); wedge.scale.setScalar((_w.x + _w.y + _w.z) / 3);
+      wedge.position.copy(OPX.wedge); wedge.rotation.set(...OPX.wedgeRot); wedge.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(wedge, true); wedge.position.y -= bb.min.y;
+    }
+    wedge.visible = true;
+  };
+  const opB = {}, opF = {}, opG = {}, opW = { px: 0, py: 0, pz: 0, tx: 0, ty: 0, tz: 0 };
+  const OPW = { a: [4.6, 3.4, -1.5], b: [4.0, 3.2, -1.3], t: [12, 2.0, 13.0, 13.2], fov: 40 };      // (the WAY shot's lens, behind his head: from (stop + a) to (stop + b), his ears low left, aimed down the aisle)
+  game.opDbg = { wedge, OPX, GO, OPW };      // (the tools' handle on the opening)
+  // the rat's acting, on top of the state's pose (tt = the clip's clock)
+  const OPA = { tt: 0 };
+  const opAct = (p) => {
+    const tt = OPA.tt, X = OPX;
+    if (tt < X.bite) {
+      // nose down at it: three bursts of sniffing, the head turning a little between them; the mouth opens just before the bite
+      const b = bump(tt, X.arrive + 0.15, X.arrive + 0.45, 0.06) + bump(tt, X.arrive + 0.62, X.arrive + 0.86, 0.06) + bump(tt, X.arrive + 1.0, X.bite - 0.12, 0.06);
+      p.headP += 0.045 * Math.sin(tt * 26) * b; p.headY += 0.16 * Math.sin((tt - X.arrive) * 3.4) * smooth((tt - X.arrive) / 0.3) * (1 - b * 0.6);
+      p.earB -= 0.15 * b; p.mouth = 0.55 * bump(tt, X.bite - 0.2, X.bite + 0.05, 0.08, 0.04); p.eye = 1.15; p.lookY = -0.25;
+    } else if (tt < X.go) {
+      // sitting up, the prize in his teeth ... the eyes go up the aisle, then the head; they narrow. A nod: decided. He gathers himself
+      const sit = smooth((tt - X.bite) / 0.4), lk = smooth((tt - X.look - 0.05) / 0.35), scan = smooth((tt - X.look - 0.45) / 0.6), nod = bump(tt, X.go - 0.55, X.go - 0.4, 0.08, 0.12), gather = smooth((tt - X.go + 0.28) / 0.28);
+      p.headR *= 1 - 0.8 * lk;
+      p.lookY = lerp(0.1, 0.22, lk); p.lookX = lerp(0, 0.55, lk) * (1 - scan) - 0.06 * scan; p.headY += (0.32 * (1 - scan) - 0.04 * scan) * lk; p.headP -= 0.08 * lk;
+      p.squint = 0.38 * scan; p.brow = lerp(-0.2, -0.45, scan); p.earB = lerp(p.earB, -0.32, lk); p.earS = 0.1 * lk; p.eye = lerp(1.2, 1.05, scan);
+      p.headP += 0.14 * nod;
+      p.hipY -= 0.07 * gather; p.lean += 0.18 * gather; p.pelvis -= 0.1 * gather; p.squash *= 1 - 0.06 * gather; p.tailUp += 0.2 * gather;
+      p.tailUp += 0.06 * sit;
+    }
+  };
   const opening = new CineClip(game, {
-    name: 'opening', dur: OP_DUR, bars: false, dof: 0.3, skippable: true,
+    name: 'opening', dur: OP_DUR, bars: false, dof: 0.4, skippable: true,
     onEnter(g) {
-      g.quiet = true; quietCrowd(true); mouse.cheeseVisible = true; mouse.override = null; this.said = 0; dir.held(0.4);
+      g.ui.showHud(false); g.quiet = true; quietCrowd(true); mouse.cheeseVisible = false; mouse.override = opAct; mouse.lookBack = 0; OPA.tt = 0; this.shot = 0; this.ev = {}; this.closeup = false; dir.held(0.35);
       chef.mode = 'cine'; chef.script = null; chef.show(null); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0);
       PTU.at(0, opF); playFrame(opF, opB, CAM); chaos.reset();
       for (const h of KH) h.reset(-999, g);
       placeLessons();      // (the things lie about from the first picture of the kitchen: never switched on in front of him)
+      placeWedge();
     },
     onUpdate(g, c, t, dt) {
-      const mp = mouse.root.position;
-      // the rat: in the shadow of the counter's end, the cheese in his teeth, nose out ... and away as the lens comes down to him
-      mp.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, opF.heading, 0); mouse.setState(t < OP_DUR - 0.15 ? 'freeze' : 'run', 0.1); g.mparams.runRate = 26; g.groundY = 0;
-      // the chef barks an order; the range answers (one voice at a time, each in the picture)
-      if (t > 0.35 && this.said === 0) { this.said = 1; chefSay(g, R.order, 1.0, 0.7); }
-      if (t > 1.1 && this.said === 1) { this.said = 2; for (const w of answer) { if (!w.h.root.visible) continue; const hp = w.h.headPos(_v); if (g.screen(hp.x, hp.y + 3, hp.z, _g).off) continue; g.say('SÌ, CHEF!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.65, kind: 'shout', lead: true }); g.audio?.voice('cook', 'SI CHEF', 0.8); break; } }      // (whoever of the brigade is in the picture answers)
-      // the camera: high over the east end, the whole kitchen in service, the chef barking at his pot ... then one swoop down behind him
-      const drift = t / OP_DUR, drop = ease.inOutCubic(clamp((t - 1.0) / (OP_DUR - 1.0)));
-      opD.px = opA.px - 5 * drift; opD.py = opA.py - 3 * drift; opD.pz = opA.pz; opD.tx = opA.tx; opD.ty = opA.ty; opD.tz = opA.tz;
-      freeLerp(opD, opB, drop, lerp(50, CAM.fovH, drop), lerp(80, CAM.vmax, drop));
-      g.focusAt(lerp(-8, mp.x, drop), lerp(8, mp.y + 1, drop), lerp(-30, mp.z, drop));
+      const X = OPX, mp = mouse.root.position, ev = this.ev, once = (k, at) => (t >= at && !ev[k] ? (ev[k] = true) : false);
+      OPA.tt = t; g.groundY = 0; mp.y = 0;
+      // ---- the rat
+      if (t < X.arrive) {      // running in, braking to a stop with his nose at the wedge
+        const u = t / X.arrive, v = (2 * X.run * (1 - u)) / X.arrive;
+        mp.set(X.stop.x + X.run * (1 - u) ** 2, 0, X.stop.z); mouse.root.rotation.set(0, X.yaw, 0);
+        if (t < X.arrive - 0.12) { mouse.setState('run', 0.1); g.mparams.runRate = 12 + 19 * clamp(v / SPEED); g.mparams.intensity = 0.5 + 0.5 * clamp(v / SPEED); }
+        else { mouse.setState('reach', 0.2); g.mparams.k = 0; }
+      } else if (t < X.bite) {
+        mp.copy(X.stop); mouse.root.rotation.set(0, X.yaw, 0); mouse.setState('reach', 0.2); g.mparams.k = ease.inOutCubic((t - X.arrive + 0.1) / 0.55) * (1 - 0.15 * bump(t, X.arrive + 0.5, X.arrive + 0.9, 0.12));
+      } else if (t < X.go) {
+        mp.copy(X.stop); mouse.root.rotation.set(0, X.yaw, 0); mouse.setState('grab', 0.22);
+      } else {      // away: evenly faster along the S, full speed on the tutorial's first stride
+        const tau = t - X.go, d = 0.5 * (SPEED / GO.dur) * tau * tau, v = (SPEED * tau) / GO.dur;
+        GO.pos(d, opG); mp.set(opG.x, 0, opG.z); mouse.root.rotation.set(0, opG.heading, 0);
+        mouse.setState('run', 0.12); g.mparams.runRate = 16 + 15 * clamp(v / SPEED); g.mparams.intensity = 0.65 + 0.35 * clamp(v / SPEED);
+      }
+      g.mparams.lateral = 0;
+      // ---- what happens
+      if (once('feet', 0.02)) g.audio?.sfx('scurry', 0.7);
+      if (once('order', 0.45)) { const hp = chef.headPos(_v); g.audio?.voice('chef', R.order, 0.9, hp.clone()); }      // (off, far down the kitchen: the service going on around him)
+      if (once('answer', 1.2)) { const w = answer.find((w) => w.h.root.visible); if (w) g.audio?.voice('cook', 'SI CHEF', 0.8, w.h.headPos(_v).clone()); }
+      if (once('find', X.arrive - 0.05)) { g.audio?.sfx('squeak', 0.45); mouse.bump(0.5); }
+      if (once('bite', X.bite)) { wedge.visible = false; mouse.cheeseVisible = true; g.audio?.sfx('cheese', 3); mouse.bump(0.8); }
+      if (once('go', X.go)) { g.audio?.sfx('scurry', 1); g.fx.dust(X.stop.x, 0, X.stop.z, 3, 1.2, 0.35); }
+      // ---- the shots
+      const shot = t < X.take ? 1 : t < X.look ? 2 : t < X.way ? 3 : t < X.go ? 4 : 5;
+      if (shot !== this.shot) { if (this.shot) dir.cut(); this.shot = shot; }
+      this.closeup = shot >= 2 && shot <= 4; this.dof = shot === 1 ? 0.45 : shot === 5 ? 0.35 : 1;
+      const k = (a, b) => ease.inOutQuad((t - a) / (b - a)), sx = X.stop.x, sz = X.stop.z;
+      if (shot === 1) {
+        // (a cook's eye, looking down along the pass: the board with the cut wheel on its edge at the top of the frame, the wedge on the tiles
+        // below it, and him running in, small, under all of it ... then the lens comes down to the floor with him)
+        const u = k(0.45, X.take);
+        dir.held(0.35); dir.free(lerp(26.8, sx - 6.3, u), lerp(16.5, 2.6, u), lerp(6.8, sz - 3.4, u), lerp(36.8, sx - 0.5, u), lerp(8.3, 1.6, u), lerp(12.1, sz - 0.2, u), lerp(34, 33, u), 0, 90);
+        g.focusAt(mp.x, 1, mp.z);
+      } else if (shot === 2) {
+        const u = k(X.take, X.look);
+        dir.held(0.25); dir.free(lerp(sx - 3.1, sx - 2.8, u), lerp(1.7, 1.6, u), lerp(sz - 5.2, sz - 4.7, u), sx - 1.3, lerp(0.85, 1.6, smooth((t - X.bite) / 0.4)), sz + 0.1, 34, 0, 90);
+        g.focusAt(sx - 1.2, 1.0, sz + 0.1);
+      } else if (shot === 3) {
+        const u = k(X.look, X.way);
+        dir.held(0.2); dir.free(lerp(sx - 4.9, sx - 4.4, u), lerp(2.5, 2.4, u), lerp(sz - 2.7, sz - 2.35, u), sx - 1.05, 2.1, sz, 30, 0, 90);
+        g.focusAt(sx - 1.05, 2.1, sz);
+      } else if (shot === 4) {
+        const u = k(X.way, X.go);
+        const W = OPW; opW.px = lerp(sx + W.a[0], sx + W.b[0], u); opW.py = lerp(W.a[1], W.b[1], u); opW.pz = lerp(sz + W.a[2], sz + W.b[2], u); opW.tx = W.t[0]; opW.ty = W.t[1]; opW.tz = lerp(W.t[2], W.t[3], u);      // (over his left shoulder, a little above him)
+        dir.held(0.3); dir.free(opW.px, opW.py, opW.pz, opW.tx, opW.ty, opW.tz, W.fov, 0, 90);
+        g.focusAt(lerp(sx, 20, smooth((t - X.way - 0.3) / 0.6)), 2.5, lerp(sz, 8, smooth((t - X.way - 0.3) / 0.6)));
+      } else {
+        const u = ease.inOutCubic((t - X.go) / GO.dur);
+        dir.held(0.5); freeLerp(opW, opB, u, lerp(OPW.fov, CAM.fovH, u), lerp(90, CAM.vmax, u));
+        g.focusAt(mp.x, 1, mp.z);
+      }
     },
-    onExit(g) { mouse.root.rotation.set(0, opF.heading, 0); },
+    onExit(g) {
+      wedge.visible = false; mouse.cheeseVisible = true; mouse.override = null; this.closeup = false; g.mparams.intensity = 1;
+      mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, opF.heading, 0);
+    },
   });
   clips.push(opening);
 
@@ -391,10 +585,25 @@ export function buildStory(game) {
       g.quiet = true; g.dofScale = 1; mouse.cheeseVisible = true; mouse.lookBack = 0; quietCrowd(true); dir.blend(0.01); hand(g, null);      // (straight on from the tutorial)
       chef.mode = 'cine'; chef.script = null; chef.ik = null; chef.show(null); chef.h.root.position.copy(CHEF0); chef.h.root.rotation.set(0, CHEF_YAW, 0);
       bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; thrown.t = -1; chaos.reset();
+      CL.reset(); mouse.override = climbPose;      // (the climb: nothing given yet; his crouch at the edge is a layer over the run)
     },
     // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
-    onCam(g, c, cam) { if (LS.fromTut) { const k = 1 - smooth((c.s - 1) / 10); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; } },
-    onUpdate(g, c) {
+    onCam(g, c, cam) {
+      if (LS.fromTut) { const k = 1 - smooth((c.s - 1) / 10); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; }
+      // (the climb: while he waits on a step the lens swings round to his right, low, so the step, the next one and the man coming
+      // up behind him are all in the picture; it comes back as he lands on the table)
+      const K = smooth(CL.lensK); if (K > 0.001) { const L = CL.LENS; cam.yaw += L.yaw * K; cam.dist = lerp(cam.dist, L.dist, K); cam.height = lerp(cam.height, L.height, K); cam.lookY = lerp(cam.lookY, L.lookY, K); cam.ahead = lerp(cam.ahead, L.ahead, K); cam.follow = lerp(cam.follow, 0, K); }
+    },
+    onUpdate(g, c, dt) {
+      // (the swung lens aims between him and the man behind him: both whole in the picture, the man's raised mop too)
+      const K = smooth(CL.lensK); if (K > 0.001) { const k0 = CL.hold >= 0 ? CL.hold : CL.given[0] ? 1 : 0, sp = manSpot(k0, _v), f = c.frame, u = CL.LENS.toMan * K; dir.wantTgt.x += (sp.x - f.x) * u; dir.wantTgt.z += (sp.z - f.z) * u; }
+      // THE CLIMB: the hand on every run (a retry too), from just before he lands on the step below until he has swiped - it
+      // performs the swipe, and goes on performing it while he waits. (lastHint: the test bots' answer)
+      const k = CL.step();
+      if (k >= 0 && c.s >= CL.hintAt[k] && CL.isOpen(k, c.s) && c.s < CL.zone[1]) {
+        c.lastHint = ['up']; CL.handT += dt; LS.shown = 'up'; g.ui.finger?.('up', (CL.handT % CL.HAND.loop) / CL.HAND.stroke, 1); return;
+      }
+      CL.handT = 0;
       // (the broom is the first thing that asks for a jump for real: if he never jumped in the tutorial, the hand shows him - the first time only)
       const tti = (broom.sHit - c.s) / SPEED;
       hand(g, !g.movesDone.up && !g.fails && !broom.passed && tti < HAND.show && tti > -0.1 ? 'up' : null, tti);
@@ -411,13 +620,145 @@ export function buildStory(game) {
   const broom = new Topple(game, PA, K1S, BROOM);      // (propped against the crates behind it)
   const KH = [broom];
   runA.hazards.push(...KH);
-  // THE CLIMB AND THE SCREAM, for the keen (optional, no fail, the timing of the climb untouched): crumbs hanging high where only a
-  // swipe up - a bound on top of the hop - reaches them. One go each, about every half second to second:
-  //   over the crate and the hop up to the stool (a jump as he comes off the floor), over the stool -> table hop, and on the table while the
-  //   chef does his double-take and screams (the story moment plays exactly as before; the crumbs only hang there)
-  for (const [s, y] of [[sCrate - 0.1, 3.8], [sCrate + 2.4, 3.8], [sCrate + 4.2, 4.0]]) pk.add(runA, s, 0, y);      // (over the crate's middle and the hop up to the stool: where a bound off the floor carries him; never within reach of the hops' own arcs)
-  for (let i = 0; i < 4; i++) { const s = sStool + 2.6 + i * 1.0, u = (i + 0.5) / 4; pk.add(runA, s, 0, 4.0 + 1.0 * Math.sin(Math.PI * u)); }      // (the top of the stool -> table hop)
+  // THE SCREAM, for the keen (optional, no fail): crumbs hanging high over the table while the chef does his double-take - a jump
+  // reaches them. (The crumbs that hung over the crate and the stool for a jump on top of the old automatic hops are gone: those
+  // hops are his own swipes now - a few crumbs ride each hop's arc instead, a trail up to the next step while he waits.)
   for (let i = 0; i < 4; i++) { const s = sTable + 11 + i * 1.5, u = (i + 0.5) / 4; pk.add(runA, s, 0, 3.0 + 1.3 * Math.sin(Math.PI * u)); }
+  for (const H of PA.yFn.hops.slice(1)) for (const u of [0.32, 0.58, 0.84]) pk.add(runA, H.a + (H.b - H.a) * u, 0, 1.2);
+
+  // ================================================================== THE CLIMB IS HIS (the owner: the climb onto the stool and the
+  // table becomes the player's job). The bound off the floor onto the crate is the run's own (he has the run-up). From the crate up
+  // to the stool and from the stool up to the table top it is a swipe up each: he lands, skids to the edge, crouches and looks up at
+  // the next step - and waits there for it.
+  //   THE WINDOW for a step opens as he takes off for the step below it (the stool's: as he leaves the floor for the crate - a swipe
+  //   up a beat early, even in the air, is kept, and he goes straight on without stopping) and closes when the mop lands on him.
+  //   One swipe per step: a second one before he has left the step below is not kept. In this stretch a swipe up is the climb's,
+  //   never a jump in place.
+  //   LATE: the mop man comes up behind him as soon as he stands there (the lens swings round so he is in the picture), winds up and
+  //   swats (MW: ~1.4 s after he stopped). A swipe during the wind-up still gets him away - the mop smacks the empty step. Caught: the
+  //   mop sends him flying and the run starts again (one hit = back to the start, like every other hit).
+  const HOPS = PA.yFn.hops;      // [floor -> crate, crate -> stool, stool -> table]
+  const CL = {
+    zone: [sC0 - 1.5, HOPS[2].b], at: [HOPS[1].a, HOPS[2].a],
+    brake: [Math.min(2.0, HOPS[1].a - HOPS[0].b), Math.min(2.0, HOPS[2].a - HOPS[1].b)],      // (he lands and skids to the edge in this far)
+    hintAt: [HOPS[0].b - 1, HOPS[1].b - 1],      // (the bots' hint, and the hand: from just before he lands on the step below)
+    HAND: { stroke: 0.55, loop: 0.95 },          // (the hand's stroke ends 0.55 s in - about as he stops - and goes again every 0.95 s)
+    LENS: { yaw: 1.45, dist: 52, height: 24, lookY: 10, ahead: 0, toMan: 0.4 },
+    HZ: { type: 'mop', item: 'mop', kind: 'climb', lanes: [], failCount: 0 },
+    given: [false, false], hold: -1, holdT: 0, lensK: 0, swung: false, handT: 0, crouch: 0,
+  };
+  CL.reset = () => { CL.given = [false, false]; CL.hold = -1; CL.holdT = 0; CL.lensK = 0; CL.swung = false; CL.handT = 0; CL.crouch = 0; };
+  CL.step = () => (!CL.given[0] ? 0 : !CL.given[1] ? 1 : -1);
+  CL.isOpen = (k, s) => (k === 0 ? s >= CL.zone[0] : s > CL.at[0]);
+  game.climb = CL;
+  { // the swipe up, in the climb's stretch, is the climb's
+    const plInput = game.player.input.bind(game.player);
+    game.player.input = (d) => {
+      const c = game.clip;
+      if (d === 'up' && c === runA && game.state === 'play' && c.s >= CL.zone[0] && c.s < CL.zone[1]) { const k = CL.step(); if (k >= 0 && CL.isOpen(k, c.s)) { CL.given[k] = true; game.player.emit('climb', k); } return; }
+      plInput(d);
+    };
+  }
+  { // the run's clock, held at the edge of a step until its swipe: he brakes (constant deceleration over CL.brake) and stands
+    const runUpd = runA.update;
+    runA.update = function (dt, dtReal) {
+      const g = this.game;
+      if (g.state === 'play') {
+        let hold = -1, want = 0;
+        for (let k = 0; k < 2; k++) {
+          const a = CL.at[k], B = CL.brake[k], s = this.s;
+          if (CL.given[k] || s < a - B - 1e-6 || s > a + 1e-6) continue;
+          const d = a - s, v = SPEED * Math.sqrt(clamp(d / B));
+          let sn = s + v * dt; if (sn > a || d < 0.03) sn = a;
+          this.s = sn - this.speed * dt;      // (the run adds its own stride below)
+          want = 1 - v / SPEED; if (sn >= a) { hold = k; want = 1; }
+          break;
+        }
+        if (hold !== CL.hold) { CL.hold = hold; CL.holdT = 0; } else if (hold >= 0) CL.holdT += dt;
+        CL.crouch = damp(CL.crouch, want, want > CL.crouch ? 14 : 30, dt);
+        if (hold >= 0 && CL.holdT > 0.12) CL.swung = true;
+        const lw = CL.swung && this.s < sTable - 0.2 ? 1 : 0; CL.lensK = damp(CL.lensK, lw, lw ? 3 : 4, dt);
+      }
+      runUpd.call(this, dt, dtReal);
+    };
+  }
+  // his crouch at the edge: gathered, nose up at the next step, ears pricked (a layer over whatever the run poses: Mouse.override)
+  const SWAT = { p0: V(), vx: 0, vz: 0, vy: 20, g: 50, yaw: 0, down: false, tl: 0 };
+  const _cp = makePose();
+  const climbPose = (t, dt, time) => {
+    const w = CL.crouch; if (w < 0.002 || game.clip !== runA) return;
+    POSES.idle(_cp, time);
+    _cp.lean += 0.2; _cp.hipY -= 0.05; _cp.pelvis -= 0.06; _cp.headP -= 0.3 + 0.03 * Math.sin(time * 13); _cp.headY *= 0.4; _cp.lookY = 0.45; _cp.earB = 0.55; _cp.eye = 1.25; _cp.brow = -0.25; _cp.tailUp = 0.22;
+    for (const k of POSE_KEYS) t[k] += (_cp[k] - t[k]) * w;
+  };
+
+  // ---- THE MOP MAN at the climb (crowd.js's mopper: his own rounds everywhere else). Out of the picture until the rat stands and
+  // waits on a step: then he comes up behind him (from behind the lens, along the way the rat came), stops a mop's length off, winds
+  // up over his shoulder and brings the mop down on the step. He swings once per step he waits on; a swing that has started is
+  // finished. When the rat is up on the table and the man is out of the picture he goes back to his corner.
+  const MW = { walk: 0.75, wind: 0.45, strike: 0.2, follow: 0.55, reach: 2.5 };      // (s after the rat stops: the walk in, the wind-up, the blow; the mop head's reach on him)
+  const MM = { on: false, ph: 'off', k: 0, sk: 0, st: 0, walkPh: 0, said: false, home: mopW ? mopW.h.root.position.clone() : V(0, 0, 0), homeYaw: mopW ? mopW.h.root.rotation.y : 0, vel: 0, hit: false, spot: V(), rat: V(), head: V(), dir: V(0, -1, 0), len: 10, pivot: V(), th: -1.2 };
+  const _m1 = V(), _m2 = V(), _m3 = V(), _mA = V(), _mB = V(), _mC = V(), _dR = V(), _dU = V(), _dI = V(), _mf = {}, UPV = V(0, 1, 0), _q1 = new THREE.Quaternion(), _q0 = new THREE.Quaternion();
+  const slerpDir = (out, a, b, t) => { _q1.setFromUnitVectors(a, b); _q0.identity().slerp(_q1, t); return out.copy(a).applyQuaternion(_q0); };
+  const manSpot = (k, out) => { const f = PA.at(CL.at[k], _mf), al = k ? 9.5 : 7.8, lat = k ? -5.5 : -1.8; return out.set(f.x - f.fx * al + f.rx * lat, 0, f.z - f.fz * al + f.rz * lat); };
+  const manLurk = (k, out) => { manSpot(k, out); return out.set(out.x + 3, 0, L.hot.z1 + 1.7); };      // (he comes from the stove fronts, on the far side: never past the lens, out of its picture until it swings)
+  const ratOn = (k, out) => { const f = PA.at(CL.at[k], _mf); return out.set(f.x, plats[k + 1].y + 1.0, f.z); };
+  const manOff = () => { if (!mopW) return; MM.on = false; MM.ph = 'off'; MM.said = false; const r = mopW.h.root; r.position.copy(MM.home); r.rotation.set(0, MM.homeYaw, 0); r.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; };
+  if (mopW) { const base = mopW.update; mopW.update = (dt, g) => { if (!MM.on) base(dt, g); }; }
+  /** the man's acting at the climb, every frame (from the level's update: never skipped, the blow is checked here) */
+  const manUpdate = (g, dt) => {
+    const h = mopW.h, p = h.pose, r = h.root, mop = mopW.prop, k = CL.hold, play = g.state === 'play' && g.clip === runA;
+    // what he does
+    if (MM.ph === 'strike' || MM.ph === 'follow') MM.st += dt;
+    else if (k >= 0 && play) {
+      if (MM.k !== k || MM.ph === 'stand' || MM.ph === 'off') MM.k = k;
+      const T = CL.holdT; manSpot(k, MM.spot);
+      if (T < MW.walk) { MM.ph = 'walk'; const dx = MM.spot.x - r.position.x, dz = MM.spot.z - r.position.z, d = Math.hypot(dx, dz), v = Math.min(18, d / Math.max(0.12, MW.walk - T)); if (d > 0.05) { const st = Math.min(d, v * dt); r.position.x += dx / d * st; r.position.z += dz / d * st; MM.walkPh += dt * (4 + 0.55 * v); } MM.vel = v; }
+      else if (T < MW.walk + MW.wind) { MM.ph = 'wind'; r.position.lerp(MM.spot, 1 - Math.exp(-12 * dt)); }
+      else { MM.ph = 'strike'; MM.st = 0; MM.sk = k; g.audio?.sfx('swish', 1.3); }
+    } else if (MM.ph === 'wind') { MM.ph = 'strike'; MM.st = 0; MM.sk = MM.k; g.audio?.sfx('swish', 1.3); }      // (he has wound up: he brings it down anyway, on the empty step)
+    else if (MM.ph === 'walk') MM.ph = 'stand';
+    if (MM.ph === 'strike' && MM.st >= MW.strike) { MM.ph = 'follow'; MM.st -= MW.strike; if (!MM.hit) { g.audio?.sfx('thud', 1.2); g.fx.dust(MM.head.x, MM.head.y - 0.3, MM.head.z, 7, 4, 0.5); g.director.impact?.(0.25, 0, 0.2); } }
+    if (MM.ph === 'follow' && MM.st >= MW.follow) { MM.ph = 'stand'; MM.hit = false; }
+    // he faces the rat (where he waits, or where he is)
+    ratOn(MM.ph === 'strike' || MM.ph === 'follow' ? MM.sk : MM.k, MM.rat);
+    const tgt = k >= 0 || MM.ph === 'strike' || MM.ph === 'follow' ? MM.rat : mouse.root.position;
+    r.rotation.y = dampAngle(r.rotation.y, Math.atan2(tgt.x - r.position.x, tgt.z - r.position.z), MM.ph === 'walk' ? 8 : 12, dt);
+    // the body
+    HP.stand(p, mopW.t);
+    const yaw = r.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw), M = r.position;
+    const wk = MM.ph === 'wind' ? smooth((CL.holdT - MW.walk) / MW.wind) : MM.ph === 'strike' || MM.ph === 'follow' ? 1 : 0;
+    const sk = MM.ph === 'strike' ? ease.inCubic(clamp(MM.st / MW.strike)) : MM.ph === 'follow' ? 1 - 0.6 * smooth(MM.st / MW.follow) : 0;
+    if (MM.ph === 'walk') HP.walk(p, MM.walkPh, Math.min(1.1, 0.4 + MM.vel * 0.06), 0);
+    HP.smash(p, wk * (1 - sk), sk, 1);
+    p.twist += 0.3 * wk * (1 - sk) - 0.25 * sk; p.lean += -0.08 * wk * (1 - sk) + 0.12 * sk; p.bend += 0.25 * sk; p.brow = lerp(p.brow, 0.9, Math.max(wk, 0.4)); p.mouth = Math.max(p.mouth, 0.45 * wk);
+    lookAt(h, MM.rat, 0.8);
+    // the mop: a handle swung round his hands (the pivot) - ready (the head down on the tiles in front of him, his hands half way
+    // up the handle), raised (his hands slide to its end, the head swung up his right side to high behind his right shoulder),
+    // brought down over the top onto the step where the rat is (the hands slide back), and dragged off it
+    const fk = MM.ph === 'follow' ? smooth(MM.st / MW.follow) : 0, sw = MM.ph === 'strike' ? sk : MM.ph === 'follow' ? 1 : 0;
+    const at = (o, a, b, c, y) => o.set(M.x + fx * a + rx * b, y, M.z + fz * a + rz * b);
+    const pv = _m1.copy(at(_mA, 2.0, 0.6, 0, 10.5)).lerp(at(_mB, 0.3, 1.3, 0, 16), wk * (1 - sw)).lerp(at(_mC, 2.6, 0.8, 0, 11.5), sw * (1 - fk)).lerp(at(_mA, 2.2, 0.6, 0, 10.8), fk);
+    _dR.set(fx * 0.34 + rx * 0.1, -0.94 + 0.03 * Math.sin(MM.walkPh), fz * 0.34 + rz * 0.1).normalize();      // ready
+    _dU.set(-fx * 0.35 + rx * 0.5, 0.79, -fz * 0.35 + rz * 0.5).normalize();                                // raised
+    _dI.set(MM.rat.x - pv.x, MM.rat.y - 0.55 - pv.y, MM.rat.z - pv.z); const lenImp = Math.min(15, _dI.length()); _dI.normalize();      // onto the step
+    let len;
+    if (MM.ph === 'strike') { slerpDir(MM.dir, _dU, _dI, sk); len = lerp(14, lenImp, sk); }
+    else if (MM.ph === 'follow') { slerpDir(MM.dir, _dI, _dR, 0.85 * fk); len = lerp(lenImp, 10, fk); }
+    else { slerpDir(MM.dir, _dR, _dU, wk); len = lerp(10, 14, wk); }
+    MM.head.copy(pv).addScaledVector(MM.dir, len); MM.len = len;
+    h.apply(dt);
+    if (mop) { mop.position.copy(MM.head); mop.quaternion.setFromUnitVectors(UPV, _m2.copy(MM.dir).negate()); mop.visible = r.visible; }
+    h.reach(-1, _m2.copy(MM.head).addScaledVector(MM.dir, -(len + 2.0)), _m3.set(M.x + rx * 9, 8, M.z + rz * 9));
+    h.reach(1, _m2.copy(MM.head).addScaledVector(MM.dir, -(len - 1.0)), _m3.set(M.x - rx * 9, 7, M.z - rz * 9));
+    // his line, as he winds up (heard from where he is)
+    if (MM.ph === 'wind' && !MM.said && play) { MM.said = true; const hp = h.headPos(_m3); g.say('SCIÒ! SCIÒ!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.7, kind: 'shout', lead: true }); const at = V(); g.audio?.voice('waiter', 'SCIÒ! SCIÒ!', 1, () => h.headPos(at)); }
+    // THE BLOW: the mop head on him while he still stands on that step
+    if (MM.ph === 'strike' && play && CL.hold === MM.sk && !MM.hit && MM.head.distanceTo(_m2.set(mouse.root.position.x, mouse.root.position.y + 1.0, mouse.root.position.z)) < MW.reach) {
+      MM.hit = true; const dx = mouse.root.position.x - M.x, dz = mouse.root.position.z - M.z, d = Math.hypot(dx, dz) || 1;
+      CL.HZ.failCount++; g.fail('bonk', { hazard: CL.HZ, swat: { x: dx / d, z: dz / d } });
+    }
+  };
   // THE CHAOS (chaos.js) takes over from the table: it replaces the old shock / hunt / bowl / door / exit, which are still
   // built below but no longer played
   let chaos = null;
@@ -705,13 +1046,14 @@ export function buildStory(game) {
   const YELLS = ['FERMATI!', 'LADRO!', 'IL MIO FORMAGGIO!', 'TI PRENDO!'];
 
   // ================================================================== title: the poster (the delivery corner, the approved frame)
-  const titlePose = (p) => { const t = R.tt || 0; p.eye = 1.16; p.brow = -0.05; p.mouth = 0; p.headY = 0.28 * Math.sin(t * 0.45); p.headP -= 0.12; p.lookY = 0.1; p.tailUp = 0.08; };
+  // (round 4: no cheese yet - the opening is where he finds it. Sitting up in the aisle, nose up, sniffing the air: he has smelt something)
+  const titlePose = (p) => { const t = R.tt || 0, sn = smooth(Math.sin(t * 0.9 + 1) * 3 - 1.8); p.eye = 1.16; p.brow = -0.05; p.mouth = 0; p.headY = 0.28 * Math.sin(t * 0.45) * (1 - 0.5 * sn); p.headR = 0.04 * Math.sin(t * 0.55); p.headP -= 0.12 + 0.12 * sn - 0.035 * Math.sin(t * 24) * sn; p.lookY = 0.1 + 0.1 * sn; p.earB -= 0.1 * sn; p.tailUp = 0.08; };
   const TITLE = { cam: [35.5, 3.5, 5.0, -10, 8, 0.9], fov: 31, yaw: 1.5 };
   const titleShot = (g, t) => {
     R.tt = t;
-    // (round 3: where the opening finds him - in the pass aisle under a lamp, the cheese in his teeth, looking back at us; the aisle he
+    // (round 3: in the pass aisle under a lamp, looking back at us; the aisle he
     // will run down stretching away behind him to the sunlit west windows)
-    PTU.at(0, opF); mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, TITLE.yaw, 0); mouse.setState('freeze', 0.01); mouse.override = titlePose; mouse.cheeseVisible = true; g.groundY = 0;
+    PTU.at(0, opF); mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, TITLE.yaw, 0); mouse.setState('grab', 0.01); mouse.override = titlePose; mouse.cheeseVisible = false; g.groundY = 0; wedge.visible = false;
     dir.held(0.35); const a = Math.sin(t * 0.22), C0 = TITLE.cam;
     dir.free(C0[0] + 0.25 * a, C0[1] + 0.05 * Math.sin(t * 0.4), C0[2] + 0.1 * a, C0[3], C0[4], C0[5], TITLE.fov, 0, 72);
     g.dofScale = 6; g.focusPoint?.set(opF.x, 1.6, opF.z); g.focusSet = true;
@@ -729,7 +1071,9 @@ export function buildStory(game) {
   const camP = game.app.camera.position, near = (o, r) => (o.x - camP.x) ** 2 + (o.z - camP.z) ** 2 < r * r;      // (horizontal distance to the lens)
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
+    if (g.state !== 'play' && LS.shown) hand(g, null);      // (a hit: the hand goes with the picture - it is back on the next run)
     broom.root.visible = g.state !== 'title';      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
+    if (g.state !== 'title' && c !== opening) { if (wedge.visible) wedge.visible = false; if (!mouse.cheeseVisible) mouse.cheeseVisible = true; }      // (the cheese he found is his from then on: whatever way the opening was left - a tap, a restart, a tool jumping clips)
     // (round 3: before the table nobody may be on his way, or walking about beside it - "the people start only when he gets onto the
     // table". Until he is up the crate (sC0): the store porter is held at the cooler door, out of the way, and the mop man has gone
     // for clean water, his mop with him - his corner of the west floor is right beside the run. Both go and come back only while
@@ -742,7 +1086,10 @@ export function buildStory(game) {
     // it he would be a giant a few strides away. Away and back only while out of the picture)
     // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
     if (c !== tutorial && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
-    if (mopW) { mopW.away = early; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
+    // (... except at the climb: while the rat waits on a step he comes up behind him - spawned behind the lens, out of the picture)
+    if (mopW && !MM.on && c === runA && g.state === 'play' && CL.hold >= 0) { MM.on = true; MM.ph = 'stand'; MM.said = false; MM.hit = false; MM.k = CL.hold; manLurk(CL.hold, mopW.h.root.position); { const sp = manSpot(CL.hold, _w), lp = mopW.h.root.position; mopW.h.root.rotation.set(0, Math.atan2(sp.x - lp.x, sp.z - lp.z), 0); } mopW.h.root.visible = true; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = true; }
+    if (mopW && MM.on) { mopW.away = false; manUpdate(g, dt); if ((c !== runA || runA.s > sTable + 4 || g.state === 'title') && g.state !== 'fail' && !inView(g, mopW.h.root.position.x, mopW.h.root.position.z)) manOff(); }
+    else if (mopW) { mopW.away = early; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
     if (c === runC) {
@@ -778,7 +1125,7 @@ export function buildStory(game) {
     for (const h of lensPeople) {
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
-      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c)))) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
+      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
       if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };
@@ -797,7 +1144,8 @@ export function buildStory(game) {
       // opening lays them out again), and the people who must not be about before the table are gone already - the mop man and his
       // mop off for water, the porter back at the cooler door)
       LS.fromTut = false; for (const Ls of lessons) Ls.root.visible = false;
-      if (mopW) { mopW.away = true; mopW.h.root.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; }
+      if (mopW) { manOff(); mopW.away = true; mopW.h.root.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; }
+      CL.reset();
       if (porter) { porter.hold = true; porter.h.root.visible = false; porter.h._lensHid = false; porter.state = 0; porter.wait = 0.95; porter.vel = 0; porter.h.root.position.set(-106, 0, -41.5); porter.h.root.rotation.set(0, -Math.PI / 2, 0); }
       for (const h of [...KH, ...lessons]) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
       chef.h.root.visible = true; chef.h._lensHid = false;      // (the bowl fling hides him from its lens: he is back at his pot)
@@ -832,9 +1180,18 @@ export function buildStory(game) {
       const flat = kind === 'flat';
       mouse.override = null; mouse.setState(flat ? 'idle' : 'dazed', 0.05); mouse.squashExtra = flat ? 0.1 : 1;
       if (kind === 'splat') g.fx.chunks(mouse.root.position.x, 1, mouse.root.position.z, 12, [0.75, 0.06, 0.03], 6, 0.4);
+      // the mop at the climb: swatted off the step, he flies - away from the man, up, tumbling - and comes down on the tiles
+      const sw = g.failInfo?.swat; if (sw) { SWAT.down = false; SWAT.tl = 0; mouse.setState('tumble', 0.04); SWAT.p0.copy(mouse.root.position); SWAT.vx = sw.x * 11; SWAT.vz = sw.z * 11; SWAT.yaw = mouse.root.rotation.y; g.groundY = 0; }
     },
-    failUpdate(g, kind, t) { if (kind === 'flat') mouse.squashExtra = t < 0.36 ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - 0.36) / 0.42))); },      // (flat as a pancake ... and boing, back up, before the iris closes)
-    failReset(g) { mouse.root.rotation.set(0, mouse.root.rotation.y, 0); },
+    failUpdate(g, kind, t) {
+      if (kind === 'flat') mouse.squashExtra = t < 0.36 ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - 0.36) / 0.42)));      // (flat as a pancake ... and boing, back up, before the iris closes)
+      if (g.failInfo?.swat && !g.rewound) {      // (until the iris has shut: then the run is back at its start)
+        const y = SWAT.p0.y + SWAT.vy * t - 0.5 * SWAT.g * t * t, p = mouse.root.position; if (y > 0) SWAT.tl = t; const tf = Math.min(t, SWAT.tl);
+        p.set(SWAT.p0.x + SWAT.vx * tf, Math.max(0, y), SWAT.p0.z + SWAT.vz * tf);
+        if (y > 0) { mouse.root.rotation.set(-t * 11, SWAT.yaw + t * 3, t * 4); } else { mouse.root.rotation.set(0, SWAT.yaw + 1.2, 0); if (!SWAT.down) { SWAT.down = true; g.fx.dust(p.x, 0, p.z, 5, 3, 0.4); g.audio?.sfx('land', 0.8); mouse.setState('dazed', 0.06); } }
+      }
+    },
+    failReset(g) { mouse.root.rotation.set(0, mouse.root.rotation.y, 0); SWAT.down = false; },
     resultsShot(g, dt) { mouse.setState('idle', 0.3); },
   };
 }

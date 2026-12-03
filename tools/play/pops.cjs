@@ -23,7 +23,7 @@ const { open } = require('./serve.cjs');
         return { on: !behind && Math.abs(pr.x) < 1 + rs * 0.9 / fr.aspect && Math.abs(pr.y) < 1 + rs * 0.9, x: pr.x, size: rs, d };
       };
       let prev = objs.map((ob) => vis(ob.o));
-      for (let i = 0; i < 60 * 40; i++) {
+      for (let i = 0; i < 60 * 60; i++) {      // (60 s of sim: the whole run with its 7 s opening)
         if (g.state === 'results') break;
         if (g.state === 'play' && g.clip.type === 'run' && g.clip.lastHint?.length) g.player.input(g.clip.lastHint[0]);
         g.update(1 / 60); a.particles.update(1 / 60); cam.updateMatrixWorld();

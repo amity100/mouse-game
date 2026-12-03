@@ -10,7 +10,7 @@ const { open } = require('./serve.cjs');
     await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     const r = await p.evaluate(() => {
       const a = window.__app, g = a.game; g.startRun(false); const top = [], per = {};
-      for (let i = 0; i < 60 * 40; i++) {
+      for (let i = 0; i < 60 * 70; i++) {      // (70 s of sim: the whole run with its 7 s opening, up to the end card)
         if (g.state === 'results') break;
         if (g.state === 'play') a.bot();
         const dt = g.update(1 / 60) ?? 0; a.ambient.update(dt, a.camera.position); a.particles.update(dt); a.lights.update(a.focus, dt);

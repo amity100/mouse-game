@@ -1,4 +1,4 @@
-// node tools/play/restart.cjs <seed> [clip:k ... again] : ONE HIT = BACK TO THE START, checked. Plays the run on the autopilot, except that
+// node tools/play/restart.cjs <seed> [clip:k ... climb:1 climb:2 ... again] : (climb:k = late for the climb's k-th step: the mop) ONE HIT = BACK TO THE START, checked. Plays the run on the autopilot, except that
 // it lets the k-th threat that asks for a move in <clip> hit him once (default: kitchen:1, table:1, traffic:1, tutorial:1 - a lesson
 // missed: a stumble, no fail, the rest of the run the same); then the autopilot
 // plays the restart to the end card. Checks: exactly one fail; no page errors; the restart picks up at the retry point; every threat
@@ -20,14 +20,18 @@ const { open } = require('./serve.cjs');
       const vis = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
       const inPic = (ob) => { const c = ob.o.getWorldPosition(cam.position.clone()); c.y += ob.r; const v = c.clone().applyMatrix4(cam.matrixWorldInverse); if (-v.z < 1) return false; const pr = c.clone().project(cam), rs = ob.r / (Math.tan(cam.fov * Math.PI / 360) * -v.z); return Math.abs(pr.x) < 1 + rs * 0.9 / cam.aspect && Math.abs(pr.y) < 1 + rs * 0.9 ? { on: Math.abs(pr.x) <= 1, x: pr.x, size: rs } : false; };
       let prev = people.map((ob) => vis(ob.o)), cutFrame = false;
-      for (let i = 0; i < 60 * 80; i++) {
+      for (let i = 0; i < 60 * 120; i++) {      // (120 s of sim: a whole run with the opening, then the AGAIN run)
         const t = i / 60, c = g.clip;
         if (g.state === 'results') { if (clipName === 'again' && pass === 0) { pass = 1; passes.push([]); seen.push(new Set()); sampled = false; g.startRun(true); cutFrame = true; continue; } break; }      // (AGAIN from the end card: what it switches as it cuts to the kitchen is not a pop)
         if (g.state === 'play' && c.type === 'run') {
           const h = c.lastHint && c.lastHint.length ? c.lastHint.join() : '';
           if (h && h !== key && c.name === clipName && !skipH && pass === 0) { n++; if (n === k) skipH = c.hazards.filter((z) => !z.off && z.locked && !z.passed && (z.sHit - c.s) / c.speed > 0 && z.inDanger(g.player)).sort((x, y) => x.sHit - y.sHit)[0] || null; }
           key = h;
-          if (h && !(skipH && pass === 0 && !skipH.passed)) g.player.input(c.lastHint[0]);      // (round 3: once the skipped threat is behind him - a lesson, which never fails him - he plays on)
+          // (climb:1 / climb:2 - the climb's own late case, story.js CL: no swipe for the crate -> stool step / the stool -> table step,
+          // so the mop man's blow lands; the second pass climbs on the hint)
+          const late = clipName === 'climb' && pass === 0 && c.name === 'kitchen' && g.climb && g.climb.step() === k - 1 && c.s >= g.climb.zone[0] && c.s < g.climb.zone[1];
+          if (late) skipH = { type: 'mop', item: k === 1 ? 'mop on the crate' : 'mop on the stool' };
+          if (h && !late && !(skipH && pass === 0 && !skipH.passed)) g.player.input(c.lastHint[0]);      // (round 3: once the skipped threat is behind him - a lesson, which never fails him - he plays on)
           for (const z of c.hazards) if (!z.off && z.locked && z.active && !seen[pass].has(z) && (z.sHit - c.s) / c.speed < 1.25 && (z.sHit - c.s) / c.speed > 0) { seen[pass].add(z); passes[pass].push(`${c.name}:${z.item || z.variant || z.type}@${z.sHit.toFixed(1)}[${z.lanes.join(',')}]`); }
           if (c.name === 'kitchen' && c.s >= 15 && !sampled) { sampled = true; a.frame(1 / 60); calls.push(a.gfx.stats.calls); }
         }

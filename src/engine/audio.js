@@ -68,6 +68,22 @@ export const SYNTH_FALLBACK = false;
 export const SYNTH_MUSIC = false;
 const MUSIC_LVL = 0.42;    // the generated music's level (its file is -18 LUFS; the voices are -16, the room beds -24) ...
 const MUSIC_DUCK = 0.4;    // ... under a voice line
+// A LINE FROM A DISTANCE (voice(who, text, power, at)): a speaker the rat is still running towards (or away from) is heard as far
+// as he is - quieter, duller (a low-pass), with more of the room in it, and pushing the music and the room down less. Within NEAR
+// a line plays exactly as a near line always has (no filter, the full duck). Units: the world's (the rat is ~4.7 long, a man's
+// head ~16 up: a man right beside the rat is ~15-20 away). Updated every frame while the line plays.
+export const VDIST = {
+  near: 20, far: 125,             // full near mix up to NEAR; no duck at all from FAR
+  roll: 0.8, floor: 0.16,         // gain = (NEAR / d) ^ roll, never below floor (-16 dB)
+  fc: 17000, fcRoll: 1.25, fcMin: 1100,   // the low-pass: fc (NEAR / d) ^ fcRoll (no filter in the near range)
+  wet: 0.22,                      // a far line keeps more of the room: an extra reverb send up to this (x the far-ness)
+};
+/** the mix of a line from distance d: { g: gain, fc: low-pass cutoff, dk: how deep it ducks the music / room (1 = a near line), wet } */
+export function vdist(d) {
+  const D = VDIST; if (!(d > D.near)) return { g: 1, fc: 20000, dk: 1, wet: 0 };
+  const r = D.near / d, far = Math.min(1, (d - D.near) / (D.far - D.near));
+  return { g: Math.max(D.floor, Math.pow(r, D.roll)), fc: Math.max(D.fcMin, D.fc * Math.pow(r, D.fcRoll)), dk: 1 - far, wet: D.wet * far };
+}
 const MUSIC_CUE = 'sting'; // the sfx that starts it: the chef's scream at the table is the film's only sting (chef.js)
 const GATE_N = 4;          // the boot waits for the first GATE_N sprites of the load order (the opening's bed, chef, sfx, crew)
 const GATE_MS = 6000;      // ... but never longer than this: then the title comes up and whatever is not decoded yet is silent
@@ -85,7 +101,10 @@ export class AudioSys {
     this.ctx = null; this.ready = false; this.musicBuf = null; this.musicBuf2 = null; this.musicSrc = null; this.musicSrc2 = null;
     this.rate = 1; this.ts = 1; this.duckT = 0; this.sceneName = ''; this.muted = false; this.base = 1; this.frozen = false; this.wantMusic = false;
     this.live = 0; this.voices = 0; this.scn = SCN.intro; this._duck = false; this._slow = false; this.tickN = 0; this.driftT = 0;
-    this.gm = null; this._gmWant = false; this._vxBy = {};      // the generated music: what is playing; whether it is wanted (starts when decoded)
+    this.gm = null; this._gmWant = false; this._vxBy = {};
+    // lines from a distance (voice(..., at)): the ones still playing, the listener (ear: a position {x,y,z} or a function returning
+    // one - the game sets it to the rat), the duck depth now (0..1: 1 = a near line), and the per-line record for the checks
+    this._pvx = []; this.ear = null; this._dk = 0; this._dkMix = 0; this.vxDist = [];      // the generated music: what is playing; whether it is wanted (starts when decoded)
     this.musicOn = SYNTH_MUSIC || (typeof location !== 'undefined' && /[?&]music=1(&|$)/.test(location.search || ''));
     this.synth = SYNTH_FALLBACK || (typeof location !== 'undefined' && /[?&]synthfb=1(&|$)/.test(location.search || ''));
     // generated clips: manifest, decoded sprites (file -> AudioBuffer), indexes, the playing bed, counters for the checks
@@ -208,11 +227,13 @@ export class AudioSys {
     this._mix(t, tc);
   }
   _mix(t, tc = 0.12) {
-    const S = this.scn, d = this.duckT > 0;
-    this.busA.gain.setTargetAtTime(S.amb * (d ? 0.55 : 1), t, d ? 0.06 : Math.max(tc, 0.25));
-    if (this.busB) this.busB.gain.setTargetAtTime(this.bedLive ? S.amb * (BED_LVL[this.sceneName] || 1) * (d ? 0.6 : 1) * (this._slow ? 0.5 : 1) : 0, t, d ? 0.07 : Math.max(tc, 0.3));
-    if (this.busGM) this.busGM.gain.setTargetAtTime(MUSIC_LVL * (d ? MUSIC_DUCK : 1) * (this._slow ? 0.7 : 1), t, d ? 0.08 : 0.35);
-    if (!this.frozen) this.busM.gain.setTargetAtTime(this.musicSrc ? S.mus * (d ? 0.38 : 1) : 0, t, d ? 0.06 : Math.max(tc, 0.2));
+    // (k: how deep the duck is now - 1 under a near line, exactly the old duck; less under a line from far off; 0 none)
+    const S = this.scn, k = this._dk, d = k > 0.001, D = (v) => 1 - (1 - v) * k;
+    this._dkMix = k;
+    this.busA.gain.setTargetAtTime(S.amb * D(0.55), t, d ? 0.06 : Math.max(tc, 0.25));
+    if (this.busB) this.busB.gain.setTargetAtTime(this.bedLive ? S.amb * (BED_LVL[this.sceneName] || 1) * D(0.6) * (this._slow ? 0.5 : 1) : 0, t, d ? 0.07 : Math.max(tc, 0.3));
+    if (this.busGM) this.busGM.gain.setTargetAtTime(MUSIC_LVL * D(MUSIC_DUCK) * (this._slow ? 0.7 : 1), t, d ? 0.08 : 0.35);
+    if (!this.frozen) this.busM.gain.setTargetAtTime(this.musicSrc ? S.mus * D(0.38) : 0, t, d ? 0.06 : Math.max(tc, 0.2));
   }
 
   // ------------------------------------------------------------------ music
@@ -368,7 +389,12 @@ export class AudioSys {
       if (this.musicSrc && !this.frozen) { const r = (this.base || 1) * (0.55 + 0.45 * Math.min(1, ts)); if (Math.abs(r - this.rate) > 0.003) { this.rate = r; this._mrate((p) => p.setTargetAtTime(r, t, 0.06)); } }
       const slow = ts < 0.6; if (slow !== this._slow) { this._slow = slow; this.lp.frequency.setTargetAtTime(slow ? 1800 : 18000, t, 0.08); this._mix(t, 0.15); }
       if (this.duckT > 0) this.duckT -= dt;
-      const d = this.duckT > 0; if (d !== this._duck) { this._duck = d; this._mix(t); }
+      // the lines from a distance: each followed as it plays (the speaker and the rat both move); the duck is as deep as the nearest
+      // line playing (a near line, duckT, is the full depth)
+      let dk = this.duckT > 0 ? 1 : 0;
+      if (this._pvx.length) dk = Math.max(dk, this._pvUpdate(t));
+      if (Math.abs(dk - this._dk) > 0.03 || (dk === 0) !== (this._dk === 0)) { this._dk = dk; }
+      const d = this._dk > 0; if (d !== this._duck || Math.abs(this._dk - this._dkMix) > 0.03) { this._duck = d; this._mix(t); }
       // living ambience: beds drift, random events fire
       const S = this.scn, ev = this.ev;
       // the generated bed is the whole room: no synthesised drift, events or walla (and none at all with the fallback off:
@@ -727,18 +753,70 @@ export class AudioSys {
   // ------------------------------------------------------------------ voices
   // Formant synthesis: a jittery, vibrating glottal saw -> spectral tilt -> four vowel formants (+ chest),
   // noise bursts for consonants, Italian stress (penultimate syllable) and a shouted pitch contour.
-  voice(who, text, power = 1) {
+  /**
+   * a line. who: the role (lines.js), text: the words, power: how hard it is shouted (0.4..2).
+   * at (optional): WHERE it comes from - a position {x,y,z} (read every frame while the line plays: pass a live vector to follow a
+   * moving speaker), a function returning a position or a distance (called every frame), or a fixed distance (a number). The line
+   * is then heard from that far from the listener (this.ear: the rat) - see VDIST / vdist(). Without it: a near line, as always.
+   */
+  voice(who, text, power = 1, at = null) {
     if (!this.ready) return;
     const p = typeof power === 'number' && isFinite(power) ? Math.max(0.4, Math.min(2, power)) : 1;
     const id = who + ': ' + text;
     try { const c = this._pickVoice(who, text); if (c) {
       // one man, one line at a time: a new line from the same speaker cuts the one he is still saying (he interrupts himself)
-      const pv = this._vxBy[who]; if (pv && pv.end > this.ctx.currentTime + 0.05) { const t = this.ctx.currentTime; try { pv.g.gain.cancelScheduledValues(t); pv.g.gain.setTargetAtTime(0, t, 0.02); pv.s.stop(t + 0.12); } catch {} this._log('voice', who + ': ' + pv.text, 'cut by his next line'); }
-      if (this.vxLive >= 4) { this._log('voice', id, 'dropped (4 voices busy)'); return; } const d = this._play(c, this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true); if (d > 0) { this._vxBy[who] = { ...this._last, text }; this.stats.voiceClips++; this._log('voice', id, 'clip' + (norm(c.text) === norm(text) ? '' : ' (as "' + c.text + '")')); this.duck(Math.min(2.6, d + 0.2)); return; } } } catch {}
+      const pv = this._vxBy[who]; if (pv && pv.end > this.ctx.currentTime + 0.05) { const t = this.ctx.currentTime; try { pv.g.gain.cancelScheduledValues(t); pv.g.gain.setTargetAtTime(0, t, 0.02); pv.s.stop(t + 0.12); } catch {} if (pv.ch) pv.ch.cut = true; this._log('voice', who + ': ' + pv.text, 'cut by his next line'); }
+      if (this.vxLive >= 4) { this._log('voice', id, 'dropped (4 voices busy)'); return; }
+      const ch = at != null ? this._pvChain(at) : null;
+      const d = this._play(c, ch ? ch.lp : this.busVX, Math.min(1.05, 0.62 + 0.3 * p), 1, true);
+      if (d > 0) {
+        this._vxBy[who] = { ...this._last, text, ch }; this.stats.voiceClips++; this._log('voice', id, 'clip' + (norm(c.text) === norm(text) ? '' : ' (as "' + c.text + '")'));
+        if (ch) { ch.who = who; ch.text = text; ch.t0 = this._last.end - d; ch.end = this._last.end; ch.rec = { who, text, dur: +d.toFixed(2), t0: +ch.t0.toFixed(3), t1: +ch.end.toFixed(3) }; this.vxDist.push(ch.rec); if (this.vxDist.length > 200) this.vxDist.shift(); this._pvx.push(ch); this._pvSet(ch, this.ctx.currentTime, true); this._pvSample(ch, 'start'); }
+        else this.duck(Math.min(2.6, d + 0.2));
+        return;
+      }
+      if (ch) this._pvFree(ch);
+    } } catch {}
     this.stats.voiceMissed++; this.stats.lastMissed = id + (this.man ? '' : ' (no manifest yet)');     // no clip (yet): silent, unless the fallback is on
     if (!this.synth) { this._log('voice', id, this.man ? 'silent (not decoded / no line)' : 'silent (no clips yet)'); return; }
     this.stats.voiceSynth++; this.stats.lastSynth = id + (this.man ? '' : ' (no manifest yet)'); this._log('voice', id, 'synth');
     try { const d = this._speak(who, text, p, null); if (d > 0) this.duck(Math.min(1.8, d + 0.25)); } catch {}
+  }
+  // ---- lines from a distance: lp (low-pass) -> dg (distance gain) -> the voice bus, and dg -> wet (more of the room) -> the reverb
+  _pvChain(at) {
+    const c = this.ctx, lp = c.createBiquadFilter(), dg = c.createGain(), wet = c.createGain();
+    lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = 20000; dg.gain.value = 1; wet.gain.value = 0;
+    lp.connect(dg); dg.connect(this.busVX); dg.connect(wet); wet.connect(this.rev);
+    return { lp, dg, wet, at, d: 0, m: null, cut: false };
+  }
+  _pvFree(ch) { try { ch.lp.disconnect(); ch.dg.disconnect(); ch.wet.disconnect(); } catch {} }
+  /** how far the line's source is from the listener now */
+  _pvDist(ch) {
+    let a = ch.at; if (typeof a === 'function') a = a();
+    if (typeof a === 'number') return a;
+    let e = this.ear; if (typeof e === 'function') e = e();
+    if (!a || !e) return 0;
+    return Math.hypot(a.x - e.x, (a.y || 0) - (e.y || 0), a.z - e.z);
+  }
+  _pvSet(ch, t, now = false) {
+    const d = this._pvDist(ch), m = vdist(d); ch.d = d; ch.m = m;
+    if (now) { ch.dg.gain.value = m.g; ch.lp.frequency.value = m.fc; ch.wet.gain.value = m.wet; return; }
+    ch.dg.gain.setTargetAtTime(m.g, t, 0.05); ch.lp.frequency.setTargetAtTime(m.fc, t, 0.05); ch.wet.gain.setTargetAtTime(m.wet, t, 0.05);
+  }
+  /** for the checks: what the line is now - its distance, and the gain / cut-off the graph really has (read back from the nodes) */
+  _pvSample(ch, k) { ch.rec[k] = { d: +ch.d.toFixed(1), g: +ch.dg.gain.value.toFixed(3), fc: Math.round(ch.lp.frequency.value), dk: +ch.m.dk.toFixed(2), tg: +ch.m.g.toFixed(3), tfc: Math.round(ch.m.fc) }; }
+  /** every frame: follow each line from a distance; returns the duck depth they ask for (the nearest one playing) */
+  _pvUpdate(t) {
+    let dk = 0;
+    for (let i = this._pvx.length - 1; i >= 0; i--) {
+      const ch = this._pvx[i];
+      if (ch.cut || t > ch.end + 0.05) { if (ch.rec.last) ch.rec.end = ch.rec.last; if (ch.cut) ch.rec.cut = true; delete ch.rec.last; this._pvx.splice(i, 1); setTimeout(() => this._pvFree(ch), 400); continue; }
+      this._pvSet(ch, t);
+      if (!ch.rec.mid && t >= (ch.t0 + ch.end) / 2) this._pvSample(ch, 'mid');
+      this._pvSample(ch, 'last');
+      dk = Math.max(dk, ch.m.dk);
+    }
+    return dk;
   }
   _speak(who, text, power, o) {
     const c = this.ctx, sp = SPK[who] || SPK.waiter;

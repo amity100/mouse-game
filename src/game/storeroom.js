@@ -28,7 +28,6 @@ import { RunClip, CineClip } from './game.js';
 import { Path } from './path.js';
 import { Hazard, Smash, TS } from './hazards.js';
 import { lookAt } from './actors.js';
-import { speak } from './storypart2.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { F, makeFacetDyn } from '../world/facetprops.js';
 import { HP, HQ } from '../world/human.js';
@@ -97,16 +96,19 @@ function layout(R = () => 0.5) {
   // (and at once, from down there, a slap at the floor where it was - it has gone past: too late; up, round, and after it)
   const m1 = tA + 0.6 + 0.12 * R();
   KC.push([m1, cA.lurch[0] + 0.5, cA.lurch[1] + 0.6, 1], [m1 + 0.42, -11.4, cA.lurch[1] + 2.4]);      // (up and out of its way - and the lens's)
-  SR.fl.ca = [{ t: m1, side: -1, lat: -1.6 - 1.0 * R(), dz: 3.2 + 0.8 * R() }];      // (the right hand: on the way's side)
+  SR.fl.ca = [{ t: m1, side: -1, lat: -2.6 - 0.8 * R(), dz: 5.2 + 0.8 * R() }];      // (the right hand: on the way's side. Round 18: a stride further behind him - it misses him by a hand, never brushes his tail)
   // (after it, wide on its left - out of the lens's way - gaining on it; alongside; his own feet: a stumble; the dive from beside it)
-  const dy = -(0.15 + 0.1 * R()), fx = Math.sin(dy), fz = Math.cos(dy); cA.dy = dy;
-  cA.sh = [-8.2 - 0.4 * R(), z4 + 0.3];      // (the line of his body, flat on the floor: his right shoulder, 3.3 to the side of it, on the runway's edge - only the arm crosses it)
+  const dy = -(0.07 + 0.06 * R()), fx = Math.sin(dy), fz = Math.cos(dy); cA.dy = dy;      // (round 18: in at a shallower angle - the run-up close beside the runway, in the picture)
+  cA.sh = [-7.1 - 0.4 * R(), z4 + 0.3];      // (the line of his body, flat on the floor: his right shoulder, 2.6 to the side of it, on the runway's edge - only the arm crosses it. Round 18: a stride further in than before, so his run-up to it is in the picture)
   const S = W(cA.sh[0], cA.sh[1]), P0 = V(S.x - fx * DIVE_L, 0, S.z - fz * DIVE_L); cA.p0 = [ST.cx - P0.x, P0.z];
   const g0 = [cA.p0[0] + fx * 2.7, cA.p0[1] - fz * 2.7];      // (where he gathers himself, a stride before it, still running)
   KC.push(at(m1 + 0.9, -11.8, -6.2), at(m1 + 1.45, -10.8, -2.6));
-  const room = tD - 1.45 - (m1 + 1.95); SR.tS = room > 0 ? m1 + 1.95 + room * R() : -99;
+  const room = tD - 2.5 - (m1 + 1.95); SR.tS = room > 0 ? m1 + 1.95 + room * R() : -99;      // (his own feet: over before he comes up alongside for the dive)
   if (SR.tS > 0) KC.push(at(SR.tS - 0.12, -10.2 - 0.4 * R(), -1.2 - 0.8 * R()), at(SR.tS + 0.3, -11.0, -4.4), at(SR.tS + 0.78, -10.6, -3.0));
-  if (tD - 1.3 > KC[KC.length - 1][0] + 0.35) KC.push(at(tD - 1.3, -10.4, -2.2 - 0.8 * R()));
+  // (round 18, the owner: the cause in the picture from the warning on - he comes up alongside a stride AHEAD of the rat and in
+  // close to the runway, where the lens has him, then lets it draw level as he gathers himself and goes)
+  if (tD - 1.45 > KC[KC.length - 1][0] + 0.35) KC.push(at(tD - 1.45, -8.6, 0.4 + 0.4 * R()));
+  KC.push(at(tD - 1.2, -8.1, 0.9 + 0.5 * R()));
   KC.push([tD - 0.8, g0[0], g0[1], 0, -fx * 16.5, fz * 16.5]);
   // ---- the bearded one's way
   KH.push([rh, ...hB.home, 1]);
@@ -215,12 +217,13 @@ export function buildStoreroom(game, X) {
   })();
   // THE PAN (what the row is about: the bearded one's sauce, burnt black in it): a small iron saucepan, its long handle in the
   // young one's left fist. Its own frame: +x from the handle to the bowl, +y its open top.
+  const PAN_S = 0.66;      // (a small saucepan: on the floor it covers his lane, not the next one)
   const pan = (() => {
     const b = new FacetBuilder(), H = Math.PI / 2;
     b.fadd(F.lathe([[0, 0], [1.3, 0], [1.5, 0.18], [1.56, 1.3], [1.42, 1.3], [1.36, 0.3], [0, 0.26]], 8), { color: 0x3b3531, rough: 0.9, tone: 0.1 });
     b.fadd(F.lathe([[0, 0.34], [0.9, 0.36], [1.34, 0.3]], 7), { color: 0x1c0d08, rough: 1, tone: 0.2 });          // (the sauce: a black crust)
     b.fadd(F.cyl(0.15, 0.2, 2.9, 5, true), { pos: [-2.85, 1.05, 0], rot: [0, 0, H], color: 0x2a2624, rough: 0.9, tone: 0.08 });
-    const m = b.mesh(PIN_MAT); m.castShadow = true; m.scale.setScalar(TS.k); m.visible = false; m.name = 'storePan'; scene.add(m); return m;
+    const m = b.mesh(PIN_MAT); m.castShadow = true; m.scale.setScalar(TS.k * PAN_S); m.visible = false; m.name = 'storePan'; scene.add(m); return m;
   })();
   // THE ONION BASKET on its stool by the bearded one's side of the room: he backs into it, it goes over, the onions roll away to the wall
   const BK = (() => {
@@ -242,7 +245,7 @@ export function buildStoreroom(game, X) {
       m.rotation.set(run * 0.7, i, -run * 0.9);
     });
   };
-  const PAN_GRIP = 3.0 * TS.k, PAN_Y = 1.05 * TS.k, PAN_H = 1.3 * TS.k, _pu = V(), _pq = new THREE.Quaternion();
+  const PAN_GRIP = 3.0 * TS.k * PAN_S, PAN_Y = 1.05 * TS.k * PAN_S, PAN_H = 1.3 * TS.k * PAN_S, _pu = V(), _pq = new THREE.Quaternion();
   const PIN_GRIP = 2.08 * TS.k, PIN_GAP = 1.45, PIN_R = 0.5 * TS.k, PIN_HALF = 1.5 * TS.k;      // (the fist round the handle to the barrel's middle; the other fist a fist's width nearer it, round the barrel's end; the barrel)
   const armLen = (h) => (h.UP + h.FORE + 1.6 * (h.opt.handScale || 0.78)) * h.opt.scale;
   const armFrame = (h, side) => { const a = h.j.arms[side > 0 ? 0 : 1]; a.sh.updateWorldMatrix(true, false); _sh.setFromMatrixPosition(a.sh.matrixWorld); const ry = h.root.rotation.y; _fw.set(Math.sin(ry), 0, Math.cos(ry)); _lb.set(_fw.z, 0, -_fw.x).multiplyScalar(side); };
@@ -557,6 +560,58 @@ export function buildStoreroom(game, X) {
   const B4 = new Hazard({ type: 'grab', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, zone: [2.6, 1.4], fail: 'trip', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[3] });
   B4.onImpact = (g) => { const p = W(0, SR.B[3]); g.audio?.sfx('swish', 1.2); g.fx.dust(p.x, 0, p.z, 6, 4, 0.5); };
   const hazards = [B2, B1, B3, B4];
+  // THE CONTACT (the owner: "at about the third blow it always hits ... and they don't really touch it"). The rule's own test (its
+  // lanes, high or low) still says who CAN be hit - so a move it calls safe is never killed by a graze - but the moment is the
+  // weapon's: he is hit in the frame the weapon (the pin, the pan, the fists and forearms) really meets his body, while the blow is
+  // being struck; and the scene stops there, on the contact. A weapon that never reaches him never kills him.
+  for (const h of hazards) h.hits = () => false;      // (the rule's own moment is off: update() below decides, after the men are posed)
+  const CT = { win: [[0.2, -0.25], [0.2, -0.25], [0.2, -0.2], [0.3, -0.3]], done: [false, false, false, false], prz: null, px: 0, py: 0, deep: 0.2, ws: [], bs: [0, 1, 2, 3, 4, 5].map(() => V()), wn: 0 };
+  // (and a blow is not "past him" - the near-miss whoosh, the lane free again - until its contact window has closed)
+  hazards.forEach((h, i) => { h.zone = [h.zone[0], Math.max(h.zone[1], -CT.win[i][1] * SP + 0.3)]; });
+  const _cw = V(), _ce = V(), _ch = V();
+  for (let i = 0; i < 24; i++) CT.ws.push([V(), 0]);
+  const wput = (p, r) => { const w = CT.ws[CT.wn++]; w[0].copy(p); w[1] = r; };
+  /** the striking weapon of blow i, as spheres in the world (as the men are posed now) */
+  const weapon = (i) => {
+    CT.wn = 0;
+    const arms = (h) => { const s = h.opt.scale; for (const side of [1, -1]) { const a = h.j.arms[side > 0 ? 0 : 1]; a.el.updateWorldMatrix(true, false); _ce.setFromMatrixPosition(a.el.matrixWorld); h.handPos(side, _ch); for (let j = 0; j <= 4; j++) wput(_cw.lerpVectors(_ce, _ch, j / 4), (j === 4 ? 0.95 : 0.7) * s); } };
+    if (i === 1 || i === 2) {
+      const k = pin.scale.x; _c.set(1, 0, 0).applyQuaternion(pin.quaternion);
+      for (let j = -2; j <= 2; j++) wput(_cw.copy(pin.position).addScaledVector(_c, j * 0.6 * k), 0.52 * k);
+      for (const sx of [-1, 1]) for (const d of [1.75, 2.3]) wput(_cw.copy(pin.position).addScaledVector(_c, sx * d * k), 0.2 * k);
+      arms(hb);
+    } else if (i === 0) {
+      const k = pan.scale.x; _a.set(0, 1, 0).applyQuaternion(pan.quaternion); _b.set(1, 0, 0).applyQuaternion(pan.quaternion); _c.crossVectors(_b, _a);
+      _ch.copy(pan.position).addScaledVector(_a, 0.65 * k); wput(_ch, 0.75 * k);
+      for (let j = 0; j < 8; j++) { const t = j * Math.PI / 4; wput(_cw.copy(_ch).addScaledVector(_b, Math.cos(t) * 1.05 * k).addScaledVector(_c, Math.sin(t) * 1.05 * k), 0.55 * k); }
+      arms(ca);
+    } else arms(ca);
+  };
+  /** his body (the rat: hips to nose - a chain of spheres along his way), where he is at s, lateral x, height y */
+  // (inside his mesh: the rat is 0.1 .. 2.2 high running, -0.2 .. 1.16 sliding, 4.7 long, 1.64 wide - so a contact here is a contact on the picture)
+  const BODY = SR.BODY = { stand: [1.2, 0.75], low: [0.5, 0.62], a0: -1.9, da: 0.78 };
+  const body = (c, s, x, y, low) => {
+    const f = c.path.at(s, _g), k = mouse.size / 2.64, B = low ? BODY.low : BODY.stand, r = B[1] * k, yc = f.y + y + B[0] * k;
+    for (let j = 0; j < 6; j++) { const a = (BODY.a0 + j * BODY.da) * k; CT.bs[j].set(f.x + f.rx * x + f.fx * a, yc, f.z + f.rz * x + f.fz * a); }
+    return r;
+  };
+  /** does a blow land on him now (the rat at s, x, y)? -> the blow's index, or -1 */
+  const landed = (g, c, rz, s, x, y) => {
+    const pl = g.player;
+    for (let i = 0; i < 4; i++) {
+      const hz = hazards[i], t = (SR.B[i] - rz) / SP, w = CT.win[i];
+      if (CT.done[i] || hz.off || !hz.locked || t > w[0] || t < w[1]) continue;
+      // (the rule: is he where this blow can hit him at all? Where it says no, only a blow that goes well INTO him still lands - a
+      // jump left too late, the forearm through his flank - so nothing is seen to pass through him and leave him running)
+      const ok = Hazard.prototype.hits.call(hz, pl, g.forgive), m = ok ? 0 : CT.deep;
+      const rb = body(c, s, x, y, pl.sliding || pl.coil); weapon(i);
+      for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) if (p.distanceTo(q) < r + rb - m) return i; }
+    }
+    return -1;
+  };
+  /** any blow being struck now? (its window, with a frame's grace either side) */
+  const striking = (rz) => SR.B.some((zb, i) => { const t = (zb - rz) / SP; return !CT.done[i] && !hazards[i].off && t < CT.win[i][0] + 0.06 && t > CT.win[i][1] - 0.06; });
+  const ctReset = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { CT.done[i] = zb < rz; }); CT.prz = null; };
 
   // ================================================================== THE PERFORMANCES
   const tti = (i, rz) => (SR.B[i] - rz) / SP;
@@ -571,7 +626,14 @@ export function buildStoreroom(game, X) {
   const aimOnly = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { if (zb < rz) { const f = PR_.at(sB[i], _f), l = (i === 0 || i === 3 ? -1 : 1) * L.lane; TG[i].set(f.x + f.rx * l, 0, f.z + f.rz * l); TGset[i] = true; } else TGset[i] = false; }); };
   const _t1 = V(), _t2 = V(), _p = V(), _q = V(), _r = V(), _s2 = V();
   const LN = { said: new Set() };
-  const say = (g, key, h, role, text, size = 0.8) => { if (LN.said.has(key) || g.state !== 'play') return; LN.said.add(key); speak(g, h, role, text, size); };
+  // (a line over the speaker's head - and heard from where he is: the rat runs at them from far off, so the voice follows his head
+  // while it plays: far = quieter, duller, less of a duck. audio.js voice(..., at))
+  const say = (g, key, h, role, text, size = 0.8) => {
+    if (LN.said.has(key) || g.state !== 'play') return; LN.said.add(key);
+    const hp = h.headPos(_a), b = g.say(text, hp.x, hp.y + 3, hp.z, { life: 1.0, size, kind: 'shout', lead: true });
+    if (b) { const at = V(); g.audio?.voice(role, text, 1, () => h.headPos(at)); }
+    return b;
+  };
   const RUN = { go: 'PRENDILO!!!', b2: 'ADDOSSO!', b3: 'PRENDI QUESTO!' };
 
   // ---- B1's ground: where he plants himself and the way he strikes; B3's: where he goes down on one knee and the way he faces
@@ -704,7 +766,8 @@ export function buildStoreroom(game, X) {
     // the right, then round through the swing to the left (the hips go a little way with them)
     if (ck > 0) {
       const Lk = (k, v) => { p[k] = lerp(p[k], v, ck); };
-      Lk('lean', 0.24 + 0.06 * bump(sw, 0.3, 0.8, 0.2)); Lk('bend', 0.14); Lk('twist', kf(sw, [[0, -0.62], [0.62, 0.08], [1, 0.72]])); Lk('turn', kf(sw, [[0, -0.2], [0.62, 0.04], [1, 0.22]]));
+      Lk('lean', 0.24 + 0.3 * bump(sw, 0.2, 0.8, 0.25)); Lk('bend', 0.14 + 0.12 * bump(sw, 0.2, 0.8, 0.25));      // (down into it: the pin goes across low, at the rat's own height)
+      Lk('twist', kf(sw, [[0, -0.62], [0.62, 0.08], [1, 0.72]])); Lk('turn', kf(sw, [[0, -0.2], [0.62, 0.04], [1, 0.22]]));
       Lk('side', kf(sw, [[0, -0.08], [0.6, 0], [1, 0.1]])); Lk('tilt', 0);
       look = Math.max(look, 0.6 * ck); p.headP -= 0.4 * (p.lean + p.bend) * ck; p.brow = 1; p.mouth = Math.max(p.mouth, 0.4 + 0.5 * bump(sw, 0.2, 0.9, 0.1));
       const y0 = p.y; p.y = 0; preHips(h, false); h.j.legs[1].hip.updateWorldMatrix(false, false);
@@ -755,7 +818,7 @@ export function buildStoreroom(game, X) {
       // the left fist's path in the plane of the strike, round the middle of his shoulders: over and a little behind his head, the
       // pin hanging back (wound up) ... over in a big arc, the pin lagging and then whipping through, its barrel onto the spot on the
       // floor (the blow) ... and bouncing up off it as the fists come back in (follow-through)
-      shoulders(h, _C); const fT = G1.fT, lT = G1.lT, psiHit = 2.05, cH = PIN_GRIP + 0.8 * PIN_HALF;          // (the far half of the barrel meets the floor)
+      shoulders(h, _C); const fT = G1.fT, lT = G1.lT, psiHit = 2.25, cH = PIN_GRIP + 0.95 * PIN_HALF;          // (the barrel's end meets the floor, on his lane: steep - over the next lane it is well up off the floor)
       _Hh.copy(G1.T).addScaledVector(fT, -PIN_GRIP * Math.sin(psiHit)); _Hh.y = PIN_R * 1.15 - cH * Math.cos(psiHit);
       _sv.copy(_Hh).sub(_C); const aH = Math.atan2(_sv.dot(fT), _sv.y), rH = Math.hypot(_sv.dot(fT), _sv.y), latH = _sv.dot(lT);
       const rise = smooth((0.88 - t1) / 0.5), dn = ease.inQuad(clamp((0.22 - t1) / 0.22)), fol = smooth(clamp(-t1 / 0.28)), off = smooth((-0.3 - t1) / 0.14);
@@ -772,7 +835,7 @@ export function buildStoreroom(game, X) {
       // wound back behind his right hip, the pin trailing flat; through in front of him (the pin over the way, a hand above the
       // floor); round to his left. The pin trails the fists, then catches them up.
       shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.65, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
-      const rh = kf(sw, [[0, 3.3], [0.62, 4.3], [1, 3.4]]) * s, yh = kf(sw, [[0, 7.0], [0.62, 4.3], [1, 5.6]]) * s, slope = kf(sw, [[0, 0.1], [0.62, 0.26], [1, 0.2]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
+      const rh = kf(sw, [[0, 3.3], [0.62, 2.2], [1, 3.2]]) * s, yh = kf(sw, [[0, 6.4], [0.42, 3.05], [0.52, 2.66], [0.76, 2.66], [1, 4.6]]) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
       const dX = (a) => f.x * Math.cos(a) + l.x * Math.sin(a), dZ = (a) => f.z * Math.cos(a) + l.z * Math.sin(a);
       _Hl.set(_C.x + dX(th) * rh, yh, _C.z + dZ(th) * rh);
       _pdw.set(dX(th - lag) * Math.cos(slope), -Math.sin(slope), dZ(th - lag) * Math.cos(slope));
@@ -810,6 +873,7 @@ export function buildStoreroom(game, X) {
       for (const side of [1, -1]) {
         armFrame(h, side); h.handPos(side, _b);
         _a.copy(_sh).addScaledVector(_lb, 2.2 * s); _a.x += fx * 8 * s; _a.z += fz * 8 * s; _a.y = lerp(_sh.y - 2 * s, 0.5 * s, land);
+        if (ST.cx - _a.x < 7) _a.x = ST.cx - 7;      // (round 18: never flat on the floor of the runway, where the rat goes on past: on his own side of it)
         _a.lerpVectors(_b, _a, kA); _c.copy(_sh).addScaledVector(_lb, 5 * s); _c.y += 3 * s; reachArm(h, side, _a, _c); if (land > 0.5) flatHand(h, side, _r.set(fx, 0, fz));
       }
       h.pose.gripR = 0;
@@ -959,6 +1023,7 @@ export function buildStoreroom(game, X) {
         _pdw.copy(_r).multiplyScalar(Math.cos(tip)).addScaledVector(_U, -Math.sin(tip)).lerp(_pdc, 1 - kr).normalize();
         _pu.set(0, Math.cos(ro), 0).addScaledVector(_lb, Math.sin(ro));
         fistOn(h, 1, _pdw, 1.3, true, 0.1, pan, PAN_GRIP, _pu); pan.position.addScaledVector(_y, -PAN_Y);
+        if (k > 0.2) { _v.copy(_t1).sub(pan.position).setY(0).multiplyScalar(k); _c.add(_v); reachArm(h, 1, _c, _q); fistOn(h, 1, _pdw, 1.3, true, 0.1, pan, PAN_GRIP, _pu); pan.position.addScaledVector(_y, -PAN_Y); }      // (and onto the spot itself: his lane, not half the next one)
         // the other hand: out and down for his balance, onto the floor beside the spot as he lands on it
         armFrame(h, -1); _b.copy(_sh).addScaledVector(_lb, 3.5).addScaledVector(_fw, 3.5); _b.y -= 3;
         _a.copy(_t1).addScaledVector(_lb, 5.5).addScaledVector(_fw, -3); _a.y = 0.7; _c.lerpVectors(_b, _a, k); h.handPos(-1, _hpR); _c.lerpVectors(_hpR, _c, kr);
@@ -994,9 +1059,9 @@ export function buildStoreroom(game, X) {
         if (side < 0 && x > DV - SWEEP.t0) {
           // the sweep: from the floor under his shoulder, out ahead along it (u0) and round across the way (th from ahead to square across)
           const u0 = smooth((x - (DV - SWEEP.t0)) / 0.08), u = clamp((SWEEP.t0 - t4) / SWEEP.len), sw = ease.inOutQuad(u), back = smooth((SWEEP.back - t4) / 0.35);
-          const th = lerp(SWEEP.a0, SWEEP.a1, sw), dx = fx * Math.cos(th) + _lb.x * Math.sin(th), dz = fz * Math.cos(th) + _lb.z * Math.sin(th), rch = lerp(0.97, 0.45, back) * A;
+          const th = lerp(SWEEP.a0, SWEEP.a1, sw), dx = fx * Math.cos(th) + _lb.x * Math.sin(th), dz = fz * Math.cos(th) + _lb.z * Math.sin(th), rch = lerp(0.87, 0.45, back) * A;
           _q.set(_sh.x + dx * rch, 0.7 * s, _sh.z + dz * rch); _a.lerp(_q, u0); _a.y += 1.5 * s * Math.sin(Math.PI * u0);
-          _c.set(_sh.x - fx * 3 * s + _lb.x * 2 * s, 4.5 * s, _sh.z - fz * 3 * s + _lb.z * 2 * s);
+          _c.set(_sh.x - fx * 3 * s + _lb.x * 2 * s, lerp(4.5, -6, u0) * s, _sh.z - fz * 3 * s + _lb.z * 2 * s);      // (the elbow down: the whole forearm flat along the floor, across the way at his height)
           reachArm(h, -1, _a, _c); if (u0 > 0.3) flatHand(h, -1, _r.set(dx, 0, dz)); else if (land > 0.6) flatHand(h, -1, _r.set(fx, 0, fz));
           continue;
         }
@@ -1016,16 +1081,24 @@ export function buildStoreroom(game, X) {
   /** the lens leans to whoever is about to act (in place before his cause, until his blow has landed) */
   const PANQ = new THREE.Quaternion(), PANP = V(); let PANY = 0, PANset = false;
   const PINF = { on: false, p: V(), v: V(), yaw: 0, tl: 0.4 };      // (the pin, once it has flown out of his hand)
+  // per blow (in the order of SR.B: the pan, the pin, the flat swing, the dive): [aim, lens] sideways (+ his right), and the tti it
+  // comes in from / goes out from (the flat swing lets go at once: the dive's man is coming up on the other side by then)
+  const LEAN = [[-3, 0, 1.75, -0.15, 0], [3, 2.5, 1.75, -0.15, 0], [4.5, 8, 1.75, -0.04, 2], [-4.5, -10, 1.8, -0.15, 14]];      // (+ the lens a little wider for the dive: [4])
   const lean = (c) => {
     if (c !== store) return;
-    const rz = PR_.at(c.s, _g).z; let k = 0, side = 0;
-    SR.B.forEach((zb, i) => { const t = (zb - rz) / SP, w = smooth((1.7 - t) / 0.35) * (1 - smooth((-0.15 - t) / 0.35)); if (w > k) { k = w; side = i === 0 || i === 3 ? -1 : 1; } });      // (from before his cause: he is in the picture by then)
-    const f = c.frame; dir.wantTgt.x += f.rx * side * 3.0 * k; dir.wantTgt.z += f.rz * side * 3.0 * k;
+    // (each blow's striker well inside the frame from before his wind-up to the blow: the lens leans its aim, and slides over, to
+    // the side he strikes from - the young one's dive comes from alongside, a little behind the rat: the lens slides out to him.
+    // Blended by weight, so going from one man to the other is a move, never a jump)
+    const rz = PR_.at(c.s, _g).z; let wa = 0, wp = 0, wf = 0, ws = 0;
+    SR.B.forEach((zb, i) => { const t = (zb - rz) / SP, L = LEAN[i], w = smooth((L[2] - t) / 0.3) * (1 - smooth((L[3] - t) / 0.22)); wa += w * L[0]; wp += w * L[1]; wf += w * L[4]; ws += w; });
+    if (ws > 1) { wa /= ws; wp /= ws; wf /= ws; }
+    const f = c.frame; dir.wantTgt.x += f.rx * wa; dir.wantTgt.z += f.rz * wa; dir.wantPos.x += f.rx * wp; dir.wantPos.z += f.rz * wp; dir.wantFov += wf;
     // the last stretch: the lens drifts over to his right (where the gap is) - the young one on the floor goes out on the left
     const ke = smooth((rz - SR.B[3] - 1) / 9); if (ke > 0) { dir.wantTgt.x += f.rx * 6 * ke; dir.wantTgt.z += f.rz * 6 * ke; dir.wantPos.x += f.rx * 5 * ke; dir.wantPos.z += f.rz * 5 * ke; }
   };
 
   // ================================================================== 1. THE ESCAPE
+  const SHOUT_AT = (() => { const f = PR_.at(0, {}); return V(f.x - f.fx * 14, 15, f.z - f.fz * 14); })();      // (the chef, inside the kitchen, a few strides back from the door: his head)
   const shouts = [{ s: 4, who: 'chef', text: 'PRENDETELO!' }, { s: 26, who: 'chef', text: 'FERMATI!' }, { s: 52, who: 'chef', text: 'LADRO!' }];
   const escape = new RunClip(game, {
     name: 'escape', path: PR_, speed: SP, s0: 0, s1: S_STORE,
@@ -1038,7 +1111,8 @@ export function buildStoreroom(game, X) {
     onUpdate(g, c, dt) {
       // the kitchen is still in full cry behind him: the traffic's people carry on (they were stopped with their clip)
       if (X.traffic) { const sv = X.s + c.s; for (const h of X.traffic.hazards) if (h.active && !h.off) { if (sv > h.sHit + 60) { h.active = false; h.onHide?.(g); } else h.anim((h.sHit - sv) / X.traffic.speed, dt, g, X.traffic); } }
-      shouts.forEach((e, i) => { if (!this.said[i] && c.s >= e.s) { this.said[i] = true; g.audio?.voice(e.who, e.text, 1.3 - 0.25 * i); } });
+      // (from the kitchen behind him: heard from the door he ran out of, further off with every shout)
+      shouts.forEach((e, i) => { if (!this.said[i] && c.s >= e.s) { this.said[i] = true; g.audio?.voice(e.who, e.text, 1.3, SHOUT_AT); } });
       if (!this.bed && c.s > sAtZ(30)) { this.bed = true; g.audio?.scene('chase2'); }
     },
   });
@@ -1047,7 +1121,7 @@ export function buildStoreroom(game, X) {
   const store = new RunClip(game, {
     name: 'storeroom', path: PR_, speed: SP, s0: S_STORE, s1: S_END,
     camKeys: [{ s: S_STORE, ...CAM }, { s: sAtZ(104), ...APPROACH }, { s: sAtZ(SR.N0 - 1), ...APPROACH }, { s: sAtZ(SR.N0 + 9), ...ROOM }, { s: S_END, ...ROOM }],
-    onEnter(g, c) { g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true; if (c.s <= S_STORE + 0.5) dir.blend(0.01); resetLines(c.s); aimOnly(c.s); const z = PR_.at(c.s, _g).z; if (Math.abs(z - M.rz) > 4) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; } if (z < rzAt(SR.tT)) PINF.on = false; },
+    onEnter(g, c) { g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true; if (c.s <= S_STORE + 0.5) dir.blend(0.01); resetLines(c.s); aimOnly(c.s); ctReset(c.s); const z = PR_.at(c.s, _g).z; if (Math.abs(z - M.rz) > 4) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; } if (z < rzAt(SR.tT)) PINF.on = false; },
     onUpdate(g, c) { lean(c); },
   });
   store.hazards.push(...hazards);
@@ -1141,9 +1215,29 @@ export function buildStoreroom(game, X) {
     const rz = c === gap ? Z_RUN_END + SP * Math.min(c.t, 0.4) : PR_.at(c.s, _g).z, gt = g.playTime;
     RZ = rz; M.rz = rz; rowAt(gt, RW);
     const show = camP.z > 24.5 || sight(); hb.root.visible = ca.root.visible = show; BK.g.visible = show && camP.z > 24.5; pin.visible = pan.visible = show;
-    if (!show) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; return; }
-    basket((rz - SR.N0) / SP - SR.tK);
-    perfHB(g, rz, dt, gt); perfCA(g, rz, dt, gt); eyesFar();
+    if (!show) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; CT.prz = null; return; }
+    const live = c === store && g.state === 'play', pl = g.player;
+    if (live && CT.prz !== null && rz > CT.prz && rz - CT.prz < 3 && striking(rz)) {
+      // a blow is being struck: the men are posed in steps of no more than 1/120 s between this frame and the last (a swing can
+      // cross him between two frames), and each step is checked for contact. On a contact the scene stays on that step: the men as
+      // they were then, the rat put back where he was then (less than a frame)
+      const n = Math.min(4, Math.max(1, Math.ceil(dt * 120 - 0.01)));
+      for (let k = 1; k <= n; k++) {
+        const u = k / n, rk = lerp(CT.prz, rz, u), sk = c.s - (rz - rk), xk = lerp(CT.px, pl.x, u), yk = lerp(CT.py, pl.y, u);
+        RZ = rk; M.rz = rk; basket((rk - SR.N0) / SP - SR.tK); perfHB(g, rk, dt / n, gt - dt * (1 - u)); perfCA(g, rk, dt / n, gt - dt * (1 - u));
+        const i = landed(g, c, rk, sk, xk, yk);
+        if (i >= 0) {
+          CT.done[i] = true; c.s = sk; pl.x = xk; pl.y = yk; c.path.at(c.s, c.frame); g.placeMouse(c.frame);
+          hazards[i].failCount++; g.fail(hazards[i].fail, { hazard: hazards[i] }); break;
+        }
+      }
+    } else {
+      basket((rz - SR.N0) / SP - SR.tK);
+      perfHB(g, rz, dt, gt); perfCA(g, rz, dt, gt);
+      if (live) { const i = landed(g, c, rz, c.s, pl.x, pl.y); if (i >= 0) { CT.done[i] = true; hazards[i].failCount++; g.fail(hazards[i].fail, { hazard: hazards[i] }); } }
+    }
+    CT.prz = live && g.state === 'play' ? RZ : null; CT.px = pl.x; CT.py = pl.y;
+    eyesFar();
     // nobody swells in front of the lens: a man the lens comes right up to is taken out
     for (const h of [hb, ca]) { if (Math.abs(h.root.rotation.x) > 0.3) continue; const d = Math.hypot(h.root.position.x - camP.x, h.root.position.z - camP.z); if (d < 6 && c !== gap) h.root.visible = false; }      // (a man flat on the floor never: the lens passes high over him)
     pin.visible = hb.root.visible; pan.visible = ca.root.visible || rz > SR.B[0];
@@ -1167,7 +1261,7 @@ export function buildStoreroom(game, X) {
     clips, hazards, route: { path: PR_, S_STORE, S_END, sAtZ, sB },
     owns: (c) => clips.includes(c),
     update,
-    reset() { const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); au?.music?.(false, 0.3); LN.said.clear(); LN.topoT = undefined;  for (const s of [M.hb, M.ca]) s.had = false;  M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; PINF.on = false; pan.visible = false; BK.g.visible = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
+    reset() { CT.done.fill(false); CT.prz = null; const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); au?.music?.(false, 0.3); LN.said.clear(); LN.topoT = undefined;  for (const s of [M.hb, M.ca]) s.had = false;  M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; PINF.on = false; pan.visible = false; BK.g.visible = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },
     reroll(g) {
       const rng = g.rng;
       for (const a of [roll.a, roll.b]) for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), q = a[i]; a[i] = a[j]; a[j] = q; }
