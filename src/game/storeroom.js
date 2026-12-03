@@ -81,7 +81,7 @@ function layout(R = () => 0.5) {
   const N = SR.N0, [tA, tB, tC, tD] = SR.T, Z = SR.B = SR.T.map(rzAt), [z1, z2, z3, z4] = Z, [rc, rh] = SR.rt, F = SR.who;
   const rel = SR.rel;         // (the one who grabbed lets go: once the other has jerked round to it)
   const cA = SR.cA = { home: [-6.2, N + 43], back: [-8.3 - 1.3 * R(), N + 44.4 + 1.8 * R()], s1: [-8.3 - 0.9 * R(), z1 + 7.6 + 1.8 * R()] };
-  const hB = SR.hB = { home: [6.2, N + 47.5], back: [8.0 + 1.2 * R(), N + 49 + 1.8 * R()], s2: [6.9 + 0.9 * R(), z2 + 5.5 + 1.5 * R()], b3: [9.2 + 0.6 * R(), z3 + 0.5] };
+  const hB = SR.hB = { home: [6.2, N + 47.5], back: [8.0 + 1.2 * R(), N + 49 + 1.8 * R()], s2: [6.9 + 0.9 * R(), z2 + 5.5 + 1.5 * R()], b3: [9.6 + 0.6 * R(), z3 + 0.5] };
   // ---- the young one's way
   const KC = SR.kCA = [], KH = SR.kHB = [], at = (t, lat, dz, hold) => [t, lat, rzAt(t) + dz, hold ? 1 : 0];
   KC.push([rc, ...cA.home, 1]);

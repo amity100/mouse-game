@@ -86,11 +86,11 @@ const TABLES = [
   { id: 'W2', x: -34, z: 352, a: [0.2, 1.8, 3.35, 4.9], who: ['d', '', 'd', 'd'] },
   { id: 'W6', x: -6, z: 347, a: [0.3, 1.9, 3.45, 5.0], who: ['d', 'd', 'd', ''] },
   // the way west (z 404): a row either side of it, each with a chair backing onto his way
-  { id: 'N1', x: 14, z: 383.0, a: [0, 1.7], who: ['a.push', 'd'] },
-  { id: 'N3', x: -3, z: 391, a: [PI], who: ['d'] },                                                           // (v36) between the two that shove their chairs out: its skirt is the north side of his way
+  { id: 'N1', x: -3, z: 385.2, a: [0, PI], who: ['a.push', 'd'] },                                           // (v39) THE MAN WHO GETS UP: one either side of his way, back to back across it (N1 and S1). Whichever is on the rat's side is the one
+  { id: 'N3', x: 14, z: 391, a: [PI], who: ['d'] },                                                           // (v36) between the two that shove their chairs out: its skirt is the north side of his way
   { id: 'S0', x: 20, z: 417, a: [0.9, 5.38], who: ['d', 'd'] },                                               // (v36) close on his left as he turns in between the rows
-  { id: 'S1', x: -3, z: 425.0, a: [PI, 1.5, 0.05, 4.75], who: ['a.push', 'd', '', 'd'] },
-  { id: 'N2', x: -20, z: 383.0, a: [0, PI + 0.1, 4.7], who: ['a.push', 'd', 'd'] },
+  { id: 'S1', x: -3, z: 422.8, a: [PI, 1.5, 0.05, 4.75], who: ['a.push', 'd', '', 'd'] },
+  { id: 'N2', x: -20, z: 383.0, a: [0, PI + 0.1, 4.7], who: ['d', 'd', 'd'] },
   // the middle of the floor
   { id: 'M1', x: 2, z: 456, a: [0.4, 2.0, 3.55, 5.1], who: ['d', 'd', '', 'd'] },
   { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },

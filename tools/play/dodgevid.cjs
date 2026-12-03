@@ -1,4 +1,4 @@
-// node tools/play/dodgevid.cjs <out.mp4> <seed> <plan> [fromClip=storeroom] [toSec after start=14] [--fps=30] [--sim=60] [--after=1.6]
+// node tools/play/dodgevid.cjs <out.mp4> <seed> <plan> [fromClip=storeroom] [toSec after start=14] [--fps=30] [--sim=60] [--after=1.6] [--lane=-1|0|1: he starts the filmed clip in that lane]
 // Film a scripted pass (the autopilot's videos only ever play the hint's answer): the run is played by the autopilot up to
 // `fromClip` without rendering, then filmed. In that clip each threat named in the plan is met the plan's way, everything else
 // by the hint. plan: comma list of  type:answer@tti  (answer: none / left / right / up / down / hint; tti: when the swipe is made,
@@ -22,12 +22,13 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
   p.on('pageerror', (e) => console.log('pageerror: ' + (e.stack || e.message).slice(0, 400)));
   await p.goto(`http://localhost:${server.address().port}/?shot=1&q=high&pr=1&nobot=1&seed=${seedA}${extra}`);
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
-  await p.evaluate(([plan, fromClip]) => {
+  await p.evaluate(([plan, fromClip, LANE]) => {
     const a = window.__app, g = a.game; g.startRun(false);
     const done = new Set(); window.__log = [];
     // the player: the hint, except for a planned threat (the nearest one not yet behind him)
     window.__drive = () => {
       const c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play') return;
+      if (LANE !== null && c.name === fromClip && c.s < c.s0 + 14 && g.player.lane !== LANE && !g.player.air) { g.player.input(g.player.lane < LANE ? 'right' : 'left'); return; }
       let near = null, nt = 1e9; if (c.name === fromClip) for (const h of c.hazards) { if (h.off) continue; const tti = (h.sHit - c.s) / c.speed; if (tti > -0.3 && tti < nt && plan[h.type]) { near = h; nt = tti; } }
       const P = near && nt < 1.9 ? plan[near.type] : null;
       if (P) { if (P.d === 'hint') { if (c.lastHint && c.lastHint.length) g.player.input(c.lastHint[0]); } else if (P.d !== 'none' && !done.has(near) && nt <= P.t) { done.add(near); g.player.input(P.d); window.__log.push(`${near.type}: ${P.d} at tti ${nt.toFixed(2)} (lane ${g.player.lane})`); } return; }
@@ -36,7 +37,7 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
     const step = (dt) => { window.__drive(); const d = g.update(dt) ?? 0; a.ambient.update(d, a.camera.position); a.particles.update(d); a.lights.update(a.focus, d); };
     for (let i = 0; i < 60 * 120 && g.state !== 'results'; i++) { if (g.clip && g.clip.name === fromClip && g.state === 'play') break; step(1 / 60); }
     window.__step = step;
-  }, [plan, fromClip]);
+  }, [plan, fromClip, opt.lane === undefined ? null : +opt.lane]);
   const total = Math.round(+toA * fps); let k = 0, failAt = -1, last = '';
   for (; k < total; k++) {
     const info = await p.evaluate(([n, sim]) => { const a = window.__app, g = a.game; for (let i = 0; i < n - 1; i++) window.__step(1 / sim); window.__drive(); a.frame(1 / sim); return { clip: g.clip?.name, state: g.state, fails: g.fails, kind: g.failKind, hz: g.failInfo?.hazard?.type }; }, [n, sim]);

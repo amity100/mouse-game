@@ -182,3 +182,104 @@ export class Stomper {
   /** let go of him (someone else poses him next) */
   release() { const hb = this.h.B.hips; hb.position.x = 0; hb.position.z = 0; }
 }
+
+
+// ------------------------------------------------------------------------------------------------ the stroll
+// Someone WALKING across the hall on an errand of his own (to the bar, to the toilets, back to his table with a glass). The walk
+// is planned, not simulated: a list of FOOTPRINTS (where, which foot, when it lands), and pose(t) is a pure function of the
+// clock - so a footfall is exactly where and when the plan says (the game's threats are two of these), a rewind puts everyone
+// back for nothing, and nothing ever slides: a foot is ON its print from the moment it lands until it leaves it for the next.
+// Heel first, the weight rolls over the foot, the heel comes up, the toe leaves; the hips ride between the feet and dip as the
+// weight changes legs; the arms swing against the legs (or one carries a glass).
+const TAU = PI * 2, wrapA = (a) => a - TAU * Math.round(a / TAU);
+export class Stroller {
+  constructor(h, o = {}) {
+    this.h = h; this.seed = o.seed ?? 1; this.prints = []; this.carry = o.carry || null; this.arms = o.arms ?? 1; this.amp = o.amp ?? 1; this.lift = o.lift ?? 1; this.sway = o.sway ?? 1;
+    this.T = [V(), V()]; this.up = [0, 0]; this.fyaw = [0, 0]; this.k = 0; this.moving = 0; this.glances = o.glances || []; this.headDown = o.headDown ?? 0;
+  }
+  /** the stride that suits him (world units) */
+  get stride() { const D = legDims(this.h); return 0.74 * (D.thigh + D.shin); }
+  /** footprints along a way: pts [{ x, z, stop? (seconds he stands there) }], from t0 on. o: { step (x his stride), period (s per step), side (the first foot: +1 his left), half (half the width between his feet) } */
+  route(pts, o = {}) {
+    const s = this.h.opt.scale, Ls = this.stride * (o.step ?? 1), T = this.period = o.period ?? 0.56, w = (o.half ?? 0.78) * s, P = this.prints = []; let side = o.side ?? 1, t = o.t0 ?? 0;
+    // (the way with its corners rounded: points every stride along it)
+    const way = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(d / Ls)); for (let j = 0; j < n; j++) way.push({ x: lerp(a.x, b.x, j / n), z: lerp(a.z, b.z, j / n), stop: j === 0 ? a.stop || 0 : 0, pace: a.pace || 1 }); }
+    way.push({ ...pts[pts.length - 1], stop: 1e-3, pace: 1 });
+    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < way.length - 1; i++) if (!way[i].stop) { way[i].x = (way[i - 1].x + 2 * way[i].x + way[i + 1].x) / 4; way[i].z = (way[i - 1].z + 2 * way[i].z + way[i + 1].z) / 4; }
+    const put = (q, yaw, sd, tt) => P.push({ x: q.x + Math.cos(yaw) * sd * w, z: q.z - Math.sin(yaw) * sd * w, yaw: yaw + sd * 0.1, side: sd, t: tt });
+    for (let i = 0; i < way.length; i++) {
+      const q = way[i], a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      if (i === 0) { put(q, yaw, -side, t - 2 * T); put(q, yaw, side, t - T); t += q.stop || 0; side = -side; continue; }      // (he stands there: both feet side by side)
+      t += T / (way[i - 1].pace || 1); put(q, yaw, side, t); side = -side;
+      if (q.stop) { t += T * 0.8; put(q, yaw, side, t); side = -side; t += q.stop; }      // (he stops: the other foot comes up beside it)
+    }
+    return this;
+  }
+  /** his prints as given: [{ x, z, yaw, side, t, high? }] in the order they land (the first two: where he stands before he sets off) */
+  plan(prints, period = 0.56) { this.prints = prints; this.period = period; this.k = 0; return this; }
+  /** t: his clock. o.look: a point his eyes go to (amount o.lookK) */
+  pose(t, dt, o = {}) {
+    const h = this.h, p = h.pose, s = h.opt.scale, D = legDims(h), r = h.root, P = this.prints, n = P.length, Ltot = D.thigh + D.shin, per = this.period || 0.56;
+    let k = Math.min(this.k, n - 2); if (k < 0 || P[k].t > t) k = 0; while (k < n - 2 && P[k + 1].t <= t) k++; this.k = k;      // P[k]: the foot that came down last
+    const late = t >= P[n - 1].t, still = late || k === 0;
+    const A = late ? P[n - 1] : P[k], B = late ? A : P[k + 1], Z = late ? P[n - 2] : k === 0 ? P[1] : P[k - 1];      // A: the foot that carries him; Z: the other one's print; B: where it is going
+    const span = Math.max(1e-3, B.t - A.t), stepT = Math.min(span, per * 1.3), wait = span - stepT, v = still ? 0 : clamp((t - A.t - wait) / stepT);
+    const cameIn = !still && k > 1 && A.t - Z.t < per * 1.3;      // (he came onto A in stride)
+    const mv = still ? (late && n > 2 ? 1 - ease((t - A.t) / 0.35) : 0) : Math.max(wait > 0.05 ? ease((t - A.t - wait + 0.12) / 0.3) : 1, cameIn ? 1 - ease((t - A.t) / 0.35) : 0);
+    this.moving = mv;
+    // ---- the body's way: through the points half way between the feet
+    const mid = (i, out) => { i = Math.max(1, Math.min(n - 1, i)); const a = P[i], b = P[i - 1]; return out.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); };
+    const kk = late ? n - 1 : k, m0 = mid(kk - 1, _t), m1 = mid(kk, _t2), m2 = mid(kk + 1, _t3), m3 = mid(kk + 2, _x), u = still ? 0 : wait > 0.05 ? v * v * (3 - 2 * v) : v, u2 = u * u, u3 = u2 * u;
+    const cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (3 * b - a - 3 * c + d) * u3);
+    const rx = cr(m0.x, m1.x, m2.x, m3.x), rz = cr(m0.z, m1.z, m2.z, m3.z);
+    const dirOf = (a, b, fb) => (Math.hypot(b.x - a.x, b.z - a.z) < 0.5 * s ? fb : Math.atan2(b.x - a.x, b.z - a.z));
+    const yRest = A.yaw - A.side * 0.1, ya = dirOf(m0, m2, dirOf(m1, m3, yRest)), yb = dirOf(m1, m3, ya), yaw = ya + wrapA(yb - ya) * u;
+    r.position.set(rx, 0, rz); r.rotation.y = yaw;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
+    // ---- the pose over the legs
+    const ph = (A.side > 0 ? PI / 2 : 3 * PI / 2) + PI * v, tt = (o.clock ?? t) + this.seed * 3.1, sn = this.seed;
+    HP.stand(p, tt, 1); const yStand = p.y;
+    if (mv > 0.01) { const w = this._w || (this._w = {}); for (const key in p) w[key] = p[key]; HP.walk(w, ph, 0.62 * this.amp, this.arms); for (const key in p) if (typeof p[key] === 'number' && typeof w[key] === 'number') p[key] = lerp(p[key], w[key], mv); }
+    p.y = lerp(yStand, -0.1 - 0.3 * this.sway * Math.cos(PI * v) ** 2, mv); p.lean = lerp(p.lean, 0.045, mv); p.headP += 0.02 * mv + this.headDown;
+    p.headY += 0.05 * noise1(tt * 0.31 + sn); p.side += 0.015 * noise1(tt * 0.23 + sn * 2);
+    for (const g of this.glances) { const gk = ease((t - g.t) / 0.3) * (1 - ease((t - g.t - g.len) / 0.35)); p.headY += g.yaw * gk * 0.75; p.twist += g.yaw * gk * 0.2; p.headP += (g.down || 0) * gk; }
+    if (this.carry) { const R = this.carry.hand > 0 ? 'aL' : 'aR'; p[R + 'p'] = 0.42 + 0.03 * Math.sin(2 * ph) * mv; p[R + 'e'] = 1.48; p[R + 'a'] = 0.1; p[R + 't'] = 0; p[this.carry.hand > 0 ? 'gripL' : 'gripR'] = 0.75; }
+    if (o.look) {
+      const dx = o.look.x - rx, dz = o.look.z - rz, fwd = dx * fx + dz * fz, sd = dx * lx + dz * lz, lk = o.lookK ?? 1, ang = clamp(Math.atan2(sd, Math.max(0.5, fwd)), -1.1, 1.1) * lk, dn = clamp(Math.atan2(15 * s - (o.look.y || 0), Math.hypot(fwd, sd) + 0.1), 0, 1.1) * lk;
+      p.headY += ang * 0.65; p.twist += ang * 0.25; p.headP += dn * 0.6; p.bend += dn * 0.1;
+    }
+    // ---- the feet
+    const sd = A.side, iS = sd > 0 ? 0 : 1, iF = 1 - iS, TS = this.T[iS], TF = this.T[iF];
+    // the one that carries him: heel first, flat, and the heel up again as the body goes on over it
+    const hs = cameIn ? 1 - clamp((t - A.t) / (0.16 * per)) : 0, ho = still ? 0 : ease((v - 0.62) / 0.38) * (k < n - 2 || true ? 1 : 0);
+    TS.set(A.x + Math.sin(A.yaw) * 0.7 * s * ho, D.ank + 0.85 * s * ho, A.z + Math.cos(A.yaw) * 0.7 * s * ho); const toeS = -0.3 * hs + 0.55 * ho;
+    // the other: still on its print (heel up) while the weight changes, then off, through, and down on the next - heel first
+    const ds = 0.13, w2 = clamp((v - ds) / (1 - ds)), hi = (B.high ?? 1) * this.lift; let toeF = 0;
+    if (still || t < A.t + wait) { TF.set(Z.x, D.ank, Z.z); this.fyaw[iF] = Z.yaw; if (cameIn && !still) { const hk = 1 - ease((t - A.t) / 0.3); TF.set(Z.x + Math.sin(Z.yaw) * 0.7 * s * hk, D.ank + 0.85 * s * hk, Z.z + Math.cos(Z.yaw) * 0.7 * s * hk); toeF = 0.55 * hk; } }
+    else if (v < ds) { const q = ease(v / ds), hk = cameIn && wait <= 0.05 ? 1 : q; TF.set(Z.x + Math.sin(Z.yaw) * 0.7 * s * hk, D.ank + (0.85 * hk + 0.5 * q) * s, Z.z + Math.cos(Z.yaw) * 0.7 * s * hk); toeF = 0.55 * hk + 0.25 * q; this.fyaw[iF] = Z.yaw; }
+    else {
+      const e = w2 * w2 * (3 - 2 * w2), e2 = lerp(w2, e, 0.6), up = Math.sin(PI * Math.pow(w2, 0.8)), far = 0.35 + 0.65 * Math.min(1, Math.hypot(B.x - Z.x, B.z - Z.z) / (10 * s));
+      const ax = Z.x + Math.sin(Z.yaw) * 0.7 * s, az = Z.z + Math.cos(Z.yaw) * 0.7 * s;
+      TF.set(lerp(ax, B.x, e2), D.ank + 1.35 * s * (1 - w2) * (1 - w2 * w2) + 1.15 * s * hi * up * far, lerp(az, B.z, e2));
+      toeF = lerp(0.8, -0.32, ease(w2 / 0.75)); this.fyaw[iF] = Z.yaw + wrapA(B.yaw - Z.yaw) * e;
+    }
+    this.fyaw[iS] = A.yaw; this.up[iS] = TS.y - D.ank; this.up[iF] = TF.y - D.ank;
+    // ---- the hips: over the foot that carries him, and no higher than both legs can reach
+    const hb = h.B.hips, shift = sd * 0.42 * s * Math.sin(PI * v) * mv * this.sway, lead = 0.25 * s * mv; hb.position.x = shift / s; hb.position.z = lead / s;
+    const hipY0 = (h.HIP + h.B.hipL.position.y) * s; let top = 1e9;
+    for (const [T, sgn] of [[TS, sd], [TF, -sd]]) { const jx = rx + lx * (sgn * D.hipX + shift) + fx * lead, jz = rz + lz * (sgn * D.hipX + shift) + fz * lead, d = Math.hypot(T.x - jx, T.z - jz), L = 0.992 * Ltot; top = Math.min(top, T.y + Math.sqrt(Math.max(0.01, L * L - d * d))); }
+    const maxY = (top - hipY0) / s; if (p.y > maxY) p.y = maxY; this.dip = maxY;
+    h.apply(dt); r.updateWorldMatrix(true, false);
+    _t2.set(fx, 0.1, fz);
+    legIK(h, sd, TS, _t2, this.fyaw[iS], toeS); legIK(h, -sd, TF, _t2, this.fyaw[iF], toeF);
+    return this;
+  }
+  /** his shoes -> cols, as they are now: one that is in the air is in the air (he is hit by a sole that comes down ON him, or by running into a shoe that stands on the floor) */
+  cols(cols, only = 0) {
+    const s = this.h.opt.scale;
+    for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1; if (only && sd !== only) continue; const T = this.T[i], up = this.up[i]; if (up > 2.2 * s) continue; const yaw = this.fyaw[i], fx = Math.sin(yaw), fz = Math.cos(yaw), y = up + 0.55; cols.add(T.x - fx * 1.0 * s, y, T.z - fz * 1.0 * s, T.x + fx * 2.3 * s, y, T.z + fz * 2.3 * s, 0.68 * s); }
+  }
+  /** where his hand is (for what he carries) */
+  handPos(out, side = -1) { const a = this.h.j.arms[side > 0 ? 0 : 1]; a.hand.updateWorldMatrix(true, false); return out.set(0, -1.5, 0.5).applyMatrix4(a.hand.matrixWorld); }
+  release() { const hb = this.h.B.hips; hb.position.x = 0; hb.position.z = 0; }
+}

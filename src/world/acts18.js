@@ -153,6 +153,7 @@ function headAim(h, yaw, pitch, roll = 0, w = 1) { setWorldQuat(h.B.head, _q.set
 //   events: 'hand' / 'knee' (a hand or knee put down: pos), 'slap' (the grabbing hand hits the floor: pos), 'giggle', 'ha'
 //           (each peal of the laugh), 'coo' (the curious look), 'effort' (the lurch; pushing up after a plop), 'plop' (her tummy hits the floor: pos)
 //   baby.reachOf()  how far in front of her root a slap can land (world units) ; baby.busy  an action is on
+export const POUNCE_T = 0.44;
 export class BabyActor {
   constructor(h, o = {}) {
     this.h = h; const R = this.rng = mulberry32((o.seed ?? 1) * 7919 + 13), s = this.s = h.opt.scale;
@@ -190,6 +191,10 @@ export class BabyActor {
   giggle(len = 1.8) { return this._queue({ type: 'giggle', len: len + 0.9, hold: len, t: 0 }); }
   look(len = 1.2) { return this._queue({ type: 'look', len: len + 0.5, hold: len, t: 0 }); }
   plop(len = 0.7) { return this._queue({ type: 'plop', len: len + 0.75, hold: len + 0.2, t: 0 }); }
+  /** THE POUNCE: up on her knees, both arms flung up and wide ... and she throws herself flat on her tummy, the arms slapped down
+   *  on the floor as wide as they go - right across the way. line: the point on the floor her chest is to land on (she slides
+   *  the last of the way there on her tummy); lie: how long she lies there. The arms are down POUNCE_T seconds after it starts. */
+  pounce(line = null, lie = 1.0) { return this._queue({ type: 'pounce', len: POUNCE_T + lie + 0.6, hold: POUNCE_T + lie, t: 0, line: line ? line.clone() : null }); }
 
   update(dt, target = null) {
     dt = Math.min(dt, 0.05); this.events.length = 0; this.t += dt;
@@ -251,12 +256,36 @@ export class BabyActor {
         mouth = lerp(mouth, a.t < 0.5 ? 0.8 : 0.3, fall * (1 - upk)); eye = lerp(eye, a.t < 0.6 ? 1.5 : 1.2, fall * (1 - upk)); brow = lerp(brow, -0.9, fall * (1 - upk));
         if (!a.said && a.t >= 0.2) { a.said = true; this._ev('plop', _t.set(r.position.x + Math.sin(yaw0) * 2.4 * s, 0, r.position.z + Math.cos(yaw0) * 2.4 * s)); }
         if (!a.said2 && a.t >= a.hold) { a.said2 = true; this._ev('effort'); }
+      } else if (a.type === 'pounce') {
+        // up and back (the arms high and wide: everyone sees it coming) ... thrown forward flat: chest and both arms hit the floor together
+        moving = false; const R1 = POUNCE_T - 0.15, rear = ease(a.t / (R1 - 0.04)), fall = clamp((a.t - R1) / 0.15), f2 = fall * fall, upk = ease((a.t - a.hold) / 0.5), bounce = a.t > POUNCE_T ? 0.14 * Math.exp(-(a.t - POUNCE_T) * 9) * Math.cos((a.t - POUNCE_T) * 26) : 0;
+        const k = (f2 - bounce) * (1 - upk), up = rear * (1 - f2);
+        plopK = k; lean += -0.36 * up + 0.36 * k; bend += -0.06 * up - 0.22 * k; hipZ = (-0.5 * up + 1.5 * k) * s;      // (she is under a table: up on her hands' height, no higher) headDown = -0.1 * k;
+        mouth = lerp(mouth, a.t < POUNCE_T + 0.4 ? 0.9 : 0.4, Math.max(up, k)); eye = lerp(eye, 1.5, Math.max(up, k)); brow = lerp(brow, -0.9, Math.max(up, k));
+        // (the dive: her whole self goes forward so that her chest comes down on the line)
+        if (a.d === undefined) { const fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0); a.d = a.line ? clamp((a.line.x - r.position.x) * fx0 + (a.line.z - r.position.z) * fz0 - 4.3 * s, 0, 5 * s) : 1.2 * s; a.done = 0; }
+        { const e = a.d * f2, fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0); r.position.x += fx0 * (e - a.done); r.position.z += fz0 * (e - a.done); a.done = e; }
+        const fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0), cx0 = Math.cos(yaw0);
+        for (const l of this.limbs) {
+          if (l.kind === 'knee') { if (fall > 0 && upk <= 0) { this._home(l, l.lock); l.cur.copy(l.lock); l.up = false; } continue; }
+          // a hand: from the floor, up and out beside her head, and down flat - straight out sideways from the shoulder
+          if (!l.pf) l.pf = V(); if (a.t <= dt * 1.5) l.pf.copy(l.cur);
+          const sd = l.side, reach = 1.0 * s + this.arm * 0.94, shz = 4.3 * s * f2 + 1.6 * s * (1 - f2);
+          const hx = r.position.x + fx0 * shz + cx0 * sd * lerp(2.3 * s, reach, f2), hz = r.position.z + fz0 * shz - fx0 * sd * lerp(2.3 * s, reach, f2), hy = lerp(3.1 * s, 0, f2);
+          _t.set(hx, hy, hz); l.cur.lerpVectors(l.pf, _t, rear); l.lock.copy(l.cur); l.up = false; l.u = 1; l.lift = clamp(up * 1.2);
+          if (upk > 0) { this._home(l, _t2); l.cur.lerp(_t2, upk); l.lock.copy(l.cur); l.cur.y += 0.9 * s * Math.sin(PI * upk); }
+          if (fall >= 1 && !a['hit' + sd]) { a['hit' + sd] = true; this._ev('slap', l.cur); }
+        }
+        this.down = fall >= 0.8 && upk < 0.3 ? 1 : 0;
+        if (!a.said && a.t > 0.05) { a.said = true; this._ev('effort'); }
+        if (!a.said1 && fall >= 1) { a.said1 = true; this._ev('plop', _t.set(r.position.x + fx0 * 2.4 * s, 0, r.position.z + fz0 * 2.4 * s)); }
+        if (!a.said2 && a.t >= a.hold) { a.said2 = true; this._ev('effort'); }
       } else if (a.type === 'look') {
         moving = false; const k = ease(a.t / 0.3) * (1 - ease((a.t - a.hold - 0.2) / 0.3)); lookTilt = a.tilt * k; freeHand = { limb: a.limb, k };
         mouth = lerp(mouth, 0.34, k); eye = lerp(eye, 1.4, k); brow = lerp(brow, -0.8, k); headDown = -0.08 * k;
         if (!a.said && a.t > 0.25) { a.said = true; this._ev('coo'); }
       }
-      if (a.t >= a.len) { this.act = null; this.boost = 0; }
+      if (a.t >= a.len) { this.act = null; this.boost = 0; this.down = 0; }
     }
     this.busy = !!this.act || this.queue.length > 0;
     // ---- over the floor: she turns towards it as she goes (a baby does not turn on the spot: she crawls round)
@@ -271,11 +300,12 @@ export class BabyActor {
     const stride = (2.3 + 0.17 * this.v / s) * this.strideK * s, swing = 0.4;      // (a faster crawl is longer reaches as much as quicker ones: at 12 units / s about 2.7 cycles a second)
     let adv = step / stride; const hanging = this.limbs.some((l) => l.up) && !a;
     if (hanging && this.v < 1.5) adv = Math.max(adv, dt * 2.2);
-    if (sit > 0 || (a && (a.type === 'grab' || a.type === 'plop'))) adv = 0;
+    if (sit > 0 || (a && (a.type === 'grab' || a.type === 'plop' || a.type === 'pounce'))) adv = 0;
     this.ph += adv;
     const lead = stride * (1 - swing) * 0.5 * clamp(this.v / 2.5, 0, 1);
     for (const l of this.limbs) {
       if (a && a.type === 'grab' && a.hands.some((g) => g.limb === l && g.set)) continue;        // (the grabbing hand is the action's)
+      if (a && a.type === 'pounce') continue;
       const u = frac(this.ph - l.off);
       if (!l.up && u < swing && adv > 0) { l.up = true; l.from.copy(l.cur); l.jx = R.range(-0.14, 0.14) * this.wob; l.jz = R.range(-0.12, 0.12); }
       if (l.up) {
@@ -435,7 +465,14 @@ export class DinerActor {
   }
   standAt(x, z, yaw = 0) { const r = this.h.root; r.position.set(x, 0, z); r.rotation.y = yaw; this.seated = false; this.had = false; this.hipOff.set(0, 0, 0); this.hipOffT.set(0, 0, 0); for (const f of this.feet) f.on = false; this.one = null; return this; }
   goTo(x, z, speed = 12) { this.dest = { x, z, speed }; return this; }
-  standUp() { if (!this.seated || this.one) return 0; this._blend(0.2); this.one = { type: 'standUp', t: 0, len: 1.45 / this.tempo, back: this.rng.range(2.6, 3.8) * this.s, skew: this.rng.range(-0.22, 0.22), tuck: [false, false] }; return this.one.len; }
+  /** o (the scene's own numbers, all optional): len (seconds), back (how far his legs shove the chair), skew */
+  standUp(o = {}) { if (!this.seated || this.one) return 0; this._blend(0.2); this.one = { type: 'standUp', t: 0, len: o.len ?? 1.45 / this.tempo, back: o.back ?? this.rng.range(2.6, 3.8) * this.s, skew: o.skew ?? this.rng.range(-0.22, 0.22), tuck: [false, false] }; return this.one.len; }
+  /** still sitting, he pushes himself and his chair back from the table with his hands on its edge (d: how far; then: { ...standUp's } gets up straight after) */
+  pushBack(d = 3, len = 0.5, then = null) {
+    if (!this.seated || this.one) return 0; this._blend(0.12); const r = this.h.root, s = this.s;
+    this.one = { type: 'pushBack', t: 0, len, d, then, from: r.position.clone(), hands: [1, -1].map((sd) => this._w(sd * 2.5 * s, this.tableY + 0.7 * s, (this.tableZ + 1.2) * s, V())), f0: this.feet.map((f) => f.sit.clone()), scr: false };
+    return len;
+  }
   scoot(d = -2.2) { if (!this.seated || this.one) return 0; this._blend(0.15); this.one = { type: 'scoot', t: 0, len: 0.95, d: d * this.s, from: this.h.root.position.clone(), hops: 0 }; return this.one.len; }
   startle() { this._blend(0.08); this.one = { type: 'startle', t: 0, len: this.seated ? 1.5 : 1.1, style: this.rng.int(0, 2), amp: this.rng.range(0.8, 1.2), s: this.rng() < 0.5 ? -1 : 1, said: false }; return this.one.len; }
   bump(yaw = null) { if (this.seated) return 0; this._blend(0.12); const r = this.h.root; this.one = { type: 'bump', t: 0, len: 1.5, yaw: yaw ?? r.rotation.y + PI, from: r.position.clone(), d: this.rng.range(3.2, 4.4) * this.s, hit: false, k: this.rng.range(0.8, 1.2) }; this.shoveDir = this.one.yaw; return this.one.len; }
@@ -464,6 +501,14 @@ export class DinerActor {
         for (const sd of [1, -1]) { const A = this.arm[sd > 0 ? 0 : 1]; A.wT = k; this._w(sd * 3.3 * s, this.seatY + 0.8, 0.6 * s, A.pT); this._w(sd * 3, 0, -4, A.pole).sub(r.position); }
         const hp = Math.floor(prog * 2 + 0.01); if (hp > o.hops) { o.hops = hp; this._ev('chair'); }
         for (const f of this.feet) { this._w(f.side * this.sx[f.side > 0 ? 0 : 1] * s, this.ank + 0.5 * s * up, this.sz[f.side > 0 ? 0 : 1] * s - (o.d < 0 ? 1 : -1) * 0.8 * s * up, f.sit); }
+      } else if (o && o.type === 'pushBack') {
+        // the palms on the table's edge, the arms straighten: he and his chair slide back together (the feet follow a little, the soles on the floor)
+        const u = clamp(o.t / o.len), e = u * u * (3 - 2 * u), yw = r.rotation.y, k = ease(u / 0.2), back = o.d * e;
+        r.position.set(o.from.x - Math.sin(yw) * back, 0, o.from.z - Math.cos(yw) * back);
+        p.lean -= 0.07 * hump(u) ; p.bend += 0.08 * k; p.headP += 0.12 * k; lookAmt = 0.2;
+        for (const sd of [1, -1]) { const A = this.arm[sd > 0 ? 0 : 1]; A.wT = 1; A.pT.copy(o.hands[sd > 0 ? 0 : 1]); A.rate = 30; this._w(sd * 3, -6, -1.5, A.pole).sub(r.position); }
+        this.feet.forEach((f, i) => { f.sit.copy(o.f0[i]); f.sit.x -= Math.sin(yw) * back * 0.6; f.sit.z -= Math.cos(yw) * back * 0.6; });
+        if (!o.scr && u > 0.08) { o.scr = true; this._ev('chair'); }
       } else if (o && o.type === 'standUp') this._standUp(o, dt);
     } else {
       // ================================================================= ON HIS FEET
@@ -515,7 +560,11 @@ export class DinerActor {
         p.gripL = p.gripR = 0.05; p.eye = lerp(p.eye, 1.6, fl); p.brow = lerp(p.brow, -0.8, fl); p.mouth = lerp(p.mouth, 0.65, fl); p.headY += 0.7 * ease((o.t - 0.6) / 0.3) * (1 - ease((o.t - 1.2) / 0.3)); lookAmt *= 1 - fl * 0.7;
       }
     }
-    if (o && o.t >= o.len) { if (o.type === 'standUp') this._stoodUp(o); this.one = null; this.shove = 0; this._blend(0.3); }
+    if (o && o.t >= o.len) {
+      if (o.type === 'standUp') this._stoodUp(o);
+      this.one = null; this.shove = 0;
+      if (o.type === 'pushBack') { this.tableZ += Math.min(o.d, 2.2 * s) / s; if (o.then) this.standUp(o.then); else this._blend(0.3); } else this._blend(0.3);
+    }
     this.busy = !!this.one;
     // ---- the eyes and the head go to what he looks at (a diner eating looks at his plate)
     if (this.lookK > 0 && lookAmt > 0) this._lookAt(this.lookP, lookAmt);
