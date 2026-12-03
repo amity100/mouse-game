@@ -15,7 +15,7 @@ const { open } = require('./serve.cjs');
       const a = window.__app, g = a.game, ui = g.ui, gl = a.gfx.renderer.getContext(); g.showTitle();
       const T = { t: 0, end: null, shown: null, did: false, tapAt: 0.8 }, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, buf = new Uint8Array(W * H * 4);
       const frames = []; let prev = null;
-      for (let k = 0; k < 60 * 40; k++) {
+      for (let k = 0; k < 60 * 100; k++) {
         for (let j = 0; j < 2; j++) {
           T.t += 1 / 60; if (j === 1) break;
           if (g.state === 'title' && T.t >= T.tapAt) g.onInput('tap');

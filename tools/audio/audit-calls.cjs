@@ -8,7 +8,7 @@
 const { open } = require('../play/serve.cjs');
 const fs = require('node:fs'); const path = require('node:path');
 // the film (buildStory) and what it imports; the old level (level1 / level2 / opening / standoff, behind ?oldgame=1) is not swept
-const FILM = ['src/game/story.js', 'src/game/chaos.js', 'src/game/storypart2.js', 'src/game/storycast.js', 'src/game/storeroom.js', 'src/game/chef.js', 'src/game/hazards.js', 'src/game/hazards2.js', 'src/game/actors.js', 'src/game/game.js', 'src/world/crowd.js'];
+const FILM = ['src/game/story.js', 'src/game/chaos.js', 'src/game/storypart2.js', 'src/game/storycast.js', 'src/game/storeroom.js', 'src/game/dining.js', 'src/game/chef.js', 'src/game/hazards.js', 'src/game/hazards2.js', 'src/game/actors.js', 'src/game/game.js', 'src/world/crowd.js'];
 function sweep() {
   const lines = [], sfx = [], roles = [];
   for (const f of FILM) {
@@ -52,7 +52,7 @@ function sweep() {
       for (const [k, a, b] of calls) {
         if (k === 'voice') { const key = a + '|' + b; if (v[key]) { v[key].n++; continue; } const c = A._pickVoice(a, b); v[key] = { n: 1, role: a, text: b, got: c ? c.role + ': ' + c.text : null, exact: !!c && norm(c.text) === norm(b), sameRole: !!c && c.role === (A._role(a) || a) }; }
         else if (k === 'sfx') { (s[a] ||= { n: 0, takes: A.sIdx[a] ? A.sIdx[a].takes.length : 0 }).n++; }
-        else if (k === 'scene') { const bed = { intro: 'intro', kitchen: 'intro', chase: 'chase', silence: 'silence', chase2: 'chase2', corridor: 'chase2', dining: 'dining', diningChase: 'dining', finale: 'finale' }[a]; (sc[a] ||= { n: 0, bed: bed && man.beds[bed] ? bed : null }).n++; }
+        else if (k === 'scene') { const bed = { intro: 'intro', kitchen: 'intro', chase: 'chase', silence: 'silence', chase2: 'chase2', corridor: 'chase2', dining: 'dining', diningChase: 'dining', panic: 'panic', finale: 'finale' }[a]; (sc[a] ||= { n: 0, bed: bed && man.beds[bed] ? bed : null }).n++; }
       }
       return { v, s, sc, log, n: calls.length };
     });

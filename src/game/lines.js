@@ -16,6 +16,7 @@ export const VOICE = {
     hunt: ['FERMATI!', 'LADRO!', 'IL MIO FORMAGGIO!', 'TI PRENDO!', 'TORNA QUI!', 'MALEDETTO!', 'VIENI QUA!'],
     bowl: ['ECCOTI!', 'PRESO!'],
     lost: ["DOV'È?! DOV'È ANDATO?!", 'PRENDETELO!'],                                   // where is he?! / get him!
+    hall: ['IL MIO VINO!', 'CAMERIERE!'],                                               // (dining.js: the old gentleman with the wine) my wine! / waiter!
   },
   // line cooks at the range and the counters (a Roman accent)
   cook: {
@@ -23,11 +24,13 @@ export const VOICE = {
     work: ['OCCHIO ALLA SCHIENA!', 'DIETRO DI TE!', 'PASSO!'],                         // watch your back / behind you / coming through
     react: ['MAMMA MIA!', 'UN TOPO!', 'AIUTO!', "MA CHE È 'STA ROBA?!", 'CHE SCHIFO!', 'MADONNA!', 'ODDIO!', 'EHI! LADRO!'],   // ... how gross! / good Lord! / oh God! / hey, thief!
     knock: ['NO NO NO NO!', 'LA PASTA!', 'OPS!'],                                       // as he knocks the crate off the counter
+    hall: ["C'È UN TOPO! LA BAMBINA!", 'UN TOPO IN SALA!', 'PRENDILO!', 'SCHIACCIALO!', 'ATTENTI AL TAVOLO!'],   // (dining.js: the gentleman who sees it) there's a rat! the little girl! / a rat in the dining room! / get it! / squash it! / mind the table!
   },
   // the woman cook
   woman: {
     work: ['DUE RISOTTI PRONTI!', 'SERVIZIO!'],
     react: ['AAAH! UN TOPO!', 'PRENDETELO!', 'CHE SCHIFO!'],
+    hall: ['UN TOPO!', 'AIUTO!', 'LA BAMBINA!', 'MAMMA MIA!', 'ODDIO, LA MIA BAMBINA!', 'SCHIACCIALO!'],   // (dining.js: the women in the hall; the mother) a rat! / help! / the little girl! / oh God, my little girl! / squash it!
   },
   // waiters with their trolleys: quick, cheeky, a little theatrical (the funny calls)
   waiter: {
@@ -35,6 +38,7 @@ export const VOICE = {
     order: ['TAVOLO SETTE, DUE CARBONARE E UN TIRAMISÙ!', 'IL CONTO AL TAVOLO TRE!', 'UNA MARGHERITA SENZA FRETTA... SUBITO!'],
     react: ['ODDIO, UN TOPO!', 'MAMMA MIA, CHE SCHIFO!', 'IL MIO VASSOIO!', 'MADONNA SANTA!', 'NON NEL MIO CARRELLO!', 'EHI! LADRO!'],
     kick: ['AAH!', 'SCIÒ! SCIÒ!'],                                                     // the waiter who kicks: startled as he hops back / shoo! shoo! as he stamps
+    hall: ['SIGNORI, CALMA!', 'I PIATTI!', 'UN TOPO! IN SALA!'],                        // (dining.js: the hall's waiters) ladies and gentlemen, calm! / the plates! / a rat! in the dining room!
   },
   // the two kitchen hands in the back room: A (big, red cap) screams at B (small, blue cap) with a rolling pin.
   // The storeroom's row (storeroom.js): the bearded one with the pin speaks with the handA voice, the young one with handB.
@@ -43,6 +47,7 @@ export const VOICE = {
       'TI HO DETTO MILLE VOLTE!', 'GUARDAMI QUANDO TI PARLO!'],                       // I told you a thousand times! / look at me when I talk to you!
     notice: ['...TOPO.', 'MALEDETTO TOPO!'],                                          // ... / damn rat!
     attack: ['PRENDILO!!!', 'ACCHIAPPALO!', 'PRENDI QUESTO!', 'ANCORA!'],
+    hall: ['SCHIACCIALO!', 'ECCOLO LÌ!'],                                               // (dining.js: a big diner who stamps) squash it! / there it is!
   },
   handB: {
     row: ['SCUSA! SCUSA, CHEF!', 'NON È COLPA MIA!', 'MA IO...'],
@@ -74,6 +79,21 @@ export const SFX = {
   // people and moments
   gasp: 'a crowd of cooks gasps in surprise', murmur: 'restaurant staff murmur in alarm', sizzle: 'a pan sizzles loudly as food hits the oil',
   sting: 'a short orchestral comedy sting', win: 'a short triumphant Italian mandolin flourish', cork: 'a wine cork pops',
+  // the dining hall (dining.js). The baby: sounds, not a voice.
+  babyGiggle: 'a one-year-old baby girl giggles with delight, a short happy bubbling baby laugh',
+  babyBabble: 'a one-year-old baby girl babbling happily, cute nonsense baby talk, da-da ga-ga',
+  babySqueal: 'a one-year-old baby girl lets out a short delighted excited squeal',
+  babyBaba: 'a one-year-old baby girl says ba-ba, ba-ba, cheerful baby babble',
+  babyOh: 'a one-year-old baby girl says a surprised little oh!, curious',
+  babySlap: 'a small bare baby hand slaps flat on a stone floor, one soft smack',
+  plateSmash: 'a china dinner plate falls and smashes to pieces on a stone floor',
+  glassSmash: 'several wine glasses fall and shatter on a stone floor',
+  tableCrash: 'a heavy round restaurant table laid for dinner tips over and crashes onto a stone floor, plates glasses and cutlery smashing',
+  cutlery: 'forks knives and spoons fall and jingle on a stone floor',
+  trayDrop: 'a metal serving tray and a silver dish cover dropped on a stone floor, clanging and spinning to rest',
+  chairScrape: 'a wooden chair pushed back, its legs scraping loudly on a stone floor',
+  crowdGasp: 'the guests of a restaurant all gasp at once in shock',
+  crowdScream: 'restaurant guests screaming and shrieking in panic, women and men, chairs scraping',
 };
 
 // looping beds for audio.scene(name)
@@ -83,6 +103,7 @@ export const SCENES = {
   silence: 'a quiet back room of a restaurant kitchen, a clock ticking, a tap dripping, muffled kitchen behind a door',
   chase2: 'a narrow stone corridor behind a restaurant kitchen, muffled kitchen noise, running footsteps echo',
   dining: 'a warm Italian trattoria dining room: murmur of diners, cutlery on china, glasses clinking, soft laughter',
+  panic: 'a restaurant dining room in uproar: a crowd of guests shouting and screaming in panic, chairs scraping and falling, running feet, crockery rattling',
   finale: 'a cosy Italian street at dusk outside a trattoria, distant scooter, people chatting',
 };
 

@@ -45,11 +45,12 @@ const SCN = {
   chase2: { fan: 0.35, siz: 0.1, mur: 0.7, mlp: 900, rev: 0.42, echo: 0.5, amb: 0.6, mus: 0.38, hot: 0.85, ev: { walla: 0.5, steps: 0.9, plates: 0.25, drip: 0.3, pan: 0.3 } },
   finale: { fan: 0.3, siz: 0.2, mur: 1.7, mlp: 2600, rev: 0.3, echo: 0.12, amb: 1, mus: 0.4, hot: 1, ev: { glass: 1, china: 1.2, wallaD: 1, walla: 0.4, plates: 0.4 } },
   dining: { fan: 0.12, siz: 0, mur: 1.9, mlp: 3000, rev: 0.18, echo: 0, amb: 1, mus: 0.2, hot: 0, ev: { glass: 1, china: 1, mando: 1, wallaD: 1 } },
+  panic: { fan: 0.12, siz: 0, mur: 1.2, mlp: 3400, rev: 0.22, echo: 0, amb: 1, mus: 0.38, hot: 1, ev: { glass: 1, china: 1.4 } },      // (dining18: the hall in uproar; its own bed)
   diningChase: { fan: 0.12, siz: 0, mur: 1.9, mlp: 3000, rev: 0.2, echo: 0, amb: 0.8, mus: 0.38, hot: 1, ev: { glass: 1, china: 1, wallaD: 1.2 } },
 };
 SCN.kitchen = SCN.intro; SCN.corridor = SCN.chase2;
 // ---- generated clips: which bed each scene plays, how a role the script uses maps onto the cast, text matching
-const BED_OF = { intro: 'intro', kitchen: 'intro', chase: 'chase', silence: 'silence', chase2: 'chase2', corridor: 'chase2', dining: 'dining', diningChase: 'dining', finale: 'finale' };
+const BED_OF = { intro: 'intro', kitchen: 'intro', chase: 'chase', silence: 'silence', chase2: 'chase2', corridor: 'chase2', dining: 'dining', diningChase: 'dining', panic: 'panic', finale: 'finale' };
 const BED_LVL = { diningChase: 1.25, chase2: 1.2 };          // per-scene bed level on top of the scene's ambience level
 const ROLE_ALIAS = { boss: 'chef', capo: 'chef', staff: 'cook', cuoco: 'cook', line: 'cook', cameriere: 'waiter', server: 'waiter', girl: 'woman', donna: 'woman', lady: 'woman', child: 'woman', hand: 'handA', kid: 'handB' };
 const VOICE_PREF = { waiterA: 'Vittorio', waiterB: 'Davide' }; // the two waiter voices: waiterA / waiterB keep their own

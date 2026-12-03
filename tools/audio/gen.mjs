@@ -52,6 +52,8 @@ const DIR = {
   'handB.attack': ['[nervous] [shouting]', '[shouting]', '[excited] [shouting]'],
   'handB.fight': ['[angry] [shouting]', '[furious] [shouting]', '[defiant] [shouting]'],
   'waiter.kick': ['[startled] [shouting]', '[panicked] [shouting]', '[startled]'],
+  'woman.hall': ['[screams]', '[panicked] [shouting]', '[terrified] [screams]'], 'cook.hall': ['[alarmed] [shouting]', '[panicked] [shouting]', '[shouting]'],
+  'waiter.hall': ['[flustered] [shouting]', '[panicked] [shouting]', '[dramatic] [shouting]'], 'handA.hall': ['[furious] [shouting]', '[shouting]', '[battle cry] [shouting]'], 'chef.hall': ['[outraged] [shouting]', '[dismayed] [shouting]', '[shouting]'],
 };
 const LINE_DIR = { 'MA CHE...': ['[gasps] [stunned]', '[confused]'], 'CHE SCHIFO!': ['[disgusted]', '[disgusted] [shouting]', '[grossed out]'], 'MAMMA MIA, CHE SCHIFO!': ['[disgusted] [shouting]', '[dramatic]', '[gasps] [disgusted]'],
   'MALEDETTO TOPO!': ['[furious] [shouting]', '[angry] [shouting]', '[furious]'], 'EHI! LADRO!': ['[angry] [shouting]', '[outraged] [shouting]', '[shouting]'],
@@ -74,17 +76,22 @@ const syllables = (t) => (t.toLowerCase().match(/[aeiouàèéìòù]+/g) || []).
 const SFX_DUR = { squeak: 0.6, scurry: 1.2, jump: 0.5, land: 0.5, slide: 1, skid: 0.8, gulp: 0.5, bump: 0.5, fall: 1.4, cheese: 0.8,
   whoosh: 0.8, swish: 0.5, throw: 0.8, thunk: 0.8, clang: 1.5, pan: 1.5, pot: 2, clatter: 1.8, crash: 2, splat: 0.6, thud: 0.6, hit: 0.6,
   chop: 1.5, glass: 1.2, plates: 1.5, stomp: 0.6, bowl: 1.8, veg: 1.5, chair: 1.2, cratecreak: 1.8, cartPass: 2.5, cartRoll: 3,
-  door: 1, doors: 1.5, bell: 1.2, gasp: 1.2, murmur: 2.5, sizzle: 2, sting: 2, win: 2.5, cork: 0.6 };
-const SFX_TAKES = { land: 2, whoosh: 2, thunk: 2, clang: 2, crash: 2, squeak: 2, scurry: 2, cartPass: 2 };
+  door: 1, doors: 1.5, bell: 1.2, gasp: 1.2, murmur: 2.5, sizzle: 2, sting: 2, win: 2.5, cork: 0.6,
+  babyGiggle: 2, babyBabble: 1.8, babySqueal: 1.2, babyBaba: 1.2, babyOh: 0.8, babySlap: 0.5, plateSmash: 1.3, glassSmash: 1.5, tableCrash: 2.8, cutlery: 1.3, trayDrop: 2, chairScrape: 0.9, crowdGasp: 1.5, crowdScream: 3 };
+const SFX_TAKES = { land: 2, whoosh: 2, thunk: 2, clang: 2, crash: 2, squeak: 2, scurry: 2, cartPass: 2,
+  babyGiggle: 3, babyBabble: 2, babySqueal: 2, babyBaba: 2, babyOh: 2, plateSmash: 2, chairScrape: 2, crowdScream: 2 };
 // loudness by type: a squeak sits well under a crate crash (voices are -16 LUFS)
 const SFX_LUFS = { squeak: -21, scurry: -24, jump: -24, land: -21, slide: -23, skid: -22, gulp: -22, bump: -22, fall: -22, cheese: -22,
   whoosh: -20, swish: -22, throw: -20, thunk: -18, clang: -17, pan: -16, pot: -18, clatter: -18, crash: -15, splat: -19, thud: -18, hit: -18,
   chop: -22, glass: -19, plates: -19, stomp: -18, bowl: -17, veg: -20, chair: -17, cratecreak: -20, cartPass: -19, cartRoll: -21,
-  door: -18, doors: -16, bell: -20, gasp: -18, murmur: -20, sizzle: -21, sting: -17, win: -17, cork: -20 };
-const MUSIC_OK = new Set(['sting', 'win', 'cheese']), VOICE_OK = new Set(['gasp', 'murmur', 'throw']);
+  door: -18, doors: -16, bell: -20, gasp: -18, murmur: -20, sizzle: -21, sting: -17, win: -17, cork: -20,
+  babyGiggle: -18, babyBabble: -19, babySqueal: -18, babyBaba: -19, babyOh: -19, babySlap: -21, plateSmash: -17, glassSmash: -17, tableCrash: -15, cutlery: -19, trayDrop: -17, chairScrape: -19, crowdGasp: -18, crowdScream: -17 };
+const MUSIC_OK = new Set(['sting', 'win', 'cheese']), VOICE_OK = new Set(['gasp', 'murmur', 'throw', 'babyGiggle', 'babyBabble', 'babySqueal', 'babyBaba', 'babyOh', 'crowdGasp', 'crowdScream']);
+const HALL_SFX = /^(baby|plateSmash|glassSmash|tableCrash|cutlery|trayDrop|chairScrape|crowd)/;      // (dining.js: in the dining room, not the kitchen)
 const SFX_TEXT = { jump: 'a quick airy whoosh as a small animal leaps through the air, short swoosh' };
 function sfxPrompt(name, desc) {
   desc = SFX_TEXT[name] || desc;
+  if (HALL_SFX.test(name)) return `${desc}, ${/^baby[A-Z]/.test(name) && name !== 'babySlap' ? 'close-up, a real baby, warm and cute' : 'in a large stone restaurant dining room, close perspective'}. Realistic high-quality recording, one single isolated sound, no music${VOICE_OK.has(name) ? '' : ', no voices, no speech'}.`;
   const room = /rat|small animal|tiny|paws|claws/.test(desc) ? 'close-up, on the tiled floor of a restaurant kitchen' : 'in a tiled Italian restaurant kitchen, close perspective';
   return `${desc}, ${room}. Realistic high-quality foley recording, one single isolated sound${MUSIC_OK.has(name) ? '' : ', no music'}${VOICE_OK.has(name) ? '' : ', no voices, no speech'}.`;
 }

@@ -25,6 +25,7 @@ import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
 import { buildPanic, swatPose, shout } from './chef.js';
 import { buildStoreroom } from './storeroom.js';      // STOREROOM HOOK (1/5)
+import { buildDining } from './dining.js';      // DINING HOOK (1/5)
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _f = {}, _g = {};
@@ -572,7 +573,8 @@ export function buildChaos(game, X) {
 
   // ================================================================== per frame (called by the story after its clip)
   const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, seen: [fling1, traffic] });      // STOREROOM HOOK (2/5): the section after the traffic
-  const clips = [table, fling1, traffic, ...SR.clips];
+  const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
+  const clips = [table, fling1, traffic, ...SR.clips, ...DN.clips];
   const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
@@ -584,11 +586,12 @@ export function buildChaos(game, X) {
     // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
     const down = c === fling1 || c === traffic; if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
     SR.update(g, dt);      // STOREROOM HOOK (3/5)
+    DN.update(g, dt);      // DINING HOOK (3/5)
   };
   return {
-    clips, update, chefPerform, hazards: [...TH, ...XH, ...SR.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
+    clips, update, chefPerform, hazards: [...TH, ...XH, ...SR.hazards, ...DN.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
-    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; SR.reset(); },      // STOREROOM HOOK (4/5)
+    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; SR.reset(); DN.reset(); },      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
     /** a restart (one hit = back to the start): nothing of the last attempt stays on the floor - every one of them back off-stage */
     restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } this.reset(); },
     reroll(g) {
@@ -609,6 +612,7 @@ export function buildChaos(game, X) {
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
       PN.reroll(g, dr); place();
       SR.reroll(g);      // STOREROOM HOOK (5/5) (its dice come after all of the chaos's own)
+      DN.reroll(g);      // DINING HOOK (5/5) (its own stream of dice)
       g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} kick=${ks > 0 ? 'right' : 'left'} trolley=${CART.phase}:${CART.stop.toFixed(1)}[${CART.lanes}]`;      // (for the tools: which variants this run plays)
     },
   };

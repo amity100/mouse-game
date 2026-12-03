@@ -129,6 +129,7 @@ export class App {
 
   async start() {
     await this.init();
+    if (this.params.has('dining')) return (await import('./look/diningpreview.js')).diningPreview(this);      // preview only (?dining=...&nogame=1): the new dining hall, src/look/dining2.js. Normal play never loads it.
     if (this.lookdev) return this.lookdev.start();
     const P = this.params;
     if (P.has('cam')) {

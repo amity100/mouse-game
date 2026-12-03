@@ -20,7 +20,7 @@ const { open } = require('./serve.cjs');
       const vis = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
       const inPic = (ob) => { const c = ob.o.getWorldPosition(cam.position.clone()); c.y += ob.r; const v = c.clone().applyMatrix4(cam.matrixWorldInverse); if (-v.z < 1) return false; const pr = c.clone().project(cam), rs = ob.r / (Math.tan(cam.fov * Math.PI / 360) * -v.z); return Math.abs(pr.x) < 1 + rs * 0.9 / cam.aspect && Math.abs(pr.y) < 1 + rs * 0.9 ? { on: Math.abs(pr.x) <= 1, x: pr.x, size: rs } : false; };
       let prev = people.map((ob) => vis(ob.o)), cutFrame = false;
-      for (let i = 0; i < 60 * 120; i++) {      // (120 s of sim: a whole run with the opening, then the AGAIN run)
+      for (let i = 0; i < 60 * 190; i++) {      // (190 s of sim: a whole run with the opening and the dining room, then the AGAIN run)
         const t = i / 60, c = g.clip;
         if (g.state === 'results') { if (clipName === 'again' && pass === 0) { pass = 1; passes.push([]); seen.push(new Set()); sampled = false; g.startRun(true); cutFrame = true; continue; } break; }      // (AGAIN from the end card: what it switches as it cuts to the kitchen is not a pop)
         if (g.state === 'play' && c.type === 'run') {
