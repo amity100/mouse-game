@@ -111,3 +111,14 @@ export function mopPose(h, tti, C, across, along, mop, len, out, o = {}) {
   _p.copy(top).addScaledVector(_d, -4.4 * s); armIK(h, -1, _p, _b.copy(_l).multiplyScalar(-1).addScaledVector(_u, -0.6), 1);
   return out;
 }
+
+/** (v41) both hands to her cheeks (a scream) - after her act has posed her */
+export function cheeksPose(h, t = 0) {
+  axes(h); const s = h.opt.scale, hd = h.headPos(_c);
+  for (const sg of [1, -1]) { _p.copy(hd).addScaledVector(_l, sg * 1.25 * s).addScaledVector(_u, (-0.35 + 0.05 * Math.sin(t * 19 + sg)) * s).addScaledVector(_f, 0.7 * s); armIK(h, sg, _p, _b.copy(_l).multiplyScalar(sg).addScaledVector(_u, -0.8), 1); }
+}
+/** (v41) one arm straight out at a point (he points at the mouse) */
+export function pointPose(h, target, sg = -1) {
+  axes(h); const sh = wpos(h.j.arms[sg > 0 ? 0 : 1].sh, _a);
+  _p.copy(target).sub(sh).normalize().multiplyScalar(armLen(h) * 0.97).add(sh); armIK(h, sg, _p, _b.set(0, -1, 0), 1);
+}

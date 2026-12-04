@@ -96,9 +96,9 @@ const TABLES = [
   { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
   { id: 'M3', x: 26, z: 474, a: [0.6, 2.2, 3.75, 5.3], who: ['d', 'd', 'd', ''] },
   // the way back east (z 508) and then slantwise through the tables to the front door: the uproar
-  { id: 'DN', x: 4, z: 494.5, a: [PI, 1.45], who: ['d', 'd'] },
+  { id: 'DN', x: 17, z: 491.5, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
   { id: 'S2', x: -18, z: 521.5, a: [0.0, 5.1], who: ['d', 'd'] },
-  { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['a.sit', 'a.sit'], dyn: true },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
+  { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['d', 'd'] },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
   { id: 'R3', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['d', 'd'] },
   { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6], who: ['d', 'd'] },
   { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5, 3.9], who: ['d', 'd', ''] },
