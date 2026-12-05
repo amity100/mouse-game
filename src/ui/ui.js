@@ -142,7 +142,7 @@ export class UI {
     if (this.arrowDir !== dir) { a.className = 'cue on ' + dir; this.arrowDir = dir; }
     a.style.opacity = alpha.toFixed(3); a.style.setProperty('--beat', (0.62 - 0.3 * Math.max(0, Math.min(1, k))).toFixed(3) + 's');
   }
-  arrowOff() { if (this.arrowEl && this.arrowDir) { this.arrowEl.className = 'cue'; this.arrowEl.style.opacity = ''; } this.arrowDir = null; }
+  arrowOff() { if (this.arrowEl && this.arrowDir) { this.arrowEl.className = 'cue ' + this.arrowDir; this.arrowEl.style.opacity = ''; } this.arrowDir = null; }      // (it fades out still pointing its way: without its direction it would flash UP for a frame)
   fingerOff() { if (this.fingerEl) { this.fingerEl.classList.remove('on'); this.fingerEl.style.opacity = ''; } this.fingerDir = null; this.fingerU = 0; }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */
