@@ -605,7 +605,7 @@ export function buildChaos(game, X) {
       KICK.lines.see = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
       KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.2 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.42-1.46 s apart; out from under the trolley ~0.2 s before END_X)
       // (round 3: when the passing waiter gets there - from its own dice, so nothing after it moves: see PASS)
-      { const r2 = sideRng(g, 47), u = r2(), cls = u < 0.25 ? 'EARLY' : u < 0.45 ? 'TAIL1' : u < 0.65 ? 'TAIL2' : 'FULL'; CART.setPhase(cls, r2.range(...PASS[cls]));
+      { const r2 = sideRng(g, 47); r2(); const cls = 'FULL'; CART.setPhase(cls, r2.range(...PASS[cls]));      // (the owner: "it doesn't really cross his way - it has to come when you must go under it": always right across all three)
         let tc = 0.5; while (tc < 3 && CART.side * (CART.a(tc) + CART.len / 2 - CART.back) < 0.315 * (15 + SP * tc) + 3.5) tc += 0.02; CART.cause = tc; }      // (when he comes into the picture from the side, with the lens leaning his way)
       traffic.camKeys = TRAFFIC_CAM;
       CART.lines.call = null; CART.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MAMMA MIA, CHE SCHIFO!']);      // (one line: as he sees the rat and hauls up)

@@ -90,7 +90,7 @@ export function buildDining(game, X = {}) {
   const R1 = AN.tables.find((t) => t.dyn), tableM = SET.dyn.table(R1), tipG = new THREE.Group(); SET.root.add(tipG);
   const TH = DINE.TABLE_H + 0.2;
   const tableItems = [SET.dyn.plate(R1.x - 3.4, TH, R1.z - 2.6, 1), SET.dyn.plate(R1.x + 3.2, TH, R1.z + 2.8, 2), SET.dyn.glass(R1.x - 1.6, TH, R1.z + 3.4, true), SET.dyn.glass(R1.x + 2.2, TH, R1.z - 3.2, true), SET.dyn.bottle(R1.x + 0.6, TH, R1.z + 0.8, 1), SET.dyn.vase(R1.x - 1, TH, R1.z - 0.6)];
-  const flyers = [['plate', 0], ['plate', 1], ['glass', 0], ['plate', 3], ['glass', 1], ['fork', 0]].map(([kind, k], i) => ({ kind, i, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : kind === 'glass' ? SET.dyn.glass(BX + i, 0, BZ, !!k) : SET.dyn.cutlery(BX + i, 0, BZ, 0.5), p0: V(), p1: V(), dt: 0, done: false, off: V() }));
+  const flyers = [['plate', 0], ['plate', 1], ['plate', 3], ['plate', 2]].map(([kind, k], i) => ({ kind, i, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : kind === 'glass' ? SET.dyn.glass(BX + i, 0, BZ, !!k) : SET.dyn.cutlery(BX + i, 0, BZ, 0.5), p0: V(), p1: V(), dt: 0, done: false, off: V() }));
   // a little light under the long table (the baby is seen in there)
   const underL = { x: LT.x, y: 6, z: (LT.z0 + LT.z1) / 2, color: new THREE.Color(0xffc890), intensity: 0, base: 0, flicker: 0.04, seed: 3, next: 99, keep: true, group: 'dining' };
 
@@ -167,7 +167,7 @@ export function buildDining(game, X = {}) {
     }
     return [...out].sort((x, y) => x - y);
   }
-  const mkFoot = (id, sHit, w) => new Contact(game, { type: 'feet', id, sHit, aim: 'player', lockAt: 1.2, tele: 1.15, zone: [3.6, 3.6], fail: 'flat', marker: true, markerSize: [1.9, 3.3], w, pre: null, lock: null,
+  const mkFoot = (id, sHit, w) => new Contact(game, { type: 'feet', id, sHit, aim: 'player', lockAt: 1.2, tele: 1.15, noTrail: true, zone: [3.6, 3.6], fail: 'flat', marker: true, markerSize: [1.9, 3.3], w, pre: null, lock: null,
     pick(l) { if (this.pre === null) this.pre = l; this.lock = l; const ls = lanesOf(w, printsOf(w, this), this.sHit, l); return ls.length < 3 ? ls : [l]; },
     onReset() { this.pre = null; this.lock = null; this.landed = false; w.key = ''; },
     anim(tti) { if (this.pre === null && tti <= 2.6) this.pre = game.player.lane; this.cols.clear(); if (w.st && tti < 0.9 && tti > -0.9) w.st.cols(this.cols); } });
@@ -178,7 +178,7 @@ export function buildDining(game, X = {}) {
   const chairCols = (m, cols) => { const c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y); for (const lx of [-2.55, 2.55]) for (const lz of [-2.55, 2.55]) { const x = m.position.x + lx * c + lz * s, z = m.position.z - lx * s + lz * c; cols.add(x, 0.4, z, x, 5.6, z, 0.38); } };
   const pushers = [A.push1, A.push2], sideOfP = (a) => (ratLat(a.seat.x, a.seat.z)[1] > 0 ? 1 : -1);
   const CHS = { a: null, mid: false, went: false, done: null };
-  const CH = new Contact(game, { type: 'chair', id: 'chair', sHit: sAt(pushers[0].seat.table.x, PLAN.zB), aim: 'player', lockAt: 1.95, tele: 1.85, zone: [3.4, 3.4], fail: 'trip',
+  const CH = new Contact(game, { type: 'chair', id: 'chair', sHit: sAt(pushers[0].seat.table.x, PLAN.zB), aim: 'player', lockAt: 1.95, tele: 1.85, noTrail: true, zone: [3.4, 3.4], fail: 'trip',
     pick(l) { const sd = l || RUN.chSide; CHS.a = pushers.find((a) => sideOfP(a) === sd) || pushers[0]; CHS.mid = l === 0; CHS.sd = sideOfP(CHS.a); return l === 0 ? [0, CHS.sd].sort((x, y) => x - y) : [l]; },
     onReset(g, passed) { CHS.went = false; if (!passed) CHS.a = null; },
     anim(tti) {
@@ -224,21 +224,28 @@ export function buildDining(game, X = {}) {
   const BR = { rel: V(), has: false, fly: false }, TOM = { rel: V(), has: false }, MOP = { p: V(0, 9, 0) }, SL = { key: '', k: 0, post: 0, head: V(), hip: V(), P0: V(), tom: V(), yaw: 0, Lh: 20, foot: 1 };
   const _ac = V(), _al = V();
   const TIP = { t: -1, dir: V(), axis: V() };
-  const PL = new Contact(game, { type: 'plates', id: 'plates', sHit: sPL, aim: 'player', lockAt: 1.3, tele: 1.25,
+  const PL = new Contact(game, { type: 'plates', id: 'plates', sHit: sPL, aim: 'player', lockAt: 1.5, tele: 1.25, sideArrow: true, shadow: true,
     pick(l) { return l === 0 ? [0, RUN.plates[0]].sort((a, b) => a - b) : [-1, 1]; },      // (two lanes of crockery; the free one is always the one beside him)
-    onLock() { landings(this.lanes); }, marker: true, markerSize: [1.9, 2.6], zone: [2.6, 2.6], fail: 'squash',
+    onLock() { landings(this.lanes); }, marker: true, markerSize: [1.9, 3.3], zone: [2.6, 2.6], fail: 'squash',
     onReset() { this.went = false; for (const f of flyers) f.done = false; },
     anim(tti) {
       this.cols.clear();
-      const TL = 1.2;      // (they leave the table's top as it comes over - it is half way down - and are flung on by it)
+      // (v41, the owner: "clear and precise - not a million things you can't tell where to go from"): four plates, two to a lane. Each
+      // comes off the table's top as it goes over, sails out and HANGS a moment over the dark slab that marks where it will land, then
+      // drops straight down onto it. The free lane is the one beside him - and the arrow says which.
+      const TL = 1.25, TA = 0.5, HY = 7.2;
       for (const f of flyers) {
         const t = tti - f.dt;                                    // this one's own seconds to the floor
         if (t > TL) { f.m.visible = false; f.had = false; continue; }
-        if (!f.had) { f.had = true; f.p0.set(R1.x + TIP.dir.x * 9.5 + TIP.axis.x * f.off.x * 2.4, 8.5 + f.i * 0.5, R1.z + TIP.dir.z * 9.5 + TIP.axis.z * f.off.x * 2.4); }
+        if (!f.had) { f.had = true; f.p0.set(R1.x + TIP.dir.x * 9.5 + TIP.axis.x * f.off.x * 1.2, 8.5, R1.z + TIP.dir.z * 9.5 + TIP.axis.z * f.off.x * 1.2); }
         if (t <= 0) { if (!f.done) { f.done = true; f.m.visible = false; smash(f.kind, f.p1); } continue; }
         const u = 1 - t / TL; f.m.visible = true;
-        f.m.position.lerpVectors(f.p0, f.p1, u); f.m.position.y = lerp(f.p0.y, 0.2, u) + 9 * 4 * u * (1 - u) * (0.5 + 0.1 * f.i);
-        f.m.rotation.set(u * (5 + f.i), u * 3, u * (2 + f.i * 0.7));
+        if (u < TA) { const a = u / TA, hk = ease.outQuad(a);      // out over the lane, slowing to a stop above its mark
+          f.m.position.lerpVectors(f.p0, f.p1, hk); f.m.position.y = lerp(f.p0.y, HY, hk) + 2.2 * Math.sin(PI * a);
+          f.m.rotation.set(0.35 + (1 - hk) * 5, f.i + u * 5, 0); }
+        else { const b = (u - TA) / (1 - TA);                      // ...and straight down
+          f.m.position.set(f.p1.x, HY - (HY - 0.25) * b * b, f.p1.z);
+          f.m.rotation.set(0.35 + 0.12 * Math.sin(b * 11 + f.i), f.i + u * 5, 0.1 * Math.sin(b * 8 + f.i * 2)); }
         if (f.m.position.y < 1.7 && f.lane !== null) this.cols.add(f.m.position.x, f.m.position.y + 0.3, f.m.position.z, f.m.position.x, f.m.position.y + 0.3, f.m.position.z, 1.15);
       }
     } });
@@ -263,8 +270,8 @@ export function buildDining(game, X = {}) {
   const hazards = [...FT, CH, ...GR, PN, PL, DK, HD, MP];
 
   function landings(pl) {
-    const lanes = [pl[1], pl[0], pl[0], pl[1], pl[1], pl[0]];
-    flyers.forEach((f, i) => { f.dt = [0.05, 0, -0.06, -0.12, 0.1, -0.02][i]; W(PL.sHit - f.dt * SP_U + (i === 3 ? 1.2 : 0), lanes[i] * L.lane + [0.2, -0.15, 0.3, -0.25, 0, 0.1][i], f.p1); f.off.set(Math.cos(i * 1.1) * 1.7, 0.3, Math.sin(i * 1.1) * 1.7); });
+    const lanes = [pl[0], pl[1], pl[0], pl[1]];      // (two to a lane, one after the other along it)
+    flyers.forEach((f, i) => { f.dt = [0.1, 0.06, -0.02, -0.06][i]; W(PL.sHit - f.dt * SP_U, lanes[i] * L.lane + [0.12, -0.1, -0.12, 0.1][i], f.p1); f.off.set(Math.cos(i * 1.1) * 1.7, 0.3, Math.sin(i * 1.1) * 1.7); });
   }
   /** this run's plan, from the dice: who stands where, which lanes each threat takes */
   function plan() {
@@ -512,7 +519,7 @@ export function buildDining(game, X = {}) {
       for (const H of HANDS) { if (c !== H[0]()) continue; const hz = H[1], tti = (hz.sHit - S) / c.speed, HS = H[3], st = H.st || (H.st = { done: false, s: -1 });
         if (S < st.s - 0.5) st.done = false; st.s = S; if ((H[2] === 'up' ? g.player.air : g.player.sliding) && tti < HS && tti > -0.3) st.done = true;
         if (g.state === 'play' && !st.done && tti < HS && tti > -0.1) show = [H[2], (HS - tti) / (HS - HW), clamp((tti + 0.1) / 0.2)]; }
-      if (show) { JH.on = true; g.ui.finger?.(show[0], show[1], show[2]); } else if (JH.on) { JH.on = false; g.ui.fingerOff?.(); } }
+      void show; }      // (the jumps and slides here: THE ARROW, game.js - the hands they had are gone)
     // ---- 3. the baby, her mother and father
     if (A.baby.on && (c === chairs || c === baby || c === uproar || c === out)) babyFrame(g, c, dt, S);
     for (const a of [A.mother, A.father]) {
@@ -572,17 +579,17 @@ export function buildDining(game, X = {}) {
       tipG.visible = !(TIP.t > 0.9 && Math.hypot(camP.x - (tipG.position.x + TIP.dir.x * TH), camP.z - (tipG.position.z + TIP.dir.z * TH)) < 14);      // (v41: it lies by the corner he takes next - the lens, cutting that corner, never goes into it)
       tableItems.forEach((m, i) => {
         if (m.userData.broke) return; const sl = Math.max(0, th - 0.15 - i * 0.03) ** 2 * 26; m.position.copy(m.userData.loc); m.position.x += TIP.dir.x * sl; m.position.z += TIP.dir.z * sl;
-        if (th > 0.85 + i * 0.07) { m.userData.broke = true; m.visible = false; m.getWorldPosition(_v); smash(i < 2 ? 'plate' : 'glass', _v.setY(0.3)); }
+        if (th > 0.85 + i * 0.07) { m.userData.broke = true; m.visible = false; m.getWorldPosition(_v); if (i === 0) smash('plate', _v.setY(0.3)); else game.fx.chunks(_v.x, 0.3, _v.z, 3, [0.9, 0.88, 0.84], 4, 0.3); }      // (v41: one crash by the table, not six - the noise was in the way of the plates that matter)
       });
       if (TIP.t > 0.45 && !F.sitUp) { F.sitUp = true; for (const s of [A.sit1, A.sit2]) if (s.act.seated) s.act.standUp(); }
     }
     // ---- THE BREAD
     { const a = A.stA, h = a.h, tti = tOf(DK), m = breadM, REL = 0.6;
-      const tauN = (sNAP - S) / SP_U, hp = throwPose(h, tauN > -0.9 ? tauN : tti - REL, -1, _v, { t: time, dt, look: lookRat, seed: a.seed });
+      const tauN = (sNAP - S) / SP_U, hp = throwPose(h, tti - REL, -1, _v, { t: time, dt, look: lookRat, seed: a.seed });
       BR.tauN = tauN; BR.hpN = BR.hpN || V(); BR.hpN.copy(hp);
       if (c === uproar && tti < 1.3 && tti > 0.8) once('brd', () => say(a, 'handA', 'SCHIACCIALO!', 1.5, true));
       m.rotation.order = 'YXZ'; BR.fly = tti < REL && tti > -0.3;
-      if (tti >= REL) { m.visible = a.on && tauN < -0.9; m.position.copy(hp); BR.rel.copy(hp); BR.has = true; m.rotation.set(0, h.root.rotation.y + 0.5, 0.45); }
+      if (tti >= REL) { m.visible = a.on; m.position.copy(hp); BR.rel.copy(hp); BR.has = true; m.rotation.set(0, h.root.rotation.y + 0.5, 0.45); }
       else {
         if (!BR.has) { BR.rel.set(h.root.position.x, 13, h.root.position.z); BR.has = true; }
         const hd = headingAt(DK.sHit); m.visible = tti > -4;
@@ -591,12 +598,6 @@ export function buildDining(game, X = {}) {
         m.rotation.set(Math.max(tti, -0.3) * 22, hd + 0.12 * Math.sin(Math.max(tti, -0.3) * 9), 0);
       } }
     { const m = breadM; brdSh.visible = m.visible && m.position.y > 0.9 && tOf(DK) < 0.6; if (brdSh.visible) { brdSh.position.set(m.position.x, 0.04, m.position.z); brdSh.rotation.y = m.rotation.y; const k = clamp(1.25 - m.position.y * 0.12, 0.5, 1.1); brdSh.scale.set(k, 1, k); } }
-    // ---- (v41) THINGS THROWN THAT MISS: a napkin roll from a woman by the corner, a glass from the man who threw the tomato
-    const flyMiss = (M, m, a, tau, hp, tgt, dur, land) => {
-      if (tau > 0) { m.visible = a.on && a.h.root.visible; m.position.copy(hp); M.rel.copy(hp); M.has = true; m.rotation.set(0.4, 0, 0.3); return; }
-      if (!M.has) { M.rel.set(a.h.root.position.x, 13, a.h.root.position.z); M.has = true; }
-      if (tau > -dur) { const u = -tau / dur; m.visible = true; m.position.lerpVectors(M.rel, tgt, u); m.position.y = lerp(M.rel.y, 0.4, u) + 7 * 4 * u * (1 - u); m.rotation.set(u * 9, u * 2, u * 5); }
-      else land(m, tgt); };
     // ---- THE TOMATO, AND THE MAN WHO STEPS ON IT (all of it on the clock of his head's landing)
     { const a = A.stB, h = a.h, tti = tOf(HD), lk = HD.locked && SL.lockSd, lane = lk ? SL.lockL : 0, sd = lk ? SL.lockSd : 1, key = lane + '|' + sd + '|' + HD.sHit.toFixed(2);
       if (SL.key !== key) slipPlan(lane, sd, key); SL.sdNow = sd;
@@ -604,7 +605,7 @@ export function buildDining(game, X = {}) {
       if (k <= 0) { upright(h); a.st.pose(-tti, dt, { look: SL.tom, lookK: 0 }); if (c === uproar && tti < 1.7) once('slipL', () => say(a, 'cook', RUN.lines.stB, 1.3)); }
       else { fallPose(h, clamp(k), Math.max(0, -tti), SL.P0, SL.yaw, SL.Lh, SL.head, { t: time, dt, seed: a.seed, foot: SL.foot, tuck: sd }); h.B.hips.getWorldPosition(SL.hip);
         once('slipS', () => sfx('squeak', 0.9)); if (tti <= 0) once('slipT', () => { sfx('thud', 1.4); dir.shake(0.32); game.fx.dust(SL.head.x, 0, SL.head.z, 7, 3, 0.7); }); }
-      const b = A.stC, tauG = (sGLS - S) / SP_U, tauT = tti - TTHROW, hp = throwPose(b.h, tauT > -0.75 ? tauT : tauG, -1, _v, { t: time, dt, look: tti > 1.4 ? SL.tom : lookRat, seed: b.seed });
+      const b = A.stC, tauG = (sGLS - S) / SP_U, tauT = tti - TTHROW, hp = throwPose(b.h, tauT, -1, _v, { t: time, dt, look: tti > 1.4 ? SL.tom : lookRat, seed: b.seed });
       SL.tauG = tauG; SL.hpG = SL.hpG || V(); SL.hpG.copy(hp);
       if (c === uproar && tti < TTHROW + 0.7 && tti > TTHROW) once('tomL', () => say(b, 'handAB', 'ECCOLO LÌ!', 1.4, true));
       if (tti > TTHROW) { tomM.visible = b.on; tomM.position.copy(hp); TOM.rel.copy(hp); TOM.has = true; splatM.visible = false; }
@@ -613,9 +614,7 @@ export function buildDining(game, X = {}) {
       else { tomM.visible = false; splatM.visible = tti > -6; const sm = smooth((TSLIP - tti) / 0.16), fx = Math.sin(SL.yaw), fz = Math.cos(SL.yaw);
         splatM.position.set(SL.tom.x + fx * 1.3 * sm, 0.04, SL.tom.z + fz * 1.3 * sm); splatM.rotation.y = SL.yaw; splatM.scale.set(2.8, 2.0, 2.8 + 2.6 * sm);
         once('spl', () => { sfx('splat', 1.1); game.fx.chunks(SL.tom.x, 0.4, SL.tom.z, 12, [0.95, 0.16, 0.1], 8, 0.5); game.fx.sparks(SL.tom.x, 0.4, SL.tom.z, 8, 0, 0, [2.2, 0.9, 0.7]); }); } }
-    if (c === uproar && S > S_T1 + UCUT) flyMiss(MISS.nap, napM, A.stA, BR.tauN, BR.hpN, W(sNAP + 11, 7, _v), 0.85, (m, q) => { m.visible = BR.tauN > -6; m.position.set(q.x, 0.55, q.z); m.rotation.set(0, 1, PI / 2); once('napL', () => { sfx('thud', 0.5); game.fx.dust(q.x, 0, q.z, 4, 2, 0.5); }); }); else napM.visible = false;      // (a napkin roll from the man who will throw the bread: it drops well wide of him)
-    if (c === uproar) flyMiss(MISS.gls, glsM, A.stC, SL.tauG, SL.hpG, W(sGLS + 8, -(SL.sdNow || 1) * 7, _v), 0.55, (m, q) => { m.visible = false; if (SL.tauG > -1) once('glsL', () => smash('glass', q)); }); else glsM.visible = false;
-    if (tOf(HD) - TTHROW > -0.75) glsM.visible = false;      // (the glass: it bursts beside him, on the side away from the man on the floor)
+    napM.visible = false; glsM.visible = false;      // (v41: no more things thrown that miss - the napkin roll, the glass: noise in the way of reading the real threats)
     // ---- THE MOP
     { const a = A.wDrop, tti = tOf(MP), f = PATH.at(MP.sHit, _f), sd = -1; _ac.set(-sd * f.rx, 0, -sd * f.rz); _al.set(Math.sin(f.heading), 0, Math.cos(f.heading));
       upright(a.h); mopPose(a.h, tti, W(MP.sHit, 0, _v2), _ac, _al, mopM, MOPL, MOP.p, { t: time, dt, look: lookRat, seed: a.seed }); mopM.visible = a.on;

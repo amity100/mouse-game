@@ -176,7 +176,7 @@ export class RunClip {
     g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
-    let slow = 1, need = null, needT = 1e9; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
+    let slow = 1, need = null, needT = 1e9, needH = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
     const trails = this._trails || (this._trails = new Set());
     for (const h of this.hazards) {
       const was = h.passed, r = h.update(this.s, dt, g, this);
@@ -186,7 +186,7 @@ export class RunClip {
       if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < 1.7) { trails.add(h); g.trail(this, h); } }
       if (!r) continue;
       if (r.blocked) for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); }
-      if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
+      if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; needH = h; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
     }
     let hint = null;
     if (need === 'up' || need === 'down') hint = [need];
@@ -199,7 +199,13 @@ export class RunClip {
     }
     this.lastHint = hint;
     // the world runs at its own speed while he dodges (the owner: no slow motion for dodging; the story beats keep theirs).
-    // No arrows on screen: the shadow says where it lands, the crumbs say which way. (lastHint only feeds the test autopilot.)
+    // Side steps: the shadow says where it lands, the crumbs say which way. A JUMP or a SLIDE (the owner: "every time you have to go
+    // down or jump, an arrow that makes it clear, like the big games in the world"): THE ARROW, until he has made the move.
+    if (this.name !== 'tutorial') {
+      if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / 1.3));
+      else if (need === 'lane' && needH?.sideArrow && hint?.length === 1 && g.state === 'play') g.ui.arrow?.(hint[0], clamp(1 - needT / 1.3));      // (the plates: the one free lane)
+      else g.ui.arrowOff?.();
+    }
     g.slowTarget = g.dodgeSlow ? slow : 1;
     if (hint && !g.taught) { g.taught = true; g.ui.tip?.(); }
     const got = g.pickups.collect(this, this.s, pl.x, pl.y);
@@ -299,6 +305,7 @@ export class Game {
     this.audio?.startMusic();
   }
   nextClip() {
+    this.ui.arrowOff?.();
     this.ci++;
     if (this.ci >= this.clips.length) { this.finish(); return; }
     const prev = this.clip; this.clip = this.clips[this.ci];
@@ -317,6 +324,7 @@ export class Game {
   /** lay the crumbs of the safe way through threat h: the free lane nearest him (step aside), an arc over it (jump), a line
    *  low under it (slide). Other threats close by keep their lanes out of it. */
   trail(clip, h) {
+    if (h.noTrail) return;      // (the owner: "they don't really come at him" - here the cheese runs on into them: he has to break away himself)
     const pl = this.player, sp = clip.speed, s0 = Math.max(clip.s + 6, h.sHit - 1.0 * sp), s1 = h.sHit + (h.zone?.[1] ?? 1) + 3, pk = this.pickups;
     const taken = _taken; taken.clear(); for (const l of h.lanes) taken.add(l);
     if (h.kind === 'lane') for (const o of clip.hazards) if (o !== h && !o.off && o.kind === 'lane' && o.locked && !o.passed && Math.abs(o.sHit - h.sHit) < 0.7 * sp) for (const l of o.lanes) taken.add(l);
@@ -378,7 +386,7 @@ export class Game {
     this.failS = this.clip?.s;
     this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true);
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
-    this.ui.hideHint(); this.ui.fingerOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
+    this.ui.hideHint(); this.ui.fingerOff?.(); this.ui.arrowOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
     this.flash = 0.5;
     const p = this.mouse.root.position;

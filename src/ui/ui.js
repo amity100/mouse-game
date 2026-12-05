@@ -128,6 +128,21 @@ export class UI {
     F.guide.style.opacity = (0.28 * Math.min(1, u / 0.2) * (1 - lift)).toFixed(3);
     f.style.opacity = alpha.toFixed(3);
   }
+  /** THE ARROW (the owner: "every time he has to go down or jump there has to be an arrow that makes it clear, like the big games
+   *  in the world"): a big chunky double chevron in the middle of the screen, up or down, bouncing the way to swipe, its beat
+   *  quickening as the moment comes (k 0..1: how close it is). Shown by the run while a jump or a slide is wanted and not yet made;
+   *  call every frame while it shows, arrowOff() hides it. */
+  arrow(dir, k = 0, alpha = 1) {
+    if (!this.arrowEl) {
+      const ch = (y) => `<path d="M -46 ${y + 22} L 0 ${y - 22} L 46 ${y + 22}"/>`;
+      this.arrowEl = el('div', 'cue', `<svg viewBox="-70 -80 140 160" aria-hidden="true"><g class="ao">${ch(-24)}${ch(26)}</g><g class="ai">${ch(-24)}${ch(26)}</g></svg>`);
+      this.root.append(this.arrowEl);
+    }
+    const a = this.arrowEl;
+    if (this.arrowDir !== dir) { a.className = 'cue on ' + dir; this.arrowDir = dir; }
+    a.style.opacity = alpha.toFixed(3); a.style.setProperty('--beat', (0.62 - 0.3 * Math.max(0, Math.min(1, k))).toFixed(3) + 's');
+  }
+  arrowOff() { if (this.arrowEl && this.arrowDir) { this.arrowEl.className = 'cue'; this.arrowEl.style.opacity = ''; } this.arrowDir = null; }
   fingerOff() { if (this.fingerEl) { this.fingerEl.classList.remove('on'); this.fingerEl.style.opacity = ''; } this.fingerDir = null; this.fingerU = 0; }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */

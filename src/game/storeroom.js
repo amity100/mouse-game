@@ -1122,7 +1122,12 @@ export function buildStoreroom(game, X) {
     name: 'storeroom', path: PR_, speed: SP, s0: S_STORE, s1: S_END,
     camKeys: [{ s: S_STORE, ...CAM }, { s: sAtZ(104), ...APPROACH }, { s: sAtZ(SR.N0 - 1), ...APPROACH }, { s: sAtZ(SR.N0 + 9), ...ROOM }, { s: S_END, ...ROOM }],
     onEnter(g, c) { g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true; if (c.s <= S_STORE + 0.5) dir.blend(0.01); resetLines(c.s); aimOnly(c.s); ctReset(c.s); const z = PR_.at(c.s, _g).z; if (Math.abs(z - M.rz) > 4) { M.hb.had = M.ca.had = false; M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; } if (z < rzAt(SR.tT)) PINF.on = false; },
-    onUpdate(g, c) { lean(c); duckHand(g, c); },
+    onUpdate(g, c) {
+      lean(c);      // (the slide under the bat and the jump over the grab: THE ARROW, game.js - the hand it had is gone)
+      // (the owner: "with these two, a little more time to jump or to go under - 20, 30 % more": the world eases down to 0.77 of
+      // its speed from just before each is announced until it has gone past - every second of it 1.3 s for the player)
+      if (g.state === 'play') { let k = 0; for (const h of [B3, B4]) { if (h.off) continue; const t = (h.sHit - c.s) / c.speed; k = Math.max(k, smooth((1.95 - t) / 0.5) * (1 - smooth((-0.12 - t) / 0.35))); } if (k > 0) g.slowTarget = Math.min(g.slowTarget, 1 - 0.23 * k); }
+    },
   });
   store.hazards.push(...hazards);
   // THE BAT asks for the one move nothing else in here does - down, under it - and a jump looks as likely: the tutorial's hand shows
