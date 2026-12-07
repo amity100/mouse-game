@@ -127,7 +127,15 @@ export function buildAlley(game, X = {}) {
   function belowScript(p, t, dt) {
     const r = chef.h.root, mp = mouse.root.position, d1 = dt || 1 / 60;
     const tx = OX + RX + 4.5, tz = OZ + U.p1 - 1.5, dx = tx - BEL.p.x, dz = tz - BEL.p.z, dd = Math.hypot(dx, dz);      // (v52: to the foot of the big drainpipe - he is going up it)
-    const step = Math.min(dd, 24 * d1 * clamp(dd / 3)); if (dd > 0.01) { BEL.p.x += dx / dd * step; BEL.p.z += dz / dd * step; }
+    let step = Math.min(dd, 24 * d1 * clamp(dd / 3)); if (dd > 0.01) { BEL.p.x += dx / dd * step; BEL.p.z += dz / dd * step; }
+    {      // (never across the lens: off the line from the camera to the rat, round it rather than through it)
+      const cp = app.camera.position, ax = mp.x - cp.x, az = mp.z - cp.z, L2 = ax * ax + az * az;
+      if (L2 > 1) {
+        const u = clamp(((BEL.p.x - cp.x) * ax + (BEL.p.z - cp.z) * az) / L2, 0, 1), qx = cp.x + ax * u, qz = cp.z + az * u;
+        let nx = BEL.p.x - qx, nz = BEL.p.z - qz; const nd = Math.hypot(nx, nz), need = 8 * (1 - smooth((u - 0.7) / 0.3));
+        if (nd < need) { if (nd < 0.01) { nx = -az; nz = ax; } const l = Math.hypot(nx, nz), push = Math.min(need - nd, 34 * d1); BEL.p.x += nx / l * push; BEL.p.z += nz / l * push; step += push; }
+      }
+    }
     BEL.move = damp(BEL.move, step / d1 > 4 ? 1 : 0, 6, d1);
     r.position.copy(BEL.p); r.rotation.set(0, Math.atan2(mp.x - BEL.p.x, mp.z - BEL.p.z), 0);
     if (BEL.thr >= 0) BEL.thr += d1;
@@ -212,7 +220,7 @@ export function buildAlley(game, X = {}) {
   // grip is on CW; he wants to be WL.lag behind the rat. His grabs (CLUTCH) pull him in until the hand is on the rat's tail; a miss
   // and he slides back a little. Between them the free hand claws up at the tail and falls short.
   const LAG = 14, LAG_IN = 7;      // (his upper grip that far under the rat's nose; in a grab: his head just under the rat's tail)
-  const WL = { cs: 0, lag: LAG, g: [0, 0], from: [0, 0], to: [0, 0], t: [1, 1], ph: 0, reach: 0, at: new THREE.Vector3(), claw: 0, clawT: 0, side: -1, hs: 0, look: 0, flip: 0 };
+  const WL = { cs: 0, lag: LAG, g: [0, 0], from: [0, 0], to: [0, 0], t: [1, 1], ph: 0, reach: 0, at: new THREE.Vector3(), claw: 0, clawT: 0, side: -1, hs: 0, look: 0, flip: 0, fk: 0, top: 0 };
   const CLUTCH = [];
   const onCable = (cs) => cs > CWM.cab0 + 1;
   const snapGrip = (gs, cs) => { for (const [a, b] of GAPS) if (gs > a && gs < b) return cs > (a + b) / 2 ? b : a; return gs; };
@@ -221,7 +229,7 @@ export function buildAlley(game, X = {}) {
     setMode('wall', wallScript, wallPost); chef.h.root.visible = true; chef.pan.visible = true;
   };
   const wallStep = (dt, heroS) => {
-    WL.hs = heroS;
+    WL.hs = heroS; WL.fk = damp(WL.fk, WL.flip, 5, dt);      // (the head comes round to a new lens, never snaps)
     // the lag: in close for a grab (the hand on the rat's tail as it lands), dropped back after a miss
     let lagT = LAG, reach = 0;
     for (const h of CLUTCH) {
@@ -267,7 +275,7 @@ export function buildAlley(game, X = {}) {
     }
     p.aLp = 2.6; p.aRp = 2.6; p.aLe = 0.6; p.aRe = 0.6; p.gripL = 1; p.gripR = 1;
     const cz = app.camera.position.z - r.position.z; if (WL.look < 0.1) { if (cz > 3) WL.flip = 1; else if (cz < -3) WL.flip = 0; }      // (which side of him the lens is)
-    const fs = WL.flip ? -1 : 1;
+    const fs = 1 - 2 * smooth(WL.fk);
     p.headP = -0.6 - 0.2 * WL.reach; p.headY = -0.75 * fs; p.turn = -0.25 * fs; p.brow = 1; p.eye = 1.3; p.mouth = 0.45 + 0.5 * Math.abs(Math.sin(t * 9)) + 0.3 * WL.reach;
     const mp = mouse.root.position, q = r.position, dx = mp.x - q.x, dz = mp.z - q.z, dh = Math.hypot(dx, dz), k = Math.max(WL.look, smooth((dh - 5) / 5));
     if (k > 0) {      // (eyes on the rat once he is off along a ledge or the cable: the head round and back to him, the chest after it)
@@ -278,7 +286,8 @@ export function buildAlley(game, X = {}) {
   }
   function wallPost(h) {
     const r = h.root.position, cab = onCable(WL.cs), mp = mouse.root.position;
-    const top = WL.flip ? 1 : 0;      // (the far hand does the grabbing: the lens, on his other side, sees his face past it)
+    if (WL.reach <= 0 && WL.claw <= 0) WL.top = WL.flip;      // (the far hand does the grabbing: the lens, on his other side, sees his face past it;
+    const top = WL.top;                                         // never swapped mid-grab)
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 1 : -1; gripAt(WL.g[i], side, _w);
       if (WL.t[i] < 1) { gripAt(WL.from[i], side, _v); _w.lerpVectors(_v, gripAt(WL.to[i], side, _q), smooth(WL.t[i])); _w.x += cab ? 0 : 1.6 * Math.sin(PI * WL.t[i]); _w.y += 1.2 * Math.sin(PI * WL.t[i]); }
@@ -549,19 +558,20 @@ export function buildAlley(game, X = {}) {
   }
   // the lenses: the chase (CK); up a pipe, from out over the alley a little below him, looking up the wall at what is coming down
   // (PIPE); along the air-conditioner and the sill, from out over the alley, a little back along the wall: the rat along it, the chef
-  // hanging off its end (LEDGE); out on the cable from low and behind the chef: his hand up after the rat against the sky (CABLE)
+  // hanging off its end (LEDGE); the second pipe from ahead of him up the wall (WALLC mirrored); out on the cable from above and in
+  // front, down on the rat with the chef's hand coming along the cable behind him and the alley floor far below (CABLE)
   const CK = { ...CAM, dist: 21, height: 12, lookY: 1.4, fovH: (CAM.fovH ?? 50) + 4 };
   const PIPE = { ...CK, dist: 25, height: -4, lookY: 15, ahead: 1.5, yaw: 0.62, fovH: CK.fovH + 12 };
   // (v52) up the wall with the chef under him: from out over the alley and back along the wall, at a slant - the two of them in
   // three-quarter, one above the other in the tall frame: the rat on the pipe, the man's face turned up under him, his hand reaching
   const WALLC = { ...CK, dist: 31, height: -3, lookY: -4, ahead: 0, yaw: 1.22, fovH: CK.fovH + 2 };
   const LEDGE = { ...CK, dist: 36, height: 3, lookY: -4, ahead: -7, yaw: -1.3, fovH: CK.fovH + 6 };
-  const CABLE = { ...CK, dist: 30, height: -30, lookY: -3, ahead: -5, yaw: -1.3, fovH: CK.fovH + 8 };
+  const CABLE = { ...CK, dist: 24, height: 18, lookY: -7, ahead: -6, yaw: -2.6, fovH: CK.fovH + 8 };
   // over the top tube and down onto the deck, from in front of him looking back: the chef hauling himself over the rail behind him;
   // on across the deck to the gate with the chef behind him; cut, and on the roof from the side away from the chef
   const FRONT = { ...CK, dist: 25, height: 9, lookY: 8, ahead: -5, yaw: -2.5, fovH: CK.fovH + 8 };
   const SIDE = { ...CK, dist: 24, height: 14, lookY: 2, ahead: 6, yaw: -0.5, fovH: CK.fovH + 4 };      // (from the side away from the chef: he is behind, not between)
-  const S2 = at('ac0', 0.5), S3 = at('ac0', 4.5), CUTL = at('p2a', -1.5), CUT1 = m.tube0, CUT2 = at('gate', -2);
+  const S2 = at('ac0', 0.5), S3 = at('ac0', 4.5), CUTL = at('p2a', -1.5), CUTC = at('cab0', -0.5), CUT1 = m.tube0, CUT2 = at('gate', -2);
   const climb = new RunClip(game, {
     name: 'climb', path: UP, speed: SP, s0: m.go, s1: S2, hazards: HZ1,
     camKeys: [{ s: m.go, ...CK }, { s: at('g2', -6), ...CK, height: CK.height + 2 }, { s: m.crate, ...CK, height: CK.height + 4, lookY: 6, dist: CK.dist + 2 },
@@ -597,10 +607,11 @@ export function buildAlley(game, X = {}) {
   });
   const climb2 = new RunClip(game, {
     name: 'climb2', path: UP, speed: SP, s0: S3, s1: m.seam, hazards: HZ2,
-    camKeys: [{ s: S3, ...LEDGE }, { s: CUTL - 0.02, ...LEDGE }, { s: CUTL, ...WALLC, lookY: 1, yaw: -0.9 }, { s: at('p2b', -2), ...WALLC, lookY: 1, yaw: -0.9 },      // (from ahead of him up the wall: the chef coming on behind) { s: at('cab0', 5), ...CABLE },
+    camKeys: [{ s: S3, ...LEDGE }, { s: CUTL - 0.02, ...LEDGE }, { s: CUTL, ...WALLC, lookY: 1, yaw: -0.9 }, { s: at('p2b', -2), ...WALLC, lookY: 1, yaw: -0.9 },
+      { s: CUTC - 0.02, ...WALLC, lookY: 1, yaw: -0.9 }, { s: CUTC, ...CABLE },
       { s: at('cab1', -3), ...CABLE }, { s: CUT1 - 0.02, ...CABLE }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
       { s: CUT2 - 0.02, ...FRONT, yaw: -2.35 }, { s: CUT2, ...SIDE }, { s: m.seam, ...SIDE }],
-    onCam(g, c) { const p = c._ps ?? c.s; if ((p < CUTL && c.s >= CUTL) || (p < CUT1 && c.s >= CUT1) || (p < CUT2 && c.s >= CUT2)) g.director.cut(); c._ps = c.s; },      // (two cuts, not a whip round him)
+    onCam(g, c) { const p = c._ps ?? c.s; if ((p < CUTL && c.s >= CUTL) || (p < CUTC && c.s >= CUTC) || (p < CUT1 && c.s >= CUT1) || (p < CUT2 && c.s >= CUT2)) g.director.cut(); c._ps = c.s; },      // (two cuts, not a whip round him)
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       CL.on = false; CL.vault = -1;
       if (c.s > m.tube0) { setMode('chase'); const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 9), 3.95, 0); chef.back = 9; CF.backT = 7; }
