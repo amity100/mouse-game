@@ -10,7 +10,8 @@ import { Mouse } from '../world/mouse.js';
 import { updateCharUniforms } from '../engine/charmat.js';
 
 const VIEWS = {
-  ref: { cam: [-14, 15, -62], look: [6, 60, 120], fovH: 70, rat: [-6, -6, 3.0] },
+  ref: { cam: [-12, 10, -22], look: [8, 64, 150], fovH: 70, rat: [-4, 2, 3.0] },
+  wide: { cam: [-14, 12, -40], look: [10, 56, 150], fovH: 84, rat: [-4, 2, 3.0] },
   door: { cam: [4, 9, 46], look: [34, 15, 8], fovH: 52, rat: [27, 12, -0.6] },
   roof: { cam: [46, 150, 168], look: [40, 140, 260], fovH: 56, rat: [46, 196, 0] },
   scaf: { cam: [-20, 24, 30], look: [24, 60, 120], fovH: 60, rat: [18, 90, 0] },
@@ -33,7 +34,7 @@ export async function alleyPreview(app) {
     const c = P.get('cam'); if (c) { const v = c.split(',').map(Number); V.cam = v.slice(0, 3); V.look = v.slice(3, 6); V.fovH = v[6] || V.fovH; }
     if (P.get('rat')) V.rat = P.get('rat').split(',').map(Number);
     cam.up.set(0, 1, 0); cam.position.set(V.cam[0] + O[0], V.cam[1] + O[1], V.cam[2] + O[2]); look.set(V.look[0] + O[0], V.look[1] + O[1], V.look[2] + O[2]);
-    app.setFov(+(P.get('fov') || V.fovH), 110); cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    app.setFov(+(P.get('fov') || V.fovH), +(P.get('vmax') || 74)); cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const ry = V.rat[1] > 150 ? 135 : V.rat[1] > 80 && name === 'scaf' ? 90 : 0;
     mouse.root.position.set(V.rat[0] + O[0], (V.rat.length > 3 ? V.rat[3] : ry) + O[1], V.rat[1] + O[2]); mouse.root.rotation.y = V.rat[2] ?? 0;
     app.focus.set(mouse.root.position.x, mouse.root.position.y, mouse.root.position.z);

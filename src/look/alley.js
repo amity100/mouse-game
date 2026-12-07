@@ -45,25 +45,25 @@ const A = ALLEY, S = A.scaf;
 export const NIGHT = {
   ...MOOD, name: 'alley-night', night: true,
   bg: 0x050a26, fog: [0x1a1c4a, 0.0021], sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
-  hemi: [0x4a58b0, 0x3a2230, 0.62], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
+  hemi: [0x4a58b0, 0x3a2230, 0.52], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
   amb: [0.05, 0.038, 0.075], setKey: 0.55, sunPatch: 0.6,
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.12, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.22, leafGlow: 0.08,
-  facet: { vary: 0.12, warm: 1.2, violet: 0.75, rim: 0.8 },
-  grade: { exposure: 1.08, bloom: 0.42, threshold: 1.45, vig: 0.8, contrast: 1.12, grain: 0.02, satK: 1.16, shadowTint: [0.82, 0.9, 1.28], highTint: [1.12, 1.0, 0.84], lift: [0.012, 0.008, 0.04] },
+  facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
+  grade: { exposure: 1.02, bloom: 0.42, threshold: 1.45, vig: 0.85, contrast: 1.18, grain: 0.02, satK: 1.16, shadowTint: [0.82, 0.9, 1.28], highTint: [1.12, 1.0, 0.84], lift: [0.012, 0.008, 0.04] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
 // palettes
 const OCHRE = [0xc8945e, 0xd2a06c, 0xbd8a58, 0xd8ac78, 0xc49064];
 const SALMON = [0xc8867a, 0xd09484, 0xb97a6c, 0xd8a28e, 0xc28070];
-const ROSSO = [0xa03e38, 0xac463e, 0x923632, 0xb4524a, 0x9a4038];
+const ROSSO = [0x8e3430, 0x9a3c36, 0x822e2c, 0xa24640, 0x883632];
 const ROSE = [0xc97c78, 0xd48a84, 0xbd706e, 0xdc9a90];
 const CREAM = [0xd8c4a0, 0xe0ceac, 0xccb892, 0xe6d6b6];
 const TERRA = [0xc0704a, 0xcc7c54, 0xb46642, 0xd48a60];
 const PALE = [0xcfc6b8, 0xd8d0c2, 0xc4bcae];                       // the old plaster under the paint, where the paint has flaked
 const BRICKS = [0x9a3a2a, 0x8a3226, 0xa8483a, 0x7a2c22, 0xb05a44, 0x6e2a22, 0x94452e];
-const RUBBLE = [0x9a8268, 0x8a735c, 0xa89074, 0x7c6a58, 0xb09a7c, 0x8e7a64];      // the trattoria's old stone
+const RUBBLE = [0x9a8a74, 0x8a7c6a, 0xa89880, 0x7c7064, 0xb0a28a, 0x8e8270, 0x968676];      // the trattoria's old stone
 const BASALT = [0x3c3a40, 0x46424a, 0x34323a, 0x4a4650, 0x3a3640, 0x423e46, 0x2e2c34];
 const GREENS = [0x2f5a3a, 0x355f40, 0x2a5236, 0x3a6646];                 // the persiane
 const TRAV = [0xd4c6aa, 0xcabb9e, 0xdccfb4];                            // travertine sills and surrounds
@@ -82,7 +82,7 @@ function wall(side, k) {
   F.out = (u, v) => F.map(u, v, 300);
   F.q = (b, u0, v0, u1, v1, d, o) => b.quad(F.map(u0, v0, d), F.map(u1, v0, d), F.map(u1, v1, d), F.map(u0, v1, d), { face: F.out((u0 + u1) / 2, (v0 + v1) / 2), ...o });
   /** a box sitting on the wall: centre (u, v), d = its centre's distance out; w along the wall, h up, dep out */
-  F.box = (b, u, v, d, w, h, dep, o, r = 0.25) => b.add(GEO.cbox(w, h, dep, r), { pos: F.map(u, v, d), rot: [0, F.yaw, 0], ...o });
+  F.box = (b, u, v, d, w, h, dep, o, r = 0.25) => b.add(r <= 0.15 || Math.min(w, h, dep) < 1.2 ? GEO.box(w, h, dep) : GEO.cbox(w, h, dep, r), { pos: F.map(u, v, d), rot: [0, F.yaw, 0], ...o });
   return F;
 }
 
@@ -91,32 +91,104 @@ function wall(side, k) {
  *  with the broken edge of the plaster round it). o: { pal, keep(u, v), brick (threshold: higher = less brick), pale (threshold),
  *  seed, cell, streaks: [{ u, w, v, len }] } */
 function plaster(b, F, U0, U1, V0, V1, o) {
-  const cs = o.cell || 4, pal = o.pal.map((h) => new THREE.Color(h)), pale = PALE.map((h) => new THREE.Color(h)), K = new THREE.Color(), sd = o.seed * 3.17;
-  const isBrick = (u, v) => v > V0 + 5 && v < V1 - 3 && fbm(u * 0.042 + sd, v * 0.055 - sd) > (o.brick ?? 0.7);
-  const isPale = (u, v) => fbm(u * 0.05 - sd * 1.3, v * 0.06 + sd * 0.7) > (o.pale ?? 0.7);
+  const cs = o.cell || 4, pal = o.pal.map((h) => new THREE.Color(h)), pale = PALE.map((h) => new THREE.Color(h)), K = new THREE.Color(), sd = o.seed * 3.17, m = F.map;
+  const peel = (u, v) => fbm(u * 0.042 + sd, v * 0.055 - sd), bt = o.brick ?? 0.7;
+  const isBrick = (u, v) => v > V0 + 5 && v < V1 - 3 && peel(u, v) > bt;
+  const layerAt = (u, v) => (isBrick(u, v) ? 2 : peel(u, v) > bt - 0.07 || fbm(u * 0.05 - sd * 1.3, v * 0.06 + sd * 0.7) > (o.pale ?? 0.7) + 0.04 ? 1 : 0);      // 0 paint, 1 the pale under-coat (it rims every patch of brick), 2 brick
+  const grime = (u, v) => 1 - 0.3 * sstep(0.46, 0.78, fbm(u * 0.07 + sd * 2.1, v * 0.032 + sd)) - 0.14 * sstep(0.55, 0.92, vn(u * 0.38 + sd, v * 0.011));
   const rel = (u, v) => 0.3 * vn(u * 0.31 + sd, v * 0.29);
+  const dep = (L, u, v) => (L === 2 ? -0.8 : rel(u, v) - (L ? 0.22 : 0));
   const nu = Math.ceil((U1 - U0) / cs - 0.01), nv = Math.ceil((V1 - V0) / cs - 0.01);
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-    const ua = U0 + i * cs, ub = Math.min(U1, ua + cs), va = V0 + j * cs, vb = Math.min(V1, va + cs), uc = (ua + ub) / 2, vc = (va + vb) / 2;
-    const whole = !o.keep || fits(o.keep, ua, ub, va, vb);
-    if (!whole && !o.keep(uc, vc) && !partly(o.keep, ua, ub, va, vb)) continue;
-    if (!whole) {            // a cell on the edge of an opening: only the parts of it that are wall (down to a unit), in the cell's own paint
-      const brk = isBrick(uc, vc), K2 = new THREE.Color(); { const n = fbm(uc * 0.018 + sd, vc * 0.02), ia = Math.floor(n * pal.length * 0.999); K2.copy(pal[ia]).multiplyScalar(0.84 + 0.3 * vn(uc * 0.16 + sd, vc * 0.17)); }
-      split(o.keep, ua, ub, va, vb, (a0, a1, b0, b1) => { if (brk) brickCell(b, F, a0, a1, b0, b1); else b.quad(F.map(a0, b0, rel(a0, b0)), F.map(a1, b0, rel(a1, b0)), F.map(a1, b1, rel(a1, b1)), F.map(a0, b1, rel(a0, b1)), { c: K2, r: 0.93, tone: 0.05, face: F.out(uc, vc) }); });
+  const cell = (i, j) => [U0 + i * cs, Math.min(U1, U0 + (i + 1) * cs), V0 + j * cs, Math.min(V1, V0 + (j + 1) * cs)];
+  // pass 1: which cells are whole wall; the corners of cells that are all whole wobble (the flaking gets ragged outlines, never a staircase)
+  const whole = [], C = [];
+  for (let i = 0; i < nu; i++) { whole[i] = []; for (let j = 0; j < nv; j++) { const [ua, ub, va, vb] = cell(i, j); whole[i][j] = !o.keep ? 1 : fits(o.keep, ua, ub, va, vb) ? 1 : partly(o.keep, ua, ub, va, vb) || o.keep((ua + ub) / 2, (va + vb) / 2) ? 0 : -1; } }
+  const W1 = (i, j) => i >= 0 && j >= 0 && i < nu && j < nv && whole[i][j] === 1, J = cs * 0.36;
+  for (let i = 0; i <= nu; i++) { C[i] = []; for (let j = 0; j <= nv; j++) { const u = Math.min(U1, U0 + i * cs), v = Math.min(V1, V0 + j * cs); C[i][j] = i > 0 && j > 0 && i < nu && j < nv && W1(i - 1, j - 1) && W1(i, j - 1) && W1(i - 1, j) && W1(i, j) ? [u + (hash(i * 1.37 + sd, j * 2.11) - 0.5) * 2 * J, v + (hash(j * 1.91 + sd, i * 0.73 + 5) - 0.5) * 2 * J] : [u, v]; } }
+  // the two triangles of a whole cell (the diagonal at random), each with its own layer; which triangle has which side of the cell
+  const diag = (i, j) => hash(i * 0.91 + sd, j * 1.33 + 2) < 0.5;
+  const tris = (i, j) => { const a = C[i][j], b2 = C[i + 1][j], c = C[i + 1][j + 1], d = C[i][j + 1]; return diag(i, j) ? [[a, b2, d], [b2, c, d]] : [[a, b2, c], [a, c, d]]; };
+  const cen = (t) => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3];
+  const LT = [];
+  for (let i = 0; i < nu; i++) { LT[i] = []; for (let j = 0; j < nv; j++) { if (whole[i][j] === 1) LT[i][j] = tris(i, j).map((t) => { const q = cen(t); return layerAt(q[0], q[1]); }); else if (whole[i][j] === 0) { const [ua, ub, va, vb] = cell(i, j), L = isBrick((ua + ub) / 2, (va + vb) / 2) ? 2 : 0; LT[i][j] = [L, L]; } } }
+  // side -> triangle index: diag: A has bottom + left, B right + top; else A bottom + right, B top + left
+  const triOf = (i, j, side) => (diag(i, j) ? (side === 'b' || side === 'l' ? 0 : 1) : (side === 'b' || side === 'r' ? 0 : 1));
+  const nb = (i, j, side) => { const [ni, nj, ns] = side === 'b' ? [i, j - 1, 't'] : side === 't' ? [i, j + 1, 'b'] : side === 'l' ? [i - 1, j, 'r'] : [i + 1, j, 'l']; if (ni < 0 || nj < 0 || ni >= nu || nj >= nv || !LT[ni][nj]) return -1; return whole[ni][nj] === 1 ? LT[ni][nj][triOf(ni, nj, ns)] : LT[ni][nj][0]; };
+  const colour = (L, u, v) => {
+    if (L === 1) { const n = fbm(u * 0.02 - sd, v * 0.024), ia = Math.floor(n * pale.length * 0.999); K.copy(pale[ia]).lerp(pal[0], 0.25).multiplyScalar((0.74 + 0.1 * vn(u * 0.2, v * 0.2 + sd)) * (0.55 + 0.45 * grime(u, v))); }
+    else { const n = fbm(u * 0.018 + sd, v * 0.02), ia = Math.floor(n * pal.length * 0.999), ib = (ia + 1) % pal.length; K.copy(pal[ia]).lerp(pal[ib], (n * pal.length) % 1).multiplyScalar((0.93 + 0.12 * vn(u * 0.16 + sd, v * 0.17)) * grime(u, v)); }
+    const damp = sstep(V0 + 22, V0, v); if (damp > 0) { K.multiplyScalar(1 - 0.3 * damp); K.g *= 1 + 0.04 * damp; }
+    for (const s of o.streaks || []) if (Math.abs(u - s.u) < s.w && v < s.v && v > s.v - s.len) K.multiplyScalar(1 - 0.2 * (1 - (s.v - v) / s.len) * (0.5 + 0.5 * vn(u * 0.7, 3.1)));
+    const top = sstep(V1 - 10, V1, v); if (top > 0) K.multiplyScalar(1 - 0.22 * top);
+    return K.clone();
+  };
+  const step = (p, q, L, Ln, fc) => { if (Ln <= L) return; b.quad(m(p[0], p[1], dep(L, p[0], p[1])), m(q[0], q[1], dep(L, q[0], q[1])), m(q[0], q[1], dep(Ln, q[0], q[1]) + (Ln === 2 ? 0.05 : 0)), m(p[0], p[1], dep(Ln, p[0], p[1])), { c: colour(Math.max(L, 1), p[0], p[1]).multiplyScalar(0.78), r: 0.95, tone: 0.05, face: m(fc[0], fc[1], 3) }); };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    if (!LT[i][j]) continue;
+    const [ua, ub, va, vb] = cell(i, j), uc = (ua + ub) / 2, vc = (va + vb) / 2;
+    if (whole[i][j] === 0) {            // a cell on the edge of an opening: only the parts of it that are wall (down to a unit), in the cell's own paint
+      const brk = LT[i][j][0] === 2, K2 = colour(0, uc, vc);
+      split(o.keep, ua, ub, va, vb, (a0, a1, b0, b1) => { if (brk) brickCell(b, F, a0, a1, b0, b1); else b.quad(m(a0, b0, rel(a0, b0)), m(a1, b0, rel(a1, b0)), m(a1, b1, rel(a1, b1)), m(a0, b1, rel(a0, b1)), { c: K2, r: 0.93, tone: 0.05, face: F.out(uc, vc) }); });
       continue;
     }
-    if (isBrick(uc, vc)) { brickCell(b, F, ua, ub, va, vb); continue; }
-    const p = isPale(uc, vc), n = fbm(uc * 0.018 + sd, vc * 0.02), set = p ? pale : pal, ia = Math.floor(n * set.length * 0.999), ib = (ia + 1) % set.length;
-    K.copy(set[ia]).lerp(set[ib], (n * set.length) % 1);
-    K.multiplyScalar(0.84 + 0.3 * vn(uc * 0.16 + sd, vc * 0.17));
-    const damp = sstep(V0 + 22, V0, vc); if (damp > 0) { K.multiplyScalar(1 - 0.3 * damp); K.g *= 1 + 0.04 * damp; }
-    for (const s of o.streaks || []) if (Math.abs(uc - s.u) < s.w && vc < s.v && vc > s.v - s.len) K.multiplyScalar(1 - 0.2 * (1 - (s.v - vc) / s.len) * (0.5 + 0.5 * vn(uc * 0.7, 3.1)));
-    const top = sstep(V1 - 10, V1, vc); if (top > 0) K.multiplyScalar(1 - 0.22 * top);
-    const dd = p ? -0.22 : 0, m = F.map;
-    b.quad(m(ua, va, rel(ua, va) + dd), m(ub, va, rel(ub, va) + dd), m(ub, vb, rel(ub, vb) + dd), m(ua, vb, rel(ua, vb) + dd), { c: K.clone(), r: 0.93, tone: 0.05, split: 0.04, face: F.out(uc, vc) });
-    // the broken edge of the plaster round a patch of brick
-    const ed = (ub2, va2, ub3, vb3, nu2, nv2) => { if (isBrick(nu2, nv2) && (!o.keep || o.keep(nu2, nv2))) b.quad(m(ub2, va2, rel(ub2, va2) + dd), m(ub3, vb3, rel(ub3, vb3) + dd), m(ub3, vb3, -0.75), m(ub2, va2, -0.75), { c: K.clone().multiplyScalar(0.85), r: 0.95, tone: 0.05, face: m(nu2, nv2, 2) }); };
-    ed(ub, va, ub, vb, uc + cs, vc); ed(ua, vb, ua, va, uc - cs, vc); ed(ub, vb, ua, vb, uc, vc + cs); ed(ua, va, ub, va, uc, vc - cs);
+    const T = tris(i, j), dg = diag(i, j);
+    T.forEach((t, k) => {
+      const L = LT[i][j][k], q = cen(t);
+      if (L === 2) brickTri(b, F, t);
+      else b.tri(m(t[0][0], t[0][1], dep(L, t[0][0], t[0][1])), m(t[1][0], t[1][1], dep(L, t[1][0], t[1][1])), m(t[2][0], t[2][1], dep(L, t[2][0], t[2][1])), { c: colour(L, q[0], q[1]), r: 0.93, tone: 0.05, face: F.out(q[0], q[1]) });
+      // where this layer breaks off onto a deeper one: the broken edge
+      const sides = dg ? (k ? [['r', 1, 2], ['t', 2, 0]] : [['b', 0, 1], ['l', 2, 0]]) : (k ? [['t', 1, 2], ['l', 2, 0]] : [['b', 0, 1], ['r', 1, 2]]);
+      for (const [sd2, a1, a2] of sides) { const Ln = nb(i, j, sd2); if (Ln >= 0) step(t[a1], t[a2], L, Ln, q); }
+      const Lo = LT[i][j][1 - k], dA = dg ? (k ? [t[2], t[0]] : [t[1], t[2]]) : (k ? [t[0], t[1]] : [t[2], t[0]]);
+      step(dA[0], dA[1], L, Lo, q);
+    });
+  }
+}
+/** the brick inside one triangle of wall: the same global courses as brickCell, each brick clipped to the triangle; mortar behind */
+const _side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+function clipTri(poly, t) {
+  for (let e = 0; e < 3 && poly.length; e++) {
+    const a = t[e], c = t[(e + 1) % 3], out = [];
+    for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length], sp = _side(a, c, p), sq = _side(a, c, q); if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const f = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } }
+    poly = out;
+  }
+  return poly;
+}
+function brickTri(b, F, t0) {
+  const t = _side(t0[0], t0[1], t0[2]) < 0 ? [t0[0], t0[2], t0[1]] : t0, ch = 1.9, bl = 4.3, g = 0.16, m = F.map;
+  const ua = Math.min(t[0][0], t[1][0], t[2][0]), ub = Math.max(t[0][0], t[1][0], t[2][0]), va = Math.min(t[0][1], t[1][1], t[2][1]), vb = Math.max(t[0][1], t[1][1], t[2][1]), f = F.out((ua + ub) / 2, (va + vb) / 2);
+  b.tri(m(t[0][0], t[0][1], -0.8), m(t[1][0], t[1][1], -0.8), m(t[2][0], t[2][1], -0.8), { c: 0x5a4a44, r: 0.95, tone: 0.06, face: f });
+  for (let c = Math.floor(va / ch); c * ch < vb; c++) {
+    const y0 = c * ch + g / 2, y1 = (c + 1) * ch - g / 2, off = (c & 1) * bl / 2;
+    for (let k = Math.floor((ua - off) / bl); k * bl + off < ub; k++) {
+      const x0 = k * bl + off + g / 2, x1 = (k + 1) * bl + off - g / 2, P = clipTri([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], t); if (P.length < 3) continue;
+      let A2 = 0; for (let q = 1; q < P.length - 1; q++) A2 += _side(P[0], P[q], P[q + 1]); if (A2 < 0.05) continue;
+      const h = hash(k * 1.3 + F.k, c * 0.7), d = -0.62 + 0.18 * h;
+      _bk.copy(BRC[Math.floor(h * 7.99) % BRC.length]).multiplyScalar(0.8 + 0.35 * hash(c, k * 2.1));
+      b.poly(P.map((p) => m(p[0], p[1], d)), { c: _bk.clone(), r: 0.9, tone: 0.1, split: 0.06, face: f });
+    }
+  }
+}
+/** old rubble stone (the trattoria's base, the passage): rows of rough blocks, each a bevelled lump proud of the mortar, its corners
+ *  wobbled; every stone its own tone, some warmer, some greyer; damp and darker low down. map(u, v, d) as wall(); o: { keep, pal, seed, rowH, minW, maxW, proud } */
+function rubble(b, map, U0, U1, V0, V1, o) {
+  const rd = rng(o.seed || 7), pal = o.pal.map((h) => new THREE.Color(h)), K = new THREE.Color(), g = 0.32, pr = o.proud ?? 0.9;
+  let v = V0, row = 0;
+  while (v < V1 - 0.05) {
+    const h = Math.min(V1 - v, o.rowH * (0.7 + 0.6 * rd())); let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();
+    while (u < U1 - 0.05) {
+      const w = o.minW + (o.maxW - o.minW) * rd(), ua = Math.max(u, U0), ub = Math.min(u + w, U1); u += w;
+      if (ub - ua < 0.6 || (o.keep && !o.keep((ua + ub) / 2, v + h / 2))) continue;
+      const va = v + g * (0.5 + rd()), vb = v + h - g * (0.5 + rd()), a0 = ua + g * (0.5 + rd()), a1 = ub - g * (0.5 + rd()), bev = Math.min(1.1, (a1 - a0) * 0.22, (vb - va) * 0.22), p = pr * (0.55 + 0.7 * rd());
+      const j = () => (rd() - 0.5) * bev * 0.7, I = [[a0 + bev + j(), va + bev + j()], [a1 - bev + j(), va + bev + j()], [a1 - bev + j(), vb - bev + j()], [a0 + bev + j(), vb - bev + j()]], Ot = [[a0, va], [a1, va], [a1, vb], [a0, vb]];
+      K.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.78 + 0.4 * rd()); if (rd() < 0.12) K.lerp(new THREE.Color(0xb07a5a), 0.35); if (rd() < 0.1) K.multiplyScalar(0.7);
+      const damp = sstep(V0 + 14, V0, v + h / 2); if (damp > 0) K.multiplyScalar(1 - 0.25 * damp);
+      const c = K.clone(), cs2 = K.clone().multiplyScalar(0.8), dI = () => p + (rd() - 0.5) * 0.25, f = map((ua + ub) / 2, v + h / 2, 60);
+      const IP = I.map((q) => map(q[0], q[1], dI())), OP = Ot.map((q) => map(q[0], q[1], (rd() - 0.3) * 0.2));
+      b.quad(IP[0], IP[1], IP[2], IP[3], { c, r: o.r ?? 0.92, tone: 0.16, split: 0.06, face: f });
+      for (let e = 0; e < 4; e++) b.quad(OP[e], OP[(e + 1) % 4], IP[(e + 1) % 4], IP[e], { c: e === 2 ? c : cs2, r: 0.93, tone: 0.12, face: map((ua + ub) / 2 + [0, 40, 0, -40][e], v + h / 2 + [-40, 0, 40, 0][e], 30) });
+    }
+    v += h; row++;
   }
 }
 /** is the whole rect wall (all four corners and the middle kept)? is any of it? split(): the kept parts, down to `min` */
@@ -208,7 +280,7 @@ function skyTex() {
   // stars
   for (let i = 0; i < 2600; i++) { const px = rd() * W, py = rd() * yOf(12), s = rd() < 0.06 ? 2.6 : rd() < 0.3 ? 1.6 : 1.1; x.fillStyle = `rgba(${200 + rd() * 55},${215 + rd() * 40},255,${0.25 + rd() * 0.75 * (1 - py / H)})`; x.fillRect(px, py, s, s); }
   // the moon: high over the end of the alley, a little to the right
-  const mphi = 79, me = 41, mx = xOf(mphi), my = yOf(me), mr = 30, sx = 1 / Math.cos(me * PI / 180);
+  const mphi = 95, me = 50, mx = xOf(mphi), my = yOf(me), mr = 12, sx = 1 / Math.cos(me * PI / 180);
   const halo = x.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 12); halo.addColorStop(0, 'rgba(190,215,255,0.65)'); halo.addColorStop(0.12, 'rgba(120,160,255,0.3)'); halo.addColorStop(0.45, 'rgba(70,110,240,0.08)'); halo.addColorStop(1, 'rgba(40,80,220,0)');
   x.save(); x.translate(mx, my); x.scale(sx, 1); x.translate(-mx, -my); x.fillStyle = halo; x.fillRect(mx - mr * 13, my - mr * 13, mr * 26, mr * 26);
   for (let i = 0; i < 16; i++) { const a0 = i / 16 * TAU, a1 = (i + 1) / 16 * TAU; poly([[mx, my], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr]], `rgb(${226 + rd() * 26},${234 + rd() * 20},255)`); }
@@ -218,7 +290,7 @@ function skyTex() {
   const cloud = (cx, cy, w, h, k) => { for (let i = 0; i < 14; i++) { const px = cx + (rd() - 0.5) * w, py = cy + (rd() - 0.5) * h, r = h * (0.35 + rd() * 0.5); const gg = x.createRadialGradient(px, py - r * 0.3, r * 0.1, px, py, r); gg.addColorStop(0, `rgba(150,170,230,${0.22 * k})`); gg.addColorStop(0.6, `rgba(70,90,170,${0.12 * k})`); gg.addColorStop(1, 'rgba(30,40,110,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); } };
   cloud(xOf(64), yOf(46), 260, 50, 1); cloud(xOf(98), yOf(52), 330, 46, 0.8); cloud(xOf(72), yOf(33), 380, 40, 0.6); cloud(xOf(118), yOf(40), 300, 50, 0.7); cloud(xOf(250), yOf(45), 600, 60, 0.6); cloud(xOf(330), yOf(30), 500, 50, 0.5);
   // the hill: rising behind the end of the alley, the town climbing it, the castle on top (lit gold from below)
-  const hill = (phi) => { const d = ((phi - 86 + 540) % 360) - 180; return 4 + 27 * Math.exp(-((d / 23) ** 2)) + 3 * Math.exp(-(((d + 40) / 18) ** 2)); };
+  const hill = (phi) => { const d = ((phi - 86 + 540) % 360) - 180; return 4 + 32 * Math.exp(-((d / 21) ** 2)) + 4 * Math.exp(-(((d + 36) / 16) ** 2)); };
   { const pts = [[0, H]]; for (let i = 0; i <= 720; i++) { const phi = i / 2; pts.push([xOf(phi), yOf(hill(phi) + 0.5 * Math.sin(phi * 0.9))]); } pts.push([W, H]); poly(pts, '#0b0f34'); }
   const WALLS = ['#2a2b66', '#33367a', '#252658', '#3c3676', '#2e3270', '#46387a'], ROOFS = ['#3a2852', '#4a2e5c', '#2c2248'];
   const lights = [];
@@ -232,13 +304,14 @@ function skyTex() {
   for (let i = 0; i < 520; i++) { const phi = 20 + rd() * 140, e = rd() * (hill(phi) - 1.5); lights.push([xOf(phi) + rd() * 4, yOf(e)]); }
   for (const [lx, ly] of lights) { x.fillStyle = 'rgba(255,150,60,0.22)'; x.fillRect(lx - 2.2, ly - 2.2, 7, 7.5); x.fillStyle = ['#ffd070', '#ffb040', '#ffe6a0', '#ff9a3a'][(rd() * 4) | 0]; x.fillRect(lx, ly, 2.4 + rd() * 1.2, 2.6 + rd() * 1.4); }
   // the castle: curtain walls with crenels and towers on the crest, gold in the floodlights
-  { const cphi = 88, ce = hill(cphi), cx = xOf(cphi), cy = yOf(ce - 0.4), k = W / 360 / Math.cos(ce * PI / 180) * 1.1;     // k: canvas px per degree (widened for the sphere's stretch)
+  { const cphi = 88, ce = hill(cphi), cx = xOf(cphi), cy = yOf(ce - 0.4), k = W / 360 / Math.cos(ce * PI / 180) * 0.62;     // k: canvas px per degree (widened for the sphere's stretch)
     const glow = x.createRadialGradient(cx, cy - 18, 6, cx, cy - 18, 150); glow.addColorStop(0, 'rgba(255,190,90,0.55)'); glow.addColorStop(0.4, 'rgba(255,150,70,0.18)'); glow.addColorStop(1, 'rgba(255,130,60,0)'); x.fillStyle = glow; x.fillRect(cx - 160, cy - 170, 320, 260);
     const wallF = (x0, x1, h, col) => { poly([[cx + x0 * k, cy], [cx + x1 * k, cy], [cx + x1 * k, cy - h], [cx + x0 * k, cy - h]], col); for (let u = x0; u < x1 - 0.2; u += 0.5) poly([[cx + u * k, cy - h], [cx + (u + 0.25) * k, cy - h], [cx + (u + 0.25) * k, cy - h - 4], [cx + u * k, cy - h - 4]], col); };
-    wallF(-7.5, 7, 15, '#e8a858'); wallF(-6, 5.5, 22, '#f4b866'); wallF(-3, 3, 30, '#ffc878');
-    for (const [u, w, h] of [[-7.8, 1.4, 30], [6.6, 1.5, 28], [-1, 2.2, 46], [3.2, 1.2, 38], [-4.6, 1.2, 36]]) wallF(u, u + w, h, '#ffd088');
+    wallF(-7.5, 7, 13, '#c88a52'); wallF(-6, 5.5, 19, '#dca062'); wallF(-3, 3, 26, '#e8b474');
+    for (const [u, w, h] of [[-7.8, 1.4, 26], [6.6, 1.5, 24], [-1, 2.2, 40], [3.2, 1.2, 33], [-4.6, 1.2, 31]]) wallF(u, u + w, h, '#f0c080');
+    { const sh2 = x.createLinearGradient(0, cy - 44, 0, cy); sh2.addColorStop(0, 'rgba(40,30,90,0.45)'); sh2.addColorStop(1, 'rgba(40,30,90,0)'); x.fillStyle = sh2; x.fillRect(cx - 9 * k, cy - 48, 18 * k, 48); }
     for (const [u, w, h] of [[-7.8, 0.6, 30], [-1, 0.9, 46], [3.2, 0.5, 38]]) poly([[cx + u * k, cy], [cx + (u + w) * k, cy], [cx + (u + w) * k, cy - h], [cx + u * k, cy - h]], 'rgba(150,70,40,0.45)');      // their shaded sides
-    for (let i = 0; i < 30; i++) { x.fillStyle = '#5a2a18'; x.fillRect(cx + (-6 + rd() * 12) * k, cy - 6 - rd() * 36, 2, 3.4); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = rd() < 0.3 ? '#ffe4a0' : '#5a2a18'; x.fillRect(cx + (-6 + rd() * 12) * k, cy - 5 - rd() * 30, 1.6, 2.6); }
     const base = x.createLinearGradient(0, cy - 10, 0, cy + 30); base.addColorStop(0, 'rgba(255,170,80,0.5)'); base.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = base; x.fillRect(cx - 10 * k, cy - 10, 20 * k, 40);
   }
   // low roofs far off in every other direction (behind the lens, the sides)
@@ -355,7 +428,7 @@ export function buildAlleySet(game) {
     const inOp = (u, v, m2 = 0) => ops.some((p) => Math.abs(u - p.uc) < p.hw + m2 && v > p.sill - m2 && (p.rect ? v < p.vA + m2 : (v < p.vA || (u - p.uc) ** 2 + (v - p.vA) ** 2 < (p.hw + m2) ** 2)));
     const keep = (u, v) => !inOp(u, v, -0.9);
     const sb = o.stone ?? 0;
-    if (sb > 0) { blocks(sh, F.map, U0, U1, 0, sb, { keep: (u, v) => !inOp(u, v, 0.4), rowH: 5.2, minW: 4.5, maxW: 10, pal: RUBBLE, relief: 0.7, seed: o.seed + 3 }); backingFit(sh, F, U0, U1, 0, sb, keep); }
+    if (sb > 0) { rubble(sh, F.map, U0, U1, 0, sb, { keep: (u, v) => !inOp(u, v, 0.4), rowH: 3.9, minW: 3.6, maxW: 8, pal: RUBBLE, seed: o.seed + 3 }); backingFit(sh, F, U0, U1, 0, sb, keep); }
     const streaks = specs.map((w) => ({ u: w.uc, w: (w.W || 11) / 2 + 1, v: w.v0 - 2, len: 22 }));
     plaster(sh, F, U0, U1, sb, H, { pal: o.pal, keep, brick: o.brick, pale: o.pale, seed: o.seed, streaks, cell: o.cell });
     if (o.plinth) { F.box(sh, (U0 + U1) / 2, 3, 0.5, U1 - U0, 6, 1.2, { c: 0x6a5e56, r: 0.9, tone: 0.1, jit: 0.1 }); }
@@ -488,15 +561,15 @@ export function buildAlleySet(game) {
   { // the door: one leaf of old planks swung in, the trattoria's back kitchen lit behind (shelves, pans, steam)
     const m = L1.map, D = 30, u0 = DOOR.uc - DOOR.hw, u1 = DOOR.uc + DOOR.hw, top = DOOR.vA + DOOR.hw;
     const room = (a, b2, c, d2, col, e) => sh.quad(a, b2, c, d2, { c: col, e, r: 0.9, tone: 0.1, face: m(DOOR.uc, 12, 10) });
-    room(m(u0 - 4, 0, -D), m(u1 + 6, 0, -D), m(u1 + 6, top + 6, -D), m(u0 - 4, top + 6, -D), 0xe0a066, 0.75);
-    room(m(u0, 0, -4.5), m(u0, top, -4.5), m(u0 - 4, top + 6, -D), m(u0 - 4, 0, -D), 0xc88a56, 0.55); room(m(u1, 0, -4.5), m(u1 + 6, 0, -D), m(u1 + 6, top + 6, -D), m(u1, top, -4.5), 0xc88a56, 0.55);
+    room(m(u0 - 4, 0, -D), m(u1 + 6, 0, -D), m(u1 + 6, top + 6, -D), m(u0 - 4, top + 6, -D), 0xc88a5a, 0.4);
+    room(m(u0, 0, -4.5), m(u0, top, -4.5), m(u0 - 4, top + 6, -D), m(u0 - 4, 0, -D), 0xa87048, 0.28); room(m(u1, 0, -4.5), m(u1 + 6, 0, -D), m(u1 + 6, top + 6, -D), m(u1, top, -4.5), 0xa87048, 0.28);
     room(m(u0, 0.05, -4.5), m(u1, 0.05, -4.5), m(u1 + 6, 0.05, -D), m(u0 - 4, 0.05, -D), 0x8a5a3e, 0.35);
     for (let i = 0; i < 3; i++) { sm.add(GEO.box(16, 0.6, 3), { pos: m(DOOR.uc + 2, 12 + i * 7, -D + 1.6), rot: [0, L1.yaw, 0], c: 0x5a3a24, r: 0.8 }); for (let k = 0; k < 5; k++) sm.add(GEO.cyl(0.7, 0.7, 3 + rd() * 1.5, 6), { pos: m(DOOR.uc - 5 + k * 3.5, 14 + i * 7, -D + 1.6), c: [0x2a4a22, 0x5a1a1a, 0xd8c8a0][(k + i) % 3], r: 0.2, tone: 0.15, e: 0.2 }); }
     for (let k = 0; k < 4; k++) sm.add(GEO.cyl(2 - k * 0.3, 1.6 - k * 0.3, 0.6, 10), { pos: m(DOOR.uc - 4 + k * 3.2, 25, -D + 0.6), rot: [PI / 2, L1.yaw, 0], ...COPPERP, e: 0.35 });
     // the leaf, swung in against the reveal
     const a = 1.35, hu = u1 - 0.4, P = (t, v, n) => m(hu - t * Math.cos(a) - n * Math.sin(a) * 0, v, -4.2 - t * Math.sin(a) + n);
     for (let i = 0; i < 5; i++) { const t0 = i * DOOR.hw * 2 / 5 + 0.08, t1 = (i + 1) * DOOR.hw * 2 / 5 - 0.08; ds.quad(P(t0, 0.3, 0), P(t1, 0.3, 0), P(t1, DOOR.vA + 3, 0), P(t0, DOOR.vA + 3, 0), { c: [0x4a2e1c, 0x55341f, 0x3e2618][i % 3], r: 0.85, tone: 0.18, face: m(DOOR.uc, 12, 20) }); }
-    bake.push({ p: m(DOOR.uc, 16, -12), c: deep, k: 2.4, rad: 16 }, { p: m(DOOR.uc, 4, 8), c: warm, k: 1.3, rad: 18 }, { p: m(DOOR.uc, 2, 24), c: warm, k: 0.55, rad: 30 });
+    bake.push({ p: m(DOOR.uc, 16, -12), c: deep, k: 1.5, rad: 16 }, { p: m(DOOR.uc, 4, 8), c: warm, k: 1.3, rad: 18 }, { p: m(DOOR.uc, 2, 24), c: warm, k: 0.55, rad: 30 });
     glow(m(DOOR.uc, 14, -6), 34, lin(0xff9a40), 0.12); wetL(m(DOOR.uc, 14, -2), 7, lin(0xffa050), 1.4);
     practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 8 + OX, y: 16, z: DOOR.uc + OZ, color: 0xffa860, intensity: 420, flicker: 0.12, keep: true, group: 'alley' });
     // a step of worn stone at the threshold, a crate of empties and a bin by the door
@@ -509,7 +582,7 @@ export function buildAlleySet(game) {
     const sb = new FB(551); sb.quad(m(u0, v0, 0.95), m(u1, v0, 0.95), m(u1, v1, 0.95), m(u0, v1, 0.95), { c: 0xffffff, r: 0.35, tone: 0, uv: [[0, 0], [1, 0], [1, 1], [0, 1]], face: L1.out((u0 + u1) / 2, v0) });
     signs.push(sb);
   }
-  bougie(L1, DOOR.uc + 14, 62, 3, 520, 15, 26, 3.2, 1.9); bougie(L1, DOOR.uc - 12, 58, 2.5, 260, 10, 18, 2.6, 1.7); vineW(L1, DOOR.uc + 6, 56, 2.2, 40, 12, 24, 1.6);
+  bougie(L1, DOOR.uc + 14, 62, 3, 900, 15, 26, 3.2, 1.1); bougie(L1, DOOR.uc - 12, 58, 2.5, 420, 10, 18, 2.6, 1.0); vineW(L1, DOOR.uc + 6, 56, 2.2, 40, 12, 24, 1.6);
   drainpipe(L1, 43, 150, { mat: COPPERP, r: 1.0 }); ebox(L1, 38, 22); cable(L1.map(38, 28, 1), L1.map(38, 148, 1), 0, 3, 0.2);
   cable(L1.map(-130, 58, 1), L1.map(46, 60, 1), 2, 2, 0.24);
   lantern(L1, -100, 42, 6, 1.4);
@@ -551,7 +624,7 @@ export function buildAlleySet(game) {
     }
     for (const u of [u0 - 5, u1 + 5]) { tube(sm, m(u, aw.v - 14, 0.4), m(u, aw.v - aw.drop, aw.d), 0.28, 0x1c1a20, 4, { m: 0.7, r: 0.5 }); tube(sm, m(u, aw.v, 0.4), m(u, aw.v - aw.drop, aw.d), 0.2, 0x1c1a20, 4); }
     tube(sm, m(u0 - 6, aw.v - aw.drop, aw.d), m(u1 + 6, aw.v - aw.drop, aw.d), 0.3, 0x1c1a20, 5);
-    pendant(m((u0 + u1) / 2, aw.v - aw.drop - 1, 8), 3, 1.1);
+    pendant(m((u0 + u1) / 2, aw.v - aw.drop - 1, 8), 3, 0.8);
     sh.add(GEO.cbox(5, 1.2, u1 - u0 + 4, 0.3), { pos: m((u0 + u1) / 2, 0.6, 2), c: 0xa89a88, r: 0.7, tone: 0.12 });
     potPlant(sm, fo, m(u0 - 5, 0, 3.5), 2.0, rd, 'green'); potPlant(sm, fo, m(u1 + 5, 0, 3.5), 1.6, rd, 'red');
   }
@@ -561,14 +634,14 @@ export function buildAlleySet(game) {
   aircon(R1, 34, 100); aircon(R1, -64, 96);
   lantern(R1, -60, 42, 5.5, 1.5); lantern(R1, 30, 88, 5, 1.0);
   tileRoof(R1, -100, 110, 142, 48, 20, 7, 7); chimney(-72, 154, -40, 15, true); chimney(-80, 156, 60, 13); aerial(-60, 158, 10, 18); dish(-44, 150, -10, 1.8, 4.2); dish(-52, 152, 86, 2.4, 3.4);
-  bougie(R1, 36, 138, 3, 260, 12, 40, 3, 1.6); bougie(R1, -46, 104, 3, 160, 9, 26, 3, 1.4);
+  bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);
   // R2: ochre-rose; balconies, laundry, a lamp under a balcony
   front(R2, 110, 219, 152, { pal: ROSE, brick: 0.7, pale: 0.74, seed: 71, cols: [128, 158, 190], G: 46, st: 46, plinth: true,
     wins: (i, j) => (j >= 1 ? { kind: rd() < 0.6 ? 'lit' : 'dark', shut: 'open', bal: rd() < 0.7, pots: 3 } : { kind: 'dark', shut: 'closed', sill: true }) });
   aircon(R2, 176, 120); aircon(R2, 140, 74);
   lantern(R2, 172, 40, 5, 1.2);
   tileRoof(R2, 110, 219, 152, 44, 18, 7, 9); chimney(-70, 166, 150, 14, true); aerial(-56, 170, 200, 22); dish(-48, 160, 170, 2.2, 3.8);
-  bougie(R2, 150, 112, 4, 240, 10, 34, 3, 1.5);
+  bougie(R2, 150, 112, 4, 380, 10, 34, 3, 1.0);
 
   // ================================================================== THE END: B over the arch, the courtyard, the rows up the hill
   const BF = wall('S', A.roofB.z0);
@@ -578,7 +651,7 @@ export function buildAlleySet(game) {
   archRing(sh, BF, AR, { ring: 4.4, depth: 2, proud: 1.4, pal: [0xb8a080, 0xa89070, 0xc4ac8a, 0x9a8466, 0xb09474], n: 15, seed: 83 });
   { // the passage under B: its walls and barrel vault, the far arch onto the courtyard
     const z0 = A.roofB.z0, z1 = A.roofB.z1, x0 = AR.uc - AR.hw, x1 = AR.uc + AR.hw;
-    for (const [x, s] of [[x0, 1], [x1, -1]]) blocks(sh, (u, v, d) => [x + s * d, v, u], z0 + 2, z1, 0, AR.vA, { rowH: 5, minW: 5, maxW: 11, pal: RUBBLE, relief: 0.5, seed: 84 + s });
+    for (const [x, s] of [[x0, 1], [x1, -1]]) { rubble(sh, (u, v, d) => [x + s * d, v, u], z0 + 2, z1, 0, AR.vA, { rowH: 4.2, minW: 4, maxW: 9, pal: RUBBLE, seed: 84 + s, proud: 0.7 }); sh.quad([x - s * 0.6, 0, z0 + 2], [x - s * 0.6, 0, z1], [x - s * 0.6, AR.vA, z1], [x - s * 0.6, AR.vA, z0 + 2], { c: 0x2a2020, r: 0.95, tone: 0, face: [x + s * 30, 15, (z0 + z1) / 2] }); }
     for (let i = 0; i < 12; i++) { const a0 = i / 12 * PI, a1 = (i + 1) / 12 * PI, P = (a, z) => [AR.uc + Math.cos(a) * AR.hw, AR.vA + Math.sin(a) * AR.hw, z]; for (let z = z0 + 2; z < z1; z += 8) sh.quad(P(a0, z), P(a1, z), P(a1, Math.min(z1, z + 8)), P(a0, Math.min(z1, z + 8)), { c: [0x8a7a68, 0x7a6a5a, 0x948472][(i + z) % 3], r: 0.95, tone: 0.12, face: [AR.uc, AR.vA, z + 4] }); }
     archRing(sh, wall('N', z1), AR, { ring: 3.6, depth: 0, proud: 1, pal: [0xb8a080, 0xa89070, 0xc4ac8a], n: 13, seed: 85 });
     pendant([AR.uc, AR.vA + AR.hw - 8, (z0 + z1) / 2], 6, 1.8);
@@ -654,7 +727,7 @@ export function buildAlleySet(game) {
     for (const y of [40, 85, 130]) for (const z of [94, 166]) T([XI, y, z], [S.x1 + 1.2, y, z], 0.25);
     // landings and decks: planks with toe boards; guard rails
     const deck = (x0, x1, z0, z1, y) => {
-      for (let x = x0; x < x1 - 0.2; x += 3.3) { const xb = Math.min(x1, x + 3.2); let z = z0 - (((x * 7) | 0) % 3) * 4; while (z < z1 - 0.2) { const za = Math.max(z0, z), zb = Math.min(z1, z + 30 + (((x + z) * 3) | 0) % 14); sm.add(GEO.cbox(xb - x - 0.12, 0.55, zb - za - 0.1, 0.12), { pos: [(x + xb) / 2, y + 0.28, (za + zb) / 2], c: [0x9a7448, 0x8a6640, 0xa88052, 0x7a5a38][(((x + z) * 1.3) | 0) & 3], r: 0.85, tone: 0.18 }); z = zb; } }
+      for (let x = x0; x < x1 - 0.2; x += 3.3) { const xb = Math.min(x1, x + 3.2); let z = z0 - (((x * 7) | 0) % 3) * 4; while (z < z1 - 0.2) { const za = Math.max(z0, z), zb = Math.min(z1, z + 30 + (((x + z) * 3) | 0) % 14); sm.add(GEO.box(xb - x - 0.12, 0.55, zb - za - 0.1), { pos: [(x + xb) / 2, y + 0.28, (za + zb) / 2], c: [0x9a7448, 0x8a6640, 0xa88052, 0x7a5a38][(((x + z) * 1.3) | 0) & 3], r: 0.85, tone: 0.18 }); z = zb; } }
     };
     const toe = (ax, az, bx, bz, y) => { const len = Math.hypot(bx - ax, bz - az); sm.add(GEO.box(0.35, 2.4, len), { pos: [(ax + bx) / 2, y + 1.4, (az + bz) / 2], rot: [0, Math.atan2(bx - ax, bz - az), 0], c: 0x8a6640, r: 0.85, tone: 0.16 }); };
     const rail = (ax, az, bx, bz, y) => { T([ax, y + 7, az], [bx, y + 7, bz], 0.3); T([ax, y + 13.5, az], [bx, y + 13.5, bz], 0.3); };
@@ -667,7 +740,7 @@ export function buildAlleySet(game) {
     const flight = (xc, y0, zLow, zHigh) => {
       const n = 16, rise = 45 / n, dz = (zHigh - zLow) / n, hw = 4.9;
       for (const s of [-1, 1]) { const x = xc + s * (hw + 0.35); sm.add(GEO.box(0.5, 2.6, Math.hypot(zHigh - zLow, 45) + 2), { pos: [x, y0 + 22.5 - 0.6, (zLow + zHigh) / 2], rot: [-Math.atan2(45, zHigh - zLow), 0, 0], c: 0x5a5c62, m: 0.6, r: 0.45, tone: 0.1 }); }
-      for (let i = 0; i < n; i++) { const z = zLow + (i + 0.5) * dz + (zHigh > zLow ? 0 : 0), y = y0 + (i + 1) * rise; sm.add(GEO.cbox(hw * 2, 0.7, Math.abs(dz) * 0.92, 0.12), { pos: [xc, y - 0.35, z], c: [0x9a7448, 0x8a6640, 0xa88052][i % 3], r: 0.85, tone: 0.18 }); sm.add(GEO.box(hw * 2, 0.3, 0.3), { pos: [xc, y - 0.15, z + dz * 0.46], c: 0x4a4c52, m: 0.6, r: 0.4 }); }
+      for (let i = 0; i < n; i++) { const z = zLow + (i + 0.5) * dz + (zHigh > zLow ? 0 : 0), y = y0 + (i + 1) * rise; sm.add(GEO.box(hw * 2, 0.7, Math.abs(dz) * 0.92), { pos: [xc, y - 0.35, z], c: [0x9a7448, 0x8a6640, 0xa88052][i % 3], r: 0.85, tone: 0.18 }); sm.add(GEO.box(hw * 2, 0.3, 0.3), { pos: [xc, y - 0.15, z + dz * 0.46], c: 0x4a4c52, m: 0.6, r: 0.4 }); }
       // handrails: posts every 4 steps, the rail, the lattice between
       for (const s of [-1, 1]) {
         const x = xc + s * (hw + 0.7), Pt = (k) => [x, y0 + k * 45, zLow + (zHigh - zLow) * k], up = 13;
@@ -686,7 +759,7 @@ export function buildAlleySet(game) {
         tb.quad([bw(za, ya), ya, za], [bw(zb, ya), ya, zb], [bw(zb, yb), yb, zb], [bw(za, yb), yb, za], { c: 0xffffff, r: 0.8, tone: 0.06, uv: [[i / N, 1 - j / 4], [(i + 1) / N, 1 - j / 4], [(i + 1) / N, 1 - (j + 1) / 4], [i / N, 1 - (j + 1) / 4]], face: [x - 50, (ya + yb) / 2, (za + zb) / 2] }); }
       tarps.push(tb); for (const [y, z] of [[y1, z0], [y1, z1], [y0, z0], [y0, z1], [y1, (z0 + z1) / 2]]) sm.add(GEO.box(0.6, 1.4, 0.6), { pos: [x + 0.2, y, z], c: 0x1a1a1a }); }
     // what is on the decks: a builder's lamp (it lights the scaffold), buckets, a bag of cement, a wheelbarrow's tub, planks
-    const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.3); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.6); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
+    const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.18); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.3); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
     workLamp(30, 90, 186); workLamp(31, 135, 200);
     for (const [x, y, z, c] of [[16, 45, 170, 0x2a4a8a], [20, 45, 176, 0x8a8a84], [26, 90, 46, 0x2a4a8a], [30, 135, 190, 0xb85a24]]) { sm.add(GEO.lathe([[0, 0], [1.6, 0], [2, 3.6], [2.05, 3.8]], 8), { pos: [x, y + 0.6, z], c, r: 0.6, tone: 0.12 }); }
     sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27, 46.8, 190], rot: [0, 0.3, 0], c: 0xd8ccb0, r: 0.9, tone: 0.1 }); sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27.5, 49.2, 190.5], rot: [0, 0.1, 0], c: 0xd0c4a8, r: 0.9, tone: 0.1 });
@@ -705,18 +778,19 @@ export function buildAlleySet(game) {
   }
 
   // ================================================================== the paving: big wet basalt setts (each its own tone and tilt; bevelled near his way), a gutter down the middle
-  { const T0 = new THREE.Color(), rdF = rng(909), X0 = -38, X1 = 37, near = (x, z) => z > -120 && z < 170;
+  { const T0 = new THREE.Color(), rdF = rng(909), X0 = -38, X1 = 37, near = (x, z) => z > -70 && z < 225;
     fl.quad([X0, -0.2, -205], [X1, -0.2, -205], [X1, -0.2, 325], [X0, -0.2, 325], { c: 0x14121a, r: 0.5, tone: 0, face: [0, 100, 0] });
     for (let z = -205; z < 322;) {
-      const dz = 3.4 + rdF() * 1.4; let x = X0 - rdF() * 3;
+      const dz = 2.6 + rdF() * 0.9; let x = X0 - rdF() * 3;
       while (x < X1) {
-        const dx = 3.6 + rdF() * 2.6, xa = Math.max(X0, x) + 0.14, xb = Math.min(X1, x + dx) - 0.14, za = z + 0.14, zb = Math.min(322, z + dz) - 0.14; x += dx;
+        const dx = 2.8 + rdF() * 1.8, xa = Math.max(X0, x) + 0.12, xb = Math.min(X1, x + dx) - 0.12, za = z + 0.12, zb = Math.min(322, z + dz) - 0.12; x += dx;
         if (xb - xa < 0.4 || (z > 219 && z < 262 && (xa < AR.uc - AR.hw || xb > AR.uc + AR.hw))) continue;
-        T0.set(BASALT[(rdF() * BASALT.length) | 0]).multiplyScalar(0.8 + 0.45 * rdF()); if (rdF() < 0.08) T0.lerp(new THREE.Color(0x6a5a50), 0.4);
+        T0.set(BASALT[(rdF() * BASALT.length) | 0]).multiplyScalar(0.78 + 0.32 * rdF()); if (rdF() < 0.08) T0.lerp(new THREE.Color(0x6a5a50), 0.4);
         const h = () => (rdF() - 0.5) * 0.12, o = { c: T0.clone(), r: rdF() < 0.75 ? 0.06 + 0.08 * rdF() : 0.25 + 0.25 * rdF(), tone: 0.18, split: 0.05, face: [xa, 1e4, za] }, gx = Math.abs((xa + xb) / 2 + 1) < 3 ? -0.25 : 0;
         if (!near(xa, za)) { fl.quad([xa, h() + gx, za], [xa, h() + gx, zb], [xb, h() + gx, zb], [xb, h() + gx, za], o); continue; }
-        const c = [(xa + xb) / 2, 0.22 + gx, (za + zb) / 2], a1 = [xa, 0.02 + h() + gx, za], a2 = [xa, 0.02 + h() + gx, zb], a3 = [xb, 0.02 + h() + gx, zb], a4 = [xb, 0.02 + h() + gx, za];
-        fl.tri(c, a1, a2, o); fl.tri(c, a2, a3, o); fl.tri(c, a3, a4, o); fl.tri(c, a4, a1, o);
+        const hb = 0.1 + 0.06 * rdF() + gx, bv = Math.min(0.55, (xb - xa) * 0.18, (zb - za) * 0.18), e0 = 0.01 + gx;
+        const i1 = [xa + bv, hb + h(), za + bv], i2 = [xa + bv, hb + h(), zb - bv], i3 = [xb - bv, hb + h(), zb - bv], i4 = [xb - bv, hb + h(), za + bv], o1 = [xa, e0, za], o2 = [xa, e0, zb], o3 = [xb, e0, zb], o4 = [xb, e0, za];
+        fl.quad(i1, i2, i3, i4, o); fl.quad(o1, o2, i2, i1, o); fl.quad(o2, o3, i3, i2, o); fl.quad(o3, o4, i4, i3, o); fl.quad(o4, o1, i1, i4, o);
       }
       z += dz;
     }
@@ -729,11 +803,11 @@ export function buildAlleySet(game) {
     sm.add(GEO.ico(1, 1), { pos: [0, 8, -5.5], scale: [3.2, 4.2, 6.4], c: 0x7ab8a8, r: 0.3, tone: 0.08 }); sm.add(GEO.box(5.4, 1.6, 9), { pos: [0, 4.6, 0.5], c: 0x7ab8a8, r: 0.3 }); sm.add(GEO.box(7.2, 14, 2.2), { pos: [0, 10, 7.2], rot: [0.22, 0, 0], c: 0x7ab8a8, r: 0.3, tone: 0.08 });
     sm.add(GEO.box(5, 2, 11), { pos: [0, 13, -5], c: 0x2a1c16, tone: 0.1 }); sm.add(GEO.cyl(0.5, 0.5, 9, 5), { pos: [0, 17.4, 8.6], rot: [0, 0, PI / 2], c: 0x2a2a30 }); sm.add(GEO.ico(1.5, 0), { pos: [0, 14.6, 9.6], c: 0xfff0c0, e: 0.6 });
     sm.pop();
-    sm.add(GEO.cyl(4, 3.6, 10, 10), { pos: [27, 5, 22], c: 0x3a4a3a, r: 0.5, tone: 0.12 }); sm.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: [27, 10.3, 22], c: 0x2a3a2a, r: 0.5 });
+    sm.add(GEO.cyl(4, 3.6, 10, 10), { pos: [29, 5, -18], c: 0x3a4a3a, r: 0.5, tone: 0.12 }); sm.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: [29, 10.3, -18], c: 0x2a3a2a, r: 0.5 });
     sm.add(GEO.cbox(10, 6, 7, 0.3), { pos: [-28, 3, -20], rot: [0, 0.2, 0], c: 0x2a6a3a, r: 0.6, tone: 0.15 }); for (let k = 0; k < 8; k++) sm.add(GEO.lathe([[0, 0], [0.7, 0], [0.75, 2.7], [0.3, 3.7], [0.28, 4.6]], 6), { pos: [-31 + (k % 4) * 2, 4, -22 + Math.floor(k / 4) * 3], c: k % 3 ? 0x2a4a22 : 0x5a1a1a, r: 0.12 });
     // big leaves by the door (the reference's foreground), a lemon tree in a tub
     potPlant(sm, fo, [30, 0, -88], 3.0, rd, 'green'); for (let i = 0; i < 26; i++) leaf(fo, [30 + (rd() - 0.5) * 6, 10 + rd() * 12, -88 + (rd() - 0.5) * 6], rd() * TAU, 0.2 + rd(), 5 + rd() * 4, rd() < 0.5 ? 0x2f6a26 : 0x3f7a2a, 0.5, 0.04);
-    sm.add(GEO.lathe([[0, 0], [4, 0], [4.6, 6], [5, 6.6]], 10), { pos: [-28, 0, 56], c: 0xb05a34, r: 0.85, tone: 0.15 }); sm.add(GEO.cyl(0.6, 0.8, 12, 5), { pos: [-28, 12, 56], c: 0x5a3a24 }); for (let i = 0; i < 60; i++) leaf(fo, [-28 + (rd() - 0.5) * 12, 18 + rd() * 9, 56 + (rd() - 0.5) * 12], rd() * TAU, rd() * 1.5, 2.2 + rd() * 1.2, 0x2f6a26, 0.45, 0.03); for (let i = 0; i < 16; i++) sm.add(GEO.ico(0.9, 0), { pos: [-28 + (rd() - 0.5) * 11, 18 + rd() * 8, 56 + (rd() - 0.5) * 11], scale: [1, 1.2, 1], c: 0xf0c820, r: 0.4, e: 0.12 });
+    sm.add(GEO.lathe([[0, 0], [4, 0], [4.6, 6], [5, 6.6]], 10), { pos: [-28, 0, 18], c: 0xb05a34, r: 0.85, tone: 0.15 }); sm.add(GEO.cyl(0.6, 0.8, 12, 5), { pos: [-28, 12, 18], c: 0x5a3a24 }); for (let i = 0; i < 60; i++) leaf(fo, [-28 + (rd() - 0.5) * 12, 18 + rd() * 9, 18 + (rd() - 0.5) * 12], rd() * TAU, rd() * 1.5, 2.2 + rd() * 1.2, 0x2f6a26, 0.45, 0.03); for (let i = 0; i < 16; i++) sm.add(GEO.ico(0.55, 0), { pos: [-28 + (rd() - 0.5) * 11, 18 + rd() * 8, 18 + (rd() - 0.5) * 11], scale: [1, 1.25, 1], c: 0xc8a020, r: 0.4, e: 0.02 });
   }
 
   // ================================================================== lights of the windows; the alley's general warm bounce; the moon's wash is in the shade
