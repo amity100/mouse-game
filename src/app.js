@@ -196,7 +196,7 @@ export class App {
         // ?sim=clipIndex,value : play the whole film with the autopilot until that point (value = s for runs, t for cines)
         const [ci, val] = P.get('sim').split(',').map(Number);
         g.startRun(P.has('skipintro')); let lastCi = -1, fails = 0; const log = [];
-        for (let i = 0; i < 60 * 150; i++) {
+        for (let i = 0; i < 60 * 300; i++) {
           if (g.ci !== lastCi) { lastCi = g.ci; log.push(`${(i / 60).toFixed(1)}s -> ${g.clip.name}${g.clip.hazards?.length ? ' [' + g.clip.hazards.map((h) => h.item || h.type).join(',') + ']' : ''}`); }
           if (g.fails !== fails) { fails = g.fails; log.push(`${(i / 60).toFixed(1)}s FAIL ${g.failKind} in ${g.clip.name} at ${(g.clip.s ?? g.clip.t).toFixed(1)} (${g.failInfo?.hazard?.type})`); }
           if (g.state === 'results') { log.push(`${(i / 60).toFixed(1)}s results cheese=${g.cheese}/${g.pickups.total} fails=${g.fails}`); break; }

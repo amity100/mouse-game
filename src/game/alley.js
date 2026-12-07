@@ -95,6 +95,7 @@ export function buildAlley(game, X = {}) {
   // lower lets go and takes hold above the other. He pulls in surges, like a man, not a lift. (He faces +x, the scaffold: his right
   // hand is on the +z side.)
   const ZC = 136, XO = S.x0 + 0.6, CX = XO - 3.4;
+  const HZc = A.gap.z0 + 10;      // (where on the washing line he ends up)
   const CL = { on: false, y: 0, v: 12, top: 1e9, g: [0, 0], from: [0, 0], to: [0, 0], t: [1, 1], ph: 0, swing: 0, sH: new THREE.Vector3(), look: 0, vault: -1 };
   const climbStart = (y, v = 12, top = 1e9) => {
     Object.assign(CL, { on: true, y, v, top, ph: 0, swing: 0, look: 0, vault: -1 }); CL.g = [y + 27, y + 21.5]; CL.from = [...CL.g]; CL.to = [...CL.g]; CL.t = [1, 1];
@@ -139,7 +140,8 @@ export function buildAlley(game, X = {}) {
     const r0 = CF.r0.copy(chef.h.root.position), g = W(grab.sHit, 0, _v), f = PATH.at(grab.sHit, _f);
     const along = (g.x - r0.x) * f.fx + (g.z - r0.z) * f.fz, fw = Math.max(3, along - 22);
     CF.rG.set(r0.x + f.fx * fw, Math.max(r0.y + 1.5, g.y - 8.7), r0.z + f.fz * fw);
-    CF.v.set(f.fx * 9, -2, f.fz * 9);
+    const fall = Math.sqrt(2 * Math.max(10, CF.rG.y - (OY + R.line.y - 30.5)) / GRAV);      // (over the line by the time he is down to it)
+    CF.v.set((OX + R.line.x - CF.rG.x) / fall, -2, (OZ + HZc - 1.2 - CF.rG.z) / fall);
     setMode('dive', diveScript, divePost); au()?.voice?.('chef', 'TI PRENDO!', 1.8);
   };
   function diveScript(p, t) {
@@ -159,7 +161,6 @@ export function buildAlley(game, X = {}) {
     shoulder(h, -1, _sh); holdPan(h, _w.copy(_sh).add(_v.set(0, 5, 0)).lerp(_q.set(mp.x, mp.y + 4, mp.z), 0.35 * smooth(T / CF.TG)));
   }
   // ---- at the end: hanging off the washing line in the slot by one hand, legs kicking, shaking the pan up at the roof, roaring
-  const HZc = A.gap.z0 + 10;
   function hangScript(p, t) {
     const r = chef.h.root, sw = Math.sin(t * 2.1);
     r.position.set(OX + R.line.x + 1.2 * sw, OY + R.line.y - 30.5 + 0.5 * Math.sin(t * 4.2), OZ + HZc - 1.2); r.rotation.set(0.12 * sw, -0.3 + 0.2 * Math.sin(t * 1.3), 0.05 * sw, 'YXZ');
@@ -426,7 +427,7 @@ export function buildAlley(game, X = {}) {
       // the lens: low over the slot's edge, in front of him: he turns, up on his hind legs with the cheese, the rats leaping about him,
       // the moon and the hill town behind; then the cut: down in the slot, looking up at the chef on the line, the rats peering over
       if (t < 3.2) { const k = smooth(t / 3.2); dir.free(OX + R.rx - 5 + 3 * k, OY + YB + 4.2 - 1.0 * k, OZ + 229 + 4 * k, f.x, f.y + 3.2 + 0.8 * k, f.z + 2, 58 - 6 * k, 0, 76); g.focusAt(f.x, f.y + 2, f.z); }
-      else { if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6), hp = chef.h.root.position; dir.free(OX + 37 + 2 * k, OY + R.line.y - 30 + 4 * k, OZ + A.gap.z1 - 3, hp.x, hp.y + 22 + 8 * k, hp.z - 1, 62 - 4 * k, 0, 76); g.focusAt(hp.x, hp.y + 24, hp.z); }
+      else { if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6), hp = chef.h.root.position; dir.free(OX + R.line.x - 44 + 4 * k, OY + R.line.y - 50 + 3 * k, OZ + (A.gap.z0 + A.gap.z1) / 2 + 1, hp.x, hp.y + 17 + 7 * k, hp.z, 60 - 4 * k, 0, 76); g.focusAt(hp.x, hp.y + 20, hp.z); }
     },
   });
   const clips = [alley, climb, chefup, climb2, leap, cheer];
