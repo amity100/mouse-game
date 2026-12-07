@@ -176,7 +176,7 @@ export class RunClip {
     g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE;
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
-    let slow = 1, need = null, needT = 1e9, needH = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()); blocked.clear(); hot.clear();
+    let slow = 1, need = null, needT = 1e9, needH = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()), blockT = this._blockT || (this._blockT = new Map()); blocked.clear(); hot.clear(); blockT.clear();
     const trails = this._trails || (this._trails = new Set());
     for (const h of this.hazards) {
       const was = h.passed, r = h.update(this.s, dt, g, this);
@@ -185,7 +185,7 @@ export class RunClip {
       // the crumbs answer "which way": as soon as a threat is set, a trail is laid along the safe way through it
       if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < 1.7) { trails.add(h); g.trail(this, h); } }
       if (!r) continue;
-      if (r.blocked) for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); }
+      if (r.blocked) { const tb = (h.sHit - this.s) / this.speed; for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); if (!(blockT.get(l) <= tb)) blockT.set(l, tb); } }
       if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; needH = h; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
     }
     let hint = null;
@@ -195,17 +195,18 @@ export class RunClip {
       if (pl.lane > -1 && !blocked.has(pl.lane - 1)) hint.push('left');
       if (pl.lane < 1 && !blocked.has(pl.lane + 1)) hint.push('right');
       // no free lane beside him: cross a lane that is only ABOUT to be hit, never one where something is landing this instant
-      if (!hint.length) { const d = pl.lane <= 0 ? 1 : -1; if (!hot.has(pl.lane + d)) hint.push(d > 0 ? 'right' : 'left'); }
+      // (and never into a lane that something lands on before - or with - the threat he is getting out of the way of)
+      if (!hint.length) for (const d of pl.lane <= 0 ? [1, -1] : [-1, 1]) { const l = pl.lane + d; if (l < -1 || l > 1 || hot.has(l) || (blockT.get(l) ?? 99) <= needT) continue; hint.push(d > 0 ? 'right' : 'left'); break; }
     }
     this.lastHint = hint;
     // the world runs at its own speed while he dodges (the owner: no slow motion for dodging; the story beats keep theirs).
     // Side steps: the shadow says where it lands, the crumbs say which way. A JUMP or a SLIDE (the owner: "every time you have to go
     // down or jump, an arrow that makes it clear, like the big games in the world"): THE ARROW, until he has made the move.
-    if (this.name !== 'tutorial') {
+    if (this.name !== 'tutorial' && !this.noArrow) {
       if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / 1.3));
       else if (need === 'lane' && needH?.sideArrow && hint?.length === 1 && g.state === 'play') g.ui.arrow?.(hint[0], clamp(1 - needT / 1.3));      // (the plates: the one free lane)
       else g.ui.arrowOff?.();
-    }
+    } else if (this.noArrow) g.ui.arrowOff?.();      // (v43, the owner: none at all in the uproar - the falling things themselves say where to go)
     g.slowTarget = g.dodgeSlow ? slow : 1;
     if (hint && !g.taught) { g.taught = true; g.ui.tip?.(); }
     const got = g.pickups.collect(this, this.s, pl.x, pl.y);

@@ -2,7 +2,8 @@
 // from there NO answer to any threat, immortal (?immortal=1: a threat lands, he runs on). Every threat that ASKS him for a move
 // (it was announced while he stood in its way) must LAND on him: a threat a do-nothing player survives is not a threat.
 // --lane: between threats (never once one is announced) he is put back in that lane, so each threat is tried from each lane.
-// Exits 1, loudly, if any asked-for move was not punished. KNOWN (listed, not failed): the storeroom's grab.
+// Exits 1, loudly, if any asked-for move was not punished. KNOWN (listed, not failed): the storeroom's grab. A threat marked
+// followUp (the uproar's second wave of plates: aimed at the lane he escaped to) need not ask a player who never moved.
 const { open } = require('./serve.cjs');
 const KNOWN = (clip, type) => clip === 'storeroom' && type === 'grab';
 const MUST = ['feet', 'chairs', 'baby', 'uproar'];      // in these every threat is aimed at where he is: each one must ask, and land
@@ -34,7 +35,7 @@ const MUST = ['feet', 'chairs', 'baby', 'uproar'];      // in these every threat
         g.update(1 / hz); a.particles.update(1 / hz);
       }
       const rows = [...asked].map(([h, n]) => ({ n, clip: n.split(':')[0], type: h.type, hit: hit.has(h) }));
-      for (const [h, n] of all) if (!asked.has(h)) rows.push({ n: n + '[NEVER ASKED]', clip: n.split(':')[0], type: h.type, hit: false });
+      for (const [h, n] of all) if (!asked.has(h) && !h.followUp) rows.push({ n: n + '[NEVER ASKED]', clip: n.split(':')[0], type: h.type, hit: false });
       return { rows, end: g.state, clip: g.clip?.name, pick: g.diningPick || '' };
     }, [from, lane, MUST, hz]);
     const miss = r.rows.filter((x) => !x.hit && !KNOWN(x.clip, x.type)), kn = r.rows.filter((x) => !x.hit && KNOWN(x.clip, x.type)); bad += miss.length; known += kn.length; landed += r.rows.filter((x) => x.hit).length;

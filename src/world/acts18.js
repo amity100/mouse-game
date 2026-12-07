@@ -154,6 +154,9 @@ function headAim(h, yaw, pitch, roll = 0, w = 1) { setWorldQuat(h.B.head, _q.set
 //           (each peal of the laugh), 'coo' (the curious look), 'effort' (the lurch; pushing up after a plop), 'plop' (her tummy hits the floor: pos)
 //   baby.reachOf()  how far in front of her root a slap can land (world units) ; baby.busy  an action is on
 export const POUNCE_T = 0.44;
+/** the pounce's clap (v43): how long the hands take to come together after they are out over the line, how wide apart they are
+ *  then (either side of her middle), and how high over the floor they close (his head running: 1.12; flat on his belly: 0.76) */
+export const CLAP_T = 0.16, CLAP_W = 2.9, CLAP_Y = 1.3;
 export class BabyActor {
   constructor(h, o = {}) {
     this.h = h; const R = this.rng = mulberry32((o.seed ?? 1) * 7919 + 13), s = this.s = h.opt.scale;
@@ -194,7 +197,7 @@ export class BabyActor {
   /** THE POUNCE: up on her knees, both arms flung up and wide ... and she throws herself flat on her tummy, the arms slapped down
    *  on the floor as wide as they go - right across the way. line: the point on the floor her chest is to land on (she slides
    *  the last of the way there on her tummy); lie: how long she lies there. The arms are down POUNCE_T seconds after it starts. */
-  pounce(line = null, lie = 1.0) { return this._queue({ type: 'pounce', len: POUNCE_T + lie + 0.6, hold: POUNCE_T + lie, t: 0, line: line ? line.clone() : null }); }
+  pounce(line = null, lie = 1.0, rat = null, v = 0) { return this._queue({ type: 'pounce', len: POUNCE_T + lie + 0.6, hold: POUNCE_T + lie, t: 0, line: line ? line.clone() : null, rat, v }); }
 
   update(dt, target = null) {
     dt = Math.min(dt, 0.05); this.events.length = 0; this.t += dt;
@@ -257,25 +260,37 @@ export class BabyActor {
         if (!a.said && a.t >= 0.2) { a.said = true; this._ev('plop', _t.set(r.position.x + Math.sin(yaw0) * 2.4 * s, 0, r.position.z + Math.cos(yaw0) * 2.4 * s)); }
         if (!a.said2 && a.t >= a.hold) { a.said2 = true; this._ev('effort'); }
       } else if (a.type === 'pounce') {
-        // up and back (the arms high and wide: everyone sees it coming) ... thrown forward flat: chest and both arms hit the floor together
+        // (v43, the owner: he gets under it) up and back, the arms high and wide - everyone sees it coming - and thrown forward on
+        // her tummy just short of him, both arms flung out ahead at the height of his head ... and the hands come together on him:
+        // a CLAP. Flat on his belly he is under it, it closes over his back; running tall it closes on him; jumping, he jumps into it.
         moving = false; const R1 = POUNCE_T - 0.15, rear = ease(a.t / (R1 - 0.04)), fall = clamp((a.t - R1) / 0.15), f2 = fall * fall, upk = ease((a.t - a.hold) / 0.5), bounce = a.t > POUNCE_T ? 0.14 * Math.exp(-(a.t - POUNCE_T) * 9) * Math.cos((a.t - POUNCE_T) * 26) : 0;
-        const k = (f2 - bounce) * (1 - upk), up = rear * (1 - f2);
-        plopK = k; lean += -0.36 * up + 0.36 * k; bend += -0.06 * up - 0.22 * k; hipZ = (-0.5 * up + 1.5 * k) * s;      // (she is under a table: up on her hands' height, no higher) headDown = -0.1 * k;
+        const clapK = ease((a.t - POUNCE_T) / CLAP_T), k = (f2 - bounce) * (1 - upk), up = rear * (1 - f2);
+        plopK = k; lean += -0.36 * up + 0.36 * k; bend += -0.06 * up - 0.22 * k; hipZ = (-0.5 * up + 1.5 * k) * s;      // (she is under a table: up on her hands' height, no higher)
         mouth = lerp(mouth, a.t < POUNCE_T + 0.4 ? 0.9 : 0.4, Math.max(up, k)); eye = lerp(eye, 1.5, Math.max(up, k)); brow = lerp(brow, -0.9, Math.max(up, k));
-        // (the dive: her whole self goes forward so that her chest comes down on the line)
-        if (a.d === undefined) { const fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0); a.d = a.line ? clamp((a.line.x - r.position.x) * fx0 + (a.line.z - r.position.z) * fz0 - 4.3 * s, 0, 5 * s) : 1.2 * s; a.done = 0; }
-        { const e = a.d * f2, fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0); r.position.x += fx0 * (e - a.done); r.position.z += fz0 * (e - a.done); a.done = e; }
         const fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0), cx0 = Math.cos(yaw0);
+        // (the dive: her chest comes down a little short of the line, and she slides on a bit on her tummy as the hands close)
+        // (where he will be as her hands come down: he runs on at v)
+        if (a.d === undefined) { a.lineF = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + a.v * Math.max(0, POUNCE_T - a.t) : a.line ? (a.line.x - r.position.x) * fx0 + (a.line.z - r.position.z) * fz0 : 4.3 * s + 1.6; a.d = clamp(a.lineF - 4.3 * s - 1.4, 0, 5 * s); a.done = 0; }
+        { const e = a.d * f2 + 1.2 * clapK; r.position.x += fx0 * (e - a.done); r.position.z += fz0 * (e - a.done); a.done = e; }
+        // where the hands close: on him - over his shoulders, wherever he is across the way (as far as her arms go) - till they meet
+        if (a.c === undefined || clapK < 1) {
+          a.c = a.rat ? clamp((a.rat.x - r.position.x) * cx0 - (a.rat.z - r.position.z) * fx0, -1.6, 1.6) : 0;
+          a.fw = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + 0.5 + a.done : a.lineF;      // (from where she started: she slides on under it)
+        }
+        const lineRel = a.fw - a.done;
+        this.clapK = upk < 0.3 ? clapK : 0;
         for (const l of this.limbs) {
           if (l.kind === 'knee') { if (fall > 0 && upk <= 0) { this._home(l, l.lock); l.cur.copy(l.lock); l.up = false; } continue; }
-          // a hand: from the floor, up and out beside her head, and down flat - straight out sideways from the shoulder
           if (!l.pf) l.pf = V(); if (a.t <= dt * 1.5) l.pf.copy(l.cur);
-          const sd = l.side, reach = 1.0 * s + this.arm * 0.94, shz = 4.3 * s * f2 + 1.6 * s * (1 - f2);
-          const hx = r.position.x + fx0 * shz + cx0 * sd * lerp(2.3 * s, reach, f2), hz = r.position.z + fz0 * shz - fx0 * sd * lerp(2.3 * s, reach, f2), hy = lerp(3.1 * s, 0, f2);
-          _t.set(hx, hy, hz); l.cur.lerpVectors(l.pf, _t, rear); l.lock.copy(l.cur); l.up = false; l.u = 1; l.lift = clamp(up * 1.2);
+          const sd = l.side, along = lerp(1.6 * s, lineRel, f2), wide = lerp(sd * 2.3 * s, sd * CLAP_W, f2), lat = lerp(wide, a.c + sd * 0.2, clapK);
+          const hy = lerp(3.1 * s, CLAP_Y, f2) - 0.07 * Math.sin(PI * clapK);
+          _t.set(r.position.x + fx0 * along + cx0 * lat, hy, r.position.z + fz0 * along - fx0 * lat);
+          // (no further than her arm goes from her shoulder: what she can reach is what she claps)
+          const arm = this.h.j.arms[sd > 0 ? 0 : 1]; if (arm && fall > 0) { arm.sh.updateWorldMatrix(true, false); _t2.setFromMatrixPosition(arm.sh.matrixWorld); const dd = _t.distanceTo(_t2), mx = this.arm * 0.97; if (dd > mx) _t.sub(_t2).multiplyScalar(mx / dd).add(_t2); }
+          l.cur.lerpVectors(l.pf, _t, rear); l.lock.copy(l.cur); l.up = false; l.u = 1; l.lift = clamp(up * 1.2);
           if (upk > 0) { this._home(l, _t2); l.cur.lerp(_t2, upk); l.lock.copy(l.cur); l.cur.y += 0.9 * s * Math.sin(PI * upk); }
-          if (fall >= 1 && !a['hit' + sd]) { a['hit' + sd] = true; this._ev('slap', l.cur); }
         }
+        if (clapK >= 1 && !a.clapped) { a.clapped = true; const [h1, h2] = this.limbs.filter((q) => q.kind === 'hand'); this._ev('clap', _t.copy(h1.cur).add(h2.cur).multiplyScalar(0.5)); }
         this.down = fall >= 0.8 && upk < 0.3 ? 1 : 0;
         if (!a.said && a.t > 0.05) { a.said = true; this._ev('effort'); }
         if (!a.said1 && fall >= 1) { a.said1 = true; this._ev('plop', _t.set(r.position.x + fx0 * 2.4 * s, 0, r.position.z + fz0 * 2.4 * s)); }
@@ -285,7 +300,7 @@ export class BabyActor {
         mouth = lerp(mouth, 0.34, k); eye = lerp(eye, 1.4, k); brow = lerp(brow, -0.8, k); headDown = -0.08 * k;
         if (!a.said && a.t > 0.25) { a.said = true; this._ev('coo'); }
       }
-      if (a.t >= a.len) { this.act = null; this.boost = 0; this.down = 0; }
+      if (a.t >= a.len) { this.act = null; this.boost = 0; this.down = 0; this.clapK = 0; }
     }
     this.busy = !!this.act || this.queue.length > 0;
     // ---- over the floor: she turns towards it as she goes (a baby does not turn on the spot: she crawls round)

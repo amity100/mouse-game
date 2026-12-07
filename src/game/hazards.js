@@ -128,9 +128,9 @@ export class Hazard {
       return { blocked: this.kind === 'lane' ? this.lanes : null, hot: s >= this.sHit - this.zone[0], danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
     }
     // a little earlier it already counts as "that lane is taken", so dodging one threat never suggests stepping under the next
-    if (this.kind === 'lane' && tti > 0 && tti < this.tele + 0.7) return PRE.set(this.lanes);
+    if (this.kind === 'lane' && !this.noPre && tti > 0 && tti < this.tele + 0.7) return PRE.set(this.lanes);
     // ...and for the instant after it lands the spot is still deadly: the lane stays taken until he is past it
-    if (this.kind === 'lane' && tti <= 0 && s <= this.sHit + this.zone[1]) return PRE.set(this.lanes, true);
+    if (this.kind === 'lane' && this.postPre !== false && tti <= 0 && s <= this.sHit + this.zone[1]) return PRE.set(this.lanes, true);      // (postPre false: a thing that is gone the instant it lands - the plates)
     return null;
   }
 }

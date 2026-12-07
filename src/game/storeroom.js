@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path } from './path.js';
-import { Hazard, Smash, TS } from './hazards.js';
+import { Hazard, Smash, TS, FORGIVE } from './hazards.js';
 import { lookAt } from './actors.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { F, makeFacetDyn } from '../world/facetprops.js';
@@ -555,6 +555,10 @@ export function buildStoreroom(game, X) {
   // B3: the pin swung flat at his head height right across the way - under it (the banquet trolley's numbers; flat until it is over)
   const B3 = new Hazard({ type: 'bat', kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.15, zone: [1.8, 1.2], fail: 'bonk', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[2] });
   B3.anim = (tti, dt, g) => { if (g.player.sliding && tti > 0 && tti < 1.5) g.player.hold = true; };
+  // (v43, the owner: the hand that swings it is low - a jump over it gets past as well as the slide under it. The arrow still says
+  // down, the surer way; up, he has to be clearly off the floor as it goes under him)
+  B3.rule = (pl, fg) => !pl.sliding && pl.y < 1.1 * (fg ? FORGIVE.low : 1);      // (landed() reads it: the hazards' own hits() are off in here)
+  B3.inDanger = (pl) => !pl.sliding && !pl.air;
   B3.onImpact = (g) => { g.audio?.sfx('whoosh', 1.3); g.director.shake(0.12); };
   // B4: an arm swept flat along the floor right across the way - over it (the broom's numbers: a crouch springs in time)
   const B4 = new Hazard({ type: 'grab', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, zone: [2.6, 1.4], fail: 'trip', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[3] });
@@ -603,13 +607,14 @@ export function buildStoreroom(game, X) {
       if (CT.done[i] || hz.off || !hz.locked || t > w[0] || t < w[1]) continue;
       // (the rule: is he where this blow can hit him at all? Where it says no, only a blow that goes well INTO him still lands - a
       // jump left too late, the forearm through his flank - so nothing is seen to pass through him and leave him running)
-      const ok = Hazard.prototype.hits.call(hz, pl, g.forgive), m = ok ? 0 : CT.deep;
+      const ok = (hz.rule || Hazard.prototype.hits).call(hz, pl, g.forgive), m = ok ? 0 : hz.rule && y > 1.2 ? 0.35 : CT.deep;      // (B3 has its own rule: over it too, v43 - and a jump over it may brush it with his feet)
       const rb = body(c, s, x, y, pl.sliding || pl.coil); weapon(i);
       for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) if (p.distanceTo(q) < r + rb - m) return i; }
     }
     return -1;
   };
   /** any blow being struck now? (its window, with a frame's grace either side) */
+  if (typeof window !== 'undefined') window.__sr = { CT, hazards, landedDbg: (g, c) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(2); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[2] - RZ) / SP, done: CT.done[2], locked: hazards[2].locked, off: hazards[2].off, ok: (hazards[2].rule || Hazard.prototype.hits).call(hazards[2], pl, g.forgive) }; } };      // (the tests' window on the blows)
   const striking = (rz) => SR.B.some((zb, i) => { const t = (zb - rz) / SP; return !CT.done[i] && !hazards[i].off && t < CT.win[i][0] + 0.06 && t > CT.win[i][1] - 0.06; });
   const ctReset = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { CT.done[i] = zb < rz; }); CT.prz = null; };
 
@@ -766,7 +771,7 @@ export function buildStoreroom(game, X) {
     // the right, then round through the swing to the left (the hips go a little way with them)
     if (ck > 0) {
       const Lk = (k, v) => { p[k] = lerp(p[k], v, ck); };
-      Lk('lean', 0.24 + 0.3 * bump(sw, 0.2, 0.8, 0.25)); Lk('bend', 0.14 + 0.12 * bump(sw, 0.2, 0.8, 0.25));      // (down into it: the pin goes across low, at the rat's own height)
+      Lk('lean', 0.24 + 0.55 * bump(sw, 0.2, 0.8, 0.25)); Lk('bend', 0.14 + 0.3 * bump(sw, 0.2, 0.8, 0.25));      // (v43: further down into it)      // (down into it: the pin goes across low, at the rat's own height)
       Lk('twist', kf(sw, [[0, -0.62], [0.62, 0.08], [1, 0.72]])); Lk('turn', kf(sw, [[0, -0.2], [0.62, 0.04], [1, 0.22]]));
       Lk('side', kf(sw, [[0, -0.08], [0.6, 0], [1, 0.1]])); Lk('tilt', 0);
       look = Math.max(look, 0.6 * ck); p.headP -= 0.4 * (p.lean + p.bend) * ck; p.brow = 1; p.mouth = Math.max(p.mouth, 0.4 + 0.5 * bump(sw, 0.2, 0.9, 0.1));
@@ -833,9 +838,10 @@ export function buildStoreroom(game, X) {
     } else if (ck > 0.001) {
       // the sweep: both fists round the shoulders on a flat arc, low (th: where they are, from straight ahead round to his left);
       // wound back behind his right hip, the pin trailing flat; through in front of him (the pin over the way, a hand above the
-      // floor); round to his left. The pin trails the fists, then catches them up.
+      // floor); round to his left. The pin trails the fists, then catches them up. (v43: lower - right across his head, with room
+      // over it for a jump and room under it for a slide: the owner wants the jump to get past as well)
       shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.65, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
-      const rh = kf(sw, [[0, 3.3], [0.62, 2.2], [1, 3.2]]) * s, yh = kf(sw, [[0, 6.4], [0.42, 3.05], [0.52, 2.66], [0.76, 2.66], [1, 4.6]]) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
+      const rh = kf(sw, [[0, 3.3], [0.62, 2.0], [1, 3.2]]) * s, yh = kf(sw, [[0, 6.4], [0.36, 2.8], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
       const dX = (a) => f.x * Math.cos(a) + l.x * Math.sin(a), dZ = (a) => f.z * Math.cos(a) + l.z * Math.sin(a);
       _Hl.set(_C.x + dX(th) * rh, yh, _C.z + dZ(th) * rh);
       _pdw.set(dX(th - lag) * Math.cos(slope), -Math.sin(slope), dZ(th - lag) * Math.cos(slope));
@@ -1136,7 +1142,7 @@ export function buildStoreroom(game, X) {
   const duckHand = (g, c) => {
     const tti = (B3.sHit - c.s) / c.speed;
     if (c.s < DH.s - 0.5) DH.slid = false; DH.s = c.s;      // (a rewind: back before it, the hand again)
-    if (g.player.sliding && tti < HAND_SHOW && tti > -0.3) DH.slid = true;
+    if ((g.player.sliding || g.player.air) && tti < HAND_SHOW && tti > -0.3) DH.slid = true;      // (v43: over it counts too)
     if (!B3.off && !DH.slid && tti < HAND_SHOW && tti > -0.1) { DH.on = true; g.ui.finger?.('down', (HAND_SHOW - tti) / (HAND_SHOW - HAND_SWIPE), clamp((tti + 0.1) / 0.2)); }
     else if (DH.on) { DH.on = false; g.ui.fingerOff?.(); }
   };

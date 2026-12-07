@@ -90,19 +90,19 @@ export function buildDining(game, X = {}) {
   const R1 = AN.tables.find((t) => t.dyn), tableM = SET.dyn.table(R1), tipG = new THREE.Group(); SET.root.add(tipG);
   const TH = DINE.TABLE_H + 0.2;
   const tableItems = [SET.dyn.plate(R1.x - 3.4, TH, R1.z - 2.6, 1), SET.dyn.plate(R1.x + 3.2, TH, R1.z + 2.8, 2), SET.dyn.glass(R1.x - 1.6, TH, R1.z + 3.4, true), SET.dyn.glass(R1.x + 2.2, TH, R1.z - 3.2, true), SET.dyn.bottle(R1.x + 0.6, TH, R1.z + 0.8, 1), SET.dyn.vase(R1.x - 1, TH, R1.z - 0.6)];
-  const flyers = [['plate', 0], ['plate', 1], ['plate', 3], ['plate', 2]].map(([kind, k], i) => ({ kind, i, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : kind === 'glass' ? SET.dyn.glass(BX + i, 0, BZ, !!k) : SET.dyn.cutlery(BX + i, 0, BZ, 0.5), p0: V(), p1: V(), dt: 0, done: false, off: V() }));
+  const flyers = [['plate', 0], ['plate', 1], ['plate', 3], ['plate', 2], ['plate', 1], ['plate', 2], ['plate', 0], ['plate', 3]].map(([kind, k], i) => ({ kind, i, w: i < 4 ? 0 : 1, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : kind === 'glass' ? SET.dyn.glass(BX + i, 0, BZ, !!k) : SET.dyn.cutlery(BX + i, 0, BZ, 0.5), p0: V(), p1: V(), dt: 0, done: false, off: V() }));
   // a little light under the long table (the baby is seen in there)
   const underL = { x: LT.x, y: 6, z: (LT.z0 + LT.z1) / 2, color: new THREE.Color(0xffc890), intensity: 0, base: 0, flicker: 0.04, seed: 3, next: 99, keep: true, group: 'dining' };
 
   // ================================================================== the dice (their own stream: nobody else's rolls move)
-  const RUN = { chSide: 1, foot: [1, -1], s1: 1, cpl: 0, s3: 1, skip: -1, first: 'mother', stA: 1, stB: -1, brd: 1, slip: -1, plates: [0, 1], lines: {}, jit: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], chv: [0, 1, 0], wMid: false };
+  const RUN = { chSide: 1, foot: [1, -1], s1: 1, cpl: 0, s3: 1, skip: -1, first: 'mother', stA: 1, stB: -1, brd: 1, slip: -1, plates: [0, 1], pl2: 1, chT: [0.5, 0.5, 0.5, 0.5], lines: {}, jit: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], chv: [0, 1, 0], wMid: false };
   const reroll = (g) => {
     const r = sideRng(g, 91);
     RUN.s1 = r() < 0.5 ? -1 : 1; RUN.cpl = r.int(-1, 1); RUN.s3 = r() < 0.5 ? -1 : 1; RUN.skip = r() < 0.3 ? r.int(0, 2) : -1;
     RUN.first = r() < 0.6 ? 'mother' : 'father'; RUN.stA = r() < 0.5 ? -1 : 1; RUN.stB = r() < 0.5 ? -1 : 1; RUN.slip = RUN.stB; RUN.brd = -RUN.slip; { const far = r() < 0.5 ? -1 : 1; RUN.plates = [far, 0]; }
     RUN.jit = RUN.jit.map(() => r.range(-1, 1));
     RUN.lines = { mother: r.pick(['LA BAMBINA!', 'ODDIO, LA MIA BAMBINA!']), father: r.pick(["C'È UN TOPO! LA BAMBINA!", 'UN TOPO IN SALA!']), woman: r.pick(['UN TOPO!', 'AIUTO!', 'MAMMA MIA!']), stB: r.pick(['PRENDILO!', 'SCHIACCIALO!']), waiter: r.pick(['I PIATTI!', 'SIGNORI, CALMA!']) };
-    RUN.chSide = r() < 0.5 ? -1 : 1; RUN.foot = [r() < 0.5 ? -1 : 1, r() < 0.5 ? -1 : 1];      // (which of the two men gets up when he runs down the middle; which foot each stroller comes down on)
+    RUN.chSide = r() < 0.5 ? -1 : 1; RUN.foot = [r() < 0.5 ? -1 : 1, r() < 0.5 ? -1 : 1]; RUN.pl2 = r() < 0.5 ? -1 : 1; RUN.chT = [r(), r(), r(), r()];      // (which of the two men gets up when he runs down the middle; which foot each stroller comes down on)
     plan();
     g.diningPick = `chairMid=${RUN.chSide > 0 ? 'N' : 'S'} feet=${RUN.foot} first=${RUN.first} bread=${RUN.brd > 0 ? 'R' : 'L'} slip=${RUN.slip > 0 ? 'R' : 'L'} plates=[${RUN.plates}]`;
   };
@@ -124,7 +124,7 @@ export function buildDining(game, X = {}) {
   // Each is a Stroller (diningacts.js): a planned walk whose footprints are laid so that one sole lands ON the lane he is in at
   // the moment he gets there. He was heading for the lane the rat was in 2.6 s before; the last two steps bend to the lane the
   // rat is in 1.2 s before (the lock) - a step a little longer, a little to one side, as anyone alters course in a crowd.
-  const sT1 = sAt(AN.aisle.x, 338.5), sT2 = sT1 + 23.5, TSTEP = 0.62;
+  const sT1 = sAt(AN.aisle.x, 338.5), sT2 = sT1 + 23.5, TSTEP = 0.56;      // (v43, the owner: at an ordinary brisk walk - no slow motion here any more)
   const ratLat = (x, z) => { const s0 = sAt(x, z), f = PATH.at(s0, _g); return [s0, (x - f.x) * f.rx + (z - f.z) * f.rz]; };
   const WK = [
     { a: A.stepL, k: 0, step: 0.92, nBack: 12, nFwd: 6, base: 0, yawOf: (sH) => headingAt(sH) + PI,      // a lady with her glass, coming up the aisle towards him
@@ -177,19 +177,26 @@ export function buildDining(game, X = {}) {
   // legs come to rest ON the lane the rat is in. Nothing moves that he does not move.
   const chairCols = (m, cols) => { const c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y); for (const lx of [-2.55, 2.55]) for (const lz of [-2.55, 2.55]) { const x = m.position.x + lx * c + lz * s, z = m.position.z - lx * s + lz * c; cols.add(x, 0.4, z, x, 5.6, z, 0.38); } };
   const pushers = [A.push1, A.push2], sideOfP = (a) => (ratLat(a.seat.x, a.seat.z)[1] > 0 ? 1 : -1);
-  const CHS = { a: null, mid: false, went: false, done: null };
-  const CH = new Contact(game, { type: 'chair', id: 'chair', sHit: sAt(pushers[0].seat.table.x, PLAN.zB), aim: 'player', lockAt: 1.95, tele: 1.85, noTrail: true, zone: [3.4, 3.4], fail: 'trip',
-    pick(l) { const sd = l || RUN.chSide; CHS.a = pushers.find((a) => sideOfP(a) === sd) || pushers[0]; CHS.mid = l === 0; CHS.sd = sideOfP(CHS.a); return l === 0 ? [0, CHS.sd].sort((x, y) => x - y) : [l]; },
-    onReset(g, passed) { CHS.went = false; if (!passed) CHS.a = null; },
+  // (v43, the owner: "random - people move with them, not timed", and right INTO his way) the dice of the run (RUN.chT) say when the
+  // man goes (his chair is out in the way 0.7 .. 1.4 s before the rat gets there), how hard and how long he takes over it, which
+  // way the chair slews round as his legs shove it, and how far past the middle of the lane its back legs end. The other man, across
+  // the way, has his own fidget at his own moment: he hitches his chair back a little, or starts in his seat - never into the lane left free.
+  const CHS = { a: null, o: null, mid: false, went: false, oWent: false, done: null };
+  const chDice = () => { const T = RUN.chT; return { go: 2.4 - 0.35 * T[0], push: 0.35 + 0.25 * T[1], len: 0.95 + 0.25 * T[2], deep: 0.1 + 0.22 * T[3], skew: (0.07 + 0.13 * T[2]) * ((T[0] * 7.3) % 1 < 0.5 ? -1 : 1), slide: 0.45 + 0.6 * T[1],
+    oT: 3.3 - 2.6 * ((T[1] * 5.1) % 1), oScoot: (T[3] * 3.7) % 1 < 0.6, oD: -(0.7 + 0.9 * ((T[2] * 4.3) % 1)) }; };
+  const CH = new Contact(game, { type: 'chair', id: 'chair', sHit: sAt(pushers[0].seat.table.x, PLAN.zB), aim: 'player', lockAt: 2.45, tele: 1.85, noTrail: true, zone: [3.4, 3.4], fail: 'trip',
+    pick(l) { const sd = l || RUN.chSide; CHS.a = pushers.find((a) => sideOfP(a) === sd) || pushers[0]; CHS.o = pushers.find((a) => a !== CHS.a); CHS.mid = l === 0; CHS.sd = sideOfP(CHS.a); return l === 0 ? [0, CHS.sd].sort((x, y) => x - y) : [l]; },
+    onReset(g, passed) { CHS.went = false; if (!passed) { CHS.a = null; CHS.oWent = false; } },
     anim(tti) {
-      this.cols.clear();
-      if (CHS.a && !CHS.went && tti <= 1.9 && tti > 0.4) { CHS.went = true; chairGo(CHS.a, CHS.mid); }
-      if (CHS.a && CHS.a.chair && tti < 2) chairCols(CHS.a.chair, this.cols);
+      this.cols.clear(); const D = chDice();
+      if (CHS.a && !CHS.went && tti <= D.go && tti > 0.4) { CHS.went = true; chairGo(CHS.a, CHS.mid); }
+      if (CHS.o && !CHS.oWent && tti <= D.oT && tti > 0.2 && CHS.o.act && !CHS.o.act.busy) { CHS.oWent = true; if (D.oScoot) CHS.o.act.scoot(D.oD); else CHS.o.act.startle(); }
+      if (CHS.a && CHS.a.chair && tti < 2.4) chairCols(CHS.a.chair, this.cols);
     } });
-  /** how far the chair has to go: its back legs onto the lane beside it (c0 - 5.55), or onto the middle one (c0 - 2.55) */
+  /** how far the chair has to go: its back legs onto the lane beside it and a little past its middle (c0 - 4.3 + deep), or onto the middle one */
   function chairGo(a, mid, now = false) {
-    const c0 = Math.abs(ratLat(a.chair.userData.home.x, a.chair.userData.home.z)[1]), total = c0 - (mid ? 0 : L.lane) - 2.55, slide = mid ? total - 2.6 : 0.8, back = total - slide - 0.3 * a.h.opt.scale * 0;
-    a.act.pushBack(slide, 0.5, { len: 1.2, back, skew: 0.05 * (a.seed % 2 ? 1 : -1) });
+    const D = chDice(), c0 = Math.abs(ratLat(a.chair.userData.home.x, a.chair.userData.home.z)[1]), total = c0 - (mid ? 0 : L.lane) - 2.55 + (mid ? 0.4 : 1) * D.deep, slide = mid ? total - 2.6 : D.slide, back = total - slide;
+    a.act.pushBack(slide, D.push, { len: D.len, back, skew: D.skew });
     if (now) for (let i = 0; i < 120; i++) a.act.update(0.03, {});
   }
   // ---- 3. the baby
@@ -201,19 +208,21 @@ export function buildDining(game, X = {}) {
     anim() { this.cols.clear(); if (BB.haz === this && BB.slapT > 0) this.cols.add(BB.slapP.x, 0.5, BB.slapP.z, BB.slapP.x, 0.5, BB.slapP.z, 0.85); } });
   const sG1 = sAt(LT.x, LT.z0 + 5.5);
   const GR = [mkGrab('grab1', sG1, { first: true }), mkGrab('grab2', S_T0 + 13), mkGrab('grab3', S_T0 + 26.5), mkGrab('grab4', S_T0 + 40)];
-  // (v39) THE POUNCE, her last try: up on her knees with both arms flung wide, and flat on her tummy - her arms slapped down right
-  // across the way, wall of chair legs to wall of chair legs. No lane is free: he JUMPS it (the hand on the screen shows the swipe)
-  const _sh = [V(), V()];
-  const PN = new Contact(game, { type: 'pounce', id: 'pounce', sHit: S_T0 + 54.5, kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, marker: false, zone: [2.4, 1.8], fail: 'squash',
+  // (v39) THE POUNCE, her last try: up on her knees with both arms flung wide, and down on her tummy right behind him. (v43, the
+  // owner: he gets out of it DOWN - the arrow points down) her arms are flung out ahead of her at the height of his head and her
+  // hands come together on him: a clap. Flat on his belly it closes over his back; running tall (or jumping) it closes on him -
+  // in any lane: her hands go where he is. Only the hands count (her chest comes down behind him)
+  const PN = new Contact(game, { type: 'pounce', id: 'pounce', sHit: S_T0 + 54.5, kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, marker: false, zone: [2.4, 2.4], fail: 'squash',
     onReset() { this.told = this.fired = false; },
-    anim() {
-      this.cols.clear(); const b = A.baby, ba = b.act; if (!ba || !ba.down || BB.haz !== this) return;
-      b.h.j.arms.forEach((arm, i) => { arm.sh.updateWorldMatrix(true, false); _sh[i].setFromMatrixPosition(arm.sh.matrixWorld); const l = ba.limbs.find((q) => q.kind === 'hand' && q.side === (i ? -1 : 1)); this.cols.add(_sh[i].x, 0.55, _sh[i].z, l.cur.x, 0.5, l.cur.z, 0.5); });
-      this.cols.add(_sh[0].x, 0.7, _sh[0].z, _sh[1].x, 0.7, _sh[1].z, 0.75);      // (and her chest between them)
+    anim(tti, dt, g) {
+      if (g.player.sliding && tti > 0 && tti < 1.4) g.player.hold = true;      // (down early: he stays down till it is over him)
+      this.cols.clear(); const ba = A.baby.act; if (!ba || !ba.down || BB.haz !== this || !(ba.clapK > 0.35)) return;
+      const [h1, h2] = ba.limbs.filter((q) => q.kind === 'hand');      // (the hands, and the closing gap between them, no lower than they are)
+      this.cols.add(h1.cur.x, Math.max(1.22, h1.cur.y), h1.cur.z, h2.cur.x, Math.max(1.22, h2.cur.y), h2.cur.z, 0.42);
     } });
   // ---- 4. the uproar (v40): the table and its plates (a side step) - the bread (under it) - the tomato and the man who slips on it
   // (a side step: his head) - the mop (over it). Slower than the hall's run: there is a lot to read.
-  const SP_U = 14, UCUT = 14, BRY = 1.75, sNAP = S_T1 + 20, sGLS = S_T1 + 88, sPL = S_T1 + 38, sDK = S_T1 + 55, sHD = S_T1 + 78, sMP = S_T1 + 104, TSLIP = 0.72, TTHROW = 1.2, TSPL = 0.95, SLIPA = 0.38, MOPL = 15;
+  const SP_U = 14, UCUT = 14, BRY = 1.75, sNAP = S_T1 + 20, sGLS = S_T1 + 88, sPL = S_T1 + 36, sPL2 = S_T1 + 49, sDK = S_T1 + 62, sHD = S_T1 + 78, sMP = S_T1 + 104, TSLIP = 0.72, TTHROW = 1.2, TSPL = 0.95, SLIPA = 0.38, MOPL = 15;
   const breadM = fmesh((b) => PR.baguette(b, 0, -0.5, 0, { len: 7.4 }), { shadow: false }), tomM = fmesh((b) => PR.tomato(b, 0, -0.42, 0, 3.6, true), { shadow: false }), splatM = fmesh((b) => PR.tomatoSplat(b), { shadow: false });
   const mopM = fmesh((b) => { b.fadd(FP.cyl(0.3, 0.3, MOPL, 5), { pos: [0, MOPL / 2 + 0.8, 0], color: 0xb08a50, rough: 0.7, tone: 0.15 }); b.fadd(FP.tbox(1.8, 1.5, 6.6, 0.25, 0.1), { pos: [0, 0.75, 0], color: 0xd8d4c8, rough: 0.9, tone: 0.25 }); }, { shadow: false });
   const brdSh = fmesh((b) => { b.fadd(FP.tbox(1.3, 0.05, 7.0, 0.3, 0.02), { pos: [0, 0.03, 0], color: 0x1a0c08, rough: 1, tone: 0 }); }, { shadow: false });      // (v41: the bread's shadow on the floor - it is plainly in the air above it)
@@ -224,17 +233,24 @@ export function buildDining(game, X = {}) {
   const BR = { rel: V(), has: false, fly: false }, TOM = { rel: V(), has: false }, MOP = { p: V(0, 9, 0) }, SL = { key: '', k: 0, post: 0, head: V(), hip: V(), P0: V(), tom: V(), yaw: 0, Lh: 20, foot: 1 };
   const _ac = V(), _al = V();
   const TIP = { t: -1, dir: V(), axis: V() };
-  const PL = new Contact(game, { type: 'plates', id: 'plates', sHit: sPL, aim: 'player', lockAt: 1.5, tele: 1.25, sideArrow: true, shadow: true,
-    pick(l) { return l === 0 ? [0, RUN.plates[0]].sort((a, b) => a - b) : [-1, 1]; },      // (two lanes of crockery; the free one is always the one beside him)
-    onLock() { landings(this.lanes); }, marker: true, markerSize: [1.9, 3.3], zone: [2.6, 2.6], fail: 'squash',
-    onReset() { this.went = false; for (const f of flyers) f.done = false; },
+  // (v43, the owner: no arrows here - "it holds the player's hand" - the fall itself has to say where to go, and getting away from it
+  // has to be fun): TWO WAVES off the table as it goes over, four plates each. The first group sails out, hangs over two of the three
+  // lanes - the dark slabs on the floor - and drops straight down; the second, flung higher, comes down a moment later and further on,
+  // on the lane he has just escaped to and one other. The free lanes make a zig-zag he can see coming: one step - and another.
+  const PLW = { free1: 0, from: 0 };
+  const WAVE = [{ TL: 1.25, TA: 0.5, HY: 7.2 }, { TL: 1.25 + (sPL2 - sPL) / SP_U, TA: 0.62, HY: 10.5 }];
+  const mkPlates = (w) => new Contact(game, { type: 'plates', id: w ? 'plates2' : 'plates', sHit: w ? sPL2 : sPL, aim: 'player', lockAt: 1.5, tele: 1.25, shadow: true, noTrail: true, postPre: false, noPre: w === 1, followUp: w === 1,      // (followUp: the second wave is aimed at where he escaped TO - a player who never moved has met the first)
+   
+    pick(l) {
+      if (!w) { PLW.from = l; const ls = l === 0 ? [0, RUN.plates[0]].sort((a, b) => a - b) : [-1, 1]; PLW.free1 = [-1, 0, 1].find((x) => !ls.includes(x)); return ls; }
+      const f = PLW.free1, f2 = f !== 0 ? 0 : RUN.pl2 * (PLW.from || 1); return [-1, 0, 1].filter((x) => x !== f2);      // (from the side: back, or on across)
+    },
+    onLock() { landings(this, w); }, marker: true, markerSize: [1.9, 3.3], zone: [2.6, 2.6], fail: 'squash',
+    onReset() { for (const f of flyers) if (f.w === w) f.done = false; },
     anim(tti) {
-      this.cols.clear();
-      // (v41, the owner: "clear and precise - not a million things you can't tell where to go from"): four plates, two to a lane. Each
-      // comes off the table's top as it goes over, sails out and HANGS a moment over the dark slab that marks where it will land, then
-      // drops straight down onto it. The free lane is the one beside him - and the arrow says which.
-      const TL = 1.25, TA = 0.5, HY = 7.2;
+      this.cols.clear(); const { TL, TA, HY } = WAVE[w];
       for (const f of flyers) {
+        if (f.w !== w) continue;
         const t = tti - f.dt;                                    // this one's own seconds to the floor
         if (t > TL) { f.m.visible = false; f.had = false; continue; }
         if (!f.had) { f.had = true; f.p0.set(R1.x + TIP.dir.x * 9.5 + TIP.axis.x * f.off.x * 1.2, 8.5, R1.z + TIP.dir.z * 9.5 + TIP.axis.z * f.off.x * 1.2); }
@@ -246,20 +262,21 @@ export function buildDining(game, X = {}) {
         else { const b = (u - TA) / (1 - TA);                      // ...and straight down
           f.m.position.set(f.p1.x, HY - (HY - 0.25) * b * b, f.p1.z);
           f.m.rotation.set(0.35 + 0.12 * Math.sin(b * 11 + f.i), f.i + u * 5, 0.1 * Math.sin(b * 8 + f.i * 2)); }
-        if (f.m.position.y < 1.7 && f.lane !== null) this.cols.add(f.m.position.x, f.m.position.y + 0.3, f.m.position.z, f.m.position.x, f.m.position.y + 0.3, f.m.position.z, 1.15);
+        if (f.m.position.y < 1.7) this.cols.add(f.m.position.x, f.m.position.y + 0.3, f.m.position.z, f.m.position.x, f.m.position.y + 0.3, f.m.position.z, 1.15);
       }
     } });
+  const PL = mkPlates(0), PL2 = mkPlates(1);
   // THE BREAD: thrown crosswise from ahead, it comes skimming at the height of his ears right across the way - under it
-  const DK = new Contact(game, { type: 'bread', id: 'bread', kind: 'high', lanes: [-1, 0, 1], sHit: sDK, tele: 1.0, lockAt: 1.0, zone: [2.4, 2.4], fail: 'trip',
+  const DK = new Contact(game, { type: 'bread', id: 'bread', kind: 'high', noTrail: true, lanes: [-1, 0, 1], sHit: sDK, tele: 1.0, lockAt: 1.0, zone: [2.4, 2.4], fail: 'trip',
     onReset() { this.cols.clear(); },
     anim() { this.cols.clear(); const m = breadM, y = m.position.y; if (!BR.fly || y > BRY + 0.6) return; const f = PATH.at(this.sHit, _g), yc = y - 0.5; this.cols.add(m.position.x - f.rx * 3.7, yc, m.position.z - f.rz * 3.7, m.position.x + f.rx * 3.7, yc, m.position.z + f.rz * 3.7, 0.45); } });
   // THE TOMATO: thrown at him, it falls short and bursts on the floor ahead; a man in a hurry puts his foot on it and goes over
   // backwards - the back of his head comes down on the lane the rat was in when the tomato left the hand. Then he lies there.
-  const HD = new Contact(game, { type: 'head', id: 'head', sHit: sHD, aim: 'player', lockAt: 1.4, tele: 1.1, marker: true, markerSize: [1.9, 3.0], zone: [2.6, 9.5], fail: 'flat',
+  const HD = new Contact(game, { type: 'head', id: 'head', sHit: sHD, noTrail: true, aim: 'player', lockAt: 1.4, tele: 1.1, marker: true, markerSize: [1.9, 3.0], zone: [2.6, 9.5], fail: 'flat',
     pick(l) { const sd = l < 0 ? -1 : 1; SL.lockL = l; SL.lockSd = sd; return l === 0 ? [0, sd].sort((a, b) => a - b) : [l]; }, onReset() { this.cols.clear(); SL.lockSd = 0; },      // (he falls back across the way: his head on the mouse's lane, the rest of him on the side he ran to)
     anim() { this.cols.clear(); if (SL.k < 0.6) return; const r = 1.4 * A.stB.h.opt.scale, hd = SL.head; if (hd.y < 3.4) this.cols.add(hd.x, hd.y, hd.z, hd.x, hd.y, hd.z, r); if (SL.k >= 1) this.cols.add(hd.x, 1.2, hd.z, SL.hip.x, 1.2, SL.hip.z, 1.1); } });
   // THE MOP: the waiter by the door sweeps it flat along the floor right across the way - over it
-  const MP = new Contact(game, { type: 'mop', id: 'mop', kind: 'low', lanes: [-1, 0, 1], sHit: sMP, tele: 1.1, lockAt: 1.1, coilAt: 0.3, zone: [2.4, 1.8], fail: 'trip', h: 1.0,
+  const MP = new Contact(game, { type: 'mop', id: 'mop', kind: 'low', noTrail: true, lanes: [-1, 0, 1], sHit: sMP, tele: 1.1, lockAt: 1.1, coilAt: 0.3, zone: [2.4, 1.8], fail: 'trip', h: 1.0,
     onReset() { this.cols.clear(); },
     anim(tti) { this.cols.clear(); if (MOP.p.y > 1.5 || tti > 0.3 || tti < -0.3) return; const f = PATH.at(this.sHit, _g), fx = Math.sin(f.heading), fz = Math.cos(f.heading); this.cols.add(MOP.p.x - fx * 2.9, 0.7, MOP.p.z - fz * 2.9, MOP.p.x + fx * 2.9, 0.7, MOP.p.z + fz * 2.9, 0.7); } });
   const smash = (kind, p) => {
@@ -267,18 +284,18 @@ export function buildDining(game, X = {}) {
     else if (kind === 'glass') { game.fx.sparks(p.x, 0.3, p.z, 10, 0, 0, [1.6, 1.7, 1.9]); game.fx.chunks(p.x, 0.3, p.z, 5, [0.5, 0.05, 0.1], 5, 0.3); sfx('glassSmash', 1); }
     else { game.fx.sparks(p.x, 0.2, p.z, 5, 0, 0, [2.2, 2.2, 2.4]); sfx('cutlery', 0.9); }
   };
-  const hazards = [...FT, CH, ...GR, PN, PL, DK, HD, MP];
+  const hazards = [...FT, CH, ...GR, PN, PL, PL2, DK, HD, MP];
 
-  function landings(pl) {
-    const lanes = [pl[0], pl[1], pl[0], pl[1]];      // (two to a lane, one after the other along it)
-    flyers.forEach((f, i) => { f.dt = [0.1, 0.06, -0.02, -0.06][i]; W(PL.sHit - f.dt * SP_U, lanes[i] * L.lane + [0.12, -0.1, -0.12, 0.1][i], f.p1); f.off.set(Math.cos(i * 1.1) * 1.7, 0.3, Math.sin(i * 1.1) * 1.7); });
+  function landings(H, w) {
+    const pl = H.lanes.length === 2 ? H.lanes : w ? [-1, 1] : [RUN.plates[0], 0], lanes = [pl[0], pl[1], pl[0], pl[1]];      // (two to a lane, one after the other along it)
+    flyers.filter((f) => f.w === w).forEach((f, j) => { f.dt = [0.12, 0.08, 0.02, 0][j]; W(H.sHit - f.dt * SP_U, lanes[j] * L.lane + [0.12, -0.1, -0.12, 0.1][j], f.p1); f.off.set(Math.cos(f.i * 1.1) * 1.7, 0.3, Math.sin(f.i * 1.1) * 1.7); });      // (all of a wave down by its mark: the lane is clear the moment it has landed)
   }
   /** this run's plan, from the dice: who stands where, which lanes each threat takes */
   function plan() {
     const j = RUN.jit;
     FT[0].sHit = FT[0].sBase + j[0] * 0.5; FT[1].sHit = FT[1].sBase + j[1] * 0.5; for (const w of WK) w.key = '';
     GR[1].sHit = GR[1].sBase + j[3] * 0.8; GR[2].sHit = GR[2].sBase + j[4] * 0.8; GR[3].sHit = GR[3].sBase + j[5] * 0.8; PN.sHit = PN.sBase + j[7] * 0.6;
-    landings([RUN.plates[0], 0]);
+    landings(PL, 0); landings(PL2, 1);
   }
 
   // ================================================================== staging: everyone back to where the section begins
@@ -372,6 +389,7 @@ export function buildDining(game, X = {}) {
     if ((c === uproar && PL.passed) || c === out) { TIP.t = 1.5; F.jump = F.sitUp = true; for (const m of tableItems) { m.userData.broke = true; m.visible = false; } for (const a of [A.sit1, A.sit2]) { a.act.standUp(); for (let i = 0; i < 100; i++) a.act.update(0.03, {}); } }      // (a rewind to after the table went: it lies there)
     SL.gone = c === uproar && c.s > HD.sHit + 4;      // (v41: a rewind to the mop - the man who fell has been helped away: the mouse is in the open from the first frame)
     if (CH.passed && CHS.a) chairGo(CHS.a, CHS.mid, true);      // (a rewind to after the man got up: he is on his feet, his chair where he left it)
+    if (CH.passed && CHS.o && CHS.oWent && chDice().oScoot && CHS.o.act.scoot(chDice().oD)) for (let i = 0; i < 40; i++) CHS.o.act.update(0.03, {});      // (and the other man's chair where he hitched it)
   }
   const feet = new RunClip(game, { name: 'feet', path: PATH, speed: SP, s0: S_OUT, s1: S_F1, hazards: FT, onEnter: enterRun('feet'),
     camKeys: [{ s: S_OUT, ...LOW }, { s: S_F1, ...LOW }] });
@@ -385,7 +403,7 @@ export function buildDining(game, X = {}) {
   // (v40) THE PANIC SHOT: as he comes out from under the long table the lens is still ahead of him, looking back - it rises to the faces
   // of the people at the table's end (on their feet, arms up, TOPO! TOPO!) with him running out under them; then it cuts to behind him.
   const PANIC = { ...CAM, yaw: PI, dist: 13, height: 14, ahead: 8, lookY: 9, fovH: 46, follow: 0.5, followY: 0, lag: 9 };
-  const uproar = new RunClip(game, { name: 'uproar', path: PATH, speed: SP_U, s0: S_T1, s1: S_END, hazards: [PL, DK, HD, MP],
+  const uproar = new RunClip(game, { name: 'uproar', path: PATH, speed: SP_U, s0: S_T1, s1: S_END, hazards: [PL, PL2, DK, HD, MP], noArrow: true,
     camKeys: [{ s: S_T1, ...PANIC, height: 15, lookY: 11.5 }, { s: S_T1 + UCUT, ...PANIC, height: 16, lookY: 12 }, { s: S_T1 + UCUT + 0.05, ...LOW, height: 7.6, dist: 13, lookY: 4.4, fovH: CAM.fovH + 11, yaw: 0.4 }, { s: S_T1 + 30, ...LOW, dist: 13, lookY: 4.4, fovH: CAM.fovH + 11, yaw: 0.4 }, { s: S_T1 + 45, ...LOW }, { s: S_T1 + 51, ...LOW, dist: 10.5, height: 7.4 }, { s: S_T1 + 59, ...LOW, dist: 10.5, height: 7.4 }, { s: S_T1 + 69, ...WIDE }, { s: sHD - 4, ...WIDE, follow: 1 }, { s: sHD + 12, ...WIDE, follow: 1 }, { s: sMP - 13, ...WIDE, follow: 1, dist: 25, height: 12.5, lookY: 9.5, fovH: CAM.fovH + 13 }, { s: sMP - 2, ...WIDE, follow: 1, dist: 25, height: 12.5, lookY: 9.5, fovH: CAM.fovH + 13 }, { s: S_END, ...LOW }],
     onEnter(g, c) { enterRun('uproar').call(this, g, c); dir.cut(); if (c.s > c.s0 + 1) { F.up = true; } } });
   const HANDS = [[() => baby, PN, 'up', 1.3], [() => uproar, DK, 'down', 1.0], [() => uproar, MP, 'up', 0.85]];      // the hand on the screen: the moves the picture does not say by itself
@@ -425,7 +443,7 @@ export function buildDining(game, X = {}) {
         if (hz === PN) {      // the pounce: she closes right up behind him, rears up, and throws herself flat where he is
           if (tti <= 1.25 && !hz.told) { hz.told = true; sfx('babySqueal', 1); }
           if (tti <= 1.25) want = lerp(7.6, 3.0, smooth((1.25 - tti) / 0.7));
-          if (tti <= POUNCE_T + 0.02 && !hz.fired && tti > 0.1) { hz.fired = true; ba.pounce(W(PN.sHit, 0, _v), 1.1); BB.haz = hz; }
+          if (tti <= POUNCE_T + 0.02 && !hz.fired && tti > 0.1) { hz.fired = true; ba.pounce(W(PN.sHit, 0, _v), 1.1, mouse.root.position, c.speed); BB.haz = hz; }
         } else {
           if (tti <= 1.0 && !hz.told) { hz.told = true; ba.lurch(); sfx(hz.id === 'grab3' ? 'babyBaba' : 'babySqueal', 1); }
           if (tti <= 1.0) want = lerp(7.6, 4.2, smooth((1.0 - tti) / 0.62));
@@ -444,6 +462,7 @@ export function buildDining(game, X = {}) {
     ba.update(dt, target);
     for (const e of ba.events) {
       if (e.type === 'plop') { sfx('babySlap', 1.2); dir.shake(0.1); game.fx.dust(e.pos.x, 0, e.pos.z, 5, 3, 0.6); }
+      else if (e.type === 'clap') sfx('babySlap', 1);
       else if (e.type === 'slap') { BB.slapP.copy(e.pos); BB.slapT = 0.15; sfx('babySlap', 1); game.fx.dust(e.pos.x, 0, e.pos.z, 3, 2, 0.5); }
       else if (e.type === 'giggle') sfx('babyGiggle', 1); else if (e.type === 'coo') { if (BB.turned) sfx('babyBabble', 0.9); } else if (e.type === 'effort' && !hz) sfx('babyBabble', 0.8);
     }
@@ -503,7 +522,6 @@ export function buildDining(game, X = {}) {
     { const on = A.wTray.on && !!A.wTray.st; tray1.visible = on; trayGlasses[1].visible = on; if (on) { A.wTray.st.handPos(tray1.position, -1); tray1.position.y += 0.25; tray1.rotation.set(0, A.wTray.h.root.rotation.y, 0); trayGlasses[1].position.copy(tray1.position); trayGlasses[1].position.y += 0.25; trayGlasses[1].rotation.set(0, 0, 0); } }
     // THE SLOW MOTION (v39): from just before the first of them until the second foot is down, the world runs at well under half
     // speed - eased in and out over the ground he covers, so a rewind or a restart comes into it exactly as a first run does
-    if (c === feet && g.state === 'play') { const k = smooth((S - (FT[0].sHit - 25)) / 8) * (1 - smooth((S - (FT[1].sHit + 2.5)) / 8)); g.slowTarget = Math.min(g.slowTarget, 1 - 0.57 * k); }
     if (c === uproar && g.state === 'play' && S < S_T1 + UCUT + 1) { const k = smooth((S - S_T1) / 1.5) * (1 - smooth((S - (S_T1 + UCUT - 2.5)) / 2.5)); g.slowTarget = Math.min(g.slowTarget, 1 - 0.42 * k); }      // (v41: the panic shot is held a moment)
     if (c === uproar && g.state === 'play') { const k = smooth((S - (MP.sHit - 17)) / 6) * (1 - smooth((S - (MP.sHit - 2.5)) / 5)); g.slowTarget = Math.min(g.slowTarget, 1 - 0.56 * k); }      // (v40: the waiter winds up with his mop - seen slowly)
     // ---- the seated
@@ -624,6 +642,6 @@ export function buildDining(game, X = {}) {
   const overhead = ['foliage', 'street'].map((k) => SET.meshes?.[k]).filter(Boolean); { const sp = SET.root.getObjectByName('d2streetPeople'); if (sp) overhead.push(sp); }
   const reset = () => { leaveHall(); stage(); for (const h of hazards) h.reset(-999, game); };
   plan(); stage();
-  if (typeof window !== 'undefined') window.__dn = { THREE, F, SET, SL, BR, MOP, PL, DK, HD, MP, Stroller, WK, FT, CH, CHS, PN, lanesT: (i, l, pre, foot) => { const w = WK[i], f0 = RUN.foot[i]; RUN.foot[i] = foot; const hz = { sHit: FT[i].sHit, lock: l, pre }; w.key = ""; const P = printsOf(w, hz), r = lanesOf(w, P, hz.sHit, l); RUN.foot[i] = f0; w.key = ""; return r.join(""); }, A, hazards, RUN, PATH, HALL, TIP, R1, tableM, marks: { S_OUT, S_F1, S_T0, S_T1, S_END }, clips };
+  if (typeof window !== 'undefined') window.__dn = { THREE, A, BB, RUN, ratLat, F, SET, SL, BR, MOP, PL, PL2, DK, HD, MP, Stroller, WK, FT, CH, CHS, PN, lanesT: (i, l, pre, foot) => { const w = WK[i], f0 = RUN.foot[i]; RUN.foot[i] = foot; const hz = { sHit: FT[i].sHit, lock: l, pre }; w.key = ""; const P = printsOf(w, hz), r = lanesOf(w, P, hz.sHit, l); RUN.foot[i] = f0; w.key = ""; return r.join(""); }, A, hazards, RUN, PATH, HALL, TIP, R1, tableM, marks: { S_OUT, S_F1, S_T0, S_T1, S_END }, clips };
   return { clips, hazards, update, reset, reroll, owns: (c) => clips.includes(c), set: SET };
 }
