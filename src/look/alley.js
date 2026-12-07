@@ -41,7 +41,16 @@ export const ALLEY = {
   // the way he goes: up the flights, along the top deck to the gate (z), through it onto the roof, round to x rx, up the builders' plank
   // laid over the parapet (z p0..p1: his springboard) and over the slot onto B's terrace; the laundry line across the slot (the chef)
   route: { gz: 149, gate: [141, 157], rx: 52, p0: 185, p1: 198, land: 225, line: { x: 52, y: 104 } },
+  // THE RAT'S WAY UP - a rat's, not the builders' stairs: a crate of empties and a wheelie bin by the red house, onto its awning, up
+  // three pipes beside it (copper water, the galvanised downpipe, the yellow gas pipe: one lane apart), onto an air-conditioner, along a
+  // window sill, three more pipes at the corner of the house (copper, downpipe, the black conduit into a junction box), and the builders'
+  // power cable from that box across the alley to the head of a scaffold standard; along the scaffold's top tube, down onto the deck and
+  // through the gate. The game's route (src/game/alley.js) is built on these same numbers. u: along R1 (z), v: height, d: out of it.
+  up: { crate: { x: -6, z: 36, s: 8 }, bin: { x: -15, z: 41, w: 9, d: 10, h: 15 }, p1: 69, ac: [79, 94], sill: 84, p2: 104, box: [107, 132],
+        cab: { a: [-33, 135.3, 106.8], b: [12.3, 147.4, 135.7], sag: 2.4 }, front: 3.5, awn: { v: 36, d: 16, drop: 9 } },
 };
+/** the builders' power cable: its centre at t (0 at the junction box, 1 at the scaffold standard) */
+export function cableAt(t, o = [0, 0, 0]) { const C = ALLEY.up.cab, a = C.a, b = C.b; o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t - 4 * C.sag * t * (1 - t); o[2] = a[2] + (b[2] - a[2]) * t; return o; }
 const A = ALLEY, S = A.scaf;
 
 // ================================================================================================ the mood: night, the moon up, the alley lit by its lamps
@@ -624,13 +633,13 @@ export function buildAlleySet(game) {
   // the meter box, the air-conditioner; a doorway under the red-and-white awning
   const R1f = front(R1, -100, 110, 142, { pal: ROSSO, brick: 0.56, pale: 0.6, seed: 61, cols: [-80, -48, -18, 22, 50, 84], G: 48, st: 46, plinth: true,
     doors: [{ uc: 50, hw: 8, sill: 0, vA: 26, rect: true }],
-    wins: (i, j) => (j === 0 && i === 2 ? { kind: 'room', shut: 'open', sill: 'corbel', pots: 3, W: 13, H: 22, green: 0x2c6a44 } : j === 0 && i === 4 ? null : j === 0 && i === 3 ? { kind: 'dark', shut: 'closed' } : j === 1 && i === 2 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : j === 1 && i === 4 ? { kind: 'lit', shut: 'half', bal: true } : {}) });
+    wins: (i, j) => (j === 0 && i === 2 ? { kind: 'room', shut: 'open', sill: 'corbel', pots: 3, W: 13, H: 22, green: 0x2c6a44 } : j === 0 && i === 4 ? null : j === 0 && i === 3 ? { kind: 'dark', shut: 'closed' } : j === 1 && i === 2 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : j === 1 && i === 4 ? { kind: 'lit', shut: 'half', bal: true } : j === 1 && i === 5 ? { kind: 'dark', shut: 'closed', sill: true, pots: 0 } : j === 0 && i === 5 ? { kind: 'lit', shut: 'half', sill: true, pots: 2 } : {}) });
   void R1f;
   { // the doorway under the awning: a plank door, a step, a small lamp; the awning on iron arms
     const m = R1.map, u0 = 42, u1 = 58;
     R1.q(sh, u0, 0, u1, 26, -2.4, { c: 0x3a2618, r: 0.85, tone: 0.18 }); for (let u = u0 + 2; u < u1; u += 2.6) R1.q(sm, u - 0.12, 0.5, u + 0.12, 25.5, -2.2, { c: 0x22160e, r: 0.9 });
     for (const [a0, b0, a1, b1] of [[u0 - 1.6, 0, u0, 27.6], [u1, 0, u1 + 1.6, 27.6], [u0 - 1.6, 26, u1 + 1.6, 27.6]]) R1.q(sh, a0, b0, a1, b1, 0.6, { c: TRAV[0], r: 0.88, tone: 0.1 });
-    const aw = { v: 36, d: 16, drop: 9 }, n = 12;
+    const aw = A.up.awn, n = 12;
     for (let i = 0; i < n; i++) {
       const ua = u0 - 6 + i * (u1 - u0 + 12) / n, ub = ua + (u1 - u0 + 12) / n, col = i % 2 ? 0xf0e8dc : 0xc0262a, sag = (t) => 0.6 * Math.sin(PI * t);
       ds.quad(m(ua, aw.v, 0.6), m(ub, aw.v, 0.6), m(ub, aw.v - aw.drop + sag(0.5), aw.d), m(ua, aw.v - aw.drop + sag(0.5), aw.d), { c: col, r: 0.85, tone: 0.08, split: 0.06, face: m((ua + ub) / 2, aw.v + 40, aw.d) });
@@ -647,6 +656,38 @@ export function buildAlleySet(game) {
   aircon(R1, -36, 30); ebox(R1, -8, 26); ebox(R1, -14, 25, 3.4, 4.6);
   cable(R1.map(-100, 64, 1), R1.map(110, 66, 1), 3, 3, 0.24); cable(R1.map(-8, 30, 1.2), R1.map(-8, 64, 1.2), 0, 2, 0.2); cable(R1.map(-32, 36, 4), R1.map(-12, 30, 1.4), 2, 1, 0.2); cable(R1.map(-11, 34, 1.4), R1.map(-11, 140, 1.4), 0, 2, 0.18);
   aircon(R1, 34, 100); aircon(R1, -64, 96);
+  { // ---- THE RAT'S WAY UP (ALLEY.up): every hold where the game's route puts his feet
+    const U = A.up, FR = U.front, GAS = { c: 0xd8b028, m: 0.35, r: 0.42, tone: 0.12 }, CONDUIT = { c: 0x1c1c20, m: 0.2, r: 0.55, tone: 0.1 }, WOOD = [0x9a7448, 0x8a6640, 0xa88052, 0x7e5a36];
+    /** a straight service pipe up the wall (its front at FR, like the downpipes'), clipped every 22, its top elbowing into the wall */
+    const pipeRun = (u, v0, v1, r, mat) => {
+      const d = FR - r; sm.add(GEO.cyl(r, r, v1 - v0, 8), { pos: R1.map(u, (v0 + v1) / 2, d), ...mat });
+      for (let v = v0 + 8; v < v1 - 2; v += 22) { R1.box(sm, u, v, d / 2, 0.55, 0.55, d, IRON, 0.1); sm.add(GEO.cyl(r * 1.25, r * 1.25, 0.9, 8), { pos: R1.map(u, v, d), ...mat, c: 0x55565c }); }
+      sm.add(GEO.cyl(r, r, d + 0.2, 8), { pos: R1.map(u, v1, d / 2), rot: [0, 0, PI / 2], ...mat });
+    };
+    // a crate of empties and a wheelie bin by the wall at the awning's foot
+    { const C = U.crate, h = C.s, w = C.s;
+      for (let k = 0; k < 4; k++) { const y = 0.9 + k * 2.05; for (const [dx, dz, lw, ld] of [[0, -w / 2 + 0.35, w, 0.7], [0, w / 2 - 0.35, w, 0.7], [-w / 2 + 0.35, 0, 0.7, w - 1.4], [w / 2 - 0.35, 0, 0.7, w - 1.4]]) sm.add(GEO.box(lw, 1.6, ld), { pos: [C.x + dx, y, C.z + dz], c: WOOD[(k + (dx > 0 ? 1 : 0)) % 4], r: 0.88, tone: 0.18 }); }
+      for (let k = 0; k < 5; k++) sm.add(GEO.box(w - 0.2, 0.5, 1.45), { pos: [C.x, h - 0.25, C.z - w / 2 + 0.85 + k * 1.58], c: WOOD[(k + 2) % 4], r: 0.86, tone: 0.2 });       // (a lid of slats: his landing)
+      for (const [dx, dz] of [[-2, -2], [0.4, -2.2], [2.2, 1.6]]) sm.add(GEO.cyl(0.75, 0.75, 4.2, 7), { pos: [C.x + dx, h + 0.3, C.z + dz], rot: [0.08, 0, 0.1], c: 0x1e4a26, m: 0.2, r: 0.12, tone: 0.18, e: 0.06 });
+    }
+    { const B = U.bin, G2 = 0x2c4a30;
+      sh.add(GEO.cbox(B.w, B.h - 1, B.d, 0.5), { pos: [B.x, (B.h - 1) / 2 + 0.6, B.z], c: G2, r: 0.55, tone: 0.12 });
+      sh.add(GEO.cbox(B.w + 0.8, 1.0, B.d + 0.8, 0.3), { pos: [B.x, B.h + 0.1, B.z], c: 0x26402a, r: 0.5, tone: 0.12 });
+      for (const dz of [-B.d / 2 + 1.4, B.d / 2 - 1.4]) sm.add(GEO.cyl(1.2, 1.2, 0.9, 8), { pos: [B.x + B.w / 2 - 0.4, 1.2, B.z + dz], rot: [0, 0, PI / 2], c: 0x18181a, r: 0.7 });
+      sm.add(GEO.box(0.6, 0.8, B.d - 2), { pos: [B.x + B.w / 2 + 0.3, B.h - 1.2, B.z], c: 0x1e321f, r: 0.6 });
+      sm.add(GEO.box(B.w - 2.5, 3.2, 0.2), { pos: [B.x, B.h * 0.55, B.z - B.d / 2 - 0.12], c: 0xe8e0cc, r: 0.7, tone: 0.08 });
+    }
+    // three pipes beside the awning: copper water (+z side ... -3), the galvanised downpipe, the yellow gas pipe
+    pipeRun(U.p1 - 3, 0, 116, 0.85, COPPERP); drainpipe(R1, U.p1, 142, { r: 1.3 }); pipeRun(U.p1 + 3, 0, 104, 0.75, GAS);
+    aircon(R1, U.ac[0], U.ac[1]);
+    // three more at the corner of the house: copper, the downpipe, the black conduit into the junction box
+    pipeRun(U.p2 - 3, 12, 138, 0.85, COPPERP); drainpipe(R1, U.p2, 142, { r: 1.3 }); pipeRun(U.p2 + 3, 0, U.box[1] - 3, 0.7, CONDUIT);
+    R1.box(sm, U.box[0], U.box[1], 1.6, 5.4, 6, 3.2, { c: 0x9a9a90, r: 0.6, tone: 0.12 }, 0.3); R1.box(sm, U.box[0], U.box[1] + 1.2, 3.25, 3.6, 1.2, 0.2, { c: 0xd8c020, r: 0.6 }, 0.1);
+    // the builders' power cable: out of the box, across the alley, lashed round the standard's head
+    { let p0 = null; const N = 30; for (let i = 0; i <= N; i++) { const p = cableAt(i / N); if (p0) tube(sm, p0, p, 0.34, 0xd2601a, 5, { r: 0.5, tone: 0.14 }); p0 = p; }
+      const b = U.cab.b; for (let k = 0; k < 3; k++) sm.add(GEO.torus(0.75, 0.22, 4, 8), { pos: [b[0] + 0.3, b[1] - 0.5 - k * 0.55, b[2]], rot: [PI / 2, 0, 0], c: 0xd2601a, r: 0.5 });
+      sm.add(GEO.box(1.4, 2.2, 1.4), { pos: [b[0] + 0.3, b[1] - 3.3, b[2]], c: 0x2a2a2a }); }
+  }
   lantern(R1, -60, 42, 5.5, 1.5); lantern(R1, 30, 88, 5, 1.0);
   tileRoof(R1, -100, 110, 142, 48, 20, 7, 7); chimney(-72, 154, -40, 15, true); chimney(-80, 156, 60, 13); aerial(-60, 158, 10, 18); dish(-44, 150, -10, 1.8, 4.2); dish(-52, 152, 86, 2.4, 3.4);
   bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);

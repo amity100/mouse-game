@@ -156,7 +156,7 @@ export class RunClip {
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
     this.s += this.speed * dt;
-    const locked = path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;
+    const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
     if (locked && !pl.locked) { if (pl.lane !== 0) { pl.lane = 0; pl.fromX = pl.x; pl.laneT = 0; } pl.locked = true; }
     else if (!locked && pl.locked) pl.locked = false;
     pl.update(dt);
@@ -370,10 +370,11 @@ export class Game {
   }
 
   placeMouse(f) {
-    const pl = this.player, r = this.mouse.root;
-    r.position.set(f.x + f.rx * pl.x, f.y + pl.y, f.z + f.rz * pl.x);
-    r.rotation.set(0, f.heading, 0);
-    this.groundY = f.y;
+    const pl = this.player, r = this.mouse.root, bk = (f.bank || 0) * pl.x;      // (Path3: up a wall he is pitched nose up; across an awning the lanes tilt)
+    r.position.set(f.x + f.rx * pl.x, f.y + pl.y + bk, f.z + f.rz * pl.x);
+    r.rotation.set(-(f.pitch || 0), f.heading, 0, 'YXZ');
+    this.onWall = Math.abs(f.pitch || 0) > 0.75;
+    this.groundY = f.y + bk;
   }
   /** called by checkpoints inside a run */
   setCheckpoint(clip, s) { this.cp = { ci: this.clips.indexOf(clip), s }; this.cheeseAtCp = this.cheese; }
@@ -489,20 +490,20 @@ export class Game {
     this.markers.end();
     if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (p.open || this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
     this.level.update?.(this, dt, dtReal);
-    this.mouse.groundY = this.groundY;
+    this.mouse.groundY = this.onWall && this.state === 'play' && this.clip?.type === 'run' ? -1e9 : this.groundY;      // (on a wall his tail hangs free)
     this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
     this.mparams.stretch = this.state === 'play' && this.clip.type === 'run' ? 0.07 + 0.08 * this.burst : 0;      // (at full gallop he stretches out long)
     this.mouse.update(dt, this.mparams);
     // contact shadow
     const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
-    const bs = 1.5 * (this.mouse.size / 1.55) * (1 + h * 0.12) * (this.mouse.root.visible ? 1 : 0);
+    const bs = 1.5 * (this.mouse.size / 1.55) * (1 + h * 0.12) * (this.mouse.root.visible && !(this.onWall && this.clip?.type === 'run') ? 1 : 0);
     this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
     // SPEED: thin streaks at the screen's edges (stronger in a burst), dust kicked up behind his feet, a gallop bob in the lens
     {
-      const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run';
+      const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run' && !this.onWall;
       this.burst = Math.max(0, this.burst - dtReal * 1.4);
       const want = run ? 0.55 + 0.45 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
       look.speed = damp(look.speed ?? 0, want, 5, dtReal);
