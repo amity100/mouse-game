@@ -552,10 +552,39 @@ export function buildStoreroom(game, X) {
   // B2: both hands slapped flat on his lane - one lane, step aside (from the young one's side he reaches his own lane and the middle)
   const B2 = new Smash(game, { sHit: sB[0], reach: [-1, 0], covers: (l) => [l], type: 'swat', markerSize: [2.8, 3.2], lead: 90, linger: 20 });
   B2.onImpact = (g) => { const p = B2.target; g.audio?.sfx('clang', 1.1); g.audio?.sfx('thud', 0.7); g.fx.sparks?.(p.x, 0.3, p.z, 6); g.director.shake(0.25); g.fx.dust(p.x, 0, p.z, 6, 3.5, 0.6); g.nearMiss?.(p.x, p.z, 0.6); };
+  // UNDER IT (v51, the owner: "when he ducks during one of the attacks he must really get out of it - now they hit him sometimes even
+  // when he ducks"). Down flat on his belly in the lane it is coming at, he shoots on under the man's arm and the blow comes down just
+  // behind his tail: the slide is held through the blow, and the blow - once he is down in its lane - is carried back off him, along
+  // his way (the man struck at where he would have been). The step aside is still the clean way; down is now one too.
+  const DUCK_BACK = 7.5, B3D = { k: 0 };
+  const underIt = (hz) => {
+    const T0 = V(), F0 = {}, lock0 = hz.onLock.bind(hz);
+    hz.duck = false; hz.dk = 0;
+    hz.onLock = (g, c) => { lock0(g, c); T0.copy(hz.target); hz.duck = false; hz.dk = 0; };
+    hz.anim = (tti, dt, g, c) => {
+      const pl = g.player;
+      if (pl.sliding && tti > -0.3 && tti < 1.5) pl.hold = true;
+      if (!hz.locked) return;
+      if (!hz.duck && pl.sliding && tti > -0.02 && tti < 1.3 && hz.lanes.includes(pl.lane)) hz.duck = true;
+      if (!hz.duck) return;
+      hz.dk = Math.min(1, hz.dk + dt * (tti < 0.4 ? 9 : 4));      // (late: the swing is already on its way down - it veers fast)
+      const f = c.path.at(hz.sHit, F0), b = DUCK_BACK * smooth(hz.dk);
+      hz.target.set(T0.x - f.fx * b, T0.y, T0.z - f.fz * b);
+    };
+    hz.rule = function (pl, fg) { return !pl.sliding && Hazard.prototype.hits.call(this, pl, fg); };
+    hz.inDanger = (pl) => !pl.sliding && hz.lanes.includes(pl.lane);
+  };
+  underIt(B1); underIt(B2);
   // B3: the pin swung flat at his head height right across the way - under it (the banquet trolley's numbers; flat until it is over)
-  const B3 = new Hazard({ type: 'bat', kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.15, zone: [1.8, 1.2], fail: 'bonk', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[2] });
+  // (v51, the owner: 20-30 % more time everywhere. These two already have the world's ease below (0.77), so not the game's REACT on
+  // top: their arrow and the hand come 25 % earlier instead - tele 1.15 -> 1.45, and 1.3 -> 1.6 for the grab)
+  const B3 = new Hazard({ type: 'bat', kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.45, arrowT: 1.6, noReact: true, zone: [1.8, 1.2], fail: 'bonk', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[2] });
+  // (v51: over the middle of the way the arc came down onto a rat flat on the floor - the owner's "they hit him even when he ducks":
+  // a hit there put him back in the middle, and again, and again. A man who sees it go flat swings a little higher: B3D lifts the low
+  // of the arc clear of his back, in the picture - not in the rule)
   B3.anim = (tti, dt, g) => {
-    const pl = g.player; if (pl.sliding && tti > 0 && tti < 1.5) pl.hold = true;
+    const pl = g.player; if (pl.sliding && tti > -0.3 && tti < 1.5) pl.hold = true;
+    B3D.k = clamp(B3D.k + dt * (pl.sliding && tti > -0.3 && tti < 1.5 ? 6 : tti > 0.4 || tti < -0.4 ? -3 : 0), 0, 1);
     // (v43: up early - on the wind-up - is a longer bound that comes down past it, or a crouch that springs when a bound can carry
     // him over: as for the low things - player.js)
     if (tti > 0.3 && tti < 1.2 && (!pl.coilBy || pl.coilBy === B3)) { pl.coilOk = true; pl.coilBy = B3; pl.coilTti = tti; if (pl.coil && tti <= 0.7) pl.release(tti); }
@@ -567,7 +596,7 @@ export function buildStoreroom(game, X) {
   B3.inDanger = (pl) => !pl.sliding && !pl.air;
   B3.onImpact = (g) => { g.audio?.sfx('whoosh', 1.3); g.director.shake(0.12); };
   // B4: an arm swept flat along the floor right across the way - over it (the broom's numbers: a crouch springs in time)
-  const B4 = new Hazard({ type: 'grab', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, coilAt: 0.3, zone: [2.6, 1.4], fail: 'trip', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[3] });
+  const B4 = new Hazard({ type: 'grab', kind: 'low', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.6, arrowT: 1.6, noReact: true, coilAt: 0.3, zone: [2.6, 1.4], fail: 'trip', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[3] });
   B4.onImpact = (g) => { const p = W(0, SR.B[3]); g.audio?.sfx('swish', 1.2); g.fx.dust(p.x, 0, p.z, 6, 4, 0.5); };
   const hazards = [B2, B1, B3, B4];
   // THE CONTACT (the owner: "at about the third blow it always hits ... and they don't really touch it"). The rule's own test (its
@@ -847,7 +876,7 @@ export function buildStoreroom(game, X) {
       // floor); round to his left. The pin trails the fists, then catches them up. (v43: lower - right across his head, with room
       // over it for a jump and room under it for a slide: the owner wants the jump to get past as well)
       shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.65, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
-      const rh = kf(sw, [[0, 3.3], [0.62, 2.0], [1, 3.2]]) * s, yh = kf(sw, [[0, 6.4], [0.36, 2.8], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
+      const rh = kf(sw, [[0, 3.3], [0.62, 2.0], [1, 3.2]]) * s, yh = (kf(sw, [[0, 6.4], [0.36, 2.8], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) + 0.8 * smooth(B3D.k) * kf(sw, [[0.2, 0], [0.4, 1], [0.8, 1], [1, 0]])) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
       const dX = (a) => f.x * Math.cos(a) + l.x * Math.sin(a), dZ = (a) => f.z * Math.cos(a) + l.z * Math.sin(a);
       _Hl.set(_C.x + dX(th) * rh, yh, _C.z + dZ(th) * rh);
       _pdw.set(dX(th - lag) * Math.cos(slope), -Math.sin(slope), dZ(th - lag) * Math.cos(slope));
@@ -1144,7 +1173,7 @@ export function buildStoreroom(game, X) {
   store.hazards.push(...hazards);
   // THE BAT asks for the one move nothing else in here does - down, under it - and a jump looks as likely: the tutorial's hand shows
   // the slide (its stroke ends 0.45 s before the blow, the moment to swipe), on every attempt - a rewind too - until he is down.
-  const HAND_SHOW = 1.3, HAND_SWIPE = 0.45, DH = { on: false, slid: false, s: -1 };
+  const HAND_SHOW = 1.6, HAND_SWIPE = 0.45, DH = { on: false, slid: false, s: -1 };
   const duckHand = (g, c) => {
     const tti = (B3.sHit - c.s) / c.speed;
     if (c.s < DH.s - 0.5) DH.slid = false; DH.s = c.s;      // (a rewind: back before it, the hand again)

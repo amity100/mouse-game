@@ -197,7 +197,9 @@ export class App {
         // ?sim=clipIndex,value : play the whole film with the autopilot until that point (value = s for runs, t for cines)
         const [ci, val] = P.get('sim').split(',').map(Number);
         g.startRun(P.has('skipintro')); let lastCi = -1, fails = 0; const log = [];
+        const TL = P.has('tells') ? new Map() : null, tl = [];      // (&tells: real seconds from each threat's first tell to its impact)
         for (let i = 0; i < 60 * 300; i++) {
+          if (TL && g.clip.type === 'run' && g.state === 'play') for (const h of g.clip.hazards) { if (h.off) continue; const t = (h.sHit - g.clip.s) / g.clip.speed, tell = Math.max(h.lockAt, h.tele); let r = TL.get(h); if (!r) TL.set(h, (r = {})); if (r.a === undefined && t <= tell && t > 0) r.a = i; if (r.a !== undefined && r.b === undefined && t <= 0) { r.b = i; tl.push(`${g.clip.name}/${h.item || h.type}:${((i - r.a) / 60).toFixed(2)}`); } }
           if (g.ci !== lastCi) { lastCi = g.ci; log.push(`${(i / 60).toFixed(1)}s -> ${g.clip.name}${g.clip.hazards?.length ? ' [' + g.clip.hazards.map((h) => h.item || h.type).join(',') + ']' : ''}`); }
           if (g.fails !== fails) { fails = g.fails; log.push(`${(i / 60).toFixed(1)}s FAIL ${g.failKind} in ${g.clip.name} at ${(g.clip.s ?? g.clip.t).toFixed(1)} (${g.failInfo?.hazard?.type})`); }
           if (g.state === 'results') { log.push(`${(i / 60).toFixed(1)}s results cheese=${g.cheese}/${g.pickups.total} fails=${g.fails}`); break; }
@@ -205,6 +207,7 @@ export class App {
           if (!P.has('nobot')) this.bot();
           const dt = g.update(1 / 60) ?? 0; this.ambient.update(dt, this.camera.position); this.particles.update(dt); this.lights.update(this.focus, dt);
         }
+        if (TL) log.push('TELLS ' + tl.join(' '));
         window.__log = log; console.log('SIM ' + log.join(' | '));
       } else if (P.has('clip')) {
         // debug seek: ?clip=1&s=40&lane=1&act=up@0.3   (simulate the run-up so springs / camera settle)

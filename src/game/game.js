@@ -27,6 +27,12 @@ const FAIL_GAG = 0.72, FAIL_CLOSE = 0.3, FAIL_OPEN = 0.3;      // the hit: the g
 // first is on its way), so he sees it come before he runs. The old 1-2 s rewind is kept behind the test flag &rewind=1 (and for
 // the old level, ?oldgame=1) so the tools can measure every section past a fail.
 const RETRY_OPEN = 0.36;
+// MORE TIME TO REACT (the owner, v51: "in the whole game 20-30 % more reaction time than now"). Not slow motion for a dodge - the
+// owner said no to that, and to the feet in slow motion - but the storeroom's answer to the same words (the bat and the grab, v41):
+// from just before a threat is told (its lane set, its shadow, its arrow) until it has gone past him, the world eases to 0.8 of its
+// speed - every second of the reading 1.25 s for the player. People, things and the rat alike (so nothing gets out of step), and
+// gently enough not to read as slow motion: no tunnel, no grade, the music at its own speed. (A threat with noReact keeps its own.)
+const REACT = { ease: 0.2, pre: 0.25, ramp: 0.45 };
 const LIVES = 3;      // hits he can take in a run before it is back to the start (for now, while the game is being tried out: 3)
 const IN_BUF = 0.25;      // a swipe made while he cannot act (the iris, a cut) still counts if the run resumes within this
 const _taken = new Set();
@@ -188,6 +194,10 @@ export class RunClip {
       if (r.blocked) { const tb = (h.sHit - this.s) / this.speed; for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); if (!(blockT.get(l) <= tb)) blockT.set(l, tb); } }
       if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; needH = h; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
     }
+    // (REACT: the ease from just before the first tell of any threat ahead until it has passed)
+    let rk = 0;
+    for (const h of this.hazards) { if (h.off || h.passed || h.noReact) continue; const t = (h.sHit - this.s) / this.speed, tell = Math.max(h.lockAt, h.tele) + REACT.pre; rk = Math.max(rk, smooth((tell + REACT.ramp - t) / REACT.ramp) * (1 - smooth((-0.05 - t) / 0.25))); }
+    g.reactTarget = 1 - REACT.ease * rk;
     let hint = null;
     if (need === 'up' || need === 'down') hint = [need];
     else if (need === 'lane') {
@@ -203,7 +213,7 @@ export class RunClip {
     // Side steps: the shadow says where it lands, the crumbs say which way. A JUMP or a SLIDE (the owner: "every time you have to go
     // down or jump, an arrow that makes it clear, like the big games in the world"): THE ARROW, until he has made the move.
     if (this.name !== 'tutorial' && !this.noArrow) {
-      if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / 1.3));
+      if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / (needH?.arrowT || 1.3)));
       else if (need === 'lane' && needH?.sideArrow && hint?.length === 1 && g.state === 'play') g.ui.arrow?.(hint[0], clamp(1 - needT / 1.3));      // (the plates: the one free lane)
       else g.ui.arrowOff?.();
     } else if (this.noArrow) g.ui.arrowOff?.();      // (v43, the owner: none at all in the uproar - the falling things themselves say where to go)
@@ -245,7 +255,7 @@ export class Game {
     this.rng = mulberry32(+(app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
-    this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0;
+    this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0; this.react = 1; this.reactTarget = 1;
     this.dodgeSlow = !!app.params?.has('oldgame');      // (the rejected old level keeps its slow-motion dodges)
     // LIVES: the first hits only rewind him a couple of seconds (to just before what got him); the last one sends him back to the
     // start of the run, and he has them all again. ?lives=1: one hit = back to the start. &rewind=1 (tests) / oldgame: never back.
@@ -468,7 +478,8 @@ export class Game {
     this.timeScale = damp(this.timeScale, slowWant, slowWant < this.timeScale ? 16 : 7, dtReal);
     let ts = this.timeScale;
     if (this.hitstop > 0) { this.hitstop -= dtReal; ts = 0.02; }
-    const dt = dtReal * ts;
+    this.react = damp(this.react, this.state === 'play' && this.clip?.type === 'run' ? this.reactTarget : 1, 6, dtReal);
+    const dt = dtReal * ts * this.react;
     const look = this.app.gfx.look;
     const slowK = clamp((1 - this.timeScale) / 0.7);
     look.focus = damp(look.focus, this.state === 'play' ? slowK : 0, 10, dtReal);
