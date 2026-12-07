@@ -587,7 +587,7 @@ export function buildStoreroom(game, X) {
     B3D.k = clamp(B3D.k + dt * (pl.sliding && tti > -0.3 && tti < 1.5 ? 6 : tti > 0.4 || tti < -0.4 ? -3 : 0), 0, 1);
     // (v43: up early - on the wind-up - is a longer bound that comes down past it, or a crouch that springs when a bound can carry
     // him over: as for the low things - player.js)
-    if (tti > 0.3 && tti < 1.2 && (!pl.coilBy || pl.coilBy === B3)) { pl.coilOk = true; pl.coilBy = B3; pl.coilTti = tti; if (pl.coil && tti <= 0.7) pl.release(tti); }
+    if (tti > 0.3 && tti < B3.tele + 0.05 && (!pl.coilBy || pl.coilBy === B3)) { pl.coilOk = true; pl.coilBy = B3; pl.coilTti = tti; if (pl.coil && tti <= 0.7) pl.release(tti); }
     else if (pl.coil && pl.coilBy === B3 && tti <= 0.3 && tti > -0.2) pl.release(tti);
   };
   // (v43, the owner: the hand that swings it is low - a jump over it gets past as well as the slide under it. The arrow still says
