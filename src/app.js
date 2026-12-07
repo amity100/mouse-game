@@ -129,6 +129,7 @@ export class App {
 
   async start() {
     await this.init();
+    if (this.params.has('alley')) return (await import('./look/alleypreview.js')).alleyPreview(this);      // preview only (?alley=ref|door|roof&nogame=1): the alley set, src/look/alley.js
     if (this.params.has('dining')) return (await import('./look/diningpreview.js')).diningPreview(this);      // preview only (?dining=...&nogame=1): the new dining hall, src/look/dining2.js. Normal play never loads it.
     if (this.lookdev) return this.lookdev.start();
     const P = this.params;
