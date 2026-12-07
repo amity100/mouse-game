@@ -207,7 +207,7 @@ export class App {
         window.__log = log; console.log('SIM ' + log.join(' | '));
       } else if (P.has('clip')) {
         // debug seek: ?clip=1&s=40&lane=1&act=up@0.3   (simulate the run-up so springs / camera settle)
-        g.ui.showTitle(false); g.state = 'play'; g.ci = +P.get('clip'); g.clip = g.clips[g.ci];
+        g.ui.showTitle(false); g.state = 'play'; const cn = P.get('clip'); g.ci = isNaN(+cn) ? g.clips.findIndex((c) => c.name === cn) : +cn; g.clip = g.clips[g.ci];
         const target = +(P.get('s') || 0), lead = Math.min(target - (g.clip.s0 || 0), +(P.get('lead') || 26));
         g.clip.enter(g.clip.type === 'run' ? target - lead : undefined); g.director.cut();
         const acts = (P.get('act') || '').split(';').filter(Boolean).map((a) => { const [d, t] = a.split('@'); return { d, t: +t, done: false }; });

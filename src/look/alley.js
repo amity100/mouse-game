@@ -33,11 +33,14 @@ export const ALLEY = {
   O: [1400, 0, 0],                                   // where the set sits in the world (far from the other sets)
   xL: 35, xR: -35,                                   // the façade planes either side (the alley ~70 wide)
   door: { x: 36, z: 8, hw: 9, vA: 22 },              // the trattoria's back door (an arch in L1's face)
-  scaf: { x0: 12, x1: 34, z0: 46, z1: 206, lift: 45, run: 72, fz0: 66, fz1: 138, xa: 18, xb: 28, land: 16 },   // flights at x xa (1, 3) and xb (2), from z fz0 to fz1
-  roofL2: { y: 135, x0: 35, x1: 100, z0: 46, z1: 205, par: 4 },     // the scaffold house's roof terrace
-  gap: { z0: 205, z1: 219 },                         // the slot between the roofs
+  scaf: { x0: 12, x1: 34, z0: 46, z1: 192, lift: 45, run: 72, fz0: 66, fz1: 138, xa: 18, xb: 28, land: 16 },   // flights at x xa (1, 3) and xb (2), from z fz0 to fz1
+  roofL2: { y: 135, x0: 35, x1: 100, z0: 46, z1: 194, par: 4 },     // the scaffold house's roof terrace
+  gap: { z0: 194, z1: 219 },                         // the slot between the roofs
   roofB: { y: 126, x0: -36, x1: 100, z0: 219, z1: 262, par: 4 },    // the house over the arch: the rats' terrace
   arch: { uc: 2, hw: 19, sill: 0, vA: 30 },          // the arch through B (u = x)
+  // the way he goes: up the flights, along the top deck to the gate (z), through it onto the roof, round to x rx, up the builders' plank
+  // laid over the parapet (z p0..p1: his springboard) and over the slot onto B's terrace; the laundry line across the slot (the chef)
+  route: { gz: 149, gate: [141, 157], rx: 52, p0: 185, p1: 198, land: 225, line: { x: 52, y: 104 } },
 };
 const A = ALLEY, S = A.scaf;
 
@@ -571,7 +574,7 @@ export function buildAlleySet(game) {
     for (let i = 0; i < 5; i++) { const t0 = i * DOOR.hw * 2 / 5 + 0.08, t1 = (i + 1) * DOOR.hw * 2 / 5 - 0.08; ds.quad(P(t0, 0.3, 0), P(t1, 0.3, 0), P(t1, DOOR.vA + 3, 0), P(t0, DOOR.vA + 3, 0), { c: [0x4a2e1c, 0x55341f, 0x3e2618][i % 3], r: 0.85, tone: 0.18, face: m(DOOR.uc, 12, 20) }); }
     bake.push({ p: m(DOOR.uc, 16, -12), c: deep, k: 1.5, rad: 16 }, { p: m(DOOR.uc, 4, 8), c: warm, k: 1.3, rad: 18 }, { p: m(DOOR.uc, 2, 24), c: warm, k: 0.55, rad: 30 });
     glow(m(DOOR.uc, 14, -6), 34, lin(0xff9a40), 0.12); wetL(m(DOOR.uc, 14, -2), 7, lin(0xffa050), 1.4);
-    practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 8 + OX, y: 16, z: DOOR.uc + OZ, color: 0xffa860, intensity: 420, flicker: 0.12, keep: true, group: 'alley' });
+    practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 9 + OX, y: 27, z: DOOR.uc + OZ, color: 0xffa860, intensity: 170, flicker: 0.12, keep: true, group: 'alley' });
     // a step of worn stone at the threshold, a crate of empties and a bin by the door
     sh.add(GEO.cbox(6, 1.4, DOOR.hw * 2 + 3, 0.3), { pos: m(DOOR.uc, 0.7, 2), c: 0xa89a88, r: 0.7, tone: 0.12 });
   }
@@ -589,14 +592,26 @@ export function buildAlleySet(game) {
   tileRoof(L1, -130, 46, 150, 50, 20, 7, 3); chimney(70, 162, -100, 16, true); chimney(76, 160, -20, 12); aerial(64, 165, -60, 18);
 
   // L2: dusty salmon, flaking to brick; its windows behind the scaffold; a flat roof terrace (the way across)
-  const L2f = front(L2, 46, 205, 135, { pal: SALMON, brick: 0.62, pale: 0.68, seed: 41, cols: [62, 96, 130, 166, 194], G: 45, st: 45, cornice: true,
+  const L2f = front(L2, 46, 194, 135, { pal: SALMON, brick: 0.62, pale: 0.68, seed: 41, cols: [62, 94, 126, 156, 180], G: 45, st: 45, cornice: true,
     wins: (i, j) => (j === 2 && i === 4 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : j === 1 && i === 4 ? { kind: 'lit', shut: 'open', sill: 'corbel', pots: 2 } : { shut: rd() < 0.5 ? 'closed' : 'open', pots: 0 }) });
   void L2f;
-  terrace(A.roofL2.x0, A.roofL2.x1, A.roofL2.z0, A.roofL2.z1, A.roofL2.y, [[A.roofL2.x0 + 1.2, 46, A.roofL2.x0 + 1.2, 156, 4], [A.roofL2.x0 + 1.2, 174, A.roofL2.x0 + 1.2, 205, 4], [A.roofL2.x0, 205 - 1.2, 100, 205 - 1.2, 1.2], [A.roofL2.x0, 47.2, 100, 47.2, 4]], rng(77));
-  chimney(70, 135, 90, 14, true); chimney(62, 135, 176, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
-  drainpipe(L2, 203, 135, { r: 1.1 });
+  { const R = A.roofL2, G = A.route.gate; terrace(R.x0, R.x1, R.z0, R.z1, R.y, [[R.x0 + 1.2, 46, R.x0 + 1.2, G[0], 4], [R.x0 + 1.2, G[1], R.x0 + 1.2, R.z1, 4], [R.x0, R.z1 - 1.2, 100, R.z1 - 1.2, 1.2], [R.x0, 47.2, 100, 47.2, 4]], rng(77)); }
+  { const R = A.route, y0 = A.roofL2.y, L2p = Math.hypot(R.p1 - R.p0, 2.6), a = Math.atan2(2.6, R.p1 - R.p0);       // the builders' plank over the parapet: his springboard
+    for (const dx of [-1.6, 1.6]) sm.add(GEO.box(3.1, 0.6, L2p), { pos: [R.rx + dx, y0 + 1.6, (R.p0 + R.p1) / 2], rot: [-a, 0, 0], c: dx < 0 ? 0xa88052 : 0x9a7448, r: 0.85, tone: 0.2 });
+    sm.add(GEO.box(6.6, 0.7, 0.9), { pos: [R.rx, y0 + 0.5, R.p0 + 1.2], c: 0x7a5a38 }); }
+  chimney(70, 135, 90, 14, true); chimney(64, 135, 172, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
+  drainpipe(L2, 191, 135, { r: 1.1 });
   // the slot between L2 and B (its walls, seen from the roofs)
-  { const N = wall('N', 205), Sx = wall('S', 219); plaster(sh, N, 35, 100, 0, 135, { pal: SALMON, brick: 0.7, pale: 0.75, seed: 43, cell: 6 }); void Sx; fl.quad([35, 0.1, 205], [100, 0.1, 205], [100, 0.1, 219], [35, 0.1, 219], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] }); }
+  { const z0 = A.gap.z0, z1 = A.gap.z1, N = wall('N', z0); plaster(sh, N, 35, 100, 0, 135, { pal: SALMON, brick: 0.7, pale: 0.75, seed: 43, cell: 6 }); fl.quad([35, 0.1, z0], [100, 0.1, z0], [100, 0.1, z1], [35, 0.1, z1], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] });
+    // laundry lines across the slot (the chef ends up on one), a lamp on a bracket down in it
+    const Ln = A.route.line;
+    for (const [x, y, sag] of [[Ln.x, Ln.y, 2.2], [Ln.x + 13, Ln.y - 26, 1.8], [Ln.x - 9, Ln.y - 52, 2]]) {
+      cable([x, y, z0 + 0.4], [x, y, z1 - 0.4], sag, 1, 0.14); N.box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1); wall('S', z1).box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1);
+      for (let i = 0; i < 4; i++) { if (x === Ln.x && i === 1) continue; const za = z0 + 3 + i * 5.2 + rd() * 1.2, w = 3 + rd() * 1.6, h = 5 + rd() * 6, yy = y - sag * 4 * ((za + w / 2 - z0) / (z1 - z0)) * (1 - (za + w / 2 - z0) / (z1 - z0)), col = [0xf4f0ea, 0xe8e0d8, 0x8ab0d8, 0xf0d8d0, 0xd8483a][(rd() * 5) | 0];
+        ds.quad([x, yy, za], [x, yy, za + w], [x + 0.4, yy - h, za + w + 0.2], [x + 0.3, yy - h * (0.9 + 0.2 * rd()), za], { c: col, r: 0.9, tone: 0.08, split: 0.1, face: [x - 40, yy, za] }); }
+    }
+    lantern(N, 64, 60, 4.5, 0.9);
+  }
 
   // ================================================================== RIGHT: R0, R1 (the red house), R2
   const R0 = Rw(-37), R1 = Rw(-35), R2 = Rw(-38);
@@ -716,7 +731,7 @@ export function buildAlleySet(game) {
   {
     const T = (a, c, r = 0.34) => tube(sm, a, c, r, 0x8e9096, 6, { m: 0.75, r: 0.38, tone: 0.1, hue: 0.1 });
     const cpl = (p) => sm.add(GEO.box(1.1, 1.1, 1.1), { pos: p, c: 0x4a4c52, m: 0.6, r: 0.5, tone: 0.1 });
-    const XO = S.x0 + 0.6, XI = S.x1 - 0.4, ZS = [S.z0, 76, 112, 148, 184, S.z1], LV = [0, 22.5, 45, 67.5, 90, 112.5, 135], TOP = 135 + 14;
+    const XO = S.x0 + 0.6, XI = S.x1 - 0.4, ZS = [S.z0, 76, 112, 136, 164, S.z1], LV = [0, 22.5, 45, 67.5, 90, 112.5, 135], TOP = 135 + 14;
     for (const z of ZS) for (const x of [XO, XI]) { T([x, 0, z], [x, TOP, z]); sm.add(GEO.box(2.4, 0.4, 2.4), { pos: [x, 0.2, z], c: 0x3a3c40 }); }
     for (const y of LV.slice(1)) for (const x of [XO, XI]) { T([x, y, S.z0], [x, y, S.z1]); }
     for (const y of [45, 90, 135]) for (const z of ZS) { if (z > S.fz0 && z < S.fz1) { cpl([XO, y, z]); cpl([XI, y, z]); continue; } T([XO - 1, y, z], [S.x1 + 0.6, y, z]); cpl([XO, y, z]); cpl([XI, y, z]); }
@@ -752,15 +767,19 @@ export function buildAlleySet(game) {
     };
     flight(S.xa, 0, S.fz0, S.fz1); flight(S.xb, 45, S.fz1, S.fz0); flight(S.xa, 90, S.fz0, S.fz1);
     // the gate onto the roof: a gap in the parapet at z 150..168 with a plank over the cornice; the access ladder's head on the top deck
-    sm.add(GEO.cbox(3.2, 0.6, 16, 0.1), { pos: [36, 135.9, 165], rot: [0, 0, 0], c: 0x9a7448, r: 0.85, tone: 0.18 });
+    sm.add(GEO.box(5.2, 0.6, 15), { pos: [35.4, 135.6, A.route.gz], c: 0x9a7448, r: 0.85, tone: 0.18 });
     // the tarp (printed with the bay at night, the volcano) on the outer face, a sheet of netting further up
-    { const tb = new FB(552), x = S.x0 - 1.4, z0 = 150, z1 = 184, y0 = 50, y1 = 86, N = 6;
+    { const tb = new FB(552), x = S.x0 - 1.4, z0 = 160, z1 = 190, y0 = 52, y1 = 86, N = 6;
       for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const za = z0 + i * (z1 - z0) / N, zb = za + (z1 - z0) / N, ya = y1 - j * (y1 - y0) / 4, yb = ya - (y1 - y0) / 4, bw = (z, y) => x - 0.6 * Math.sin((z - z0) * 0.3) * Math.sin((y - y0) / (y1 - y0) * PI) - 0.25 * Math.sin(y * 0.4 + z * 0.2);
         tb.quad([bw(za, ya), ya, za], [bw(zb, ya), ya, zb], [bw(zb, yb), yb, zb], [bw(za, yb), yb, za], { c: 0xffffff, r: 0.8, tone: 0.06, uv: [[i / N, 1 - j / 4], [(i + 1) / N, 1 - j / 4], [(i + 1) / N, 1 - (j + 1) / 4], [i / N, 1 - (j + 1) / 4]], face: [x - 50, (ya + yb) / 2, (za + zb) / 2] }); }
       tarps.push(tb); for (const [y, z] of [[y1, z0], [y1, z1], [y0, z0], [y0, z1], [y1, (z0 + z1) / 2]]) sm.add(GEO.box(0.6, 1.4, 0.6), { pos: [x + 0.2, y, z], c: 0x1a1a1a }); }
     // what is on the decks: a builder's lamp (it lights the scaffold), buckets, a bag of cement, a wheelbarrow's tub, planks
     const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.18); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.3); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
-    workLamp(30, 90, 186); workLamp(31, 135, 200);
+    workLamp(30, 90, 180); workLamp(31, 135, 186);
+    // festoon bulbs strung along the inner standards: they light the flights (the reference's scaffold glows)
+    for (const y of [40, 85, 130]) { let p0 = null; for (let z = S.z0 + 4; z <= S.z1 - 4; z += 9) { const p = [XI - 0.6, y - 1.6 * Math.sin((z - S.z0) / 9 * PI) ** 2, z]; if (p0) tube(sm, p0, p, 0.1, 0x141216, 3); p0 = p;
+      sm.add(GEO.ico(0.42, 0), { pos: [p[0], p[1] - 0.7, p[2]], c: 0xffd890, e: 9 }); glow([p[0], p[1] - 0.7, p[2]], 2.4, lin(0xffc070), 0.35); if ((z - S.z0) % 18 < 9) bake.push({ p: [p[0] - 3, p[1] - 3, p[2]], c: lampC, k: 0.75, rad: 13 }); }
+      practicals.push({ x: XI - 3 + OX, y: y - 3, z: (S.z0 + S.z1) / 2 + OZ, color: 0xffc080, intensity: 160, flicker: 0.03, keep: true, group: 'alley' }); }
     for (const [x, y, z, c] of [[16, 45, 170, 0x2a4a8a], [20, 45, 176, 0x8a8a84], [26, 90, 46, 0x2a4a8a], [30, 135, 190, 0xb85a24]]) { sm.add(GEO.lathe([[0, 0], [1.6, 0], [2, 3.6], [2.05, 3.8]], 8), { pos: [x, y + 0.6, z], c, r: 0.6, tone: 0.12 }); }
     sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27, 46.8, 190], rot: [0, 0.3, 0], c: 0xd8ccb0, r: 0.9, tone: 0.1 }); sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27.5, 49.2, 190.5], rot: [0, 0.1, 0], c: 0xd0c4a8, r: 0.9, tone: 0.1 });
     for (let k = 0; k < 4; k++) sm.add(GEO.box(3.2, 0.5, 40), { pos: [16 + k * 0.4, 91 + k * 0.55, 165], rot: [0, 0.02 * k, 0], c: 0x9a7448, r: 0.85, tone: 0.2 });
@@ -771,7 +790,7 @@ export function buildAlleySet(game) {
     const N = 9; for (let i = 1; i < N; i++) { const t = (i + 0.5 * rd()) / N, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t - 16 * t * (1 - t), z = a[2] + (c[2] - a[2]) * t, w = 3 + rd() * 3, h = 5 + rd() * 6, col = [0xf4f0ea, 0xe8e0d8, 0x8ab0d8, 0xf0d8d0, 0xd8483a][(rd() * 5) | 0];
       ds.quad([x - w / 2, y, z - w * 0.15], [x + w / 2, y, z + w * 0.15], [x + w / 2 + 0.3, y - h, z + w * 0.15 + 0.4], [x - w / 2 + 0.3, y - h * (0.9 + 0.2 * rd()), z - w * 0.15 + 0.4], { c: col, r: 0.9, tone: 0.08, split: 0.1, face: [x, y, z - 40] }); }
     // the chain: links along a catenary, alternately turned
-    const a2 = [S.x0 + 0.6, 108, 194], c2 = [-38 + 1, 112, 186], L = 2.8, len = Math.hypot(c2[0] - a2[0], c2[2] - a2[2]), n = Math.round(len / L);
+    const a2 = [S.x0 + 0.6, 108, 188], c2 = [-38 + 1, 112, 182], L = 2.8, len = Math.hypot(c2[0] - a2[0], c2[2] - a2[2]), n = Math.round(len / L);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = [a2[0] + (c2[0] - a2[0]) * t, a2[1] + (c2[1] - a2[1]) * t - 14 * 4 * t * (1 - t), a2[2] + (c2[2] - a2[2]) * t], sl = -14 * 4 * (1 - 2 * t) / len; sm.add(GEO.torus(1.15, 0.32, 4, 8), { pos: p, rot: [i % 2 ? PI / 2 : 0, Math.atan2(c2[0] - a2[0], c2[2] - a2[2]) + PI / 2, Math.atan(sl)], scale: [1.5, 1, 1], c: 0x3a3a40, m: 0.85, r: 0.4, tone: 0.15, hue: 0 }); }
     // cables across, high up
     cable([35, 128, 120], [-38, 132, 126], 6, 2, 0.2); cable([36, 98, 20], [-35, 104, 30], 5, 1, 0.2);
@@ -839,6 +858,7 @@ export function buildAlleySet(game) {
   // the sky: a dome that rides with the lens (the moon, the stars, the castle on its hill are at infinity)
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(), fog: false, toneMapped: false, side: THREE.BackSide, depthWrite: false });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 16, 0, TAU, 0, 105 * PI / 180), skyMat); sky.name = 'alSky'; sky.renderOrder = -10; sky.frustumCulled = false; root.add(sky);
+  sky.onBeforeRender = (r, sc, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
   // smoke from the chimneys: a few soft cards that rise, drift and fade
   const smoke = makeSmoke(smokes.map(W)); root.add(smoke.mesh);
   scene.add(root);
