@@ -554,7 +554,13 @@ export function buildStoreroom(game, X) {
   B2.onImpact = (g) => { const p = B2.target; g.audio?.sfx('clang', 1.1); g.audio?.sfx('thud', 0.7); g.fx.sparks?.(p.x, 0.3, p.z, 6); g.director.shake(0.25); g.fx.dust(p.x, 0, p.z, 6, 3.5, 0.6); g.nearMiss?.(p.x, p.z, 0.6); };
   // B3: the pin swung flat at his head height right across the way - under it (the banquet trolley's numbers; flat until it is over)
   const B3 = new Hazard({ type: 'bat', kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.15, zone: [1.8, 1.2], fail: 'bonk', marker: false, slowScale: 1, lead: 90, linger: 30, sHit: sB[2] });
-  B3.anim = (tti, dt, g) => { if (g.player.sliding && tti > 0 && tti < 1.5) g.player.hold = true; };
+  B3.anim = (tti, dt, g) => {
+    const pl = g.player; if (pl.sliding && tti > 0 && tti < 1.5) pl.hold = true;
+    // (v43: up early - on the wind-up - is a longer bound that comes down past it, or a crouch that springs when a bound can carry
+    // him over: as for the low things - player.js)
+    if (tti > 0.3 && tti < 1.2 && (!pl.coilBy || pl.coilBy === B3)) { pl.coilOk = true; pl.coilBy = B3; pl.coilTti = tti; if (pl.coil && tti <= 0.7) pl.release(tti); }
+    else if (pl.coil && pl.coilBy === B3 && tti <= 0.3 && tti > -0.2) pl.release(tti);
+  };
   // (v43, the owner: the hand that swings it is low - a jump over it gets past as well as the slide under it. The arrow still says
   // down, the surer way; up, he has to be clearly off the floor as it goes under him)
   B3.rule = (pl, fg) => !pl.sliding && pl.y < 1.1 * (fg ? FORGIVE.low : 1);      // (landed() reads it: the hazards' own hits() are off in here)
