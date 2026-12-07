@@ -16,6 +16,7 @@ export const VOICE = {
     hunt: ['FERMATI!', 'LADRO!', 'IL MIO FORMAGGIO!', 'TI PRENDO!', 'TORNA QUI!', 'MALEDETTO!', 'VIENI QUA!'],
     bowl: ['ECCOTI!', 'PRESO!'],
     lost: ["DOV'È?! DOV'È ANDATO?!", 'PRENDETELO!'],                                   // where is he?! / get him!
+    alley: ['MI HAI DISTRUTTO IL RISTORANTE, TOPO MALEDETTO!', 'NOOO!'],               // (alley.js: the back door rant / the grab that misses mid-air) you destroyed my restaurant, damned mouse!
     hall: ['IL MIO VINO!', 'CAMERIERE!'],                                               // (dining.js: the old gentleman with the wine) my wine! / waiter!
   },
   // line cooks at the range and the counters (a Roman accent)

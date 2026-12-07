@@ -340,7 +340,7 @@ export function buildAlley(game, X = {}) {
       ch.position.set(f.x + (s0 < 0 ? f.fx * s0 : 0), OY, f.z); ch.rotation.set(0, f.heading, 0);
       ch.visible = t > 1.15; chef.pan.visible = t > 1.15; chef.update(dt, 0);
       if (t > 1.2 && !this.bang) { this.bang = 1; au()?.sfx('door', 1.3); au()?.sfx('crash', 0.5); dir.shake?.(0.15); }
-      if (t > 1.85 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); const hp = chef.h.headPos(_v); g.ui.bubble(ITA, 0.5, 0.11, { life: 2.6, size: 0.8, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, 0.5, 0.21, { life: 2.6, size: 0.8, kind: 'shout', tilt: 0 }); }
+      if (t > 1.85 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); const hp = chef.h.headPos(_v); g.ui.bubble(ITA, 0.5, 0.11, { life: 2.9, size: 0.8, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, 0.5, 0.21, { life: 2.9, size: 0.8, kind: 'shout', tilt: 0 }); }
       // the lens: low in the alley past the rat, at the door (the rant) - then the cut: the alley, the scaffold, the moon
       if (t < RUN0) { const k = smooth(t / RUN0); dir.free(OX + 13 + 3 * k, OY + 4 + 1.2 * k, OZ - 17 + 4 * k, OX + 32 - 1 * k, OY + 15 + 1 * k, OZ + 8, 56 - 4 * k, 0, 76); g.focusAt(OX + 35, OY + 16, OZ + 8); }
       else {
@@ -423,7 +423,7 @@ export function buildAlley(game, X = {}) {
       mouse.root.rotation.set(0, f.heading + PI * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'grab' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20;
       peek(t > 3.2); cheerRats(dt, smooth(t / 0.4), g.playTime); chef.update(dt, 0);
       if (t > 0.9 && !this.said) { this.said = 1; const p = mouse.root.position; g.say('BRAVO TOPO!', p.x + 4, p.y + 8, p.z + 4, { life: 2.2, size: 1.1, kind: 'shout' }); au()?.sfx('squeak', 1); }
-      if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); g.say('MALEDETTO!', hp.x, hp.y + 4, hp.z, { life: 1.8, size: 1.0, kind: 'shout' }); }
+      if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); g.say('MALEDETTO!', hp.x - 6, hp.y + 10, hp.z, { life: 1.8, size: 1.0, kind: 'shout' }); }
       // the lens: low over the slot's edge, in front of him: he turns, up on his hind legs with the cheese, the rats leaping about him,
       // the moon and the hill town behind; then the cut: down in the slot, looking up at the chef on the line, the rats peering over
       if (t < 3.2) { const k = smooth(t / 3.2); dir.free(OX + R.rx - 5 + 3 * k, OY + YB + 4.2 - 1.0 * k, OZ + 229 + 4 * k, f.x, f.y + 3.2 + 0.8 * k, f.z + 2, 58 - 6 * k, 0, 76); g.focusAt(f.x, f.y + 2, f.z); }

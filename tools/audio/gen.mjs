@@ -54,9 +54,11 @@ const DIR = {
   'waiter.kick': ['[startled] [shouting]', '[panicked] [shouting]', '[startled]'],
   'woman.hall': ['[screams]', '[panicked] [shouting]', '[terrified] [screams]'], 'cook.hall': ['[alarmed] [shouting]', '[panicked] [shouting]', '[shouting]'],
   'waiter.hall': ['[flustered] [shouting]', '[panicked] [shouting]', '[dramatic] [shouting]'], 'handA.hall': ['[furious] [shouting]', '[shouting]', '[battle cry] [shouting]'], 'chef.hall': ['[outraged] [shouting]', '[dismayed] [shouting]', '[shouting]'],
+  'chef.alley': ['[furious] [shouting]', '[outraged] [screaming]', '[furious] [shouting]'],
 };
 const LINE_DIR = { 'MA CHE...': ['[gasps] [stunned]', '[confused]'], 'CHE SCHIFO!': ['[disgusted]', '[disgusted] [shouting]', '[grossed out]'], 'MAMMA MIA, CHE SCHIFO!': ['[disgusted] [shouting]', '[dramatic]', '[gasps] [disgusted]'],
   'MALEDETTO TOPO!': ['[furious] [shouting]', '[angry] [shouting]', '[furious]'], 'EHI! LADRO!': ['[angry] [shouting]', '[outraged] [shouting]', '[shouting]'],
+  'NOOO!': ['[desperate] [screams]', '[anguished] [shouting]', '[screams]'],
   'AAH!': ['[startled] [screams]', '[gasps] [startled]', '[screams]'], 'SCIÒ! SCIÒ!': ['[angry] [shouting]', '[shouting]', '[annoyed] [shouting]'] };
 // sentence case (all-caps can be read as acronyms); a "...X!" joke gets the shout after the pause
 function speakable(text) {

@@ -124,7 +124,8 @@ export class App {
   // debug autopilot: does what the hints would tell a player to do
   bot() {
     const g = this.game, c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play' || this.params.has('nobot') || this.params.get('botoff') === c.name) return;      // (debug: ?nobot=1 never plays, ?botoff=<clip> sits that clip out)
-    if (c.lastHint && c.lastHint.length) g.player.input(c.lastHint[0]);
+    const [sc, sk] = (this.params.get('botskip') || ':').split(':'), skip = sc === c.name ? sk.split(',') : [];      // (debug: ?botskip=leap:left,right - in that clip it never dodges sideways)
+    if (c.lastHint && c.lastHint.length && !skip.includes(c.lastHint[0])) g.player.input(c.lastHint[0]);
   }
 
   async start() {
@@ -200,7 +201,7 @@ export class App {
           if (g.ci !== lastCi) { lastCi = g.ci; log.push(`${(i / 60).toFixed(1)}s -> ${g.clip.name}${g.clip.hazards?.length ? ' [' + g.clip.hazards.map((h) => h.item || h.type).join(',') + ']' : ''}`); }
           if (g.fails !== fails) { fails = g.fails; log.push(`${(i / 60).toFixed(1)}s FAIL ${g.failKind} in ${g.clip.name} at ${(g.clip.s ?? g.clip.t).toFixed(1)} (${g.failInfo?.hazard?.type})`); }
           if (g.state === 'results') { log.push(`${(i / 60).toFixed(1)}s results cheese=${g.cheese}/${g.pickups.total} fails=${g.fails}`); break; }
-          if (g.ci === ci && g.state === 'play' && (g.clip.type === 'run' ? g.clip.s : g.clip.t) >= val) break;
+          if (g.ci === ci && g.state === 'play' && g.fails >= (+P.get('minfails') || 0) && (g.clip.type === 'run' ? g.clip.s : g.clip.t) >= val) break;
           if (!P.has('nobot')) this.bot();
           const dt = g.update(1 / 60) ?? 0; this.ambient.update(dt, this.camera.position); this.particles.update(dt); this.lights.update(this.focus, dt);
         }
