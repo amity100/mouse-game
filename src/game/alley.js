@@ -132,7 +132,7 @@ export function buildAlley(game, X = {}) {
       const cp = app.camera.position, ax = mp.x - cp.x, az = mp.z - cp.z, L2 = ax * ax + az * az;
       if (L2 > 1) {
         const u = clamp(((BEL.p.x - cp.x) * ax + (BEL.p.z - cp.z) * az) / L2, 0, 1), qx = cp.x + ax * u, qz = cp.z + az * u;
-        let nx = BEL.p.x - qx, nz = BEL.p.z - qz; const nd = Math.hypot(nx, nz), need = 8 * (1 - smooth((u - 0.7) / 0.3));
+        let nx = BEL.p.x - qx, nz = BEL.p.z - qz; const nd = Math.hypot(nx, nz), need = 13 * (1 - smooth((u - 0.7) / 0.3));      // (his arm and the pan in his fist too)
         if (nd < need) { if (nd < 0.01) { nx = -az; nz = ax; } const l = Math.hypot(nx, nz), push = Math.min(need - nd, 34 * d1); BEL.p.x += nx / l * push; BEL.p.z += nz / l * push; step += push; }
       }
     }
@@ -365,7 +365,7 @@ export function buildAlley(game, X = {}) {
   };
   const lens = () => {      // (nobody swells in front of the lens)
     const cp = app.camera.position, r = chef.h.root.position;
-    if (Math.hypot(r.x - cp.x, r.z - cp.z) < 7.5 && Math.abs(r.y + 12 - cp.y) < 16) { chef.h.root.visible = false; chef.pan.visible = false; }
+    if (Math.hypot(r.x - cp.x, r.z - cp.z) < 11 && Math.abs(r.y + 12 - cp.y) < 16) { chef.h.root.visible = false; chef.pan.visible = false; }
   };
 
   // ================================================================== the threats (props in the look of the rest: VFACET)
