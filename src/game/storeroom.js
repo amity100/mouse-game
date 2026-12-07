@@ -620,7 +620,7 @@ export function buildStoreroom(game, X) {
     return -1;
   };
   /** any blow being struck now? (its window, with a frame's grace either side) */
-  if (typeof window !== 'undefined') window.__sr = { CT, hazards, landedDbg: (g, c) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(2); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[2] - RZ) / SP, done: CT.done[2], locked: hazards[2].locked, off: hazards[2].off, ok: (hazards[2].rule || Hazard.prototype.hits).call(hazards[2], pl, g.forgive) }; } };      // (the tests' window on the blows)
+  if (typeof window !== 'undefined') window.__sr = { CT, hazards, landedDbg: (g, c, i = 2) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(i); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[i] - RZ) / SP, done: CT.done[i], locked: hazards[i].locked, off: hazards[i].off, win: CT.win[i], ok: (hazards[i].rule || Hazard.prototype.hits).call(hazards[i], pl, g.forgive) }; } };      // (the tests' window on the blows)
   const striking = (rz) => SR.B.some((zb, i) => { const t = (zb - rz) / SP; return !CT.done[i] && !hazards[i].off && t < CT.win[i][0] + 0.06 && t > CT.win[i][1] - 0.06; });
   const ctReset = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { CT.done[i] = zb < rz; }); CT.prz = null; };
 
