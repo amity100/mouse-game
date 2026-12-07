@@ -333,7 +333,7 @@ export function buildAlley(game, X = {}) {
     drop(at('p1a', 38), 'pot'),                                             // a pot knocked off the balcony above
   ];
   const SWING = swing(at('cab1', -6));
-  const HZ2 = [drop(at('p2a', 12), 'slipper', 34), SWING, low(at('gate', 8.5))];
+  const HZ2 = [drop(at('p2a', 12), 'slipper', 34), SWING, low(at('seam', -6))];
 
   // THE SLOT. He must take off from the plank: the later, the further (his whole run-up is in it); too soon and he comes down in the
   // slot; off the end without a jump and he is over nothing. NEED: the carry to B's terrace (and a little more); a jump made more than
@@ -435,10 +435,10 @@ export function buildAlley(game, X = {}) {
   const LEDGE = { ...CK, dist: 20, height: 7, lookY: 3, ahead: 8, yaw: -0.55, fovH: CK.fovH + 8 };
   const CABLE = { ...CK, dist: 23, height: 2, lookY: 3, ahead: 9, yaw: -1.05, fovH: CK.fovH + 6 };      // (from the side: the cable across the frame, the chef at its end)
   // over the top tube and down onto the deck, from in front of him looking back: the chef hauling himself over the rail behind him;
-  // then high over the deck (the chef right behind him stays under the line of sight)
-  const FRONT = { ...CK, dist: 22, height: 6, lookY: 4, ahead: -5, yaw: -2.5, fovH: CK.fovH + 6 };
-  const HIGH = { ...CK, dist: CK.dist + 6, height: CK.height + 9, yaw: -0.35, fovH: CK.fovH + 4 };
-  const S2 = at('ac0', 0.5), S3 = at('ac0', 4.5);
+  // on across the deck to the gate with the chef behind him; cut, and on the roof from the side away from the chef
+  const FRONT = { ...CK, dist: 25, height: 9, lookY: 8, ahead: -5, yaw: -2.5, fovH: CK.fovH + 8 };
+  const SIDE = { ...CK, dist: 24, height: 14, lookY: 2, ahead: 6, yaw: -0.5, fovH: CK.fovH + 4 };      // (from the side away from the chef: he is behind, not between)
+  const S2 = at('ac0', 0.5), S3 = at('ac0', 4.5), CUT1 = m.tube0, CUT2 = at('gate', -2);
   const climb = new RunClip(game, {
     name: 'climb', path: UP, speed: SP, s0: m.go, s1: S2, hazards: HZ1,
     camKeys: [{ s: m.go, ...CK }, { s: at('g2', -6), ...CK, height: CK.height + 2 }, { s: m.crate, ...CK, height: CK.height + 4, lookY: 6, dist: CK.dist + 2 },
@@ -475,7 +475,9 @@ export function buildAlley(game, X = {}) {
   const climb2 = new RunClip(game, {
     name: 'climb2', path: UP, speed: SP, s0: S3, s1: m.seam, hazards: HZ2,
     camKeys: [{ s: S3, ...LEDGE }, { s: m.sill1, ...LEDGE }, { s: at('p2a', 2), ...PIPE }, { s: at('p2b', -2), ...PIPE, lookY: 12 }, { s: at('cab0', 5), ...CABLE },
-      { s: at('cab1', -3), ...CABLE, dist: 24, yaw: -0.8 }, { s: at('tube0', 1), ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 }, { s: at('gate', -4), ...HIGH }, { s: m.seam, ...CK, height: CK.height + 3 }],
+      { s: at('cab1', -3), ...CABLE, dist: 24, yaw: -0.8 }, { s: CUT1 - 0.02, ...CABLE, dist: 24, yaw: -0.8 }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
+      { s: CUT2 - 0.02, ...FRONT, yaw: -2.35 }, { s: CUT2, ...SIDE }, { s: m.seam, ...SIDE }],
+    onCam(g, c) { const p = c._ps ?? c.s; if ((p < CUT1 && c.s >= CUT1) || (p < CUT2 && c.s >= CUT2)) g.director.cut(); c._ps = c.s; },      // (two cuts, not a whip round him)
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       const sw = SWING.sHit, sTop = sw - 1.3 * SP;
       if (c.s > sw - 3) { CL.on = false; CL.vault = -1; setMode('chase'); const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 9), 3.95, 0); chef.back = 9; CF.backT = 7; }
@@ -485,7 +487,7 @@ export function buildAlley(game, X = {}) {
   });
   const leap = new RunClip(game, {
     name: 'leap', path: ROOF, speed: SP, s0: m.seamR, s1: m.end, hazards: [gap, grab], noArrow: true,
-    camKeys: [{ s: m.seamR, ...CK, height: CK.height + 3 }, { s: m.p0 - 4, ...CK, dist: CK.dist + 6, height: CK.height + 9, yaw: -0.35, fovH: CK.fovH + 4 }, { s: m.p1 + 3, ...CK, dist: CK.dist + 9, height: CK.height + 6, yaw: -0.6, fovH: CK.fovH + 8 }, { s: m.land + 4, ...CK, dist: CK.dist + 5, height: CK.height + 5, yaw: -0.4 }, { s: m.end, ...CK, dist: CK.dist + 2, height: CK.height + 4, yaw: -0.2 }],
+    camKeys: [{ s: m.seamR, ...SIDE }, { s: m.p0 - 4, ...CK, dist: CK.dist + 6, height: CK.height + 9, yaw: -0.35, fovH: CK.fovH + 4 }, { s: m.p1 + 3, ...CK, dist: CK.dist + 9, height: CK.height + 6, yaw: -0.6, fovH: CK.fovH + 8 }, { s: m.land + 4, ...CK, dist: CK.dist + 5, height: CK.height + 5, yaw: -0.4 }, { s: m.end, ...CK, dist: CK.dist + 2, height: CK.height + 4, yaw: -0.2 }],
     onEnter(g, c) {
       CL.on = false; CL.vault = -1; setMode('chase'); chef.startChase(ROOF, c.s - 6, 2.6, 0); chef.back = 6; CF.backT = 4; GJ.took = false;      // (on the roof he is right on him: the leap is his too)
       if (!this.told) { this.told = true; g.ui.bubble('!קפוץ בסוף הקרש', 0.5, 0.22, { life: 2.2, size: 0.95, kind: 'shout', tilt: 0 }); }
