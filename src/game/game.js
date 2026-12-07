@@ -308,8 +308,11 @@ export class Game {
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
     // (AGAIN from the end card: where a hit sends him - round 2, past the tutorial's lessons, which he has been through)
-    const R = skipIntro ? this.level.retry : null, rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
-    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.level.firstRun, s: null };
+    // (a chapter link: window.__startAt / ?from=<clip> - the run starts there, and a restart or AGAIN goes back there, not to the top)
+    const from = (typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from'), fci = from ? this.clips.findIndex((c) => c.name === from) : -1;
+    this.chapter = fci >= 0 ? { clip: from, s: undefined } : null;
+    const R = this.chapter || (skipIntro ? this.level.retry : null), rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
+    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.chapter && this.clips[this.ci].type === 'run' ? this.ci : this.level.firstRun, s: null };
     this.level.restart?.(this);      // (AGAIN from the end card: nothing of the last run left about either)
     this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter(rci >= 0 ? R.s : undefined);
     this.director.cut();
@@ -453,7 +456,7 @@ export class Game {
    *  cheese), as it was at the start - the same roll of the dice (he meets the same run again), every crumb back, the count at 0,
    *  nothing of the attempt left lying about or standing where it was. What is kept: how often he was caught, and the clock. */
   restartRun() {
-    const R = this.level.retry, ci = Math.max(0, this.clips.findIndex((c) => c.name === R.clip)), clip = this.clips[ci];
+    const R = this.chapter || this.level.retry, ci = Math.max(0, this.clips.findIndex((c) => c.name === R.clip)), clip = this.clips[ci];
     this.cheese = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.timeScale = 1;
     this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
