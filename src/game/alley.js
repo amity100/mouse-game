@@ -396,8 +396,8 @@ export function buildAlley(game, X = {}) {
   const ground = (h) => {
     const r = h.root.position; h.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
-      const l = h.j.legs[i], a = _la.setFromMatrixPosition(l.ankle.matrixWorld), fl = Math.max(floorAt(a.x - 2.4, r.y), floorAt(a.x, r.y), floorAt(a.x + 2.4, r.y)), lift = a.y - fl - 1.15; if (lift > 3.8) continue;
-      l.ankle.getWorldQuaternion(_lq); const toe = _v.set(0, 0, 1).applyQuaternion(_lq), lo = -(Math.max(0, lift) + 0.1) / 3.6; const ty = clamp(toe.y, lo, Math.min(1, (Math.max(0, lift) + 0.1) / 1.8)); if (ty !== toe.y) { toe.y = 0; toe.normalize().multiplyScalar(Math.sqrt(1 - ty * ty)); toe.y = ty; } a.y = Math.max(a.y, fl + 1.15);
+      const l = h.j.legs[i], a = _la.setFromMatrixPosition(l.ankle.matrixWorld), fl = Math.max(floorAt(a.x - 2.4, r.y), floorAt(a.x, r.y), floorAt(a.x + 2.4, r.y)), lift = a.y - fl - 1.3; if (lift > 4.2) continue;
+      l.ankle.getWorldQuaternion(_lq); const toe = _v.set(0, 0, 1).applyQuaternion(_lq), lo = -Math.max(0, lift) / 3.7; const ty = clamp(toe.y, lo, Math.min(1, Math.max(0, lift) / 1.9)); if (ty !== toe.y) { toe.y = 0; toe.normalize().multiplyScalar(Math.sqrt(1 - ty * ty)); toe.y = ty; } a.y = Math.max(a.y, fl + 1.3);
       h.step(i ? -1 : 1, a, _w.setFromMatrixPosition(l.knee.matrixWorld).addScaledVector(_q.set(Math.sin(h.root.rotation.y), 0.3, Math.cos(h.root.rotation.y)), 3), toe, _lc.set(0, 1, 0));
     }
   };
