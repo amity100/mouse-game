@@ -148,10 +148,20 @@ export class UI {
   /** comic speech bubble at a screen position (0..1). Returns the element. */
   bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {
     const b = el('div', `bubble ${kind}`, `<span>${text}</span>`);
-    b.style.left = (x * 100) + '%'; b.style.top = (y * 100) + '%';
     b.style.setProperty('--s', size); b.style.setProperty('--r', (tilt ?? (Math.random() * 14 - 7)) + 'deg');
     this.bubbles.append(b);
-    const rec = { el: b, life, t: 0 };
+    // keep it whole on the screen, clear of the HUD, and never on top of a line that is still up (it stacks under it)
+    const P = b.offsetParent || document.body, W = P.clientWidth || innerWidth, H = P.clientHeight || innerHeight, sp = b.firstChild;
+    const bw = sp.offsetWidth * size * 1.06 + 8, bh = sp.offsetHeight * size * 1.1 + 6, m = 12, top = 0.12 * H;
+    const cl = (v, a, z) => (a > z ? (a + z) / 2 : Math.min(z, Math.max(a, v)));
+    let px = cl(x * W, bw / 2 + m, W - bw / 2 - m), py = cl(y * H, top + bh / 2, H - bh / 2 - m);
+    for (let k = 0; k < 4; k++) {
+      const o = this.live.find((r) => !r.out && r.box && Math.abs(r.box.x - px) < (r.box.w + bw) / 2 && Math.abs(r.box.y - py) < (r.box.h + bh) / 2);
+      if (!o) break;
+      py = o.box.y + (o.box.h + bh) / 2 + 4; if (py > H - bh / 2 - m) { py = cl(o.box.y - (o.box.h + bh) / 2 - 4, top + bh / 2, H - bh / 2 - m); break; }
+    }
+    b.style.left = px + 'px'; b.style.top = py + 'px';
+    const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh } };
     this.live.push(rec);
     return rec;
   }
