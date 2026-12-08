@@ -324,6 +324,7 @@ export class Game {
     if (this.ci >= this.clips.length) { this.finish(); return; }
     const prev = this.clip; this.clip = this.clips[this.ci];
     this.clip.enter(undefined, prev);
+    if (this.clip.prime) this.clip.onUpdate?.(this, this.clip, 0, 0);      // (v56: a cut's first frame is already the new shot - its lens set before the director moves)
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
   }
   finish() {

@@ -578,12 +578,11 @@ export function buildAlleySet(game) {
     room(m(u0, 0.05, -4.5), m(u1, 0.05, -4.5), m(u1 + 6, 0.05, -D), m(u0 - 4, 0.05, -D), 0x8a5a3e, 0.35);
     for (let i = 0; i < 3; i++) { sm.add(GEO.box(16, 0.6, 3), { pos: m(DOOR.uc + 2, 12 + i * 7, -D + 1.6), rot: [0, L1.yaw, 0], c: 0x5a3a24, r: 0.8 }); for (let k = 0; k < 5; k++) sm.add(GEO.cyl(0.7, 0.7, 3 + rd() * 1.5, 6), { pos: m(DOOR.uc - 5 + k * 3.5, 14 + i * 7, -D + 1.6), c: [0x2a4a22, 0x5a1a1a, 0xd8c8a0][(k + i) % 3], r: 0.2, tone: 0.15, e: 0.2 }); }
     for (let k = 0; k < 4; k++) sm.add(GEO.cyl(2 - k * 0.3, 1.6 - k * 0.3, 0.6, 10), { pos: m(DOOR.uc - 4 + k * 3.2, 25, -D + 0.6), rot: [PI / 2, L1.yaw, 0], ...COPPERP, e: 0.35 });
-    // the leaf, swung in against the reveal
-    const a = 1.35, hu = u1 - 0.4, P = (t, v, n) => m(hu - t * Math.cos(a) - n * Math.sin(a) * 0, v, -4.2 - t * Math.sin(a) + n);
-    for (let i = 0; i < 5; i++) { const t0 = i * DOOR.hw * 2 / 5 + 0.08, t1 = (i + 1) * DOOR.hw * 2 / 5 - 0.08; ds.quad(P(t0, 0.3, 0), P(t1, 0.3, 0), P(t1, DOOR.vA + 3, 0), P(t0, DOOR.vA + 3, 0), { c: [0x4a2e1c, 0x55341f, 0x3e2618][i % 3], r: 0.85, tone: 0.18, face: m(DOOR.uc, 12, 20) }); }
+    // (v56: the leaf is the game's - shut, until the chef bursts it open: game/alley.js)
     bake.push({ p: m(DOOR.uc, 16, -12), c: deep, k: 1.5, rad: 16 }, { p: m(DOOR.uc, 4, 8), c: warm, k: 1.3, rad: 18 }, { p: m(DOOR.uc, 2, 24), c: warm, k: 0.55, rad: 30 });
     glow(m(DOOR.uc, 14, -6), 34, lin(0xff9a40), 0.12); wetL(m(DOOR.uc, 14, -2), 7, lin(0xffa050), 1.4);
     practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 9 + OX, y: 27, z: DOOR.uc + OZ, color: 0xffa860, intensity: 170, flicker: 0.12, keep: true, group: 'alley' });
+    practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 15 + OX, y: OY + 19, z: DOOR.uc - 8 + OZ, color: 0xffb27a, intensity: 0, flicker: 0.05, keep: true, group: 'alley', faceKey: true });      // (v56: the lantern's light on the chef's face at the door - up only while he rants)
     // a step of worn stone at the threshold, a crate of empties and a bin by the door
     sh.add(GEO.cbox(6, 1.4, DOOR.hw * 2 + 3, 0.3), { pos: m(DOOR.uc, 0.7, 2), c: 0xa89a88, r: 0.7, tone: 0.12 });
   }
@@ -956,7 +955,7 @@ export function buildAlleySet(game) {
   };
   const reset = () => { time = 0; };
   const anchors = { ...A, O: [...A.O], W };
-  return { root, update, reset, enter, leave, anchors, mood: M, wet, practicals, stats, meshes, env, shade, sky, get entered() { return !!saved; } };
+  return { root, update, reset, enter, leave, anchors, mood: M, wet, practicals, faceKey: rigPracticals.find((p) => p.faceKey), stats, meshes, env, shade, sky, get entered() { return !!saved; } };
 }
 /** chimney smoke: soft billboards that rise from each pot, drift with the air, grow and fade (one draw call) */
 function makeSmoke(src) {
