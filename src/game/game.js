@@ -33,7 +33,11 @@ const RETRY_OPEN = 0.36;
 // speed - every second of the reading 1.25 s for the player. People, things and the rat alike (so nothing gets out of step), and
 // gently enough not to read as slow motion: no tunnel, no grade, the music at its own speed. (A threat with noReact keeps its own.)
 const REACT = { ease: 0.2, pre: 0.25, ramp: 0.45 };
-const LIVES = 3;      // hits he can take in a run before it is back to the start (for now, while the game is being tried out: 3)
+const LIVES = 3;
+// NO SLOW MOTION (the owner, v61: "nothing in the game in slow motion - it ruins the cinema"). The world always runs at its own
+// speed; what gives the time to react instead is READING the threat earlier: its aim, its mark and the hint come READ_K earlier
+// than its motion (hazards.js), so the throw itself flies at its real speed.
+const READ_K = 1.25;      // hits he can take in a run before it is back to the start (for now, while the game is being tried out: 3)
 const IN_BUF = 0.25;      // a swipe made while he cannot act (the iris, a cut) still counts if the run resumes within this
 const _taken = new Set();
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _sphere = new THREE.Sphere();
@@ -197,7 +201,7 @@ export class RunClip {
     // (REACT: the ease from just before the first tell of any threat ahead until it has passed)
     let rk = 0;
     for (const h of this.hazards) { if (h.off || h.passed || h.noReact) continue; const t = (h.sHit - this.s) / this.speed, tell = Math.max(h.lockAt, h.tele) + REACT.pre; rk = Math.max(rk, smooth((tell + REACT.ramp - t) / REACT.ramp) * (1 - smooth((-0.05 - t) / 0.25))); }
-    g.reactTarget = 1 - REACT.ease * rk;
+    g.reactTarget = g.dodgeSlow ? 1 - REACT.ease * rk : 1;      // (v61: no easing of the world either - the reading comes earlier instead: READ_K)
     let hint = null;
     if (need === 'up' || need === 'down') hint = [need];
     else if (need === 'lane') {
@@ -256,7 +260,8 @@ export class Game {
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0; this.react = 1; this.reactTarget = 1;
-    this.dodgeSlow = !!app.params?.has('oldgame');      // (the rejected old level keeps its slow-motion dodges)
+    this.dodgeSlow = !!app.params?.has('oldgame');
+    this.readK = this.dodgeSlow ? 1 : READ_K;      // (the rejected old level keeps its slow-motion dodges)
     // LIVES: the first hits only rewind him a couple of seconds (to just before what got him); the last one sends him back to the
     // start of the run, and he has them all again. ?lives=1: one hit = back to the start. &rewind=1 (tests) / oldgame: never back.
     this.maxLives = app.params?.has('rewind') || app.params?.has('oldgame') ? Infinity : Math.max(1, Math.round(+(app.params?.get('lives') ?? LIVES)) || LIVES);
@@ -309,7 +314,7 @@ export class Game {
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
-    this.seen = {};
+    this.seen = {}; this.sceneCi = undefined; this.cheeseAtScene = 0;
     this.pickups.restoreAll(); this.pickups.clearDyn();
     this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.level.reroll?.(this);
@@ -334,6 +339,8 @@ export class Game {
     this.clip.enter(undefined, prev);
     if (this.clip.prime) this.clip.onUpdate?.(this, this.clip, 0, 0);      // (v56: a cut's first frame is already the new shot - its lens set before the director moves)
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
+    // (v61: a new scene - the storeroom, the dining room, the alley - is a fresh start: all his hearts back, and that is where the last one sends him)
+    if (this.level.scenes?.includes(this.clip.name)) { this.sceneCi = this.ci; this.cheeseAtScene = this.cheese; if (this.lives < this.maxLives) { this.lives = this.maxLives; this.oneHit = this.maxLives <= 1; this.ui.setLives?.(this.lives, this.maxLives); } }
   }
   finish() {
     this.state = 'results';
@@ -467,8 +474,10 @@ export class Game {
    *  cheese), as it was at the start - the same roll of the dice (he meets the same run again), every crumb back, the count at 0,
    *  nothing of the attempt left lying about or standing where it was. What is kept: how often he was caught, and the clock. */
   restartRun() {
-    const R = this.chapter || this.level.retry, ci = Math.max(0, this.clips.findIndex((c) => c.name === R.clip)), clip = this.clips[ci];
-    this.cheese = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
+    const R0 = this.chapter || this.level.retry, c0 = Math.max(0, this.clips.findIndex((c) => c.name === R0.clip));
+    const atScene = this.sceneCi !== undefined && this.sceneCi > c0;      // (v61: back to the start of the scene he is in, not the top of the film)
+    const ci = atScene ? this.sceneCi : c0, clip = this.clips[ci], R = atScene ? { clip: clip.name, s: clip.type === 'run' ? clip.s0 : undefined } : R0, keep = atScene ? this.cheeseAtScene || 0 : 0;
+    this.cheese = keep; this.cheeseAtCp = keep; this.ui.setCheese(keep, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.timeScale = 1;
     this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);      // (back at the start: all his lives again)
@@ -488,7 +497,7 @@ export class Game {
     if (this.hidden || this.paused) return;
     this.clockT = (this.clockT || 0) + dtReal;
     // time scale: slow motion + hit-stop
-    let slowWant = this.slowTarget;
+    let slowWant = this.dodgeSlow ? this.slowTarget : 1;      // (v61: the film has none - clips may still ask, it is not done)
     if (this.rampT > 0) { this.rampT -= dtReal; if (this.state === 'play') slowWant = Math.min(slowWant, this.rampScale); }
     this.timeScale = damp(this.timeScale, slowWant, slowWant < this.timeScale ? 16 : 7, dtReal);
     let ts = this.timeScale;

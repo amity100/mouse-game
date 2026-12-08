@@ -454,7 +454,7 @@ export function buildAlley(game, X = {}) {
     // (from his fist he is out of the lens, down in the street: so where it comes down is marked on the cloth, as on the pipes - a warm rim, a dark lane-wide slab)
     if (fromHand) { const geo = new THREE.PlaneGeometry(1, 1), mat = (c, i) => new THREE.MeshBasicMaterial({ map: blob(0.25, 1.3), color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); h.mark = [0, 1].map((i) => { const q = hold(new THREE.Mesh(geo, mat(i ? 0x05030a : 0xffb060, i))); q.renderOrder = 2 + i; return q; }); }
     const lay = (tti) => {
-      const lane = (h.lanes[0] ?? 0) * L.lane, k = h.locked && !h.slammed ? clamp(1 - tti / 0.95) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k); if (k <= 0.01) { for (const q of h.mark) q.visible = false; return; }
+      const lane = (h.lanes[0] ?? 0) * L.lane, k = h.locked && !h.slammed ? clamp(1 - tti / (0.95 * (game.readK || 1))) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k); if (k <= 0.01) { for (const q of h.mark) q.visible = false; return; }
       const b = W(h.sHit, lane, _w), t = W(h.sHit + 1.5, lane, _v).sub(W(h.sHit - 1.5, lane, _q)).normalize(), r = W(h.sHit, lane + 1, _q).sub(b).normalize(), n = _h.crossVectors(r, t).normalize(); if (n.y < 0) { n.negate(); r.negate(); }
       h.mark.forEach((q, i) => { q.visible = true; q.quaternion.setFromRotationMatrix(_m4.makeBasis(r, t, n)); q.position.copy(b).addScaledVector(n, 0.12 + 0.05 * i); const w = i ? L.lane * (1.55 + 0.3 * e) : L.lane * (2.9 - 0.5 * e); q.scale.set(w, w * 1.25, 1); q.material.opacity = i ? 0.95 * e : 0.2 + 0.3 * e; });
     };
@@ -496,7 +496,7 @@ export function buildAlley(game, X = {}) {
       mm.visible = h.flying && tti > -0.7;
       if (h.flying && tti > 0) { const u = 1 - tti / Fl; mm.position.lerpVectors(h.a0, b, u); mm.position.x += 2.2 * Math.sin(PI * u) + 1.4 * u; mm.rotation.set(tti * 30, 0, PI / 2 - 0.3); }
       else if (h.flying) { const u = -tti; mm.position.set(b.x + 1.4 + 13 * u, b.y + 9 * u - 0.5 * GRAV * u * u, b.z - 5 * u); mm.rotation.set(u * 17, u * 9, 1.2); }      // (off the pipe, out and down into the alley)
-      const k = h.locked ? clamp(1 - tti / 0.95) * (1 - smooth(-tti / 0.25)) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k);      // (the shadow on the pipe - just off its face, the wall behind is all pipe -: soft and wide, then a dark lane-wide slab, as on the floors)
+      const k = h.locked ? clamp(1 - tti / (0.95 * (game.readK || 1))) * (1 - smooth(-tti / 0.25)) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k);      // (the shadow on the pipe - just off its face, the wall behind is all pipe -: soft and wide, then a dark lane-wide slab, as on the floors)
       h.mark.forEach((q, i) => { q.visible = k > 0.01; q.position.set(OX + RX + 0.25 + 0.06 * i, b.y + 1, b.z); const w = i ? L.lane * (0.95 + 0.25 * e) : L.lane * (2.0 - 0.5 * e); q.scale.set(w, w * 1.5, 1); q.material.opacity = i ? 0.95 * e : 0.16 + 0.26 * e; });
       if (tti <= 0 && !h.slammed) { h.slammed = true; if (h.flying) { au()?.sfx('clang', 1.1); game.fx.dust(b.x + 0.5, b.y, b.z, 6, 3, 0.5); dir.shake?.(0.12); } }
     };
@@ -540,7 +540,8 @@ export function buildAlley(game, X = {}) {
   };
   gap.onReset = () => { GJ.took = false; GJ.d = 99; };
   // THE GRAB: in the air, the chef's hand closes on the lane he is in (twist away: left or right)
-  const grab = mk({ type: 'grab', kind: 'lane', aim: 'player', lockAt: 0.62, tele: 0.75, zone: [1.6, 1.6], fail: 'squash', sHit: lerp(m.p1, m.land, 0.42), noTrail: true, slowScale: 1 });
+  const grab = mk({ type: 'grab', kind: 'lane', aim: 'player', lockAt: 0.9, tele: 1.0,      // (v61: no slow motion on his hand any more - it is read earlier instead)
+    zone: [1.6, 1.6], fail: 'squash', sHit: lerp(m.p1, m.land, 0.42), noTrail: true, slowScale: 1 });
   grab.onLock = (g) => {
     CF.grab = WR(grab.sHit, (grab.lanes[0] ?? 0) * L.lane, new THREE.Vector3()); CF.grab.y = mouse.root.position.y + 1;
     if (!grab.told) { grab.told = true; g.ui.clearBubbles(); g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.4, size: 0.95, kind: 'shout', tilt: 0 }); }

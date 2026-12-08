@@ -14,7 +14,7 @@ const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { th
 // FORGIVING HITS (the owner, with one hit = back to the start: "much more forgiving"): a near miss is a dodge. Only a rat clearly
 // in the path is hit: well inside the lane it lands on (not just brushing its edge), well inside its length along the run, and
 // for something low, under the top of a jump that has hardly started. (game.forgive: off for the old level)
-export const FORGIVE = { lat: 0.4, along: 0.72, low: 0.62 };
+export const FORGIVE = { lat: 0.36, along: 0.66, low: 0.62 };      // (v61: a little more forgiving, now that nothing slows down)
 
 // ------------------------------------------------------------- ground markers: the shadow tells where it will land
 // No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark shadow as wide as the lane it will
@@ -98,10 +98,10 @@ export class Hazard {
   wantsSlow(game) { return this.slow !== false; }
   update(s, dt, game, clip) {
     if (this.off) return null;                 // this run plays the alternative gag instead
-    const tti = (this.sHit - s) / clip.speed, pl = game.player;
+    const tti = (this.sHit - s) / clip.speed, pl = game.player, rt = tti / (game.readK || 1);      // (rt: the READING clock - aim, mark, hint come readK earlier; the motion keeps tti)
     if (s < this.sHit - this.lead || s > this.sHit + (this.linger ?? 60)) { if (this.active) { this.active = false; this.onHide?.(game); } return null; }
     if (!this.active) { this.active = true; this.onShow?.(game, clip); }
-    if (!this.locked && tti <= this.lockAt) { this.locked = true; this.lanes = this.pickLanes(pl.lane, game.rng); this.onLock?.(game, clip); }
+    if (!this.locked && rt <= this.lockAt) { this.locked = true; this.lanes = this.pickLanes(pl.lane, game.rng); this.onLock?.(game, clip); }
     this.anim?.(tti, dt, game, clip);
     if (!this.impacted && tti <= 0) { this.impacted = true; this.onImpact?.(game, clip); }
     if (this.passed) return null;
@@ -119,16 +119,16 @@ export class Hazard {
     if (this.kind === 'low' && pl.air && s > this.sHit - this.zone[0] - 0.7 * clip.speed && s < this.sHit + this.zone[1]) pl.overLow = true;      // (he is going over it: a swipe down waits for the landing)
     if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
     // ground marker
-    if (this.marker && tti < this.tele + 0.25 && tti > -0.1) {
-      const k = clamp(1 - tti / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
+    if (this.marker && rt < this.tele + 0.25 && tti > -0.1) {
+      const k = clamp(1 - rt / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
       if (this.lanes.length === 3 && this.kind !== 'lane') game.markers.show(f.x, f.y, f.z, k, L.lane * 3.2, 1.6, -f.heading, this.shadow ? k : 0, this.glow ?? 1);
       else for (const l of this.lanes) game.markers.show(f.x + f.rx * l * L.lane, f.y, f.z + f.rz * l * L.lane, k, this.markerSize[0], this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1);
     }
-    if (tti < this.tele && tti > 0) {
+    if ((this.kind === 'lane' ? rt : tti) < this.tele && tti > 0) {      // (a step aside can be read early; a jump or a slide is about WHEN - its call keeps the motion's clock)
       return { blocked: this.kind === 'lane' ? this.lanes : null, hot: s >= this.sHit - this.zone[0], danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
     }
     // a little earlier it already counts as "that lane is taken", so dodging one threat never suggests stepping under the next
-    if (this.kind === 'lane' && !this.noPre && tti > 0 && tti < this.tele + 0.7) return PRE.set(this.lanes);
+    if (this.kind === 'lane' && !this.noPre && tti > 0 && rt < this.tele + 0.7) return PRE.set(this.lanes);
     // ...and for the instant after it lands the spot is still deadly: the lane stays taken until he is past it
     if (this.kind === 'lane' && this.postPre !== false && tti <= 0 && s <= this.sHit + this.zone[1]) return PRE.set(this.lanes, true);      // (postPre false: a thing that is gone the instant it lands - the plates)
     return null;
