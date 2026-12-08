@@ -361,8 +361,8 @@ function tarpTex() {
  */
 export function buildAlleySet(game) {
   const app = game.app, scene = game.scene, M = NIGHT, rd = rng(4242), [OX, OY, OZ] = A.O;
-  const sh = new FB(501), fl = new FB(502), sm = new FB(503), ds = new FB(504), fo = new FB(505), far = new FB(506);     // shell (walls), wet floor, small solid dressing, double-sided (shutters, cloth, awning), foliage, the far rows
-  for (const b of [sh, sm, far]) b.dent = M.dent;
+  const sh = new FB(501), fl = new FB(502), sm = new FB(503), ds = new FB(504), fo = new FB(505), far = new FB(506), cb = new FB(507);     // shell (walls), wet floor, small solid dressing, double-sided (shutters, cloth, awning), foliage, the far rows
+  for (const b of [sh, sm, far, cb]) b.dent = M.dent;
   const bake = [], wet = [], practicals = [], glows = [], signs = [], tarps = [];
   const warm = lin(0xffa456), lampC = lin(0xffb466), winC = lin(0xffa04a), deep = lin(0xff8a3a);
   const W = (p) => [p[0] + OX, p[1] + OY, p[2] + OZ];
@@ -683,7 +683,7 @@ export function buildAlleySet(game) {
     pipeRun(U.p2 - 3, 12, 138, 0.85, COPPERP); drainpipe(R1, U.p2, 142, { r: 1.3 }); pipeRun(U.p2 + 3, 0, U.box[1] - 3, 0.7, CONDUIT);
     R1.box(sm, U.box[0], U.box[1], 1.6, 5.4, 6, 3.2, { c: 0x9a9a90, r: 0.6, tone: 0.12 }, 0.3); R1.box(sm, U.box[0], U.box[1] + 1.2, 3.25, 3.6, 1.2, 0.2, { c: 0xd8c020, r: 0.6 }, 0.1);
     // the builders' power cable: out of the box, across the alley, lashed round the standard's head
-    { let p0 = null; const N = 30; for (let i = 0; i <= N; i++) { const p = cableAt(i / N); if (p0) tube(sm, p0, p, 0.34, 0xd2601a, 5, { r: 0.5, tone: 0.14 }); p0 = p; }
+    { let p0 = null; const N = 30; for (let i = 0; i <= N; i++) { const p = cableAt(i / N); if (p0) tube(cb, p0, p, 0.34, 0xd2601a, 5, { r: 0.5, tone: 0.14 }); p0 = p; }      // (a mesh of its own: the game whips it)
       const b = U.cab.b; for (let k = 0; k < 3; k++) sm.add(GEO.torus(0.75, 0.22, 4, 8), { pos: [b[0] + 0.3, b[1] - 0.5 - k * 0.55, b[2]], rot: [PI / 2, 0, 0], c: 0xd2601a, r: 0.5 });
       sm.add(GEO.box(1.4, 2.2, 1.4), { pos: [b[0] + 0.3, b[1] - 3.3, b[2]], c: 0x2a2a2a }); }
   }
@@ -833,7 +833,7 @@ export function buildAlleySet(game) {
     const a2 = [S.x0 + 0.6, 108, 188], c2 = [-38 + 1, 112, 182], L = 2.8, len = Math.hypot(c2[0] - a2[0], c2[2] - a2[2]), n = Math.round(len / L);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = [a2[0] + (c2[0] - a2[0]) * t, a2[1] + (c2[1] - a2[1]) * t - 14 * 4 * t * (1 - t), a2[2] + (c2[2] - a2[2]) * t], sl = -14 * 4 * (1 - 2 * t) / len; sm.add(GEO.torus(1.15, 0.32, 4, 8), { pos: p, rot: [i % 2 ? PI / 2 : 0, Math.atan2(c2[0] - a2[0], c2[2] - a2[2]) + PI / 2, Math.atan(sl)], scale: [1.5, 1, 1], c: 0x3a3a40, m: 0.85, r: 0.4, tone: 0.15, hue: 0 }); }
     // cables across, high up
-    cable([35, 128, 120], [-38, 132, 126], 6, 2, 0.2); cable([36, 98, 20], [-35, 104, 30], 5, 1, 0.2);
+    cable([35, 104, 120], [-38, 108, 126], 6, 2, 0.2);      // (under the builders' cable, clear of the man hanging from it) cable([36, 98, 20], [-35, 104, 30], 5, 1, 0.2);
   }
 
   // ================================================================== the paving: big wet basalt setts (each its own tone and tilt; bevelled near his way), a gutter down the middle
@@ -886,7 +886,7 @@ export function buildAlleySet(game) {
   const root = new THREE.Group(); root.name = 'alleySet'; root.visible = false;
   const meshes = {
     floor: fl.mesh(matFloor, shade, { cast: false, name: 'alFloor' }), shell: sh.mesh(mat, shade, { cast: false, name: 'alShell' }), small: sm.mesh(mat, shade, { cast: false, name: 'alSmall' }),
-    ds: ds.mesh(matDS, shade, { cast: false, name: 'alCloth' }), foliage: fo.mesh(matDS, shade, { cast: false, name: 'alFoliage' }), far: far.mesh(mat, shade, { cast: false, name: 'alFar' }),
+    ds: ds.mesh(matDS, shade, { cast: false, name: 'alCloth' }), foliage: fo.mesh(matDS, shade, { cast: false, name: 'alFoliage' }), far: far.mesh(mat, shade, { cast: false, name: 'alFar' }), cable: cb.mesh(mat, shade, { cast: false, name: 'alCable' }),
   };
   const sMat = makeFacetMaterial({ map: signTex() }), tMat = makeFacetMaterial({ map: tarpTex(), side: THREE.DoubleSide });
   meshes.sign = signs[0].mesh(sMat, shade, { cast: false, name: 'alSign' }); meshes.tarp = tarps[0].mesh(tMat, shade, { cast: false, name: 'alTarp' });

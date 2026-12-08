@@ -264,6 +264,30 @@ export class Human {
     a.el.quaternion.setFromUnitVectors(DOWN, f);
     const S = i === 0 ? 'L' : 'R'; half(this.B['shH' + S], a.sh); half(this.B['elH' + S], a.el);
   }
+  /**
+   * The same for a leg: put an ankle at a world position (a boot on a rung, a pipe, a wall). side: +1 left / -1 right. pole: a
+   * world-space hint for the knee. toe / up (optional, world directions): where the foot points and what the top of it faces - the
+   * sole is the other way. Call after apply(), every frame it is wanted (apply() poses the leg by angles again).
+   */
+  step(side, target, pole = null, toe = null, up = null) {
+    const i = side > 0 ? 0 : 1, l = this.j.legs[i], S = i === 0 ? 'L' : 'R', parent = l.hip.parent; parent.updateWorldMatrix(true, false);
+    const inv = _m1.copy(parent.matrixWorld).invert(), t = _v1.copy(target).applyMatrix4(inv).sub(l.hip.position);
+    const A = l.knee.position.length(), Bn = l.ankle.position.length();
+    let d = t.length(); const dn = clamp(d, Math.abs(A - Bn) + 0.05, A + Bn - 0.02);
+    if (d < 1e-4) t.set(0, -1, 0); else t.multiplyScalar(dn / d); d = dn;
+    const tn = _v2.copy(t).normalize(), pl = _v3;
+    if (pole) pl.copy(pole).applyMatrix4(inv).sub(l.hip.position); else pl.set(side, 0, 3);
+    pl.addScaledVector(tn, -pl.dot(tn)); if (pl.lengthSq() < 1e-6) pl.set(0, 0, 1); pl.normalize();
+    const ang = Math.acos(clamp((A * A + d * d - Bn * Bn) / (2 * A * d), -1, 1)), u = _v4.copy(tn).multiplyScalar(Math.cos(ang)).addScaledVector(pl, Math.sin(ang));
+    l.hip.quaternion.setFromUnitVectors(DOWN, u);
+    const f = _v5.copy(t).addScaledVector(u, -A).normalize().applyQuaternion(_q1.copy(l.hip.quaternion).invert());
+    l.knee.quaternion.setFromUnitVectors(DOWN, f);
+    half(this.B['hipH' + S], l.hip); half(this.B['kneeH' + S], l.knee);
+    if (toe) {      // the foot: its toes (+z) along toe, its top (+y) as near up as that allows
+      l.ankle.parent.updateWorldMatrix(true, false); const z = _v1.copy(toe).normalize(), x = _v2.crossVectors(up || _v3.set(0, 1, 0), z).normalize(), y = _v3.crossVectors(z, x);
+      l.ankle.quaternion.setFromRotationMatrix(_m1.makeBasis(x, y, z)).premultiply(l.ankle.parent.getWorldQuaternion(_q1).invert());
+    }
+  }
   ikOff(side) { const i = side > 0 ? 0 : 1; this.ikOn[i] = false; }
   handPos(side, out = new THREE.Vector3()) { const a = this.j.arms[side > 0 ? 0 : 1]; a.hand.updateWorldMatrix(true, false); return out.set(0, -1.6, 0.3).applyMatrix4(a.hand.matrixWorld); }
   headPos(out = new THREE.Vector3()) { this.j.head.updateWorldMatrix(true, false); return out.set(0, HEAD_Y, 0).applyMatrix4(this.j.head.matrixWorld); }
