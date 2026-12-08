@@ -217,7 +217,7 @@ export function buildAlley(game, X = {}) {
   const sT = at('p1a', 44), sW = at('cab0', 24), KEYS = [];
   const key = (s, c) => KEYS.push([s, c]), go = (c1, v) => { const [s0, c0] = KEYS[KEYS.length - 1]; key(s0 + (c1 - c0) / v * SP, c1); };
   key(at('aw1', -6), 0); key(at('p1a'), 4); key(sT - 20.5, 25);      // (up under him, his hat at the rat's tail)
-  key(sT + 5, 25); key(S2, 25 + (S2 - sT - 5) / SP * 24); key(S3, 61);      // (stopped for the throw - all four on their holds at 25 -; then after him at 24 a second)      // (S2..S3: the look back - chefup places him by its own clock)
+  key(sT + 8, 25); key(S2, 25 + (S2 - sT - 8) / SP * 24); key(S3, 61);      // (stopped for the throw - all four on their holds at 25 -; then after him at 24 a second)      // (S2..S3: the look back - chefup places him by its own clock)
   go(99, 23); go(CWM.gut, 20);      // up to the gutter and along it: at its end as the rat goes out on the cable
   key(sW + 1.5, CWM.gut); go(CWM.cb0, 20); go(CWM.cj, 22); go(CWM.rail, 20);      // the whip; out along the cable; onto the tube
   const CS2 = KEYS[4][1], sV0 = KEYS[KEYS.length - 1][0] + 3, VD = 1.1, sV1 = sV0 + VD * SP;
