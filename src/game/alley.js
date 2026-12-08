@@ -1,17 +1,19 @@
 // ACT 3 - "Vico del Forno": out of the trattoria's back door into the night alley of the owner's picture (src/look/alley.js builds
 // it). The head chef bursts out after him, out of his mind, the pan in his fist: MI HAI DISTRUTTO IL RISTORANTE, TOPO MALEDETTO!
 // The rat goes UP - the way a rat goes up a house, not the way a man does: a crate of empties, a wheelie bin, the red-and-white awning,
-// three pipes up the wall (pans flung up after him, a pot knocked off above), an air-conditioner, a window sill, three more pipes at
-// the corner of the house (an old woman's slipper), and the builders' power cable across the alley, ten metres up, to the head of the
-// scaffold. The chef takes the man's way: he runs across and goes straight up the OUTSIDE of the scaffold, hand over hand, to meet him
-// where the cable is tied - a swing of the pan along the cable. Then the scaffold's top tube, the deck, the gate onto the roof, the
+// three pipes up the wall, an air-conditioner, a window sill, three more pipes at the corner of the house, and the builders' power
+// cable across the alley, ten metres up, to the head of the scaffold. The chef goes after him the way a MAN can go up that wall
+// (v58): from the street - a pan flung up at the awning - to the foot of the big drainpipe and up it under the rat (a pan flung up
+// the pipes: step to another), on up it to the gutter and along the gutter by his hands while the rat runs the sill and the corner
+// pipes below him; at the gutter's end he whips the cable the rat is out on (over the wave), goes out along it hand over hand and
+// over the scaffold's guard rail onto the deck behind him. Then the gate onto the roof, the
 // builders' plank laid over the parapet - and THE SLOT between the houses: jump at the very end of the plank (too soon and he comes
 // down in the slot), and in the air the chef, who has thrown himself after him, grabs for him: twist away. On the far roof the
 // alley's rats cheer; the chef hangs off a washing line.
 //   alley   (cine) the door, the rant (Italian, and in Hebrew), the red house and the rat's way up it
 //   climb   (run)  the street, the crate, the bin, the awning, the first pipes, onto the air-conditioner
 //   chefup  (cine) the rat on the air-conditioner looks back down: the chef right under him, coming up the pipe
-//   climb2  (run)  the sill, the corner pipes, the cable (his swing), the top tube, the deck, the gate, the roof
+//   climb2  (run)  the sill, the corner pipes, the cable (the whip), the top tube, the deck, the gate, the roof
 //   leap    (run)  the run-up, the plank, the slot, the grab in the air
 //   cheer   (cine) the rats; the chef on the line
 // Two routes: UP (a Path3 - 3D distance, up walls and along the cable) from the door to the roof, and ROOF (a Path, as every run
@@ -125,7 +127,7 @@ export function buildAlley(game, X = {}) {
   // clear of the awning: it is lower than his hat) to the foot of the big drainpipe, flinging a pan up at the awning as he goes.
   // Where he is, is a function of where the rat is: at the pipe as the rat leaves the awning for it.
   // (BEL.thr: the time since a throw began; the pan in his fist is gone from the release until he has another out of his apron)
-  const BEL = { p: new THREE.Vector3(), thr: -1, move: 0, s: 0, s0: 0, way: [[0, 0], [5.2, 40], [1.5, 49], [0, 57], [-12, 71.5], [A.xR + 12.4, U.p1 + 2.8]], len: [] };
+  const BEL = { p: new THREE.Vector3(), thr: -1, move: 0, s: 0, s0: 0, way: [[0, 0], [4.4, 40], [0.5, 49], [0, 57], [-12, 71.5], [A.xR + 12.4, U.p1 + 2.8]], len: [] };
   const toBelow = (s, x, z) => { BEL.s = BEL.s0 = Math.min(s, at('aw1', -24)); BEL.way[0] = [x - OX, z - OZ]; BEL.len = BEL.way.map((q, i, w) => i ? Math.hypot(q[0] - w[i - 1][0], q[1] - w[i - 1][1]) : 0); BEL.thr = -1; BEL.move = 0; setMode('below', belowScript, belowPost); };
   const belowAt = (s, out) => {
     const tot = BEL.len.reduce((a, b) => a + b, 0), u = clamp((s - BEL.s0) / (at('aw1', -7) - BEL.s0)); let d = tot * (1.15 * u - 0.15 * u ** 5), i = 1;      // (flat out, easing up at the pipe)
@@ -138,7 +140,7 @@ export function buildAlley(game, X = {}) {
     BEL.move = damp(BEL.move, step / d1 > 4 ? 1 : 0, 6, d1);
     r.position.copy(BEL.p); r.rotation.set(0, lerp(-PI / 2, yaw, near), 0);      // (the way he runs; at the pipe, to the wall)
     if (BEL.thr >= 0) BEL.thr += d1;
-    if (BEL.move > 0.5) { chef.phase += d1 * 10.5; HP.run(p, chef.phase, 0.75 * (0.4 + 0.6 * near)); p.lean = 0.1 * near; }
+    if (BEL.move > 0.5) { chef.phase += d1 * 10.5; HP.run(p, chef.phase, 0.75 * (0.4 + 0.6 * near)); p.lean = 0.1 * near; const nw = 1 - smooth(Math.abs(BEL.p.z - OZ - 43) / 9 - 0.4); p.aLa = lerp(p.aLa, -0.15, nw); p.aLe = lerp(p.aLe, 1.5, nw); }      // (between the crate and the scaffold's foot: his free arm in)
     else { HP.stand(p, t); p.aLp = 0.5; p.aLe = 1.1; p.lean = -0.04; }      // (at the pipe's foot: his arms in - the wall is right there)
     p.headP = -0.55; p.brow = 1; p.eye = 1.25; p.mouth = 0.5 + 0.45 * Math.abs(Math.sin(t * 10)); p.gripR = 1;
     const T = BEL.thr; if (T >= 0 && T < 0.7) { const k = smooth(T / 0.3) * (1 - smooth((T - 0.45) / 0.25)); p.twist = -0.35 * k; p.lean -= 0.15 * k; }
@@ -185,7 +187,7 @@ export function buildAlley(game, X = {}) {
     for (let i = 0; i < 2; i++) for (let y = 22 + 6 * i; y <= 124.5; y += 12) grip(HL[i], y - 27.5, PH, y, U.p1 + (i ? -0.75 : 0.75), { sw: 4.5 });
     grip(HL[0], 101.5, PH, 128, U.p1 + 0.75, { sw: 4.5 });
     for (let i = 0; i < 2; i++) {      // (from the street - the first step up is a short one -, and at the pipe's head the boots let go: he hangs)
-      grip(FL[i], -9, XB + 0.3, 0.9, U.p1 + 2.8 + (i ? -1.9 : 1.9)); grip(FL[i], i ? 7 : 3.5, RX + 1.0, i ? 18 : 14, U.p1 + (i ? -1.0 : 1.0), { sw: 3, n: [1.6, 0.5, 0] });
+      grip(FL[i], -9, XB + 0.3, 1.25, U.p1 + 2.8 + (i ? -1.9 : 1.9)); grip(FL[i], i ? 7 : 3.5, RX + 1.0, i ? 18 : 14, U.p1 + (i ? -1.0 : 1.0), { sw: 3, n: [1.6, 0.5, 0] });
       for (let y = 24 + 6 * i; y <= 108; y += 12) grip(FL[i], y - 11.5, RX + 1.0, y, U.p1 + (i ? -1.0 : 1.0), { sw: 5, n: [1.6, 0.5, 0] }); grip(FL[i], i ? 103 : 106, null, 0, 0, { sw: 5 });
     }
     // off the pipe's head onto the gutter (the right hand first, as he comes up under it), and along it: the left hand leads
@@ -383,7 +385,7 @@ export function buildAlley(game, X = {}) {
     const PA = chef.path, mp = mouse.root.position, hs = PA === CP ? Math.min(Math.max(CP.nearest(mp.x, mp.z), chef.back), CPE + chef.back) : heroS;      // (on the deck and the roof: behind him, wherever he is - and never off the roof's edge after a rat that did not jump)      // (on the deck: right behind him, wherever he is)
     chef.update(dt, hs);
     const f = PA.at(Math.max(0, chef.s), _f), r = chef.h.root.position;
-    const hop = r.y + f.y > 100 ? 3.6 * Math.sin(PI * clamp((r.z - OZ - 149.5) / 17)) ** 2 * smooth((r.x - OX - 38.5) / 2) : 0;      // (the crate of tiles lies across his way too: over it)
+    const hop = r.y + f.y > 100 ? 5 * Math.sin(PI * clamp((r.z - OZ - 149.5) / 17)) ** 2 * smooth((r.x - OX - 38.5) / 2) : 0;      // (the crate of tiles lies across his way too: over it)
     r.y += f.y + OY + hop; chef.pan.position.y += f.y + OY + hop;
     lens();
   };
