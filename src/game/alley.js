@@ -373,7 +373,7 @@ export function buildAlley(game, X = {}) {
       if (chef.mode === 'chase' && chef.path === UP && chef.s > m.g2 - 9) toBelow(heroS, chef.h.root.position.x, chef.h.root.position.z);      // (at the foot of the crates: he cannot follow)
       if (chef.mode === 'below' && heroS > KEYS[0][0]) { wallStart(heroS); au()?.sfx('thunk', 0.5); }      // (at the pipe: up it)
     }
-    if (g.clip === climb2 && chef.mode === 'wall' && heroS >= sV1) { chef.h.ikOff(1); chef.h.ikOff(-1); setMode('chase'); chef.side = 0.25; chef.startChase(CP, 0, 0, 0.45); chef.back = 8; CF.backT = 7; }      // (over the rail and down: after him along the deck)
+    if (g.clip === climb2 && chef.mode === 'wall' && heroS >= sV1) { chef.h.ikOff(1); chef.h.ikOff(-1); setMode('chase'); chef.side = 0.25; chef.startChase(CP, 0, 0, 0.45); chef.back = 15; CF.backT = 15; }      // (over the rail and down: after him along the deck)
     if (chef.mode === 'away') { chef.h.root.visible = false; chef.pan.visible = false; return; }
     chef.h.root.visible = true; if (chef.mode !== 'below') chef.pan.visible = true;
     if (chef.mode === 'dive') CF.T += dt;
@@ -586,13 +586,13 @@ export function buildAlley(game, X = {}) {
   const CK = { ...CAM, dist: 21, height: 12, lookY: 1.4, fovH: (CAM.fovH ?? 50) + 4 };
   const PIPE = { ...CK, dist: 25, height: -4, lookY: 15, ahead: 1.5, yaw: 0.62, fovH: CK.fovH + 12 };
   const UPW = { ...CK, dist: 34, height: -10, lookY: -8, ahead: 0, yaw: 0.45, fovH: CK.fovH + 2 };
-  const ACROSS = { ...CK, dist: 38, height: 4, lookY: 7, ahead: 0, yaw: -0.5, fovH: CK.fovH + 4 };
-  const CABLE = { ...CK, dist: 26, height: 16, lookY: -5, ahead: -7, yaw: -2.75, fovH: CK.fovH + 8 };
+  const ACROSS = { ...CK, dist: 46, height: 8, lookY: 8, ahead: 0, yaw: -0.3, fovH: CK.fovH + 4 };
+  const CABLE = { ...CK, dist: 18, height: 10, lookY: 0, ahead: 9, yaw: -3.0, fovH: CK.fovH + 8 };      // (ahead: it looks back - past the rat to the cable's root)
   // over the top tube and down onto the deck, from in front of him looking back: the chef hauling himself over the rail behind him;
   // on across the deck to the gate with the chef behind him; cut, and on the roof from the side away from the chef
-  const FRONT = { ...CK, dist: 25, height: 9, lookY: 8, ahead: -5, yaw: -2.5, fovH: CK.fovH + 8 };
-  const SIDE = { ...CK, dist: 24, height: 14, lookY: 2, ahead: 6, yaw: -0.5, fovH: CK.fovH + 4 };      // (from the side away from the chef: he is behind, not between)
-  const CUTC = at('cab0', -0.5), CUT1 = m.tube0, CUT2 = at('gate', -2);
+  const FRONT = { ...CK, dist: 27, height: 12, lookY: 5, ahead: -10, yaw: -2.6, fovH: CK.fovH + 8 };
+  const SIDE = { ...CK, dist: 24, height: 12, lookY: 3, ahead: 2, yaw: -1.15, fovH: CK.fovH + 4 };      // (from the side away from the chef, square on: the rat near, the man behind him and beyond - whole, not a leg across the lens)
+  const CUTC = at('cab0', 2), CUT1 = m.tube0, CUT2 = at('gate', -2);
   const climb = new RunClip(game, {
     name: 'climb', path: UP, speed: SP, s0: m.go, s1: S2, hazards: HZ1,
     camKeys: [{ s: m.go, ...CK }, { s: at('g2', -6), ...CK, height: CK.height + 2 }, { s: m.crate, ...CK, height: CK.height + 4, lookY: 6, dist: CK.dist + 2 },
@@ -631,13 +631,13 @@ export function buildAlley(game, X = {}) {
   });
   const climb2 = new RunClip(game, {
     name: 'climb2', path: UP, speed: SP, s0: S3, s1: m.seam, hazards: HZ2,
-    camKeys: [{ s: S3, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.sill1, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.p2a, ...ACROSS }, { s: CUTC - 0.02, ...ACROSS }, { s: CUTC, ...CABLE },
-      { s: at('cab1', -3), ...CABLE }, { s: CUT1 - 0.02, ...CABLE }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
-      { s: CUT2 - 0.02, ...FRONT, yaw: -2.35 }, { s: CUT2, ...SIDE }, { s: m.seam, ...SIDE }],
-    onCam(g, c) { const p = c._ps ?? c.s; if ((p < CUTC && c.s >= CUTC) || (p < CUT1 && c.s >= CUT1) || (p < CUT2 && c.s >= CUT2)) g.director.cut(); c._ps = c.s; },      // (cuts, not a whip round him)
+    camKeys: [{ s: S3, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.sill1, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.p2a, ...ACROSS, yaw: -0.6 }, { s: m.p2b, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC - 0.02, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC, ...CABLE },
+      { s: at('cab0', 34), ...CABLE }, { s: at('cab1', -3), ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1 - 0.02, ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
+      { s: CUT2, ...FRONT, yaw: -2.35 }, { s: at('gate', 6), ...SIDE, yaw: SIDE.yaw - PI / 2 }, { s: at('seam', -3), ...SIDE }, { s: m.seam, ...SIDE }],      // (the same lens in the world round the roof's corner: no cut)
+    onCam(g, c) { const p = c._ps ?? c.s; if (p < CUTC && c.s >= CUTC) g.director.heading = CYAW; if ((p < CUTC && c.s >= CUTC) || (p < CUT1 && c.s >= CUT1)) g.director.cut(); c._ps = c.s; },      // (cuts, not a whip round him)
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       CL.on = false; CL.vault = -1;
-      if (c.s >= sV1) { setMode('chase'); chef.side = 0.25; const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 9), 3.95, 0); chef.back = 9; CF.backT = 7; }
+      if (c.s >= sV1) { setMode('chase'); chef.side = 0.25; const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 15), 1, 0); chef.back = 15; CF.backT = 15; }
       else { if (chef.mode !== 'wall') wallStart(c.s); WL.cine = -1; WL.s = c.s; }      // (straight on from the look back: as he is)
       dir.cut();
     },
