@@ -17,7 +17,7 @@ export class Input {
     for (const t of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'contextmenu', 'dblclick'])
       el.addEventListener(t, (e) => { if (!e.target.closest?.('[data-ui]')) e.preventDefault(); }, opts);
     window.addEventListener('keydown', (e) => {
-      const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'up', Enter: 'tap' }[e.key];
+      const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'up', Enter: 'tap', Escape: 'pause', p: 'pause', P: 'pause' }[e.key];
       if (k) { if (!e.repeat) this._emit(k); e.preventDefault(); }
     });
   }

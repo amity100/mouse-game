@@ -8,7 +8,7 @@
 .bar.on { transform: none; }
 
 /* hud */
-.hud { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; right: 14px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(-20px); transition: opacity .3s, transform .3s; z-index: 6; }
+.hud { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; right: 70px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(-20px); transition: opacity .3s, transform .3s; z-index: 6; }
 .hud.on { opacity: 1; transform: none; }
 .cheese { display: flex; align-items: center; gap: 8px; padding: 5px 16px 5px 8px; border-radius: 40px; background: rgba(20,10,4,.55); border: 3px solid #1b0e06; box-shadow: 0 3px 0 rgba(0,0,0,.35); font-size: 30px; line-height: 1; letter-spacing: .04em; text-shadow: 0 2px 0 #1b0e06; backdrop-filter: blur(3px); }
 .cheese i { width: 34px; height: 30px; display: block; background: linear-gradient(160deg,#ffe36a,#f7b21c); clip-path: polygon(0 100%, 100% 100%, 100% 18%); position: relative; filter: drop-shadow(0 2px 0 #1b0e06); }
@@ -126,3 +126,18 @@
 .cue.right svg { transform: rotate(90deg); animation: cueR var(--beat) ease-in-out infinite; }
 @keyframes cueL { 0%, 100% { transform: rotate(-90deg) translateY(14px) scale(.96); } 50% { transform: rotate(-90deg) translateY(-14px) scale(1.04); } }
 @keyframes cueR { 0%, 100% { transform: rotate(90deg) translateY(14px) scale(.96); } 50% { transform: rotate(90deg) translateY(-14px) scale(1.04); } }
+
+/* pause: the button in the corner and the card it opens */
+.pz { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 50%; background: rgba(20,10,4,.55) !important; border: 3px solid #1b0e06 !important; box-shadow: 0 3px 0 rgba(0,0,0,.35); backdrop-filter: blur(3px); z-index: 11; opacity: 0; visibility: hidden; transform: scale(.6); transition: opacity .25s, transform .25s, visibility .25s; -webkit-tap-highlight-color: transparent; }
+.pz.on { opacity: 1; visibility: visible; transform: none; }
+.pz i { display: block; width: 7px; height: 19px; border-radius: 2px; background: #fff; box-shadow: 0 2px 0 #1b0e06; }
+.pz:active { transform: scale(.9); }
+.pz.is { opacity: 0; visibility: hidden; }
+.pause { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; background: radial-gradient(circle at 50% 45%, rgba(20,8,2,.45), rgba(8,3,1,.85)); backdrop-filter: blur(4px); z-index: 12; pointer-events: none; }
+.pause.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.pause .card h1 { font-size: min(18vw, 88px); }
+.btns.col { flex-direction: column; gap: 16px; margin-top: 30px; }
+.btns.col button { flex: none; }
+.btns .restart { background: #fff; }
+.btns .snd { background: rgba(20,10,4,.72); color: #fff; border-color: #1b0e06; font-size: 24px; padding: 10px 8px 7px; box-shadow: 0 5px 0 #1b0e06; }
+.btns .snd.off { color: #ffb0a0; }

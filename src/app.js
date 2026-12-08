@@ -118,7 +118,7 @@ export class App {
     this.lights.update(this.focus, dt);
     this.camera.updateMatrixWorld();
     updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, this.lights.key.intensity * 0.45, this.gfx.time);
-    this.gfx.render(this.scene, this.camera, dtReal);
+    this.gfx.render(this.scene, this.camera, this.game?.paused ? 0 : dtReal);      // (paused: nothing moves, not even the rain in the grade)
   }
 
   // debug autopilot: does what the hints would tell a player to do

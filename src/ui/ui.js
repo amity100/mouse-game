@@ -23,6 +23,11 @@ const STR = {
   shareText: (c, f) => HE ? `ברחתי מהמטבח עם ${c} גבינות${f ? ` ונמעכתי רק ${f} פעמים` : ' בלי להימעך אפילו פעם אחת'}. נראה אותך 🐭🧀` : `I escaped the kitchen with ${c} cheese${f ? ` and got splatted only ${f} times` : ' without a single splat'}. Beat that 🐭🧀`,
   copied: HE ? 'הקישור הועתק' : 'Link copied',
   rotate: HE ? 'סובבו את הטלפון לאורך' : 'Rotate your phone upright',
+  paused: HE ? 'עצירה' : 'PAUSED',
+  resume: HE ? 'המשך' : 'RESUME',
+  restart: HE ? 'מההתחלה' : 'RESTART',
+  soundOn: HE ? 'צליל: פועל' : 'SOUND: ON',
+  soundOff: HE ? 'צליל: כבוי' : 'SOUND: OFF',
 };
 export const T = STR;
 
@@ -46,7 +51,11 @@ export class UI {
     this.title = el('div', 'title', `<div class="logo"><span>TOPO!</span><em>${STR.sub}</em></div><div class="tap">${STR.tap}</div>`);
     this.results = el('div', 'results');
     this.fade = el('div', 'fade');
-    root.append(this.barT, this.barB, this.hud, this.bubbles, this.hint, this.toastEl, this.title, this.results, this.fade);
+    // pause: a button in the corner whenever he is out running (cut scenes too), and the card it opens
+    this.pzBtn = el('button', 'pz', '<i></i><i></i>'); this.pzBtn.setAttribute('data-ui', ''); this.pzBtn.setAttribute('aria-label', 'pause');
+    this.pauseEl = el('div', 'pause', `<div class="card"><h1>${STR.paused}</h1><div class="btns col"><button class="resume" data-ui>${STR.resume}</button><button class="restart" data-ui>${STR.restart}</button><button class="snd" data-ui>${STR.soundOn}</button></div></div>`);
+    this.pauseEl.setAttribute('data-ui', '');
+    root.append(this.barT, this.barB, this.hud, this.bubbles, this.hint, this.toastEl, this.title, this.results, this.pzBtn, this.pauseEl, this.fade);
     this.live = [];
     this.hintKey = null;
   }
@@ -71,6 +80,17 @@ export class UI {
     this.setClose(n); this.closeBox.classList.remove('pop'); void this.closeBox.offsetWidth; this.closeBox.classList.add('pop');
   }
   showHud(on) { this.hud.classList.toggle('on', on); }
+  /** h: { toggle, resume, restart, mute } - mute() returns true when the sound is now off */
+  bindPause(h) {
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    this.pzBtn.onclick = (e) => { stop(e); h.toggle(); };
+    this.pauseEl.querySelector('.resume').onclick = (e) => { stop(e); h.resume(); };
+    this.pauseEl.querySelector('.restart').onclick = (e) => { stop(e); h.restart(); };
+    const snd = this.pauseEl.querySelector('.snd');
+    snd.onclick = (e) => { stop(e); const off = h.mute(); snd.textContent = off ? STR.soundOff : STR.soundOn; snd.classList.toggle('off', !!off); };
+  }
+  showPauseBtn(on) { if (this._pzOn !== on) { this._pzOn = on; this.pzBtn.classList.toggle('on', on); } }
+  showPause(on) { this.pauseEl.classList.toggle('on', on); this.pzBtn.classList.toggle('is', on); }
   letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); this.boxed = on; if (on && this.tenseK) { this.tenseK = 0; this.barT.style.transform = ''; this.barB.style.transform = ''; } }
   /** thin bars creep in while time is slowed (k 0..1); full letterbox always wins */
   tense(k) {

@@ -288,7 +288,15 @@ export class Game {
       else if (type === 'dive') this.audio?.sfx('swish');
     });
     app.input.on((type) => this.onInput(type));
-    document.addEventListener('visibilitychange', () => { this.hidden = document.hidden; this.audio?.setPaused(document.hidden); });
+    // pause: the button in the corner, Esc / P, or leaving the tab (he waits on the pause card when you come back)
+    this.paused = false;
+    this.ui.bindPause({ toggle: () => this.setPause(!this.paused), resume: () => this.setPause(false), restart: () => { this.setPause(false); this.startRun(true); }, mute: () => this.audio?.toggleMute() ?? false });
+    document.addEventListener('visibilitychange', () => { this.hidden = document.hidden; if (this.hidden) this.setPause(true); this.audio?.setPaused(this.hidden || this.paused); });
+  }
+  canPause() { return this.state === 'play' || this.state === 'fail'; }
+  setPause(p) {
+    p = !!p && this.canPause(); if (p === this.paused) return;
+    this.paused = p; this.audio?.setPaused(p || !!this.hidden); this.ui.showPause(p);
   }
 
   // ----- flow
@@ -366,6 +374,8 @@ export class Game {
   }
 
   onInput(type) {
+    if (type === 'pause') { this.setPause(!this.paused); return; }
+    if (this.paused) return;
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
     // a swipe while he cannot act (the iris after a hit, the last instant of a cut) is kept for a moment: if the run picks up
     // within IN_BUF it is done then (a swipe a beat early is never lost)
@@ -474,7 +484,8 @@ export class Game {
 
   // ----- per frame
   update(dtReal) {
-    if (this.hidden) return;
+    this.ui.showPauseBtn(this.canPause());
+    if (this.hidden || this.paused) return;
     this.clockT = (this.clockT || 0) + dtReal;
     // time scale: slow motion + hit-stop
     let slowWant = this.slowTarget;
