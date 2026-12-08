@@ -562,7 +562,8 @@ export function buildAlley(game, X = {}) {
       ratAlley(g, t); this.tt = t;
       const ch = chef.h.root, s0 = chefS(t), f = UP.at(Math.max(0, s0), _f);
       ch.position.set(f.x + (s0 < 0 ? f.fx * s0 : 0), OY, f.z); ch.rotation.set(0, f.heading, 0);
-      ch.visible = t > TB - 0.02 && t < RUN0; chef.pan.visible = ch.visible; if ((this.ph0 ?? 0) !== (t > TO) + (t > TE)) { this.ph0 = (t > TO) + (t > TE); xfStart(); } chef.update(dt, 0); xfade(dt);
+      ch.visible = t > TB - 0.02;      // (v56: and on through the cut - he is after the rat in the wide shot, there when the climb begins)
+      chef.pan.visible = ch.visible; if ((this.ph0 ?? 0) !== (t > TO) + (t > TE)) { this.ph0 = (t > TO) + (t > TE); xfStart(); } chef.update(dt, 0); xfade(dt);
       leaf.rotation.y = t < TB ? -0.035 * Math.abs(Math.sin(t * 38)) * smooth((t - TB + 0.3) / 0.3) : doorAng(t - TB);
       if (t > TB && !this.bang) { this.bang = 1; au()?.sfx('door', 1.5); au()?.sfx('crash', 0.6); dir.shake?.(0.32); game.fx.dust(OX + A.door.x - 2, OY + 1, OZ + A.door.z, 14, 5, 0.9); }
       if (t > TO + 0.05 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); g.ui.bubble(ITA, 0.5, 0.1, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, 0.5, 0.18, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: 0 }); }

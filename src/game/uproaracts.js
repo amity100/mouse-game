@@ -68,8 +68,8 @@ export function fallPose(h, k, post, P0, yaw, Lh, out, o = {}) {
   // the legs: straight down -> flung out in front of the hips (which is UP once he is on his back) -> dropped
   for (const sg of [sd, -sd]) {
     const kk = clamp(sg === sd ? k * 1.25 : (k - 0.14) * 1.3), pike = kf(kk, [[0, 0], [0.3, 1.25], [0.8, 1.0], [1, 0.5]]) * (1 - 0.8 * smooth((post - (sg === sd ? 0.02 : 0.1)) / 0.28)), spread = 1 + 0.9 * smooth(kk / 0.5);
-    const hip = wpos(h.j.legs[sg > 0 ? 0 : 1].hip, _a), L = leg * (0.97 - 0.14 * Math.sin(PI * clamp(kk)));
-    _p.copy(hip).addScaledVector(_f, Math.sin(pike) * L).addScaledVector(_u, -Math.cos(pike) * L).addScaledVector(_l, sg * D.hipX * (spread - 1));
+    const tuck = daze * (sg === sd ? 1 : 0.8), hip = wpos(h.j.legs[sg > 0 ? 0 : 1].hip, _a), L = leg * (0.97 - 0.14 * Math.sin(PI * clamp(kk))) * (1 - 0.45 * tuck);      // (v56: dazed, he draws his knees up - his feet come back out of the waiter's sweep)
+    _p.copy(hip).addScaledVector(_f, Math.sin(pike * (1 - tuck)) * L).addScaledVector(_u, -Math.cos(pike * (1 - tuck)) * L).addScaledVector(_l, sg * D.hipX * (spread - 1));
     if (k <= 0) _p.y = Math.max(_p.y, D.ank);
     legIK(h, sg, _p, _b.copy(_f).addScaledVector(_u, 0.35), null, 0);
   }
@@ -118,7 +118,7 @@ export function mopPose(h, tti, C, across, along, mop, len, out, o = {}) {
   // (v55: after the follow-through he hauls it back up over his own side - out of the way of the lens that comes on after the mouse)
   // (v55: after the follow-through he drags it back along the floor behind the mouse to his own side and lifts it there - never up
   // through the air the lens comes on through after the mouse)
-  const lat = kf(tti, [[-1.3, -9.5], [-0.8, -7.5], [-0.55, -1], [-0.32, 6.4], [-0.16, 5.6], [0.16, -5.6], [0.45, -9.5], [0.8, -11.5], [1.25, -5.2]]);      // (- = his own side)
+  const lat = kf(tti, [[-1.3, -9.5], [-0.8, -7.5], [-0.55, -1], [-0.32, 4.8], [-0.16, 4.2], [0.16, -5.6], [0.45, -9.5], [0.8, -11.5], [1.25, -5.2]]);      // (- = his own side)
   const y = kf(tti, [[-1.3, 8], [-0.8, 1.5], [-0.55, 1.0], [-0.32, 2.6], [-0.2, 0.6], [0.16, 0.6], [0.45, 9], [0.8, 15.5], [1.25, 0.7]]);
   const ds = kf(tti, [[-1.3, -1], [-0.8, 0], [-0.55, 1.2], [-0.32, 1.6], [-0.16, 0.7], [0.16, -0.7], [0.45, -2.2], [0.8, -3.4], [1.25, -1]]);
   out.copy(C).addScaledVector(across, lat).addScaledVector(along, ds); out.y = y;

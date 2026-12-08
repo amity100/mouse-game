@@ -34,7 +34,7 @@ const PI = Math.PI, _f = {}, _g = {}, _v = V(), _v2 = V();
 export function buildDining(game, X = {}) {
   const app = game.app, scene = game.scene, mouse = game.mouse, dir = game.director, models = app.models, SP = X.speed ?? 17, CAM = X.cam, SP_B = 9.2;      // (v39: under the table a little slower - she is after him for longer)
   const sideRng = X.sideRng || ((g, salt) => mulberry32(salt * 7919 + 1));
-  const SET = buildDiningSet(game, {}), AN = SET.anchors, LT = PLAN.long, camP = app.camera.position;
+  const SET = buildDiningSet(game, {}), AN = SET.anchors, LT = PLAN.long, camP = new THREE.Vector3();      // (where the lens is this frame - on a cut, where it is going: who is hidden is decided for the new shot)
   const PATH = new Path(ROUTE), sAt = (x, z) => PATH.nearest(x, z);
   /** a point beside his way: s along it, lat across it (+ = his right) */
   const W = (s, lat, out = V()) => { const f = PATH.at(s, _g); return out.set(f.x + f.rx * lat, 0, f.z + f.rz * lat); };
@@ -534,6 +534,7 @@ export function buildDining(game, X = {}) {
   let time = 0;
   const lookRat = V(), _fwd = V();
   const update = (g, dt) => {
+    camP.copy(dir.doCut ? dir.wantPos : app.camera.position);
     const c = g.clip, play = g.state === 'play' || g.state === 'fail' || g.state === 'results', on = clips.includes(c) && play;
     if (!on) { if (entered) leaveHall(); return; }
     if (!entered) { enterHall(g); stageFor(c); }
@@ -548,7 +549,7 @@ export function buildDining(game, X = {}) {
     const tOf = (h) => (h.sHit - S) / (run ? c.speed : SP);
     // ---- who is on
     let cdx = rat.x - camP.x, cdz = rat.z - camP.z; const cdl = Math.hypot(cdx, cdz) || 1, fwdCam = run && c !== baby; cdx /= cdl; cdz /= cdl;
-    app.camera.getWorldDirection(_fwd); const fl = Math.hypot(_fwd.x, _fwd.z) || 1, fwx = _fwd.x / fl, fwz = _fwd.z / fl, tanH = Math.tan((app.camera.fov * PI) / 360) * app.camera.aspect + 0.15, flat = Math.abs(_fwd.y) < 0.75;
+    if (dir.doCut) _fwd.copy(dir.wantTgt).sub(dir.wantPos).normalize(); else app.camera.getWorldDirection(_fwd); const fl = Math.hypot(_fwd.x, _fwd.z) || 1, fwx = _fwd.x / fl, fwz = _fwd.z / fl, tanH = Math.tan((app.camera.fov * PI) / 360) * app.camera.aspect + 0.15, flat = Math.abs(_fwd.y) < 0.75;
     /** (v36) is something at (x, z), r wide, in the lens's view at all? What is behind it or outside the frame is not drawn */
     const seen = (x, z, r) => { if (!flat) return true; const px = x - camP.x, pz = z - camP.z, al = px * fwx + pz * fwz; return al > -r && Math.abs(px * fwz - pz * fwx) < Math.max(al, 0) * tanH + r; };
     for (const a of ACT) {
