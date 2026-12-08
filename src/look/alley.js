@@ -615,7 +615,8 @@ export function buildAlleySet(game) {
     const Ln = A.route.line;
     for (const [x, y, sag] of [[Ln.x, Ln.y, 2.2], [Ln.x + 13, Ln.y - 26, 1.8], [Ln.x - 9, Ln.y - 52, 2]]) {
       cable([x, y, z0 + 0.4], [x, y, z1 - 0.4], sag, 1, 0.14); N.box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1); wall('S', z1).box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1);
-      for (let i = 0; i < 4; i++) { if (x === Ln.x && i === 1) continue; const za = z0 + 3 + i * 5.2 + rd() * 1.2, w = 3 + rd() * 1.6, h = 5 + rd() * 6, yy = y - sag * 4 * ((za + w / 2 - z0) / (z1 - z0)) * (1 - (za + w / 2 - z0) / (z1 - z0)), col = [0xf4f0ea, 0xe8e0d8, 0x8ab0d8, 0xf0d8d0, 0xd8483a][(rd() * 5) | 0];
+      for (let i = 0; i < 4; i++) { if (x === Ln.x && i === 1) continue; if (x === Ln.x && i === 2) { for (let k = 0; k < 5; k++) rd(); continue; }      // (the chef's line: room for him between the washing - the same draws, nothing hung)
+        const za = z0 + 3 + i * 5.2 + rd() * 1.2, w = 3 + rd() * 1.6, h = 5 + rd() * 6, yy = y - sag * 4 * ((za + w / 2 - z0) / (z1 - z0)) * (1 - (za + w / 2 - z0) / (z1 - z0)), col = [0xf4f0ea, 0xe8e0d8, 0x8ab0d8, 0xf0d8d0, 0xd8483a][(rd() * 5) | 0];
         ds.quad([x, yy, za], [x, yy, za + w], [x + 0.4, yy - h, za + w + 0.2], [x + 0.3, yy - h * (0.9 + 0.2 * rd()), za], { c: col, r: 0.9, tone: 0.08, split: 0.1, face: [x - 40, yy, za] }); }
     }
     lantern(N, 64, 60, 4.5, 0.9);

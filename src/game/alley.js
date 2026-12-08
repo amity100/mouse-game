@@ -89,8 +89,9 @@ export function buildAlley(game, X = {}) {
   const sNear = (x, z, from = 0) => { let best = from, bd = 1e9; for (let i = Math.floor(from / 0.2); i < ROOF.n; i++) { const d = (ROOF.xs[i] - OX - x) ** 2 + (ROOF.zs[i] - OZ - z) ** 2; if (d < bd) { bd = d; best = i * 0.2; } if (bd < 0.05 && d > 9) break; } return best; };
   m.seamR = sNear(R.rx, 162); m.p0 = sNear(R.rx, R.p0, m.seamR); m.p1 = sNear(R.rx, R.p1, m.p0); m.land = sNear(R.rx, R.land, m.p1); m.end = sNear(R.rx, 245, m.land);
   const WR = (s, lat, out = new THREE.Vector3()) => { const f = ROOF.at(s, _g); return out.set(f.x + f.rx * lat, f.y, f.z + f.rz * lat); };
-  // the chef's own way off the scaffold's top onto the roof (the same as ROOF from the gate)
-  const CP = new Path([P(17.5, 143), P(22, R.gz, 4), P(35, R.gz), P(R.rx, R.gz, 9), P(R.rx, 268)], (s) => { const x = CP.xs[clamp(Math.round(s / 0.2), 0, CP.n - 1)] - OX; return x < 32.6 ? Y2 + 0.6 : x < 38.2 ? Y2 + 0.95 : Y2 + 0.05; });      // (the deck's planks, the plank through the gate, the roof)
+  // the chef's own way off the scaffold's top onto the roof: through the gate, and wide of the rat's way - round the crate of tiles,
+  // beside the plank (CP is where he runs: the chase keeps him to it - chef.side small)
+  const CP = new Path([P(17.5, 143), P(22, R.gz, 4), P(37, R.gz), P(42, R.gz + 1.5, 4), P(R.rx - 9.2, R.gz + 12, 6), P(R.rx - 9.2, 268)], (s) => { const x = CP.xs[clamp(Math.round(s / 0.2), 0, CP.n - 1)] - OX; return x < 32.6 ? Y2 + 0.6 : x < 38.2 ? Y2 + 0.95 : Y2 + 0.05; });      // (the deck's planks, the plank through the gate, the roof)
   // the opening shot: out of the door (s 0 is in the doorway) to a skid, a look back, and away at a run
   const SKID = 16, ACC = 0.3, TB = 0.85, TO = TB + 0.45, TE = TO + 2.0, RUN0 = TE - 0.15, CD = RUN0 + 1.15;      // (v56: TB the door bursts open, TO he is out, TE the rant ends - no dead air before or after)
   const ratS = (t) => { const u = t - RUN0; if (u <= 0) return SKID; return SKID + (u < ACC ? SP * u * u / (2 * ACC) : SP * (u - ACC / 2)); };
@@ -123,7 +124,7 @@ export function buildAlley(game, X = {}) {
   // clear of the awning: it is lower than his hat) to the foot of the big drainpipe, flinging a pan up at the awning as he goes.
   // Where he is, is a function of where the rat is: at the pipe as the rat leaves the awning for it.
   // (BEL.thr: the time since a throw began; the pan in his fist is gone from the release until he has another out of his apron)
-  const BEL = { p: new THREE.Vector3(), thr: -1, move: 0, s: 0, s0: 0, way: [[0, 0], [12, 34], [2, 56], [-13, 68.5], [A.xR + 12.4, U.p1]], len: [] };
+  const BEL = { p: new THREE.Vector3(), thr: -1, move: 0, s: 0, s0: 0, way: [[0, 0], [3, 47], [0, 57], [-12, 71.5], [A.xR + 12.4, U.p1 + 2.8]], len: [] };
   const toBelow = (s, x, z) => { BEL.s = BEL.s0 = Math.min(s, at('aw1', -24)); BEL.way[0] = [x - OX, z - OZ]; BEL.len = BEL.way.map((q, i, w) => i ? Math.hypot(q[0] - w[i - 1][0], q[1] - w[i - 1][1]) : 0); BEL.thr = -1; BEL.move = 0; setMode('below', belowScript, belowPost); };
   const belowAt = (s, out) => {
     const tot = BEL.len.reduce((a, b) => a + b, 0), u = clamp((s - BEL.s0) / (at('aw1', -7) - BEL.s0)); let d = tot * (1.15 * u - 0.15 * u ** 5), i = 1;      // (flat out, easing up at the pipe)
@@ -136,8 +137,8 @@ export function buildAlley(game, X = {}) {
     BEL.move = damp(BEL.move, step / d1 > 4 ? 1 : 0, 6, d1);
     r.position.copy(BEL.p); r.rotation.set(0, lerp(-PI / 2, yaw, near), 0);      // (the way he runs; at the pipe, to the wall)
     if (BEL.thr >= 0) BEL.thr += d1;
-    if (BEL.move > 0.5) { chef.phase += d1 * 10.5; HP.run(p, chef.phase, 0.75); p.lean = 0.1; }
-    else { HP.shout(p, t, 1); p.bend = 0.05; p.lean = -0.08; }
+    if (BEL.move > 0.5) { chef.phase += d1 * 10.5; HP.run(p, chef.phase, 0.75 * (0.4 + 0.6 * near)); p.lean = 0.1 * near; }
+    else { HP.stand(p, t); p.aLp = 0.5; p.aLe = 1.1; p.lean = -0.04; }      // (at the pipe's foot: his arms in - the wall is right there)
     p.headP = -0.55; p.brow = 1; p.eye = 1.25; p.mouth = 0.5 + 0.45 * Math.abs(Math.sin(t * 10)); p.gripR = 1;
     const T = BEL.thr; if (T >= 0 && T < 0.7) { const k = smooth(T / 0.3) * (1 - smooth((T - 0.45) / 0.25)); p.twist = -0.35 * k; p.lean -= 0.15 * k; }
   }
@@ -145,10 +146,11 @@ export function buildAlley(game, X = {}) {
     shoulder(h, -1, _sh); const mp = mouse.root.position, T = BEL.thr, r = h.root.position;
     const up = _q.set(mp.x - _sh.x, mp.y - _sh.y, mp.z - _sh.z).normalize();
     let H;
-    if (T >= 0 && T < 0.6) {      // the throw: back over his shoulder, then up and through at him
+    const nr = smooth((BEL.p.distanceTo(belowAt(1e9, _w)) - 1) / 8); H = _h.set(_sh.x + up.x * 1.5 * nr + 2.5 * (1 - nr), _sh.y + (7.5 + 0.8 * Math.sin(t * 11)) * nr, _sh.z + up.z * 1.5 * nr);      // (shaking it up at him; down by his side as he comes to the pipe)
+    if (T >= 0 && T < 0.9) {      // the throw: back over his shoulder, then up and through at him - and back up
       const back = _v.set(_sh.x - up.x * 4, _sh.y + 5, _sh.z - up.z * 4), thru = _w.set(_sh.x + up.x * 7, _sh.y + up.y * 7 + 2, _sh.z + up.z * 7);
-      H = _h.copy(back).lerp(thru, smooth((T - 0.22) / 0.16));
-    } else H = _h.set(_sh.x + up.x * 1.5, _sh.y + 7.5 + 0.8 * Math.sin(t * 11), _sh.z + up.z * 1.5);      // (shaking it up at him)
+      H.lerp(back.lerp(thru, smooth((T - 0.22) / 0.16)), smooth(T / 0.15) * (1 - smooth((T - 0.5) / 0.4)));
+    }
     holdPan(h, H, _pole.set(r.x - up.z * 6, r.y + 16, r.z + up.x * 6));
     chef.pan.visible = !(T >= 0.3 && T < 1.4);
   }
@@ -181,19 +183,22 @@ export function buildAlley(game, X = {}) {
     // the drainpipe: hands 6 apart in turn, each one's holds 12 apart, taken at arm's length above him; the boots the same, low
     for (let i = 0; i < 2; i++) for (let y = 22 + 6 * i; y <= 124.5; y += 12) grip(HL[i], y - 27.5, PH, y, U.p1 + (i ? -0.75 : 0.75), { sw: 4.5 });
     grip(HL[0], 101.5, PH, 128, U.p1 + 0.75, { sw: 4.5 });
-    for (let i = 0; i < 2; i++) { for (let y = 12 - 6 * i; y <= 108; y += 12) grip(FL[i], y - 11.5, RX + 1.0, y, U.p1 + (i ? -1.0 : 1.0), { sw: 5, n: [1.6, 0.5, 0] }); grip(FL[i], i ? 103 : 106, null, 0, 0, { sw: 5 }); }      // (then the boots let go: he hangs)
+    for (let i = 0; i < 2; i++) {      // (from the street - the first step up is a short one -, and at the pipe's head the boots let go: he hangs)
+      grip(FL[i], -9, XB + 0.3, 0.9, U.p1 + 2.8 + (i ? -1.9 : 1.9)); grip(FL[i], i ? 7 : 3.5, RX + 1.0, i ? 18 : 14, U.p1 + (i ? -1.0 : 1.0), { sw: 3, n: [1.6, 0.5, 0] });
+      for (let y = 24 + 6 * i; y <= 108; y += 12) grip(FL[i], y - 11.5, RX + 1.0, y, U.p1 + (i ? -1.0 : 1.0), { sw: 5, n: [1.6, 0.5, 0] }); grip(FL[i], i ? 103 : 106, null, 0, 0, { sw: 5 });
+    }
     // off the pipe's head onto the gutter (the right hand first, as he comes up under it), and along it: the left hand leads
     const up = { n: [0.5, 1.2, 0] };
-    grip(HL[1], cY(109.2), GX, GY, U.p1 - 2.5, { sw: 4, n: [1.5, 0.6, 0] });
-    for (let k = 0; k < 5; k++) grip(HL[0], cZ(73 + 5.4 * k), GX, GY, 78.6 + 5.4 * k, { ...up, sw: k ? 2.4 : 3 });
-    for (let k = 0; k < 4; k++) grip(HL[1], cZ(75.7 + 5.4 * k), GX, GY, 73.1 + 5.4 * k, { ...up, sw: 2.4 });
+    grip(HL[1], cY(109.2), GX, GY, U.p1 - 2.5, { sw: 6, n: [1.5, 0.6, 0] });
+    for (let k = 0; k < 5; k++) grip(HL[0], cZ(k ? 73.9 + 5.4 * k : 74.2), GX, GY, 78.6 + 5.4 * k, { ...up, sw: k ? 2.4 : 4.5 });
+    for (let k = 0; k < 4; k++) grip(HL[1], cZ(76.9 + 5.4 * k), GX, GY, 74.3 + 5.4 * k, { ...up, sw: 2.4 });
     // onto the cable (WHIP.t: where his left hand takes it for the whip), and out along it hand over hand
     const ch = (L, c, t, o) => { const p = cableAt(t); grip(L, c, p[0], p[1] - 0.35, p[2], { n: [0, -0.9, 0], ...o }); };
     // (he comes to it from its near side and goes under it to the far one, facing along the wall still: the right hand, the wall's side, takes it first)
-    ch(HL[0], CWM.gut + 0.3, WHIP.t, { sw: 0.2 }); ch(HL[1], CWM.gut + 8, 0.2, { sw: 5 }); ch(HL[0], CWM.cb0 - 5, T0 + 0.083, { sw: CWM.cb0 - CWM.gut - 13.4 }); ch(HL[1], CWM.cb0 - 1, 0.33, { sw: 3.5 });
+    ch(HL[0], CWM.gut + 0.3, WHIP.t, { sw: 0.2 }); ch(HL[1], CWM.gut + 8, 0.2, { sw: 5, n: [1, -3.6, 0] }); ch(HL[0], CWM.cb0 - 5, T0 + 0.083, { sw: CWM.cb0 - CWM.gut - 13.4 }); ch(HL[1], CWM.cb0 - 1, 0.33, { sw: 3.5 });
     for (let k = 1; T0 + 0.083 * k < T1 + 0.001; k++) ch(HL[k % 2], cT(T0 + 0.083 * k), T0 + 0.083 * (k + 1), { sw: 2.4 });
     // the scaffold, from outside: the right hand off the cable to the guard's middle rail, the left after it; the right up to the top rail
-    const out = { n: [-1.2, 0.6, 0] }; grip(HL[1], CWM.p2, RLX, RLM, ZV - 1.5, { ...out, sw: 6 }); grip(HL[0], CWM.p2 + 5, RLX, RLM, ZV - 4, { ...out, sw: 4 }); grip(HL[1], CWM.rail - 0.5, RLX, RLY, ZV + 4, { ...out, sw: 3 });
+    grip(HL[1], CWM.p2, RLX, RLM, ZV + 1, { n: [-0.6, -2.5, 0], sw: 6 }); grip(HL[0], CWM.p2 + 5, RLX, RLM, ZV - 2.2, { n: [-1, 1.2, 0.5], sw: 4 }); grip(HL[1], CWM.rail - 0.5, RLX, RLY, ZV + 4.6, { n: [-1.2, 0.6, 0], sw: 3 });
   }
   /** a limb on its list: out = where it is at c; returns how much it is ON holds (0: loose - the list's null stretches) */
   const _la = new THREE.Vector3(), _lb = new THREE.Vector3(), _lc = new THREE.Vector3(), _lq = new THREE.Quaternion();
@@ -206,20 +211,19 @@ export function buildAlley(game, X = {}) {
     return lerp(a.p ? 1 : 0, b.p ? 1 : 0, w);
   };
   // where he is on CW when the rat is at s on UP: keys [s, c], straight between them and then rounded off (no jerk in or out of a stop)
-  const sT = at('p1a', 31), sW = at('cab0', 24), KEYS = [];
+  const sT = at('p1a', 44), sW = at('cab0', 24), KEYS = [];
   const key = (s, c) => KEYS.push([s, c]), go = (c1, v) => { const [s0, c0] = KEYS[KEYS.length - 1]; key(s0 + (c1 - c0) / v * SP, c1); };
-  key(at('aw1', -6), 0); key(at('p1a'), 4); key(sT - 21, 13);      // (up under him, his hat at the rat's tail)
-  key(sT + 5, 13); key(at('p1b'), 13 + (at('p1b') - sT - 5) / SP * 24);      // (stopped for the throw; then after him at 24 a second)
-  key(S2, 52); key(S3, 61);      // (S2..S3: the look back - chefup places him by its own clock)
-  go(CWM.gut, 23);      // up to the gutter and along it: at its end as the rat goes out on the cable
+  key(at('aw1', -6), 0); key(at('p1a'), 4); key(sT - 20.5, 25);      // (up under him, his hat at the rat's tail)
+  key(sT + 5, 25); key(S2, 25 + (S2 - sT - 5) / SP * 24); key(S3, 61);      // (stopped for the throw - all four on their holds at 25 -; then after him at 24 a second)      // (S2..S3: the look back - chefup places him by its own clock)
+  go(99, 23); go(CWM.gut, 20);      // up to the gutter and along it: at its end as the rat goes out on the cable
   key(sW + 1.5, CWM.gut); go(CWM.cb0, 20); go(CWM.cj, 22); go(CWM.rail, 20);      // the whip; out along the cable; onto the tube
-  const sV0 = KEYS[KEYS.length - 1][0] + 3, VD = 1.1, sV1 = sV0 + VD * SP;
+  const CS2 = KEYS[4][1], sV0 = KEYS[KEYS.length - 1][0] + 3, VD = 1.1, sV1 = sV0 + VD * SP;
   const cLin = (s) => { if (s <= KEYS[0][0]) return KEYS[0][1]; for (let i = 1; i < KEYS.length; i++) if (s <= KEYS[i][0]) { const [a0, b0] = KEYS[i - 1], [a1, b1] = KEYS[i]; return lerp(b0, b1, (s - a0) / (a1 - a0)); } return KEYS[KEYS.length - 1][1]; };
   const cOf = (s) => (cLin(s - 3) + 2 * cLin(s - 1.5) + 2 * cLin(s) + 2 * cLin(s + 1.5) + cLin(s + 3)) / 8;
   // WL: where he is (c), what he is at (thr: the throw's clock - seconds to the pan's landing -, wh: the whip's), the vault (k)
-  const WL = { c: 0, s: 0, thr: 9, lane: 0, wh: 9, k: 0, cine: -1, g: [1, 1], fw: [0, 0], ft: [new THREE.Vector3(), new THREE.Vector3()], hand: [new THREE.Vector3(), new THREE.Vector3()] };
+  const WL = { c: 0, s: 0, thr: 9, lane: 0, wh: 9, k: 0, cine: -1, g: [1, 1], fw: [0, 0], ft: [new THREE.Vector3(), new THREE.Vector3()], hand: [new THREE.Vector3(), new THREE.Vector3()], el: [new THREE.Vector3(), new THREE.Vector3()] };
   const loc = (x, y, z, out) => chef.h.root.localToWorld(out.set(x, y, z));      // (his own space: x to his left, z the way he faces)
-  const wallStart = (s) => { WL.s = s; WL.cine = -1; WL.landed = false; setMode('wall', wallScript, wallPost); chef.h.root.visible = true; chef.pan.visible = true; };
+  const wallStart = (s) => { WL.s = s; WL.cine = -1; WL.landed = false; WL.el[0].set(0, 0, 0); WL.el[1].set(0, 0, 0); setMode('wall', wallScript, wallPost); chef.h.root.visible = true; chef.pan.visible = true; };
   /** the vault's root (k 0..1): up outside the rail on his arms, over it with his knees up, down onto the deck */
   const VA = 0.42, VB = 0.82, VP = [[XS, YS], [XS, 143], [9, 155], [17, 139.5], [17.5, Y2 + 0.6]];
   const vaultAt = (k, out) => {
@@ -228,7 +232,7 @@ export function buildAlley(game, X = {}) {
     const u = smooth((k - VB) / (1 - VB)); return out.set(OX + lerp(VP[3][0], VP[4][0], u), OY + lerp(VP[3][1], VP[4][1], u), OZ + ZV);
   };
   function wallScript(p, t) {
-    const r = chef.h.root, s = WL.s, c = WL.cine >= 0 ? lerp(52, 61, smooth(WL.cine / 1.5)) : cOf(s), f = CW.at(c, _f), mp = mouse.root.position;
+    const r = chef.h.root, s = WL.s, c = WL.cine >= 0 ? lerp(CS2, 61, smooth(WL.cine / 1.6)) : cOf(s), f = CW.at(c, _f), mp = mouse.root.position;
     WL.c = c; const k = WL.k = WL.cine >= 0 ? 0 : clamp((s - sV0) / (sV1 - sV0));
     // the root: on his way; turned to the wall, to the cable's line, to the scaffold; in the vault on its own arc
     const yaw = c < CWM.gut ? -PI / 2 : c < CWM.cj - 3 ? lerp(-PI / 2, 0, smooth((c - CWM.gut - 1) / 8)) + CYAW * smooth((c - CWM.cb0) / 8) : lerp(CYAW, PI / 2, smooth((c - CWM.cj + 3) / (CWM.p2 - CWM.cj + 3)));
@@ -259,67 +263,77 @@ export function buildAlley(game, X = {}) {
     const c = lerp(WHIP.t, WHIP.hit, (WHIP.go - T) / WHIP.go), w = Math.max(0, 1 - Math.abs(t - c) * WHIP.len / 5);
     return fist + 2.6 * w * w * (3 - 2 * w) * smooth((WHIP.go - T) / 0.12) * (1 - smooth((-0.25 - T) / 0.4));
   };
+  /** where his elbow points: on the pipe down beside him; hanging by his arms out to the side (never along the arm's own line: an
+   *  elbow whose hint the arm swings through flips) */
+  const elbow = (c, side, out) => { const k = smooth((c - C101) / 8), b = smooth((c - CWM.cj) / 6), u = side < 0 ? smooth((c - CWM.gut + 1) / 4) * (1 - smooth((c - CWM.cb0 + 4) / 5)) : 0; return loc(lerp(lerp(3.5, 20, k), 5.5, Math.max(b, u)) * side, lerp(lerp(7, 21.3, k), 3, u), lerp(lerp(-1, 0, k), -9, b) + 3 * u, out); };
   function wallPost(h, t) {
     const r = h.root, c = WL.c, k = WL.k, T = WL.thr, Wt = WL.wh; r.updateMatrixWorld(true);
     // the pan: hooked in his apron strings at his back - but for the throw
     loc(-2.6, 12.3, -3.7, _v); panAt(_v, loc(-3.0, 18.5, -4.1, _w)); chef.pan.visible = !(T < 0.3 && T > -1.0);
     for (let i = 0; i < 2; i++) {
-      const side = i ? -1 : 1, H = WL.hand[i]; limb(HL[i], c, H, H); let g = limb.on, pole = null;
+      const side = i ? -1 : 1, H = WL.hand[i]; limb(HL[i], c, H, H); let g = limb.on, pole = null, pan = false;
       if (k > 0) {      // the vault: both hands up onto the guard rail, a heave - and off it as he comes over, out for the landing
-        const off = smooth((k - 0.24) / 0.1); if (i === 0) { const on = smooth((k - 0.02) / 0.1); H.lerp(_v.set(OX + RLX, OY + RLY, OZ + ZV - 3.6), on); H.x -= 1.2 * Math.sin(PI * on); }      // (the left up beside the right: the heave)
+        const off = smooth((k - 0.24) / 0.1); if (i === 0) { const on = smooth((k - 0.02) / 0.1); H.lerp(_v.set(OX + RLX, OY + RLY, OZ + ZV - 2), on); H.x -= 1.2 * Math.sin(PI * on); }      // (the left up beside the right: the heave)
         if (off > 0) { H.lerp(loc(6 * side, 12.5, 3.5, _w).lerp(loc(5.5 * side, 17, 7, _v), smooth((k - 0.45) / 0.3)), off); g = 1 - off; }      // (a shove down off it; then out in front of him for the landing)
-        pole = loc(4 * side, 12, -6, _w);
       }
       if (i === 1 && T < 1.15 && T > -0.45) {      // the throw
-        const a = smooth((1.15 - T) / 0.3), b = smooth((0.86 - T) / 0.3), thru = smooth((0.37 - T) / 0.11), back = smooth((0.1 - T) / 0.35);
-        const P0 = loc(-3.4, 13.2, -3.2, _v), P1 = loc(-10.5, 25.5 + 0.5 * Math.sin(t * 13), -5.5, _q), P2 = _lc.copy(W(sT, WL.lane * L.lane, _w)).sub(shoulder(h, -1, _sh)).normalize().multiplyScalar(10.8).add(_sh);
-        H.copy(_la.copy(H).lerp(P0, a).lerp(P1, b).lerp(P2, thru).lerp(H, back)); g = Math.min(g, 1 - a * (1 - back)); pole = loc(-9, 17, -9, _w);
-        if (T < 0.86 && T >= 0.3) { chef.pan.visible = true; holdPan(h, H, pole, -1); WL.g[i] = g; continue; }
+        const a = smooth((1.15 - T) / 0.3), b = smooth((0.86 - T) / 0.3), thru = smooth((0.37 - T) / 0.11);
+        const P0 = loc(-3.4, 13.2, -3.2, _v), P1 = loc(-8.5, 26.5 + 0.5 * Math.sin(t * 13), -7, _q), P2 = _lc.copy(W(sT, WL.lane * L.lane, _w)).sub(shoulder(h, -1, _sh)).normalize().multiplyScalar(10.8).add(_sh);
+        H.copy(_la.copy(H).lerp(P0, a).lerp(P1, b).lerp(P2, thru).lerp(loc(-10, 15, -4, _lb), smooth((0.16 - T) / 0.2)).lerp(H, smooth((-0.04 - T) / 0.32))); const back = smooth((-0.04 - T) / 0.32);      // (and back to the pipe from beside him, as it left it: not through the pipes)
+        g = Math.min(g, 1 - a * (1 - back)); pole = elbow(c, side, _w).lerp(loc(-14, 21, -1, _lc), a * (1 - smooth((0.2 - T) / 0.25)));
+        pan = T < 0.86 && T >= 0.3;
       }
       if (i === 0 && Wt < 1.2 && c < CWM.gut + 0.5) { const a = smooth((1.1 - Wt) / 0.25); H.lerp(cabV(WHIP.t, _v, -0.35 + whipY(WHIP.t)), a); H.y += 1.4 * Math.sin(PI * a); g = Math.max(g, a); }      // the whip: onto the cable, and with it
-      WL.g[i] = g; h.reach(side, H, pole || (c > CWM.cj ? loc(4 * side, 12, -6, _w) : loc(3.5 * side, 7, c > C101 ? -5 : -1, _w)));
+      WL.g[i] = g; shoulder(h, side, _sh); const d = _la.copy(H).sub(_sh), dl = d.length(); if (dl > 11.3) H.copy(_sh).addScaledVector(d, 11.3 / dl);      // (never quite a straight arm: the elbow has somewhere to go)
+      // (the elbow SWIVELS round the arm to where it should point, a little each frame: an arm that swings through its hint's line -
+      // or a hint that swings through the arm's - never flips it. WL.el: the way it pointed last, in his own space)
+      pole = pole || elbow(c, side, _w); const E = WL.el[i], s0 = r.worldToLocal(_la.copy(_sh)), ax = r.worldToLocal(_lb.copy(H)).sub(s0).normalize(), n = r.worldToLocal(_lc.copy(pole)).sub(s0);
+      n.addScaledVector(ax, -n.dot(ax)).normalize(); E.addScaledVector(ax, -E.dot(ax));
+      if (E.lengthSq() < 1e-4) E.copy(n); else { E.normalize(); const an = Math.acos(clamp(E.dot(n), -1, 1)); if (an > 2.9) E.addScaledVector(_lc.crossVectors(ax, E), 0.3); E.lerp(n, Math.min(1, 0.28 / Math.max(an, 1e-3))).normalize(); }
+      r.localToWorld(_lc.copy(E).multiplyScalar(6).add(s0)); if (pan) { chef.pan.visible = true; holdPan(h, H, _lc, -1); } else h.reach(side, H, _lc);
     }
     for (let i = 0; i < 2; i++) {      // the boots: on the pipe (the knees out to the sides, the soles to it) or loose
       const side = i ? -1 : 1, l = h.j.legs[i]; l.ankle.updateWorldMatrix(true, false); const fr = _lb.setFromMatrixPosition(l.ankle.matrixWorld), F = WL.ft[i], g = WL.fw[i] = limb(FL[i], c, fr, F);
       if (k > VB - 0.05) { const on = smooth((k - VB + 0.05) / 0.1); h.step(side, _v.copy(fr).lerp(_q.set(OX + VP[4][0] + 0.4, OY + VP[4][1] + 0.74, OZ + ZV - 2 * side), on), loc(3 * side, 12, 9, _w), _la.set(1, 0, 0.15 * side), _lc.set(0, 1, 0)); continue; }      // (the landing: his boots down onto the planks first)
       if (g < 0.001) continue; l.ankle.getWorldQuaternion(_lq);
-      h.step(side, F, loc(4 * side, 17, 7, _w), _v.set(0, 0, 1).applyQuaternion(_lq).lerp(_q.set(0.3, 1, 0.35 * side), g), _q.set(0, 1, 0).applyQuaternion(_lq).lerp(_la.set(1, 0, 0), g));
+      const up = smooth((c - (i ? 4 : 0.5)) / 3);      // (flat on the street; on the pipe the toes up, the sole to it)
+      h.step(side, F, loc(4 * side, 17, 7, _w), _v.set(0, 0, 1).applyQuaternion(_lq).lerp(_q.set(0.3 * up - 1 + up, up, 0.35 * side * up), g), _q.set(0, 1, 0).applyQuaternion(_lq).lerp(_la.set(up, 1 - up, 0), g));
     }
   }
+  const HX = 6.5, HY = 33, HZc = A.gap.z0 + 11.7;      // (where on the washing line he ends up: the gap in the washing)
   // ---- the dive after him off the plank: he throws himself forward, arms out, the hand coming for the rat (CF.grab: the lane it went
   // for); then down into the slot - where a washing line catches him
   const diveStart = (c) => {
     CF.T = 0; CF.TG = Math.max(0.35, (grab.sHit - c.s) / c.speed);
     const r0 = CF.r0.copy(chef.h.root.position), g = WR(grab.sHit, 0, _v), f = ROOF.at(grab.sHit, _f);
     const along = (g.x - r0.x) * f.fx + (g.z - r0.z) * f.fz, fw = Math.max(3, along - 22);
-    CF.rG.set(r0.x + f.fx * fw, Math.max(r0.y + 1.5, g.y - 8.7), r0.z + f.fz * fw);
-    const fall = Math.sqrt(2 * Math.max(10, CF.rG.y - (OY + R.line.y - 30.5)) / GRAV);      // (over the line by the time he is down to it)
-    CF.v.set((OX + R.line.x - CF.rG.x) / fall, -2, (OZ + HZc - 1.2 - CF.rG.z) / fall);
+    CF.rG.set(r0.x + f.fx * fw, Math.max(r0.y + 9, g.y - 8.7), r0.z + f.fz * fw);      // (high: he goes over the parapet and the plank's end, not through them)
     setMode('dive', diveScript, divePost); au()?.voice?.('chef', 'TI PRENDO!', 1.8);
   };
   function diveScript(p, t) {
     const T = CF.T, r = chef.h.root, f = ROOF.at(m.p1, _f);
     if (T < CF.TG) { const u = T / CF.TG; r.position.lerpVectors(CF.r0, CF.rG, u * (2 - u)); r.position.y += 6 * Math.sin(PI * u); }
-    else { const u = T - CF.TG; r.position.copy(CF.rG).addScaledVector(CF.v, u); r.position.y -= 0.5 * GRAV * u * u; }
-    const pitch = T < CF.TG ? 0.95 * smooth(T / CF.TG) : 0.95 + 0.6 * smooth((T - CF.TG) / 0.6);
+    else { const u = T - CF.TG, k = 1 - (1 - clamp(u / 0.5)) ** 2, d = Math.max(0, u - 0.2); r.position.set(lerp(CF.rG.x, OX + R.line.x - HX, k), CF.rG.y - 0.5 * GRAV * d * d, lerp(CF.rG.z, OZ + HZc - 1.2, k)); }      // (out over the slot first, then down)
+    const pitch = T < CF.TG ? 0.95 * smooth(T / CF.TG) : lerp(0.95, 0.1, smooth((T - CF.TG - 0.15) / 0.6));      // (and upright as he drops: the slot is narrower than he is long)
     r.rotation.set(pitch, f.heading, 0, 'YXZ');
     HQ.dive(p, smooth(T / 0.25), 0); p.mouth = 1; p.brow = 1; p.eye = 1.4;
-    if (T > CF.TG + 0.15) { p.lLp = 0.6 + 0.5 * Math.sin(t * 11); p.lRp = 0.6 - 0.5 * Math.sin(t * 11); p.lLk = 0.8; p.lRk = 0.9; }      // (over nothing: legs going)
-    if (r.position.y < OY + R.line.y - 30.5 && T > CF.TG) { setMode('hang', hangScript, hangPost); au()?.sfx('thunk', 1.2); au()?.sfx('clatter', 0.8); }      // (the line: a fist on it)
+    { const k = smooth((T - CF.TG - 0.05) / 0.3); p.lLp = lerp(p.lLp, 0.45 + 0.5 * Math.sin(t * 11), k); p.lRp = lerp(p.lRp, 0.45 - 0.5 * Math.sin(t * 11), k); p.lLk = lerp(p.lLk, 0.8, k); p.lRk = lerp(p.lRk, 0.9, k); }      // (over nothing: legs going)
+    if (r.position.y < OY + R.line.y - HY && T > CF.TG) { setMode('hang', hangScript, hangPost); au()?.sfx('thunk', 1.2); au()?.sfx('clatter', 0.8); }      // (the line: a fist on it)
   }
   function divePost(h) {
     const mp = mouse.root.position, T = CF.T;
     const tgt = CF.grab && T < CF.TG + 0.2 ? _h.copy(CF.grab) : _h.set(mp.x, mp.y + 1.2, mp.z);
-    shoulder(h, 1, _sh); h.reach(1, _w.copy(_sh).lerp(tgt, smooth(T / (CF.TG * 0.8))), null);
-    shoulder(h, -1, _sh); holdPan(h, _w.copy(_sh).add(_v.set(0, 5, 0)).lerp(_q.set(mp.x, mp.y + 4, mp.z), 0.35 * smooth(T / CF.TG)));
+    const dn = smooth((T - CF.TG - 0.25) / 0.4);      // (dropping: the left hand up for the line, the pan up out of the way of the wall)
+    shoulder(h, 1, _sh); h.reach(1, _w.copy(_sh).lerp(tgt, smooth(T / (CF.TG * 0.8))).lerp(_v.set(_sh.x + 0.5, _sh.y + 11, _sh.z + 1), dn).lerp(_q.set(OX + R.line.x, OY + R.line.y - 2.2, OZ + HZc), smooth((OY + R.line.y + 13 - _sh.y) / 8)), null);
+    shoulder(h, -1, _sh); holdPan(h, _w.copy(_sh).add(_v.set(0, 5, 0)).lerp(_q.set(mp.x, mp.y + 4, mp.z), 0.35 * smooth(T / CF.TG) * (1 - dn)).lerp(_v.set(_sh.x - 0.5, _sh.y + 7, _sh.z + 3), dn));
   }
   // ---- at the end: hanging off the washing line in the slot by one hand, legs kicking, shaking the pan up at the roof, roaring
   function hangScript(p, t) {
     const r = chef.h.root, sw = Math.sin(t * 2.1);
-    r.position.set(OX + R.line.x + 1.2 * sw, OY + R.line.y - 30.5 + 0.5 * Math.sin(t * 4.2), OZ + HZc - 1.2); r.rotation.set(0.12 * sw, -0.3 + 0.2 * Math.sin(t * 1.3), 0.05 * sw, 'YXZ');
+    r.position.set(OX + R.line.x - HX + 0.8 * sw, OY + R.line.y - HY + 0.5 * Math.sin(t * 4.2), OZ + HZc - 1.2); r.rotation.set(0.08 * sw, -0.3 + 0.2 * Math.sin(t * 1.3), 0.05 * sw, 'YXZ');      // (beside the line, at arm's length under it: his hat is not on it)
     HP.stand(p, t); const k = Math.sin(t * 7.5);
     p.aLp = 3.0; p.aLe = 0.2; p.aRp = 2.2 + 0.5 * Math.sin(t * 9); p.aRe = 0.9; p.lLp = 0.35 + 0.55 * k; p.lRp = 0.35 - 0.55 * k; p.lLk = 0.7 + 0.5 * Math.sin(t * 7.5 + 1); p.lRk = 0.7 - 0.5 * Math.sin(t * 7.5 + 1);
-    p.headP = -0.6; p.mouth = 0.55 + 0.45 * Math.abs(Math.sin(t * 8)); p.brow = 1; p.eye = 1.25; p.gripL = 1; p.gripR = 1; p.bend = -0.1;
+    p.headP = -0.45; p.mouth = 0.55 + 0.45 * Math.abs(Math.sin(t * 8)); p.brow = 1; p.eye = 1.25; p.gripL = 1; p.gripR = 1; p.bend = -0.05;
   }
   function hangPost(h, t) {
     h.reach(1, _w.set(OX + R.line.x, OY + R.line.y - 2.2, OZ + HZc), null);
@@ -353,13 +367,13 @@ export function buildAlley(game, X = {}) {
   const FK = SET.faceKey, _chd = new THREE.Vector3();
   // ---- the chase: on the street behind him (UP); off the scaffold's top after him (CP, as far as the gate is the same as ROOF); on
   // the roof (ROOF); the vault from the outside of the scaffold over its top rail
-  const chefPlace = (g, dt, heroS) => { chefPlace0(g, dt, heroS); xfade(dt); };
+  const chefPlace = (g, dt, heroS) => { chefPlace0(g, dt, heroS); xfade(dt); if (chef.mode === 'chase' || chef.mode === 'below') ground(chef.h); };
   const chefPlace0 = (g, dt, heroS) => {
     if (g.clip === climb) {
       if (chef.mode === 'chase' && chef.path === UP && chef.s > m.g2 - 9) toBelow(heroS, chef.h.root.position.x, chef.h.root.position.z);      // (at the foot of the crates: he cannot follow)
       if (chef.mode === 'below' && heroS > KEYS[0][0]) { wallStart(heroS); au()?.sfx('thunk', 0.5); }      // (at the pipe: up it)
     }
-    if (g.clip === climb2 && chef.mode === 'wall' && heroS >= sV1) { chef.h.ikOff(1); chef.h.ikOff(-1); setMode('chase'); chef.startChase(CP, 0, 0, 0.45); chef.back = 8; CF.backT = 7; }      // (over the rail and down: after him along the deck)
+    if (g.clip === climb2 && chef.mode === 'wall' && heroS >= sV1) { chef.h.ikOff(1); chef.h.ikOff(-1); setMode('chase'); chef.side = 0.25; chef.startChase(CP, 0, 0, 0.45); chef.back = 8; CF.backT = 7; }      // (over the rail and down: after him along the deck)
     if (chef.mode === 'away') { chef.h.root.visible = false; chef.pan.visible = false; return; }
     chef.h.root.visible = true; if (chef.mode !== 'below') chef.pan.visible = true;
     if (chef.mode === 'dive') CF.T += dt;
@@ -370,6 +384,18 @@ export function buildAlley(game, X = {}) {
     const f = PA.at(Math.max(0, chef.s), _f), r = chef.h.root.position;
     r.y += f.y + OY; chef.pan.position.y += f.y + OY;
     lens();
+  };
+  /** the ground under him where he runs: the street, the scaffold's deck, the plank through the gate, the roof */
+  const floorAt = (x, y) => y < OY + 100 ? OY + 0.16 : x < OX + 32.6 ? OY + Y2 + 0.57 : x < OX + 38.2 ? OY + Y2 + 0.92 : OY + Y2 + 0.05;
+  /** (v58) a run's stride never puts a boot through the ground: an ankle that would go under comes down ON it, and neither the toe
+   *  nor the heel dips under it */
+  const ground = (h) => {
+    const r = h.root.position; h.root.updateMatrixWorld(true);
+    for (let i = 0; i < 2; i++) {
+      const l = h.j.legs[i], a = _la.setFromMatrixPosition(l.ankle.matrixWorld), fl = Math.max(floorAt(a.x - 2.4, r.y), floorAt(a.x, r.y), floorAt(a.x + 2.4, r.y)), lift = a.y - fl - 1.0; if (lift > 3.8) continue;
+      l.ankle.getWorldQuaternion(_lq); const toe = _v.set(0, 0, 1).applyQuaternion(_lq), lo = -(Math.max(0, lift) + 0.1) / 3.6; const ty = clamp(toe.y, lo, Math.min(1, (Math.max(0, lift) + 0.1) / 1.8)); if (ty !== toe.y) { toe.y = 0; toe.normalize().multiplyScalar(Math.sqrt(1 - ty * ty)); toe.y = ty; } a.y = Math.max(a.y, fl + 1.0);
+      h.step(i ? -1 : 1, a, _w.setFromMatrixPosition(l.knee.matrixWorld).addScaledVector(_q.set(Math.sin(h.root.rotation.y), 0.3, Math.cos(h.root.rotation.y)), 3), toe, _lc.set(0, 1, 0));
+    }
   };
   const lens = () => {      // (nobody swells in front of the lens)
     const cp = app.camera.position, r = chef.h.root.position;
@@ -412,8 +438,9 @@ export function buildAlley(game, X = {}) {
   const hurl = (s, line) => {
     const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: false });
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 }))); h.a0 = new THREE.Vector3();
-    const mat = () => new THREE.MeshBasicMaterial({ map: blob(0.25, 1.3), color: 0x05030a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), geo = new THREE.PlaneGeometry(1, 1);
-    h.mark = [0, 1].map((i) => { const q = hold(new THREE.Mesh(geo, mat())); q.rotation.y = PI / 2; q.renderOrder = 2 + i; return q; });
+    const mat = (c) => new THREE.MeshBasicMaterial({ map: blob(0.25, 1.3), color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), geo = new THREE.PlaneGeometry(1, 1);
+    // (the mark: a dark slab - and, the pipes being dark themselves, a warm rim round it: the lamp's light off the pan)
+    h.mark = [0, 1].map((i) => { const q = hold(new THREE.Mesh(geo, mat(i ? 0x05030a : 0xffb060))); q.rotation.y = PI / 2; q.renderOrder = 2 + i; return q; });
     h.anim = (tti) => {
       const mm = h.mesh, Fl = 0.3, lane = WL.lane = h.locked && h.lanes.length ? h.lanes[0] : game.player.lane, b = W(h.sHit, lane * L.lane, _w);
       if (tti < 1.1 && tti > 0.4 && !h.yelled && chef.mode === 'wall') { h.yelled = true; au()?.voice?.('chef', line, 1.6); const hp = chef.h.headPos(_v); game.say(line, hp.x + 4, hp.y + 2, hp.z - 4, { life: 0.9, size: 0.9, kind: 'shout' }); }
@@ -421,8 +448,8 @@ export function buildAlley(game, X = {}) {
       mm.visible = h.flying && tti > -0.7;
       if (h.flying && tti > 0) { const u = 1 - tti / Fl; mm.position.lerpVectors(h.a0, b, u); mm.position.x += 2.2 * Math.sin(PI * u) + 1.4 * u; mm.rotation.set(tti * 30, 0, PI / 2 - 0.3); }
       else if (h.flying) { const u = -tti; mm.position.set(b.x + 1.4 + 13 * u, b.y + 9 * u - 0.5 * GRAV * u * u, b.z - 5 * u); mm.rotation.set(u * 17, u * 9, 1.2); }      // (off the pipe, out and down into the alley)
-      const k = h.locked ? clamp(1 - tti / 0.95) * (1 - smooth(-tti / 0.25)) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k);      // (the shadow on the wall behind the pipe: soft and wide, then a dark lane-wide slab - as on the floors)
-      h.mark.forEach((q, i) => { q.visible = k > 0.01; q.position.set(OX + A.xR + 0.5 + 0.05 * i, b.y + 1, b.z); const w = i ? L.lane * (0.95 + 0.25 * e) : L.lane * (2.0 - 0.5 * e); q.scale.set(w, w * 1.5, 1); q.material.opacity = i ? 0.9 * e : 0.35 + 0.3 * e; });
+      const k = h.locked ? clamp(1 - tti / 0.95) * (1 - smooth(-tti / 0.25)) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k);      // (the shadow on the pipe - just off its face, the wall behind is all pipe -: soft and wide, then a dark lane-wide slab, as on the floors)
+      h.mark.forEach((q, i) => { q.visible = k > 0.01; q.position.set(OX + RX + 0.25 + 0.06 * i, b.y + 1, b.z); const w = i ? L.lane * (0.95 + 0.25 * e) : L.lane * (2.0 - 0.5 * e); q.scale.set(w, w * 1.5, 1); q.material.opacity = i ? 0.95 * e : 0.16 + 0.26 * e; });
       if (tti <= 0 && !h.slammed) { h.slammed = true; if (h.flying) { au()?.sfx('clang', 1.1); game.fx.dust(b.x + 0.5, b.y, b.z, 6, 3, 0.5); dir.shake?.(0.12); } }
     };
     h.onLock = (g) => { if (!TOLD.side) { TOLD.side = true; g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.3, size: 0.95, kind: 'shout', tilt: 0 }); } };
@@ -570,8 +597,12 @@ export function buildAlley(game, X = {}) {
     name: 'climb', path: UP, speed: SP, s0: m.go, s1: S2, hazards: HZ1,
     camKeys: [{ s: m.go, ...CK }, { s: at('g2', -6), ...CK, height: CK.height + 2 }, { s: m.crate, ...CK, height: CK.height + 4, lookY: 6, dist: CK.dist + 2 },
       { s: m.aw0, ...CK, height: CK.height + 3, lookY: 6, yaw: 0.3 }, { s: m.aw1, ...PIPE, height: 2, lookY: 9, yaw: 0.45 }, { s: at('p1a', 5), ...UPW }, { s: at('p1b', -3), ...UPW }, { s: S2, ...UPW, yaw: UPW.yaw - PI / 2 }],      // (the same lens in the world, round the corner onto the AC)
+    onCam(g, c, cam) {      // (the further under the rat he is - stopped for his throw - the wider and lower the lens: the man, his pan arm and the rat in the one frame)
+      if (chef.mode !== 'wall') return; const lag = mouse.root.position.y - chef.h.root.position.y - 26, k = smooth((lag - 6) / 24) * smooth((c.s - m.p1a - 2) / 8) * (1 - smooth((c.s - m.p1b) / 8));
+      cam.lookY -= 6 * k; cam.dist += 18 * k; cam.height -= 5 * k;
+    },
     onEnter(g, c) {      // (a retry: where the chef would be by then - behind him on the street, under him at the house, or gone)
-      CL.on = false; CL.vault = -1; BEL.thr = -1;
+      CL.on = false; CL.vault = -1; BEL.thr = -1; chef.side = 1;
       if (c.s < m.g2 - 3) { setMode('chase'); const fromDoor = c.s < m.go + 1; chef.startChase(UP, fromDoor ? CF.cEnd : c.s - BACK, 0, fromDoor ? 0.5 : 0); chef.back = c.s - chef.s; CF.backT = BACK; }
       else if (c.s <= KEYS[0][0]) { const f = UP.at(m.g2 - 9, _f); toBelow(at('g2', 18), f.x + f.rx * 3.95, f.z + f.rz * 3.95); BEL.s = c.s; }
       else wallStart(c.s);
@@ -606,7 +637,7 @@ export function buildAlley(game, X = {}) {
     onCam(g, c) { const p = c._ps ?? c.s; if ((p < CUTC && c.s >= CUTC) || (p < CUT1 && c.s >= CUT1) || (p < CUT2 && c.s >= CUT2)) g.director.cut(); c._ps = c.s; },      // (cuts, not a whip round him)
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       CL.on = false; CL.vault = -1;
-      if (c.s >= sV1) { setMode('chase'); const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 9), 3.95, 0); chef.back = 9; CF.backT = 7; }
+      if (c.s >= sV1) { setMode('chase'); chef.side = 0.25; const f = UP.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 9), 3.95, 0); chef.back = 9; CF.backT = 7; }
       else { if (chef.mode !== 'wall') wallStart(c.s); WL.cine = -1; WL.s = c.s; }      // (straight on from the look back: as he is)
       dir.cut();
     },
@@ -615,7 +646,7 @@ export function buildAlley(game, X = {}) {
     name: 'leap', path: ROOF, speed: SP, s0: m.seamR, s1: m.end, hazards: [gap, grab], noArrow: true,
     camKeys: [{ s: m.seamR, ...SIDE }, { s: m.p0 - 4, ...CK, dist: CK.dist + 6, height: CK.height + 9, yaw: -0.35, fovH: CK.fovH + 4 }, { s: m.p1 + 3, ...CK, dist: CK.dist + 9, height: CK.height + 6, yaw: -0.6, fovH: CK.fovH + 8 }, { s: m.land + 4, ...CK, dist: CK.dist + 5, height: CK.height + 5, yaw: -0.4 }, { s: m.end, ...CK, dist: CK.dist + 2, height: CK.height + 4, yaw: -0.2 }],
     onEnter(g, c) {
-      CL.on = false; CL.vault = -1; setMode('chase'); xfStart(); chef.startChase(ROOF, c.s - 6, 2.6, 0); chef.back = 6; CF.backT = 4; GJ.took = false;      // (on the roof he is right on him: the leap is his too)
+      CL.on = false; CL.vault = -1; setMode('chase'); xfStart(); chef.side = 2.5; chef.startChase(ROOF, c.s - 6, 10.2, 0); chef.back = 6; CF.backT = 4; GJ.took = false;      // (on the roof he is right on him: the leap is his too)
       if (!this.told) { this.told = true; g.ui.bubble('!קפוץ בסוף הקרש', 0.5, 0.22, { life: 2.2, size: 0.95, kind: 'shout', tilt: 0 }); }
     },
     onUpdate(g, c) {
@@ -656,6 +687,6 @@ export function buildAlley(game, X = {}) {
     cableFx();
     if (c !== cheer) cheerRats(dt, c === leap ? 0.6 : 0.25, g.playTime);
   };
-  const reset = () => { leave(); peek(false); CL.on = false; CL.vault = -1; GJ.took = false; BEL.thr = -1; WL.cine = -1; WHIP.T = 9; cableFx(); setMode('chase'); XF.t = 9; for (const h of hazards) h.onReset?.(); };
+  const reset = () => { leave(); peek(false); CL.on = false; CL.vault = -1; GJ.took = false; BEL.thr = -1; WL.cine = -1; WHIP.T = 9; cableFx(); chef.side = 1; setMode('chase'); XF.t = 9; for (const h of hazards) h.onReset?.(); };
   return { clips, hazards, update, reset, owns, marks: m, set: SET, chef, path: UP, roof: ROOF };
 }
