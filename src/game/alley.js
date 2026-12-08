@@ -104,7 +104,7 @@ export function buildAlley(game, X = {}) {
   // the chef's own way off the scaffold's top onto the roof (the same as ROOF from the gate)
   const CP = new Path([P(15, 140), P(19, R.gz, 5), P(35, R.gz), P(R.rx, R.gz, 9), P(R.rx, 268)], () => Y2 + 0.4);
   // the opening shot: out of the door (s 0 is in the doorway) to a skid, a look back, and away at a run
-  const SKID = 16, ACC = 0.3, TB = 0.85, TO = TB + 0.45, TE = TO + 2.0, RUN0 = TE - 0.15, CD = RUN0 + 1.15;      // (v56: TB the door bursts open, TO he is out, TE the rant ends - no dead air before or after)
+  const SKID = 16, ACC = 0.3, TB = 0.45, TO = TB + 0.45, TE = TO + 2.0, RUN0 = TE - 0.15, CD = RUN0 + 1.15;      // (v56: TB the door bursts open, TO he is out, TE the rant ends - no dead air before or after)
   const ratS = (t) => { const u = t - RUN0; if (u <= 0) return SKID; return SKID + (u < ACC ? SP * u * u / (2 * ACC) : SP * (u - ACC / 2)); };
   m.go = ratS(CD);
 
@@ -351,14 +351,10 @@ export function buildAlley(game, X = {}) {
   // ---- the alley's opening: he bursts out of the door, stands over the rat with the pan up, and goes for him
   const chefS = (t) => { if (t < TB) return -6; if (t < TO) return lerp(-6, 6, 1 - (1 - (t - TB) / (TO - TB)) ** 3); const u = t - TE; return u <= 0 ? 6 : 6 + (u < 0.4 ? 14 * u * u / 0.8 : 14 * (u - 0.2)); };
   CF.cEnd = chefS(CD);
-  const TIN = TB + 0.3, VIN = 34, DIN = VIN * (TB + 0.15);
   const ratAlley = (g, t) => {
-    if (t < RUN0) {      // (v56: in from past the lens, flat out down the alley - the door bursts open ahead of him and he skids to a stop, turned to it)
-      const f = UP.at(SKID, _f), dx = f.x - (OX + 15), dz = f.z - (OZ - 21), dl = Math.hypot(dx, dz), ax = dx / dl, az = dz / dl, tc = Math.min(t, TIN);
-      const d = t < TB ? VIN * t : VIN * TB + VIN * (tc - TB - (tc - TB) ** 2 / (2 * (TIN - TB))), r = DIN - d, lat = 2.4 * r / DIN;
-      mouse.root.position.set(f.x - ax * r + az * lat, f.y, f.z - az * r - ax * lat);
-      const hR = Math.atan2(ax, az); let dh = Math.atan2(OX + 34 - f.x, OZ + A.door.z - f.z) - hR; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-      mouse.root.rotation.set(0, hR + dh * smooth((t - TB) / (TIN - TB + 0.12)), 0); mouse.setState(t < TIN ? 'run' : 'idle', 0.1); g.mparams.runRate = 22; mouse.lookBack = 0; g.groundY = f.y; return;
+    if (t < RUN0) {      // (v58: out of the back door in the 'out' clip; here he stands where he skidded, turned to the door - it shudders, it bursts)
+      const f = UP.at(SKID, _f); mouse.root.position.set(f.x, f.y, f.z); mouse.root.rotation.set(0, Math.atan2(OX + 34 - f.x, OZ + A.door.z - f.z), 0);
+      mouse.setState('idle', 0.1); mouse.lookBack = 0; g.groundY = f.y; return;
     }
     const s = ratS(t), f = UP.at(s, _f); mouse.root.position.set(f.x, f.y, f.z);
     mouse.root.rotation.set(0, f.heading, 0); mouse.setState('run', 0.12); g.mparams.runRate = 22; mouse.lookBack = 0; g.groundY = f.y;
@@ -552,6 +548,41 @@ export function buildAlley(game, X = {}) {
 
   // ================================================================== the clips
   const ITA = 'MI HAI DISTRUTTO IL RISTORANTE,<br>TOPO MALEDETTO!', HEB = 'הרסת לי את המסעדה,<br>!עכבר מטומטם';
+  // (v58, the owner: "out of the restaurant we must see the place where he runs from the chef") OUT: the trattoria's back door into
+  // this alley. The leaf stands ajar; he shoots out through the gap and away along the wall; it swings to behind him on its spring
+  // (clack) and he skids round to face it - and in 'alley' it shudders and bursts open
+  const OUT_D = 1.0, OV = 36, OB = 0.3, P0 = new THREE.Vector3(), PC = new THREE.Vector3(), P1 = new THREE.Vector3(), OL = [];
+  const bez = (u, out) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return out.set(a * P0.x + b * PC.x + c * P1.x, OY, a * P0.z + b * PC.z + c * P1.z); };
+  const outLeaf = (t) => { const k = smooth((t - 0.5) / 0.2); return 0.5 * (1 - k) - (t > 0.7 ? 0.05 * Math.exp(-9 * (t - 0.7)) * Math.sin((t - 0.7) * 40) : 0); };
+  const outC = new CineClip(game, {
+    name: 'out', dur: OUT_D, bars: true, held: 0.4, dof: 0.6, closeup: true, prime: true,
+    onEnter(g) {
+      g.player.reset(0); mouse.override = null; mouse.root.visible = true; chef.h.root.visible = false; chef.pan.visible = false; this.clack = 0; this.sq = 0;
+      const f = UP.at(SKID, _f); P1.set(f.x, OY, f.z); P0.set(OX + A.door.x + 2.5, OY, OZ + A.door.z - A.door.hw + 1.4); PC.set(f.x, OY, P0.z - 1.2);
+      OL.length = 0; let l = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(); bez(0, a); OL.push(0);
+      for (let i = 1; i <= 32; i++) { bez(i / 32, b); l += a.distanceTo(b); OL.push(l); a.copy(b); }      // (arc length along his curve out)
+      this.T = (l - OV * OB / 2) / OV + OB; dir.cut();
+    },
+    onUpdate(g, c, t) {
+      // his run: flat out, then a skid to a stop over the last OB s; the heading follows the curve, then he turns round to the door
+      const L = OL[32], T = this.T, tr = t + 0.15, d = tr < T - OB ? OV * tr : tr < T ? L - OV * (T - tr) ** 2 / (2 * OB) : L;      // (tr: in at the leaf's edge - the first strides are behind it)
+      let i = 1; while (i < 32 && OL[i] < d) i++; const u = (i - 1 + clamp((d - OL[i - 1]) / Math.max(1e-6, OL[i] - OL[i - 1]))) / 32;
+      bez(u, _v); bez(Math.min(1, u + 0.02), _w); mouse.root.position.copy(_v); g.groundY = OY;
+      const hRun = u < 0.98 ? Math.atan2(_w.x - _v.x, _w.z - _v.z) : 0, hDoor = Math.atan2(OX + 34 - P1.x, OZ + A.door.z - P1.z);
+      let dh = hDoor - hRun; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      mouse.root.rotation.set(0, hRun + dh * smooth((tr - T + 0.12) / 0.3), 0); mouse.setState(tr < T - 0.05 ? 'run' : 'idle', 0.1); g.mparams.runRate = 24; mouse.lookBack = 0;
+      if (t > 0.05 && !this.sq) { this.sq = 1; au()?.sfx('squeak', 0.8); }
+      leaf.rotation.y = outLeaf(t); if (t > 0.7 && !this.clack) { this.clack = 1; au()?.sfx('door', 0.55); }
+      chef.h.root.visible = false; chef.pan.visible = false; if (FK) FK.intensity = 0;
+      // the lens: a rat's height across the alley from the door - on the gap as he shoots out of it, with him as he curves away along
+      // the wall toward us, and at the end over his shoulder to the shut door he is staring at
+      const k = smooth(t / OUT_D), w1 = smooth((t - 0.08) / 0.32), w2 = smooth((t - 0.68) / 0.35), mp = mouse.root.position;
+      _q.set(OX + A.door.x, OY + 2, OZ + A.door.z - A.door.hw + 1.5).lerp(_h.set(mp.x, OY + 1.4, mp.z), w1);
+      _q.lerp(_h.set(lerp(mp.x, OX + A.door.x, 0.45), OY + 3.4, lerp(mp.z, OZ + A.door.z, 0.45)), w2);
+      dir.free(OX + 14 + 1.2 * k, OY + 2.8 - 0.2 * k, OZ + 10 - 0.6 * k, _q.x, _q.y, _q.z, 50, 0, 120);
+      g.focusAt(mp.x, OY + 1, mp.z);
+    },
+  });
   const alley = new CineClip(game, {
     name: 'alley', dur: CD, bars: true, held: 0.4, dof: 0.6, closeup: true, prime: true,
     onEnter(g) {
@@ -689,7 +720,7 @@ export function buildAlley(game, X = {}) {
       else { if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6), hp = chef.h.root.position; dir.free(OX + R.line.x - 44 + 4 * k, OY + R.line.y - 50 + 3 * k, OZ + (A.gap.z0 + A.gap.z1) / 2 + 1, hp.x, hp.y + 17 + 7 * k, hp.z, 60 - 4 * k, 0, 76); g.focusAt(hp.x, hp.y + 20, hp.z); }
     },
   });
-  const clips = [alley, climb, chefup, climb2, leap, cheer];
+  const clips = [outC, alley, climb, chefup, climb2, leap, cheer];
   if (typeof window !== 'undefined') window.__al = { chef, mouse, WL, CWM, m, UP, CW };      // (the tests' window on the chef)
   const owns = (c) => clips.includes(c);
   const update = (g, dt) => {

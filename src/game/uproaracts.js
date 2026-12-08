@@ -54,39 +54,32 @@ export function throwPose(h, tau, side, out, o = {}) {
 export function fallPose(h, k, post, P0, yaw, Lh, out, o = {}) {
   const p = h.pose, s = h.opt.scale, r = h.root, t = o.t ?? 0, sn = o.seed ?? 1, sd = o.foot ?? 1, D = legDims(h), leg = D.thigh + D.shin;
   HP.stand(p, t + sn, 0.3); p.mouth = 0.95 * (1 - smooth(post / 0.8)) + 0.25; p.brow = 1; p.eye = 1.6 - 1.2 * smooth((post - 0.1) / 0.3);
-  const daze = smooth((post - 0.75) / 0.55);
-  p.headP = kf(k, [[0, 0], [0.3, 0.35], [0.8, 0.3], [1, -0.25]]) + 0.2 * smooth(post / 0.6) + 0.55 * daze; p.headY += daze * 0.3 * Math.sin(t * 2.6 + sn); p.bend = kf(k, [[0, 0], [0.25, -0.18], [0.7, 0.2], [1, -0.08]]); p.lean = 0; p.y = 0;
+  p.headP = kf(k, [[0, 0], [0.3, 0.35], [0.8, 0.3], [1, -0.25]]) + 0.2 * smooth(post / 0.6); p.bend = kf(k, [[0, 0], [0.25, -0.18], [0.7, 0.2], [1, -0.08]]); p.lean = 0; p.y = 0;
   const th = kf(k, [[0, 0], [0.22, 0.4], [0.6, 1.3], [0.85, 1.74], [1, 1.63]]) - 0.07 * smooth(post / 0.25);      // (past level in the air: the feet are the highest thing of him)
   const hh = lerp(Lh, 1.25 * s, Math.pow(clamp(k), 1.7)), slide = 3 * s * (1 - (1 - clamp(k)) ** 2);
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   r.rotation.order = 'YXZ'; r.rotation.set(-th, yaw, 0);
   // (the head's height is the plan; the feet are wherever that leaves them - never under the floor)
-  let y = hh - Lh * Math.cos(th); y = Math.max(y, 1.15 * s * smooth((th - 0.9) / 0.5)); y = lerp(y, 1.15 * s, smooth(post / 0.22)); if (post > 0) y += 0.75 * s * Math.sin(PI * clamp(post / 0.3)) * (1 - post / 0.6);      // (he bounces once off the floor)
+  let y = hh - Lh * Math.cos(th); y = Math.max(y, 1.15 * s * smooth((th - 0.9) / 0.5)); y = lerp(y, 1.15 * s, smooth(post / 0.22));
   r.position.set(P0.x + fx * slide, y, P0.z + fz * slide);
   h.B.hips.position.x = 0; h.B.hips.position.z = 0;
   h.apply(o.dt ?? 0); axes(h);
   // the legs: straight down -> flung out in front of the hips (which is UP once he is on his back) -> dropped
   for (const sg of [sd, -sd]) {
     const kk = clamp(sg === sd ? k * 1.25 : (k - 0.14) * 1.3), pike = kf(kk, [[0, 0], [0.3, 1.25], [0.8, 1.0], [1, 0.5]]) * (1 - 0.8 * smooth((post - (sg === sd ? 0.02 : 0.1)) / 0.28)), spread = 1 + 0.9 * smooth(kk / 0.5);
-    const tuck = daze * (sg === sd ? 1 : 0.8), hip = wpos(h.j.legs[sg > 0 ? 0 : 1].hip, _a), L = leg * (0.97 - 0.14 * Math.sin(PI * clamp(kk))) * (1 - 0.45 * tuck);      // (v56: dazed, he draws his knees up - his feet come back out of the waiter's sweep)
-    _p.copy(hip).addScaledVector(_f, Math.sin(pike * (1 - tuck)) * L).addScaledVector(_u, -Math.cos(pike * (1 - tuck)) * L).addScaledVector(_l, sg * D.hipX * (spread - 1));
+    const hip = wpos(h.j.legs[sg > 0 ? 0 : 1].hip, _a), L = leg * (0.97 - 0.14 * Math.sin(PI * clamp(kk)));
+    _p.copy(hip).addScaledVector(_f, Math.sin(pike) * L).addScaledVector(_u, -Math.cos(pike) * L).addScaledVector(_l, sg * D.hipX * (spread - 1));
     if (k <= 0) _p.y = Math.max(_p.y, D.ank);
     legIK(h, sg, _p, _b.copy(_f).addScaledVector(_u, 0.35), null, 0);
   }
-  // the arms (v55): thrown up as the floor goes, one wide circle forward (clutching at the air), flung wide on the floor;
-  // then, dazed, a hand comes up to his forehead. (The elbows point out to the side all the way round: no flip of the IK.)
-  const A = armLen(h), flat = smooth((k - 0.86) / 0.14), on = smooth(k / 0.3), dz = smooth((post - 0.75) / 0.55), free = -(o.tuck || 1);
-  const hd = h.headPos(_d);
+  // the arms: round and round (he is rowing the air), then flung wide on the floor
+  const A = armLen(h), flat = smooth((k - 0.86) / 0.14), on = smooth(k / 0.12);
   for (const sg of [1, -1]) {
-    const sh = wpos(h.j.arms[sg > 0 ? 0 : 1].sh, _a), ph = kf(k, [[0, -0.5], [0.42, 1.95], [0.7, 0.9], [0.9, -0.15]]) + (sg > 0 ? 0 : 0.35), R = 0.8 * A;
-    _p.copy(sh).addScaledVector(_f, Math.cos(ph) * R * 0.8 + 0.1 * A).addScaledVector(_u, Math.sin(ph) * R).addScaledVector(_l, sg * 0.42 * A);
+    const sh = wpos(h.j.arms[sg > 0 ? 0 : 1].sh, _a), ph = k * 13 + (sg > 0 ? 0 : 2.4), R = 0.82 * A;
+    _p.copy(sh).addScaledVector(_f, Math.cos(ph) * R * 0.75 + 0.2 * A).addScaledVector(_u, Math.sin(ph) * R).addScaledVector(_l, sg * 0.5 * A);
     _c.copy(sh).addScaledVector(_l, sg * 0.8 * A).addScaledVector(_u, 0.45 * A).addScaledVector(_f, 0.12 * A);
     if (o.tuck === sg) _c.copy(sh).addScaledVector(_l, -sg * 0.22 * A).addScaledVector(_u, -0.3 * A).addScaledVector(_f, 0.3 * A);      // (the arm on the mouse's side ends on his chest: nothing of him lies across the lane beside his head)
-    _p.lerp(_c, flat);
-    if (sg === free && dz > 0) { _c.copy(hd).addScaledVector(_f, 0.9 * s).addScaledVector(_u, 0.2 * s).addScaledVector(_l, sg * 0.5 * s); _p.lerp(_c, dz); }
-    if (o.tuck === sg) _b.copy(_f).multiplyScalar(-1).addScaledVector(_l, sg * 0.25 * flat).addScaledVector(_l, sg * (1 - flat)).addScaledVector(_u, -0.35 * (1 - flat));      // (the tucked arm's elbow down on the floor by his side: never out across the mouse's lane)
-    else _b.copy(_l).multiplyScalar(sg).addScaledVector(_u, -0.35);
-    armIK(h, sg, _p, _b, on);
+    _p.lerp(_c, flat); armIK(h, sg, _p, _b.copy(_l).multiplyScalar(sg).addScaledVector(_f, -0.6), on);
   }
   return h.headPos(out);
 }
@@ -115,12 +108,9 @@ export function mopPose(h, tti, C, across, along, mop, len, out, o = {}) {
   const p = h.pose, s = h.opt.scale, t = o.t ?? 0, sn = o.seed ?? 1, r = h.root;
   const wind = smooth((1.2 - tti) / 0.4), sw = clamp((0.16 - tti) / 0.32), fol = smooth((-0.16 - tti) / 0.45), idle = 1 - wind;
   // the head: beside his feet -> back, out and high -> down and flat across -> up on the far side
-  // (v55: after the follow-through he hauls it back up over his own side - out of the way of the lens that comes on after the mouse)
-  // (v55: after the follow-through he drags it back along the floor behind the mouse to his own side and lifts it there - never up
-  // through the air the lens comes on through after the mouse)
-  const lat = kf(tti, [[-1.3, -9.5], [-0.8, -7.5], [-0.55, -1], [-0.32, 4.8], [-0.16, 4.2], [0.16, -5.6], [0.45, -9.5], [0.8, -11.5], [1.25, -5.2]]);      // (- = his own side)
-  const y = kf(tti, [[-1.3, 8], [-0.8, 1.5], [-0.55, 1.0], [-0.32, 2.6], [-0.2, 0.6], [0.16, 0.6], [0.45, 9], [0.8, 15.5], [1.25, 0.7]]);
-  const ds = kf(tti, [[-1.3, -1], [-0.8, 0], [-0.55, 1.2], [-0.32, 1.6], [-0.16, 0.7], [0.16, -0.7], [0.45, -2.2], [0.8, -3.4], [1.25, -1]]);
+  const lat = kf(tti, [[-0.7, 9.5], [-0.16, 5.6], [0.16, -5.6], [0.45, -9.5], [0.8, -11.5], [1.25, -5.2]]);      // (- = his own side)
+  const y = kf(tti, [[-0.7, 6.5], [-0.2, 0.6], [0.16, 0.6], [0.45, 9], [0.8, 15.5], [1.25, 0.7]]);
+  const ds = kf(tti, [[-0.7, 2.5], [-0.16, 0.7], [0.16, -0.7], [0.45, -2.2], [0.8, -3.4], [1.25, -1]]);
   out.copy(C).addScaledVector(across, lat).addScaledVector(along, ds); out.y = y;
   HP.stand(p, t + sn, 1); face(p, 0.2 + 0.7 * wind, t, sn); lookAt(h, p, o.look);
   p.bend += 0.2 + 0.2 * wind * (1 - sw) + 0.25 * sw * (1 - fol); p.y -= 0.5 * wind; p.lLk += 0.3 * wind; p.lRk += 0.3 * wind; p.gripL = p.gripR = 1;
