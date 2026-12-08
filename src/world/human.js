@@ -240,12 +240,12 @@ export class Human {
    * Two-bone IK: put a hand at a world position. side: +1 left / -1 right. pole: world-space hint for the elbow.
    * Call after apply() every frame you want it; ikOff(side) hands control back to the pose.
    */
-  reach(side, target, pole = null) {
+  reach(side, target, pole = null, ck = 1) {      // (ck < 1: the collar bone only part of the way to where the reach wants it - an arm taken over from its pose eases it in)
     const i = side > 0 ? 0 : 1, a = this.j.arms[i]; this.ikOn[i] = true;
     // collar bone first (from where the hand has to go); the arm is then solved in its frame
     const parent = a.sh.parent, chest = parent.parent; chest.updateWorldMatrix(true, false);
     _v1.copy(target).applyMatrix4(_m1.copy(chest.matrixWorld).invert()).sub(parent.position).sub(a.sh.position); const dl = _v1.length() || 1;
-    parent.rotation.set(0, a.s * clamp(_v1.z / dl, -1, 1) * -0.28, a.s * clamp((_v1.y / dl + 0.35) / 1.35, 0, 1) * 0.5);
+    { const ry = a.s * clamp(_v1.z / dl, -1, 1) * -0.28, rz = a.s * clamp((_v1.y / dl + 0.35) / 1.35, 0, 1) * 0.5; if (ck >= 1) parent.rotation.set(0, ry, rz); else parent.rotation.set(0, parent.rotation.y + (ry - parent.rotation.y) * ck, parent.rotation.z + (rz - parent.rotation.z) * ck); }
     parent.updateWorldMatrix(false, false);
     const inv = _m1.copy(parent.matrixWorld).invert();
     const t = _v1.copy(target).applyMatrix4(inv).sub(a.sh.position);
@@ -269,11 +269,12 @@ export class Human {
    * world-space hint for the knee. toe / up (optional, world directions): where the foot points and what the top of it faces - the
    * sole is the other way. Call after apply(), every frame it is wanted (apply() poses the leg by angles again).
    */
-  step(side, target, pole = null, toe = null, up = null) {
+  step(side, target, pole = null, toe = null, up = null, ease = 0) {
     const i = side > 0 ? 0 : 1, l = this.j.legs[i], S = i === 0 ? 'L' : 'R', parent = l.hip.parent; parent.updateWorldMatrix(true, false);
     const inv = _m1.copy(parent.matrixWorld).invert(), t = _v1.copy(target).applyMatrix4(inv).sub(l.hip.position);
     const A = l.knee.position.length(), Bn = l.ankle.position.length();
-    let d = t.length(); const dn = clamp(d, Math.abs(A - Bn) + 0.05, A + Bn - 0.02);
+    let d = t.length(), dn = clamp(d, Math.abs(A - Bn) + 0.05, A + Bn - 0.02);
+    if (ease > 0 && d > A + Bn - 0.02 - ease) dn = A + Bn - 0.02 - ease * Math.exp(-(d - (A + Bn - 0.02 - ease)) / ease);      // (ease: the last of its length comes on softly - a leg that snaps straight, or out of straight, kicks its knee)
     if (d < 1e-4) t.set(0, -1, 0); else t.multiplyScalar(dn / d); d = dn;
     const tn = _v2.copy(t).normalize(), pl = _v3;
     if (pole) pl.copy(pole).applyMatrix4(inv).sub(l.hip.position); else pl.set(side, 0, 3);
