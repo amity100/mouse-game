@@ -80,6 +80,8 @@ export class UI {
     this.setClose(n); this.closeBox.classList.remove('pop'); void this.closeBox.offsetWidth; this.closeBox.classList.add('pop');
   }
   showHud(on) { this.hud.classList.toggle('on', on); }
+  /** the lap: no hearts there (the chef on his tail is his life) */
+  noLives(on) { this.hud.classList.toggle('nolives', !!on); }
   /** h: { toggle, resume, restart, mute } - mute() returns true when the sound is now off */
   bindPause(h) {
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };

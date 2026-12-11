@@ -125,6 +125,15 @@ export class App {
   bot() {
     const g = this.game, c = g.clip; if (!c || c.type !== 'run' || g.state !== 'play' || this.params.has('nobot') || this.params.get('botoff') === c.name) return;      // (debug: ?nobot=1 never plays, ?botoff=<clip> sits that clip out)
     const [sc, sk] = (this.params.get('botskip') || ':').split(':'), skip = sc === c.name ? sk.split(',') : [];      // (debug: ?botskip=leap:left,right - in that clip it never dodges sideways)
+    // (debug, the lap: ?botmiss=N - it lets the first N things there hit him, once each; ?botlate=1 - it leaves every move to the last moment)
+    if (this._skip?.stumbled) { this._skip._botSkipped = true; this._missN = (this._missN || 0) + 1; this._skip = null; }
+    const nh = c.lastNeed;
+    if (nh && c.name === 'lap') {
+      const N = +(this.params.get('botmiss') || 0);
+      if (N && (this._missN || 0) < N && !nh._botSkipped) { this._skip = nh; return; }
+      if ((this.params.get('botmissid') || '').split(',').includes(nh.id) && !nh._botSkipped) { this._skip = nh; return; }      // (?botmissid=S2,N4 - it lets just those hit him)
+      if (this.params.has('botlate') && (nh.sHit - nh.zone[0] * 0.66 - c.s) / c.speed > (nh.kind === 'lane' ? 0.2 : 0.13)) return;
+    }
     if (c.lastHint && c.lastHint.length && !skip.includes(c.lastHint[0])) g.player.input(c.lastHint[0]);
   }
 

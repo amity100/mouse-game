@@ -328,16 +328,19 @@ export function buildStory(game) {
   const END_C = PC.nearest(L.corrX, 38);
 
   // ================================================================== set pieces belonging to the route
+  let climbCrate = null, k1Crates = null;
   {
     const b = new FacetBuilder(), f = {};
-    PA.at(sCrate, f); PR.crate(b, f.x, 0, f.z, { w: 6.2, h: 4.4, d: 6.6, ry: 0.15, open: false });
+    // (the crate he climbs is a mesh of its own: the lap of the kitchen comes back down this aisle, and it is not standing in it then - lap.js)
+    PA.at(sCrate, f); { const cb = new FacetBuilder(); PR.crate(cb, f.x, 0, f.z, { w: 6.2, h: 4.4, d: 6.6, ry: 0.15, open: false }); climbCrate = cb.mesh(VFACET); scene.add(climbCrate); }
     PA.at(sStool, f); PR.stool(b, f.x, 0, f.z, { h: 8.5, r: 2.5, ry: 0.4 });
     // the delivery in the north-west corner (the poster): the crate he sits on
     PR.crate(b, -101.2, 0, -63.4, { w: 7, h: 4.5, d: 7, ry: 0.25, open: false });
     PR.cheeseWheel(b, -103.2, 4.5, -65.2, { r: 1.7, h: 1.2 }); PR.cheeseWheel(b, -103.1, 5.7, -65.1, { r: 1.45, h: 1.0, cut: true });
     // K1: the two crates at the aisle's north edge the broom stands propped against (its handle rests on the top crate's edge)
     // (their near faces at -7.4 across the run: the handle, leaning back at 0.21 rad, rests on the top crate's edge, 8.4 up)
-    PA.at(K1S, f); { const at = (lat, al, y, o) => PR.crate(b, f.x + f.rx * lat + f.fx * al, y, f.z + f.rz * lat + f.fz * al, o); at(-10.6, 0, 0, { w: 6.4, h: 4.4, d: 6.0, ry: f.heading + 0.04, open: false }); at(-10.3, 0.3, 4.4, { w: 5.8, h: 4.0, d: 5.6, ry: f.heading - 0.05 }); }
+    // (a mesh of their own: the lap's lens swings wide round this bend, right over where they stand - lap.js takes them out of its way)
+    PA.at(K1S, f); { const kb = new FacetBuilder(), at = (lat, al, y, o) => PR.crate(kb, f.x + f.rx * lat + f.fx * al, y, f.z + f.rz * lat + f.fz * al, o); at(-10.6, 0, 0, { w: 6.4, h: 4.4, d: 6.0, ry: f.heading + 0.04, open: false }); at(-10.3, 0.3, 4.4, { w: 5.8, h: 4.0, d: 5.6, ry: f.heading - 0.05 }); k1Crates = kb.mesh(VFACET); scene.add(k1Crates); }
     scene.add(b.mesh(VFACET));
   }
   // the chef's bowl of vegetables, on the table at the east end
@@ -1125,18 +1128,18 @@ export function buildStory(game) {
     for (const h of lensPeople) {
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
-      const hide = run && ((al > -6 && al < 22 && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
+      const hide = run && ((al > -6 && al < (h._lapKeep ? 9 : 22) && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
       if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };
-  chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA });
+  chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA , LESSON_PROPS, broom, climbCrate, k1Crates });
   clips.splice(3); clips.push(...chaos.clips);      // (opening, the tutorial, the kitchen, then the chaos)
   const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     retry: RETRY,
-    scenes: ['storeroom', 'feet', 'climb'],      // (v61: where a scene starts - all hearts back, and where the last one sends him)
+    scenes: ['lap', 'traffic', 'storeroom', 'feet', 'climb'],      // (v61: where a scene starts - all hearts back, and where the last one sends him)
     /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
     retryPreroll() {},      // (the retry point is on an empty stretch - nothing needs to be on its way yet: the broom goes ~2 s later)
     /** a restart: every clip's threats and people back to the start, nothing of the attempt left about */
@@ -1185,7 +1188,8 @@ export function buildStory(game) {
       const sw = g.failInfo?.swat; if (sw) { SWAT.down = false; SWAT.tl = 0; mouse.setState('tumble', 0.04); SWAT.p0.copy(mouse.root.position); SWAT.vx = sw.x * 11; SWAT.vz = sw.z * 11; SWAT.yaw = mouse.root.rotation.y; g.groundY = 0; }
     },
     failUpdate(g, kind, t) {
-      if (kind === 'flat') mouse.squashExtra = t < 0.36 ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - 0.36) / 0.42)));      // (flat as a pancake ... and boing, back up, before the iris closes)
+      const hold = g.failInfo?.hold ?? 0.36;      // (the lap's catch: the pan lies on him first - he is seen flat only when it is hauled off)
+      if (kind === 'flat') mouse.squashExtra = t < hold ? 0.1 : lerp(0.1, 1.15, ease.outElastic(clamp((t - hold) / 0.42)));      // (flat as a pancake ... and boing, back up, before the iris closes)
       if (g.failInfo?.swat && !g.rewound) {      // (until the iris has shut: then the run is back at its start)
         const y = SWAT.p0.y + SWAT.vy * t - 0.5 * SWAT.g * t * t, p = mouse.root.position; if (y > 0) SWAT.tl = t; const tf = Math.min(t, SWAT.tl);
         p.set(SWAT.p0.x + SWAT.vx * tf, Math.max(0, y), SWAT.p0.z + SWAT.vz * tf);

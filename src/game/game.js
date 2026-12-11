@@ -53,7 +53,7 @@ function glintTex() {
 // Small pale wedges and crumbs LYING on the table / floor where the route runs (the ones along a jump hang in its arc, barely
 // turning), each with a tiny glint that winks now and then. No spinning, bobbing coins.
 class Pickups {
-  constructor(scene, fx, max = 320) {
+  constructor(scene, fx, max = 460) {
     const fb = new FacetBuilder(); PR.cheeseCrumb(fb); const g = fb.build();
     const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.3;      // a little self-light: a crumb is found even in a dark aisle
     this.mesh = new THREE.InstancedMesh(g, VFACET, max);
@@ -96,6 +96,7 @@ class Pickups {
     for (let k = 0; k < this.items.length; k++) {
       const i = this.items[k];
       if (i.taken || (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70) continue;
+      if (this.hide && this.hide(i, clip)) continue;      // (the lap: the crumbs of the run that follows lie on its first strides - not yet)
       const behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
       if (behind <= 0) continue;
       const air = i.y - i.gy > 1.2, py = air ? i.y - 0.25 : i.gy + 0.03, lensK = this.camera ? Math.max(0, Math.min(1, (Math.hypot(i.x - this.camera.position.x, py - this.camera.position.y, i.z - this.camera.position.z) - 3.5) / 3)) : 1, sc = (i.big ? 2.3 : 1.4) * behind * lensK;      // (lensK: a wedge never swells into the lens - a shot that looks back at him runs over the ones ahead of him)
@@ -212,7 +213,7 @@ export class RunClip {
       // (and never into a lane that something lands on before - or with - the threat he is getting out of the way of)
       if (!hint.length) for (const d of pl.lane <= 0 ? [1, -1] : [-1, 1]) { const l = pl.lane + d; if (l < -1 || l > 1 || hot.has(l) || (blockT.get(l) ?? 99) <= needT) continue; hint.push(d > 0 ? 'right' : 'left'); break; }
     }
-    this.lastHint = hint;
+    this.lastHint = hint; this.lastNeed = needH;
     // the world runs at its own speed while he dodges (the owner: no slow motion for dodging; the story beats keep theirs).
     // Side steps: the shadow says where it lands, the crumbs say which way. A JUMP or a SLIDE (the owner: "every time you have to go
     // down or jump, an arrow that makes it clear, like the big games in the world"): THE ARROW, until he has made the move.
@@ -370,6 +371,7 @@ export class Game {
   /** he just got past a threat: if it was in the next lane (or he went over / under it), a close shave - a whoosh, a flash at
    *  that edge of the screen, the counter ticks, and a burst of speed */
   passedThreat(h, clip) {
+    if (h.noClose) return;      // (the lap: only a LATE dodge is a close shave there - lap.js)
     const pl = this.player; let side = 0, close = false;
     if (h.kind === 'lane') { for (const l of h.lanes) if (Math.abs(l - pl.lane) === 1) { close = true; side = l - pl.lane; } }
     else close = h.lanes.length > 0;
@@ -417,7 +419,8 @@ export class Game {
     if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++; this.pend = null;
     this.failS = this.clip?.s;
-    this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true);
+    if (info.noLife) this.oneHit = false;      // (the lap: the chef caught him - no heart, back to the check-point)
+    else { this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true); }
     this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint(); this.ui.fingerOff?.(); this.ui.arrowOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
@@ -455,7 +458,8 @@ export class Game {
     const cp = this.cp, clip = this.clips[cp.ci], h = this.failInfo?.hazard;
     // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
     let s = cp.s ?? clip.s0 ?? 0;
-    if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, s);
+    if (this.failInfo?.toCp) { /* (the lap: exactly the check-point) */ }
+    else if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, s);
     // (a blow that is not one of the run's threats - the mop on the climb: a couple of seconds before where it got him, not the section's start)
     else if (clip === this.clip && clip.type === 'run' && this.failS !== undefined) s = clip.retryFrom({ sHit: this.failS, aim: null, lanes: [], zone: [0, 0] }, s);
     this.retryS = s;

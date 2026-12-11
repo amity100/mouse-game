@@ -27,6 +27,7 @@ import { buildPanic, swatPose, shout } from './chef.js';
 import { buildStoreroom } from './storeroom.js';      // STOREROOM HOOK (1/5)
 import { buildDining } from './dining.js';      // DINING HOOK (1/5)
 import { buildAlley } from './alley.js';      // ALLEY HOOK (1/4)
+import { buildLap } from './lap.js';      // LAP HOOK (1/6): the lap of the kitchen, between the bowl and the traffic
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _f = {}, _g = {};
@@ -381,6 +382,7 @@ export function buildChaos(game, X) {
   const VS = VEG.map((v, i) => ({ ...v, p: V(), vel: V(), spin: 3 + (i % 4) * 2 }));
 
   // ================================================================== 2. the bowl fling: off the table, over its end, onto the floor
+  let LAP = null;
   const PX = new Path([{ x: 71, z: -44 }, { x: 64.5, z: -31, r: 8 }, { x: 64, z: 13 }]);
   const FL = { hit: 0.12, land: 0.95, dur: 1.42 };
   const P1 = V(), LA = V(), P2 = V(), fdir = V(), camA = {}, camB = {}, fF = {};
@@ -393,7 +395,7 @@ export function buildChaos(game, X) {
       this.hit = this.down = this.bonk = this.boing = false; g.player.reset(0); mouse.override = null; dir.held(1.4);
       P1.copy(mouse.root.position); PX.at(0, fF); P2.set(fF.x, 0, fF.z); LA.copy(land1.land);
       this.c0 = { px: dir.pos.x, py: dir.pos.y, pz: dir.pos.z, tx: dir.tgt.x, ty: dir.tgt.y, tz: dir.tgt.z };
-      playCam(fF, camB); CH.mode = 'flip'; CH.tf = 0;
+      playCam(fF, camB, LAP ? LAP.cam0 : CAM); CH.mode = 'flip'; CH.tf = 0;      // (the lap opens tipped up at the chef: the lens lands that way)
     },
     onUpdate(g, c, t, dt) {
       const mp = mouse.root.position; CH.tf = t;
@@ -426,8 +428,9 @@ export function buildChaos(game, X) {
         if (u > 0.55) { mouse.setState('run', 0.1); g.mparams.runRate = 26; }
       }
       animVeg(g, t - FL.hit, dt);
+      if (LAP && t >= FL.land) { CH.mode = 'hunt'; LAP.pre(g, dt, t - FL.land); }      // (the lap: he is already there, ahead, as the lens comes round behind the rat - the pan going up)
       // the traffic's first beat is already on its way as he lands: the first trolleys and the passer-by roll in on its clock
-      for (const x of FIRST) if (!x.off) { if (!x.active) { x.active = true; x.onShow(g); } x.anim(x.sHit / SP + (FL.dur - t), dt, g, traffic); x.preSaid = x.said; }      // (from the start of the fling - far off, out of the way - so nothing pops into the shot; a call made here is not made again)
+      if (!LAP) for (const x of FIRST) if (!x.off) { if (!x.active) { x.active = true; x.onShow(g); } x.anim(x.sHit / SP + (FL.dur - t), dt, g, traffic); x.preSaid = x.said; }      // (LAP HOOK (2/6): with the lap between, it rolls them in itself - as he comes round its last corner)      // (from the start of the fling - far off, out of the way - so nothing pops into the shot; a call made here is not made again)
       // THE LENS: rides the throw - chases him, banks, whips round to his face at the top, falls with him, takes the landing,
       // and settles behind him on the floor (facing the new way) in one eased move before the traffic needs a swipe
       if (t < FL.hit) {
@@ -453,7 +456,7 @@ export function buildChaos(game, X) {
         const u = clamp((t - FL.land) / (FL.dur - FL.land)), e = ease.inOutCubic(clamp((u - 0.1) / 0.9));
         const side = land1 === LANDS.wall ? -1 : 1;
         camA.px = Math.min(LA.x + fdir.x * 5.4 + fdir.z * side * 1.4, L.room.x1 - 1.6); camA.py = 1.7; camA.pz = LA.z + fdir.z * 5.4 - fdir.x * side * 1.4; camA.tx = mp.x; camA.ty = mp.y + 0.8; camA.tz = mp.z;
-        freeLerpD(camA, camB, e, lerp(52, CAM.fovH, e), 0);
+        freeLerpD(camA, camB, e, lerp(52, (LAP ? LAP.cam0 : CAM).fovH, e), 0);
       }
     },
     onExit(g) { g.slowTarget = 1; mouse.override = null; for (const v of VEG) v.m.visible = false; },
@@ -515,7 +518,7 @@ export function buildChaos(game, X) {
     camKeys: TRAFFIC_CAM,
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; dir.blend(c.s < 1 ? 0.12 : 0.01); CH.mode = 'after'; for (const v of VEG) v.m.visible = false;
-      dir.heading = PX.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0;      // (the fling already put the lens behind him: no swing round)
+      if (!(LAP && g.clips[g.ci - 1] === LAP.clip && c.s < 1 && LAP.handed())) { dir.heading = PX.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0; }      // (the fling already put the lens behind him: no swing round. LAP HOOK (3/6): off the lap it runs straight on, in his lane)
       for (const x of FIRST) { if (c.s < 1 && x.preSaid) x.said = x.preSaid; x.preSaid = 0; }
     },
     onUpdate(g, c) {
@@ -534,6 +537,7 @@ export function buildChaos(game, X) {
   const chefPerform = (g, dt) => {
     const h = chef.h, p = h.pose, r = h.root, mp = mouse.root.position; CH.t += dt; const t = CH.t;
     chef.mode = 'cine'; chef.script = null;
+    if (CH.mode === 'hunt') { if (g.clip === fling1) bowlAt(CH.tf); else if (bowl.position.y > T + 0.01) bowlAt(9); return; }      // (the lap: the chef is its own - the pan up, and then on his tail. lap.js)
     const xr = CH.mode === 'work' || CH.mode === 'table' ? (mp.y > T - 1 && mp.x > X_LAND - 6 ? mp.x : -999) : CH.xr;
     if (CH.mode === 'work' || CH.mode === 'table') CH.xr = xr;
     const u = (xr - X_LAND) / SP;            // seconds since he landed on the table
@@ -573,10 +577,11 @@ export function buildChaos(game, X) {
   };
 
   // ================================================================== per frame (called by the story after its clip)
-  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, seen: [fling1, traffic] });      // STOREROOM HOOK (2/5): the section after the traffic
+  LAP = game.app.params?.has('nolap') ? null : buildLap(game, { PX, SP, CAM, traffic, FIRST, chef, crowd, CH, sideRng, inView, VEG, LESSON_PROPS: X.LESSON_PROPS, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // LAP HOOK (4/6) (?nolap=1: the film as it was, straight from the bowl to the traffic)
+  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, seen: [fling1, traffic, ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
   const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
   const AL = buildAlley(game, { speed: SP, cam: CAM });      // ALLEY HOOK (2/4): out of the back door, up the scaffold, over the roofs
-  const clips = [table, fling1, traffic, ...SR.clips, ...DN.clips, ...AL.clips];
+  const clips = [table, fling1, ...(LAP ? [LAP.clip] : []), traffic, ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
   const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
@@ -586,17 +591,18 @@ export function buildChaos(game, X) {
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
     // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
-    const down = c === fling1 || c === traffic; if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
+    const down = c === fling1 || c === traffic || (LAP && c === LAP.clip); if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
+    LAP?.update(g, dt);      // LAP HOOK (6/6)
     SR.update(g, dt);      // STOREROOM HOOK (3/5)
     DN.update(g, dt);      // DINING HOOK (3/5)
     AL.update(g, dt);      // ALLEY HOOK (3/4)
   };
   return {
-    clips, update, chefPerform, hazards: [...TH, ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
+    clips, update, chefPerform, hazards: [...TH, ...(LAP ? LAP.hazards : []), ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
-    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
+    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; LAP?.reset(); SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
     /** a restart (one hit = back to the start): nothing of the last attempt stays on the floor - every one of them back off-stage */
-    restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } this.reset(); },
+    restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } LAP?.restart(g); this.reset(); },
     reroll(g) {
       const rng = g.rng, used = new Set();
       // the table (chef.js rolls the panic from these: the same six draws as ever, so the traffic's dice do not move)
@@ -614,6 +620,7 @@ export function buildChaos(game, X) {
       CART.lines.call = null; CART.lines.react = rng.pick(['NON NEL MIO CARRELLO!', 'MAMMA MIA, CHE SCHIFO!']);      // (one line: as he sees the rat and hauls up)
       land1 = Math.floor(rng() * 4096) % 2 ? LANDS.wall : LANDS.skid;      // (where the bowl throws him; the low bits: neighbouring seeds' first draws run close together)
       PN.reroll(g, dr); place();
+      LAP?.reroll(g);      // (its own stream of dice: nothing after it moves)
       SR.reroll(g);      // STOREROOM HOOK (5/5) (its dice come after all of the chaos's own)
       DN.reroll(g);      // DINING HOOK (5/5) (its own stream of dice)
       g.chaosPick = `${PN.RUN.pick} land=${land1 === LANDS.wall ? 'wall' : 'skid'} kick=${ks > 0 ? 'right' : 'left'} trolley=${CART.phase}:${CART.stop.toFixed(1)}[${CART.lanes}]`;      // (for the tools: which variants this run plays)
