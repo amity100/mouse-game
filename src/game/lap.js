@@ -187,15 +187,16 @@ export function buildLap(game, X) {
         // (it comes down as he comes CLEAR of what tripped him - on bare tiles, the whole of the pan: never through a crate or a trolley.
         //  A thing at head height - a bench, the trolley - would hide all of it from the lens: off THAT he is thrown back, and the
         //  pan has him on the tiles in front of it.)
-        bonk = h.kind === 'high'; R.catchT = 0; R.catchGo = false; R.catchS = bonk ? -1e9 : h.sHit + FOOT[h.prop][1] + h.skid + 3.1; R.bonkT = bonk ? 0 : -1; LOG('caught-by', h.id, 's=' + c.s.toFixed(1));
+        bonk = h.kind === 'high' || !!h.bonk; R.catchT = 0; R.catchGo = false; R.catchS = bonk ? -1e9 : h.sHit + FOOT[h.prop][1] + h.skid + 3.1; R.bonkT = bonk ? 0 : -1; LOG('caught-by', h.id, 's=' + c.s.toFixed(1));
       }
+      else if (R.catchT >= 0 && !R.catchGo && h.kind === 'high') { bonk = true; R.catchT = 0; R.catchS = -1e9; R.bonkT = 0; LOG('caught-at', h.id, 's=' + c.s.toFixed(1)); }      // (the pan was already owed him as he ran into it: it has him here, in front of it)
       else LOG('stumble', h.id, 's=' + c.s.toFixed(1));
       if (R.grace <= 0) R.grace = GRACE;
       R.D = DANGER; R.stumT = 0; R.stumKind = bonk ? 'bonk' : h.kind; R.stumSolid = !!h.solid; R.boostT = 0;
       mouse.bump(1.5); mouse.flinch?.(1, 0); dir.shake(0.2); dir.punch(3); dir.impact(0.32, 0, 0.22); navigator.vibrate?.(35); g.flash = Math.max(g.flash, 0.22);
       g.audio?.sfx('bump', 1.2); g.audio?.sfx(h.snd || (h.kind === 'low' ? 'thud' : h.kind === 'high' ? 'thunk' : 'clatter'), 0.8); g.audio?.sfx('squeak', 0.8);
       g.fx.stars(p.x, p.y + 1.6, p.z, 5); if (h.prop === 'sacks') g.fx.flour(p.x, 0.8, p.z, 14, 2.6); else g.fx.dust(p.x, 0, p.z, 6, 3, 0.6);
-      if (h.kind === 'lane' && h.solid) {      // too heavy to plough through: he bounces off it into the lane beside
+      if (h.kind === 'lane' && h.solid && !bonk) {      // too heavy to plough through: he bounces off it into the lane beside
         let to = pl.lane + (pl.lane < 0 ? 1 : pl.lane > 0 ? -1 : (pl.x >= 0 ? 1 : -1)); if (h.lanes.includes(to)) to = pl.lane - (to - pl.lane); to = clamp(to, -1, 1);
         R.spin = to >= pl.lane ? 1 : -1; pl.lane = to; pl.fromX = pl.x; pl.laneT = 0;
       } else if (bonk) { pl.y = 0; pl.vy = 0; pl.air = false; pl.slideT = -1; }
@@ -233,7 +234,7 @@ export function buildLap(game, X) {
   const cooks = [cookAt(-19.4), cookAt(17.2)];
   const N2 = add({ id: 'N2', s: sN(cooks[0]?.h.root.position.x ?? -19.4), kind: 'lane', lanes: [-1], prop: 'legs', solid: true, who: cooks[0], snd: 'thud' });
   const N3 = add({ id: 'N3', s: sN(-1), kind: 'lane', lanes: [0], prop: 'crates', mesh: prop('crates'), solid: true, yaw: 0.1, snd: 'thunk' });
-  const N4L = add({ id: 'N4L', s: sN(cooks[1]?.h.root.position.x ?? 17.2), kind: 'lane', lanes: [-1], prop: 'legs', solid: true, who: cooks[1], snd: 'thud' });
+  const N4L = add({ id: 'N4L', s: sN(cooks[1]?.h.root.position.x ?? 17.2), kind: 'lane', lanes: [-1], prop: 'legs', solid: true, who: cooks[1], snd: 'thud', bonk: true });      // (bonk: the bench is right beside them - the blow that has him caught throws him back off them, as off the bench)
   const N4 = add({ id: 'N4', s: N4L.sHit, kind: 'high', lanes: [0, 1], prop: 'bench', mesh: prop('bench'), yaw: -0.04, snd: 'thunk' });
   const N5 = add({ id: 'N5', s: sN(34), kind: 'low', lanes: [-1, 0], prop: 'sacks', mesh: prop('sacks') });
   const N6 = add({ id: 'N6', s: sN(46.5), kind: 'high', lanes: [-1, 0, 1], prop: 'trolley', mesh: prop('trolley', false), lat: 1.0, yaw: 0.04, snd: 'clang' });
@@ -499,8 +500,9 @@ export function buildLap(game, X) {
   const S = { preT: 1.6, on: false, hud: false };
   // check-points: after the chef's first swings, then after each thing with a good second before the next. A catch comes back to the last one.
   // (each with the lane he is put back in: BESIDE the thing he has just passed, never behind it - the iris opens on all of him.
-  //  None after the north bench: with the cook's legs beside it there is no such lane.)
-  const CPS = [[sSlam0 + 14, 0], [S1.sHit + 2.6, 1], [S2.sHit + 2.6, 1], [S3.sHit + 2.6, -1], [S4.sHit + 2.6, 0], [sU0 + 2, 0], [BR.sHit + 6, 0], [sU1 + 3, 0], [N1.sHit + 2.6, -1], [N2.sHit + 2.6, 0], [N3.sHit + 2.6, 1], [N6.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
+  //  None after the north bench: with the cook's legs beside it there is no such lane. After the north tray he is put down well
+  //  past it instead, in the middle: the lane beside it runs straight at the sauce cook's legs.)
+  const CPS = [[sSlam0 + 14, 0], [S1.sHit + 2.6, 1], [S2.sHit + 2.6, 1], [S3.sHit + 2.6, -1], [S4.sHit + 2.6, 0], [sU0 + 2, 0], [BR.sHit + 6, 0], [sU1 + 3, 0], [N1.sHit + 4, 0], [N2.sHit + 2.6, 0], [N3.sHit + 2.6, 1], [N6.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
   const clip = new RunClip(game, {
     name: 'lap', path: PL, speed: SP, s1: END, noArrow: true,
     camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
@@ -510,7 +512,7 @@ export function buildLap(game, X) {
       if (c.s < 1) { dir.heading = PL.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0; }      // (the fling already put the lens behind him: no swing round)
       // the course is set out (it is not standing there while he climbs to the table, an age ago): the things, the broom flat across the sweep
       S.on = true; for (const h of things) h.show(true); layBroom(true); if (X.climbCrate) X.climbCrate.visible = false; if (X.k1Crates) X.k1Crates.visible = false;      // (... and the two crates the broom stood against: the lens swings wide over that corner)
-      for (const h of [N2, N4L]) { const w = h.who; h.off = !w || !!w.off; if (w) w.h._lapKeep = true; }
+      for (const h of [N2, N4L]) { const w = h.who; h.off = !w || !!w.off; if (w) w.h._lapKeep = c.s <= h.sHit + 1.4; }      // (a cook whose legs are still ahead stays in the picture as the lens comes up to him: see onUpdate)
       for (const v of X.VEG || []) v.m.visible = false;
       // a fresh start: the chef far, nothing owed
       R.D = 0; R.wasD = false; R.grace = 0; R.stumT = -1; R.boostT = 0; R.catchT = -1; R.catchGo = false; R.bonkT = -1; R.k = 1; R.near = 0;
@@ -531,6 +533,8 @@ export function buildLap(game, X) {
         const u = R.stumT / TUMBLE, th = TAU * ease.inOutQuad(u), rc = 1.3, r = mouse.root, f = c.frame;
         r.position.y += rc * (1 - Math.cos(th)) + 2.1 * Math.sin(Math.PI * u); r.position.x -= f.fx * rc * Math.sin(th); r.position.z -= f.fz * rc * Math.sin(th);
       }
+      // a cook whose legs he has just passed: from here the man is only in the way of the lens (it is a rat's length behind) - out of the picture, as everybody it passes
+      for (const h of [N2, N4L]) { const w = h.who; if (w && w.h._lapKeep && c.s > h.sHit + 1.4) w.h._lapKeep = false; }
       // ... off a thing at head height, the blow that has him caught: thrown back off it in a low arc, down on the tiles in front of it
       if (R.bonkT >= 0) { const u = clamp(R.bonkT / 0.28), b = BONK.own * ease.outCubic(u), r = mouse.root, f = c.frame; r.position.x -= f.fx * b; r.position.z -= f.fz * b; r.position.y += 1.15 * Math.sin(Math.PI * u); }
       // the traffic's first beat is already on its way as he comes round the last corner: the waiter and the trolley roll in on its clock
@@ -588,6 +592,7 @@ export function buildLap(game, X) {
     if (type === 'lane' && (R.catchT >= 0 || things.some((h) => h.solid && h.knockT >= 0 && !h.off && h.lanes.includes(pl.lane) && Math.abs(clip.s - h.sHit) < FOOT[h.prop][1] + 1.6))) {
       pl.lane -= a; pl.fromX = pl.x; pl.laneT = 0; pl.emit('bump', a); return;
     }
+    if (type === 'slide' && R.catchT >= 0 && R.stumT > 0) { pl.slideT = -1; return; }      // (... nor does he go flat under the next thing: the pan has him in the open)
     for (const h of things) {
       if (h.off || h.passed || h.late) continue; const tf = (front(h) - clip.s) / (SP * Math.max(0.05, R.k)); if (tf < -0.02 || tf > 0.4) continue;
       const mine = h.lanes.length === 3 || h.lanes.includes(type === 'lane' ? pl.lane - a : pl.lane);

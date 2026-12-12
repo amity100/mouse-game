@@ -128,10 +128,15 @@ export class App {
     // (debug, the lap: ?botmiss=N - it lets the first N things there hit him, once each; ?botlate=1 - it leaves every move to the last moment)
     if (this._skip?.stumbled) { this._skip._botSkipped = true; this._missN = (this._missN || 0) + 1; this._skip = null; }
     const nh = c.lastNeed;
+    const ids = c.name === 'lap' ? (this.params.get('botmissid') || '').split(',').filter(Boolean).map((e) => e.split('@')) : [];      // (?botmissid=S2,N4 - it lets just those hit him; N2@-1 - ... and steers into that lane for it)
+    for (const [id, ln] of ids) {
+      const h = ln === undefined ? null : c.hazards.find((x) => x.id === id); if (h?.stumbled) (this._steered || (this._steered = new Set())).add(id);      // (once each: not again on the retry)
+      if (h && !this._steered?.has(id) && !h.stumbled && !h.passed && h.sHit - c.s > 0 && h.sHit - c.s < c.speed * 0.9) { const pl = g.player; if (pl.lane !== +ln) pl.input(pl.lane > +ln ? 'left' : 'right'); return; }
+    }
     if (nh && c.name === 'lap') {
       const N = +(this.params.get('botmiss') || 0);
       if (N && (this._missN || 0) < N && !nh._botSkipped) { this._skip = nh; return; }
-      if ((this.params.get('botmissid') || '').split(',').includes(nh.id) && !nh._botSkipped) { this._skip = nh; return; }      // (?botmissid=S2,N4 - it lets just those hit him)
+      if (ids.some(([id]) => id === nh.id) && !nh._botSkipped) { this._skip = nh; return; }
       if (this.params.has('botlate') && (nh.sHit - nh.zone[0] * 0.66 - c.s) / c.speed > (nh.kind === 'lane' ? 0.2 : 0.13)) return;
     }
     if (c.lastHint && c.lastHint.length && !skip.includes(c.lastHint[0])) g.player.input(c.lastHint[0]);
