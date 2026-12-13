@@ -578,7 +578,7 @@ export function buildChaos(game, X) {
 
   // ================================================================== per frame (called by the story after its clip)
   LAP = game.app.params?.has('nolap') ? null : buildLap(game, { PX, SP, CAM, traffic, FIRST, chef, crowd, CH, sideRng, inView, VEG, LESSON_PROPS: X.LESSON_PROPS, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // LAP HOOK (4/6) (?nolap=1: the film as it was, straight from the bowl to the traffic)
-  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, seen: [fling1, traffic, ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
+  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, LESSON_PROPS: X.LESSON_PROPS, seen: [fling1, traffic, ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
   const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
   const AL = buildAlley(game, { speed: SP, cam: CAM });      // ALLEY HOOK (2/4): out of the back door, up the scaffold, over the roofs
   const clips = [table, fling1, ...(LAP ? [LAP.clip] : []), traffic, ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
@@ -598,6 +598,7 @@ export function buildChaos(game, X) {
     AL.update(g, dt);      // ALLEY HOOK (3/4)
   };
   return {
+    lapWine: LAP ? LAP.wine : null,
     clips, update, chefPerform, hazards: [...TH, ...(LAP ? LAP.hazards : []), ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
     reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; LAP?.reset(); SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)

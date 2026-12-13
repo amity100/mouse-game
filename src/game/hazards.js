@@ -174,6 +174,25 @@ export class Hazard {
   }
 }
 
+/** A THING LEFT STANDING OR LYING IN HIS WAY: it does nothing - it was put down there before he came, and it is still there.
+ *  A hit is a hit, like any other. o: { type, s, kind ('lane': round it / 'low': over it), lanes, al (half its length along the
+ *  run), mesh (built in its own frame: x to his LEFT, z ahead), lat (its middle, across - default: the middle of its lanes), yaw } */
+export class Lying extends Hazard {
+  constructor(game, path, o) {
+    const k = o.kind || 'lane';
+    super({
+      aim: 'fixed', marker: false, slow: false, slowScale: 1, noReact: true, still: true, lead: 170, linger: 45, h: 1.0, tele: 1.0, fail: k === 'lane' ? 'bonk' : 'trip',
+      zone: k === 'lane' ? [o.al + 1.1, o.al + 1.1] : [o.al + 0.35, o.al + 0.35], coilAt: k === 'low' ? 0.3 : 0, sHit: o.s, kind: k, ...o,
+    });
+    this.game = game; this.path = path;
+    if (o.mesh) {
+      const f = path.at(o.s, _f), lat = o.lat ?? (o.lanes.reduce((a, b) => a + b, 0) / o.lanes.length) * L.lane;
+      this.root = new THREE.Group(); this.root.position.set(f.x + f.rx * lat, 0, f.z + f.rz * lat); this.root.rotation.y = f.heading + (o.yaw || 0);
+      this.root.add(o.mesh); game.scene.add(this.root);
+    }
+  }
+}
+
 // ------------------------------------------------------------- kitchen things the chef hurls down the table
 // He snatches whatever is nearest and lets fly. A thing leaves his hand REL seconds before the hero reaches its mark,
 // sails over the hero's head and comes down LAND seconds ahead of him - in front of him, where the player can read it -

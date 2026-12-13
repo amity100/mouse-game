@@ -113,7 +113,7 @@ export function buildCrowd(game) {
     for (let i = 0; i < 5; i++) set.add(G.box(1.1, 0.02, 1.9), { pos: [x - 3.6, y + 0.3 + i * 0.13, z], rot: [0, i * 0.7, 0.05], color: i % 3 ? C.paper : 0xf4d77a, rough: 0.8 });
   }
   { // wet floor sign by the mopped patch + the wet sheen itself
-    const x = S.mop.x + 6.5, z = S.mop.z + 8;
+    const x = S.mop.x + 6.5, z = S.mop.z + 10.5;      // (v65: a step south - the porter's pail stands just past it, by the way; his basket behind)
     for (const s of [-1, 1]) set.add(G.box(3.4, 6.6, 0.16), { pos: [x, 3.2, z + s * 1.0], rot: [s * 0.3, 0.5, 0], color: 0xf2c21c, rough: 0.4, paint: (px, py, pz, nx, ny, nz, c) => { if (py > 0.2 && py < 2.4 && Math.abs(px) < 1.1 && Math.abs(Math.abs(px) * 1.9 + py - 2.3) < 0.28) c.setRGB(0.05, 0.05, 0.05); } });
   }
   const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; scene.add(setMesh);

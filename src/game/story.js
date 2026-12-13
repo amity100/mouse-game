@@ -19,7 +19,8 @@ import { HP } from '../world/human.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, damp, dampAngle } from '../engine/util.js';
 import { POSES, POSE_KEYS, makePose } from '../world/mouse.js';
-import { ThrowHazard, TS, Hazard } from './hazards.js';
+import { ThrowHazard, TS, Hazard, Lying } from './hazards.js';
+import * as K from './lapkit.js';
 import { Chef, lookAt } from './actors.js';
 import { buildCrowd } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
@@ -581,6 +582,7 @@ export function buildStory(game) {
   // ================================================================== 2. THE RUN AND THE CLIMB
   const runA = new RunClip(game, {
     name: 'kitchen', path: PA, speed: SPEED,
+    retryFloor: 26,      // (a hit is never picked up before he is round the bend and on the west floor: cut to any earlier, the lens - straight behind him - stands inside the counter)
     camKeys: [
       { s: 0, ...CAM },
       { s: 4, ...CAM, side: 4.5, follow: 0.4 }, { s: 25, ...CAM, side: 4.5, follow: 0.4 },      // (round the counter's end the lens keeps to the inside of the turn: swinging wide it would run into the pass)
@@ -627,7 +629,27 @@ export function buildStory(game) {
   // the tutorial teaches the slide.)
   // (and, for the keen, a swipe up as he bounds from the stool to the table takes the crumbs hanging over the hop)
   const broom = new Topple(game, PA, K1S, BROOM);      // (propped against the crates behind it)
-  const KH = [broom];
+  // THE WEST FLOOR IS NOT BARE (v65 - the owner: on with the lap's way of doing things, and nothing set out for the rat: "as if
+  // thrown or put down at random, like a real restaurant"). What stands here stood here before he came, and each has its reason:
+  //   THE CLEANER'S PAIL, left on the patch he was mopping, by his own yellow sign - the left lane: round it. (His linen basket
+  //   and two floor cloths lie beside it, clear of the way.)
+  //   THE CELLAR'S WINE, past the broom: the lap's own three demijohns (lap.js - there from the film's first picture now, so the
+  //   lap finds them where the first run left them): the middle and the right lane - the left one goes by.
+  // Seen together from the bend: round the pail, over the broom, past the wine on its left - one line, and the crumbs draw it
+  // (game.trail). A hit is a hit, as with the broom: a heart, and back to before the heap.
+  // (where: by the sign, south of the patch the porter's mop sweeps when he is back at it in the lap - crowd.js: its head goes from
+  // (-84, -27) to (-80, -17.5) - and his basket on the sign's far side, not between him and his mop)
+  const PAIL = { s: PA.nearest(XN, -12.5), lat: -3.5 };
+  const pail = new Lying(game, PA, { type: 'pail', s: PAIL.s, kind: 'lane', lanes: [-1], al: 2.3, lat: PAIL.lat, yaw: 0.55, mesh: mesh((b) => K.pail(b, 0, 0)) });
+  { // (beside it, out of the way: the basket for the whites by the wall side of his sign, a cloth wrung out and dropped, another by the basket)
+    const f = PA.at(PAIL.s, {}), m = mesh((b) => {
+      const at = (al, lat, ry, fn) => { b.push([f.x + f.rx * lat + f.fx * al, 0, f.z + f.rz * lat + f.fz * al], [0, f.heading + ry, 0]); fn(); b.pop(); };
+      at(1.0, -11, 0.8, () => K.hamper(b, 0, 0));
+      at(2.0, -8.4, 0.4, () => K.cloth(b, 0, 0)); at(-2.6, -10.2, -1.1, () => K.cloth(b, 0, 0));
+    });
+    scene.add(m);
+  }
+  const KH = [broom, pail];
   runA.hazards.push(...KH);
   // THE SCREAM, for the keen (optional, no fail): crumbs hanging high over the table while the chef does his double-take - a jump
   // reaches them. (The crumbs that hung over the crate and the stool for a jump on top of the old automatic hops are gone: those
@@ -710,6 +732,7 @@ export function buildStory(game) {
   const _m1 = V(), _m2 = V(), _m3 = V(), _mA = V(), _mB = V(), _mC = V(), _dR = V(), _dU = V(), _dI = V(), _mf = {}, UPV = V(0, 1, 0), _q1 = new THREE.Quaternion(), _q0 = new THREE.Quaternion();
   const slerpDir = (out, a, b, t) => { _q1.setFromUnitVectors(a, b); _q0.identity().slerp(_q1, t); return out.copy(a).applyQuaternion(_q0); };
   const manSpot = (k, out) => { const f = PA.at(CL.at[k], _mf), al = k ? 9.5 : 7.8, lat = k ? -5.5 : -1.8; return out.set(f.x - f.fx * al + f.rx * lat, 0, f.z - f.fz * al + f.rz * lat); };
+  if (game.app.params?.has('shot')) window.__st = { PA, PTU, CL, manSpot: (k, o) => manSpot(k, o), sC0, K1S, SPEED };      // (the film's own stills: a handle for them)
   const manLurk = (k, out) => { manSpot(k, out); return out.set(out.x + 3, 0, L.hot.z1 + 1.7); };      // (he comes from the stove fronts, on the far side: never past the lens, out of its picture until it swings)
   const ratOn = (k, out) => { const f = PA.at(CL.at[k], _mf); return out.set(f.x, plats[k + 1].y + 1.0, f.z); };
   const manOff = () => { if (!mopW) return; MM.on = false; MM.ph = 'off'; MM.said = false; const r = mopW.h.root; r.position.copy(MM.home); r.rotation.set(0, MM.homeYaw, 0); r.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; };
@@ -1139,6 +1162,12 @@ export function buildStory(game) {
     }
   };
   chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA , LESSON_PROPS, broom, climbCrate, k1Crates });
+  // (the wine: the lap's - chaos.js hands over where it stands. The first run's lanes it covers, from where it really is)
+  if (chaos.lapWine) {
+    const w = chaos.lapWine, sw = PA.nearest(w.x, w.z), f = PA.at(sw, {}), lat = (w.x - f.x) * f.rx + (w.z - f.z) * f.rz, lanes = [-1, 0, 1].filter((l) => Math.abs(l * L.lane - lat) < w.across - 0.7);
+    const wine = new Lying(game, PA, { type: 'wine', s: sw, kind: 'lane', lanes, al: w.along });
+    KH.push(wine); runA.hazards.push(wine);
+  }
   clips.splice(3); clips.push(...chaos.clips);      // (opening, the tutorial, the kitchen, then the chaos)
   const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
 

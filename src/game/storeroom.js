@@ -26,7 +26,9 @@
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path } from './path.js';
-import { Hazard, Smash, TS, FORGIVE } from './hazards.js';
+import { Hazard, Lying, Smash, TS, FORGIVE } from './hazards.js';
+import * as KIT from './lapkit.js';
+import { VFACET } from '../world/facetprops.js';
 import { lookAt } from './actors.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { F, makeFacetDyn } from '../world/facetprops.js';
@@ -649,7 +651,7 @@ export function buildStoreroom(game, X) {
     return -1;
   };
   /** any blow being struck now? (its window, with a frame's grace either side) */
-  if (typeof window !== 'undefined') window.__sr = { CT, hazards, landedDbg: (g, c, i = 2) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(i); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[i] - RZ) / SP, done: CT.done[i], locked: hazards[i].locked, off: hazards[i].off, win: CT.win[i], ok: (hazards[i].rule || Hazard.prototype.hits).call(hazards[i], pl, g.forgive) }; } };      // (the tests' window on the blows)
+  if (typeof window !== 'undefined') window.__sr = { PR_, S_STORE, S_END, SR, CT, hazards, landedDbg: (g, c, i = 2) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(i); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[i] - RZ) / SP, done: CT.done[i], locked: hazards[i].locked, off: hazards[i].off, win: CT.win[i], ok: (hazards[i].rule || Hazard.prototype.hits).call(hazards[i], pl, g.forgive) }; } };      // (the tests' window on the blows)
   const striking = (rz) => SR.B.some((zb, i) => { const t = (zb - rz) / SP; return !CT.done[i] && !hazards[i].off && t < CT.win[i][0] + 0.06 && t > CT.win[i][1] - 0.06; });
   const ctReset = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { CT.done[i] = zb < rz; }); CT.prz = null; };
 
@@ -1210,8 +1212,25 @@ export function buildStoreroom(game, X) {
   // (a turn of the row already under way where the clip picks up - escape -> storeroom, a retry - is not started over: its line
   // was said, or would now come in late)
   const resetLines = (s) => { const rz = PR_.at(s, _g).z, tr = game.playTime || 0; LN.said.clear(); LN.topoT = undefined; if (rz > SR.N0) { for (const k of ['topo', 'ecco', 'gasp']) LN.said.add(k); LN.topoT = -99; for (const u of ROW.turns) LN.said.add('row' + u.n); } else for (const u of ROW.turns) if (u.t0 + u.lead <= tr) LN.said.add('row' + u.n); };
-  // a line of crumbs down the corridor (optional: the escape is a breather)
-  for (let s = sAtZ(36); s < sAtZ(66); s += 2.6) game.pickups.add(escape, s, -1);
+  // THE CORRIDOR'S STORES HAVE COME DOWN INTO THE WAY (v65 - the owner: on with the lap's way of doing things; "as if thrown or put
+  // down at random, like a real restaurant"). Two things, both off the stacks that stand along its walls (look/set.js), both light -
+  // the escape is still the breather before the storeroom, and the last second and a half before its door is bare, for the row:
+  //   THE CRATE off the pile by the east wall (z 52): gone over into the lane at the pile's foot, its onions out along the wall -
+  //   the left lane: the middle and the right go by.
+  //   THE SACK OF FLOUR off the sacks a little further on (z 60): down right across the flags - over it (the arrow).
+  // A hit is a hit (a heart, and back before it). No dice: they lie the same every run.
+  const mk = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
+  const E1 = new Lying(game, PR_, { type: 'crate', s: sAtZ(50.2), kind: 'lane', lanes: [-1], al: 3.3, lat: -3.9, yaw: 0, mesh: mk((b) => {
+    KIT.crateTipped(b, 0.15, 0.9, { w: 4.2, ry: Math.PI - 0.3, kind: 'onion', seed: 7, color: 0x8a6238 });      // (its far corner against the pile's foot; its near edge on the lane's line)
+    KIT.spill(b, 'onion', [[-0.9, -2.3, 1], [0.6, -3.1, 0.92], [2.2, -2.4, 1.05], [1.5, -3.9, 0.9], [3.3, -3.3, 0.96], [3.0, -2.0, 1]], 4);
+    KIT.scraps(b, [[-1.2, -3.6], [0.4, -4.3], [2.6, -4.4]], 0xb08a52);
+  }) });
+  const E2 = new Lying(game, PR_, { type: 'sack', s: sAtZ(61.2), kind: 'low', lanes: [-1, 0, 1], al: 1.5, lat: -2.3, yaw: 0.09, mesh: X.LESSON_PROPS ? mk((b) => X.LESSON_PROPS.sackBody(b, true)) : undefined });
+  const lying = [E1, E2];
+  escape.hazards.push(...lying);
+  // a line of crumbs down the corridor: down the middle past the crate, up over the sack, and on (the escape is a breather)
+  for (let s = sAtZ(34); s < E2.sHit - 6.5; s += 2.6) game.pickups.add(escape, s, 0);
+  { const sp = SP, a = E2.sHit - 0.3 * sp, b2 = E2.sHit + 0.3 * sp; for (let s = a; s <= b2 + 0.01; s += 2.4) { const u = clamp((s - a) / (b2 - a)); game.pickups.add(escape, s, 0, 0.95 + 2.8 * 4 * u * (1 - u)); } }
   for (let s = sAtZ(78); s < sAtZ(88); s += 2.6) game.pickups.add(escape, s, 1);
 
   // ================================================================== 4. THE GAP
@@ -1314,7 +1333,7 @@ export function buildStoreroom(game, X) {
   };
 
   return {
-    clips, hazards, route: { path: PR_, S_STORE, S_END, sAtZ, sB },
+    clips, hazards: [...lying, ...hazards], route: { path: PR_, S_STORE, S_END, sAtZ, sB },
     owns: (c) => clips.includes(c),
     update,
     reset() { CT.done.fill(false); CT.prz = null; const au = game.audio; if (au && au.sceneName && au.sceneName !== 'intro') au.scene('intro'); au?.music?.(false, 0.3); LN.said.clear(); LN.topoT = undefined;  for (const s of [M.hb, M.ca]) s.had = false;  M.hb.lk = M.ca.lk = M.hb.ak = M.ca.ak = null; PINF.on = false; pan.visible = false; BK.g.visible = false; SET.draught.mat.uniforms.gain.value = 0; for (const h of [hb, ca]) for (const l of h.j.legs) l.ankle.rotation.set(0, 0, 0); },

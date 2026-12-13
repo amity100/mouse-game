@@ -67,10 +67,10 @@ class Thing extends Hazard {
     this.lat = o.lat ?? (o.lanes.reduce((a, b) => a + b, 0) / o.lanes.length) * L.lane;
     if (o.mesh) {
       const f = path.at(o.s, _f); this.root = new THREE.Group(); this.root.position.set(f.x + f.rx * this.lat, 0, f.z + f.rz * this.lat); this.root.rotation.y = f.heading + (o.yaw || 0);
-      this.root.add(this.mesh); this.root.visible = false; game.scene.add(this.root);
+      this.root.add(this.mesh); this.root.visible = !!o.always; game.scene.add(this.root);      // (always: it stands there from the film's first picture - the first run meets it too)
     }
   }
-  show(on) { if (this.root) this.root.visible = on; }
+  show(on) { if (this.root) this.root.visible = on || !!this.always; }
   onReset() { this.knockT = -1; this.stumbled = false; this.late = null; if (this.root) { this.mesh.position.set(0, 0, 0); this.mesh.rotation.set(0, 0, 0); } this.onRestore?.(); }
   soft(game, clip) { this.knockT = 0; this.late = null; this.rule.stumble(this, game, clip); }
   onPass(game, clip) {
@@ -241,7 +241,7 @@ export function buildLap(game, X) {
   const W1 = gate('W1', sApex, 'lane', [0, 1], 'wine', (b) => {
     K.demijohn(b, 0.85, 0, -1.2, { r: 2.1, h: 6.3, ry: 0.4 }); K.demijohn(b, -1.3, 0, 2.0, { r: 1.7, h: 5.2, ry: 2.1, straw: 0xa07a3c }); K.demijohn(b, 1.65, 0, 2.6, { r: 1.3, h: 4.2, ry: 1.1, glass: 0x4f6f34, straw: 0xc09a58 });
     K.scraps(b, [[-2.3, -0.9], [0.1, 0.9], [2.5, 0.5], [-0.5, 4.0], [-3.2, 3.1], [1.2, -3.6]], 0xc9a85e, 1.3);
-  }, { solid: true, snd: 'thunk' });
+  }, { solid: true, snd: 'thunk', always: true });      // (always: the cellar's wine was there before any of this - the kitchen run goes past it too. story.js)
   // ---- III. the hot line
   // (the two cooks at their pans stand IN the left lane, their backs to the way - and by each one's heel what he has taken off the
   //  fire: the one his tall stock pot, the other the wide copper one. The lens takes out whoever it is about to run into; the pot stays.)
@@ -603,7 +603,7 @@ export function buildLap(game, X) {
       }
     },
   };
-  if (game.app.params?.has('shot')) window.__lap = { THREE, chef, HN, R, pan, CHEF0, PL, hunt, things };      // (the film's own stills: a handle for them)
+  if (game.app.params?.has('shot')) window.__lap = { THREE, chef, HN, R, pan, CHEF0, PL, hunt, things, MESS };      // (the film's own stills: a handle for them)
   // ================================================================== the clip
   const INTRO = { ...CAM, lookY: 7.0, fovH: 40 };      // (as the lap starts the lens is tipped up: the chef, dead ahead, is a whole man - his face, the pan up over it)
   const S = { preT: 1.6, on: false, hud: false };
@@ -708,6 +708,8 @@ export function buildLap(game, X) {
 
   return {
     clip, path: PL, hazards: things, handed: () => true, state: R, cam0: INTRO,
+    /** the wine by the west wall, for the kitchen run that passes it before the lap (story.js): where it stands, what it covers */
+    wine: { x: W1.root.position.x, z: W1.root.position.z, across: FOOT.wine[0], along: FOOT.wine[1] },
     /** the tail of the fling (chaos.js): tt s since he hit the tiles */
     pre: (g, dt, tt) => hunt.pre(g, dt, tt),
     /** every frame (chaos.js, right after its own pass over the chef) */

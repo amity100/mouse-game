@@ -34,9 +34,9 @@ function heap(b, iw, id, y, kind, seed) {
 }
 /** one of the delivery's crates (w across its own x): heaped with `kind`, or boarded over (it carries another); the grower's
  *  label - kraft paper, his mark in the colour of what is inside, his lines of type - on both long faces */
-export function crate(b, x, y, z, { w = CRATE.w, h = CRATE.h, d = CRATE.d, ry = 0, kind = null, mark = kind, seed = 1, open = !!kind } = {}) {
+export function crate(b, x, y, z, { w = CRATE.w, h = CRATE.h, d = CRATE.d, ry = 0, kind = null, mark = kind, seed = 1, open = !!kind, color = PINE } = {}) {
   b.push([x, y, z], [0, ry, 0]);
-  PR.crate(b, 0, 0, 0, { w, h, d, color: PINE, open });
+  PR.crate(b, 0, 0, 0, { w, h, d, color, open });
   if (kind) heap(b, w - 0.95, d - 0.95, h - 0.8, kind, seed);
   for (const f of [-1, 1]) {
     b.push([0, 0, 0], [0, f > 0 ? Math.PI : 0, 0]); const zf = -d / 2 - 0.03, ly = h * 0.5;
@@ -58,9 +58,9 @@ export function tin(b, x, y, z, ry = 0, col = 0x2f6b3a) {
 /** loose produce on the tiles, as it rolled: [x, z, size] each */
 export function spill(b, kind, pts, seed = 1) { const K = HEAP[kind]; pts.forEach(([x, z, k = 1], i) => K.put(b, x, 0, z, k, i + seed)); }
 /** a crate gone over onto its long side - its open top faces +z of its own frame (ry turns it); a few of what it held still in it */
-export function crateTipped(b, x, z, { w = 5.0, h = CRATE.h, d = CRATE.d, ry = 0, kind = 'lemon', seed = 1 } = {}) {
+export function crateTipped(b, x, z, { w = 5.0, h = CRATE.h, d = CRATE.d, ry = 0, kind = 'lemon', seed = 1, color = PINE } = {}) {
   b.push([x, 0, z], [0, ry, 0]);
-  b.push([0, d / 2, -h / 2], [H2, 0, 0]); crate(b, 0, 0, 0, { w, h, d, kind: null, mark: kind, open: true, seed }); b.pop();
+  b.push([0, d / 2, -h / 2], [H2, 0, 0]); crate(b, 0, 0, 0, { w, h, d, kind: null, mark: kind, open: true, seed, color }); b.pop();
   const K = HEAP[kind]; for (let i = 0; i < 4; i++) K.put(b, (i - 1.5) * w * 0.2 + (rnd(seed + i) - 0.5) * 0.3, 0.32, -h * 0.12 + rnd(seed * 3 + i) * h * 0.4, 0.95, i);      // (what has not rolled out: on the side that is now its floor)
   b.pop();
 }
@@ -96,12 +96,12 @@ export function billet(b, x, y, z, { len = 5.6, r = 0.8, ry = 0, rz = 0, seed = 
 export function scraps(b, pts, color = 0x9a7a48, k = 1) { pts.forEach(([x, z], i) => b.fadd(F.tris([[-0.34 * k, 0, -0.16 * k], [0.3 * k, 0, -0.2 * k], [0.05 * k, 0, 0.3 * k]]), { pos: [x, 0.035 + 0.004 * (i % 3), z], rot: [0.12 * ((i % 3) - 1), i * 2.4, 0], color, rough: 0.9, mono: true, pair: false })); }
 /** flour out over the tiles: a thin white patch, no two the same */
 export function dusting(b, x, z, sx = 2, sz = 3, ry = 0, seed = 1) { b.fadd(F.rock(1, 1, seed, 0.28), { pos: [x, 0.012, z], rot: [0, ry, 0], scale: [sx, 0.035, sz], color: 0xd9d1bd, color2: C.flour, rough: 1, tone: 0.04, pair: false }); }
-/** a kitchen cloth dropped on the tiles: cream, the red stripe of the house */
+/** a kitchen cloth dropped on the tiles: flat, grey with use, the house's red stripe gone dull (nothing a rat would go round) */
 export function cloth(b, x, z, ry = 0) {
   b.push([x, 0, z], [0, ry, 0]);
-  b.fadd(F.tbox(2.3, 0.09, 1.6, 0.04, 0.03), { pos: [0, 0.06, 0], color: 0xbdb39e, color2: 0xd6ccb8, rough: 0.95, tone: 0.06, jit: 0.05 });
-  b.fadd(F.tbox(1.2, 0.1, 1.5, 0.04, 0.03), { pos: [0.7, 0.13, 0.15], rot: [0, 0.35, 0], color: 0xc4baa6, color2: 0xdcd2be, rough: 0.95, tone: 0.06, jit: 0.05 });      // (a corner of it folded back)
-  b.fadd(F.box(2.32, 0.02, 0.22), { pos: [0, 0.115, -0.45], color: 0x8e2a20, rough: 0.9, tone: 0.04 });
+  b.fadd(F.tbox(2.3, 0.05, 1.6, 0.04, 0.02), { pos: [0, 0.035, 0], color: 0x8d8470, color2: 0x9c937e, rough: 1, tone: 0.05, jit: 0.04 });
+  b.fadd(F.tbox(0.9, 0.05, 1.2, 0.04, 0.02), { pos: [0.85, 0.06, 0.25], rot: [0, 0.35, 0], color: 0x857c69, color2: 0x968d78, rough: 1, tone: 0.05, jit: 0.04 });      // (a corner of it lying over itself)
+  b.fadd(F.box(2.32, 0.012, 0.2), { pos: [0, 0.066, -0.45], color: 0x6f2a22, rough: 1, tone: 0.03 });
   b.pop();
 }
 /** a wooden spoon lying where it was dropped */
@@ -153,3 +153,44 @@ export function stockpots(b, xi, xo, z = 0, copper = false) {
   }
   b.fadd(F.cyl(0.5, 0.5, 0.03, 12), { pos: [x, 0.03, z], scale: [r * 2.9, 1, r * 2.9], color: 0x1a0d0a, rough: 1, tone: 0 });      // (its ring of wet on the tiles)
 }
+
+// ------------------------------------------------------------------------------------------------ the cleaner's things (the first run)
+const ZINC = { color: 0x8a9498, color2: 0xa9b2b4, metal: 0.6, rough: 0.48, tone: 0.18, pair: false, dent: 0.12 };
+/** THE CLEANER'S PAIL (30 cm high, 32 across): galvanised, a rolled rim and two hoops, its wire bail fallen to one side, the
+ *  wringer - a perforated cone in an iron frame - hooked over the rim, its lever standing up; grey water, a scum of suds */
+export function pail(b, x, z, { ry = 0, r = 2.15, h = 4.3 } = {}) {
+  b.push([x, 0, z], [0, ry, 0]);
+  b.fadd(F.lathe([[0, 0], [r * 0.76, 0], [r * 0.8, 0.14], [r, h], [r * 1.05, h], [r * 1.05, h + 0.16], [r * 0.94, h + 0.16], [r * 0.74, 0.42], [0, 0.42]], 12), ZINC);
+  for (const yy of [0.9, h * 0.62]) { const rr = r * (0.8 + 0.2 * yy / h) + 0.04; b.fadd(F.cyl(rr, rr - 0.012, 0.2, 12, true), { pos: [0, yy, 0], color: 0x737c80, metal: 0.6, rough: 0.5, tone: 0.1 }); }
+  b.fadd(F.cyl(r * 0.9, r * 0.9, 0.04, 12), { pos: [0, h * 0.74, 0], color: 0x6f766f, color2: 0x858b82, rough: 0.25, metal: 0.2, tone: 0.06 });      // the water he has done half the floor with
+  for (let i = 0; i < 5; i++) { const a = 0.7 + i * 1.17, q = r * (0.35 + 0.4 * rnd(i * 3.3)); b.fadd(F.rock(0.42 + 0.2 * rnd(i), 1, i + 2, 0.2), { pos: [Math.sin(a) * q, h * 0.74 + 0.08, Math.cos(a) * q], scale: [1, 0.35, 1], color: 0xd8d6cc, rough: 0.9, tone: 0.08, pair: false }); }      // suds
+  for (const sx of [-1, 1]) b.fadd(F.box(0.34, 0.5, 0.14), { pos: [sx * (r * 1.0), h - 0.3, 0], ...IRON_L });      // the bail's ears
+  b.fadd(F.torus(r * 1.03, 0.07, 3, 10, Math.PI), { pos: [0, h - 0.28, 0], rot: [-1.32, 0, 0], ...IRON_L });      // ... and the bail, down against its side
+  // the wringer: on the rim at its far side (+z), the lever up and back
+  b.push([0, h + 0.1, r * 0.5], [0.06, 0, 0]);
+  b.fadd(F.tbox(r * 1.5, 1.7, r * 0.95, -0.12, -0.2), { pos: [0, 0.3, 0], ...ZINC, color: 0x7b858a, color2: 0x98a2a5 });
+  for (let i = 0; i < 4; i++) b.fadd(F.box(r * 1.3, 0.13, 0.06), { pos: [0, -0.3 + i * 0.38, -r * 0.5 - 0.02 + i * 0.03], color: 0x23272a, rough: 0.6, tone: 0.04 });      // its slots
+  b.fadd(F.rock(1, 1, 7, 0.22), { pos: [-r * 0.3, 1.05, -0.1], scale: [r * 0.62, 0.42, r * 0.5], color: 0x8d8470, color2: 0xa29983, rough: 1, tone: 0.1, pair: false });      // the floor cloth he wrung out, left in it
+  b.fadd(F.tbox(r * 0.7, 1.5, 0.1, 0.1, 0), { pos: [-r * 0.36, 0.25, -r * 0.5 - 0.1], rot: [0.1, 0, 0.05], color: 0x8d8470, color2: 0x9c937e, rough: 1, tone: 0.06, jit: 0.03 });      // ... a corner of it hanging out over the front
+  b.fadd(F.cyl(0.12, 0.12, r * 1.7, 5), { pos: [0, 1.15, 0.1], rot: [0, 0, H2], ...IRON });      // the pivot
+  b.fadd(F.cyl(0.13, 0.15, 4.4, 5), { pos: [r * 0.78, 3.1, 0.75], rot: [0.34, 0, 0], ...IRON_L });      // the lever
+  b.fadd(F.cyl(0.24, 0.24, 1.1, 6), { pos: [r * 0.78, 5.35, 1.55], rot: [0.34, 0, 0], color: 0xb3241c, rough: 0.6, tone: 0.1 });      // its red grip
+  b.pop();
+  b.pop();
+}
+/** THE LINEN BASKET: wicker, two rope handles, the morning's kitchen whites thrown in - an apron's strings over the rim */
+export function hamper(b, x, z, { ry = 0, r = 2.5, h = 4.6 } = {}) {
+  b.push([x, 0, z], [0, ry, 0]);
+  b.fadd(F.lathe([[0, 0], [r * 0.8, 0], [r * 0.86, 0.2], [r, h], [r * 1.06, h + 0.1], [r * 0.98, h + 0.3], [r * 0.9, h], [0, h - 0.5]], 11), { color: 0x9a7438, color2: 0xc49a56, rough: 0.9, tone: 0.2, jit: 0.02, ao: 0.3, pair: false,
+    paint: (px, py, pz, nx, ny, nz, c) => c.multiplyScalar(0.84 + 0.18 * Math.abs(Math.sin(py * 6.5))) });      // its rows of plait
+  for (const yy of [0.25, h * 0.5, h + 0.15]) { const rr = r * (0.86 + 0.14 * yy / h) + 0.05; b.fadd(F.torus(rr, 0.14, 4, 11), { pos: [0, yy, 0], rot: [H2, 0, 0], color: 0x7d5c2a, rough: 0.9, tone: 0.14 }); }
+  for (const sx of [-1, 1]) b.fadd(F.torus(0.6, 0.1, 3, 6, Math.PI), { pos: [sx * r * 1.04, h * 0.8, 0], rot: [0, H2, 0], color: 0xcdb98c, rough: 0.9, tone: 0.1 });      // rope handles
+  // the whites: a heap of them, a cloth with the house's red stripe on top, an apron hanging out over the rim by its strings
+  b.fadd(F.rock(1, 1, 5, 0.2), { pos: [-0.2, h + 0.2, 0.1], scale: [r * 0.82, 1.0, r * 0.8], color: 0xcfc8b6, color2: 0xe6dfcd, rough: 0.95, tone: 0.14, pair: false });
+  b.fadd(F.rock(1, 1, 9, 0.24), { pos: [0.7, h + 0.85, -0.5], scale: [r * 0.5, 0.55, r * 0.46], color: 0xd8d2c2, color2: 0xeee8d8, rough: 0.95, tone: 0.12, pair: false });
+  b.fadd(F.box(r * 0.9, 0.05, 0.3), { pos: [0.7, h + 1.3, -0.5], rot: [0.1, 0.5, 0.08], color: 0x9e2a20, rough: 0.9, tone: 0.05 });
+  b.fadd(F.tbox(1.9, 2.6, 0.12, 0.1, 0), { pos: [-0.5, h - 1.0, r * 0.98 + 0.08], rot: [0.14, 0, 0.06], color: 0xc9c2b0, color2: 0xe0d9c7, rough: 0.95, tone: 0.1, jit: 0.04 });
+  for (const sx of [-1, 1]) b.fadd(F.box(0.1, 1.9, 0.05), { pos: [-0.5 + sx * 0.8 + 0.15 * sx, h - 3.0, r * 0.98 + 0.2], rot: [0.06, 0, 0.12 * sx], color: 0xb9b2a0, rough: 0.95, tone: 0.06 });
+  b.pop();
+}
+

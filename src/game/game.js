@@ -156,7 +156,8 @@ export class RunClip {
    *  set and being behind him), so nothing is ever replayed from mid-air. Never before `floor` (the section's start / check-point). */
   retryFrom(h, floor) {
     if (!h) return floor;
-    const sp = this.speed, win = (o) => Math.max(o.aim === 'player' ? o.lockAt : 0, o.tele ?? 0, 0.9) + 0.04;
+    // (a thing that only lies there, beside the middle he picks up in, has no cause to replay and nothing to read: he is only never put next to it)
+    const sp = this.speed, win = (o) => (o.still && !o.lanes.includes(0) ? 0.3 : Math.max(o.aim === 'player' ? o.lockAt : 0, o.tele ?? 0, 0.9) + 0.04);
     const threats = this.hazards.filter((o) => o !== h && !o.off && (o.aim === 'player' || o.lanes.length) && o.sHit < h.sHit + 1);
     const free = (s) => s >= floor && !threats.some((o) => s > o.sHit - win(o) * sp && s < o.sHit + o.zone[1] + 0.1);
     const min = Math.max(RETRY_MIN, win(h) - 0.01);
@@ -459,7 +460,7 @@ export class Game {
     // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
     let s = cp.s ?? clip.s0 ?? 0;
     if (this.failInfo?.toCp) { /* (the lap: exactly the check-point) */ }
-    else if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, s);
+    else if (clip === this.clip && clip.type === 'run' && h && clip.hazards.includes(h)) s = clip.retryFrom(h, Math.max(s, clip.retryFloor ?? -Infinity));      // (retryFloor: a run whose first steps cannot be cut to - the lens would stand behind the path's start)
     // (a blow that is not one of the run's threats - the mop on the climb: a couple of seconds before where it got him, not the section's start)
     else if (clip === this.clip && clip.type === 'run' && this.failS !== undefined) s = clip.retryFrom({ sHit: this.failS, aim: null, lanes: [], zone: [0, 0] }, s);
     this.retryS = s;
