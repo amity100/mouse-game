@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from './props.js';
-import { Human, HP } from './human.js';
+import { Human, HP, HQ } from './human.js';
 import { L } from './layout.js';
 import { clamp, lerp, smooth, damp, TAU } from '../engine/util.js';
 
@@ -57,17 +57,25 @@ export function buildCrowd(game) {
       p.eye = lerp(p.eye, 1.4, k); p.brow = lerp(p.brow, -0.6, k); p.mouth = lerp(p.mouth, 0.55 + 0.3 * Math.abs(wave(w.t, 9)), k * w.yell);
       p.y += 0.6 * k * Math.exp(-(w.t - w.seenAt) * 3) * Math.abs(wave(w.t, 13));        // the jolt of the first look
       w.yell = Math.max(0, w.yell - dt * 0.7);
+      // (v69 - the owner: "people should look frightened of it". The first sight of it is a real start - up off his heels, the weight
+      //  thrown back, a hand snatched up - in each man's own way; it fades as he gets over it. A man whose hands are on a thing keeps
+      //  them there: the body starts)
+      const f = startK(w), j = Math.exp(-(w.t - w.seenAt) * 6);
+      if (f > 0.01) HQ.startle(p, f * k, j * k, w.fright?.side ?? -1, w.fright?.style ?? 0, w.fright?.amp ?? 1);
     }
-    if (near && !w.said) {
-      w.said = true; w.seenAt = w.t; w.yell = 1;
+    if (near && !w.said) { w.said = true; w.seenAt = w.t; w.yell = 1; w.cryT = 1.4; }      // (his cry: now, or as soon as the one before it is done - a second at most)
+    if (w.cryT > 0) {
+      w.cryT -= dt;
       if (g.state === 'play' && shoutCool <= 0 && w.lines) {
-        shoutCool = 2.2; const hp = w.h.headPos(_a), line = w.lines[(Math.random() * w.lines.length) | 0];
+        w.cryT = 0; shoutCool = 2.2; const hp = w.h.headPos(_a), line = w.lines[(Math.random() * w.lines.length) | 0];
         g.say(line, hp.x, hp.y + 3, hp.z, { life: 1.0, size: 0.7, kind: 'shout' }); g.audio?.voice(w.voice || 'cook', line);
       }
     }
     if (!near && d > w.alarm + 22) w.said = false;
     return k;
   };
+  // how far into his start a man is (0..1): in at once on the first sight of the rat, held a beat, then he gets over it
+  const startK = (w) => { const u = w.t - w.seenAt; return u < 0 || u > 2.2 ? 0 : smooth(u / 0.07) * (1 - smooth((u - 0.9) / 1.0)); };
   // walking that covers real ground: turn towards the target, then step; returns true on arrival
   const stepTo = (w, tx, tz, speed, dt) => {
     const r = w.h.root, dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz);
@@ -229,8 +237,12 @@ export function buildCrowd(game) {
       const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;
       HP.stand(p, t); life(w, p, 0.5);
       const sx = Math.sin(t * 1.5), sz = Math.sin(t * 3.0 + 0.6);
-      // feet shuffle sideways a little with every few strokes
-      const head = toWorld(w, sx * 5.2, 0, 10.5 + sz * 1.6, _c), top = toWorld(w, -1.2 + sx * 1.5, 16.5 / sc, 5.6, _d);
+      w.shortK = damp(w.shortK ?? 1, w.short ? 1 : 0, 1.5, dt); const sk = w.shortK, st = startK(w) * w.seen;
+      // feet shuffle sideways a little with every few strokes (short ones while the rat's run passes his corner: v69 - he is there
+      // now, and his mop keeps to his side of it)
+      const head = toWorld(w, sx * lerp(5.2, 3.4, sk), 0, lerp(10.5 + sz * 1.6, 5.0 + sz * 0.8, sk), _c), top = toWorld(w, -1.2 + sx * 1.5, 16.5 / sc, lerp(5.6, 2.6, sk), _d);
+      { const m = g.mouse.root.position, r = h.root; let dy = Math.atan2(m.x - r.position.x, m.z - r.position.z) - w.home; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y = w.home + clamp(dy, -1.3, 1.3) * 0.75 * st; }      // (he wheels round to it)
+      if (st > 0) { head.lerp(toWorld(w, 1.6, 7.0 / sc, 4.4, _a), st); top.lerp(toWorld(w, -1.0, 18.0 / sc, 1.2, _a), st); }      // (the start: the mop snatched up off the floor, in front of him)
       mop.position.copy(head); _a.subVectors(top, head).normalize(); mop.quaternion.setFromUnitVectors(_up, _a);
       p.bend = 0.3 + 0.05 * sz; p.twist = 0.4 * sx; p.turn = 0.12 * sx; p.headP = 0.45; p.headY -= 0.2 * sx; p.side = -0.08 * sx; p.lean = 0.1;
       p.lLs = 0.16; p.lRs = 0.16; p.lLk = 0.2 + 0.12 * Math.max(0, sx); p.lRk = 0.2 + 0.12 * Math.max(0, -sx); p.y -= 0.35; p.gripL = p.gripR = 1;
@@ -313,6 +325,8 @@ export function buildCrowd(game) {
   waiter(waiterLook('waiter', 1.02, 0xf0c9a8, 0x3a2414, 0x3d6f8f), { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 12.5, 1.5);
   waiter(waiterLook('cookC', 0.96, 0xa8714c, 0x15100d, 0x2e1c10), { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 11.5, 5);
 
+  // each man starts in his own way (HP.startle: 0 thrown back, 1 recoiling, 2 shrinking) and with his own hand
+  list.forEach((w, i) => { w.fright = { style: [1, 0, 2, 0, 1, 2, 1, 0, 2, 0][i % 10], side: i % 2 ? 1 : -1, amp: 0.9 + 0.1 * (i % 3) }; });
   // ------------------------------------------------------------------ per frame
   const cp = new THREE.Vector3();
   return {

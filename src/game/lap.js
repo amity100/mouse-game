@@ -246,6 +246,7 @@ export function buildLap(game, X) {
   // (the two cooks at their pans stand IN the left lane, their backs to the way - and by each one's heel what he has taken off the
   //  fire: the one his tall stock pot, the other the wide copper one. The lens takes out whoever it is about to run into; the pot stays.)
   const cookAt = (x) => crowd?.workers?.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - (AN - L.lane)) < 2.2) || null;
+  const HOT = { x0: -34, x1: 36, lo: 0.9, hi: 2.6 };      // (where the lens keeps to the gap between the cooks' backs: their x run, and its sides - the range's men stand at -3, the prep table's at +6.2)
   const cooks = [cookAt(-19.4), cookAt(17.2)], beside = (crowd?.workers || []).filter((w) => { const p = w.h.root.position; return p.x > -62 && p.x < 72 && Math.abs(p.z - AN) < 9; });
   const POT = (z, copper) => (b) => { const e = span([-1], -1, NA); K.stockpots(b, e.xi, e.xo, z, copper); };
   const cookGate = (id, w, x0, z, copper) => gate(id, sN(w?.h.root.position.x ?? x0) - 1.6, 'lane', [-1], 'cook', POT(z, copper), { solid: true, who: w, snd: 'clang' });
@@ -264,7 +265,7 @@ export function buildLap(game, X) {
   }, { solid: true, snd: 'thud' });
   // (N3: a crate put down askew across the middle and the right lane - boarded over and bare where he will step in behind it: he
   //  is seen over it - and the aubergines' crate gone over at the table's foot)
-  const N3 = gate('N3', sN(-3.5), 'lane', [0, 1], 'crate2', (b) => {
+  const N3 = gate('N3', sN(1.0), 'lane', [0, 1], 'crate2', (b) => {      // (v69: well past the first cook - the move left of it comes once the lens is up with him, not while he still stands between the lens and the rat)
     K.crate(b, -0.7, 0, 0.1, { ry: 0.2, kind: null, mark: 'lemon', seed: 9 });
     K.crateTipped(b, -6.3, 1.4, { ry: 2.6, kind: 'eggplant', seed: 4, w: 4.6 }); K.spill(b, 'eggplant', [[-4.6, -1.9, 1], [-5.7, -3.2, 0.95], [-7.4, -1.6, 1]]);
     K.tin(b, -8.0, 0, 3.6, 0.3);
@@ -611,7 +612,7 @@ export function buildLap(game, X) {
   // with the lane he is put back in: one that stays free for a second or so, BESIDE the thing he has just passed, never behind it
   // (the iris opens on all of him).
   const CPS = [[sSlam0 + 12, 0], [A1.sHit - 8, -1], [A1.sHit + 9, 0], [A3.sHit - 8, 1], [A5.sHit + 7.5, 0], [W1.sHit - 20, 0], [W1.sHit + 8, -1], [N1.sHit - 22, -1], [N1.sHit + 3, 1],
-    [N2C.sHit + 4.7, -1], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
+    [N2C.sHit + 4.7, 0], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
   const clip = new RunClip(game, {
     name: 'lap', path: PL, speed: SP, s1: END,
     camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
@@ -621,7 +622,7 @@ export function buildLap(game, X) {
       if (c.s < 1) { dir.heading = PL.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0; }      // (the fling already put the lens behind him: no swing round)
       // the course is set out (it is not standing there while he climbs to the table, an age ago)
       S.on = true; for (const h of things) h.show(true); MESS.tall.visible = MESS.flat.visible = true; if (X.climbCrate) X.climbCrate.visible = false; if (X.k1Crates) X.k1Crates.visible = false; if (X.broom) X.broom.lapHide = true;      // (... and the two crates the broom stood against: the lens swings wide over that corner)
-      for (const w of beside) w.h._lensAl = 28;      // (the people of the hot line stand in and right beside the lanes: out of the picture a stride sooner than elsewhere)
+      for (const w of beside) w.h._lensAl = 2.5;      // (the people of the hot line: the lens runs between them (HOT) - each goes out of the side of the picture by himself, and only once he is beside the lens is he put away)
       for (const v of X.VEG || []) v.m.visible = false;
       // a fresh start: the chef far, nothing owed
       R.D = 0; R.wasD = false; R.grace = 0; R.stumT = -1; R.boostT = 0; R.catchT = -1; R.catchGo = false; R.bonkT = -1; R.k = 1; R.near = 0;
@@ -637,6 +638,11 @@ export function buildLap(game, X) {
       cam.turn *= 1 + 2.5 * win(c.s, sU0 - 8, sU1 - 4, 10, 14);      // (round the long sweep the lens looks well into it: what lies across it is seen a good second off)
     },
     onUpdate(g, c, dt) {
+      // (the hot line: the cooks at the range and at the prep table stand back to back with forty centimetres between them. The lens
+      //  keeps to that gap whatever lane the rat is in - it pans to him - so it runs past the men, never into one, and nobody has to
+      //  be taken out of the picture)
+      { const wp = dir.wantPos, k = smooth((wp.x - HOT.x0) / 6) * (1 - smooth((wp.x - HOT.x1) / 6)) * (Math.abs(wp.z - AN) < 8 ? 1 : 0);
+        if (k > 0) { const lat = wp.z - AN; wp.z += (clamp(lat, HOT.lo, HOT.hi) - lat) * k; } }
       // his own stumble, on top of where the run has put him: over a low thing he rolls about his middle (not his feet), up and over
       if (R.stumT >= 0 && R.stumKind === 'low' && R.stumT < TUMBLE) {
         const u = R.stumT / TUMBLE, th = TAU * ease.inOutQuad(u), rc = 1.3, r = mouse.root, f = c.frame;
@@ -665,7 +671,7 @@ export function buildLap(game, X) {
     line(W1.sHit - 11.2, N1.sHit - 6.5, -1);
     // III. the hot line: under the oven door - between the cook and the crates - left of the crates - back past the second cook - over, and over
     line(N1.sHit - 3.9, N1.sHit + 3.9, -1, 0.7); line(N1.sHit + 6.5, N1.sHit + 6.6, -1); line(N2.sHit - 7.4, N2C.sHit + 3.4, 0);
-    line(N3.sHit - 5.4, N3.sHit + 5, -1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
+    line(N3.sHit - 4.0, N3.sHit + 5, -1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
     arc(N5, 0); arc(N6, 0); line(N6.sHit + 6.5, END - 27, 0);
   }
   // (his crumbs lie in aisles the kitchen run and the table look down on: only while he runs the lap. And the crumbs of the run that

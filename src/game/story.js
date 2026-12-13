@@ -182,47 +182,49 @@ const LESSON_PROPS = {
     for (const [x, z, ry, len, y] of [[-0.8, 0.5, -0.1, 6.8, 0.45], [1.4, 0.05, 0.18, 6.2, 0.45], [2.8, 0.5, -0.06, 6.4, 0.45], [-2.4, 1.2, 0.3, 6.0, 0.45], [1.9, 1.4, 0.08, 5.8, 0.95]]) leek(b, x, z, ry, len, y);
     for (const dz of [-0.42, 0, 0.42]) leek(b, -1.4, -1.0 + dz, 0.03, 6.0, dz ? 0.42 : 0.8);      // (the tied three: all of it inside the footprint, +-1.9 along the run - the jump's zone)
     b.fadd(F.torus(0.95, 0.09, 4, 10), { pos: [-2.6, 0.55, -1.0], rot: [0, Math.PI / 2, 0], scale: [1, 0.7, 1.2], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });
-    b.push([6.5, 0, 0.3], [0, 0.35, 0]); b.push([0, 1.8, 0], [0, 0, -1.5]); PR.crate(b, 0, -1.8, 0, { w: 3.6, h: 3.4, d: 4.0 }); b.pop(); b.pop();      // (the crate they came out of, on its side)
-    leek(b, 5.6, 0.2, 2.8, 5.6, 1.0); leek(b, 6.0, 1.2, 3.0, 5.2, 1.6);
+    b.push([6.3, 0, 0.3], [0, 0.35, 0]); b.push([0, 1.8, 0], [0, 0, 1.5]); PR.crate(b, 0, -1.8, 0, { w: 3.6, h: 3.4, d: 4.0 }); b.pop(); b.pop();      // (the crate they came out of, gone over on its side - its open top to the spill)
+    leek(b, 5.4, 0.1, 2.85, 5.6, 0.75); leek(b, 5.8, 1.1, 3.05, 5.2, 1.35); leek(b, 6.4, -0.6, 2.95, 4.8, 1.0);      // (and the last of them still in it, half out)
     flakes(b, [[-1.5, 0.2, 0.4], [3.6, -0.9, 2.2], [0.9, 1.9, 1.3]], 0x6b4a2a);      // (a little earth off their roots)
   },
-  // a two-shelf service trolley (13 across x 5.4 along), parked: WIRE shelves (a steel rim and rods), the lower one's underside at 2.2,
-  // the upper at 4.3; the push bar at its +x end. What it carries stands at its two ends (|x| > 4.6), the middle of both shelves open:
-  // from the lens behind him he is seen through the rods as he goes under it and out the other side - never hidden by the bread.
+  // THE CRATE CART (v69 - the owner: the low wire one read as "some cooking surface standing a little up off the floor"): the
+  // ordinary stainless cart the deliveries go round the kitchen on, parked across the passage while somebody restocks. Two solid
+  // trays with their edges turned up (the bottom one's underside at 2.2: he goes under it, the top one at 46 cm), four posts on
+  // swivel castors with rubber corner bumpers, the push handle up at its +x end with the house cloth over it, and on it what
+  // such a cart carries - the crates and the sack low, the crockery, the cheese and the bread on top. 13 across x 5.4 along, as
+  // before; low enough for the lens, which rises over it (LIFT), to pass well above it. Under it he shows through (the see-through rat).
   trolley: (b, load) => {
-    const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 4.3, ROD = { color: 0xb8bec4, metal: 0.8, rough: 0.35, tone: 0.2, pair: false };
+    const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 6.6, TOP = S2 + 0.8, P = 0.32;
+    const STEEL = { color: 0xb3b9be, metal: 0.85, rough: 0.38, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      b.add(F.cyl(0.24, 0.24, S2 + 0.4, 6), { pos: [sx * (LX - 0.4), (S2 + 0.4) / 2 + 0.3, sz * (WZ - 0.35)], ...STEELR });
-      b.add(F.cyl(0.36, 0.36, 0.5, 8), { pos: [sx * (LX - 0.4), S2 + 0.55, sz * (WZ - 0.35)], color: 0x2a2a2e, rough: 0.6, tone: 0.15 });      // (the rubber bumpers on the corners)
-      b.add(F.box(0.5, 0.6, 0.5), { pos: [sx * (LX - 0.4), 0.95, sz * (WZ - 0.35)], ...STEELR });      // (the castor's fork)
-      b.push([sx * (LX - 0.4), 0.55, sz * (WZ - 0.35)]); PR.wheel(b, 0.55, 0.4); b.pop();
+      const px = sx * (LX - P), pz = sz * (WZ - P);
+      b.add(F.cyl(0.27, 0.27, TOP - 1.05, 8), { pos: [px, 1.05 + (TOP - 1.05) / 2, pz], ...STEEL });      // a post
+      b.add(F.cyl(0.44, 0.44, 0.44, 8), { pos: [px, TOP + 0.1, pz], ...DARK });      // (its round rubber bumper)
+      b.add(F.box(0.6, 0.42, 0.6), { pos: [px, 1.12, pz], ...STEEL });      // (the castor's swivel plate and fork)
+      b.push([px, 0.62, pz], [0, 0.35 * sx * sz, 0]); PR.wheel(b, 0.62, 0.46); b.pop();
     }
-    for (const y of [S1, S2]) {
-      for (const sz of [-1, 1]) b.add(F.tbox(LX * 2, 0.42, 0.2, 0, 0), { pos: [0, y + 0.21, sz * (WZ - 0.1)], ...STEELR });      // the rim, long sides
-      for (const sx of [-1, 1]) b.add(F.tbox(0.2, 0.42, WZ * 2, 0, 0), { pos: [sx * (LX - 0.1), y + 0.21, 0], ...STEELR });      // the rim, short sides
-      for (let i = 1; i < 10; i++) b.add(F.tbox(LX * 2 - 0.2, 0.08, 0.08, 0, 0), { pos: [0, y + 0.3, -WZ + i * WZ / 5], ...ROD });      // the rods
-      for (const sx of [-1, 0, 1]) b.add(F.tbox(0.1, 0.1, WZ * 2 - 0.2, 0, 0), { pos: [sx * (LX - 2.6), y + 0.18, 0], ...ROD });      // (the cross bars under them)
+    for (const y of [S1, S2]) {      // each tray a sheet with its edges turned up
+      b.add(F.box(LX * 2, 0.16, WZ * 2), { pos: [0, y + 0.08, 0], ...STEEL });
+      for (const sz of [-1, 1]) b.add(F.box(LX * 2, 0.62, 0.12), { pos: [0, y + 0.39, sz * (WZ - 0.06)], ...STEEL });
+      for (const sx of [-1, 1]) b.add(F.box(0.12, 0.62, WZ * 2), { pos: [sx * (LX - 0.06), y + 0.39, 0], ...STEEL });
     }
-    PR.beam(b, [LX + 0.5, S2 + 1.9, -WZ + 0.5], [LX + 0.5, S2 + 1.9, WZ - 0.5], 0.42, { color: 0x2a2a2e, rough: 0.5, tone: 0.2 });      // the push bar (black grip)
-    for (const sz of [-1, 1]) PR.beam(b, [LX - 0.4, S2 + 0.2, sz * (WZ - 0.5)], [LX + 0.5, S2 + 1.9, sz * (WZ - 0.5)], 0.22, STEELR);
-    // a cloth over the push bar: cream, the red stripe of the house
-    b.fadd(F.box(0.08, 2.3, 1.7), { pos: [LX + 0.62, S2 + 0.75, -0.6], rot: [0, 0, 0.05], color: 0xd9d0c0, color2: 0xf2ece0, rough: 0.95, tone: 0.08, jit: 0.03 });
-    b.fadd(F.box(0.09, 0.28, 1.72), { pos: [LX + 0.63, S2 + 0.2, -0.6], rot: [0, 0, 0.05], color: 0xb02a20, rough: 0.9, tone: 0.06 });
-    const T = S2 + 0.38, B = S1 + 0.38;
-    const tomCrate = (x, y) => { PR.crate(b, x, y, 0, { w: 2.0, h: 1.2, d: 3.8 }); b.fadd(F.box(1.6, 0.15, 3.3), { pos: [x, y + 0.75, 0], color: 0x3a1a10, rough: 0.9, tone: 0.1 }); for (let i = 0; i < 6; i++) PR.tomato(b, x + (i % 2 ? 0.45 : -0.45), y + 0.85, -1.3 + ((i / 2) | 0) * 1.3 + (i % 2) * 0.3, 0.7, true); };
+    // the push handle: two tubes bent up off the top tray's +x corners, the black grip across them
+    for (const sz of [-1, 1]) PR.beam(b, [LX - P, S2 + 0.55, sz * (WZ - 0.62)], [LX + 0.7, TOP + 2.6, sz * (WZ - 0.62)], 0.24, STEEL);
+    PR.beam(b, [LX + 0.7, TOP + 2.6, -WZ + 0.42], [LX + 0.7, TOP + 2.6, WZ - 0.42], 0.42, DARK);
+    b.fadd(F.box(0.08, 2.3, 1.7), { pos: [LX + 0.82, TOP + 1.5, -0.55], rot: [0, 0, 0.05], color: 0xd9d0c0, color2: 0xf2ece0, rough: 0.95, tone: 0.08, jit: 0.03 });      // the cloth over it ...
+    b.fadd(F.box(0.09, 0.28, 1.72), { pos: [LX + 0.83, TOP + 0.95, -0.55], rot: [0, 0, 0.05], color: 0xb02a20, rough: 0.9, tone: 0.06 });      // ... the red stripe of the house
+    const B = S1 + 0.16, T = S2 + 0.16, CR = { w: 5.0, h: 2.6, d: 4.4 };
     if (load === 0) {
-      PR.cheeseWheel(b, -5.3, T, 0.2, { r: 1.05, h: 1.0, cut: true }); b.push([-5.2, T, -1.7], [0, 0.4, 0]); PR.cheeseWedge(b, { len: 1.1, w: 0.9, h: 0.75 }); b.pop();
-      PR.cuttingBoard(b, 5.35, T, 0, { w: 2.0, d: 4.4, ry: 0.04 }); PR.loaf(b, 5.3, T + 0.32, -1.0, { ry: 1.5, s: 0.7 }); PR.loaf(b, 5.4, T + 0.32, 1.0, { ry: 1.7, s: 0.7 });
-      tomCrate(-5.3, B); PR.sack(b, 5.3, B, 0, { s: 0.36, ry: 0.2, color: 0xc9b083 });
+      K.crate(b, -3.05, B, 0.05, { ...CR, ry: 0.03, kind: 'tomato', seed: 3 }); PR.sack(b, 3.2, B, 0, { s: 0.5, ry: 1.45, color: 0xc9b083 });
+      PR.pot(b, -3.6, T, 0.1, { r: 1.5, h: 1.8, color: C.copper, seg: 10, lid: true }); PR.plateStack(b, 0.2, T, -0.6, 4, 1.15); PR.plateStack(b, 0.5, T, 1.3, 2, 0.95);
+      PR.cuttingBoard(b, 4.0, T, 0, { w: 2.6, d: 4.6, ry: 0.05 }); PR.loaf(b, 3.9, T + 0.32, -1.0, { ry: 1.5, s: 0.75 }); PR.loaf(b, 4.1, T + 0.32, 1.1, { ry: 1.7, s: 0.7 });
     } else if (load === 1) {
-      PR.plateStack(b, -5.3, T, -0.6, 4, 1.05); PR.plateStack(b, -5.2, T, 1.4, 2, 0.9); PR.pot(b, 5.3, T, 0, { r: 1.0, h: 1.2, color: C.copper, seg: 9, lid: true });
-      PR.loaf(b, -5.3, B, -0.9, { ry: 1.5, s: 0.7 }); PR.loaf(b, -5.4, B, 1.0, { ry: 1.6, s: 0.65 });
-      PR.crate(b, 5.3, B, 0, { w: 2.0, h: 1.2, d: 3.8 }); b.fadd(F.box(1.6, 0.15, 3.3), { pos: [5.3, B + 0.75, 0], color: 0x2a1a0e, rough: 0.9, tone: 0.1 }); for (let i = 0; i < 6; i++) PR.onion(b, 5.3 + (i % 2 ? 0.45 : -0.45), B + 0.85, -1.3 + ((i / 2) | 0) * 1.3 + (i % 2) * 0.3, 0.72);
+      PR.sack(b, -3.3, B, 0, { s: 0.5, ry: 1.6, color: 0xbfa67a }); K.crate(b, 3.0, B, 0, { ...CR, ry: -0.03, kind: 'onion', seed: 2 });
+      b.fadd(F.lathe([[0, 0.05], [0.8, 0], [1.02, 0.9], [1.1, 1.2]], 11), { pos: [3.6, T, 0], scale: [1.5, 1, 1.9], color: WICKER, color2: WICKER_L, rough: 0.85, tone: 0.16, ao: 0.4, paint: weave(12, 3) });      // a bread basket ...
+      for (const [dz, r] of [[-0.6, 0.12], [0.05, -0.1], [0.65, 0.2]]) PR.baguette(b, 3.6 + r, T + 0.5, dz, { len: 4.2, ry: Math.PI / 2 + r, s: 0.8 });      // ... of baguettes
+      PR.cheeseWheel(b, -3.7, T, 0, { r: 1.25, h: 0.95 }); PR.cheeseWheel(b, -3.6, T + 0.95, 0.1, { r: 1.15, h: 0.9 }); PR.plateStack(b, -0.4, T, 0.2, 5, 1.15);
     } else {
-      b.fadd(F.lathe([[0, 0.05], [0.8, 0], [1.02, 0.9], [1.1, 1.2]], 11), { pos: [5.4, T, 0], scale: [1, 1, 1.9], color: WICKER, color2: WICKER_L, rough: 0.85, tone: 0.16, ao: 0.4, paint: weave(12, 3) });      // a bread basket ...
-      for (const [dz, r] of [[-0.6, 0.12], [0.05, -0.1], [0.65, 0.2]]) PR.baguette(b, 5.4 + r, T + 0.5, dz, { len: 4.2, ry: Math.PI / 2 + r, s: 0.8 });      // ... of baguettes
-      PR.baguette(b, -5.3, T, 0.4, { len: 4.6, ry: Math.PI / 2 - 0.08, s: 0.85 }); PR.baguette(b, -5.0, T + 0.5, -0.3, { len: 4.2, ry: Math.PI / 2 + 0.2, s: 0.8 });
-      PR.cheeseWheel(b, -5.3, B, 0, { r: 1.05, h: 0.9 }); tomCrate(5.3, B);
+      K.crate(b, -2.9, B, 0, { ...CR, ry: 0.04, kind: 'pepper', seed: 8 }); K.crate(b, 3.1, B, 0.05, { ...CR, w: 4.6, ry: -0.03, kind: 'tomato', seed: 6 });
+      PR.cheeseWheel(b, -3.6, T, 0, { r: 1.5, h: 1.1 }); PR.pot(b, 0.4, T, 0, { r: 1.6, h: 2.0, seg: 12 }); PR.plateStack(b, 3.9, T, -0.9, 3, 1.1); PR.plateStack(b, 4.1, T, 1.2, 4, 1.1);
     }
   },
 };
@@ -375,6 +377,7 @@ export function buildStory(game) {
   game.climbDbg = { PA, sC0, sCrate, sStool, sTable, plats, mopW };      // (the tools' handle on the climb)
   const pastryW = answer[0]; pastryW.off = false; pastryW.h._owner = { get active() { return !pastryW.off; } };      // (the pastry cook: off in the runs where a cook at the table needs her spot)
 
+  const MOP_LINE = ['AIUTO!'], PORTER_LINE = ['MADONNA!'];      // (the first two to see him: each his own cry - the chef's is the one that names him)
   const quietCrowd = (on) => { for (const w of crowd.workers) { w.alarm0 ??= w.alarm; w.alarm = on ? 0 : 34; } };
   const chefSay = (g, ln, life = 1.1, size = 0.8) => { const hp = chef.headPos(_v); g.say(ln, hp.x, hp.y + 4, hp.z, { life, size, kind: 'shout', lead: true }); g.audio?.voice('chef', ln, 0.9); };
 
@@ -529,7 +532,7 @@ export function buildStory(game) {
   // time that move is needed, and goes as soon as he has done it; never on a retry. A miss is no fail: a soft stumble. Then the
   // kitchen run takes over at RETRY (its first stride): ~2 s of calm floor before the broom.
   const TL = PTU.length, MOVE = { step: 'lane', jump: 'up', slide: 'down' };
-  const HAND = { show: 1.3, swipe: 0.45 }, LIFT = { h: 12, look: 2, k: (d) => smooth(d / 8) };      // (tti: the hand comes down on the glass / its stroke ends - the moment to swipe)
+  const HAND = { show: 1.3, swipe: 0.45 }, LIFT = { h: 13, look: 2, k: (d) => smooth(d / 8) };      // (tti: the hand comes down on the glass / its stroke ends - the moment to swipe)
   const lessons = [0, 1, 2].map(() => new Lesson(game, PTU));
   const LS = { pick: null, shown: null, fromTut: false };
   game.movesDone = game.movesDone || { lane: false, up: false, down: false };      // (for this visit: once he has done a move, its hand is never shown again)
@@ -563,6 +566,7 @@ export function buildStory(game) {
     },
     onUpdate(g, c) {
       LS.fromTut = true;      // (the kitchen run that follows keeps the lens up over the trolley; a restart clears this. NB: a run clip's onExit is never called)
+      mouse.ghost = g.state === 'play' && Math.abs(c.s - lessons[2].sHit) < 6.5 ? 1 : 0;      // (under the cart's solid shelves he shows through them, as in the lap)
       // the hand: before the next thing ahead, only if he has not done that move yet (to step aside: away from the way the thing leans)
       let want = null, tt = 0;
       for (const Ls of lessons) {
@@ -600,7 +604,7 @@ export function buildStory(game) {
     },
     // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
     onCam(g, c, cam) {
-      if (LS.fromTut) { const k = 1 - smooth((c.s - 1) / 10); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; }
+      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; }
       // (the climb: while he waits on a step the lens swings round to his right, low, so the step, the next one and the man coming
       // up behind him are all in the picture; it comes back as he lands on the table)
       const K = smooth(CL.lensK); if (K > 0.001) { const L = CL.LENS; cam.yaw += L.yaw * K; cam.dist = lerp(cam.dist, L.dist, K); cam.height = lerp(cam.height, L.height, K); cam.lookY = lerp(cam.lookY, L.lookY, K); cam.ahead = lerp(cam.ahead, L.ahead, K); cam.follow = lerp(cam.follow, 0, K); }
@@ -1113,7 +1117,13 @@ export function buildStory(game) {
     const early = g.state === 'title' || c === opening || c === tutorial || (c === runA && runA.s < sC0);
     // (the store porter is held at the cooler door - in the walk-in, out of the way - while the rat sneaks the west floor: a man a few
     // strides from the lens would be a giant in the picture. He goes in and comes out only while out of the picture)
-    if (porter) { porter.hold = early; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
+    // (v69 - the owner: "people should start to notice it after ten seconds or so; a little more human presence". The two men of
+    //  the west floor are back at their work from the start - seen far down the passage through the tutorial - and the kitchen run
+    //  goes by them: each starts at the rat and cries out (the store porter well off to the side of the run, the mop man's stroke
+    //  kept short so the mop never reaches its lanes). Nobody else stirs before the table)
+    if (early) { if (mopW && !MM.on) { mopW.alarm = 30; mopW.lines = MOP_LINE; } if (porter) { porter.alarm = 30; porter.lines = PORTER_LINE; } }
+    if (mopW) mopW.short = early || c === runA;
+    if (porter) { porter.hold = false; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
     // (... and the mop man has gone for clean water: his station is on the sneak's south-west corner, and as the lens swings round
     // it he would be a giant a few strides away. Away and back only while out of the picture)
     // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
@@ -1121,7 +1131,7 @@ export function buildStory(game) {
     // (... except at the climb: while the rat waits on a step he comes up behind him - spawned behind the lens, out of the picture)
     if (mopW && !MM.on && c === runA && g.state === 'play' && CL.hold >= 0) { MM.on = true; MM.ph = 'stand'; MM.said = false; MM.hit = false; MM.k = CL.hold; manLurk(CL.hold, mopW.h.root.position); { const sp = manSpot(CL.hold, _w), lp = mopW.h.root.position; mopW.h.root.rotation.set(0, Math.atan2(sp.x - lp.x, sp.z - lp.z), 0); } mopW.h.root.visible = true; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = true; }
     if (mopW && MM.on) { mopW.away = false; manUpdate(g, dt); if ((c !== runA || runA.s > sTable + 4 || g.state === 'title') && g.state !== 'fail' && !inView(g, mopW.h.root.position.x, mopW.h.root.position.z)) manOff(); }
-    else if (mopW) { mopW.away = early; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
+    else if (mopW) { mopW.away = false; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
     if (c === runB) for (const th of throws) if (th.mesh.visible && th.landed && th.mesh.position.x < mouse.root.position.x + (th.def.act === 'bounce' || th.def.act === 'roll' ? 1 : -0.5)) th.mesh.visible = false;      // (once he is past it: between him and the lens it would fill the frame)
     if (c === runC) {
