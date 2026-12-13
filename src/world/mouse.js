@@ -352,8 +352,26 @@ export class Mouse {
     this.flinchK = 0; this.flinchDir = 0;              // a near miss: ears flat, eyes wide, the body shies away
     this.cheeseVisible = true;
     this.squashExtra = 1;
+    // ---- THE GHOST: where something stands between him and the lens (the crate he has just stepped in behind, the oven door he is
+    // under) he is drawn THROUGH it, pale - the player never loses him. A twin of the body and of the tail with the depth test turned
+    // round, so it draws only where he is hidden; it is drawn after the set and before his own meshes (which must not count as
+    // "in front of him"), and a little towards the lens, so the floor under his belly is never "in front" either. Off (0) unless a
+    // scene asks for it.
+    this.ghosts = []; this._ghost = 0;
+    if (faceted) {
+      const gm = this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfe4f6, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+      gm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.z += 0.8; gl_Position = projectionMatrix * mvPosition;'); };
+      root.traverse((o) => { if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 2); }); this.tail.renderOrder = 2;
+      for (const grp of [this.lodHi, this.lodLo]) { const t = new THREE.SkinnedMesh(grp.children[0].geometry, gm); t.bind(this.skeleton, new THREE.Matrix4()); grp.add(t); this.ghosts.push(t); }
+      { const t = new THREE.Mesh(this.tail.geometry, gm); this.tail.add(t); this.ghosts.push(t); }
+      for (const t of this.ghosts) { t.frustumCulled = false; t.renderOrder = 1; t.visible = false; }
+    }
     this.apply(0, {});
   }
+  /** 0: he is hidden by whatever is in front of him, as things are; > 0: he shows through it, this strongly */
+  get ghost() { return this._ghost; }
+  set ghost(k) { if (k === this._ghost) return; this._ghost = k; for (const t of this.ghosts) t.visible = k > 0; if (this.ghostMat) this.ghostMat.opacity = 0.5 * k; }
 
   addTo(scene) { scene.add(this.root); scene.add(this.tail); }
   /** close-ups get the dense mesh and thick fur; the chase uses the light one */

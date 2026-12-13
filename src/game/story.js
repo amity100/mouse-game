@@ -135,7 +135,8 @@ const LESSON_PROPS = {
   },
   // a burlap sack of flour slumped right across (11.6 long, low): printed (the mill's red label, two blue bands), its seam, its open neck
   // tied with twine and spilling a little; its pile stands by the counter (x ~ +9)
-  sack: (b) => {
+  // (sackBody: the sack alone - for a pile of them; spill: its loose twine and the flour it has lost on the tiles)
+  sackBody: (b, spill = false) => {
     // its print goes on as thin tiles laid ON the cloth (the body's own facets are too coarse to paint a label crisply):
     // sackAt(ux, a) is the cloth's point at unit-x ux, angle a round its long axis (0 = the top, + towards the far side), and its normal
     const SP = new THREE.Vector3(-1.0, 0.62, 0), SQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.05, 0.03)), SS = new THREE.Vector3(4.9, 0.98, 2.15);
@@ -165,9 +166,14 @@ const LESSON_PROPS = {
     decal(-0.27, 0.19, 0.4, 0.46, 3, 1, { color: 0xf0e4c8 }, 0.055); decal(-0.27, 0.19, -0.46, -0.4, 3, 1, { color: 0xf0e4c8 }, 0.055);
     b.fadd(F.lathe([[0.75, 0], [0.55, 0.35], [0.95, 0.9], [0, 0.85]], 7), { pos: [3.9, 0.72, 0.1], rot: [0, 0, -1.45], scale: [1.1, 1, 0.9], color: 0xb39a6c, color2: 0xd8c398, rough: 0.9, tone: 0.16, jit: 0.02 });      // the neck, open
     b.fadd(F.torus(0.58, 0.08, 4, 9), { pos: [3.75, 0.74, 0.1], rot: [0, Math.PI / 2, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // the twine round it ...
-    b.fadd(F.cyl(0.05, 0.05, 1.6, 4), { pos: [4.2, 0.06, -0.75], rot: [Math.PI / 2, 0.5, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // ... its loose end on the tiles
-    PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
-    b.fadd(F.cyl(1.5, 1.8, 0.05, 11), { pos: [5.0, 0.02, 0.1], color: C.flour, rough: 0.95, tone: 0.05, jit: 0.15 });      // (dusted white round it)
+    if (spill) {
+      b.fadd(F.cyl(0.05, 0.05, 1.6, 4), { pos: [4.2, 0.06, -0.75], rot: [Math.PI / 2, 0.5, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // ... its loose end on the tiles
+      PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
+      b.fadd(F.cyl(1.5, 1.8, 0.05, 11), { pos: [5.0, 0.02, 0.1], color: C.flour, rough: 0.95, tone: 0.05, jit: 0.15 });      // (dusted white round it)
+    }
+  },
+  sack: (b) => {
+    LESSON_PROPS.sackBody(b, true);
     PR.sack(b, 6.6, 0, 1.5, { s: 0.82, ry: 0.4, color: 0xc9b083 }); PR.sack(b, 6.8, 0, -1.6, { s: 0.78, ry: -0.3, color: 0xbfa67a }); PR.sack(b, 6.7, 3.3, -0.1, { s: 0.6, ry: 1.2, color: 0xd2bc8e });
   },
   // a bundle of leeks spilled across from a crate tipped on its side by the counter (x ~ +9): three still tied with twine
@@ -333,7 +339,7 @@ export function buildStory(game) {
     const b = new FacetBuilder(), f = {};
     // (the crate he climbs is a mesh of its own: the lap of the kitchen comes back down this aisle, and it is not standing in it then - lap.js)
     PA.at(sCrate, f); { const cb = new FacetBuilder(); PR.crate(cb, f.x, 0, f.z, { w: 6.2, h: 4.4, d: 6.6, ry: 0.15, open: false }); climbCrate = cb.mesh(VFACET); scene.add(climbCrate); }
-    PA.at(sStool, f); PR.stool(b, f.x, 0, f.z, { h: 8.5, r: 2.5, ry: 0.4 });
+    PA.at(sStool, f); { const sb = new FacetBuilder(); PR.stool(sb, f.x, 0, f.z, { h: 8.5, r: 2.5, ry: 0.4 }); const sm = sb.mesh(VFACET); sm.castShadow = true; sm.receiveShadow = true; climbCrate.add(sm); }      // (... and the stool with it)
     // the delivery in the north-west corner (the poster): the crate he sits on
     PR.crate(b, -101.2, 0, -63.4, { w: 7, h: 4.5, d: 7, ry: 0.25, open: false });
     PR.cheeseWheel(b, -103.2, 4.5, -65.2, { r: 1.7, h: 1.2 }); PR.cheeseWheel(b, -103.1, 5.7, -65.1, { r: 1.45, h: 1.0, cut: true });
@@ -1075,7 +1081,7 @@ export function buildStory(game) {
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
     if (g.state !== 'play' && LS.shown) hand(g, null);      // (a hit: the hand goes with the picture - it is back on the next run)
-    broom.root.visible = g.state !== 'title';      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
+    broom.root.visible = g.state !== 'title' && !broom.lapHide;      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
     if (g.state !== 'title' && c !== opening) { if (wedge.visible) wedge.visible = false; if (!mouse.cheeseVisible) mouse.cheeseVisible = true; }      // (the cheese he found is his from then on: whatever way the opening was left - a tap, a restart, a tool jumping clips)
     // (round 3: before the table nobody may be on his way, or walking about beside it - "the people start only when he gets onto the
     // table". Until he is up the crate (sC0): the store porter is held at the cooler door, out of the way, and the mop man has gone
@@ -1128,7 +1134,7 @@ export function buildStory(game) {
     for (const h of lensPeople) {
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
-      const hide = run && ((al > -6 && al < (h._lapKeep ? 9 : 22) && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
+      const hide = run && ((al > -6 && al < (h._lensAl || 22) && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
       if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };

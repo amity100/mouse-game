@@ -1,18 +1,22 @@
-// IL GIRO - the lap of the kitchen (v62, the pilot of the new core mechanic).
+// IL GIRO - the lap of the kitchen (v63).
 // The bowl has thrown him onto the floor east of the prep table, and the chef is right there with a copper pan. Instead of three
 // seconds straight to the door he runs ONE LAP round the long table with the chef on his tail: west down the south aisle (past
 // the chef's own feet), a long sweep round the table's west end, east along the stoves, round the table's north-east corner - and
 // back onto the first frame of the traffic's path, where the waiter's kick and the trolley are waiting as they always were.
-// What is new here is the PLAY (the owner: "the core mechanic first"):
-//   1. THE ROUTE IS THE OBSTACLE COURSE: things stand and lie in the lanes all the way round, seen from far off - he picks a line.
-//   2. THE CHEESE IS ON THE TIGHT LINE: it runs right up to a thing, over it, under it. The easy way round is bare.
-//   3. MOVES CHAIN: a late swerve into a slide, a jump that comes down straight into a slide.
+// THE PLAY (the owner: "the core mechanic first"):
+//   1. THE ROUTE IS THE OBSTACLE COURSE - and every thing on it belongs to somebody's work and stands where that work is done
+//      (v63, the owner of the pilot's things: "not logical ... placed as if for the game ... it does not flow"): the morning's
+//      delivery along the south aisle, the mop man's trestle on the bend, the hot line's oven door, cooks and crates. lapkit.js
+//      builds them; "the things, and the crumbs" below sets them out as three movements with a breath between.
+//   2. THREE WORDS, the tutorial's own: crates / a pile -> round it; a sack lying across -> over it; the oven door -> under it.
+//   3. THE CRUMBS ARE THE LINE: one line of them shows the way through, a stride ahead of every thing.
 //   4. A LATE DODGE IS A BURST OF SPEED: leave a lane, jump or go flat at the last moment and he shoots ahead.
 //   5. THE CHEF IS HIS LIFE: a hit is a stumble (he runs on, slower for a moment) and the chef is on him - his pan coming down
 //      on the tiles behind his tail, his shadow over the lanes. A second hit while the chef is that close and the pan lands on
-//      HIM (back to the last check-point of the lap, the chef far again). Run clean and the chef drops back. No hearts here.
+//      HIM (back to a check-point of the lap, the chef far again). Run clean and the chef drops back. No hearts here.
 // The chef is never in the way of the lens: he is seen whole once, ahead, as the lap starts (the pan up over his head as the rat
 // comes at his feet); from then on he is BEHIND the lens - what is seen of him is what a rat would see: the pan, and his shadow.
+// The lap ends when the chef, his eyes on the rat, meets the sacks the rat has just gone over: flour, his hat and his pan come by.
 import * as THREE from 'three';
 import { RunClip } from './game.js';
 import { Hazard } from './hazards.js';
@@ -23,12 +27,13 @@ import { lookAt } from './actors.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { VFACET, F } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
+import * as K from './lapkit.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, damp, ease, dampAngle } from '../engine/util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _f = {}, _g = {}, _h = {}, _v = V();
-const H2 = Math.PI / 2, TAU = Math.PI * 2, C = PR.C;
+const H2 = Math.PI / 2, TAU = Math.PI * 2, C = PR.C, CRATE = K.CRATE;
 const win = (t, a, b, up = 0.1, down = 0.1) => smooth((t - a) / up) * (1 - smooth((t - (b - down)) / down));
 const mesh = (fn, shadow = true) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = shadow; m.receiveShadow = true; return m; };
 
@@ -42,59 +47,11 @@ const TUMBLE = 0.46;     // s head over heels across something low
 const BONK = { cam: 2.2, own: 2.0, t: 0.3 };      // the blow that has him caught, off a thing at head height: thrown back off it - the run recoils this far with him, he himself this much more; the pan starts down after t
 
 // ------------------------------------------------------------------------------------------------ the things in the way
-// (local frame of each: x across the run, to his LEFT; z along it, ahead; y up. Dressed the way the tutorial's things are:
-// every board and vegetable its own tone, darker towards the floor, worn edges.)
-const WOOD_D = { color: 0x6b4426, color2: 0x8a5a30, rough: 0.8, tone: 0.18, jit: 0.03 };
-const PROPS = {
-  // a big lidded copper stock pot set down on a low crate, a cloth under its foot: taller than he is - round it
-  stockpot: (b) => {
-    PR.crate(b, 0, 0, 0, { w: 2.9, h: 0.75, d: 2.9, slats: false, open: false });
-    b.push([0, 0.75, 0], [0, H2, 0]); PR.pot(b, 0, 0, 0, { r: 1.3, h: 2.9, color: C.copper, lid: true, seg: 11 }); b.pop();      // (its ears fore and aft: it stays inside its lane)
-    b.fadd(F.box(1.5, 0.05, 1.1), { pos: [0.55, 0.79, -1.05], rot: [0, 0.3, 0], color: 0xd9d0c0, color2: 0xf2ece0, rough: 0.95, tone: 0.08, jit: 0.03 });
-    b.fadd(F.box(1.52, 0.055, 0.2), { pos: [0.55, 0.795, -1.05], rot: [0, 0.3, 0], color: 0xb02a20, rough: 0.9, tone: 0.06 });
-  },
-  // a low produce tray right across two lanes (5.7 across x 2.3 along), heaped: over it
-  trayA: (b) => {
-    PR.crate(b, 0, 0, 0, { w: 5.7, h: 0.85, d: 2.3 });
-    b.fadd(F.box(5.2, 0.14, 1.8), { pos: [0, 0.58, 0], color: 0x2e1a10, rough: 0.9, tone: 0.1 });
-    PR.eggplant(b, -2.0, 0.62, -0.32, 0.72, 0.25); PR.eggplant(b, -1.0, 0.62, 0.42, 0.7, -0.3); PR.eggplant(b, -1.5, 1.05, 0.05, 0.66, 0.1);
-    PR.pepper(b, 0.0, 0.62, -0.38, 0.62, C.pepperR, 0.4); PR.pepper(b, 0.72, 0.62, 0.4, 0.6, C.pepperY, 1.3); PR.pepper(b, 1.45, 0.62, -0.3, 0.6, C.pepperG, 2.2); PR.pepper(b, -0.1, 0.62, 0.5, 0.56, C.pepperY, 2.9);
-    PR.lemon(b, 2.2, 0.62, 0.38, 0.8, 0.6); PR.lemon(b, 2.35, 0.62, -0.45, 0.78, 1.9); PR.lemon(b, 1.75, 0.62, 0.55, 0.74, 2.6); PR.lemon(b, 2.25, 1.02, -0.02, 0.72, 0.2);
-  },
-  trayB: (b) => {
-    PR.crate(b, 0, 0, 0, { w: 5.7, h: 0.85, d: 2.3 });
-    b.fadd(F.box(5.2, 0.14, 1.8), { pos: [0, 0.58, 0], color: 0x2e1a10, rough: 0.9, tone: 0.1 });
-    [[-2.2, -0.4], [-1.45, 0.35], [-0.7, -0.38], [-2.15, 0.45], [-1.4, -0.45], [-0.75, 0.42]].forEach(([x, z], i) => PR.tomato(b, x, 0.62, z, 0.78 + 0.05 * (i % 3), true));
-    PR.tomato(b, -1.8, 1.2, 0.02, 0.76, true); PR.tomato(b, -1.05, 1.2, 0.0, 0.74, true);
-    [[0.25, -0.4], [1.0, 0.38], [1.7, -0.36], [2.3, 0.4], [0.3, 0.45], [2.35, -0.42]].forEach(([x, z], i) => PR.onion(b, x, 0.62, z, 0.82 + 0.06 * (i % 2)));
-    PR.onion(b, 1.3, 1.08, 0.0, 0.8); PR.garlic(b, 0.72, 1.1, -0.12, 1.1);
-  },
-  // a trestle bench right across two lanes, his head's height under its plank (2.4): flat under it. Plates and bread on it.
-  bench: (b) => {
-    const LX = 3.05, TOP = 2.4;
-    b.fadd(F.tbox(LX * 2, 0.36, 2.0, 0.008, 0.03), { pos: [0, TOP + 0.18, 0], color: 0x8a5a30, color2: 0xb07c48, rough: 0.7, tone: 0.18, jit: 0.035 });
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) PR.beam(b, [sx * (LX - 0.4), TOP, sz * 0.5], [sx * (LX - 0.18), 0, sz * 0.95], 0.34, WOOD_D);      // splayed legs
-      PR.beam(b, [sx * (LX - 0.26), 0.95, -0.78], [sx * (LX - 0.26), 0.95, 0.78], 0.24, WOOD_D);      // the stretcher
-    }
-    PR.plateStack(b, -2.05, TOP + 0.36, 0.05, 5, 0.82); PR.plateStack(b, -0.95, TOP + 0.36, -0.2, 3, 0.7);
-    PR.loaf(b, 0.45, TOP + 0.36, 0.05, { ry: 1.45, s: 0.5 }); PR.loaf(b, 1.3, TOP + 0.36, -0.1, { ry: 1.75, s: 0.46 });
-    PR.saucepan(b, 2.3, TOP + 0.36, 0.1, { r: 0.6, h: 0.7, color: C.copper, ry: 0.7 });
-  },
-  // two delivery crates, one on the other, lemons in the top one: round them
-  crates: (b) => {
-    PR.crate(b, 0, 0, 0, { w: 2.9, h: 2.3, d: 2.6, open: false });
-    b.push([0.08, 2.3, 0.05], [0, 0.24, 0]); PR.crate(b, 0, 0, 0, { w: 2.5, h: 1.7, d: 2.2 });
-    b.fadd(F.box(2.1, 0.16, 1.8), { pos: [0, 1.0, 0], color: 0x2e1a10, rough: 0.9, tone: 0.1 });
-    [[-0.6, -0.45], [0.1, -0.5], [0.72, -0.4], [-0.65, 0.2], [0.05, 0.15], [0.7, 0.25], [-0.3, 0.6], [0.4, 0.62]].forEach(([x, z], i) => PR.lemon(b, x, 1.06, z, 0.78, i * 1.3));
-    PR.lemon(b, -0.2, 1.5, -0.1, 0.76, 0.5); PR.lemon(b, 0.4, 1.5, 0.2, 0.74, 2.1);
-    b.pop();
-  },
-  // a sack of flour (the mill's own, as in the tutorial - half its size) dropped right across two lanes, its flour spilt: over it.
-  // (built in buildLap: it borrows the tutorial's model)
-};
-// (what each really covers: half-extents across / along the run)
-const FOOT = { tomatoes: [1.5, 1.2], onions: [1.5, 1.5], stockpot: [1.45, 1.45], trayA: [2.85, 1.15], trayB: [2.85, 1.15], bench: [3.05, 1.0], crates: [1.45, 1.3], sacks: [2.6, 1.15], trolley: [6.5, 2.7], legs: [1.5, 1.3], broom: [8.6, 0.75] };
+// (lapkit.js builds them: the delivery's crates, the mill's sacks, the cooks' stock pots, the range's oven door. Here: what each
+// really covers - half-extents across / along the run - for the hit, for the pan that must not come down through one, and for
+// where he is put back beside it.)
+const FOOT = { crate1: [1.45, 2.3], crate2: [2.95, 2.3], drop: [2.95, 2.3], pile: [1.45, 5.3], pile2: [2.95, 5.6], sack: [5.8, 2.15], door: [2.95, 3.2], cook: [1.45, 3.4], wet: [2.95, 2.3] };
+const DROP = { hop: 1.95, fall: 0.94, land: 0.3 };      // the crate off the table, in s before he is at it: the chef's blow makes it jump - it tips - it is down (and he still has this long to see it lie there)
 
 /** a thing standing or lying in his way. Never a fail of its own: a hit is a STUMBLE (the lap's rule decides what that costs) */
 class Thing extends Hazard {
@@ -102,7 +59,7 @@ class Thing extends Hazard {
     const al = FOOT[o.prop][1];
     super({
       type: o.prop, aim: 'fixed', marker: false, slow: false, slowScale: 1, noReact: true, noTrail: true, noClose: true, lead: 170, linger: 45, fail: 'trip', h: 1.0,
-      tele: o.kind === 'lane' ? 0.75 : o.kind === 'low' ? 0.42 : 0.52, zone: o.kind === 'lane' ? [al + 1.1, al + 1.1] : o.kind === 'low' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3],
+      tele: o.kind === 'lane' ? 0.75 : o.kind === 'low' ? 0.9 : 1.0, zone: o.kind === 'lane' ? [al + 1.1, al + 1.1] : o.kind === 'low' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3],
       coilAt: o.kind === 'low' ? 0.3 : 0, sHit: o.s, ...o,
     });
     this.game = game; this.path = path; this.rule = rule; this.knockT = -1; this.skid = o.skid ?? (o.kind === 'lane' ? (o.solid ? 0.35 : 2.4) : o.kind === 'low' ? 0.9 : 0.5);      // (how far along the run a hit shoves it: anim() below)
@@ -115,8 +72,13 @@ class Thing extends Hazard {
   show(on) { if (this.root) this.root.visible = on; }
   onReset() { this.knockT = -1; this.stumbled = false; this.late = null; if (this.root) { this.mesh.position.set(0, 0, 0); this.mesh.rotation.set(0, 0, 0); } this.onRestore?.(); }
   soft(game, clip) { this.knockT = 0; this.late = null; this.rule.stumble(this, game, clip); }
-  onPass(game, clip) { if (this.late && !this.stumbled) this.rule.burst(this, game, clip); this.late = null; }
-  anim(tti, dt, game) {
+  onPass(game, clip) {
+    if (this.late && !this.stumbled) this.rule.burst(this, game, clip);
+    else if (!this.stumbled && this.kind === 'lane' && game.state === 'play' && this.lanes.some((l) => Math.abs(l - game.player.lane) === 1)) game.audio?.sfx('whoosh', 0.28);      // (right past his whiskers: it is heard going by)
+    this.late = null;
+  }
+  anim(tti, dt, game, clip) {
+    this.live?.(tti, dt, game, clip);      // (a thing that does something before he is at it: the crate off the table)
     if (this.knockT < 0) return;
     const t = (this.knockT += dt), m = this.root ? this.mesh : null; if (this.onKnock) { this.onKnock(t, dt, game); return; } if (!m) return;
     if (this.kind === 'lane' && !this.solid) { const u = ease.outCubic(clamp(t / 0.32)); m.rotation.set(-1.25 * u, 0.5 * u, 0); m.position.set(0.5 * u, 0.55 * Math.sin(Math.PI * clamp(t / 0.32)), 2.4 * u); }      // (knocked over, skidding on)
@@ -195,9 +157,9 @@ export function buildLap(game, X) {
       R.D = DANGER; R.stumT = 0; R.stumKind = bonk ? 'bonk' : h.kind; R.stumSolid = !!h.solid; R.boostT = 0;
       mouse.bump(1.5); mouse.flinch?.(1, 0); dir.shake(0.2); dir.punch(3); dir.impact(0.32, 0, 0.22); navigator.vibrate?.(35); g.flash = Math.max(g.flash, 0.22);
       g.audio?.sfx('bump', 1.2); g.audio?.sfx(h.snd || (h.kind === 'low' ? 'thud' : h.kind === 'high' ? 'thunk' : 'clatter'), 0.8); g.audio?.sfx('squeak', 0.8);
-      g.fx.stars(p.x, p.y + 1.6, p.z, 5); if (h.prop === 'sacks') g.fx.flour(p.x, 0.8, p.z, 14, 2.6); else g.fx.dust(p.x, 0, p.z, 6, 3, 0.6);
-      if (h.kind === 'lane' && h.solid && !bonk) {      // too heavy to plough through: he bounces off it into the lane beside
-        let to = pl.lane + (pl.lane < 0 ? 1 : pl.lane > 0 ? -1 : (pl.x >= 0 ? 1 : -1)); if (h.lanes.includes(to)) to = pl.lane - (to - pl.lane); to = clamp(to, -1, 1);
+      g.fx.stars(p.x, p.y + 1.6, p.z, 5); if (h.prop === 'sack' || h.prop === 'pile' || h.prop === 'pile2') g.fx.flour(p.x, 0.8, p.z, 14, 2.6); else g.fx.dust(p.x, 0, p.z, 6, 3, 0.6);
+      if (h.kind === 'lane' && h.solid && !bonk) {      // too heavy to plough through: he bounces off it into the nearest lane it leaves free
+        const free = [-1, 0, 1].filter((l) => !h.lanes.includes(l)), to = free.length ? free.reduce((a, l) => (Math.abs(l - pl.lane) < Math.abs(a - pl.lane) ? l : a), free[0]) : pl.lane;
         R.spin = to >= pl.lane ? 1 : -1; pl.lane = to; pl.fromX = pl.x; pl.laneT = 0;
       } else if (bonk) { pl.y = 0; pl.vy = 0; pl.air = false; pl.slideT = -1; }
       else if (h.kind === 'high') { pl.y = 0; pl.vy = 0; pl.air = false; if (!pl.sliding) pl._slide(); }      // knocked flat: under it he goes anyway
@@ -215,44 +177,99 @@ export function buildLap(game, X) {
   };
 
   // ================================================================== the things, and the crumbs
+  // THE COURSE, IN THREE MOVEMENTS (v63 - the owner, of the pilot's: "not logical, the order not logical, it does not flow"):
+  //   I.   THE DELIVERY (the south aisle): the morning's delivery is still standing where the porter put it down - produce in the
+  //        grower's crates along the foot of the prep table (his right), the mill's flour along the foot of the pasta counter
+  //        (his left), one pile and then a double one. Side steps only, a second apart, each ONE lane from the last - a
+  //        slalom - and then the one sack that has slid off the pile and lies right across: the first jump.
+  //   II.  THE WASHED FLOOR (the sweep round the table's west end): a breath. The mop man's sign and bucket stand on the
+  //        INSIDE of the bend (the lens swings wide there: a thing on the outside would be right in front of it); the crumbs
+  //        run round the outside.
+  //   III. THE HOT LINE (the north aisle): the range's oven door let down (the first slide - the lane beside it is free and
+  //        bare), the two cooks at their pans with a stock pot at each one's heel, the prep cooks' crates across the way -
+  //        closer together, all three moves - and by the bread oven, where the flour is kept, two sacks a bound apart: over,
+  //        and over again.
+  //   Then the chef, who is on the rat's tail and looking at the rat, meets the first of those sacks.
+  // (edges in a thing's own frame - x to his LEFT - for the lanes it takes: xi the edge of its last lane, xo the table's foot)
+  const SA = { R: 9.5, L: 8.5 }, NA = { R: 10.5, L: 6.5 };      // the feet of what stands either side of the way: the south aisle (prep table right, pasta counter left), the north (prep table right, the range left)
+  const span = (lanes, side, A) => { const lat = lanes.reduce((a, b) => a + b, 0) / lanes.length * L.lane, inner = side > 0 ? Math.min(...lanes) * L.lane - L.lane / 2 : Math.max(...lanes) * L.lane + L.lane / 2; return { xi: -(inner - lat), xo: -(side * (side > 0 ? A.R : A.L) - lat) }; };
   const things = [], add = (o) => { const h = new Thing(game, PL, o, rule); things.push(h); return h; };
-  // (the sack of flour: the mill's own, as in the tutorial - half as long and plumper; turned so its open neck, its spilt flour and the pile
-  //  it fell off are at the stoves' end of it. Lanes -1 and 0 are under it; the right lane is bare tiles.)
-  const SACK = (b) => { b.push([0.25, 0, 0], null, [0.52, 0.72, 0.6]); LP.sack(b); b.pop(); };      // (a thing's own +x is to his LEFT: in the north aisle, the stoves)
-  const prop = (k, shadow = true) => mesh(k === 'trolley' ? (b) => LP.trolley(b, 1) : k === 'sacks' ? SACK : PROPS[k] || LP[k], shadow);
-  // the south aisle, running west (his right = the table)
-  const S1 = add({ id: 'S1', s: sS(16), kind: 'lane', lanes: [0], prop: 'tomatoes', mesh: prop('tomatoes'), yaw: 0.22 });
-  const S2 = add({ id: 'S2', s: sS(-1), kind: 'low', lanes: [-1, 0], prop: 'trayA', mesh: prop('trayA'), yaw: -0.05 });
-  const S3 = add({ id: 'S3', s: sS(-18), kind: 'high', lanes: [0, 1], prop: 'bench', mesh: prop('bench'), yaw: 0.04, snd: 'thunk' });
-  const S4 = add({ id: 'S4', s: sS(-35), kind: 'lane', lanes: [-1], prop: 'stockpot', mesh: prop('stockpot'), solid: true, snd: 'clang' });
-  const S5 = add({ id: 'S5', s: sS(-51), kind: 'lane', lanes: [0], prop: 'onions', mesh: prop('onions'), yaw: 0.5 });
-  // the sweep round the table's west end: the broom that fell in his way before lies right across it (story.js Topple)
-  const BR = add({ id: 'U', s: sApex, kind: 'low', lanes: [-1, 0, 1], prop: 'broom', snd: 'clatter', skid: 1.6 });
-  // the north aisle, running east (his left = the stoves, where two cooks stand at their pans: their legs are in his left lane)
-  const N1 = add({ id: 'N1', s: sN(-38), kind: 'low', lanes: [0, 1], prop: 'trayB', mesh: prop('trayB'), yaw: 0.06 });
+  const SB = LP.sackBody;
+  const gate = (id, s, kind, lanes, prop, build, o = {}) => add({ id, s, kind, lanes, prop, mesh: build ? mesh(build, o.shadow !== false) : undefined, ...o });
+  // ---- I. the delivery
+  // (A1: a crate of tomatoes left on the very edge of the prep table. The chef's first blow on the tiles makes it jump - it tips,
+  //  turns over and comes down across the middle and the right lane, bottom up, the tomatoes out from under it)
+  const DC = { g: new THREE.Group(), spill: null, e: span([0, 1], 1, SA), land: false };
+  { const m = mesh((b) => { b.push([0, -CRATE.h / 2, 0]); K.crate(b, 0, 0, 0, { kind: 'tomato', seed: 4 }); b.pop(); }); DC.g.add(m);
+    DC.spill = mesh((b) => { [[-2.2, -3.1, 1.1], [1.4, -3.4, 1.0], [3.4, -1.2, 1.15], [-3.3, 2.6, 1.0], [0.6, 3.2, 1.1], [2.9, 3.0, 0.95], [-0.8, -2.8, 0.9]].forEach(([x, z, k]) => PR.tomato(b, x, 0, z, 1.12 * k, true)); for (const [x, z, ry] of [[4.3, -1.9, 0.4], [-0.6, 4.2, 2.1]]) { b.push([x, 0, z], [0, ry, 0]); PR.tomatoSplat(b); b.pop(); } }, false); DC.spill.visible = false; }
+  const A1 = gate('A1', sS(18), 'lane', [0, 1], 'drop', null, { mesh: DC.g, solid: true, snd: 'thunk', noPre: false });
+  A1.root.add(DC.spill);
+  const A2 = gate('A2', sS(3), 'lane', [-1], 'pile', (b) => { const e = span([-1], -1, SA); K.sacks(b, e.xi, e.xo, SB, { cols: [3], seed: 2 }); }, { solid: true, snd: 'thud' });
+  const A3 = gate('A3', sS(-12), 'lane', [-1, 0], 'pile2', (b) => { const e = span([-1, 0], -1, SA); K.sacks(b, e.xi, e.xo, SB, { cols: [2, 3], seed: 5 }); }, { solid: true, snd: 'thud' });
+  const A4 = gate('A4', sS(-26.5), 'low', [-1, 0, 1], 'sack', (b) => LP.sack(b), { h: 1.6, snd: 'thud' });
+  const A5 = gate('A5', sS(-41.5), 'lane', [1], 'crate1', (b) => { const e = span([1], 1, SA); K.crates(b, e.xi, e.xo, { kinds: ['lemon', 'pepper'], seed: 3 }); }, { solid: true, snd: 'thunk' });
+  // ---- II. the washed floor
+  // (the mop man's trestle in the middle of the way and his bucket inside it: the way round is the OUTSIDE of the bend - where the
+  //  lens, which swings wide, sees all of it and is never in among his things)
+  const W1 = gate('W1', sApex, 'lane', [0, 1], 'wet', (b) => { K.wetFloor(b, 1.5, 0, -0.1); PR.mopBucket(b, -2.0, 0, 0.9, 2.2); }, { solid: true, snd: 'clatter' });
+  // ---- III. the hot line
+  // (the two cooks at their pans stand IN the left lane, their backs to the way - and by each one's heel his stock pot, off the
+  //  fire: the pot and the legs behind it are one thing. The lens takes out whoever it is about to run into; the pot stays.)
   const cookAt = (x) => crowd?.workers?.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - (AN - L.lane)) < 2.2) || null;
-  const cooks = [cookAt(-19.4), cookAt(17.2)];
-  const N2 = add({ id: 'N2', s: sN(cooks[0]?.h.root.position.x ?? -19.4), kind: 'lane', lanes: [-1], prop: 'legs', solid: true, who: cooks[0], snd: 'thud' });
-  const N3 = add({ id: 'N3', s: sN(-1), kind: 'lane', lanes: [0], prop: 'crates', mesh: prop('crates'), solid: true, yaw: 0.1, snd: 'thunk' });
-  const N4L = add({ id: 'N4L', s: sN(cooks[1]?.h.root.position.x ?? 17.2), kind: 'lane', lanes: [-1], prop: 'legs', solid: true, who: cooks[1], snd: 'thud', bonk: true });      // (bonk: the bench is right beside them - the blow that has him caught throws him back off them, as off the bench)
-  const N4 = add({ id: 'N4', s: N4L.sHit, kind: 'high', lanes: [0, 1], prop: 'bench', mesh: prop('bench'), yaw: -0.04, snd: 'thunk' });
-  const N5 = add({ id: 'N5', s: sN(34), kind: 'low', lanes: [-1, 0], prop: 'sacks', mesh: prop('sacks') });
-  const N6 = add({ id: 'N6', s: sN(46.5), kind: 'high', lanes: [-1, 0, 1], prop: 'trolley', mesh: prop('trolley', false), lat: 1.0, yaw: 0.04, snd: 'clang' });
-  // (a cook's legs: he is a person - hit, he hops; if he is not at his stove this run, his lane is simply free)
-  for (const h of [N2, N4L]) {
-    h.onKnock = (t) => { const w = h.who; if (w) w.h.root.position.y = t < 0.34 ? 1.5 * Math.sin(Math.PI * t / 0.34) : 0; };
+  const cooks = [cookAt(-19.4), cookAt(17.2)], beside = (crowd?.workers || []).filter((w) => { const p = w.h.root.position; return p.x > -62 && p.x < 72 && Math.abs(p.z - AN) < 9; });
+  const POT = (b) => { const e = span([-1], -1, NA); K.stockpots(b, e.xi, e.xo, -1.5); };
+  const cookGate = (id, w, x0) => gate(id, sN(w?.h.root.position.x ?? x0) - 1.6, 'lane', [-1], 'cook', POT, { solid: true, who: w, snd: 'clang' });
+  const DOOR = (b) => { const e = span([-1, 0], -1, NA); K.ovenDoor(b, e.xo, e.xi + 0.2); };
+  const N1 = gate('N1', sN(-41.5), 'high', [-1, 0], 'door', DOOR, { snd: 'clang' });
+  N1.live = (tti, dt, g) => {
+    if (pl.sliding && tti > 0 && tti < 1.25 && N1.lanes.includes(pl.lane)) pl.hold = true;      // (gone flat early for it: he stays flat till he is through - the arrow is up a full second before)
+    if (g.state !== 'play' || tti > 3.4 || tti < 0.75) return; N1.st = (N1.st || 0) - dt; if (N1.st > 0) return; N1.st = 0.22; const p = N1.root.position, f = PL.at(N1.sHit, _f), x = 1.0; g.fx.steam(p.x - f.rx * x, 4.2, p.z - f.rz * x, 1, 1.4);
+  };      // (the loaves on it are just out: they steam)
+  const N2 = cookGate('N2', cooks[0], -19.4);
+  const N2C = gate('N2C', N2.sHit + 4.8, 'lane', [1], 'crate1', (b) => { const e = span([1], 1, NA); K.crates(b, e.xi, e.xo, { kinds: ['onion', 'tomato'], seed: 7 }); }, { solid: true, snd: 'thunk' });
+  const N3 = gate('N3', sN(-3.5), 'lane', [0, 1], 'crate2', (b) => { const e = span([0, 1], 1, NA); K.crates(b, e.xi, e.xo, { kinds: ['lemon', 'eggplant'], seed: 9, flat: true }); }, { solid: true, snd: 'thunk' });      // (boarded over where he will step in behind it: he is seen over it)
+  const N4 = cookGate('N4', cooks[1], 17.2);
+  const SACK_N = (b) => { b.push([0, 0, 0], [0, Math.PI, 0]); LP.sack(b); b.pop(); };      // (in the north aisle the pile it fell off stands at the prep table's foot, his right: the range is on his left)
+  const N5 = gate('N5', sN(35), 'low', [-1, 0, 1], 'sack', SACK_N, { h: 1.6, snd: 'thud' });
+  const N6 = gate('N6', N5.sHit + 12.6, 'low', [-1, 0, 1], 'sack', (b) => { b.push([0.5, 0, 0], [0, Math.PI + 0.08, 0]); LP.sackBody(b, true); b.pop(); }, { h: 1.6, snd: 'thud' });      // (a bound and a stride on: even off the latest of jumps over the first he is down in time to go again)
+  const LAST = N6;
+  // (run into: the pot rings and rocks on its foot - and the man whose heels it stands at hops)
+  for (const h of [N2, N4]) {
+    h.onKnock = (t) => { const k = Math.exp(-4 * t), m = h.mesh, w = h.who; m.rotation.set(0.07 * k * Math.sin(t * 19), 0, 0.06 * k * Math.sin(t * 15 + 1)); m.position.set(0, 0.12 * k * Math.abs(Math.sin(t * 19)), 0.3 * (1 - k)); if (w) w.h.root.position.y = t < 0.34 ? 1.5 * Math.sin(Math.PI * t / 0.34) : 0; };
     h.onRestore = () => { if (h.who) h.who.h.root.position.y = 0; };
   }
-  // (the broom: its own mesh, laid flat across the top of the sweep - its head in the left lane, as it lay before; a trip sends it skidding)
-  const broom = X.broom || null, BRP = PL.at(sApex, {}), BRX = { x: 0, z: 0, ry: 0 };
-  if (broom) { BRX.x = broom.root.position.x; BRX.z = broom.root.position.z; BRX.ry = broom.root.rotation.y; }
-  const layBroom = (on) => {
-    if (!broom) return;
-    if (on) { broom.root.position.set(BRP.x - BRP.rx * 5.6, 0, BRP.z - BRP.rz * 5.6); broom.root.rotation.y = Math.atan2(BRP.rz, -BRP.rx); broom.pose(H2, 0.04, 0.9); }
-    else { broom.root.position.set(BRX.x, 0, BRX.z); broom.root.rotation.y = BRX.ry; }
-  };
-  BR.onKnock = (t) => { if (!broom) return; const k = Math.exp(-5 * t); broom.pose(H2 - 0.12 * k * Math.abs(Math.sin(t * 20)), 0.04 + 0.5 * k * Math.abs(Math.sin(t * 20)), 0.9); broom.stick.position.z = 1.6 * (1 - k); };
-  BR.onRestore = () => { if (broom && S.on) broom.pose(H2, 0.04, 0.9); };
+  // THE CRATE OFF THE TABLE (A1), all of it a function of the time left: on the table's edge - the blow: it jumps, slides out over
+  // the edge and rocks there - it goes: over the edge, turning as it falls, bottom up by the time it is down - a bounce, and it lies.
+  { const { g, spill, e } = DC, xe = e.xo, TOP = 13.0, hh = CRATE.h / 2, x0 = xe - 2.3, x1 = xe + 0.2, f = PL.at(A1.sHit, {});
+    const pose = (tti) => {
+      if (tti > DROP.hop) { g.position.set(x0, TOP + hh, 0); g.rotation.set(0, 0.05, 0); return; }
+      if (tti > DROP.fall) {      // the blow has made it jump: out over the edge, rocking further each time
+        const u = (DROP.hop - tti) / (DROP.hop - DROP.fall), out = ease.outCubic(clamp(u / 0.3)), rock = 0.05 + 0.3 * u * u + 0.09 * u * Math.sin(u * 17);
+        g.position.set(lerp(x0, x1, out) + hh * Math.sin(rock) * 0.6, TOP + hh + 0.6 * Math.sin(Math.PI * clamp(u / 0.16)) - hh * (1 - Math.cos(rock)) * 0.5, 0); g.rotation.set(0, 0.05, -rock); return;
+      }
+      if (tti > DROP.land) {      // gone: it turns over as it falls
+        const u = 1 - (tti - DROP.land) / (DROP.fall - DROP.land), a = lerp(0.44, Math.PI, ease.inOutQuad(u));
+        g.position.set(lerp(x1 + 0.8, 0, ease.outQuad(u)), lerp(TOP + hh, hh, u * u) + 1.2 * Math.sin(Math.PI * u) * (1 - u), 0); g.rotation.set(0.25 * Math.sin(Math.PI * u), lerp(0.05, 0.2, u), -a); return;
+      }
+      const t = DROP.land - tti, k = Math.exp(-7 * t);      // down: one short bounce, it rocks and lies askew on what came out of it
+      g.position.set(0, hh + 0.75 * k * Math.abs(Math.sin(t * 15)), 0); g.rotation.set(0.06 * k * Math.sin(t * 19), 0.2, -Math.PI + 0.07 * (1 - k) + 0.09 * k * Math.sin(t * 15));
+    };
+    A1.live = (tti, dt, g2) => {
+      if (A1.knockT >= 0) return; pose(tti); spill.visible = tti <= DROP.land;
+      const rk = g2.readK || 1, span0 = 1.3 * rk;
+      if (tti > DROP.land - 0.02 && tti < DROP.land + span0) g2.markers.show(f.x + f.rx * A1.lat, 0, f.z + f.rz * A1.lat, clamp(1 - (tti - DROP.land) / span0), CRATE.w + 0.5, CRATE.d + 0.6, -f.heading, 0.5);
+      if (g2.state !== 'play') return;
+      if (!DC.hop && tti <= DROP.hop && tti > DROP.hop - 0.3) { DC.hop = true; g2.audio?.sfx('cratecreak', 0.9); }
+      if (!DC.land && tti <= DROP.land && tti > DROP.land - 0.3) {
+        DC.land = true; const x = f.x + f.rx * A1.lat, z = f.z + f.rz * A1.lat;
+        g2.audio?.sfx('crash', 1.0); g2.audio?.sfx('thud', 0.8); dir.shake(0.34); dir.impact(0.2, 0, 0.3); navigator.vibrate?.(24);
+        g2.fx.chunks(x, 0.6, z, 16, [0.8, 0.1, 0.05], 7, 0.36); g2.fx.dust(x, 0, z, 8, 5, 0.8); g2.fx.ring(x, 0, z, 6, [1, 0.9, 0.75], 0.5);
+      }
+    };
+    A1.onKnock = (t) => { const k = Math.exp(-5 * t); g.position.set(0, hh + 0.3 * k * Math.abs(Math.sin(t * 20)), 0.4 * (1 - k)); g.rotation.set(0.05 * k * Math.sin(t * 17), 0.2 + 0.1 * (1 - k), -Math.PI + 0.07 + 0.05 * k * Math.sin(t * 15)); };
+    A1.onRestore = () => { DC.hop = false; DC.land = false; spill.visible = false; pose(9); };
+    pose(9);
+  }
 
   // ================================================================== the chef on his tail
   // What is seen of him. (1) AS THE LAP STARTS he stands ahead, at the table's edge of the south aisle, the copper pan up over his
@@ -343,7 +360,7 @@ export function buildLap(game, X) {
     onStumble(g, c) { if (R.gone) return; HN.next = Math.min(HN.next, 0.32); if (HN.sayT <= 0) { voice(g, LINES_NEAR[HN.said++ % LINES_NEAR.length], 1.25, 16); HN.sayT = 2.2; } },
     reset(c) {
       HN.slamT = -1; HN.ring = -1; HN.next = 9; HN.steps = 0; HN.sayT = 0; HN.lurch = 0; HN.look = 0; HN.n = 0; pan.visible = false; shadow.visible = false; shadow.material.opacity = 0;
-      HN.stage = c.s < sSlam0 - 1 ? 0 : 3; HN.crash = c.s > N6.sHit + 15; R.gone = HN.crash; HN.wild = false; fly.hide();
+      HN.stage = c.s < sSlam0 - 1 ? 0 : 3; HN.crash = c.s > LAST.sHit + 10.5; R.gone = HN.crash; HN.wild = false; fly.hide();
       if (HN.preRan) HN.preRan = false; else HN.saidIntro = HN.stage !== 0;      // (straight off the fling he has just said it)
     },
     /** the last moments of the fling (chaos.js): he is already on his mark as the lens comes round behind the rat - the pan going up */
@@ -445,74 +462,81 @@ export function buildLap(game, X) {
       }
       fly.update(g, dt);
       if (HN.look > 0 && play) { HN.look -= dt; mouse.lookBack = HN.look > 0.12 ? (HN.side > 0 ? 0.8 : -0.8) : 0; }
-      // (4) the trolley: the rat went under it - the chef does not
-      if (play && !HN.crash && c.s > N6.sHit + 15.8 + 3.4 * smooth(R.near)) {      // (the trolley is just behind the lens by now)
-        HN.crash = true; R.gone = true; R.D = 0; N6.knockT = 0; N6.rammed = true; const q = N6.root.position;
-        g.audio?.sfx('crash', 1.2); g.audio?.sfx('plates', 1); g.audio?.sfx('clatter', 1); dir.shake(0.55); dir.impact(0.45, 0, 0.5); navigator.vibrate?.(60);
-        g.fx.shards(q.x, 4.5, q.z, 18, 11); g.fx.dust(q.x, 0, q.z, 12, 6, 1); g.fx.sparks(q.x, 2, q.z, 10, f.fx * 6, f.fz * 6);
+      // (4) the sacks: the rat went over them. The chef - on his tail, his eyes on the rat - does not
+      if (play && !HN.crash && c.s > LAST.sHit + 11 + 2.4 * smooth(R.near)) {      // (he is a lens's length behind: at the first of the two by now)
+        HN.crash = true; R.gone = true; R.D = 0; HN.slamT = -1;
+        g.audio?.sfx('thud', 1.3); g.audio?.sfx('crash', 1.0); g.audio?.sfx('clatter', 0.9); dir.shake(0.55); dir.impact(0.45, 0, 0.5); navigator.vibrate?.(60); g.flash = Math.max(g.flash, 0.3);
         voice(g, 'NOOO!', 1.35, 22); HN.side = 1; HN.look = 0.55; fly.go(g, c); LOG('chef-crash', 's=' + c.s.toFixed(1));
       }
     },
   };
-  // WHAT COMES OVER THE RAT'S HEAD when the chef meets the trolley (he is behind the lens: this is how it is SEEN): his hat, and two
-  // of the trolley's plates - over the lens from behind, down onto the tiles beside the way ahead. The plates smash; the hat bounces.
+  // WHAT COMES OVER THE RAT'S HEAD when the chef meets the sack (he is behind the lens: this is how it is SEEN): a burst of flour
+  // from behind that rolls on past the lens down both sides of the way, his hat, and his pan - over the lens, down on the tiles
+  // ahead. The pan rings, skids on along the way, spins and lies still; the hat bounces twice and lies on its side.
   const toque = mesh((b) => {
     b.fadd(F.cyl(1.0, 1.0, 0.8, 10), { pos: [0, 0.4, 0], color: 0xe6dfd2, color2: 0xfdfbf6, rough: 0.9, tone: 0.1 });
     b.fadd(F.lathe([[1.0, 0.75], [1.3, 1.4], [1.38, 2.5], [1.12, 3.1], [0, 3.22]], 10), { color: 0xefe9de, color2: 0xffffff, rough: 0.9, tone: 0.12, jit: 0.02 });
   });
-  toque.scale.setScalar(2.5); toque.visible = false; scene.add(toque);
-  const FLY = { t: -1, items: [{ m: toque, hat: true }, ...[0, 1].map(() => { const m = mesh((b) => PR.plate(b, 0, 0, 0, { r: 1.5 })); m.visible = false; scene.add(m); return { m }; })] };
+  toque.scale.setScalar(1.55); toque.visible = false; scene.add(toque);
+  const FLY = { t: -1, puff: 0, s0: 0, items: [{ m: toque, hat: true }, { m: pan }] };
   for (const it of FLY.items) { it.a = V(); it.b = V(); it.d = V(); }
   const fly = {
-    hide() { FLY.t = -1; for (const it of FLY.items) it.m.visible = false; },
+    hide() { FLY.t = -1; toque.visible = false; },
     go(g, c) {
-      const side = pl.lane > 0 ? -1 : 1, f0 = PL.at(Math.max(0, c.s - 15), _g); FLY.t = 0;
-      [[19, 5.2, 15, 0.78, 6], [27, -4.8, 13, 0.9, 7], [13, 6.4, 12.5, 0.66, 5]].forEach(([ahead, lat, y0, dur, arc], i) => {
-        const it = FLY.items[i], fb = PL.at(Math.min(PL.length, c.s + ahead), _h);
-        it.a.set(f0.x + f0.rx * lat * side * 0.4, y0, f0.z + f0.rz * lat * side * 0.4); it.b.set(fb.x + fb.rx * lat * side, 0, fb.z + fb.rz * lat * side); it.d.set(fb.fx, 0, fb.fz);
+      const side = pl.lane > 0 ? -1 : 1; FLY.t = 0; FLY.puff = 0; FLY.s0 = c.s;
+      // (the hat from over the lens; the pan from BESIDE it - 9 behind him and wide, so it comes into the picture at its edge
+      //  and is a pan from its first frame. Thrown from where the lens is it was a dark dome over half the picture)
+      [[23, 7.2, 15, 0.8, 6, 15, 0.4], [14, -5.2, 9.5, 0.62, 4, 9, 1.05]].forEach(([ahead, lat, y0, dur, arc, back, k0], i) => {
+        const it = FLY.items[i], fb = PL.at(Math.min(PL.length, c.s + ahead), _h), f0 = PL.at(Math.max(0, c.s - back), _g);
+        it.a.set(f0.x + f0.rx * lat * side * k0, y0, f0.z + f0.rz * lat * side * k0); it.b.set(fb.x + fb.rx * lat * side, 0, fb.z + fb.rz * lat * side); it.d.set(fb.fx, 0, fb.fz);
         it.dur = dur; it.arc = arc; it.spin = (i % 2 ? -1 : 1) * (7 + 2 * i); it.down = false; it.m.visible = true; it.m.position.copy(it.a);
       });
     },
     update(g, dt) {
       if (FLY.t < 0) return; const t = (FLY.t += dt);
+      // the flour: it bursts where he went down and rolls on after the rat - past the lens, either side of the way, thinning
+      if (t < 0.62 && g.state === 'play') { FLY.puff -= dt; if (FLY.puff <= 0) { FLY.puff = 0.045; const u = t / 0.62, f = PL.at(clamp(FLY.s0 - 17 + 40 * u, 0, PL.length), _f);
+        for (const sd of [-1, 1]) { const lat = sd * (3 + 5.5 * u) + (Math.random() - 0.5) * 3; g.fx.flour(f.x + f.rx * lat, 0.6 + 4 * Math.random(), f.z + f.rz * lat, 7, 5 - 2 * u); } } }
       for (const it of FLY.items) {
         const m = it.m, u = t / it.dur; if (!m.visible) continue;
-        if (u < 1) { m.position.lerpVectors(it.a, it.b, u); m.position.y = lerp(it.a.y, it.hat ? 0.2 : 0.3, u * u) + it.arc * 4 * u * (1 - u) * (1 - 0.5 * u); m.rotation.set(it.spin * t, 0.8 * t, 0.6 * it.spin * t); continue; }
+        if (u < 1) { m.position.lerpVectors(it.a, it.b, u); m.position.y = lerp(it.a.y, it.hat ? 0.2 : 0.05, u * u) + it.arc * 4 * u * (1 - u) * (1 - 0.5 * u); m.rotation.set(it.spin * t, 0.8 * t, 0.6 * it.spin * t); continue; }
+        const q = it.b, t2 = t - it.dur;
         if (!it.down) {
-          it.down = true; const q = it.b;
+          it.down = true;
           if (it.hat) { g.audio?.sfx('bump', 0.5); g.fx.dust(q.x, 0, q.z, 5, 3, 0.5); }
-          else { m.visible = false; g.fx.shards(q.x, 0.4, q.z, 12, 8); g.audio?.sfx('plates', 0.7); continue; }
+          else { g.audio?.sfx('clang', 1.1); g.fx.sparks(q.x, 0.3, q.z, 10, it.d.x * 5, it.d.z * 5); g.fx.ring(q.x, 0, q.z, 4.2, [1, 0.82, 0.55], 0.4); dir.shake(0.16); }
         }
-        // the hat: two soft bounces on along the way, over onto its side, and it lies there
-        const t2 = t - it.dur, k = 1 - Math.exp(-4.5 * t2), on = 5.5 * k;
-        m.position.set(it.b.x + it.d.x * on, 0.2 + 2.2 * Math.abs(Math.sin(Math.PI * Math.min(t2, 0.56) / 0.28)) * Math.exp(-5 * t2) + 1.3 * k, it.b.z + it.d.z * on);
-        m.rotation.set(lerp(it.spin * it.dur, Math.round(it.spin * it.dur / TAU) * TAU, k), 0.8 * it.dur + 1.5 * k, lerp(0.6 * it.spin * it.dur, Math.round(0.6 * it.spin * it.dur / TAU) * TAU + 1.5, k));
+        if (it.hat) {      // the hat: two soft bounces on along the way, over onto its side, and it lies there
+          const k = 1 - Math.exp(-4.5 * t2), on = 5.5 * k;
+          m.position.set(q.x + it.d.x * on, 0.2 + 2.2 * Math.abs(Math.sin(Math.PI * Math.min(t2, 0.56) / 0.28)) * Math.exp(-5 * t2) + 1.3 * k, q.z + it.d.z * on);
+          m.rotation.set(lerp(it.spin * it.dur, Math.round(it.spin * it.dur / TAU) * TAU, k), 0.8 * it.dur + 1.5 * k, lerp(0.6 * it.spin * it.dur, Math.round(0.6 * it.spin * it.dur / TAU) * TAU + 1.5, k));
+        } else {      // the pan: flat on the tiles, skidding on along the way, turning as it goes - it rings, slower and slower
+          const k = 1 - Math.exp(-3.2 * t2), on = 9 * k, e = Math.exp(-5 * t2);
+          m.position.set(q.x + it.d.x * on, 0.02 + 0.5 * e * Math.abs(Math.sin(t2 * 21)), q.z + it.d.z * on);
+          m.quaternion.setFromEuler(_eu.set(0.16 * e * Math.sin(t2 * 30), 2.2 + 6.5 * k, 0.12 * e * Math.sin(t2 * 26), 'YZX'));
+        }
       }
     },
   };
   if (game.app.params?.has('shot')) window.__lap = { THREE, chef, HN, R, pan, CHEF0, PL, hunt, things };      // (the film's own stills: a handle for them)
-  // (the trolley: a rat that did not go flat rocks it; rammed from behind by the chef it jumps ahead)
-  N6.onKnock = (t) => { const m = N6.mesh, k = Math.exp(-3 * t), big = N6.rammed; m.position.set(0, 0, big ? 5.5 * (1 - Math.exp(-5 * t)) : 0.5 * (1 - k)); m.rotation.set((big ? 0.1 : 0.05) * k * Math.sin(t * 14), big ? 0.16 * (1 - k) : 0, 0.04 * k * Math.sin(t * 11)); };
-  N6.onRestore = () => { N6.rammed = false; };
-
   // ================================================================== the clip
   const INTRO = { ...CAM, lookY: 7.0, fovH: 40 };      // (as the lap starts the lens is tipped up: the chef, dead ahead, is a whole man - his face, the pan up over it)
   const S = { preT: 1.6, on: false, hud: false };
-  // check-points: after the chef's first swings, then after each thing with a good second before the next. A catch comes back to the last one.
-  // (each with the lane he is put back in: BESIDE the thing he has just passed, never behind it - the iris opens on all of him.
-  //  None after the north bench: with the cook's legs beside it there is no such lane. After the north tray he is put down well
-  //  past it instead, in the middle: the lane beside it runs straight at the sauce cook's legs.)
-  const CPS = [[sSlam0 + 14, 0], [S1.sHit + 2.6, 1], [S2.sHit + 2.6, 1], [S3.sHit + 2.6, -1], [S4.sHit + 2.6, 0], [sU0 + 2, 0], [BR.sHit + 6, 0], [sU1 + 3, 0], [N1.sHit + 4, 0], [N2.sHit + 2.6, 0], [N3.sHit + 2.6, 1], [N6.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
+  // check-points. A catch comes back to the last one that is a good second behind him (hunt.update): so they stand close - and each
+  // with the lane he is put back in: one that stays free for a second or so, BESIDE the thing he has just passed, never behind it
+  // (the iris opens on all of him).
+  const CPS = [[sSlam0 + 12, 0], [A1.sHit - 8, -1], [A1.sHit + 9, 0], [A3.sHit - 8, 1], [A5.sHit + 7.5, 0], [W1.sHit - 20, 0], [W1.sHit + 8, -1], [N1.sHit - 22, -1], [N1.sHit + 3, 1],
+    [N2C.sHit + 4.7, -1], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
   const clip = new RunClip(game, {
-    name: 'lap', path: PL, speed: SP, s1: END, noArrow: true,
+    name: 'lap', path: PL, speed: SP, s1: END,
     camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
     events: CPS.map(({ s }) => ({ s, fn: (g, c) => { g.setCheckpoint(c, s); LOG('cp', s.toFixed(1)); } })),
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mouse.lookBack = 0; dir.blend(c.s < 1 ? 0.12 : 0.01); CH.mode = 'hunt';
       if (c.s < 1) { dir.heading = PL.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0; }      // (the fling already put the lens behind him: no swing round)
-      // the course is set out (it is not standing there while he climbs to the table, an age ago): the things, the broom flat across the sweep
-      S.on = true; for (const h of things) h.show(true); layBroom(true); if (X.climbCrate) X.climbCrate.visible = false; if (X.k1Crates) X.k1Crates.visible = false;      // (... and the two crates the broom stood against: the lens swings wide over that corner)
-      for (const h of [N2, N4L]) { const w = h.who; h.off = !w || !!w.off; if (w) w.h._lapKeep = c.s <= h.sHit + 1.4; }      // (a cook whose legs are still ahead stays in the picture as the lens comes up to him: see onUpdate)
+      // the course is set out (it is not standing there while he climbs to the table, an age ago)
+      S.on = true; for (const h of things) h.show(true); if (X.climbCrate) X.climbCrate.visible = false; if (X.k1Crates) X.k1Crates.visible = false; if (X.broom) X.broom.lapHide = true;      // (... and the two crates the broom stood against: the lens swings wide over that corner)
+      for (const w of beside) w.h._lensAl = 28;      // (the people of the hot line stand in and right beside the lanes: out of the picture a stride sooner than elsewhere)
       for (const v of X.VEG || []) v.m.visible = false;
       // a fresh start: the chef far, nothing owed
       R.D = 0; R.wasD = false; R.grace = 0; R.stumT = -1; R.boostT = 0; R.catchT = -1; R.catchGo = false; R.bonkT = -1; R.k = 1; R.near = 0;
@@ -533,8 +557,6 @@ export function buildLap(game, X) {
         const u = R.stumT / TUMBLE, th = TAU * ease.inOutQuad(u), rc = 1.3, r = mouse.root, f = c.frame;
         r.position.y += rc * (1 - Math.cos(th)) + 2.1 * Math.sin(Math.PI * u); r.position.x -= f.fx * rc * Math.sin(th); r.position.z -= f.fz * rc * Math.sin(th);
       }
-      // a cook whose legs he has just passed: from here the man is only in the way of the lens (it is a rat's length behind) - out of the picture, as everybody it passes
-      for (const h of [N2, N4L]) { const w = h.who; if (w && w.h._lapKeep && c.s > h.sHit + 1.4) w.h._lapKeep = false; }
       // ... off a thing at head height, the blow that has him caught: thrown back off it in a low arc, down on the tiles in front of it
       if (R.bonkT >= 0) { const u = clamp(R.bonkT / 0.28), b = BONK.own * ease.outCubic(u), r = mouse.root, f = c.frame; r.position.x -= f.fx * b; r.position.z -= f.fz * b; r.position.y += 1.15 * Math.sin(Math.PI * u); }
       // the traffic's first beat is already on its way as he comes round the last corner: the waiter and the trolley roll in on its clock
@@ -544,25 +566,22 @@ export function buildLap(game, X) {
   });
   clip.hazards.push(...things);
 
-  // THE CRUMBS (laid once; a rewind puts back what he took). They run the TIGHT line: up to a thing and round it at the last
-  // moment, over the low things, under the high ones. Whoever takes the easy way round finds bare tiles.
+  // THE CRUMBS (laid once; a rewind puts back what he took): ONE LINE, the way through - it is in the free lane a good stride
+  // before each thing, so it shows the line to take and never runs him into anything. It arcs over the sacks. And where there
+  // is a choice it takes the tight one: at the oven door the line goes UNDER it; the lane round it is bare.
   const front = (h) => h.sHit - h.zone[0] * 0.66;      // (where it would have him)
-  { const line = (a, b, lane, y = 0.95) => { for (let s = b; s >= a - 0.01; s -= 2.6) pk.add(clip, s, lane, y); };      // (laid back from its end: the last one is exactly where it is meant)
+  { const STEP = 2.6, line = (a, b, lane, y = 0.95) => { for (let s = a; s <= b + 0.01; s += STEP) pk.add(clip, s, lane, y); };
     const arc = (h, lane) => { const a = h.sHit - 0.3 * SP, b = h.sHit + 0.3 * SP; for (let s = a; s <= b + 0.01; s += 2.4) { const u = clamp((s - a) / (b - a)); pk.add(clip, s, lane, 0.95 + 2.8 * 4 * u * (1 - u)); } };
-    const upTo = (a, h, lane) => line(a, front(h) - 3.6, lane);      // (a line that runs AT a thing: taking its last crumb means getting out late)
-    // south aisle
-    upTo(S1.sHit - 14, S1, 0); line(S1.sHit - 0.6, S1.sHit + 4.6, 1);
-    line(S2.sHit - 8.4, S2.sHit - 5.8, 0); arc(S2, 0);
-    line(S2.sHit + 6.6, S3.sHit - 3.6, 0); line(S3.sHit - 2.5, S3.sHit + 2.7, 0, 0.7);
-    line(S3.sHit + 5.2, S3.sHit + 5.3, 0); upTo(S4.sHit - 9.4, S4, -1); line(S4.sHit - 0.6, S4.sHit + 2, 0);
-    upTo(S4.sHit + 4.6, S5, 0); line(S5.sHit - 0.6, sU0 + 4.6, 1);
-    // the sweep: the inside line, and over the broom
-    line(sU0 + 7.2, BR.sHit - 5.8, 1); arc(BR, 1); line(BR.sHit + 6.4, N1.sHit - 5.8, 1);
-    // north aisle
-    arc(N1, 1); line(N1.sHit + 6.4, N1.sHit + 6.5, 0); upTo(N2.sHit - 9.4, N2, -1); line(N2.sHit - 0.6, N2.sHit + 2, 0);
-    upTo(N2.sHit + 4.6, N3, 0); line(N3.sHit - 0.6, N4.sHit - 7.4, -1); line(N4.sHit - 2.5, N4.sHit + 2.7, 0, 0.7);
-    line(N4.sHit + 5.3, N5.sHit - 5.8, 0); arc(N5, 0); line(N6.sHit - 3.9, N6.sHit + 3.9, 0, 0.7);
-    line(N6.sHit + 6.5, END - 27, 0);
+    // I. the delivery: left of the crate - right, past the pile - right again, past the double pile - over the sack - left of the crates
+    line(sSlam0 + 9, A1.sHit - 15.4, 0); line(A1.sHit - 10.2, A1.sHit + 2.8, -1);
+    line(A2.sHit - 10.6, A2.sHit + 2.4, 0); line(A3.sHit - 7.6, A3.sHit + 5.4, 1);
+    arc(A4, 1); line(A4.sHit + 6.6, A4.sHit + 6.7, 1); line(A5.sHit - 8, W1.sHit - 16.4, 0);
+    // II. the washed floor: round the outside of the bend
+    line(W1.sHit - 11.2, N1.sHit - 6.5, -1);
+    // III. the hot line: under the oven door - between the cook and the crates - left of the crates - back past the second cook - over, and over
+    line(N1.sHit - 3.9, N1.sHit + 3.9, -1, 0.7); line(N1.sHit + 6.5, N1.sHit + 6.6, -1); line(N2.sHit - 7.4, N2C.sHit + 3.4, 0);
+    line(N3.sHit - 5.4, N3.sHit + 5, -1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
+    arc(N5, 0); arc(N6, 0); line(N6.sHit + 6.5, END - 27, 0);
   }
   // (his crumbs lie in aisles the kitchen run and the table look down on: only while he runs the lap. And the crumbs of the run that
   //  follows lie on the lap's own first strides: not until he comes round to them.)
@@ -609,15 +628,17 @@ export function buildLap(game, X) {
     /** every frame (chaos.js, right after its own pass over the chef) */
     update(g, dt) {
       const mine = g.clip === clip;
-      if (mine !== S.hud) { S.hud = mine; g.ui.noLives?.(mine); if (!mine) { shadow.visible = false; g.app.gfx.look.vig = VIG0; if (g.state === 'play') { pan.visible = false; HN.slamT = -1; } for (const w of cooks) if (w) { w.h._lapKeep = false; w.h.root.position.y = 0; } } }
-      if (mine && (g.state === 'play' || g.state === 'fail')) hunt.update(g, clip, dt);
+      if (mine !== S.hud) { S.hud = mine; g.ui.noLives?.(mine); if (!mine) { shadow.visible = false; g.app.gfx.look.vig = VIG0; if (g.state === 'play') { if (FLY.t < 0) pan.visible = false; HN.slamT = -1; } for (const w of cooks) if (w) w.h.root.position.y = 0; for (const w of beside) w.h._lensAl = 0; } }
+      // (he is never lost behind a crate or under the oven door: there he shows through it, pale. Not under the pan that has him)
+      mouse.ghost = mine && g.state === 'play' && R.catchT < 0 && !(HN.kill && HN.slamT >= 0) ? 1 : 0;
+      if (mine && (g.state === 'play' || g.state === 'fail')) hunt.update(g, clip, dt); else if (FLY.t >= 0) { fly.update(g, dt); if (FLY.t > 2.6) { FLY.t = -1; pan.visible = false; toque.visible = false; } }      // (what flew over him lies on behind the lens as the traffic takes the run up)
     },
     reset() {},
-    /** a new run / back to the start: the kitchen as it was before the lap (the crate he climbs, the broom standing where it fell) */
+    /** a new run / back to the start: the kitchen as it was before the lap */
     restart(g) {
-      S.on = false; for (const h of things) { h.show(false); h.reset(-999, g); } layBroom(false); if (X.climbCrate) X.climbCrate.visible = true; if (X.k1Crates) X.k1Crates.visible = true;
+      S.on = false; for (const h of things) { h.show(false); h.reset(-999, g); } if (X.climbCrate) X.climbCrate.visible = true; if (X.k1Crates) X.k1Crates.visible = true; if (X.broom) X.broom.lapHide = false; mouse.ghost = 0;
       pan.visible = false; shadow.visible = false; fly.hide(); g.app.gfx.look.vig = VIG0; HN.slamT = -1; HN.preRan = false; if (HN.preHud) { HN.preHud = false; g.ui.noLives?.(false); } R.D = 0; R.near = 0; R.stumT = -1; R.catchT = -1; R.catchGo = false; R.bonkT = -1; R.gone = false; R.n.stumble = R.n.burst = R.n.caught = 0;
-      for (const w of cooks) if (w) { w.h._lapKeep = false; w.h.root.position.y = 0; }
+      for (const w of cooks) if (w) w.h.root.position.y = 0; for (const w of beside) w.h._lensAl = 0;
     },
     reroll(g) {},
   };

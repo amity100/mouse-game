@@ -74,7 +74,7 @@ export class Player {
       if (this.slideT >= SLIDE_T) { this.slideT = -1; this.emit('slideEnd'); }
     }
     if (this.coil && (this.coilT += dt) > 1.6) this.release(LONG_MAX - LONG_PAST);
-    this.hold = false; this.coilOk = false; this.overLow = false; if (!this.coil) this.coilBy = null;      // (the nearest low threat in reach claims the next crouch)
+    this.hold = false; this.coilOk = false; this.overLow = false; this.lowNear = null; if (!this.coil) this.coilBy = null;      // (the nearest low threat in reach claims the next crouch)
     if (this.bufferT > 0) this.bufferT -= dt;
   }
   get jumpU() { return clamp(this.airT / this.jT); }

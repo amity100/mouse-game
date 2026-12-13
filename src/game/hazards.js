@@ -16,10 +16,16 @@ const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { th
 // for something low, under the top of a jump that has hardly started. (game.forgive: off for the old level)
 export const FORGIVE = { lat: 0.36, along: 0.66, low: 0.62 };      // (v61: a little more forgiving, now that nothing slows down)
 
-// ------------------------------------------------------------- ground markers: the shadow tells where it will land
-// No arrows and no arcade glow in this film. Under a falling / flying thing lies a soft dark shadow as wide as the lane it will
-// hit: faint and blurred while the thing is high and far, it darkens, tightens and sharpens into a lane-sized slab as it comes
-// down - so the player reads at a glance WHICH lane is about to be hit (and that the others are not).
+// ------------------------------------------------------------- ground markers: WHERE it lands - and WHEN
+// No arrows in this film. What a falling / flying thing shows on the tiles (v63, the owner: "something smarter than a plain
+// shadow"), three things at once:
+//   1. ITS SHADOW, as before: soft and wide while the thing is high and far, a dark lane-sized slab as it comes down.
+//   2. THE RIM: a thin line of warm light round exactly what it will cover - there from the first moment, at its final size. The
+//      player reads at a glance WHICH lanes are taken (and that the others are not), on dark tiles and on lamp-lit ones alike:
+//      the light sits on the shadow's own penumbra.
+//   3. THE CLOSING RING: a second line, long and faint at first, that draws in at a steady pace and meets the rim in the very
+//      frame the thing lands. So the mark is a clock as well: how far out the ring still is IS how long he has. In its last
+//      fifth the rim goes white-hot.
 function slabTex(box, soft) {          // a soft dark rounded slab, drawn once (no image files)
   const s = 128, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), d = x.createImageData(s, s);
   for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
@@ -29,17 +35,34 @@ function slabTex(box, soft) {          // a soft dark rounded slab, drawn once (
   }
   x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
+// (the lines are drawn in the shader, in world units: the same thin line round a lane-sized mark and round a rolling pin's 9.5 x 1.8)
+const RIM_V = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const RIM_F = `uniform vec2 uHalf; uniform vec2 uPlane; uniform float uRad; uniform float uLine; uniform float uGlow; uniform float uFill; uniform float uOpacity; uniform vec3 uColor; varying vec2 vUv;
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+void main() {
+  vec2 p = (vUv - 0.5) * uPlane; float d = sdRR(p, uHalf, uRad), l = d / uLine;
+  float line = exp(-l * l), glow = uGlow * exp(-abs(d) / (uLine * 4.5)), fill = d < 0.0 ? uFill * (0.3 + 0.7 * smoothstep(-min(uHalf.x, uHalf.y), 0.0, d)) : 0.0;
+  vec2 e = abs(vUv - 0.5) * 2.0; float edge = 1.0 - smoothstep(0.86, 1.0, max(e.x, e.y));
+  gl_FragColor = vec4(uColor, clamp(line + glow + fill, 0.0, 1.0) * uOpacity * edge);
+}`;
+const RIM_WARM = new THREE.Color(0xffb45a), RIM_HOT = new THREE.Color(0xfff3d6);
 export class Markers {
   constructor(scene, n = 8) {
     const soft = slabTex(0.25, 1), core = slabTex(0.55, 0.45), geo = new THREE.PlaneGeometry(1, 1);
     const mk = (map, color, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
+    const line = (order, lineW, glow, fill) => {
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+        uniforms: { uHalf: { value: new THREE.Vector2(1, 1) }, uPlane: { value: new THREE.Vector2(1, 1) }, uRad: { value: 0.5 }, uLine: { value: lineW }, uGlow: { value: glow }, uFill: { value: fill }, uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0xffb45a) } } }));
+      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m;
+    };
     this.items = [];
-    for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), used: false });
+    for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), rim: line(4, 0.15, 0.4, 0.12), ring: line(5, 0.1, 0.2, 0), used: false });
     this.t = 0;
   }
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
-  /** k: 0..1 how close the thing is (urgency), w/d: its footprint across / along the run (never narrower than a lane),
-   *  shadow: 0..1 extra darkness (a thing dropping straight down). (glow: ignored - no arcade glow in this film) */
+  /** k: 0..1 how close the thing is - LINEAR in the time left (the ring closes at a steady pace and is shut at k = 1);
+   *  w/d: its footprint across / along the run (never narrower than a lane), shadow: 0..1 extra darkness (a thing dropping
+   *  straight down). (a ninth argument, the old glow, is ignored) */
   show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0) {
     const i = this.items[this.k++]; if (!i) return;
     i.used = true; k = clamp(k);
@@ -47,8 +70,20 @@ export class Markers {
     const pen = 1.45 - 0.35 * e, cs = 0.72 + 0.28 * e;
     i.sh.visible = true; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = 0.2 + 0.32 * dark;            // the wide soft penumbra
     i.core.visible = e > 0.02; i.core.position.set(x, y + 0.05, z); i.core.rotation.z = rotY; i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark));      // the slab: grows and sharpens
+    // the rim of light, at its final size from the first moment (a breath of a pulse; white-hot at the last) ...
+    const inK = clamp(k / 0.08), hot = smooth((k - 0.78) / 0.2), hw = W * 0.5, hd = D * 0.5, rad = Math.min(hw, hd) * 0.42, beat = 1 + 0.07 * Math.sin(this.t * 15);
+    const lay = (m, sx, sz, r, op, y1) => {
+      const u = m.material.uniforms, pw = sx * 2 + 2.2, pd = sz * 2 + 2.2;      // (the plane: the line and its glow, with room to spare)
+      m.visible = op > 0.01; m.position.set(x, y + y1, z); m.rotation.z = rotY; m.scale.set(pw, pd, 1);
+      u.uHalf.value.set(sx, sz); u.uPlane.value.set(pw, pd); u.uRad.value = r; u.uOpacity.value = op; u.uColor.value.copy(RIM_WARM).lerp(RIM_HOT, hot);
+    };
+    lay(i.rim, hw, hd, rad, inK * (0.72 + 0.28 * e + 0.25 * hot) * beat, 0.06);
+    // ... and the ring that closes on it, shut exactly as the thing lands. It draws in ALONG the run (from 2.6 off, fore and aft):
+    // across it it never reaches into the lane beside (that lane is free, and has to look it)
+    const c = 1 - k, oa = 0.1 + 0.95 * c, ol = 0.1 + 2.6 * c;
+    lay(i.ring, hw + oa, hd + ol, rad + oa, inK * (0.45 + 0.5 * k) * (1 - 0.6 * smooth((k - 0.96) / 0.04)), 0.07);
   }
-  end() { for (const i of this.items) if (!i.used) { i.sh.visible = false; i.core.visible = false; } }
+  end() { for (const i of this.items) if (!i.used) { i.sh.visible = false; i.core.visible = false; i.rim.visible = false; i.ring.visible = false; } }
 }
 
 // ------------------------------------------------------------- base
@@ -117,7 +152,8 @@ export class Hazard {
     // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt
     // (a jump asked for in that time is a longer bound that comes down past it - or, earlier still, a crouch that springs when it can: player.js)
     if (this.kind === 'low' && pl.air && s > this.sHit - this.zone[0] - 0.7 * clip.speed && s < this.sHit + this.zone[1]) pl.overLow = true;      // (he is going over it: a swipe down waits for the landing)
-    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
+    if (this.kind === 'low' && tti <= (this.coilAt || 0.3) && tti > -0.25) pl.lowNear = this;      // (he is AT this one: a swipe up now is a jump over IT - never a crouch for the one lying a bound behind it)
+    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this) && !(pl.lowNear && pl.lowNear !== this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
     // ground marker
     if (this.marker && rt < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - rt / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
