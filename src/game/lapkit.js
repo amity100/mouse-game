@@ -1,14 +1,11 @@
-// THE LAP'S THINGS (v63): what stands in the aisles of a working kitchen, at its real size (1 unit = 7 cm).
-// THREE WORDS - the tutorial's own - and each looks the same every time it is met:
-//   CRATES / A PILE: taller than he is, right down to the tiles          -> round it
-//   A SACK OF FLOUR LYING ACROSS: low and long                           -> over it
-//   THE RANGE'S OVEN DOOR LET DOWN: a slab at his head's height          -> under it
-// NOTHING STANDS ALONE IN THE MIDDLE OF AN AISLE (the owner, of the pilot's things: "not logical ... as if for the game").
-// Every thing here belongs to somebody's work and stands where that work is done: the morning's delivery put down along the
-// foot of the prep table (produce, in the grower's pale crates) and of the pasta counter (flour, the mill's sacks), the range's own oven door, the cooks' own crates and stock pots at their feet. A thing fills the lanes it takes from the lane's
-// edge right to the table's foot - a wall with a way past it, never an island with tiles all round.
-// Each builder works in the thing's own frame: x to his LEFT, z ahead, y up. xi is the edge of the last lane it takes (it
-// comes exactly up to it: the lane beside is free and looks it), xo the foot of the table it stands against.
+// THE LAP'S THINGS (v64): what stands and lies about a working kitchen in the middle of service, at its real size (1 unit = 7 cm).
+// NOTHING HERE IS SET OUT FOR A GAME (the owner: "as if thrown or put down at random, like a real restaurant - not as if a waiter
+// had built the rat an obstacle course"): the builders below make single things - a crate, a crate gone over, a wheel of cheese,
+// a demijohn, a billet of firewood, what rolls out of a crate, what gets trodden into the tiles. lap.js heaps them: several to a
+// heap, each at its own turn, each heap with its reason.
+// What the game asks of a heap is only this: what is in a lane it blocks stands clearly taller than his jump (round it); what lies
+// right across is clearly lower (over it); the oven door is a slab at his head's height with light under it (under it).
+// Each builder works in the thing's own frame: x to his LEFT, z ahead, y up.
 import { F } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 
@@ -37,9 +34,9 @@ function heap(b, iw, id, y, kind, seed) {
 }
 /** one of the delivery's crates (w across its own x): heaped with `kind`, or boarded over (it carries another); the grower's
  *  label - kraft paper, his mark in the colour of what is inside, his lines of type - on both long faces */
-export function crate(b, x, y, z, { w = CRATE.w, h = CRATE.h, d = CRATE.d, ry = 0, kind = null, mark = kind, seed = 1 } = {}) {
+export function crate(b, x, y, z, { w = CRATE.w, h = CRATE.h, d = CRATE.d, ry = 0, kind = null, mark = kind, seed = 1, open = !!kind } = {}) {
   b.push([x, y, z], [0, ry, 0]);
-  PR.crate(b, 0, 0, 0, { w, h, d, color: PINE, open: !!kind });
+  PR.crate(b, 0, 0, 0, { w, h, d, color: PINE, open });
   if (kind) heap(b, w - 0.95, d - 0.95, h - 0.8, kind, seed);
   for (const f of [-1, 1]) {
     b.push([0, 0, 0], [0, f > 0 ? Math.PI : 0, 0]); const zf = -d / 2 - 0.03, ly = h * 0.5;
@@ -51,46 +48,72 @@ export function crate(b, x, y, z, { w = CRATE.w, h = CRATE.h, d = CRATE.d, ry = 
   b.pop();
 }
 /** an oil tin (5 litres: green and gold, its cap and its handle) */
-function tin(b, x, y, z, ry = 0, col = 0x2f6b3a) {
+export function tin(b, x, y, z, ry = 0, col = 0x2f6b3a) {
   b.push([x, y, z], [0, ry, 0]);
   b.fadd(F.tbox(2.0, 3.1, 1.4, 0.02), { pos: [0, 1.55, 0], color: col, metal: 0.5, rough: 0.4, tone: 0.12, pair: false });
   b.fadd(F.box(2.02, 1.1, 1.42), { pos: [0, 1.7, 0], color: 0xe2b83a, metal: 0.5, rough: 0.4, tone: 0.08 });
   b.fadd(F.cyl(0.22, 0.22, 0.3, 6), { pos: [0.6, 3.25, 0], ...BRASS }); b.fadd(F.torus(0.34, 0.06, 4, 7, Math.PI), { pos: [-0.3, 3.1, 0], ...IRON });
   b.pop();
 }
-/** CRATES, from the lane's edge to the table's foot. IN the lanes they are one crate high, heaped (he is seen over it from behind,
- *  and it never fills the side of the picture as the lens passes); what room is left to the table's foot takes the tall part of
- *  the stack - a second crate end on with another on it - or the oil. flat: the crate in the lanes is boarded over and bare
- *  (he steps in right behind it: whatever lay on its lid stood between him and the lens). kinds: what is in them. */
-export function crates(b, xi, xo, { kinds = ['tomato', 'lemon'], seed = 1, flat = false } = {}) {
-  const dir = Math.sign(xo - xi), W = Math.abs(xo - xi), { w: CW, h: CH, d: CD } = CRATE, xa = xi + dir * (CW / 2 + 0.12), rest = W - CW - 0.12;
-  crate(b, xa, 0, 0, { ry: 0.025 * dir, kind: flat ? null : kinds[0], mark: kinds[0], seed });
-  if (rest > 3.6) {
-    const xb = xi + dir * (CW + 0.4 + CD / 2);
-    crate(b, xb, 0, -0.5, { ry: H2 + 0.07 * dir, kind: null, mark: kinds[1] || kinds[0], seed: seed + 2 });
-    crate(b, xb + dir * 0.2, CH, -0.6, { w: CW - 0.6, h: CH - 0.4, d: CD - 0.4, ry: H2 - 0.1 * dir, kind: kinds[1] || kinds[0], seed: seed + 3 });
-    if (rest > 5.4) tin(b, xo - dir * 0.6, 0, 2.4, 0.3);
-  } else if (rest > 1.4) { const xt = xi + dir * (CW + 0.2 + rest / 2); tin(b, xt, 0, -0.9, H2 + 0.12); tin(b, xt + dir * 0.05, 0, 0.9, H2 - 0.2, 0x8a2a20); tin(b, xt, 3.12, -0.5, H2 + 0.5); }
+/** loose produce on the tiles, as it rolled: [x, z, size] each */
+export function spill(b, kind, pts, seed = 1) { const K = HEAP[kind]; pts.forEach(([x, z, k = 1], i) => K.put(b, x, 0, z, k, i + seed)); }
+/** a crate gone over onto its long side - its open top faces +z of its own frame (ry turns it); a few of what it held still in it */
+export function crateTipped(b, x, z, { w = 5.0, h = CRATE.h, d = CRATE.d, ry = 0, kind = 'lemon', seed = 1 } = {}) {
+  b.push([x, 0, z], [0, ry, 0]);
+  b.push([0, d / 2, -h / 2], [H2, 0, 0]); crate(b, 0, 0, 0, { w, h, d, kind: null, mark: kind, open: true, seed }); b.pop();
+  const K = HEAP[kind]; for (let i = 0; i < 4; i++) K.put(b, (i - 1.5) * w * 0.2 + (rnd(seed + i) - 0.5) * 0.3, 0.32, -h * 0.12 + rnd(seed * 3 + i) * h * 0.4, 0.95, i);      // (what has not rolled out: on the side that is now its floor)
+  b.pop();
 }
-/** A PILE OF FLOUR, the mill's own sacks: lying along the run one on another, a stack to each entry of `cols` (how many high)
- *  from the lane's edge outwards; tied ones standing behind them against the counter. Each sack's sewn end - its seam, its two
- *  ears - is what the lens sees of the ones that lie with their backs to it. */
-export function sacks(b, xi, xo, sackBody, { cols = [3], seed = 1, k = 1 } = {}) {
-  const dir = Math.sign(xo - xi), W = Math.abs(xo - xi), cw = 4.3 * k + 0.12;
-  cols.forEach((n, c) => {
-    const xa = xi + dir * (2.15 * k + 0.14 + c * cw);
-    for (let i = 0; i < n; i++) {      // (each sinks a little into the one under it; the top one askew)
-      const top = i === n - 1 && n > 1, back = (i + c) % 2 === 0;
-      b.push([xa + dir * (top ? 0.4 : 0.1 * i), 1.5 * i, (i % 2 ? 0.7 : -0.5) + c * 0.8], [0, (back ? -1 : 1) * H2 + 0.07 * (rnd(seed + i + c * 5) - 0.5) + (top ? 0.2 * dir : 0), 0], [1, 1, k]);
-      b.push([1.0, 0, 0]); sackBody(b, false); b.pop();
-      b.fadd(F.box(0.06, 0.07, 2.7), { pos: [-4.88, 0.6, 0], color: 0xa8966c, rough: 0.9, tone: 0.1 });      // the seam across its sewn end ...
-      for (const sz of [-1, 1]) b.fadd(F.cone(0.46, 1.0, 4), { pos: [-4.6, 0.62, sz * 1.72], rot: [0.5 * sz, 0, H2 * 0.8], color: 0xd9ccaa, color2: 0xefe6cc, rough: 0.95, tone: 0.1 });      // ... and its two ears
-      b.pop();
-    }
-  });
-  const rest = W - cols.length * cw - 0.14;
-  if (rest > 2.4) { PR.sack(b, xo - dir * 1.7, 0, 2.2, { s: 0.82, ry: 0.4, color: 0xc9b083 }); PR.sack(b, xo - dir * 1.9, 0, -2.6, { s: 0.78, ry: -0.3, color: 0xbfa67a }); }
+/** A WHEEL OF PARMIGIANO (38 cm across, 20 high): the gold rind, the dairy's brand burnt round it in a band, the consortium's oval
+ *  on its face. lean: tipped up on its rim (rad from flat) - it rests against whatever stands at its +x */
+export function wheel(b, x, y, z, { r = 2.7, h = 2.9, ry = 0, lean = 0, seed = 1 } = {}) {
+  b.push([x, y, z], [0, ry, 0]); b.push([0, lean ? r * Math.sin(lean) : 0, 0], [0, 0, lean]);
+  b.fadd(F.lathe([[0, 0], [r * 0.93, 0], [r, h * 0.12], [r * 1.015, h * 0.5], [r, h * 0.88], [r * 0.93, h], [0, h]], 12), { color: 0xc99636, color2: 0xe6bd62, rough: 0.6, tone: 0.16, jit: 0.012, pair: false });
+  b.fadd(F.cyl(r * 1.025, r * 1.025, h * 0.3, 12, true), { pos: [0, h * 0.5, 0], color: 0xa9782a, color2: 0xbd8a34, rough: 0.7, tone: 0.1 });      // the brand, round it
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + seed; b.fadd(F.box(0.5, h * 0.12, 0.06), { pos: [Math.sin(a) * r * 1.035, h * 0.5, Math.cos(a) * r * 1.035], rot: [0, a, 0], color: 0x6e4a18, rough: 0.8, tone: 0.05 }); }
+  b.fadd(F.cyl(r * 0.36, r * 0.36, 0.05, 9), { pos: [r * 0.2, h + 0.01, -r * 0.1], scale: [1.5, 1, 1], rot: [0, seed, 0], color: 0x8c2f1c, rough: 0.7, tone: 0.06 });      // the oval
+  b.pop(); b.pop();
 }
+/** A DAMIGIANA: the cellar's green glass demijohn in its straw basket - two ears, a cork */
+export function demijohn(b, x, y, z, { r = 2.1, h = 6.3, ry = 0, glass = C.glassG, straw = 0xb48a48 } = {}) {
+  b.push([x, y, z], [0, ry, 0]);
+  b.fadd(F.lathe([[0, 0.1], [r * 0.7, 0.1], [r * 0.97, h * 0.16], [r, h * 0.34], [r * 0.9, h * 0.5], [r * 0.56, h * 0.66], [r * 0.2, h * 0.77], [r * 0.17, h * 0.93], [r * 0.24, h * 0.95], [r * 0.24, h * 0.985], [0, h * 0.985]], 10), { color: glass, rough: 0.1, metal: 0.1, tone: 0.24, pair: false });
+  b.fadd(F.lathe([[0, 0], [r * 0.76, 0], [r * 1.04, h * 0.16], [r * 1.06, h * 0.34], [r * 0.97, h * 0.47], [r * 0.93, h * 0.5]], 10), { color: straw, color2: 0xd8b672, rough: 0.9, tone: 0.2, jit: 0.02, ao: 0.3,
+    paint: (px, py, pz, nx, ny, nz, c) => c.multiplyScalar(0.86 + 0.16 * Math.abs(Math.sin(py * 7.5)) ) });      // the basket, its rows of plait
+  b.fadd(F.torus(r * 0.95, 0.15, 4, 10), { pos: [0, h * 0.49, 0], rot: [H2, 0, 0], color: 0x9a7438, rough: 0.9, tone: 0.14 });
+  for (const sx of [-1, 1]) b.fadd(F.torus(0.62, 0.11, 3, 6, Math.PI), { pos: [sx * r * 0.97, h * 0.5, 0], rot: [0, 0, 0], color: 0x9a7438, rough: 0.9, tone: 0.14 });      // its ears
+  b.fadd(F.cyl(0.2, 0.26, 0.5, 6), { pos: [0, h + 0.14, 0], color: 0xb08a5a, rough: 0.9, tone: 0.1 });      // the cork
+  b.pop();
+}
+/** a billet of firewood for the bread oven (its length along its own x): bark, the pale ends where it was sawn; half: split down its length */
+export function billet(b, x, y, z, { len = 5.6, r = 0.8, ry = 0, rz = 0, seed = 1 } = {}) {
+  b.push([x, y + r, z], [0, ry, rz]);
+  b.fadd(F.cyl(r, r * (0.86 + 0.14 * rnd(seed)), len, 7), { rot: [0, 0, H2], scale: [1, 1, 0.9 + 0.2 * rnd(seed * 3)], color: 0x80562e, color2: 0xa87a48, rough: 0.95, tone: 0.2, jit: 0.07, pair: false });
+  for (const sx of [-1, 1]) { b.fadd(F.cyl(r * 0.84, r * 0.84, 0.07, 7), { pos: [sx * (len / 2 + 0.01), 0, 0], rot: [0, 0, H2], color: 0xd2ac74, color2: 0xe8cc9a, rough: 0.9, tone: 0.1 }); b.fadd(F.cyl(r * 0.3, r * 0.3, 0.09, 5), { pos: [sx * (len / 2 + 0.02), 0, 0.05], rot: [0, 0, H2], color: 0xa87c48, rough: 0.9, tone: 0.06 }); }
+  b.pop();
+}
+/** small flat things trodden into the tiles: [x, z] each (leaf scraps, onion skin, bark) */
+export function scraps(b, pts, color = 0x9a7a48, k = 1) { pts.forEach(([x, z], i) => b.fadd(F.tris([[-0.34 * k, 0, -0.16 * k], [0.3 * k, 0, -0.2 * k], [0.05 * k, 0, 0.3 * k]]), { pos: [x, 0.035 + 0.004 * (i % 3), z], rot: [0.12 * ((i % 3) - 1), i * 2.4, 0], color, rough: 0.9, mono: true, pair: false })); }
+/** flour out over the tiles: a thin white patch, no two the same */
+export function dusting(b, x, z, sx = 2, sz = 3, ry = 0, seed = 1) { b.fadd(F.rock(1, 1, seed, 0.28), { pos: [x, 0.012, z], rot: [0, ry, 0], scale: [sx, 0.035, sz], color: 0xd9d1bd, color2: C.flour, rough: 1, tone: 0.04, pair: false }); }
+/** a kitchen cloth dropped on the tiles: cream, the red stripe of the house */
+export function cloth(b, x, z, ry = 0) {
+  b.push([x, 0, z], [0, ry, 0]);
+  b.fadd(F.tbox(2.3, 0.09, 1.6, 0.04, 0.03), { pos: [0, 0.06, 0], color: 0xbdb39e, color2: 0xd6ccb8, rough: 0.95, tone: 0.06, jit: 0.05 });
+  b.fadd(F.tbox(1.2, 0.1, 1.5, 0.04, 0.03), { pos: [0.7, 0.13, 0.15], rot: [0, 0.35, 0], color: 0xc4baa6, color2: 0xdcd2be, rough: 0.95, tone: 0.06, jit: 0.05 });      // (a corner of it folded back)
+  b.fadd(F.box(2.32, 0.02, 0.22), { pos: [0, 0.115, -0.45], color: 0x8e2a20, rough: 0.9, tone: 0.04 });
+  b.pop();
+}
+/** a wooden spoon lying where it was dropped */
+export function spoon(b, x, z, ry = 0) {
+  b.push([x, 0.14, z], [0, ry, 0]);
+  b.fadd(F.cyl(0.11, 0.14, 3.2, 5), { rot: [0, 0, H2], color: 0xb08350, color2: 0xcfa26a, rough: 0.8, tone: 0.12 });
+  b.fadd(F.ico(0.5, 0), { pos: [1.9, 0, 0], scale: [1.15, 0.3, 0.8], color: 0xb08350, color2: 0xcfa26a, rough: 0.8, tone: 0.12 });
+  b.pop();
+}
+/** a potato (a lump, earth on it) */
+export function potato(b, x, y, z, k = 1, i = 0) { b.fadd(F.rock(0.62 * k, 0, 3 + i * 1.7, 0.2), { pos: [x, y + 0.42 * k, z], rot: [0, i * 1.9, 0], scale: [1.35, 0.8, 1], color: 0x8f6f42, color2: 0xb69562, rough: 0.95, tone: 0.16, pair: false }); }
+
 /** THE RANGE'S BREAD OVEN, ITS DOOR LET DOWN and the morning's loaves drawn out on it: a slab level at his head's height (y: its
  *  underside) - there is light under it, and the tiles run on: he goes flat. xr: the range's face; xt: how far out the door's
  *  lip reaches; w: along the run. The door's inside is cream enamel (it is seen from above: a pale slab over dark tiles, the
@@ -118,25 +141,15 @@ export function ovenDoor(b, xr, xt, { w = 6.4, y = 2.35 } = {}) {
   for (const sz of [-1, 1]) PR.beam(b, [xr + dir * 2.3, y + 0.4, sz * (w / 2 - 0.08)], [xr + dir * 0.25, y + 2.7, sz * (w / 2 + 0.1)], 0.16, IRON_L);      // its two stays, short, by the hinge
   b.fadd(F.cyl(0.5, 0.5, 0.03, 14), { pos: [xr + dir * len * 0.42, 0.035, 0], scale: [len * 0.95, 1, w * 0.62], color: 0xff8a2a, rough: 1, tone: 0.06, emit: 0.7 });      // the fire's light on the tiles under it
 }
-/** a cook's stock pot, off the fire and set down on the tiles at his heel: tall, bright steel, its lid on. z: where along the run */
-export function stockpots(b, xi, xo, z = 0) {
-  const dir = Math.sign(xo - xi), W = Math.abs(xo - xi), r = Math.min(1.6, (W - 0.5) / 2), x = xi + dir * (r + 0.25);
-  PR.pot(b, x, 0, z, { r, h: 4.3, color: C.steel, lid: true, seg: 12 });
-  b.fadd(F.cyl(0.5, 0.5, 0.03, 12), { pos: [x, 0.03, z], scale: [r * 2.9, 1, r * 2.9], color: 0x1a0d0a, rough: 1, tone: 0 });      // (its ring of wet on the tiles)
-}
-/** THE MOP MAN'S: his wet-floor trestle (a yellow A-board, the black figure on it) and his bucket, standing on what he has just washed */
-export function wetFloor(b, x, z, ry = 0) {
-  b.push([x, 0, z], [0, ry, 0]);
-  const Y = { color: 0xf2c21c, color2: 0xffda3a, rough: 0.5, tone: 0.1 };
-  for (const s of [-1, 1]) {
-    b.push([0, 0, s * 1.7], [s * -0.27, 0, 0]);
-    b.fadd(F.tbox(4.4, 8.2, 0.22, 0.12, 0), { pos: [0, 4.1, 0], ...Y });
-    b.fadd(F.tris([[-1.3, 3.0, 0], [1.3, 3.0, 0], [0, 5.6, 0]].map((p) => [p[0], p[1], s * 0.13])), { color: 0x16130f, rough: 0.8, mono: true });      // the black triangle ...
-    b.fadd(F.tris([[1.3, 3.0, 0], [-1.3, 3.0, 0], [0, 5.6, 0]].map((p) => [p[0], p[1], s * 0.13])), { color: 0x16130f, rough: 0.8, mono: true });
-    b.fadd(F.box(0.3, 1.1, 0.05), { pos: [0, 4.05, s * 0.14], ...Y }); b.fadd(F.box(0.3, 0.3, 0.05), { pos: [0, 3.38, s * 0.14], ...Y });      // ... and its warning mark
-    b.fadd(F.box(3.0, 0.5, 0.05), { pos: [0, 6.7, s * 0.13], color: 0x16130f, rough: 0.8 });
-    b.pop();
+/** what a cook has set down on the tiles at his heel, off the fire. steel: his tall stock pot, its lid on. copper: the wide
+ *  copper pan of stock, its lid off and leaning on it, the ladle standing in it. z: where along the run */
+export function stockpots(b, xi, xo, z = 0, copper = false) {
+  const dir = Math.sign(xo - xi), W = Math.abs(xo - xi), r = Math.min(copper ? 1.42 : 1.6, (W - 0.5) / 2), x = xi + dir * (r + (copper ? 0.12 : 0.25));
+  if (!copper) PR.pot(b, x, 0, z, { r, h: 4.3, color: C.steel, lid: true, seg: 12 });
+  else {
+    PR.pot(b, x, 0, z, { r, h: 3.7, color: C.copper, metal: 1, rough: 0.3, seg: 12, inside: 0x8a5a22 });
+    b.fadd(F.cyl(0.11, 0.13, 4.4, 5), { pos: [x + 0.5, 4.3, z - 0.3], rot: [0.3, 0, -0.42], color: C.steel, metal: 0.9, rough: 0.3, tone: 0.15 });      // the ladle's handle
+    b.push([x + dir * (r + 0.55), 0, z + 1.0], [0, 0.5, 0]); b.push([0, 1.38, 0], [0, 0, dir * 1.2]); PR.potLid(b, { r: r * 1.02, color: C.copper }); b.pop(); b.pop();      // its lid, stood against it
   }
-  b.fadd(F.box(4.0, 0.3, 0.3), { pos: [0, 8.05, 0], color: 0x16130f, rough: 0.6 });      // the hinge
-  b.pop();
+  b.fadd(F.cyl(0.5, 0.5, 0.03, 12), { pos: [x, 0.03, z], scale: [r * 2.9, 1, r * 2.9], color: 0x1a0d0a, rough: 1, tone: 0 });      // (its ring of wet on the tiles)
 }
