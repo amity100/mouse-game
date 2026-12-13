@@ -36,7 +36,6 @@ import { F as FP, VFACET, fmesh } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { buildAlleySet, ALLEY, cableAt } from '../look/alley.js';
 import { clamp, lerp, smooth, damp } from '../engine/util.js';
-import { blob } from '../engine/textures.js';
 
 const A = ALLEY, S = A.scaf, R = A.route, U = A.up, [OX, OY, OZ] = A.O, PI = Math.PI;
 const GRAV = 66;      // (the game's gravity - the rat's own hop)
@@ -104,7 +103,7 @@ export function buildAlley(game, X = {}) {
   const BACK = 27;      // (on the street he is behind the lens: heard, and his pans come over it)
   const chef = new Chaser(game, 'chef', 1); game.alleyChef = chef; chef.h.root.visible = false; chef.pan.visible = false; chef.back = BACK;
   const CF = { backT: BACK, T: 0, TG: 0.6, r0: new THREE.Vector3(), rG: new THREE.Vector3(), v: new THREE.Vector3(), grab: null, gp: new THREE.Vector3(), gw: 0, yaw: 0, vt: 9, hT: 9, hv: 0, y2: 59, cEnd: 0 };
-  const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _h = new THREE.Vector3(), _sh = new THREE.Vector3(), _q = new THREE.Vector3(), _pole = new THREE.Vector3(), _m4 = new THREE.Matrix4();
+  const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _h = new THREE.Vector3(), _sh = new THREE.Vector3(), _q = new THREE.Vector3(), _pole = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _mq = new THREE.Quaternion(), QWALL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
   const _pd = new THREE.Vector3(), _hs = new THREE.Vector3(), _hd = new THREE.Vector3(), _hv = new THREE.Vector3();
   /** the pan: its pan at pos, the handle pointing back at `toward` (as Chaser carries it) */
   const panAt = (pos, toward) => { chef.pan.position.copy(pos); const d = _pd.copy(toward).sub(pos).normalize(); chef.pan.rotation.set(0, Math.atan2(-d.z, d.x), Math.asin(clamp(d.y, -1, 1)), 'YZX'); };
@@ -451,12 +450,13 @@ export function buildAlley(game, X = {}) {
     const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: !fromHand, marker: !fromHand, markerSize: [2.4, 2.4] });
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 })));
     h.a0 = new THREE.Vector3(); h.flying = false;
-    // (from his fist he is out of the lens, down in the street: so where it comes down is marked on the cloth, as on the pipes - a warm rim, a dark lane-wide slab)
-    if (fromHand) { const geo = new THREE.PlaneGeometry(1, 1), mat = (c, i) => new THREE.MeshBasicMaterial({ map: blob(0.25, 1.3), color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); h.mark = [0, 1].map((i) => { const q = hold(new THREE.Mesh(geo, mat(i ? 0x05030a : 0xffb060, i))); q.renderOrder = 2 + i; return q; }); }
+    // (from his fist he is out of the lens, down in the street: so where it comes down is marked on the cloth - the film's own
+    //  landing mark, laid in the cloth's plane: the rim of light round the lane it takes, the ring that closes on it)
+    h.mark = !!fromHand;
     const lay = (tti) => {
-      const lane = (h.lanes[0] ?? 0) * L.lane, k = h.locked && !h.slammed ? clamp(1 - tti / (0.95 * (game.readK || 1))) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k); if (k <= 0.01) { for (const q of h.mark) q.visible = false; return; }
+      const lane = (h.lanes[0] ?? 0) * L.lane, k = h.locked && !h.slammed ? clamp(1 - tti / (0.95 * (game.readK || 1))) : 0; if (k <= 0.01) return;
       const b = W(h.sHit, lane, _w), t = W(h.sHit + 1.5, lane, _v).sub(W(h.sHit - 1.5, lane, _q)).normalize(), r = W(h.sHit, lane + 1, _q).sub(b).normalize(), n = _h.crossVectors(r, t).normalize(); if (n.y < 0) { n.negate(); r.negate(); }
-      h.mark.forEach((q, i) => { q.visible = true; q.quaternion.setFromRotationMatrix(_m4.makeBasis(r, t, n)); q.position.copy(b).addScaledVector(n, 0.12 + 0.05 * i); const w = i ? L.lane * (1.55 + 0.3 * e) : L.lane * (2.9 - 0.5 * e); q.scale.set(w, w * 1.25, 1); q.material.opacity = i ? 0.95 * e : 0.2 + 0.3 * e; });
+      _mq.setFromRotationMatrix(_m4.makeBasis(r, t, n)); game.markers.show(b.x + n.x * 0.1, b.y + n.y * 0.1, b.z + n.z * 0.1, k, L.lane * 0.98, L.lane * 1.25, 0, 0, 0, _mq);
     };
     h.anim = (tti) => {
       if (h.mark) lay(tti);
@@ -471,7 +471,7 @@ export function buildAlley(game, X = {}) {
       if (tti <= 0 && !h.slammed) { h.slammed = true; mm.visible = false; au()?.sfx('clang', 1.1); const p = W(h.sHit, (h.lanes[0] ?? 0) * L.lane); game.fx.dust(p.x, p.y, p.z, 6, 3, 0.5); }
     };
     if (fromHand) h.onLock = (g) => { if (!TOLD.side) { TOLD.side = true; g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.3, size: 0.95, kind: 'shout', tilt: 0 }); } };      // (once: what a thrown pan asks of him)
-    h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; if (BEL.thr >= 0) BEL.thr = -1; if (h.mark) for (const q of h.mark) q.visible = false; }; return h;
+    h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; if (BEL.thr >= 0) BEL.thr = -1; }; return h;
   };
   // something right across the way to jump: a crate of roof tiles
   const low = (s) => {
@@ -486,9 +486,7 @@ export function buildAlley(game, X = {}) {
   const hurl = (s, line) => {
     const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: false });
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 }))); h.a0 = new THREE.Vector3();
-    const mat = (c) => new THREE.MeshBasicMaterial({ map: blob(0.25, 1.3), color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), geo = new THREE.PlaneGeometry(1, 1);
-    // (the mark: a dark slab - and, the pipes being dark themselves, a warm rim round it: the lamp's light off the pan)
-    h.mark = [0, 1].map((i) => { const q = hold(new THREE.Mesh(geo, mat(i ? 0x05030a : 0xffb060))); q.rotation.y = PI / 2; q.renderOrder = 2 + i; return q; });
+    // (the mark: the film's own landing mark, stood up just off the face of the pipes - its rim of light is what shows on them, dark as they are)
     h.anim = (tti) => {
       const mm = h.mesh, Fl = 0.3, lane = WL.lane = h.locked && h.lanes.length ? h.lanes[0] : game.player.lane, b = W(h.sHit, lane * L.lane, _w);
       if (tti < 1.1 && tti > 0.4 && !h.yelled && chef.mode === 'wall') { h.yelled = true; au()?.voice?.('chef', line, 1.6); const hp = chef.h.headPos(_v); game.say(line, hp.x + 4, hp.y + 2, hp.z - 4, { life: 0.9, size: 0.9, kind: 'shout' }); }
@@ -496,12 +494,11 @@ export function buildAlley(game, X = {}) {
       mm.visible = h.flying && tti > -0.7;
       if (h.flying && tti > 0) { const u = 1 - tti / Fl; mm.position.lerpVectors(h.a0, b, u); mm.position.x += 2.2 * Math.sin(PI * u) + 1.4 * u; mm.rotation.set(tti * 30, 0, PI / 2 - 0.3); }
       else if (h.flying) { const u = -tti; mm.position.set(b.x + 1.4 + 13 * u, b.y + 9 * u - 0.5 * GRAV * u * u, b.z - 5 * u); mm.rotation.set(u * 17, u * 9, 1.2); }      // (off the pipe, out and down into the alley)
-      const k = h.locked ? clamp(1 - tti / (0.95 * (game.readK || 1))) * (1 - smooth(-tti / 0.25)) : 0, e = Math.sqrt(k) * (1.5 - 0.5 * k);      // (the shadow on the pipe - just off its face, the wall behind is all pipe -: soft and wide, then a dark lane-wide slab, as on the floors)
-      h.mark.forEach((q, i) => { q.visible = k > 0.01; q.position.set(OX + RX + 0.25 + 0.06 * i, b.y + 1, b.z); const w = i ? L.lane * (0.95 + 0.25 * e) : L.lane * (2.0 - 0.5 * e); q.scale.set(w, w * 1.5, 1); q.material.opacity = i ? 0.95 * e : 0.16 + 0.26 * e; });
+      if (h.locked && tti > -0.05) { const k = clamp(1 - tti / (0.95 * (game.readK || 1))); if (k > 0.01) game.markers.show(OX + RX + 0.25, b.y + 1, b.z, k, L.lane * 0.98, L.lane * 1.4, 0, 0, 0, QWALL); }
       if (tti <= 0 && !h.slammed) { h.slammed = true; if (h.flying) { au()?.sfx('clang', 1.1); game.fx.dust(b.x + 0.5, b.y, b.z, 6, 3, 0.5); dir.shake?.(0.12); } }
     };
     h.onLock = (g) => { if (!TOLD.side) { TOLD.side = true; g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.3, size: 0.95, kind: 'shout', tilt: 0 }); } };
-    h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; h.mesh.visible = false; for (const q of h.mark) q.visible = false; }; return h;
+    h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; h.mesh.visible = false; }; return h;
   };
   const HZ1 = [
     slam(at('aw0', 8.5), 'MALEDETTO!', true),                               // on the awning: from his fist, down in the street, running for the pipe

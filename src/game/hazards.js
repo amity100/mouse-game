@@ -45,7 +45,7 @@ void main() {
   vec2 e = abs(vUv - 0.5) * 2.0; float edge = 1.0 - smoothstep(0.86, 1.0, max(e.x, e.y));
   gl_FragColor = vec4(uColor, clamp(line + glow + fill, 0.0, 1.0) * uOpacity * edge);
 }`;
-const RIM_WARM = new THREE.Color(0xffb45a), RIM_HOT = new THREE.Color(0xfff3d6);
+const RIM_WARM = new THREE.Color(0xffb45a), RIM_HOT = new THREE.Color(0xfff3d6), _mn = new THREE.Vector3();
 export class Markers {
   constructor(scene, n = 8) {
     const soft = slabTex(0.25, 1), core = slabTex(0.55, 0.45), geo = new THREE.PlaneGeometry(1, 1);
@@ -62,19 +62,22 @@ export class Markers {
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
   /** k: 0..1 how close the thing is - LINEAR in the time left (the ring closes at a steady pace and is shut at k = 1);
    *  w/d: its footprint across / along the run (never narrower than a lane), shadow: 0..1 extra darkness (a thing dropping
-   *  straight down). (a ninth argument, the old glow, is ignored) */
-  show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0) {
+   *  straight down). (a ninth argument, the old glow, is ignored). quat: for a mark that is NOT on a floor (the awning's cloth,
+   *  the wall of pipes): the surface's own frame - x across the run, y along it, z out of it; x, y, z is then a point on it */
+  show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0, _glow = 0, quat = null) {
     const i = this.items[this.k++]; if (!i) return;
+    const nrm = quat ? _mn.set(0, 0, 1).applyQuaternion(quat) : null;
+    const put = (m, off) => { if (quat) { m.quaternion.copy(quat); m.position.set(x + nrm.x * off, y + nrm.y * off, z + nrm.z * off); } else { m.rotation.set(-Math.PI / 2, 0, rotY); m.position.set(x, y + off, z); } };
     i.used = true; k = clamp(k);
     const e = Math.sqrt(k) * (1.5 - 0.5 * k), dark = Math.max(e, shadow), W = Math.max(w, L.lane * 0.92), D = Math.max(d, L.lane * 0.85);      // (it reads at once, then deepens)
     const pen = 1.45 - 0.35 * e, cs = 0.72 + 0.28 * e;
-    i.sh.visible = true; i.sh.position.set(x, y + 0.04, z); i.sh.rotation.z = rotY; i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = 0.2 + 0.32 * dark;            // the wide soft penumbra
-    i.core.visible = e > 0.02; i.core.position.set(x, y + 0.05, z); i.core.rotation.z = rotY; i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark));      // the slab: grows and sharpens
+    i.sh.visible = true; put(i.sh, 0.04); i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = 0.2 + 0.32 * dark;            // the wide soft penumbra
+    i.core.visible = e > 0.02; put(i.core, 0.05); i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark));      // the slab: grows and sharpens
     // the rim of light, at its final size from the first moment (a breath of a pulse; white-hot at the last) ...
     const inK = clamp(k / 0.08), hot = smooth((k - 0.78) / 0.2), hw = W * 0.5, hd = D * 0.5, rad = Math.min(hw, hd) * 0.42, beat = 1 + 0.07 * Math.sin(this.t * 15);
     const lay = (m, sx, sz, r, op, y1) => {
       const u = m.material.uniforms, pw = sx * 2 + 2.2, pd = sz * 2 + 2.2;      // (the plane: the line and its glow, with room to spare)
-      m.visible = op > 0.01; m.position.set(x, y + y1, z); m.rotation.z = rotY; m.scale.set(pw, pd, 1);
+      m.visible = op > 0.01; put(m, y1); m.scale.set(pw, pd, 1);
       u.uHalf.value.set(sx, sz); u.uPlane.value.set(pw, pd); u.uRad.value = r; u.uOpacity.value = op; u.uColor.value.copy(RIM_WARM).lerp(RIM_HOT, hot);
     };
     lay(i.rim, hw, hd, rad, inK * (0.72 + 0.28 * e + 0.25 * hot) * beat, 0.06);
