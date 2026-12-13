@@ -181,7 +181,7 @@ export class Lying extends Hazard {
   constructor(game, path, o) {
     const k = o.kind || 'lane';
     super({
-      aim: 'fixed', marker: false, slow: false, slowScale: 1, noReact: true, still: true, lead: 170, linger: 45, h: 1.0, tele: 1.0, fail: k === 'lane' ? 'bonk' : 'trip',
+      aim: 'fixed', marker: false, slow: false, slowScale: 1, noReact: true, still: true, noClose: k === 'lane', lead: 170, linger: 45, h: 1.0, tele: 1.0, fail: k === 'lane' ? 'bonk' : 'trip',
       zone: k === 'lane' ? [o.al + 1.1, o.al + 1.1] : [o.al + 0.35, o.al + 0.35], coilAt: k === 'low' ? 0.3 : 0, sHit: o.s, kind: k, ...o,
     });
     this.game = game; this.path = path;
@@ -191,6 +191,8 @@ export class Lying extends Hazard {
       this.root.add(o.mesh); game.scene.add(this.root);
     }
   }
+  // (a thing that stands still in the next lane is no close shave - nothing happened: it is only heard going by, as in the lap)
+  onPass(game) { if (this.kind === 'lane' && game.state === 'play' && this.lanes.some((l) => Math.abs(l - game.player.lane) === 1)) game.audio?.sfx('whoosh', 0.28); }
 }
 
 // ------------------------------------------------------------- kitchen things the chef hurls down the table
