@@ -532,7 +532,7 @@ export function buildStory(game) {
   // time that move is needed, and goes as soon as he has done it; never on a retry. A miss is no fail: a soft stumble. Then the
   // kitchen run takes over at RETRY (its first stride): ~2 s of calm floor before the broom.
   const TL = PTU.length, MOVE = { step: 'lane', jump: 'up', slide: 'down' };
-  const HAND = { show: 1.3, swipe: 0.45 }, LIFT = { h: 13, look: 2, k: (d) => smooth(d / 8) };      // (tti: the hand comes down on the glass / its stroke ends - the moment to swipe)
+  const HAND = { show: 1.3, swipe: 0.45 }, LIFT = { h: 17, look: -0.4, ahead: 0.55, k: (d) => smooth(d / 10) };      // (v72: higher, from further off, and looking DOWN at him - not off over his head: the load passes under the picture, he stays in it)      // (tti: the hand comes down on the glass / its stroke ends - the moment to swipe)
   const lessons = [0, 1, 2].map(() => new Lesson(game, PTU));
   const LS = { pick: null, shown: null, fromTut: false };
   game.movesDone = game.movesDone || { lane: false, up: false, down: false };      // (for this visit: once he has done a move, its hand is never shown again)
@@ -576,9 +576,9 @@ export function buildStory(game) {
       }
       hand(g, want, tt);
     },
-    // (the trolley - always the last thing - is the one tall thing: as the lens comes up to it, behind him, it rises and looks a little
-    // higher, so its load passes under the picture and never covers him; the kitchen run's first keys bring it down again)
-    onCam(g, c, cam) { const k = LIFT.k(c.s - (lessons[2].sHit - 6)); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; },
+    // (the trolley - always the last thing - is the one tall thing: as the lens comes up to it, behind him, it rises and looks down at
+    // him, so its load passes low in the picture and covers him only while he is under it; the kitchen run's first keys bring it down again)
+    onCam(g, c, cam) { const k = LIFT.k(c.s - (lessons[2].sHit - 11)); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; },
   });
   tutorial.hazards.push(...lessons);
   clips.push(tutorial);
@@ -604,7 +604,7 @@ export function buildStory(game) {
     },
     // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
     onCam(g, c, cam) {
-      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; }
+      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; }
       // (the climb: while he waits on a step the lens swings round to his right, low, so the step, the next one and the man coming
       // up behind him are all in the picture; it comes back as he lands on the table)
       const K = smooth(CL.lensK); if (K > 0.001) { const L = CL.LENS; cam.yaw += L.yaw * K; cam.dist = lerp(cam.dist, L.dist, K); cam.height = lerp(cam.height, L.height, K); cam.lookY = lerp(cam.lookY, L.lookY, K); cam.ahead = lerp(cam.ahead, L.ahead, K); cam.follow = lerp(cam.follow, 0, K); }

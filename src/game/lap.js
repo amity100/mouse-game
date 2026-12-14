@@ -246,7 +246,7 @@ export function buildLap(game, X) {
   // (the two cooks at their pans stand IN the left lane, their backs to the way - and by each one's heel what he has taken off the
   //  fire: the one his tall stock pot, the other the wide copper one. The lens takes out whoever it is about to run into; the pot stays.)
   const cookAt = (x) => crowd?.workers?.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - (AN - L.lane)) < 2.2) || null;
-  const HOT = { x0: -34, x1: 36, lo: 0.9, hi: 2.6 };      // (where the lens keeps to the gap between the cooks' backs: their x run, and its sides - the range's men stand at -3, the prep table's at +6.2)
+  const HOT = { x0: -34, x1: 36, lo: 0.9, hi: 1.8 };      // (where the lens keeps to the gap between the cooks' backs: their x run, and its sides - the range's men stand at -3, the prep table's at +6.2. v72: hi 1.8 - with him in the right lane it stays off the prep men's heels and looks past them at him)
   const cooks = [cookAt(-19.4), cookAt(17.2)], beside = (crowd?.workers || []).filter((w) => { const p = w.h.root.position; return p.x > -62 && p.x < 72 && Math.abs(p.z - AN) < 9; });
   const POT = (z, copper) => (b) => { const e = span([-1], -1, NA); K.stockpots(b, e.xi, e.xo, z, copper); };
   const cookGate = (id, w, x0, z, copper) => gate(id, sN(w?.h.root.position.x ?? x0) - 1.6, 'lane', [-1], 'cook', POT(z, copper), { solid: true, who: w, snd: 'clang' });
@@ -263,12 +263,12 @@ export function buildLap(game, X) {
     [[-1.0, -3.1], [0.4, -3.5], [-2.3, -4.9], [-0.4, -2.6], [-4.9, -5.3], [-2.9, -6.2]].forEach(([x, z], i) => K.potato(b, x, 0, z, 0.9 + 0.2 * ((i * 7) % 3) / 2, i));
     K.crate(b, -5.9, 0, 3.6, { ry: 0.14, kind: 'onion', seed: 7, w: 4.6, d: 4.0 });
   }, { solid: true, snd: 'thud' });
-  // (N3: a crate put down askew across the middle and the right lane - boarded over and bare where he will step in behind it: he
-  //  is seen over it - and the aubergines' crate gone over at the table's foot)
-  const N3 = gate('N3', sN(1.0), 'lane', [0, 1], 'crate2', (b) => {      // (v69: well past the first cook - the move left of it comes once the lens is up with him, not while he still stands between the lens and the rat)
-    K.crate(b, -0.7, 0, 0.1, { ry: 0.2, kind: null, mark: 'lemon', seed: 9 });
-    K.crateTipped(b, -6.3, 1.4, { ry: 2.6, kind: 'eggplant', seed: 4, w: 4.6 }); K.spill(b, 'eggplant', [[-4.6, -1.9, 1], [-5.7, -3.2, 0.95], [-7.4, -1.6, 1]]);
-    K.tin(b, -8.0, 0, 3.6, 0.3);
+  // (N3: a crate put down askew across the left and the middle lane, on the range side between the two cooks - and the aubergines'
+  //  crate gone over at the range's foot)
+  const N3 = gate('N3', sN(1.0), 'lane', [-1, 0], 'crate2', (b) => {      // (v72: on the RANGE side - left and middle - so the way past it is to the right, out in the open: never in behind the first cook's back)
+    K.crate(b, 0.7, 0, 0.1, { ry: -0.2, kind: null, mark: 'lemon', seed: 9 });
+    K.crateTipped(b, 4.4, 2.6, { ry: -2.6, kind: 'eggplant', seed: 4, w: 4.2 }); K.spill(b, 'eggplant', [[3.4, -1.6, 1], [4.6, -2.9, 0.95]]);
+    K.tin(b, 4.9, 0, 5.4, 0.3);
   }, { solid: true, snd: 'thunk' });
   const N4 = cookGate('N4', cooks[1], 17.2, 0.5, true);
   // (N5: by the bread oven, where the flour is kept: a sack slid off its pile, right across - not square: as it fell)
@@ -607,6 +607,9 @@ export function buildLap(game, X) {
   if (game.app.params?.has('shot')) window.__lap = { THREE, chef, HN, R, pan, CHEF0, PL, hunt, things, MESS };      // (the film's own stills: a handle for them)
   // ================================================================== the clip
   const INTRO = { ...CAM, lookY: 7.0, fovH: 40 };      // (as the lap starts the lens is tipped up: the chef, dead ahead, is a whole man - his face, the pan up over it)
+  // (v72: down the hot line the lens rides higher - over the cooks' hips, looking down past them: he is seen on the tiles between their
+  //  shoes, not through a wall of trouser legs)
+  const HOTCAM = { ...CAM, height: CAM.height + 7.5, lookY: CAM.lookY + 0.3 };
   const S = { preT: 1.6, on: false, hud: false };
   // check-points. A catch comes back to the last one that is a good second behind him (hunt.update): so they stand close - and each
   // with the lane he is put back in: one that stays free for a second or so, BESIDE the thing he has just passed, never behind it
@@ -615,7 +618,7 @@ export function buildLap(game, X) {
     [N2C.sHit + 4.7, 0], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
   const clip = new RunClip(game, {
     name: 'lap', path: PL, speed: SP, s1: END,
-    camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
+    camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: N1.sHit - 16, ...CAM }, { s: N1.sHit - 3, ...HOTCAM }, { s: Math.min(N5.sHit - 8, sNE - 16), ...HOTCAM }, { s: Math.min(N5.sHit + 3, sNE - 8), ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
     events: CPS.map(({ s }) => ({ s, fn: (g, c) => { g.setCheckpoint(c, s); LOG('cp', s.toFixed(1)); } })),
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mouse.lookBack = 0; dir.blend(c.s < 1 ? 0.12 : 0.01); CH.mode = 'hunt';
@@ -669,9 +672,9 @@ export function buildLap(game, X) {
     arc(A4, 1); line(A4.sHit + 6.6, A4.sHit + 9.3, 1); line(A5.sHit - 6.4, W1.sHit - 16.4, 0);
     // II. the washed floor: round the outside of the bend
     line(W1.sHit - 11.2, N1.sHit - 6.5, -1);
-    // III. the hot line: under the oven door - between the cook and the crates - left of the crates - back past the second cook - over, and over
+    // III. the hot line: under the oven door - between the cook and the crates - right of the crate - back past the second cook - over, and over
     line(N1.sHit - 3.9, N1.sHit + 3.9, -1, 0.7); line(N1.sHit + 6.5, N1.sHit + 6.6, -1); line(N2.sHit - 7.4, N2C.sHit + 3.4, 0);
-    line(N3.sHit - 4.0, N3.sHit + 5, -1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
+    line(N3.sHit - 4.0, N3.sHit + 5, 1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
     arc(N5, 0); arc(N6, 0); line(N6.sHit + 6.5, END - 27, 0);
   }
   // (his crumbs lie in aisles the kitchen run and the table look down on: only while he runs the lap. And the crumbs of the run that
