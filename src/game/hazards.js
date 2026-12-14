@@ -49,11 +49,11 @@ const RIM_WARM = new THREE.Color(0xffb45a), RIM_HOT = new THREE.Color(0xfff3d6),
 export class Markers {
   constructor(scene, n = 8) {
     const soft = slabTex(0.25, 1), core = slabTex(0.55, 0.45), geo = new THREE.PlaneGeometry(1, 1);
-    const mk = (map, color, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
+    const mk = (map, color, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; m.userData.marker = true; scene.add(m); return m; };
     const line = (order, lineW, glow, fill) => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
         uniforms: { uHalf: { value: new THREE.Vector2(1, 1) }, uPlane: { value: new THREE.Vector2(1, 1) }, uRad: { value: 0.5 }, uLine: { value: lineW }, uGlow: { value: glow }, uFill: { value: fill }, uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0xffb45a) } } }));
-      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; scene.add(m); return m;
+      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = order; m.userData.marker = true; scene.add(m); return m;
     };
     this.items = [];
     for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), rim: line(4, 0.15, 0.4, 0.12), ring: line(5, 0.1, 0.2, 0), used: false });

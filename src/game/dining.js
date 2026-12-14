@@ -130,7 +130,7 @@ export function buildDining(game, X = {}) {
   // Each is a Stroller (diningacts.js): a planned walk whose footprints are laid so that one sole lands ON the lane he is in at
   // the moment he gets there. He was heading for the lane the rat was in 2.6 s before; the last two steps bend to the lane the
   // rat is in 1.2 s before (the lock) - a step a little longer, a little to one side, as anyone alters course in a crowd.
-  const sT1 = sAt(AN.aisle.x, 338.5), sT2 = sT1 + 35, TSTEP = 0.56;      // (v73: a good second after the old man's stick, which lies between them)      // (v43, the owner: at an ordinary brisk walk - no slow motion here any more)
+  const sT1 = sAt(AN.aisle.x, 338.5), sT2 = sT1 + 42.3, TSTEP = 0.56;      // (v73: a good second after the old man's stick, which lies between them)      // (v43, the owner: at an ordinary brisk walk - no slow motion here any more)
   const ratLat = (x, z) => { const s0 = sAt(x, z), f = PATH.at(s0, _g); return [s0, (x - f.x) * f.rx + (z - f.z) * f.rz]; };
   const WK = [
     // (v71) each comes down the aisle towards him, and right after the step that matters TURNS OFF to where they were going - so they
@@ -141,7 +141,7 @@ export function buildDining(game, X = {}) {
     { a: A.stepL, k: 0, step: 0.92, nBack: 12, nFwd: 6, base: 0, turn: true, yawOf: (sH) => headingAt(sH) + PI,      // a lady with her glass, coming down the aisle to her friends' table on the left
       from: [{ x: 41.6, z: 372 }, { x: 40.5, z: 396 }, { x: 28, z: 406 }, { x: -10, z: 406 }], to: [{ x: 47, z: 336.6 }, { x: 55, z: 332.2 }, { x: 61.5, z: 331 }] },
     { a: A.cplM, k: 1, step: 0.9, nBack: 11, nFwd: 7, base: 0, turn: true, yawOf: (sH) => headingAt(sH) + PI,      // a man coming back down the aisle to his place at the window table on the left
-      from: [{ x: 41.6, z: 390 }, { x: 40, z: 404 }, { x: 30, z: 416 }], to: [{ x: 47, z: 371.8 }, { x: 52.5, z: 370.8 }, { x: 55.5, z: 372.2 }] },
+      from: [{ x: 41.6, z: 397.3 }, { x: 40, z: 410 }, { x: 30, z: 422 }], to: [{ x: 47, z: 379.1 }, { x: 52.5, z: 378.1 }, { x: 55.5, z: 379.5 }] },
   ];
   // the others who are about (never on his lanes when he gets there): a waiter crossing with a tray further down, an old lady who waits at the aisle's edge to cross
   const AMB = {
@@ -181,7 +181,7 @@ export function buildDining(game, X = {}) {
   }
   // (v71, the owner: the hall played the new way - things you SEE coming, not a foot aimed at you at the last moment) each walk is
   // planned from the start to come down on the run's own spot (RUN.footL), and that spot is lit on the floor from 1.4 s out
-  const mkFoot = (id, sHit, w, k) => new Contact(game, { type: 'feet', id, sHit, aim: 'fixed', lanes: [RUN.footL[k]], tele: 1.15, zone: [3.6, 3.6], fail: 'flat', marker: true, markerSize: [1.9, 3.3], w, pre: null, lock: null,
+  const mkFoot = (id, sHit, w, k) => new Contact(game, { type: 'feet', id, sHit, aim: 'fixed', lanes: [RUN.footL[k]], tele: 0.8, zone: [3.6, 3.6], fail: 'flat', marker: true, markerSize: [1.9, 3.3], w, pre: null, lock: null,
     fix() { const l = RUN.footL[k]; this.pre = this.lock = l; w.key = ''; if (w.st) { const ls = lanesOf(w, printsOf(w, this), this.sHit, l); this.lanes = ls.length < 3 ? ls : [l]; } else this.lanes = [l]; this.baseLanes = this.lanes.slice(); },
     onReset() { this.landed = false; this.fix(); },
     anim(tti) { this.cols.clear(); if (w.st && tti < 0.9 && tti > -0.9) w.st.cols(this.cols); } });
@@ -197,7 +197,8 @@ export function buildDining(game, X = {}) {
   // the way, has his own fidget at his own moment: he hitches his chair back a little, or starts in his seat - never into the lane left free.
   const CHS = { a: null, o: null, mid: false, went: false, oWent: false, done: null };
   const chDice = () => { const T = RUN.chT; return { go: 2.4 - 0.35 * T[0], push: 0.35 + 0.25 * T[1], len: 0.95 + 0.25 * T[2], deep: 0.1 + 0.22 * T[3], skew: (0.07 + 0.13 * T[2]) * ((T[0] * 7.3) % 1 < 0.5 ? -1 : 1), slide: 0.45 + 0.6 * T[1],
-    oT: 3.3 - 2.6 * ((T[1] * 5.1) % 1), oScoot: (T[3] * 3.7) % 1 < 0.6, oD: -(0.7 + 0.9 * ((T[2] * 4.3) % 1)) }; };
+    oT: 3.3 - 2.6 * ((T[1] * 5.1) % 1), oScoot: false,      // (v73: the other man only starts in his seat - his chair stays at his table: with the lens over the rows now, a chair hitched out on the free side stood up into the picture)
+     oD: -(0.7 + 0.9 * ((T[2] * 4.3) % 1)) }; };
   // (v71) whose chair, and how far, is the run's (RUN.chSide, RUN.chMid) - not his lane: where its legs will stop is lit on the floor
   const CH = new Contact(game, { type: 'chair', id: 'chair', sHit: sAt(pushers[0].seat.table.x, PLAN.zB), aim: 'fixed', lanes: [1], tele: 1.2, zone: [3.4, 3.4], fail: 'trip', marker: true, markWide: true, markerSize: [1.9, 5.4],
     fix() { const sd = RUN.chSide; CHS.a = pushers.find((a) => sideOfP(a) === sd) || pushers[0]; CHS.o = pushers.find((a) => a !== CHS.a); CHS.mid = RUN.chMid; CHS.sd = sideOfP(CHS.a); this.lanes = CHS.mid ? [0, CHS.sd].sort((x, y) => x - y) : [CHS.sd]; this.baseLanes = this.lanes.slice(); },
@@ -261,7 +262,7 @@ export function buildDining(game, X = {}) {
   /** where a thing leaves the table: a point on its top as it is NOW (going over), off its middle by `off` */
   const tableTop = (out, off) => { _tt.set(R1.x - tipG.position.x + off.x, TH + 0.4, R1.z - tipG.position.z + off.z).applyQuaternion(tipG.quaternion); return out.set(tipG.position.x + _tt.x, Math.max(1.5, _tt.y), tipG.position.z + _tt.z); };
   const mkVolley = (w) => new Contact(game, { type: 'plates', id: 'plates' + (w + 1), sHit: sV0 + w * VGAP, aim: 'fixed', lanes: [0, 1], tele: 0.76, shadow: true, postPre: false, marker: true, markWide: true, markerSize: [1.9, 2.8], zone: [2.4, 2.4], fail: 'squash',
-    onReset() { for (const f of flyers) if (f.w === w) { f.done = false; f.had = false; f.m.visible = false; } },
+    onReset(g, passed) { for (const f of flyers) if (f.w === w) { f.done = !!passed; f.had = false; f.m.visible = false; } },      // (a load already behind him at a rewind has burst: not again)
     anim(tti) {
       this.cols.clear(); const TL = VFLY[w], HY = VHY[w];
       for (const f of flyers) {
@@ -302,7 +303,7 @@ export function buildDining(game, X = {}) {
   const fm = (fn) => fmesh(fn, { shadow: true });
   // THE OLD MAN'S STICK: the old man at the first table on the right, calling for the waiter, had it hooked on the table's edge -
   // it has slid off and lies out across the right half of the aisle, its crook by the cloth (over it - or round it on the left)
-  const CANE = lie({ type: 'cane', s: 66, kind: 'low', lanes: [0, 1], al: 1.5, lat: 5.65, yaw: 0.12, mesh: fm((b) => KIT.cane(b, 0, 0, { ry: PI })) });
+  const CANE = lie({ type: 'cane', s: 72.2, kind: 'low', lanes: [0, 1], al: 1.5, lat: 5.65, yaw: 0.12, mesh: fm((b) => KIT.cane(b, 0, 0, { ry: PI })) });
   // THE BALL: the little one's, from the long table ahead on the left - it comes rolling out into the way and stops on the middle lane
   const BALL = lie({ type: 'ball', s: 176.5, kind: 'lane', lanes: [0], al: 1.4, mesh: fm((b) => KIT.ball(b, 0, 0)),
     anim(tti) { const m = this.mesh; if (!m) return; const k = clamp((1.75 - tti) / 0.95), d = 22 * (1 - ease.outCubic(k)), wob = k >= 1 ? 0.06 * Math.sin(time * 6) * clamp(1 - (1.1 - tti) / 1.2) : 0;      // (it comes rolling in from under the tables on the left, slows, rocks to a stop)
@@ -355,14 +356,14 @@ export function buildDining(game, X = {}) {
       BR.has = false; BR.fly = false; MOP.p.set(0, 9, 0);
       for (const m of [breadM, mopM, mopH]) m.visible = false;
       standHim(A.pan1, V(-41, 0, 496.5), 1.2, 'idle'); standHim(A.pan2, V(-37.5, 0, 503.5), 1.03, 'idle');
-            const fq = PATH.at(VO[0].sBase, _f); TIP.dir.set(-Math.sin(fq.heading) * 0.95 - fq.rx * 0.3, 0, -Math.cos(fq.heading) * 0.95 - fq.rz * 0.3).normalize(); TIP.axis.set(TIP.dir.z, 0, -TIP.dir.x); }      // (v73: back along his way, towards him and the lens - its top comes up face-on beside the way, three good steps clear of his lanes: nothing of it over the floor he has to read)
+            const fq = PATH.at(VO[0].sBase, _f); TIP.dir.set(-Math.sin(fq.heading) * 0.95 + fq.rx * 0.3, 0, -Math.cos(fq.heading) * 0.95 + fq.rz * 0.3).normalize(); TIP.axis.set(TIP.dir.z, 0, -TIP.dir.x); }      // (v73: back along his way, towards him and the lens - its top comes up face-on beside the way, in the picture as it goes, and a good step clear of his lanes: nothing of it over the floor he has to read)
     standHim(A.runL, V(AN.aisle.x + 6, 0, 536), PI, 'idle');
     // the table that goes over, and what is on it
     tipG.position.set(R1.x + TIP.dir.x * 2, 0, R1.z + TIP.dir.z * 2); tipG.quaternion.identity(); tipG.updateMatrixWorld(true);
     for (const m of [tableM, ...tableItems]) { const hm = m.userData.home; m.position.set(hm.x, hm.y, hm.z); m.rotation.set(0, hm.h, 0); m.visible = true; SET.root.add(m); m.updateMatrixWorld(true); tipG.attach(m); m.userData.loc = m.position.clone(); m.userData.broke = false; }
     for (const m of [tray1, tray2]) { const hm = m.userData.home; m.position.set(hm.x, hm.y, hm.z); m.rotation.set(0, hm.h, 0); }
     tipG.visible = true;
-    for (const f of flyers) { f.done = false; f.had = false; f.m.visible = false; const hm = f.m.userData.home; f.m.position.set(hm.x, hm.y, hm.z); f.m.rotation.set(0, hm.h, 0); }
+    for (const f of flyers) { f.done = !!VO[f.w].passed; f.had = false; f.m.visible = false; const hm = f.m.userData.home; f.m.position.set(hm.x, hm.y, hm.z); f.m.rotation.set(0, hm.h, 0); }
     tray1.visible = tray2.visible = false; cloche.visible = false; for (const m of trayGlasses) m.visible = false;
     for (const a of ACT) if (a.chair) { const hm = a.chair.userData.home; a.chair.position.set(hm.x, 0, hm.z); a.chair.rotation.y = hm.h; }
     JH.on = false; for (const H of HANDS) H.st = null;
@@ -373,7 +374,7 @@ export function buildDining(game, X = {}) {
   const collect = () => {
     hid = []; const box = new THREE.Box3(), sz = V();
     for (const o of scene.children) {
-      if (o === SET.root || o === mouse.root || o === game.blob || o.isLight || o.isCamera || o.isPoints || o.isInstancedMesh) continue;
+      if (o === SET.root || o === mouse.root || o === game.blob || o.isLight || o.isCamera || o.isPoints || o.isInstancedMesh || o.userData.marker) continue;      // (v73: never the floor marks - a mark last lit big in the storeroom was taken for a thing of that room, and its rim stayed dark all through the hall)
       box.setFromObject(o); if (box.isEmpty() || box.max.z > HALL.z0 - 1.5) continue; box.getSize(sz);
       if (Math.max(sz.x, sz.y, sz.z) > 6) hid.push(o);
     }
@@ -391,7 +392,7 @@ export function buildDining(game, X = {}) {
     hideEarlier();
     const a = au(); if (a) { if (!a.ear) a.ear = () => mouse.root.position; a.scene('dining'); }
   };
-  const leaveHall = () => { if (!entered) return; entered = false; showEarlier(); SET.leave(); for (const a of ACT) a.h.root.visible = false; };
+  const leaveHall = () => { game.markers.fadeNear = null; if (!entered) return; entered = false; showEarlier(); SET.leave(); for (const a of ACT) a.h.root.visible = false; };
 
   // ================================================================== the clips
   const HERO = { px: ROUTE[0].x + 1.7, py: 1.75, pz: HALL.z0 + 0.9, tx: ROUTE[0].x - 0.9, ty: 6.4, tz: HALL.z0 + 60 };      // (v36: beside the hole, at his own height: he comes out past the lens and stops IN the picture, the hall over him)
@@ -517,7 +518,7 @@ export function buildDining(game, X = {}) {
   const lookRat = V(), _fwd = V();
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail' || g.state === 'results', on = clips.includes(c) && play;
-    if (!on) { if (entered) { leaveHall(); game.markers.fadeNear = null; } return; }
+    if (!on) { if (entered) leaveHall(); return; }
     if (!entered) { enterHall(g); stageFor(c); }
     game.markers.fadeNear = c === baby ? NEARF : null;      // (v73: under the table the lens runs ahead of him - her next spot is lit as it comes into the picture, never as a glare right under the lens)
     time += dt; const run = c.type === 'run', S = run ? c.s : c === emerge ? Math.min(S_OUT, c.t * 4) : S_END + 1, rat = mouse.root.position, tier = app.quality?.tier || 'high';
@@ -637,8 +638,8 @@ export function buildDining(game, X = {}) {
     const sp = c === uproar ? c.speed : SP_U, tOf = (h) => (h.sHit - S) / sp;
     // ---- THE TABLE GOES OVER: she leaps up from it and takes it with her. On the clock of the crockery that comes off it
     if (c === uproar) { const tp = tOf(VO[0]);      // (v71: on the clock of the first volley - its plates leave the top as it starts to go)
-      if (tp <= 1.3 && tp > 0.3 && !F.jump) { F.jump = true; if (A.sit1.act.seated) A.sit1.act.standUp({ len: 0.5 }); say(A.sit1, 'womanC', 'AIUTO!', 1.2, true); }
-      if (tp <= 1.15 && tp > 0.3 && TIP.t < 0) { TIP.t = 0; sfx('tableCrash', 1.3); dir.shake(0.3); A.sit2.act.startle(); } }
+      if (tp <= 1.45 && tp > 0.3 && !F.jump) { F.jump = true; if (A.sit1.act.seated) A.sit1.act.standUp({ len: 0.5 }); say(A.sit1, 'womanC', 'AIUTO!', 1.2, true); }
+      if (tp <= 1.3 && tp > 0.3 && TIP.t < 0) { TIP.t = 0; sfx('tableCrash', 1.3); dir.shake(0.3); A.sit2.act.startle(); } }
     A.runL.act.update(dt, {});
     if (TIP.t >= 0) {      // towards him; what was on it slides off and breaks, the plates are flung on (the threat)
       TIP.t += dt; const th = 1.52 * (ease.inQuad(clamp(TIP.t / 0.62)) - 0.06 * Math.sin(clamp((TIP.t - 0.62) / 0.5) * PI));      // (it slams down and bounces once)
