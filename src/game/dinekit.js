@@ -60,10 +60,10 @@ export function rolls(b, pts, { seed = 1 } = {}) {
   });
 }
 
-/** A CHILD'S BALL that got away from the long table: soft rubber, red with a white band and a yellow star, r ~1.5 (21 cm across) */
+/** A CHILD'S BALL that got away from the long table: soft rubber, blue with a white band and a yellow star, r ~1.5 (21 cm across) */
 export function ball(b, x, z, { r = 1.5, spin = 0 } = {}) {
   b.push([x, r, z], [0.4, spin, 0.2]);
-  b.fadd(F.ico(r, 2), { color: 0xd8302a, color2: 0xe84a3a, rough: 0.5, tone: 0.1,
+  b.fadd(F.ico(r, 2), { color: 0x2a78d8, color2: 0x3a90ea, rough: 0.5, tone: 0.1,      // (v73: blue - a red ball was lost on the hall's red tiles)
     paint: (px, py, pz, nx, ny, nz, c) => { const band = Math.abs(py) < r * 0.2, star = pz > r * 0.72 && Math.hypot(px, py) < r * 0.38; if (band) c.setRGB(0.93, 0.91, 0.86); else if (star) c.setRGB(0.98, 0.78, 0.16); return c; } });
   b.pop();
 }

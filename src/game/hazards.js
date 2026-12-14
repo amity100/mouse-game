@@ -57,7 +57,7 @@ export class Markers {
     };
     this.items = [];
     for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), rim: line(4, 0.15, 0.4, 0.12), ring: line(5, 0.1, 0.2, 0), used: false });
-    this.t = 0;
+    this.t = 0; this.fadeNear = null;      // (fadeNear: { p: the lens, d0, d1 } - a mark nearer the lens than d1 fades, gone at d0: a lens that runs AHEAD of him never has one filling the foreground)
   }
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
   /** k: 0..1 how close the thing is - LINEAR in the time left (the ring closes at a steady pace and is shut at k = 1);
@@ -69,16 +69,17 @@ export class Markers {
     const nrm = quat ? _mn.set(0, 0, 1).applyQuaternion(quat) : null;
     const put = (m, off) => { if (quat) { m.quaternion.copy(quat); m.position.set(x + nrm.x * off, y + nrm.y * off, z + nrm.z * off); } else { m.rotation.set(-Math.PI / 2, 0, rotY); m.position.set(x, y + off, z); } };
     i.used = true; k = clamp(k);
+    const fn = this.fadeNear, nf = fn ? smooth((Math.hypot(x - fn.p.x, z - fn.p.z) - fn.d0) / (fn.d1 - fn.d0)) : 1;
     const e = Math.sqrt(k) * (1.5 - 0.5 * k), dark = Math.max(e, shadow), W = Math.max(w, L.lane * 0.92), D = Math.max(d, L.lane * 0.85);      // (it reads at once, then deepens)
     const pen = 1.45 - 0.35 * e, cs = 0.72 + 0.28 * e;
-    i.sh.visible = true; put(i.sh, 0.04); i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = 0.2 + 0.32 * dark;            // the wide soft penumbra
-    i.core.visible = e > 0.02; put(i.core, 0.05); i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark));      // the slab: grows and sharpens
+    i.sh.visible = true; put(i.sh, 0.04); i.sh.scale.set(W * pen, D * pen, 1); i.sh.material.opacity = (0.2 + 0.32 * dark) * nf;            // the wide soft penumbra
+    i.core.visible = e > 0.02; put(i.core, 0.05); i.core.scale.set(W * cs, D * cs, 1); i.core.material.opacity = Math.min(0.9, 0.9 * e * (0.8 + 0.2 * dark)) * nf;      // the slab: grows and sharpens
     // the rim of light, at its final size from the first moment (a breath of a pulse; white-hot at the last) ...
     const inK = clamp(k / 0.08), hot = smooth((k - 0.78) / 0.2), hw = W * 0.5, hd = D * 0.5, rad = Math.min(hw, hd) * 0.42, beat = 1 + 0.07 * Math.sin(this.t * 15);
     const lay = (m, sx, sz, r, op, y1) => {
       const u = m.material.uniforms, pw = sx * 2 + 2.2, pd = sz * 2 + 2.2;      // (the plane: the line and its glow, with room to spare)
       m.visible = op > 0.01; put(m, y1); m.scale.set(pw, pd, 1);
-      u.uHalf.value.set(sx, sz); u.uPlane.value.set(pw, pd); u.uRad.value = r; u.uOpacity.value = op; u.uColor.value.copy(RIM_WARM).lerp(RIM_HOT, hot);
+      u.uHalf.value.set(sx, sz); u.uPlane.value.set(pw, pd); u.uRad.value = r; u.uOpacity.value = op * nf; u.uColor.value.copy(RIM_WARM).lerp(RIM_HOT, hot);
     };
     lay(i.rim, hw, hd, rad, inK * (0.72 + 0.28 * e + 0.25 * hot) * beat, 0.06);
     // ... and the ring that closes on it, shut exactly as the thing lands. It draws in ALONG the run (from 2.6 off, fore and aft):
@@ -161,6 +162,7 @@ export class Hazard {
     if (this.marker && rt < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - rt / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
       if (this.lanes.length === 3 && this.kind !== 'lane') game.markers.show(f.x, f.y, f.z, k, L.lane * 3.2, 1.6, -f.heading, this.shadow ? k : 0, this.glow ?? 1);
+      else if (this.markWide && this.lanes.length === 2 && this.lanes[1] - this.lanes[0] === 1) { const m = (this.lanes[0] + this.lanes[1]) * 0.5 * L.lane; game.markers.show(f.x + f.rx * m, f.y, f.z + f.rz * m, k, this.markerSize[0] + L.lane, this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1); }      // (markWide: two lanes side by side are ONE thing coming down - one mark)
       else for (const l of this.lanes) game.markers.show(f.x + f.rx * l * L.lane, f.y, f.z + f.rz * l * L.lane, k, this.markerSize[0], this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1);
     }
     if ((this.kind === 'lane' ? rt : tti) < this.tele && tti > 0) {      // (a step aside can be read early; a jump or a slide is about WHEN - its call keeps the motion's clock)
