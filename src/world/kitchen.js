@@ -12,7 +12,7 @@ const { C } = PR;
 const PI = Math.PI, H = PI / 2;
 
 /** the set of the game: the faceted kitchen + corridor of the new look (src/look/set.js). ?oldset keeps the previous realistic kitchen reachable for comparison. */
-export function buildKitchen() { return new URLSearchParams(location.search).has('oldset') ? buildKitchenOld() : buildSet(); }
+export function buildKitchen(options) { return new URLSearchParams(location.search).has('oldset') ? buildKitchenOld() : buildSet(undefined, options); }
 
 function buildKitchenOld() {
   const root = new THREE.Group(); root.name = 'kitchen';
