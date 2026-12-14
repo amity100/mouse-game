@@ -19,6 +19,7 @@ export class Lens {
       back = wide ? 10.3 : 8.35;
     const enter = state === 'title' ? 1 : state === 'enter' ? 1 - smooth(g.act / 0.8) : 0;
     const climb = pulse(s, S.crate - 17, S.crate - 7, S.table, S.table + 9);
+    const bake = pulse(s, S.table - 2, S.dough - 15, S.dough - 10, S.dough - 1);
     const cook = pulse(s, S.bite - 15, S.bite - 3, S.bite + 0.6, S.bite + 10);
     const wait = pulse(s, S.waiter - 32, S.waiter - 23, S.waiter - 13, S.waiter - 5);
     const duck = Math.max(
@@ -44,11 +45,17 @@ export class Lens {
     const height = wide ? 0.59 : 1;
     aim.y += height * 4.75 * wait;
     aim.z += wait * 1.95;
+    aim.y += height * (2.78 * bake + 3.55 * pulse(s, S.pot - 38, S.pot - 27, S.pot - 22, S.pot - 9));
+    aim.z -= 1.56 * bake;
+    // Keep the near edge of the counter clear when swerving past the pin.
+    const clear = pulse(s, S.dough - 9, S.dough - 2, S.dough + 6, S.dough + 12);
+    eye.z -= 1.15 * clear;
+    eye.y += clear * 1.55;
     if (cook) {
       // Side track across the counter to frame both the cook's face and the thief.
       const scale = wide ? 1.46 : 1;
       eye.lerp(new T.Vector3(m.x - 5.05 * scale, 14.7, -48), cook);
-      aim.lerp(new T.Vector3(m.x + 1.6, 18.42, m.z + 2.45), cook);
+      aim.lerp(new T.Vector3(m.x + 1.42, 18.67, m.z + 3.02), cook);
     }
     const peer = pulse(s, S.sack - 24, S.sack - 12, S.sack + 5, S.sack + 13);
     eye.y += 2.75 * peer;
@@ -65,9 +72,9 @@ export class Lens {
     const reverse = s > S.cart + 22 && s < S.cart + 41;
     const end = state === 'win';
     if (reverse || end) {
-      const r = reverse ? 6.5 : 5.65;
+      const r = reverse ? 7.38 : 5.65;
       eye.set(m.x + f.fx * r + f.rx * 1.72, 1.45, m.z + f.fz * r + f.rz * 1.72);
-      aim.set(m.x, reverse ? (wide ? 2.64 : 3.66) : 1.15, m.z);
+      aim.set(m.x, reverse ? (wide ? 3.2 : 4.04) : 1.15, m.z);
     }
     if (enter) {
       const theta = -1.05 - 0.55 * (1 - enter);

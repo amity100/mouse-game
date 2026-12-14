@@ -3,8 +3,8 @@ import { FacetBuilder } from '../engine/pbr.js';
 import { VFACET, F } from '../world/facetprops.js';
 import * as P from '../world/props.js';
 import { blob } from '../engine/textures.js';
-import { clamp, smooth } from '../engine/util.js';
-import { S, point, between, pulse } from './route.js';
+import { clamp, lerp } from '../engine/util.js';
+import { S, between, pulse } from './route.js';
 
 const PI = Math.PI;
 const box = (b, x, y, z, w, h, d, color, rot = [0, 0, 0], metal = 0) =>
@@ -26,6 +26,9 @@ function trolley(b) {
     box(b, 0, y, 0, 9.6, 0.46, 4.65, 0x526867);
     box(b, 0, y + 0.33, 0, 9.65, 0.24, 4.7, 0xa19a87, undefined, 0.72);
   }
+  // A waist-high push bar and uprights attached to the trolley.
+  for (const side of [-1, 1]) box(b, -4.57, 10.79, 1.8 * side, 0.31, 4.17, 0.31, 0xca9655, [0, 0, 0.14], 0.7);
+  box(b, -4.85, 12.75, 0, 0.39, 0.39, 4.42, 0xd9b070, undefined, 0.72);
   P.plateStack(b, -2.2, 7.55, 0, 9, 1.78);
   P.pot(b, 2.04, 7.55, 0, { r: 1.73, h: 2.65, color: 0xbe4b23 });
   P.plateStack(b, -2.3, 2.65, 0, 13, 1.6);
@@ -50,7 +53,7 @@ export function shadow(scene) {
 
 // Items move only when the person working with them is interrupted.
 export class SetPieces {
-  constructor(g) {
+  constructor(g, makeShadow = shadow) {
     this.g = g;
     const prop = (fn) => {
       const m = faceted(fn);
@@ -91,8 +94,9 @@ export class SetPieces {
       P.baguette(b, -42, 13.2, -46, { ry: -0.35 });
       b.fadd(F.cyl(3.5, 3.6, 0.24, 15), { pos: [-31, 13.13, -45], color: 0xe0ad74 });
       P.flourPile(b, -36, 13, -46, 0.82);
-      box(b, -4.6, 13.15, -38.8, 11, 0.33, 5.5, 0x945436, [0, 0.13, 0]);
-      P.cheeseWheel(b, -5, 13.32, -38.4, { cut: true, r: 2.26 });
+      box(b, -7.6, 13.15, -39.4, 6.25, 0.33, 4.8, 0x945436, [0, 0.13, 0]);
+      P.cheeseWheel(b, -7.4, 13.32, -39.1, { cut: true, r: 1.96 });
+      P.pot(b, -3.2, 13, -36.4, { r: 1.96, h: 2.76, color: P.C.copper, inside: 0x992b13 });
       P.plateStack(b, -11, 13, -36.4, 4, 1.85);
       P.basilPot(b, 15, 13, -37.3, 1.18);
       P.plateStack(b, 34.1, 13, -39.25, 6, 2.65);
@@ -130,6 +134,8 @@ export class SetPieces {
     this.stack = prop((b) => P.plateStack(b, 0, 0, 0, 8, 2.65));
     this.piece = prop((b) => P.cheeseWedge(b, { len: 1.14, h: 0.7, w: 1 }));
     this.piece.position.set(-7.7, 13, -42.48);
+    this.ladle = prop((b) => P.ladle(b, 0, 0.96, 0, { s: 1.16 }));
+    this.plates = new T.Vector3();
     this.pin = prop((b) => P.rollingPin(b, { len: 6.2, r: 0.54 }));
     this.bowl = prop((b) => P.bowl(b, 0, 0, 0, { r: 2.55, h: 1.95, color: 0x8e392a, metal: 0.34 }));
     this.cart = prop(trolley);
@@ -141,7 +147,7 @@ export class SetPieces {
     this.fruit = Array.from({ length: 18 }, (_, i) =>
       prop((b) => (i < 4 ? P.lemon : P.tomato)(b, 0, -0.4, 0, 1.02 + 0.13 * Math.sin(i))),
     );
-    this.shadows = this.fruit.map(() => shadow(g.scene));
+    this.shadows = this.fruit.map(() => makeShadow(g.scene));
     this.china = Array.from({ length: 5 }, () => prop((b) => P.plate(b, 0, 0, 0, { r: 1.85, rim: 0x32837b })));
   }
   reset(s) {
@@ -157,12 +163,29 @@ export class SetPieces {
     this.stack.rotation.z = tilt;
     this.stack.position.set(34.1 + tilt, 14.02 + Math.abs(tilt) * 2.45, -39.25);
     const paws = g.mouse.root.position;
-    const roll = pulse(s, S.dough - 18, S.dough - 4, S.dough + 1, S.dough + 11);
-    const z = -46 + 3.15 * roll + Math.sin(5.1 * t) * (0.8 - 0.62 * roll);
-    this.pin.position.set(-31, 13.85, z);
-    this.pin.rotation.x = z / 0.54;
-    const spill = between(s, S.bite + 1, S.bite + 12);
-    this.bowl.position.set(0.2 + 2.5 * spill, 13 + 2.37 * spill, -39.4 + 1 * spill);
+    // Several distinct passes at the dough. The final stroke reaches the near edge.
+    const d = s - S.dough;
+    const pass = pulse(d, -14, -9, -8, -4) * 0.54 + pulse(d, -4, -0.25, 0.7, 6);
+    const z = -46.8 + 0.88 * Math.sin(4.6 * t) * (1 - pulse(d, -20, -14, 6, 13)) + 4.41 * pass;
+    this.pin.position.set(-31, 13.82, z);
+    this.pin.rotation.x = (z + 46.8) / 0.54;
+    const u = s < S.bite ? 0 : s === S.bite ? g.biteTime : 1;
+    const settle = between(u, 0.41, 0.82),
+      orbit = t * 4.2;
+    this.ladle.position.set(
+      -3.2 + lerp(0.78 * Math.cos(orbit) + 0.26, -1.66, settle),
+      17.45 + 0.24 * Math.sin(2 * orbit) * (1 - settle) - 0.78 * settle,
+      -36.4 + lerp(0.69 * Math.sin(orbit) + 0.46, 0.47, settle),
+    );
+    this.ladle.rotation.set(
+      0.12 - 0.12 * Math.sin(orbit) * (1 - settle),
+      0.4 * (1 - settle),
+      0.12 * Math.cos(orbit) * (1 - settle) + 0.5 * settle,
+    );
+    if (s > S.table && s < S.bite + 19 && dt && Math.floor(t * 2.4) !== Math.floor((t - dt) * 2.4))
+      g.fx.steam(-3.2, 15.7, -36.4, 1, 0.9);
+    const spill = between(s, S.bite + 1.4, S.bite + 11);
+    this.bowl.position.set(0.55 + 2.25 * spill, 13 + 2.4 * spill, -39.3 + 0.9 * spill);
     this.bowl.rotation.set(-0.38 * spill, 0, -1.58 * spill);
     this.fruit.forEach((m, i) => {
       const lemon = i < 4,
@@ -171,8 +194,8 @@ export class SetPieces {
       const u = clamp(d / (lemon ? 17 : 17 + j * 0.35)),
         a = j * 2.4;
       const ease = 1 - (1 - u) ** 1.4;
-      const x0 = lemon ? -80 + j : 0.2 + Math.cos(a) * 1.85;
-      const z0 = lemon ? -62 : -39.8 + Math.sin(a) * 1.85;
+      const x0 = lemon ? -80 + j : 0.55 + Math.cos(a) * (1.35 + 0.51 * Math.sin(j * 5));
+      const z0 = lemon ? -62 : -39.3 + Math.sin(a) * (1.35 + 0.51 * Math.sin(j * 5));
       const endX = lemon ? -77 + j * 1.44 : 11 + Math.sin(a) * 3.1 + j * 0.74;
       const endZ = lemon ? -56.9 + Math.sin(a) * 2.7 : -42 + Math.sin(a * 3) * 2.65;
       const y = lemon ? 0.44 : 13.45;
@@ -231,41 +254,55 @@ export class SetPieces {
     const lid = between(s, S.lid - 19, S.lid + 7);
     this.lid.position.set(34 - 4.9 * lid, 3.65 - 3.39 * lid + 2.1 * Math.sin(PI * lid), -31 + 8.9 * lid);
     this.lid.rotation.set(1.28 * Math.sin(PI * lid), -5 * lid, 0.3 * lid);
-    const brake = between(s, S.cart - 39, S.cart - 1);
-    this.cart.position.set(-17 + 13 * brake, 0, -27.8 + 2.8 * brake);
-    this.cart.rotation.y = -0.18 + 0.24 * brake;
-    this.cart.rotation.z = 0.044 * Math.sin(PI * between(s, S.cart - 10, S.cart + 1));
+    const approach = clamp((s - S.cart + 81) / 81);
+    const brake = between(s, S.cart - 17, S.cart - 2);
+    const x = -30.6 + 27.85 * approach - 1.25 * brake;
+    this.cart.position.set(x, 0, -27.84 + 2.84 * between(s, S.cart - 60, S.cart - 2));
+    this.cart.rotation.y = -0.12 + 0.16 * brake;
+    this.cart.rotation.z = 0.026 * Math.sin(PI * between(s, S.cart - 10, S.cart + 1));
     const drop = between(s, S.sack - 17, S.sack - 4);
     this.sack.position.set(-68.5 - drop * 0.34, 0.08 + 1.18 * drop, -9);
     this.sack.scale.set(0.69, 1.05, 1);
     this.sack.rotation.z = 1.56 * drop;
-    const alarm = between(s, S.waiter - 24, S.waiter - 8);
-    const f = this.dish.position;
-    const arrive = between(s, S.waiter - 48, S.waiter - 16);
-    f.set(-26 - 5 * arrive, 16.3 + Math.sin(t * 4) * 0.16 + 1.5 * alarm, 7.8 + alarm);
-    this.dish.rotation.z = 0.06 + 0.38 * alarm;
+    const w = s - S.waiter;
+    const alarm = pulse(w, -22, -15, -11, 4);
+    const carry = between(w, -72, -17);
+    const bob = 0.083 * Math.sin(carry * 13.4) + 0.045 * Math.sin(t * 3.3);
+    this.dish.position.set(
+      -18.7 - 12 * carry + 0.75 * between(w, -10, 4),
+      15.71 + bob + 1.31 * alarm,
+      7.35 + 0.58 * alarm,
+    );
+    this.dish.rotation.z = 0.022 + 0.087 * alarm;
+    this.plates.set(-18.65 - 12.2 * carry, 14.7 + bob - 0.32 * alarm, 11.6 - 1.1 * alarm);
     this.china.forEach((m, i) => {
-      const d = s - S.waiter + 15 - i * 1.63,
+      // A tilting stack fans out from the waiter's palm, top plate first.
+      const d = w + 15 - (4 - i) * 1.35,
         u = clamp(d / 13);
-      // The pile slips off the other arm as he saves the pasta.
-      const y = 14.7 + i * 0.21 + Math.sin(t * 4) * 0.08;
+      const y = this.plates.y + i * 0.21;
       m.position.set(
-        -26 - 5 * arrive + (i - 2) * u * 0.83,
+        this.plates.x + (i - 2) * u * 0.83,
         y - u * u * (y - 0.19),
-        11.6 - 4.95 * u + u * 0.72 * Math.sin(i * 4),
+        this.plates.z - 4.33 * u + u * 0.72 * Math.sin(i * 4),
       );
-      m.rotation.set(0.73 * u, i * 0.26, 2 * u + 0.26 * alarm);
+      m.rotation.set(-0.38 * alarm + 0.87 * u, i * 0.26, 2 * u + 0.08 * alarm);
       if (d >= 13 && !m.broken) {
         g.fx.shards(...m.position.toArray(), 12, 7);
         g.audio.sfx(i === 0 ? 'plateSmash' : 'plates', 0.62);
         m.broken = true;
       }
       if (d < 0) m.broken = false;
-      m.visible = d < 13;
+      m.visible = s > S.turn - 7 && d < 13;
     });
     const fall = clamp((s - S.pot + 19) / 16),
       skid = between(s, S.pot - 6, S.pot + 7);
-    this.pot.position.set(10 + fall + 2 * skid, 13.2 - 11.46 * fall * fall, -3 + 6.8 * fall + 2.4 * skid);
+    const lift = between(s, S.pot - 34, S.pot - 22);
+    this.pot.position.set(
+      10 + fall + 2 * skid,
+      13 + 0.73 * lift - 12 * fall * fall,
+      -5.5 + 2.6 * lift + 6.7 * fall + 2.4 * skid,
+    );
+    this.dish.visible = s > S.turn - 7 && s < S.waiter + 80;
     this.pot.rotation.x = 1.57 * fall + 1.8 * skid;
     this.doors.forEach((m, i) => {
       const a = s - S.doors + 47 - i * 1.5;

@@ -10,9 +10,9 @@ import { Interface } from './ui.js';
 
 // One sound per cause. The staff are already at work well before the music enters.
 const sounds = [
-  [1, 'chef', 'TAVOLO SETTE! FORZA!'],
   [13, 'veg'],
   [35, 'cratecreak'],
+  [55, 'chef', 'TAVOLO SETTE! FORZA!'],
   [59, 'chop'],
   [65, 'chop'],
   [S.bite + 3, 'bowl'],
@@ -32,7 +32,7 @@ const sounds = [
   [S.waiter - 23, 'waiter', 'ODDIO, UN TOPO!'],
   [S.waiter + 6, 'waiter', 'I PIATTI!'],
   [S.pot - 6, 'pot'],
-  [S.doors - 26, 'door'],
+  [S.doors - 47, 'door'],
   [S.doors - 5, 'doors'],
 ];
 export class KitchenRun {
@@ -283,7 +283,10 @@ export class KitchenRun {
     const still = state === 'title' || state === 'enter';
     const laneWeight = 1 - pulse(s, S.bite - 9, S.bite - 1, S.bite + 1, S.bite + 7);
     const natural = (0.32 * Math.sin(0.19 * s) + 0.16 * Math.sin(s * 0.43)) * smooth(s / 6);
-    const f = point(s, (p.x + natural) * laneWeight);
+    // Curve back in as soon as the paws pass the rolling pin, before the salad bowl.
+    const alongEdge = pulse(s, S.dough - 6, S.dough + 1, S.dough + 6, S.dough + 13);
+    const offset = p.x + natural - Math.max(0, p.x - 1.3) * 0.78 * alongEdge;
+    const f = point(s, offset * laneWeight);
     m.cheeseVisible = s > S.bite || this.biteTime > 0.21;
     m.root.position.set(f.x, f.y + p.y, f.z);
     this.lean = damp(this.lean, clamp(p.vx * 0.045, -0.65, 0.65), 15, dt);

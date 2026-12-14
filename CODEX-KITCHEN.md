@@ -23,8 +23,15 @@ python -m http.server 3000 --bind 0.0.0.0 --directory preview
 
 The build writes `preview/index.html` for HTTP and `preview/TOPO-Codex-Offline.html` for offline play. Copy the latter to `codex-release/TOPO-Codex.html` to refresh the release. The root HTML entry requires Vite.
 
+### Character animation
+
+The staff use the original human rig and pose library. `src/codex/cast.js` coordinates each task with the prop transforms in `set.js`. The foot placements in `motion.js` follow the distance travelled by each person. Each hand blends between its free pose and a contact point on the corresponding prop.
+
+Run `node tools/check-codex-motion.mjs` to check joint continuity and hand placement for eight characters at 30, 60 and 90 simulation steps per second. The test uses the local character pack. It does not require a browser or a running server.
+
 ### Playtest
 
+- Watch the ladle settle against the rim, the cook recoil and the tomatoes spill. Watch the waiter keep one dish level while the stack slips off his other hand.
 - Compare a run following the hints with one using the alternate actions in `route.js`. Try running into the fruit to see it scatter.
 - Pause during the cheese theft, resume, slide under the trolley and check the view back down the aisle.
 - Miss two nearby actions, check the automatic restart, then play through the doors and replay. Check that the cheese and crockery reset.
