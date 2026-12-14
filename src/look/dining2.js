@@ -515,7 +515,7 @@ export function buildDiningSet(game, X = {}) {
   }
   // ---- along his way: what a busy room leaves about (all static, baked with the rest)
   const napkin = (x, z, a, k = 1) => { cl.push([x, 0.06, z], [0, a, 0], k); cl.quad([-1.3, 0, -1.1], [1.2, 0.02, -1.3], [1.4, 0.3, 0.2], [-1.1, 0.02, 0.9], { c: LINEN, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.quad([-1.1, 0.03, 0.9], [1.4, 0.32, 0.2], [0.9, 0.05, 1.5], [-0.4, 0.04, 1.6], { c: 0xe2dbd0, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.pop(); };
-  for (const [x, z, a] of [[AISLE + 6.5, 348, 0.4], [AISLE - 6, 377, 2.1], [12, PLAN.zB + 6.5, 1.2], [-9, PLAN.zB - 6.2, 4.0], [-24, PLAN.zB + 7, 0.3], [-10, PLAN.zD + 6, 2.6], [14, PLAN.zD - 6.4, 5.1], [30, 526, 1.0], [24, 541, 3.3]]) napkin(x, z, a);
+  for (const [x, z, a] of [[AISLE + 10.5, 348, 0.4], [AISLE - 10, 377, 2.1], [12, PLAN.zB + 10.5, 1.2], [-9, PLAN.zB - 10.2, 4.0], [-24, PLAN.zB + 11, 0.3], [-10, PLAN.zD + 10.5, 2.6], [14, PLAN.zD - 10.4, 5.1], [35, 524, 1.0], [20, 543, 3.3]]) napkin(x, z, a);      // (v73: by the tables' feet, where they were dropped - none of them out beside his lanes, where a white thing on the tiles reads as something in his way)
   /** a wine cooler on its stand: a silver bucket, ice, the neck of a bottle */
   const cooler = (x, z) => {
     const b = fu[band(z)];

@@ -316,7 +316,7 @@ export function buildStory(game) {
   // A: from the retry point round the counter's end, up the west floor, into the NORTH aisle, then crate -> stool -> table top,
   //    and east along the middle of the table (its edges are dressed: the runway is the middle strip)
   const X_SHOCK = -30, SH_DUR = 1.0, X_HUNT = X_SHOCK + SPEED * SH_DUR;
-  const K1S = 53, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the broom: ~2 s of calm run from the retry point to its tip, on the straight up the west floor)
+  const K1S = 47, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the broom: on the straight up the west floor, by the pail it belongs with - and a good second before the wine, v73: over it, THEN round the flasks)
   const PA = new Path([{ x: X_RET, z: AP }, { x: XN, z: AP, r: 14 }, { x: XN, z: AN, r: 9 }, { x: -58, z: AN, r: 5 }, { x: -40, z: TZ, r: 5 }, { x: X_SHOCK, z: TZ }]);
   const sC0 = PA.nearest(-58, AN), sCrate = sC0 + 4, sStool = sC0 + 10, sTable = sC0 + 15.5;
   const plats = [
