@@ -10,6 +10,7 @@ const manifest = JSON.parse(read('audio/manifest.json'));
 const used = new Set([
   'sfx.mp3',
   'voices_chef.mp3',
+  'voices_crew.mp3',
   manifest.music.chase.file,
   ...['intro', 'chase', 'chase2'].map((key) => manifest.beds[key].file),
 ]);

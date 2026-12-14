@@ -90,7 +90,7 @@ function makeShade(bake, M) {
   };
 }
 
-export function buildSet(M = MOOD, { shortcut = false } = {}) {
+export function buildSet(M = MOOD) {
   const rd = rng(31), fx = { flames: [], shafts: [], steam: [], practicals: [], mood: M }, bake = [], wet = [], fires = [];
   const sh = new FB(1), big = new FB(2), sm = new FB(3), fo = new FB(4), cl = new FB(5), fl = new FB(6), co = new FB(7), cb = new FB(8);     // shell, big furniture (throws shadows), small dressing, foliage, cloth, wet floor, corridor shell + dressing, corridor furniture
   big.dent = sm.dent = co.dent = cb.dent = M.dent;
@@ -300,14 +300,10 @@ export function buildSet(M = MOOD, { shortcut = false } = {}) {
 
   // ------------------------------------------------------------------ the pasta counter: a teal cabinet with open plate shelves, pale stone top
   slabs(big, BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, 1.1, 18, 2);
-  for (let i = 0; i < 5; i++) if (!shortcut || i !== 1) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x2a2826, tone: 0.12 });
-  // Leave a real, open bay in the cabinet for the Codex route.
-  if (shortcut) {
-    for (const [l,r] of [[BC.x0,-34],[-13,BC.x1]]) big.add(GEO.box(r-l,0.9,12), {pos:[(l+r)/2,0.45,-9.5], c:0x21181d});
-  } else big.add(GEO.box(BC.x1 - BC.x0 - 1, 0.9, BC.z1 - BC.z0 - 1), { pos: [(BC.x0 + BC.x1) / 2, 0.45, (BC.z0 + BC.z1) / 2], c: 0x1d1512, tone: 0.1 });
+  for (let i = 0; i < 5; i++) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x2a2826, tone: 0.12 });
+  big.add(GEO.box(BC.x1 - BC.x0 - 1, 0.9, BC.z1 - BC.z0 - 1), { pos: [(BC.x0 + BC.x1) / 2, 0.45, (BC.z0 + BC.z1) / 2], c: 0x1d1512, tone: 0.1 });
   for (let i = 0; i <= 14; i++) for (const [zf, s] of [[BC.z0, -1], [BC.z1, 1]]) {
     const xb = BC.x0 + 0.5 + i * 7.43;
-    if (shortcut && i >= 3 && i < 6) continue;
     big.add(GEO.cbox(1.0, 11, 3.7, 0.2), { pos: [xb, 6.4, zf - s * 1.85], ...tl(i) });
     if (i === 14) continue;
     const x = xb + 3.7;

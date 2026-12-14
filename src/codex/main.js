@@ -65,7 +65,7 @@ export class CodexApp {
     this.quality.onChange = (what) => {
       if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize);
     };
-    this.kitchen = buildKitchen({ shortcut: true });
+    this.kitchen = buildKitchen();
     scene.add(this.kitchen.root);
     const M = this.kitchen.mood;
     if (M) {

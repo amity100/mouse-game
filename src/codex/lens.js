@@ -1,120 +1,100 @@
 import * as T from 'three';
-import { damp, clamp, smooth, lerp } from '../engine/util.js';
-import { S, point, flight } from './route.js';
+import { damp, lerp, smooth } from '../engine/util.js';
+import { S, point, pulse, between } from './route.js';
 
-const PI = Math.PI;
-const windowAt = (s, a, b, k) => smooth((s - a) / k) * (1 - smooth((s - b) / k));
 export class Lens {
-  constructor(game) {
-    this.game = game;
+  constructor(g) {
+    this.g = g;
     this.eye = new T.Vector3();
     this.aim = new T.Vector3();
-    this.kick = 0;
-    this.look = 0;
+    this.target = new T.Vector3();
   }
   update(dt) {
-    const { game: g, eye, aim } = this,
-      { s, t, app, mouse, player: p } = g;
-    const c = app.camera,
-      f = point(s),
-      m = mouse.root.position;
-    const landscape = c.aspect > 1.05;
-    const u = flight(s);
-    const turn = windowAt(s, S.chef - 18, S.chef - 5, 9);
-    const dive = windowAt(s, S.opening - 17, S.out + 6, 12);
-    const rush = clamp(g.boost * 1.5);
-
-    const start = g.state === 'title',
-      win = g.state === 'win',
-      caught = g.state === 'caught';
-    const back = landscape ? 13.5 : 10.6;
-    const dist = back + 1.1 * rush + 1.5 * turn - 3.3 * dive;
-    const raised = windowAt(s, S.table - 52, S.table - 7, 12);
-    const rail = point(s - dist);
-    const behind = point(s - dist, p.x * 0.46);
-    const ahead = point(Math.min(S.end, s + 7), p.x * 0.65);
-    const floor = lerp(f.y, rail.y, raised);
-    const lift = (landscape ? 6.25 : 5.6) + 0.9 * turn + raised * 0.22;
-    eye.set(behind.x, floor + lift + p.y * 0.26 - 3.13 * dive, behind.z);
-    if (s < dist) eye.x += dist - s;
-    aim.set(ahead.x, f.y + 1.3 + p.y * 0.25 + turn * 5.4 + raised * 3 - dive * 0.63, ahead.z);
-    // Keep the mouse within thumb's reach on the inside of hairpin turns.
-    aim.x = lerp(m.x + (m.x - eye.x) * 0.5, aim.x, 0.38);
-    aim.z = lerp(m.z + (m.z - eye.z) * 0.5, aim.z, 0.38);
-    aim.z += 3.6 * turn;
-    const bob = Math.sin(mouse.phase) * 0.032;
-    eye.y += bob;
-    if (s > S.bowl - 12 && s < S.landing + 12) {
-      // Hold the lens outside the U turn. An aerial arc keeps the landing in view.
-      const a = smooth((s - S.bowl + 12) / 18) * (1 - smooth((s - S.landing + 6) / 18));
-      const angle = PI * smooth((s - S.bowl + 4) / (S.landing - S.bowl + 8));
-      const k = Math.sin(u * PI);
-      const x = -Math.cos(angle),
-        z = -Math.sin(angle);
-      eye.x = lerp(eye.x, f.x + x * (back + 1.3 * k), a);
-      eye.z = lerp(eye.z, f.z + z * (back + 1.5 * k), a);
-      eye.y = lerp(eye.y, m.y + lift + k * 5, a);
-      aim.x = lerp(aim.x, f.x - x * 2, a);
-      aim.z = lerp(aim.z, f.z - z * 2, a);
-      aim.y = lerp(aim.y, m.y + 1.6, a);
+    const { g, eye, aim } = this,
+      { s, t, app, player: p, state } = g;
+    const m = g.mouse.root.position,
+      c = app.camera,
+      wide = c.aspect > 1.1;
+    const f = point(s),
+      back = wide ? 10.3 : 8.35;
+    const enter = state === 'title' ? 1 : state === 'enter' ? 1 - smooth(g.act / 0.8) : 0;
+    const climb = pulse(s, S.crate - 17, S.crate - 7, S.table, S.table + 9);
+    const cook = pulse(s, S.bite - 15, S.bite - 3, S.bite + 0.6, S.bite + 10);
+    const wait = pulse(s, S.waiter - 32, S.waiter - 23, S.waiter - 13, S.waiter - 5);
+    const duck = Math.max(
+      pulse(s, S.cart - 16, S.cart - 5, S.cart + 10, S.cart + 19),
+      pulse(s, S.doors - 13, S.doors - 5, S.doors + 8, S.doors + 15),
+    );
+    const escape = pulse(s, S.edge - 9, S.edge, S.land, S.land + 10);
+    const dist = back + 1.9 * climb + wait - 1.8 * duck;
+    const rail = point(s - dist),
+      next = point(s + 5.8);
+    const side = 0.53 * Math.sin(s * 0.094) + 0.28 * Math.sin(s * 0.211);
+    const lift = (wide ? 3.55 : 3.08) + 1.8 * climb + 2.24 * escape - 1.97 * duck + 0.22 * Math.sin(s * 0.14);
+    eye.set(rail.x + rail.rx * (side + 0.52 * p.x), f.y + lift + 0.24 * p.y, rail.z + rail.rz * (side + 0.52 * p.x));
+    if (s < dist) {
+      eye.x -= (dist - s) * f.fx;
+      eye.z -= (dist - s) * f.fz;
     }
-    // Crossing the hatch: keep a clear view of the floor under the wooden crossbar.
-    const low = windowAt(s, S.final - 15, S.final + 8, 7);
-    eye.y -= low * 2.6;
-    aim.y -= low * 0.6;
-    let field = landscape ? 52 : 68;
-    field += rush * 4 + 5 * turn;
-    const intro = start ? 1 : g.state === 'bite' ? 1 - smooth((g.act - 0.2) / 0.75) : 0;
-    if (intro > 0 || win || caught) {
-      const a = win || caught ? 1 : intro;
-      const dolly = g.state === 'bite' ? smooth((g.act - 0.2) / 0.75) : 0;
-      const theta = win ? -0.4 : caught ? f.heading - 0.18 : PI / 2 - 0.11 + 0.11 * dolly;
-      const radius = (landscape ? 6.5 : 5.45) + 4 * dolly + (caught ? 5 : 0);
-      eye.lerp(
-        new T.Vector3(
-          m.x + radius * Math.sin(theta),
-          m.y + (caught ? 4.4 : 1.36) + 0.055 * Math.cos(t) + 4 * dolly,
-          m.z + radius * Math.cos(theta),
-        ),
-        a,
-      );
-      aim.lerp(new T.Vector3(m.x, m.y + (caught ? 2.4 : 1.08), m.z), a);
-      field = lerp(field, landscape ? 46 : 55, a);
+    aim.set(
+      lerp(m.x + (m.x - eye.x) * 0.64, next.x, 0.34),
+      f.y + 1.28 + 0.34 * p.y + 0.83 * climb - 0.48 * duck,
+      lerp(m.z + (m.z - eye.z) * 0.64, next.z, 0.34),
+    );
+    const height = wide ? 0.59 : 1;
+    aim.y += height * 4.75 * wait;
+    aim.z += wait * 1.95;
+    if (cook) {
+      // Side track across the counter to frame both the cook's face and the thief.
+      const scale = wide ? 1.46 : 1;
+      eye.lerp(new T.Vector3(m.x - 5.05 * scale, 14.7, -48), cook);
+      aim.lerp(new T.Vector3(m.x + 1.6, 18.42, m.z + 2.45), cook);
     }
-    // Cut through on the slide: we see the chef skid past the other end of the bay.
-    const reverse = g.state === 'play' && s > S.beam + 1.75 && s < S.beam + 16.5;
-    if (reverse !== this.reverse) {
+    const peer = pulse(s, S.sack - 24, S.sack - 12, S.sack + 5, S.sack + 13);
+    eye.y += 2.75 * peer;
+    aim.y += peer * 0.36;
+    if (escape) {
+      const angle = Math.PI * between(s, S.edge - 5, S.land + 4);
+      eye.x = lerp(eye.x, m.x - Math.cos(angle) * back, escape);
+      eye.z = lerp(eye.z, m.z - Math.sin(angle) * back, escape);
+      eye.y += escape * 3.8;
+      aim.x = lerp(aim.x, m.x + Math.cos(angle) * 2, escape);
+      aim.z = lerp(aim.z, m.z + Math.sin(angle) * 2, escape);
+    }
+    // A glance over his shoulder after the trolley, from just above the tiles.
+    const reverse = s > S.cart + 22 && s < S.cart + 41;
+    const end = state === 'win';
+    if (reverse || end) {
+      const r = reverse ? 6.5 : 5.65;
+      eye.set(m.x + f.fx * r + f.rx * 1.72, 1.45, m.z + f.fz * r + f.rz * 1.72);
+      aim.set(m.x, reverse ? (wide ? 2.64 : 3.66) : 1.15, m.z);
+    }
+    if (enter) {
+      const theta = -1.05 - 0.55 * (1 - enter);
+      eye.lerp(new T.Vector3(m.x + 5.35 * Math.sin(theta), 1.45, m.z + 5.35 * Math.cos(theta)), enter);
+      aim.lerp(new T.Vector3(m.x, 1.02, m.z), enter);
+    }
+    const cut = reverse || end;
+    if (cut !== this.cut) {
       this.ready = false;
-      this.reverse = reverse;
+      this.cut = cut;
     }
-    if (reverse) {
-      const k = smooth((s - S.out) / 10);
-      eye.set(m.x + 0.5 + k * 2.5, 1.48 + k * 0.46, m.z + (landscape ? 7.6 : 5.65));
-      aim.set(m.x, 1.46 + k * 0.38, m.z);
-      field = landscape ? 48 : 59;
-    }
-    this.kick = damp(this.kick, 0, 12, dt);
-    eye.y += this.kick * 0.33 * Math.sin(t * 83);
-    const snap = !this.ready || dt === 0;
-    if (snap) {
-      c.position.copy(eye);
-      this.target = aim.clone();
-      this.ready = true;
-    }
-    const k = 1 - Math.exp(-dt * 19);
+    this.kick = damp(this.kick, 0, 11, dt);
+    eye.y += this.kick * 0.24 * Math.sin(t * 57) + 0.021 * Math.sin(t * 9);
+    const k = this.ready ? 1 - Math.exp(-dt * 18) : 1;
     c.position.lerp(eye, k);
     this.target.lerp(aim, k);
+    this.ready = true;
     c.lookAt(this.target);
-    c.rotateZ(-g.lean * 0.038 + this.kick * 0.007 * Math.sin(t * 63));
-    c.fov = field;
+    c.rotateZ(-g.lean * 0.042 + 0.005 * Math.sin(3.6 * t));
+    c.fov = lerp((wide ? 51 : 68) + cook * 13 + escape * 3, wide ? 44 : 53, enter || Number(end));
     c.updateProjectionMatrix();
     const look = app.gfx.look;
-    look.dof = start || win ? 0.8 : 0;
+    look.dof = enter || end ? 0.72 : 0.09;
     look.dofFocus = m.distanceTo(c.position);
-    look.dofRange = Math.max(2.8, look.dofFocus * 0.82);
-    look.speed = damp(look.speed || 0, 0.035 + 0.34 * rush, 6, dt);
-    look.flash = g.flash * 0.38;
-    look.sat = 1.09;
+    look.dofRange = Math.max(3, look.dofFocus);
+    look.speed = 0.013;
+    look.sat = 0.94;
     app.focus.copy(m);
   }
 }
