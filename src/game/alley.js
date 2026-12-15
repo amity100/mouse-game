@@ -287,7 +287,7 @@ export function buildAlley(game, X = {}) {
     p.brow = 1; p.eye = 1.3; p.mouth = 0.45 + 0.5 * Math.abs(Math.sin(t * 9));
     // THE THROW (on the pipe): his right hand off the pipe to the pan at his back, the pan drawn out and back over his shoulder -
     // out from the wall, in the lens - the roar, and up the wall with it
-    const T = WL.thr; if (T < 1.15 && T > -0.45) { const cock = smooth((1.1 - T) / 0.35) * (1 - smooth((0.37 - T) / 0.1)), thru = smooth((0.37 - T) / 0.1) * (1 - smooth((-0.05 - T) / 0.4)); p.twist += -0.5 * cock + 0.35 * thru; p.side = -0.12 * cock; p.bend += -0.12 * cock + 0.12 * thru; p.mouth = lerp(p.mouth, 1.1, Math.max(cock, thru)); p.eye = 1.4; }
+    const T = WL.thr; if (T < 1.15 && T > -0.45) { const cock = smooth((1.1 - T) / 0.35) * (1 - smooth((0.62 - T) / 0.1)), thru = smooth((0.62 - T) / 0.1) * (1 - smooth((-0.05 - T) / 0.4)); p.twist += -0.5 * cock + 0.35 * thru; p.side = -0.12 * cock; p.bend += -0.12 * cock + 0.12 * thru; p.mouth = lerp(p.mouth, 1.1, Math.max(cock, thru)); p.eye = 1.4; }
     // THE WHIP (at the gutter's end): the cable in his left fist, hauled up - and down with all his weight
     const Wt = WL.wh; if (Wt < 1.2 && Wt > -0.4) { const upk = smooth((1.0 - Wt) / 0.35) * (1 - smooth((0.62 - Wt) / 0.07)), dn = smooth((0.62 - Wt) / 0.07) * (1 - smooth((0.1 - Wt) / 0.4)); p.twist += 0.3 * upk - 0.25 * dn; p.bend += -0.1 * upk + 0.2 * dn; p.mouth = lerp(p.mouth, 1.1, Math.max(upk, dn)); p.eye = 1.4; }
   }
@@ -306,7 +306,7 @@ export function buildAlley(game, X = {}) {
   function wallPost(h, t) {
     const r = h.root, c = WL.c, k = WL.k, T = WL.thr, Wt = WL.wh; r.updateMatrixWorld(true);
     // the pan: hooked in his apron strings at his back - but for the throw
-    loc(-2.6, 12.3, -3.7, _v); panAt(_v, loc(-3.0, 18.5, -4.1, _w)); chef.pan.visible = !(T < 0.3 && T > -1.0);
+    loc(-2.6, 12.3, -3.7, _v); panAt(_v, loc(-3.0, 18.5, -4.1, _w)); chef.pan.visible = !(T < 0.55 && T > -1.0);
     for (let i = 0; i < 2; i++) {
       const side = i ? -1 : 1, H = WL.hand[i]; limb(HL[i], c, H, H); let g = limb.on, pole = null, pan = false;
       if (k > 0) {      // the vault: both hands up onto the guard rail, a heave - and off it as he comes over, out for the landing
@@ -314,7 +314,7 @@ export function buildAlley(game, X = {}) {
         if (off > 0) { H.lerp(loc(6 * side, 12.5, 3.5, _w).lerp(loc(5.5 * side, 17, 7, _v), smooth((k - 0.45) / 0.3)), off); g = 1 - off; }      // (a shove down off it; then out in front of him for the landing)
       }
       if (i === 1 && T < 1.15 && T > -0.45) {      // the throw
-        const a = smooth((1.15 - T) / 0.3), b = smooth((0.86 - T) / 0.3), thru = smooth((0.37 - T) / 0.11);
+        const a = smooth((1.15 - T) / 0.3), b = smooth((0.86 - T) / 0.3), thru = smooth((0.62 - T) / 0.11);
         const P0 = loc(-3.4, 13.2, -3.2, _v), P1 = loc(-8.5, 26.5 + 0.5 * Math.sin(t * 13), -7, _q), P2 = _lc.copy(W(sT, WL.lane * L.lane, _w)).sub(shoulder(h, -1, _sh)).normalize().multiplyScalar(10.8).add(_sh);
         H.copy(_la.copy(H).lerp(P0, a).lerp(P1, b).lerp(P2, thru).lerp(loc(TV[0], TV[1], TV[2], _lb), smooth((0.16 - T) / 0.2)).lerp(H, smooth((-0.04 - T) / 0.32))); const back = smooth((-0.04 - T) / 0.32);      // (and back to the pipe from beside him, as it left it: not through the pipes)
         g = Math.min(g, 1 - a * (1 - back)); pole = elbow(c, side, _w).lerp(loc(-14, 21, -1, _lc), a * (1 - smooth((0.2 - T) / 0.25)));
@@ -496,7 +496,7 @@ export function buildAlley(game, X = {}) {
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 }))); h.a0 = new THREE.Vector3();
     // (the mark: the film's own landing mark, stood up just off the face of the pipes - its rim of light is what shows on them, dark as they are)
     h.anim = (tti) => {
-      const mm = h.mesh, Fl = 0.3, lane = WL.lane = h.locked && h.lanes.length ? h.lanes[0] : game.player.lane, b = W(h.sHit, lane * L.lane, _w);
+      const mm = h.mesh, Fl = 0.55, lane = WL.lane = h.locked && h.lanes.length ? h.lanes[0] : game.player.lane, b = W(h.sHit, lane * L.lane, _w);
       if (tti < 1.1 && tti > 0.4 && !h.yelled && chef.mode === 'wall') { h.yelled = true; au()?.voice?.('chef', line, 1.6); const hp = chef.h.headPos(_v); game.say(line, hp.x + 4, hp.y + 2, hp.z - 4, { life: 0.9, size: 0.9, kind: 'shout' }); }
       if (tti <= Fl && tti > 0 && !h.flying && chef.mode === 'wall') { h.flying = true; h.a0.copy(chef.pan.position); au()?.sfx('whoosh', 0.9); }
       mm.visible = h.flying && tti > -0.7;

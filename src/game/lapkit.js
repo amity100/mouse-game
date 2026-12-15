@@ -118,7 +118,7 @@ export function potato(b, x, y, z, k = 1, i = 0) { b.fadd(F.rock(0.62 * k, 0, 3 
  *  underside) - there is light under it, and the tiles run on: he goes flat. xr: the range's face; xt: how far out the door's
  *  lip reaches; w: along the run. The door's inside is cream enamel (it is seen from above: a pale slab over dark tiles, the
  *  fire's light on the floor under it), a black tin of loaves on it; behind it the mouth of the oven, the brightest thing on the range. */
-export function ovenDoor(b, xr, xt, { w = 6.4, y = 3.0 } = {}) {
+export function ovenDoor(b, xr, xt, { w = 6.4, y = 2.6 } = {}) {
   const dir = Math.sign(xt - xr), len = Math.abs(xt - xr), mh = 6.6, top = y + mh + 0.5;
   // the mouth in the range's face: an iron surround, the glow, the rack
   b.fadd(F.box(0.5, 0.8, w + 1.5), { pos: [xr + dir * 0.1, top + 0.2, 0], ...IRON });
