@@ -121,6 +121,7 @@ export function buildLap(game, X) {
   const PL = new Path([{ x: P0.x, z: P0.z }, { x: P0.x + sl * (AS - P0.z), z: AS, r: 8 }, { x: XW, z: AS, r: 19 }, { x: XW, z: AN, r: 19 }, { x: XNE, z: AN, r: 11 }, { x: P0.x + P0.fx * 30, z: P0.z + P0.fz * 30 }]);
   const END = PL.length - 30;
   const sS = (x) => PL.nearest(x, AS), sN = (x) => PL.nearest(x, AN), sApex = PL.nearest(XW, (AS + AN) / 2), sU0 = sS(XW + 18.2), sU1 = sN(XW + 18.2), sNE = sN(XNE - 17.8);
+  const ovenTurn = (s) => win(s, sNE - 14.5, END, 13, 11);
   const LP = X.LESSON_PROPS || {};
 
   // ================================================================== the rule: the chef is his life
@@ -602,7 +603,8 @@ export function buildLap(game, X) {
         } else {      // the pan: flat on the tiles, skidding on along the way, turning as it goes - it rings, slower and slower
           const k = 1 - Math.exp(-3.2 * t2), on = 6 * k, e = Math.exp(-5 * t2);
           m.position.set(q.x + it.d.x * on, 0.02 + 0.5 * e * Math.abs(Math.sin(t2 * 21)), q.z + it.d.z * on);
-          m.quaternion.setFromEuler(_eu.set(0.16 * e * Math.sin(t2 * 30), 2.2 + 6.5 * k, 0.12 * e * Math.sin(t2 * 26), 'YZX'));
+          // The handle spins back along the tiles instead of sweeping the open lane.
+          m.quaternion.setFromEuler(_eu.set(0.16 * e * Math.sin(t2 * 30), 0.54 + 1.85 * k, 0.12 * e * Math.sin(t2 * 26), 'YZX'));
         }
       }
     },
@@ -655,6 +657,13 @@ export function buildLap(game, X) {
         cam.follow -= 0.26 * bend;
         cam.lookY += 0.6 * east;
         cam.ahead -= 4.5 * bend;
+        // Bring the camera in for the narrowest part of the oven corner.
+        const arc = ovenTurn(c.s);
+        cam.dist -= 4.1 * arc;
+        cam.height -= 0.6 * arc;
+        cam.fovH += 4 * arc;
+        cam.side *= 1 - 0.47 * arc;
+        cam.turn *= 1 - 0.08 * arc;
       }
     },
     onUpdate(g, c, dt) {
@@ -663,6 +672,17 @@ export function buildLap(game, X) {
       //  be taken out of the picture)
       { const wp = dir.wantPos, k = smooth((wp.x - HOT.x0) / 6) * (1 - smooth((wp.x - HOT.x1) / 6)) * (Math.abs(wp.z - AN) < 8 ? 1 : 0);
         if (k > 0) { const lat = wp.z - AN; wp.z += (clamp(lat, HOT.lo, HOT.hi) - lat) * k; } }
+      // Stay in front of the stove cabinets even when the chef is close
+      // and the lens pulls back. Re-aim through the runner as the rig pivots.
+      const arc = ovenTurn(c.s);
+      if (arc > 0) {
+        const p = dir.wantPos, t = dir.wantTgt, f = c.frame;
+        p.z = Math.max(p.z, L.hot.z1 + 2.4);
+        const x = f.x + f.rx * dir.latX * 0.59, z = f.z + f.rz * dir.latX * 0.59;
+        const scale = c.cam.ahead / Math.hypot(x - p.x, z - p.z);
+        t.x = lerp(t.x, x + (x - p.x) * scale, arc * 0.82);
+        t.z = lerp(t.z, z + (z - p.z) * scale, arc * 0.82);
+      }
       // his own stumble, on top of where the run has put him: over a low thing he rolls about his middle (not his feet), up and over
       if (R.stumT >= 0 && R.stumKind === 'low' && R.stumT < TUMBLE) {
         const u = R.stumT / TUMBLE, th = TAU * ease.inOutQuad(u), rc = 1.3, r = mouse.root, f = c.frame;
