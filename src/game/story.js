@@ -389,17 +389,20 @@ export function buildStory(game) {
   const aisleDress = [];
   {
     const ZN = L.B.z1 + 0.6, ZS = L.pass.z0 - 0.4, add = (x, z, fn) => { const m = mesh(fn); m.castShadow = false; m.userData.at = [x, z]; m.name = 'aisleDress'; scene.add(m); aisleDress.push(m); };
-    add(14, ZN, (b) => {      // the pasta counter's flour: two sacks stood against it, the tiles dusted where they are opened
-      PR.sack(b, 15.6, 0, ZN + 1.5, { s: 0.82, ry: 0.1, color: 0xd2c29c }); PR.sack(b, 12.2, 0, ZN + 1.6, { s: 0.74, ry: -0.3, color: 0xc9b083 });
-      K.dusting(b, 13.9, ZN + 2.6, 2.6, 0.9, 0.1, 3); PR.flourPile(b, 13.8, 0.03, ZN + 1.2, 0.7);
+    // (low and tight to the counters - at least a tile's third clear of the lanes: the lens passes right beside them, and nothing here
+    // may read as one more thing in the way)
+    add(14, ZN, (b) => {      // the pasta counter's flour: two small sacks stood tight against it, the scoop's dusting on the tiles
+      PR.sack(b, 15.4, 0, ZN + 1.0, { s: 0.62, ry: 0.1, color: 0xd2c29c }); PR.sack(b, 12.6, 0, ZN + 1.05, { s: 0.56, ry: -0.25, color: 0xc9b083 });
+      K.dusting(b, 13.9, ZN + 1.9, 2.2, 0.6, 0.1, 3);
     });
     add(-12, ZS, (b) => {      // under the pass: the empties waiting to go back, the oil
-      K.crate(b, -10.4, 0, ZS - 1.6, { w: 5.6, h: 3.1, d: 2.8, ry: 0.03, open: false }); K.crate(b, -10.1, 3.1, ZS - 1.65, { w: 5.3, h: 2.9, d: 2.7, ry: -0.07, open: true });
-      K.tin(b, -15.0, 0, ZS - 1.1, 0.15); K.tin(b, -16.9, 0, ZS - 1.3, -0.35, 0x8a2a20);
+      K.crate(b, -10.4, 0, ZS - 1.1, { w: 5.6, h: 3.0, d: 2.0, ry: 0.02, open: false }); K.crate(b, -10.1, 3.0, ZS - 1.12, { w: 5.3, h: 2.8, d: 1.9, ry: -0.04, open: true });
+      K.tin(b, -15.0, 0, ZS - 0.95, 0.1); K.tin(b, -16.9, 0, ZS - 1.0, -0.2, 0x8a2a20);
     });
-    add(-38, ZN, (b) => {      // the potatoes: a sack against the counter, a few out of it
-      PR.sack(b, -37.0, 0, ZN + 1.5, { s: 0.8, ry: -0.12, color: 0x9a7a4c });
-      K.potato(b, -39.6, 0, ZN + 1.0, 1.1, 1); K.potato(b, -40.5, 0, ZN + 2.2, 1.0, 2); K.potato(b, -34.6, 0, ZN + 0.9, 0.95, 3);
+    add(-38, ZN, (b) => {      // the potatoes: their low crate against the counter
+      K.crate(b, -37.0, 0, ZN + 1.05, { w: 4.8, h: 2.2, d: 2.0, ry: -0.02, open: true });
+      for (let i = 0; i < 6; i++) K.potato(b, -38.4 + (i % 3) * 1.4, 1.4 + (i > 2 ? 0.5 : 0), ZN + 0.8 + (i % 2) * 0.5, 1.0, i + 4);
+      K.potato(b, -40.6, 0, ZN + 0.9, 1.1, 1);
     });
   }
   // the chef's bowl of vegetables, on the table at the east end
