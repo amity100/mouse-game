@@ -620,7 +620,7 @@ export function buildStoreroom(game, X) {
       const k = pin.scale.x; _c.set(1, 0, 0).applyQuaternion(pin.quaternion);
       for (let j = -2; j <= 2; j++) wput(_cw.copy(pin.position).addScaledVector(_c, j * 0.6 * k), 0.52 * k);
       for (const sx of [-1, 1]) for (const d of [1.75, 2.3]) wput(_cw.copy(pin.position).addScaledVector(_c, sx * d * k), 0.2 * k);
-      arms(hb);
+      if (i === 1 || onFloor) arms(hb);      // (v77, B3: a rat clear of the floor - over the pin - is not caught by the fists that swing it: only the pin can still clip him)
     } else if (i === 0) {
       const k = pan.scale.x; _a.set(0, 1, 0).applyQuaternion(pan.quaternion); _b.set(1, 0, 0).applyQuaternion(pan.quaternion); _c.crossVectors(_b, _a);
       _ch.copy(pan.position).addScaledVector(_a, 0.65 * k); wput(_ch, 0.75 * k);
@@ -878,8 +878,8 @@ export function buildStoreroom(game, X) {
       // wound back behind his right hip, the pin trailing flat; through in front of him (the pin over the way, a hand above the
       // floor); round to his left. The pin trails the fists, then catches them up. (v43: lower - right across his head, with room
       // over it for a jump and room under it for a slide: the owner wants the jump to get past as well)
-      shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.25, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
-      const rh = kf(sw, [[0, 4.6], [0.3, 3.0], [0.62, 2.0], [1, 3.2]]) * s, yh = (kf(sw, [[0, 2.9], [0.36, 2.4], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) + 0.8 * smooth(B3D.k) * kf(sw, [[0.2, 0], [0.4, 1], [0.8, 1], [1, 0]])) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, -0.3], [0.4, -0.05], [0.62, 0], [1, -0.3]]);      // (v77: wound back LOW and out to his side, the pin flat a hand above the tiles and pointing away from him - in plain sight from the wind-up on, not up behind his shoulder)
+      shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.65, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
+      const rh = kf(sw, [[0, 4.6], [0.12, 3.05], [0.62, 2.0], [1, 3.2]]) * s, yh = (kf(sw, [[0, 2.9], [0.2, 2.9], [0.36, 2.8], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) + 0.8 * smooth(B3D.k) * kf(sw, [[0.2, 0], [0.4, 1], [0.8, 1], [1, 0]])) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, -0.3], [0.14, 0.35], [0.62, 0], [1, -0.3]]);      // (v77: wound back LOW and out to his side, the pin flat a hand above the tiles and pointing away from him - in plain sight from the wind-up on, not up behind his shoulder)
       const dX = (a) => f.x * Math.cos(a) + l.x * Math.sin(a), dZ = (a) => f.z * Math.cos(a) + l.z * Math.sin(a);
       _Hl.set(_C.x + dX(th) * rh, yh, _C.z + dZ(th) * rh);
       _pdw.set(dX(th - lag) * Math.cos(slope), -Math.sin(slope), dZ(th - lag) * Math.cos(slope));
