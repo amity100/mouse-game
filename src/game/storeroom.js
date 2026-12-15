@@ -1146,7 +1146,12 @@ export function buildStoreroom(game, X) {
   const shouts = [{ s: 4, who: 'chef', text: 'PRENDETELO!' }, { s: 26, who: 'chef', text: 'FERMATI!' }, { s: 52, who: 'chef', text: 'LADRO!' }];
   const escape = new RunClip(game, {
     name: 'escape', path: PR_, speed: SP, s0: 0, s1: S_STORE,
-    camKeys: [{ s: 0, ...CAM }, { s: S_STORE, ...CAM }],
+    // Continue the trolley shot through the doorway, then show the floor
+    // between the spilled onions and the sack before lowering the camera.
+    camKeys: [{ ...X.traffic.camKeys[X.traffic.camKeys.length - 1], s: 0 },
+      { s: 21, ...CAM, height: CAM.height + 1.9, fovH: CAM.fovH + 3, follow: 0.62 },
+      { s: 46, ...CAM, height: CAM.height + 1.9, fovH: CAM.fovH + 3, follow: 0.62 },
+      { s: S_STORE, ...CAM }],
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true;
       if (c.s < 1) { dir.blend(0.01); dir.heading = PR_.at(0, _g).heading; dir.headingInit = true; }      // (straight on from the traffic: no move of the lens)
@@ -1222,18 +1227,20 @@ export function buildStoreroom(game, X) {
   //   THE SACK OF FLOUR off the sacks a little further on (z 60): down right across the flags - over it (the arrow).
   // A hit is a hit (a heart, and back before it). No dice: they lie the same every run.
   const mk = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
-  const E1 = new Lying(game, PR_, { type: 'crate', s: sAtZ(50.2), kind: 'lane', lanes: [-1], al: 3.3, lat: -3.9, yaw: 0, mesh: mk((b) => {
+  const E1 = new Lying(game, PR_, { type: 'crate', s: sAtZ(50.2), kind: 'lane', lanes: [-1], al: 3.3, lat: -4.1, yaw: 0, mesh: mk((b) => {
     KIT.crateTipped(b, 0.15, 0.9, { w: 4.2, ry: Math.PI - 0.3, kind: 'onion', seed: 7, color: 0x8a6238 });      // (its far corner against the pile's foot; its near edge on the lane's line)
     KIT.spill(b, 'onion', [[-0.9, -2.3, 1], [0.6, -3.1, 0.92], [2.2, -2.4, 1.05], [1.5, -3.9, 0.9], [3.3, -3.3, 0.96], [3.0, -2.0, 1]], 4);
     KIT.scraps(b, [[-1.2, -3.6], [0.4, -4.3], [2.6, -4.4]], 0xb08a52);
   }) });
-  const E2 = new Lying(game, PR_, { type: 'sack', s: sAtZ(61.2), kind: 'low', lanes: [-1, 0, 1], al: 1.5, lat: -2.3, yaw: 0.09, mesh: X.LESSON_PROPS ? mk((b) => X.LESSON_PROPS.sackBody(b, true)) : undefined });
+  const E2 = new Lying(game, PR_, { type: 'sack', s: sAtZ(63.5), kind: 'low', lanes: [-1, 0, 1], al: 1.5, lat: -2.3, yaw: 0.09, mesh: X.LESSON_PROPS ? mk((b) => X.LESSON_PROPS.sackBody(b, true)) : undefined });
   const lying = [E1, E2];
+  // A single continuous route is already laid below, including the jump.
+  for (const h of lying) h.noTrail = true;
   escape.hazards.push(...lying);
   // a line of crumbs down the corridor: down the middle past the crate, up over the sack, and on (the escape is a breather)
   for (let s = sAtZ(34); s < E2.sHit - 6.5; s += 2.6) game.pickups.add(escape, s, 0);
   { const sp = SP, a = E2.sHit - 0.3 * sp, b2 = E2.sHit + 0.3 * sp; for (let s = a; s <= b2 + 0.01; s += 2.4) { const u = clamp((s - a) / (b2 - a)); game.pickups.add(escape, s, 0, 0.95 + 2.8 * 4 * u * (1 - u)); } }
-  for (let s = sAtZ(78); s < sAtZ(88); s += 2.6) game.pickups.add(escape, s, 1);
+  for (let s = E2.sHit + 7.6; s < sAtZ(88); s += 2.6) game.pickups.add(escape, s, smooth((s - E2.sHit - 7.6) / 7));
 
   // ================================================================== 4. THE GAP
   // the broken board low in the far wall (ST.gap), half behind a sack: he cuts behind the sack and is gone; the lens turns

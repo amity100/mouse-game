@@ -354,7 +354,8 @@ export function buildStory(game) {
     { s0: sStool - 0.8, s1: sStool + 0.6, y: 8.5 },           // the stool
     { s0: sTable, s1: PA.length + 10, y: T },                 // the table
   ];
-  PA.yFn = hopProfile(plats, 1.5); PA.lockFrom = plats[0].s1 - 3; PA.lockTo = PA.length + 10;      // (centred from the climb to the shock: the table's west end is dressed right up to the lanes)
+  // Centre him on the two narrow steps. The table is wide enough to steer on landing.
+  PA.yFn = hopProfile(plats, 1.5); PA.lockFrom = plats[0].s1 - 3; PA.lockTo = sTable;
   // B: the hunt, east along the table top to the bowl at the far end
   const PB = new Path([{ x: X_HUNT, z: TZ }, { x: 64, z: TZ }], () => T);
   const X_BOWL = 53, END_B = X_BOWL - X_HUNT;
@@ -750,10 +751,10 @@ export function buildStory(game) {
   game.climb = CL;
   { // the swipe up, in the climb's stretch, is the climb's
     const plInput = game.player.input.bind(game.player);
-    game.player.input = (d) => {
+    game.player.input = (d, steerWindow) => {
       const c = game.clip;
       if (d === 'up' && c === runA && game.state === 'play' && c.s >= CL.zone[0] && c.s < CL.zone[1]) { const k = CL.step(); if (k >= 0 && CL.isOpen(k, c.s)) { CL.given[k] = true; game.player.emit('climb', k); } return; }
-      plInput(d);
+      plInput(d, steerWindow);
     };
   }
   { // the run's clock, held at the edge of a step until its swipe: he brakes (constant deceleration over CL.brake) and stands

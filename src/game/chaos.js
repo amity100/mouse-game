@@ -497,7 +497,7 @@ export function buildChaos(game, X) {
   const mkWaiter = (head, scale, skin, hair) => () => { const h = new Human(game.app.models, { body: 'waiter', head, scale, skin, iris: 0x2e1c10, palette: { jacket: 0xf4f1ea, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair }, buttons: null }); game.people.push(h); return h; };
   const waiterB = mkWaiter('cookC', 0.96, 0xa8714c, 0x15100d);
   const END_X = 53.5;      // (the hand-off: path PX and this point do not move)
-  const KICK = new Kick(game, { sHit: 22.5, side: 1, who: 'waiterK' });
+  const KICK = new Kick(game, { sHit: 24.4, side: 1, who: 'waiterK' });
   // (round 2, the owner: a trolley that PASSES. A waiter crossing the floor at his own walking pace towing a low banquet trolley
   // behind him - its cloth a hand above the tiles - that happens to be right across the rat's way as he gets there: flat under it.
   // Neither stops; on they go, out of the picture. He walks AHEAD of it, so nobody crosses in front of the lens after the rat has gone
@@ -512,7 +512,9 @@ export function buildChaos(game, X) {
   const XH = [KICK, CART], FIRST = [KICK, CART];
   // (the play lens, tipped up a little once he is down on the floor: the waiters here stand and walk a few strides from him, and in
   // the play frame they were cut off at the chest - giants. A little higher aim keeps each one whole while the lanes still read.)
-  const TRAFFIC_CAM = [{ s: 0, ...CAM }, { s: 9, ...CAM, lookY: 6.5 }, { s: END_X, ...CAM, lookY: 6.5 }];
+  const TRAFFIC_CAM = [{ s: 0, ...CAM }, { s: 11, ...CAM, lookY: 5.4, fovH: CAM.fovH + 5 },
+    { s: 24, ...CAM, lookY: 5.4, fovH: CAM.fovH + 5 }, { s: 39, ...CAM, lookY: 4.2 },
+    { s: END_X, ...CAM, lookY: 4.2 }];
   const traffic = new RunClip(game, {
     name: 'traffic', path: PX, speed: SP, s1: END_X,
     camKeys: TRAFFIC_CAM,
@@ -526,7 +528,7 @@ export function buildChaos(game, X) {
       // ... and towards the waiter coming in with the trolley, so he and it are in the picture 1.4 s ahead (let go as he crosses)
       // (round 3: towards him while he is still out on the side he comes from - wherever his walk has him this run - and back as he crosses)
       const ct = (CART.sHit - c.s) / SP, wl = CART.a(ct) + CART.len / 2 - CART.back, kc = CART.side * clamp(0.35 * wl, 0, 3.5) * smooth((2.4 - ct) / 0.3) * (1 - smooth((0.3 - ct) / 0.3));
-      const k = 4.2 * KICK.side * KICK.lean(c.s) + kc, f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
+      const k = 3.35 * KICK.side * KICK.lean(c.s) + kc, f = c.frame; if (k) { dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k; }
       // (... and tipped up a little while he walks across close in front of the rat - the runs where he passes late: he stays a whole man)
       dir.wantTgt.y += 3 * clamp(1 - (Math.abs(wl) - 4) / 10) * bump(ct, 0.25, 1.4, 0.2, 0.25);
     },
@@ -613,7 +615,7 @@ export function buildChaos(game, X) {
       // side, west: on the dish station's side there is no room for it to roll in from.)
       const ks = KICK.side;      // (he comes from the south aisle's side: on the other, the dishwasher's corner has no room to walk in from)
       KICK.lines.see = rng.pick(['ODDIO, UN TOPO!', 'MADONNA SANTA!']);
-      KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.2 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.42-1.46 s apart; out from under the trolley ~0.2 s before END_X)
+      KICK.sHit = KICK.sBase + rng.range(-0.4, 0.4); CART.sHit = KICK.sHit + 24.9 + rng.range(0, 0.6); KICK.failCount = CART.failCount = 0;      // (1.46-1.50 s apart; out from under the trolley ~0.2 s before END_X)
       // (round 3: when the passing waiter gets there - from its own dice, so nothing after it moves: see PASS)
       { const r2 = sideRng(g, 47); r2(); const cls = 'FULL'; CART.setPhase(cls, r2.range(...PASS[cls]));      // (the owner: "it doesn't really cross his way - it has to come when you must go under it": always right across all three)
         let tc = 0.5; while (tc < 3 && CART.side * (CART.a(tc) + CART.len / 2 - CART.back) < 0.315 * (15 + SP * tc) + 3.5) tc += 0.02; CART.cause = tc; }      // (when he comes into the picture from the side, with the lens leaning his way)

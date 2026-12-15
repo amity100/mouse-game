@@ -447,7 +447,10 @@ export function buildAlley(game, X = {}) {
   const place = (s, mesh) => { const f = UP.at(s, _f), g = new THREE.Group(); g.position.set(f.x, f.y, f.z); g.rotation.y = f.heading; g.add(mesh); root.add(g); return g; };
   // his pan, flung after him: from behind over the lens on the street; from his own fist, up at him, once he is on the house
   const slam = (s, line, fromHand = false) => {
-    const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: !fromHand, marker: !fromHand, markerSize: [2.4, 2.4] });
+    // The escape route is visible during the leap onto the awning. Let a
+    // swipe made in response to this throw take effect on the first footing.
+    const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, steerWindow: 0.68,
+      zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: !fromHand, marker: !fromHand, markerSize: [2.4, 2.4] });
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 })));
     h.a0 = new THREE.Vector3(); h.flying = false; const _c9 = new THREE.Vector3(), _n9 = new THREE.Vector3();
     // (from his fist he is out of the lens, down in the street: so where it comes down is marked on the cloth - the film's own

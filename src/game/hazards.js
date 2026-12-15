@@ -64,10 +64,10 @@ export class Markers {
   }
   begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; this.nShade = 0; }
   /** the shadow of a thing in the air at (x, y, z) over a floor at yFloor; r: its own half-width */
-  shade(x, y, z, r = 1, yFloor = 0, top = 12, quat = null) {
+  shade(x, y, z, r = 1, yFloor = 0, top = 12, quat = null, contrast = 0) {
     const m = this.shades[this.nShade]; if (!m) return; const h = y - yFloor; if (h < 0 || h > top) return; this.nShade++;
     const k = 1 - h / top, sc = r * (2.6 - 1.0 * k) * 2;
-    m.visible = true; m.position.set(x, quat ? y : yFloor + 0.05, z); if (quat) m.quaternion.copy(quat); else m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set(sc, sc, 1); m.material.opacity = 0.22 + 0.6 * k * k;
+    m.visible = true; m.position.set(x, quat ? y : yFloor + 0.05, z); if (quat) m.quaternion.copy(quat); else m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set(sc, sc, 1); m.material.opacity = Math.min(0.9, 0.22 + contrast + 0.6 * k * k);
   }
   /** k: 0..1 how close the thing is - LINEAR in the time left (the ring closes at a steady pace and is shut at k = 1);
    *  w/d: its footprint across / along the run (never narrower than a lane), shadow: 0..1 extra darkness (a thing dropping
@@ -127,7 +127,12 @@ export class Hazard {
   blocks(x, k = 0.55) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < k * L.lane) return true; return false; }      // (about half a lane: scales with the lane width)
   hits(pl, fg = false) {
     const k = fg ? FORGIVE.lat : 0.55;      // (forgiving: only well inside the lane)
-    if (this.kind === 'lane') return this.blocks(pl.x, k);
+    if (this.kind === 'lane') {
+      // Credit a committed exit on a grazing frame. Entering a blocked lane
+      // or standing still uses the ordinary footprint.
+      const exiting = fg && !this.lanes.includes(pl.lane) && pl.laneT < 1;
+      return this.blocks(pl.x, exiting ? k * 0.76 : k);
+    }
     if (this.kind === 'low') return pl.y < this.h * (fg ? FORGIVE.low : 1) && (this.lanes.length === 3 || this.blocks(pl.x, k));
     if (this.kind === 'high') return !pl.sliding && (this.lanes.length === 3 || this.blocks(pl.x, k));
     return false;
@@ -158,7 +163,9 @@ export class Hazard {
     this.anim?.(tti, dt, game, clip);
     if (!this.impacted && tti <= 0) { this.impacted = true; this.onImpact?.(game, clip); }
     if (this.passed) return null;
-    if (s >= this.sHit - this.zone[0] - 1.2 && s <= this.sHit + this.zone[1] + 0.8 && this.kind === 'high' && pl.sliding) pl.hold = true;
+    // Keep a slide started on the approach through the trailing edge.
+    if (this.kind === 'high' && pl.sliding && this.locked && this.lanes.includes(pl.lane) &&
+        tti < Math.min(1.05, this.tele) && s <= this.sHit + this.zone[1] + 0.8) pl.hold = true;
     const zf = game.forgive ? FORGIVE.along : 1;      // (forgiving: only the middle of its length along the run)
     if (s >= this.sHit - this.zone[0] * zf && s <= this.sHit + this.zone[1] * zf) {
       if (this.locked && this.hits(pl, game.forgive)) {

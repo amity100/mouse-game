@@ -144,10 +144,13 @@ export class RunClip {
   enter(fromS, prev = null) {
     const g = this.game; g.udTarget = 1;
     this.s = fromS ?? this.s0;
-    this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++; this.lastHint = null;      // (no hint left over from an attempt before)
+    this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++; this.lastHint = this.lastNeed = null;      // (no hint left over from an attempt before)
     for (const h of this.hazards) h.reset(this.s, g);
     g.pickups.clearDyn(this, fromS ?? -Infinity); (this._trails || (this._trails = new Set())).clear();      // (a rewind keeps the trails laid before the restart: they were counted)
-    g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
+    // Adjacent run clips share the same physical path. Preserve the stride through
+    // the cut, including a jump made just before the next shot.
+    if (prev?.type !== 'run' || fromS !== undefined) g.player.reset();
+    g.mouse.setState('run', 0.08); g.mouse.override = null;
     this.onEnter?.(g, this);
     // (whatever is already under way as the run picks up is in its place in the very first picture - not switched off for a frame)
     for (const h of this.hazards) if (!h.off && !h.active && this.s >= h.sHit - h.lead && this.s <= h.sHit + (h.linger ?? 60)) { h.active = true; h.onShow?.(g, this); h.anim?.((h.sHit - this.s) / this.speed, 0, g, this); }
@@ -175,8 +178,7 @@ export class RunClip {
     const g = this.game, pl = g.player, path = this.path;
     this.s += this.speed * dt;
     const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
-    if (locked && !pl.locked) { if (pl.lane !== 0) { pl.lane = 0; pl.fromX = pl.x; pl.laneT = 0; } pl.locked = true; }
-    else if (!locked && pl.locked) pl.locked = false;
+    pl.setLaneLock(!!locked, dtReal ?? dt);
     pl.update(dt);
     const f = path.at(this.s, this.frame);
     g.placeMouse(f);
@@ -201,7 +203,7 @@ export class RunClip {
       if (g.state !== 'play') return;
       if (!was && h.passed && !h.off) g.passedThreat(h, this);
       // the crumbs answer "which way": as soon as a threat is set, a trail is laid along the safe way through it
-      if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < 1.7) { trails.add(h); g.trail(this, h); } }
+      if (!h.off && !h.passed && h.locked && h.lanes.length && !trails.has(h)) { const tti = (h.sHit - this.s) / this.speed; if (tti > 0.12 && tti < (h.trailLead ?? 1.7)) { trails.add(h); g.trail(this, h); } }
       if (!r) continue;
       if (r.blocked) { const tb = (h.sHit - this.s) / this.speed; for (const l of r.blocked) { blocked.add(l); if (r.hot) hot.add(l); if (!(blockT.get(l) <= tb)) blockT.set(l, tb); } }
       if (r.danger) { const tti = (h.sHit - this.s) / this.speed; if (tti < needT) { needT = tti; need = r.need; needH = h; } if (r.slow < slow) slow = r.slow; }      // (two threats in reach: the nearer one first)
@@ -315,7 +317,7 @@ export class Game {
       else if (type === 'slide') { this.audio?.sfx('slide'); this.fx.dust(p.x, gy, p.z, 4, 3); this.director.punch(1.6); this.burst = Math.max(this.burst, 0.5); }
       else if (type === 'dive') this.audio?.sfx('swish');
     });
-    app.input.on((type) => this.onInput(type));
+    app.input.on((type, event, stroke) => this.onInput(type, stroke));
     // pause: the button in the corner, Esc / P, or leaving the tab (he waits on the pause card when you come back)
     this.paused = false;
     this.ui.bindPause({ toggle: () => this.setPause(!this.paused), resume: () => this.setPause(false), restart: () => { this.setPause(false); this.startRun(true); }, mute: () => this.audio?.toggleMute() ?? false });
@@ -377,6 +379,7 @@ export class Game {
   /** lay the crumbs of the safe way through threat h: the free lane nearest him (step aside), an arc over it (jump), a line
    *  low under it (slide). Other threats close by keep their lanes out of it. */
   trail(clip, h) {
+    if (h.layTrail) return h.layTrail(clip, this.pickups);
     if (h.noTrail) return;      // (the owner: "they don't really come at him" - here the cheese runs on into them: he has to break away himself)
     const pl = this.player, sp = clip.speed, s0 = Math.max(clip.s + 6, h.sHit - 1.0 * sp), s1 = h.sHit + (h.zone?.[1] ?? 1) + 3, pk = this.pickups;
     const taken = _taken; taken.clear(); for (const l of h.lanes) taken.add(l);
@@ -404,7 +407,18 @@ export class Game {
     const L = this.app.gfx.look, sd = side * facing; if (sd <= 0) L.edgeL = 1; if (sd >= 0) L.edgeR = 1;      // (the light at the edge it passed: drawn by the grade, on the game's clock)
   }
 
-  onInput(type) {
+  onInput(type, stroke) {
+    if (type === 'extend') {
+      // Only continue a deliberate sweep out of a two-lane obstruction.
+      // On open ground one swipe always means one lane.
+      const step = stroke?.cross;
+      if (step && !this.paused && this.state === 'play' && this.clip === step.clip &&
+          !this.player.locked && this.player.lane === 0 && !step.h.passed &&
+          this.clip.s < step.h.sHit && !this.clip.hazards.some(h =>
+            !h.off && !h.passed && h.locked && h.kind === 'lane' && h.lanes.includes(step.dest) &&
+            h.sHit - this.clip.s < this.clip.speed * 0.45)) this.player.input(step.dir);
+      return;
+    }
     if (type === 'pause') { this.setPause(!this.paused); return; }
     if (this.paused) return;
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
@@ -413,15 +427,23 @@ export class Game {
     if (type !== 'tap' && (this.state === 'fail' || (this.state === 'play' && this.clip.type === 'cine'))) this.pend = { type, t: this.clockT, open: this.state === 'fail' && this.rewound };      // (open: made while the iris opens on the restart - it is done as he runs)
     if (this.state !== 'play') return;
     if (this.clip.type === 'cine') { if (this.clip.skippable && type === 'tap' && this.clip.t > 1.0) { this.clip.onExit?.(this, this.clip); this.nextClip(); } return; }
-    if (type === 'tap') return;
     if (this.clip.type !== 'run') return;
+    if (type === 'tap') type = 'up';
     let dir = type;
     if (type === 'left' || type === 'right') {
       // swipes are screen-relative: if the camera is looking back at the hero, mirror them
       const f = this.clip.frame, d = this.director.right.x * f.rx + this.director.right.z * f.rz;
       if (d < 0) dir = type === 'left' ? 'right' : 'left';
+      const lane = this.player.lane;
+      if (stroke && !stroke.extended && !this.player.locked && lane === (dir === 'left' ? 1 : -1)) {
+        const clip = this.clip;
+        const h = clip.hazards.find(h => !h.off && !h.passed && h.locked && h.kind === 'lane' &&
+          h.lanes.length === 2 && h.lanes.includes(0) && h.lanes.includes(lane) &&
+          h.sHit > clip.s && h.sHit - clip.s < clip.speed * 1.15);
+        if (h) stroke.cross = { clip, h, dir, dest: -lane };
+      }
     }
-    this.player.input(dir);
+    this.player.input(dir, this.clip.lastNeed?.steerWindow);
   }
 
   placeMouse(f) {

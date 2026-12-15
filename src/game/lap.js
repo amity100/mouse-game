@@ -262,7 +262,7 @@ export function buildLap(game, X) {
     sk(b, -0.3, -0.1, 0.96, H2 - 0.14, 0.05, 0x9a7a4c); sk(b, -3.6, 1.5, 0.82, 0.5, -0.22, 0x8c6c40); skFlat(b, -3.6, -2.7, 0.8, -2.2, 0xa5844f);
     [[-1.0, -3.1], [0.4, -3.5], [-2.3, -4.9], [-0.4, -2.6], [-4.9, -5.3], [-2.9, -6.2]].forEach(([x, z], i) => K.potato(b, x, 0, z, 0.9 + 0.2 * ((i * 7) % 3) / 2, i));
     K.crate(b, -5.9, 0, 3.6, { ry: 0.14, kind: 'onion', seed: 7, w: 4.6, d: 4.0 });
-  }, { solid: true, snd: 'thud' });
+  }, { solid: true, snd: 'thud', lat: L.lane + 0.36 });
   // (N3: a crate put down askew across the left and the middle lane, on the range side between the two cooks - and the aubergines'
   //  crate gone over at the range's foot)
   const N3 = gate('N3', sN(1.0), 'lane', [-1, 0], 'crate2', (b) => {      // (v72: on the RANGE side - left and middle - so the way past it is to the right, out in the open: never in behind the first cook's back)
@@ -273,10 +273,10 @@ export function buildLap(game, X) {
   const N4 = cookGate('N4', cooks[1], 17.2, 0.5, true);
   // (N5: by the bread oven, where the flour is kept: a sack slid off its pile, right across - not square: as it fell)
   const SACK_N = (b) => { b.push([0, 0, 0], [0, Math.PI, 0]); LP.sack(b); b.pop(); };      // (in the north aisle the pile it fell off stands at the prep table's foot, his right: the range is on his left)
-  const N5 = gate('N5', sN(35), 'low', [-1, 0, 1], 'sack', SACK_N, { h: 1.6, snd: 'thud', yaw: 0.13 });
+  const N5 = gate('N5', sN(33.55), 'low', [-1, 0, 1], 'sack', SACK_N, { h: 1.6, snd: 'thud', yaw: 0.13 });
   // (N6: the oven's firewood - the stack at the table's foot has let go and the billets lie over the way, every one its own way.
   //  A bound and a stride on from the sack: even off the latest of jumps over that he is down in time to go again)
-  const N6 = gate('N6', N5.sHit + 12.6, 'low', [-1, 0, 1], 'logs', (b) => {
+  const N6 = gate('N6', N5.sHit + 14.65, 'low', [-1, 0, 1], 'logs', (b) => {
     [[-3.7, -0.5, 0.12, 5.6, 0.82, 0, 0, 1], [1.7, 0.6, -0.2, 6.0, 0.78, 0, 0, 2], [4.7, -0.8, 0.42, 4.2, 0.7, 0, 0, 3], [-0.9, -1.4, -0.06, 4.6, 0.66, 0, 0, 4], [-2.3, 1.0, 0.36, 4.4, 0.6, 0.3, 0.13, 5], [-6.9, 0.7, -0.5, 4.8, 0.75, 0, 0, 6]]
       .forEach(([x, z, ry, len, r, y, rz, sd]) => K.billet(b, x, y, z, { len, r, ry, rz, seed: sd }));
     for (const [x, y, z, r, sd] of [[-9.9, 0, 1.2, 0.8, 7], [-8.4, 0, 1.0, 0.75, 8], [-9.2, 1.36, 1.1, 0.72, 9], [-9.8, 0, -3.9, 0.7, 10]]) K.billet(b, x, y, z, { len: 5.4, r, ry: H2 + 0.05 * (sd - 8), seed: sd });      // what is left of the stack
@@ -552,7 +552,7 @@ export function buildLap(game, X) {
       // (4) the sack and the firewood: the rat went over them. The chef - on his tail, his eyes on the rat - does not
       if (play && !HN.crash && c.s > LAST.sHit + 11 + 2.4 * smooth(R.near)) {      // (he is a lens's length behind: at the first of the two by now)
         HN.crash = true; R.gone = true; R.D = 0; HN.slamT = -1;
-        g.audio?.sfx('thud', 1.3); g.audio?.sfx('crash', 1.0); g.audio?.sfx('clatter', 0.9); dir.shake(0.55); dir.impact(0.45, 0, 0.5); navigator.vibrate?.(60); g.flash = Math.max(g.flash, 0.3);
+        g.audio?.sfx('thud', 1.3); g.audio?.sfx('crash', 1.0); g.audio?.sfx('clatter', 0.9); dir.shake(0.34); dir.impact(0.27, 0, 0.36); navigator.vibrate?.(40); g.flash = Math.max(g.flash, 0.13);
         voice(g, 'NOOO!', 1.35, 22); HN.side = 1; HN.look = 0.55; fly.go(g, c); LOG('chef-crash', 's=' + c.s.toFixed(1));
       }
     },
@@ -564,18 +564,20 @@ export function buildLap(game, X) {
     b.fadd(F.cyl(1.0, 1.0, 0.8, 10), { pos: [0, 0.4, 0], color: 0xe6dfd2, color2: 0xfdfbf6, rough: 0.9, tone: 0.1 });
     b.fadd(F.lathe([[1.0, 0.75], [1.3, 1.4], [1.38, 2.5], [1.12, 3.1], [0, 3.22]], 10), { color: 0xefe9de, color2: 0xffffff, rough: 0.9, tone: 0.12, jit: 0.02 });
   });
-  toque.scale.setScalar(1.55); toque.visible = false; scene.add(toque);
+  toque.scale.setScalar(1.38); toque.visible = false; scene.add(toque);
   const FLY = { t: -1, puff: 0, s0: 0, items: [{ m: toque, hat: true }, { m: pan }] };
   for (const it of FLY.items) { it.a = V(); it.b = V(); it.d = V(); }
   const fly = {
     hide() { FLY.t = -1; toque.visible = false; },
     go(g, c) {
-      const side = pl.lane > 0 ? -1 : 1; FLY.t = 0; FLY.puff = 0; FLY.s0 = c.s;
+      // The pan keeps its forward momentum outside the turn. Skidding on
+      // the inside used to carry it straight back into the mouse's lane.
+      FLY.t = 0; FLY.puff = 0; FLY.s0 = c.s;
       // (the hat from over the lens; the pan from BESIDE it - 9 behind him and wide, so it comes into the picture at its edge
       //  and is a pan from its first frame. Thrown from where the lens is it was a dark dome over half the picture)
-      [[23, 7.2, 15, 0.8, 6, 15, 0.4], [14, -5.2, 9.5, 0.62, 4, 9, 1.05]].forEach(([ahead, lat, y0, dur, arc, back, k0], i) => {
+      [[23, 9.8, 15, 0.8, 6, 15, 0.45], [13, -6.65, 9.5, 0.62, 4, 9, 0.86]].forEach(([ahead, lat, y0, dur, arc, back, k0], i) => {
         const it = FLY.items[i], fb = PL.at(Math.min(PL.length, c.s + ahead), _h), f0 = PL.at(Math.max(0, c.s - back), _g);
-        it.a.set(f0.x + f0.rx * lat * side * k0, y0, f0.z + f0.rz * lat * side * k0); it.b.set(fb.x + fb.rx * lat * side, 0, fb.z + fb.rz * lat * side); it.d.set(fb.fx, 0, fb.fz);
+        it.a.set(f0.x + f0.rx * lat * k0, y0, f0.z + f0.rz * lat * k0); it.b.set(fb.x + fb.rx * lat, 0, fb.z + fb.rz * lat); it.d.set(fb.fx, 0, fb.fz);
         it.dur = dur; it.arc = arc; it.spin = (i % 2 ? -1 : 1) * (7 + 2 * i); it.down = false; it.m.visible = true; it.m.position.copy(it.a);
       });
     },
@@ -583,7 +585,7 @@ export function buildLap(game, X) {
       if (FLY.t < 0) return; const t = (FLY.t += dt);
       // the flour: it bursts where he went down and rolls on after the rat - past the lens, either side of the way, thinning
       if (t < 0.62 && g.state === 'play') { FLY.puff -= dt; if (FLY.puff <= 0) { FLY.puff = 0.045; const u = t / 0.62, f = PL.at(clamp(FLY.s0 - 17 + 40 * u, 0, PL.length), _f);
-        for (const sd of [-1, 1]) { const lat = sd * (3 + 5.5 * u) + (Math.random() - 0.5) * 3; g.fx.flour(f.x + f.rx * lat, 0.6 + 4 * Math.random(), f.z + f.rz * lat, 7, 5 - 2 * u); } } }
+        for (const sd of [-1, 1]) { const lat = sd * (5.4 + 4 * u) + (Math.random() - 0.5) * 1.8; g.fx.flour(f.x + f.rx * lat, 0.65 + 2.5 * Math.random(), f.z + f.rz * lat, 4, 3.6 - 1.6 * u); } } }
       for (const it of FLY.items) {
         const m = it.m, u = t / it.dur; if (!m.visible) continue;
         if (u < 1) { m.position.lerpVectors(it.a, it.b, u); m.position.y = lerp(it.a.y, it.hat ? 0.2 : 0.05, u * u) + it.arc * 4 * u * (1 - u) * (1 - 0.5 * u); m.rotation.set(it.spin * t, 0.8 * t, 0.6 * it.spin * t); continue; }
@@ -598,7 +600,7 @@ export function buildLap(game, X) {
           m.position.set(q.x + it.d.x * on, 0.2 + 2.2 * Math.abs(Math.sin(Math.PI * Math.min(t2, 0.56) / 0.28)) * Math.exp(-5 * t2) + 1.3 * k, q.z + it.d.z * on);
           m.rotation.set(lerp(it.spin * it.dur, Math.round(it.spin * it.dur / TAU) * TAU, k), 0.8 * it.dur + 1.5 * k, lerp(0.6 * it.spin * it.dur, Math.round(0.6 * it.spin * it.dur / TAU) * TAU + 1.5, k));
         } else {      // the pan: flat on the tiles, skidding on along the way, turning as it goes - it rings, slower and slower
-          const k = 1 - Math.exp(-3.2 * t2), on = 9 * k, e = Math.exp(-5 * t2);
+          const k = 1 - Math.exp(-3.2 * t2), on = 6 * k, e = Math.exp(-5 * t2);
           m.position.set(q.x + it.d.x * on, 0.02 + 0.5 * e * Math.abs(Math.sin(t2 * 21)), q.z + it.d.z * on);
           m.quaternion.setFromEuler(_eu.set(0.16 * e * Math.sin(t2 * 30), 2.2 + 6.5 * k, 0.12 * e * Math.sin(t2 * 26), 'YZX'));
         }
@@ -639,7 +641,21 @@ export function buildLap(game, X) {
       // the chef on his tail: the frame opens up behind him - the pan on the tiles is in it. (Round the west sweep, where the lens
       // already swings wide of the aisle, it opens up less.)
       cam.dist += 4.2 * smooth(R.near) * (1 - 0.6 * win(c.s, sU0 + 8, sU1 - 6, 10, 10));
-      cam.turn *= 1 + 2.5 * win(c.s, sU0 - 8, sU1 - 4, 10, 14);      // (round the long sweep the lens looks well into it: what lies across it is seen a good second off)
+      // Sample the road across each bend instead of magnifying a short
+      // heading change. Frame the exit before the actor crosses the aisle.
+      const west = win(c.s, sU0 - 13, sU1 + 6, 13, 14);
+      const east = win(c.s, sNE - 17, END, 14, 10);
+      const bend = Math.max(west, east);
+      if (bend > 0) {
+        const next = PL.at(c.s + 15, _g);
+        const delta = next.heading - c.frame.heading;
+        cam.turn = lerp(cam.turn, Math.atan2(Math.sin(delta), Math.cos(delta)) * 1.4, bend);
+        cam.height += 2.6 * west + 4.4 * east;
+        cam.fovH += 4.4 * west + 6.5 * east;
+        cam.follow -= 0.26 * bend;
+        cam.lookY += 0.6 * east;
+        cam.ahead -= 4.5 * bend;
+      }
     },
     onUpdate(g, c, dt) {
       // (the hot line: the cooks at the range and at the prep table stand back to back with forty centimetres between them. The lens
@@ -670,13 +686,15 @@ export function buildLap(game, X) {
     // I. the delivery: left of the crate - right, past the flour - right again, past the cheese - over the leeks - left of the lemons
     line(sSlam0 + 9, A1.sHit - 15.4, 0); line(A1.sHit - 10.2, A1.sHit + 2.8, -1);
     line(A2.sHit - 9.6, A3.sHit - 12.6, 0); line(A3.sHit - 7.6, A3.sHit + 5.4, 1);
-    arc(A4, 1); line(A4.sHit + 6.6, A4.sHit + 9.3, 1); line(A5.sHit - 6.4, W1.sHit - 16.4, 0);
+    arc(A4, 1); line(A4.sHit + 6.6, A4.sHit + 9.3, 1); line(A5.sHit - 6.4, W1.sHit - 24, 0);
     // II. the washed floor: round the outside of the bend
-    line(W1.sHit - 11.2, N1.sHit - 6.5, -1);
+    pk.add(clip, W1.sHit - 21.3, -0.5);
+    line(W1.sHit - 18.7, N1.sHit - 6.5, -1);
     // III. the hot line: under the oven door - between the cook and the crates - right of the crate - back past the second cook - over, and over
     line(N1.sHit - 3.9, N1.sHit + 3.9, -1, 0.7); line(N1.sHit + 6.5, N1.sHit + 6.6, -1); line(N2.sHit - 7.4, N2C.sHit + 3.4, 0);
-    line(N3.sHit - 4.0, N3.sHit + 5, 1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
-    arc(N5, 0); arc(N6, 0); line(N6.sHit + 6.5, END - 27, 0);
+    line(N3.sHit - 9.0, N3.sHit + 5, 1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
+    arc(N5, 0); pk.add(clip, (N5.sHit + N6.sHit) / 2, 0); arc(N6, 0);
+    line(N6.sHit + 6.5, END - 9, 0);
   }
   // (his crumbs lie in aisles the kitchen run and the table look down on: only while he runs the lap. And the crumbs of the run that
   //  follows lie on the lap's own first strides: not until he comes round to them.)
