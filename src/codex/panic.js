@@ -57,9 +57,9 @@ export function directBrigade(workers, glance) {
         if (bag) start.copy(bag.position);
       }
       const p = w === dishes ? turn.move(h, s, t) : stand(h, t);
-      const recoil = pulse(d, 0, 3.7, 7, 15);
+      const recoil = pulse(d, 0, 2.15, 4.25, 10.5);
       const shout = pulse(d, 1, 5, 9, 16);
-      const notice = between(d, 0, 5);
+      const notice = between(d, 0, 2.6);
       const look = 1 - 0.65 * between(s, S.edge + 15, S.cart);
       const back = w === sauce || w === fry;
       HP.guard(p, t, 0.65, w.ph);
@@ -76,7 +76,7 @@ export function directBrigade(workers, glance) {
         p.headP += 0.27;
         p.lookX += side * 0.75;
       } else glance(h, mouse.root.position, look);
-      const reach = pulse(s, S.spill - 2, S.spill + 10, S.spill + 14, S.plates + 2);
+      const reach = pulse(s, S.spill + 4, S.spill + 9.4, S.spill + 11.5, S.plates - 2.1);
       if (w === pastry) {
         const fall = between(d, 1, 9);
         bag.position.copy(start);
@@ -84,6 +84,7 @@ export function directBrigade(workers, glance) {
         bag.rotation.z = lerp(0.12 - start.x * 0.019, start.x > 0 ? 1.54 : -1.54, fall);
         p.lean += 0.26 * reach;
         p.bend += 0.45 * reach;
+        p.aRe += 0.63 * pulse(s, 115, 121, 137, 142) + 0.16 * pulse(s, 73, 76, 80, 85);
         p.aLp += 0.85 * reach;
         p.aLa += 0.42 * reach;
         p.mouth += 0.47 * reach;
@@ -104,9 +105,15 @@ export function directBrigade(workers, glance) {
         p.aRp += 0.64 * fear;
         turn.apply(h, dt);
       } else h.apply(dt);
-      const letGo = 1 - between(d, 0.2, 6.4);
+      const letGo = 1 - between(d, 0.2, 4.25);
       const hold = w === dishes ? h.root.localToWorld(localGrip.copy(left)) : left;
       touch(h, 1, hold.x, hold.y, hold.z, w === expo || w === dishes ? 1 : letGo);
+      if (w === prep) {
+        // Pull back as the chef winds up. The camera passes under the
+        // open hand before the cook points down the counter again.
+        const flinch = pulse(s, S.bite - 1, S.bite + 5, S.bite + 12, S.bite + 18);
+        touch(h, 1, -6.9, 20.8, -50.85, flinch, 'in');
+      }
       if (w === prep || w === fry) {
         touch(h, -1, right.x, w === prep ? lerp(right.y, 15.21, notice) : right.y, right.z);
       } else touch(h, -1, right.x, right.y, right.z, letGo);
@@ -139,8 +146,8 @@ function mopCorner(w, glance) {
       startQ.copy(mop.quaternion);
     }
     const notice = between(d, -31, -22),
-      pull = between(d, -23, -16.7),
-      recoil = between(d, -16, -8),
+      pull = between(d, -20.8, -16.7),
+      recoil = between(d, -16, -10.7),
       check = between(d, 1, 15);
     const p = stand(h, g.t);
     p.bend += 0.24 - 0.33 * recoil + 0.29 * check;
@@ -164,7 +171,7 @@ function mopCorner(w, glance) {
     for (const side of [-1, 1]) {
       const height = (side === 1 ? 11.61 : 15.95) - 3.65 * recoil;
       target.set(0, height, 0).applyQuaternion(mop.quaternion).add(mop.position);
-      touch(h, side, target.x, target.y, target.z);
+      touch(h, side, target.x, target.y, target.z, 1, 'in');
     }
   };
 }

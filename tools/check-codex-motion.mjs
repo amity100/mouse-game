@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as T from 'three';
 import { Models } from '../src/engine/models.js';
+import { L } from '../src/world/layout.js';
 import { Company } from '../src/codex/cast.js';
 import { SetPieces } from '../src/codex/set.js';
 import { point, S } from '../src/codex/route.js';
@@ -23,9 +24,27 @@ const g = {
 };
 g.set = new SetPieces(g, () => new T.Mesh());
 const cast = new Company(g);
+// Both hands point down in bind space, with their palms facing +Z.
+for (const h of g.people) {
+  for (const [i, side] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    const f = h.fingers[i];
+    assert.ok(f.thumb.position.x * side > 0);
+    assert.ok(f.index.position.x * side > 0 && f.little.position.x * side < 0);
+    assert.equal(new Set([f.index, f.f1, f.ring, f.little]).size, 4);
+  }
+}
+assert.ok(models.get('hand').bonesDef.find((b) => b.name === 'thumb').pos[0] < 0);
 const roles = ['chef', 'catcher', 'baker', 'boy', 'runner', 'helper', 'busboy', 'waiter', 'server'];
 const vec = new T.Vector3(),
   quat = new T.Quaternion();
+const toward = new T.Vector3();
+const palm = (h, side) => {
+  const hand = h.B[side > 0 ? 'handL' : 'handR'];
+  return vec.set(0, 0, 1).applyQuaternion(hand.getWorldQuaternion(quat));
+};
 const contact = (actor, side, obj, x, y, z, maxGap, lift = 0) => {
   const grip = vec.set(x, y, z).applyQuaternion(obj.quaternion).add(obj.position);
   grip.y += lift;
@@ -52,6 +71,28 @@ for (const hz of [30, 60, 90]) {
     g.app.camera.position.copy(g.mouse.root.position);
     g.set.update(s, g.t, dt);
     cast.update(dt);
+    if (s > 52 && s < 56) for (const side of [1, -1]) assert.ok(palm(cast.baker, side).y < -0.92);
+    if (s > 72 && s < 74) assert.ok(palm(cast.baker, -1).y < -0.89);
+    if (s > S.bite + 5 && s < S.bite + 10.6) assert.ok(palm(cast.chef, -1).y < -0.82);
+    if (s > S.bite + 6 && s < S.bite + 11) {
+      const prep = cast.crowd.workers[0].h;
+      assert.ok(prep.handPos(1).z < -49, 'hand in the path of the camera');
+    }
+    if (s > S.plates - 3.9 && s < S.plates - 2.2) assert.ok(palm(cast.busboy, -1).y < -0.88);
+    if (s > S.waiter - 25 && s < S.waiter - 16) for (const side of [1, -1]) assert.ok(palm(cast.waiter, side).y > 0.92);
+    if (s > S.plates - 11 && s < S.plates + 5) {
+      for (const side of [1, -1]) {
+        const f = cast.busboy.fingers[side === 1 ? 0 : 1];
+        for (const tip of [f.f2, f.indexTip]) {
+          tip.localToWorld(vec.set(0, -0.9, 0.1));
+          if (vec.z < L.A.z1) assert.ok(vec.y >= L.A.top, 'fingertip below the counter at ' + s);
+        }
+      }
+    }
+    // Hold the anticipation pose until the last few units of each strike.
+    if (s > 70 && s < 70.8) assert.ok(g.set.pin.position.y > 23);
+    if (s > 73.65 && s < 74.1) assert.ok(g.set.pin.position.y < 13.9);
+    if (s > S.trap - 7.6 && s < S.trap - 6.9) assert.ok(g.set.cover.position.y > 7);
     if (s > S.table && s < 68) contact('chef', -1, g.set.ladle, 0, 0, 0, 0.48);
     if (s > S.bite + 1.5 && s < S.bite + 3) contact('chef', -1, g.set.bowl, -2.3, 1.86, 0.6, 0.54, 0.24);
     if (s > S.turn && s < S.waiter + 5) contact('waiter', -1, g.set.dish, 0, -0.55, 0, 0.36);
@@ -62,6 +103,10 @@ for (const hz of [30, 60, 90]) {
     if (s > S.dough && s < S.dough + 8) assert.ok(g.set.pin.position.y < 13.7);
     if (s > S.trap - 2.5 && s < S.trap) {
       const bowl = g.set.cover.position;
+      for (const side of [1, -1]) {
+        toward.subVectors(bowl, cast.catcher.handPos(side)).normalize();
+        assert.ok(palm(cast.catcher, side).dot(toward) > 0.72);
+      }
       assert.ok(bowl.y < 2.26 && (bowl.z - f.z) * g.trapSide > 1.2);
     }
     if (s > S.land && s < S.end) assert.ok(cast.chef.root.visible);

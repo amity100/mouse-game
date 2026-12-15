@@ -7,6 +7,9 @@ import { clamp, lerp } from '../engine/util.js';
 import { S, between, pulse } from './route.js';
 
 const PI = Math.PI;
+// Leave the chef a clear line past the pot to reach the tomato bowl.
+const stoveX = -5.46,
+  stoveZ = -35.93;
 const box = (b, x, y, z, w, h, d, color, rot = [0, 0, 0], metal = 0) =>
   b.fadd(F.box(w, h, d), { pos: [x, y, z], rot, color, rough: metal ? 0.32 : 0.76, metal, tone: 0.17 });
 function faceted(fn) {
@@ -96,7 +99,7 @@ export class SetPieces {
       P.flourPile(b, -36, 13, -46, 0.82);
       box(b, -7.6, 13.15, -39.4, 6.25, 0.33, 4.8, 0x945436, [0, 0.13, 0]);
       P.cheeseWheel(b, -7.4, 13.32, -39.1, { cut: true, r: 1.96 });
-      P.pot(b, -3.2, 13, -36.4, { r: 1.96, h: 2.76, color: P.C.copper, inside: 0x992b13 });
+      P.pot(b, stoveX, 13, stoveZ, { r: 1.78, h: 2.76, color: P.C.copper, inside: 0x992b13 });
       P.plateStack(b, -11, 13, -36.4, 4, 1.85);
       P.basilPot(b, 15, 13, -37.3, 1.18);
       P.plateStack(b, 34.1, 13, -39.25, 6, 2.65);
@@ -168,28 +171,32 @@ export class SetPieces {
     // Pivot around the handle that remains in the baker's hand. The free
     // end traces a larger arc. A short rebound settles it on the worktop.
     const stop = between(s, 54, 57.5);
-    const up = between(s, 58.3, 65.2);
-    const down = between(s, 68.6, 73.6);
+    const up = between(s, 58.35, 62.65);
+    const down = between(s, 70.85, 73.6);
     const raised = up - down;
+    // The elbow leads. The tip continues to rise for a few frames
+    // and stays behind the fist until the last part of the stroke.
+    const pinTip = between(s, 59.05, 63.6) - between(s, 71.38, 73.7);
+    const load = pulse(s, 63.1, 66.7, 68.9, 72.6);
     const rebound = Math.sin(Math.PI * between(s, 73.6, 75.2));
     const drift = between(s, 75, 82);
     const roll = 0.88 * Math.sin(4.6 * t) * (1 - stop);
     this.pin.rotation.set(
       roll / 0.54,
-      0.59 * raised + 0.17 * down - 0.24 * drift,
-      -1.05 * raised - 0.05 * rebound,
+      -0.97 * pinTip + 0.17 * down - 0.24 * drift,
+      -0.89 * pinTip - 0.05 * rebound,
       'YXZ',
     );
     this.pin.position.set(-3.65, 0, 0).applyQuaternion(this.pin.quaternion);
-    this.pin.position.x += -27.35 + 0.62 * raised + 0.36 * drift;
-    this.pin.position.y += 13.82 + 8.65 * raised - 0.24 * down + 0.09 * rebound;
-    this.pin.position.z += -46.8 + roll - 3.54 * raised + 3.83 * down - 0.31 * drift;
-    const settle = between(s, 65, 73),
+    this.pin.position.x += -27.35 + 1.03 * raised - 0.47 * load + 0.36 * drift;
+    this.pin.position.y += 13.82 + 7.97 * raised - 0.42 * load - 0.24 * down + 0.09 * rebound;
+    this.pin.position.z += -46.8 + roll - 0.64 * raised + 0.56 * load + 3.83 * down - 0.31 * drift;
+    const settle = between(s, 66, 70),
       orbit = t * 4.2;
     this.ladle.position.set(
-      -3.2 + lerp(0.78 * Math.cos(orbit) + 0.26, -1.66, settle),
+      stoveX + lerp(0.78 * Math.cos(orbit) + 0.26, -1.47, settle),
       17.45 + 0.24 * Math.sin(2 * orbit) * (1 - settle) - 0.78 * settle,
-      -36.4 + lerp(0.69 * Math.sin(orbit) + 0.46, 0.47, settle),
+      stoveZ + lerp(0.69 * Math.sin(orbit) + 0.46, 0.47, settle),
     );
     this.ladle.rotation.set(
       0.12 - 0.12 * Math.sin(orbit) * (1 - settle),
@@ -197,7 +204,7 @@ export class SetPieces {
       0.12 * Math.cos(orbit) * (1 - settle) + 0.5 * settle,
     );
     if (s > S.table && s < S.bite + 19 && dt && Math.floor(t * 2.4) !== Math.floor((t - dt) * 2.4))
-      g.fx.steam(-3.2, 15.7, -36.4, 1, 0.9);
+      g.fx.steam(stoveX, 15.7, stoveZ, 1, 0.9);
     const spill = between(s, S.bite + 1.4, S.bite + 11);
     this.bowl.position.set(0.55 + 2.25 * spill, 13 + 2.4 * spill, -39.3 + 0.9 * spill);
     this.bowl.rotation.set(-0.38 * spill, 0, -1.58 * spill);
@@ -225,10 +232,10 @@ export class SetPieces {
       if (i === 4) {
         const a = s - S.bite;
         const pick = between(a, 0.9, 3.6),
-          pull = between(a, 3.6, 8.1);
+          pull = between(a, 4.5, 8.1);
         const fling = clamp((a - 8.1) / 2.5) ** 2;
-        const flight = clamp((a - 10.6) / 8.9);
-        const roll = between(a, 19.5, 26);
+        const flight = clamp((a - 10.6) / 6.05);
+        const roll = between(a, 16.65, 24);
         m.position.set(
           1.9 - 3.12 * pick + 1.72 * pull + 2.2 * fling + 10.21 * flight + 3.3 * roll,
           15.2 +
@@ -299,14 +306,17 @@ export class SetPieces {
     // his grip and checks underneath a moment too late.
     const side = g.trapSide ?? 1;
     const d = s - S.trap;
-    const crouch = between(d, -23, -9);
-    const lunge = between(d, -11, -2.6);
-    const peek = between(d, 4, 12);
+    // A fast crouch followed by a short weight shift before the catch.
+    // Both the performer's feet and the bowl use the same impact time.
+    const crouch = (this.crouch = between(d, -22, -13.5));
+    const lunge = (this.lunge = between(d, -6.8, -2.6));
+    const peek = (this.peek = between(d, 3, 9));
+    const draw = pulse(d, -13.5, -9.5, -8, -4.5);
     const bounce = Math.sin(Math.PI * between(d, -2.6, 0));
     this.cover.visible = this.coverShadow.visible = s > S.cart + 22 && d < 53;
     this.cover.position.set(
       -54.1 + 1.65 * (1 - crouch) - 0.75 * lunge,
-      14.8 - 7.35 * crouch - 5.48 * lunge + 0.23 * bounce + 1.91 * peek,
+      14.8 - 7.35 * crouch - 5.48 * lunge + 0.39 * draw + 0.28 * bounce + 1.91 * peek,
       -25.3 + side * (2.4 - 0.28 * crouch - 0.59 * lunge + 1.63 * peek),
     );
     this.cover.rotation.set(
@@ -322,7 +332,7 @@ export class SetPieces {
     this.sack.scale.set(0.69, 1.05, 1);
     this.sack.rotation.z = 1.56 * drop;
     const w = s - S.waiter;
-    const alarm = pulse(w, -22, -15, -11, 4);
+    const alarm = pulse(w, -21, -17.1, -14, -5.5);
     const carry = between(w, -72, -17);
     const bob = 0.083 * Math.sin(carry * 13.4) + 0.045 * Math.sin(t * 3.3);
     this.dish.position.set(
@@ -353,7 +363,7 @@ export class SetPieces {
     });
     const fall = clamp((s - S.pot + 19) / 16),
       skid = between(s, S.pot - 6, S.pot + 7);
-    const lift = between(s, S.pot - 34, S.pot - 22);
+    const lift = between(s, S.pot - 29, S.pot - 23);
     this.pot.position.set(
       10 + fall + 2 * skid,
       13 + 0.73 * lift - 12 * fall * fall,

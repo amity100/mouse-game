@@ -31,9 +31,13 @@ The build writes `preview/index.html` for HTTP and `preview/TOPO-Codex-Offline.h
 
 The staff use the original human rig and pose library. `src/codex/cast.js` coordinates each task with the prop transforms in `set.js`. The foot placements in `motion.js` follow the distance travelled by each person. Each hand blends between its free pose and a contact point on the corresponding prop.
 
+The Codex cast uses a local copy of the hand rig in `src/codex/hands.js`. It mirrors the mesh and bind pose together, gives each finger its own knuckles and shares palm rotation between the forearm and wrist. During a reach, the arm solver accounts for the offset from the wrist to the contact pad. The baker presses down on the worktop, the waiter supports his plates from below and the cook holds the bowl from both sides.
+
+The pin and bowl accelerate late in the movement. The crew signal their intent with a weight shift or a raised arm before the fast part begins. Their impact times and the input windows stay fixed.
+
 The reference for the early table chase is the last build before the tutorial on `faceted-style` at `b57a459`. The Codex opening retains its own route and controls. `panic.js` interrupts tasks where the background staff are in their animation cycles. The first shout carries down the counter. The nearer actors track the mouse, the cooks at the stoves turn toward the noise, and the dishwasher backs away from the sink. The chef follows the mouse all the way to the doors.
 
-Run `node tools/check-codex-motion.mjs` to check joint continuity and hand placement for nine characters at 30, 60 and 90 simulation steps per second. The test uses the local character pack. It does not require a browser or a running server.
+Run `node tools/check-codex-motion.mjs` to check handedness, palm direction, prop contact, strike timing and joint continuity for nine characters at 30, 60 and 90 simulation steps per second. The test uses the local character pack. It does not require a browser or a running server.
 
 ### Playtest
 

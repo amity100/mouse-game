@@ -6,6 +6,7 @@ import { lookAt } from '../game/actors.js';
 import { lerp, noise1, clamp } from '../engine/util.js';
 import { S, between, pulse } from './route.js';
 import { directBrigade } from './panic.js';
+import { castModels, fingers } from './hands.js';
 import { stand, touch, Steps } from './motion.js';
 
 const PI = Math.PI;
@@ -26,7 +27,8 @@ function glance(h, m, k) {
 export class Company {
   constructor(g) {
     this.g = g;
-    this.crowd = buildCrowd(g);
+    const models = castModels(g.app.models);
+    this.crowd = buildCrowd({ app: { models }, people: g.people, scene: g.scene });
     this.crowd.workers.forEach((w) => {
       w.alarm = 0;
       w.lines = null;
@@ -36,9 +38,21 @@ export class Company {
     porter.h.root.rotation.y = porter.home = -PI / 2;
     porter.short = true;
     directBrigade(this.crowd.workers, glance);
-    const cast = makeCast(g.app.models, g.people);
+    // Some background actors skip a frame. Apply wrist roll only once
+    // per fresh arm pose, including during a paused camera redraw.
+    for (const w of this.crowd.workers) {
+      const update = w.update;
+      w.update = (dt, scene) => {
+        for (const arm of w.h.j.arms) arm.roll = null;
+        update(dt, scene);
+        fingers(w.h, scene.t);
+      };
+    }
+    this.leads = [];
+    const cast = makeCast(models, g.people);
     const at = (type, x = 0, z = 0, yaw = 0) => {
       const h = cast[type]();
+      this.leads.push(h);
       g.scene.add(h.root);
       h.root.position.set(x, 0, z);
       h.root.rotation.y = yaw;
@@ -101,12 +115,12 @@ export class Company {
     );
     this.unload = new Steps(
       [
-        [S.plates - 34, 26.7, -30.8, 3.64],
-        [S.plates - 11, 30.3, -30.65, 3.11],
+        [S.plates - 34, 26.7, -28.45, 3.64],
+        [S.plates - 11, 30.3, -29.6, 3.11],
         [S.plates + 3, 30.8, -30.8, 2.95],
-        [S.plates + 15, 28.3, -29.2, 2.42],
-        [S.lid - 29, 26.5, -30.7, 1.54],
-        [S.lid - 20, 30.45, -30.5, 1.44],
+        [S.plates + 15, 28.3, -25.55, 2.42],
+        [S.lid - 29, 26.5, -26.85, 1.54],
+        [S.lid - 20, 30.45, -27.65, 1.44],
         [S.lid - 10, 29.7, -31.85, 1.45],
         [S.lid + 4, 29, -31.91, 1.29],
       ],
@@ -164,8 +178,8 @@ export class Company {
         p = stand(h, t);
       const shift = pulse(s, 1, 6, 8, 16),
         pick = pulse(s, 9, 14, 18, 26);
-      const pull = between(s, 10, 17);
-      const recoil = pulse(s, 11, 16, 19, 28);
+      const pull = between(s, 10.3, 14.35);
+      const recoil = pulse(s, 10.8, 13.5, 15, 21);
       HQ.squat(p, 0.86 - 0.17 * pick - 0.52 * pull, 0.44 - 0.31 * pull, 1);
       p.twist = 0.13 * shift - 0.18 * pick;
       p.headP += 0.63 - 0.2 * pick;
@@ -178,7 +192,7 @@ export class Company {
       glance(h, m, pull);
       h.apply(dt);
       touch(h, 1, -76, 4.1, -63.05, 1 - pull);
-      touch(h, -1, -82 + 2.45 * shift, 4.44 + pick * 2.2, -63.9 + shift * 1.82, 1 - between(s, 13, 20));
+      touch(h, -1, -82 + 2.45 * shift, 4.44 + pick * 2.2, -63.9 + shift * 1.82, 1 - between(s, 12.2, 16.45));
     }
 
     if (active(this.baker, s < 145)) this.atDough(dt);
@@ -187,9 +201,9 @@ export class Company {
     if (active(this.runner, s > S.edge - 10 && s < S.cart + 51)) {
       const h = this.runner,
         p = this.push.move(h, s, t, 0, 0.05);
-      const brake = between(s, S.cart - 20, S.cart - 7);
+      const brake = between(s, S.cart - 17, S.cart - 10);
       const commotion = pulse(s, S.cart - 59, S.cart - 48, S.cart - 41, S.cart - 26);
-      const clear = between(s, S.cart - 8, S.cart + 5);
+      const clear = between(s, S.cart - 6, S.cart - 1);
       p.bend = 0.31 - 0.22 * brake + 0.08 * clear;
       p.lean += 0.14 - 0.25 * brake + 0.12 * clear;
       p.headP = 0.1;
@@ -207,7 +221,7 @@ export class Company {
       p.aRe = 1.53;
       p.gripL = p.gripR = 0.81 * (1 - clear);
       glance(h, m, pulse(s, S.cart - 24, S.cart - 11, S.cart + 4, S.cart + 13));
-      const stumble = pulse(s, S.cart - 6, S.cart + 3, S.cart + 6, S.cart + 22);
+      const stumble = pulse(s, S.cart - 6, S.cart - 0.6, S.cart + 2, S.cart + 13);
       HQ.startle(p, stumble, 0.37 * stumble, 1, 1);
       p.mouth += 0.45 * stumble;
       this.push.apply(h, dt);
@@ -216,35 +230,47 @@ export class Company {
           .set(-4.85, 12.75, -side * 1.68)
           .applyQuaternion(set.cart.quaternion)
           .add(set.cart.position);
-        const release = between(s, S.cart - 8 + side * 1.8, S.cart + 3 + side * 1.8);
-        touch(h, side, hand.x, hand.y, hand.z, 1 - release);
+        const release = between(s, S.cart - 8 + side * 1.25, S.cart - 0.7 + side * 1.25);
+        touch(h, side, hand.x, hand.y, hand.z, 1 - release, 'bar');
       }
     }
     if (active(this.busboy, s > S.plates - 34 && s < S.cart)) {
       const h = this.busboy,
         p = this.unload.move(h, s, t);
       const d = s - S.plates;
-      const reach = pulse(d, -14, -4, 0, 9);
-      const recover = pulse(d, 0, 6, 10, 20);
+      const reach = pulse(d, -9.45, -4, -2, 4.2);
+      const recover = pulse(d, -2.8, 1.8, 4, 13);
+      const load = pulse(d, -18, -13, -11, -6);
+      // He pulls his elbow back first, then lunges over the counter.
+      const brace = 1 - between(d, 16, 24);
+      p.aRp += 0.72 * brace + 0.35 * load;
+      p.aRa += 0.46 * load;
+      p.aRe += 0.98 * brace + 0.14 * load;
+      p.aLe += 0.88 * brace;
+      p.aLp += 0.46 * brace;
+      p.twist += 0.2 * load - 0.11 * reach;
       glance(h, m, pulse(d, -33, -25, 6, 20));
       p.bend += 0.52 * reach;
       p.lean += 0.19 * reach;
       p.mouth += 0.72 * pulse(d, -17, -12, -5, 3);
       p.eye += 0.35 * reach;
-      p.aLp += 1.48 * reach;
+      p.aLp += 1.26 * reach;
       p.aLa += 0.62 * reach;
       HQ.startle(p, recover, 0.28 * recover, 1, 1);
-      const recoil = pulse(s, S.lid - 23, S.lid - 15, S.lid - 14, S.lid + 1);
+      const recoil = pulse(s, S.lid - 22, S.lid - 18, S.lid - 16, S.lid - 7);
       glance(h, m, pulse(s, S.lid - 36, S.lid - 22, S.lid - 14, S.lid + 1));
       HQ.startle(p, recoil, recoil * (1 - recoil), -1, 0, 0.58);
       this.unload.apply(h, dt);
-      touch(h, -1, 30.5 + 2.1 * between(d, -6, 1), 13.55 + 4.3 * (1 - reach), -40.25, reach);
+      // Plant one hand at the edge before sweeping past the stack with the other.
+      const plant = pulse(d, -13, -7, -1, 6);
+      touch(h, 1, 26.35, 13.78 + 2.8 * (1 - plant), -36.25, plant, 'brace');
+      touch(h, -1, 29.4 + 1.75 * between(d, -6, 1), 13.55 + 4.3 * (1 - reach), -40.85, reach);
     }
     if (active(this.server, s > S.pot - 7 && s < S.doors + 7)) {
       const h = this.server,
         p = this.enter.move(h, s, t);
       const d = s - S.doors;
-      const surprise = pulse(d, -39, -31, -26, -11);
+      const surprise = pulse(d, -37, -32.5, -30, -19);
       glance(h, m, pulse(d, -42, -34, -21, -8));
       HQ.startle(p, surprise, 0.21 * surprise, 1, 1);
       HP.shout(p, t, 0.9 * surprise);
@@ -256,15 +282,15 @@ export class Company {
           .set(side * 4.9, 14, 0.56)
           .applyQuaternion(door.quaternion)
           .add(door.position);
-        touch(h, side, hand.x, hand.y, hand.z, k);
+        touch(h, side, hand.x, hand.y, hand.z, k, 'push');
       });
     }
     if (active(this.waiter, s > S.turn - 7 && s < S.waiter + 80)) {
       const h = this.waiter,
         p = this.serve.move(h, s, t, 0, 0.1);
       const d = s - S.waiter;
-      const see = pulse(d, -28, -21, -7, 6),
-        jolt = pulse(d, -22, -16, -14, -6);
+      const see = pulse(d, -27, -23.5, -8, 1),
+        jolt = pulse(d, -21, -17.1, -15, -9.6);
       p.bend = 0.09 - 0.1 * jolt;
       p.lean -= 0.11 * jolt;
       p.eye += 0.49 * see;
@@ -276,7 +302,9 @@ export class Company {
       p.aLp = 0.52 + 0.32 * jolt;
       p.aLe = 1.18;
       p.aLa = 0.3 + 0.36 * jolt;
-      const spill = pulse(d, -15, -6, -3, 13);
+      const spill = pulse(d, -13, -7.5, -5.8, 3);
+      p.headR -= 0.13 * pulse(d, -23, -20, -18, -15);
+      p.twist -= 0.1 * jolt - 0.12 * spill;
       p.aLp += 0.93 * spill;
       p.aLe -= 0.4 * spill;
       p.aLa += 0.71 * spill;
@@ -289,25 +317,25 @@ export class Company {
       this.serve.apply(h, dt);
       const dish = set.dish.position,
         plates = set.plates;
-      touch(h, -1, dish.x, dish.y - 0.55, dish.z, 1, true);
-      touch(h, 1, plates.x, plates.y - 0.56, plates.z, 1 - between(d, -14, -5), true);
+      touch(h, -1, dish.x, dish.y - 0.55, dish.z, 1, 'up');
+      touch(h, 1, plates.x, plates.y - 0.56, plates.z, 1 - between(d, -14, -8.9), 'up');
     }
     if (active(this.helper, s > S.waiter - 15)) {
       const h = this.helper,
         p = this.lift.move(h, s, t);
       const d = s - S.pot,
-        alarm = pulse(d, -28, -20, -15, 3);
+        alarm = pulse(d, -25, -21, -18, -8);
       p.bend = 0.26 - 0.14 * alarm;
       p.headP = 0.31;
       p.lookY = -0.21;
       HP.flinch(p, t, 0.53 * alarm, 0, 1.7);
       glance(h, m, alarm * 0.84);
       p.gripL = p.gripR = 0.7 * (1 - alarm);
-      const save = pulse(d, -16, -7, -4, 9);
+      const save = pulse(d, -15.3, -10.1, -8, 0);
       p.aRp += 0.75 * save;
       p.aRa += 0.63 * save;
       p.mouth += 0.51 * save;
-      const miss = pulse(d, -2, 6, 15, 26);
+      const miss = pulse(d, -2, 2, 6, 18);
       HQ.startle(p, miss, 0.15 * miss, 1, 1);
       HP.shout(p, t, miss * 0.82);
       this.lift.apply(h, dt);
@@ -316,25 +344,32 @@ export class Company {
           .set(-side * 2.13, 1.76, 0)
           .applyQuaternion(set.pot.quaternion)
           .add(set.pot.position);
-        touch(h, side, hand.x, hand.y, hand.z, 1 - between(d, -21 + side, -15 + side));
+        touch(h, side, hand.x, hand.y, hand.z, 1 - between(d, -21 + side, -15 + side), 'in');
       }
     }
+    for (const h of this.leads) if (h.root.visible) fingers(h, t);
   }
 
   atDough(dt) {
     const { s, t, set, mouse } = this.g,
       h = this.baker,
       p = stand(h, t);
-    const check = pulse(s, 53, 56, 57.6, 60);
-    const jump = pulse(s, 57.3, 60.8, 62, 68);
-    const watch = between(s, 54, 57.8);
-    const flail = pulse(s, 57, 63, 65, 73);
-    const strike = pulse(s, 68.3, 73.6, 75.5, 85);
-    const call = pulse(s, 81, 87, 89, 100);
-    const grip = 1 - between(s, 74, 80);
+    const check = pulse(s, 54, 55.8, 57.2, 59);
+    const jump = pulse(s, 57.2, 59.6, 60.35, 64.5);
+    const watch = between(s, 54.4, 56.4);
+    const flail = pulse(s, 57.2, 60.95, 62.1, 68);
+    const strike = pulse(s, 69.4, 73.55, 74.4, 80.2);
+    const call = pulse(s, 79.2, 83, 84.6, 91);
+    const grip = 1 - between(s, 74.25, 78);
     const press = clamp((set.pin.position.z + 47.5) / 5) * grip;
+    const load = pulse(s, 60, 64.6, 68.9, 72.8);
+    const settle = pulse(s, 73.55, 74.55, 74.95, 77.4);
+    p.twist += 0.14 * load - 0.15 * strike;
+    p.tilt += 0.045 * jump - 0.052 * load + 0.049 * strike;
+    p.side += 0.068 * settle;
+    p.headY -= 0.16 * pulse(s, 55, 57, 59, 62);
     p.lean = 0.065 + 0.09 * press - 0.19 * jump + 0.086 * strike;
-    p.bend = 0.2 + 0.13 * press + 0.19 * check - 0.34 * jump + 0.17 * strike;
+    p.bend = 0.2 + 0.13 * press + 0.19 * check - 0.34 * jump + 0.17 * strike + 0.056 * settle;
     p.headP = 0.38 - 0.16 * press - 0.16 * watch;
     p.lookY = -0.37 + 0.24 * watch;
     p.y -= 0.35 * press + 0.47 * check - 0.57 * jump + 0.56 * strike;
@@ -345,16 +380,17 @@ export class Company {
     p.headR += 0.04 * noise1(t * 1.3) - 0.14 * jump;
     HP.guard(p, t, watch, 3);
     // Her right arm flies up as the other one sends the pin spinning.
-    p.aRp += 0.57 * flail;
-    p.aRa += 0.73 * flail;
-    p.aRe -= 0.86 * flail;
+    p.aRp += 0.28 * flail;
+    p.aRa += 0.45 * flail;
+    p.aRe -= 0.49 * flail;
     p.aRa += 0.55 * strike;
     p.aRe -= 0.74 * strike;
     p.aLp += 0.93 * call;
     p.aLe -= 1.42 * call;
     p.aLa += 0.59 * call;
+    p.aLe += 1.27 * pulse(s, 72, 75, 77, 82);
     p.gripL = 0.89 * grip;
-    const free = between(s, 56.5, 62.3);
+    const free = between(s, 56.5, 60.1);
     p.gripR = 0.89 * (1 - free);
     const cry = pulse(s, 58.4, 60.8, 66, 72);
     HP.shout(p, t, cry + 0.72 * call);
@@ -368,10 +404,10 @@ export class Company {
         .set(3.65 * side, 0, 0)
         .applyQuaternion(set.pin.quaternion)
         .add(set.pin.position);
-      touch(h, side, hand.x, hand.y + 0.35, hand.z, side === 1 ? grip : 1 - free);
+      touch(h, side, hand.x, hand.y + 0.35, hand.z, side === 1 ? grip : 1 - free, set.pin.quaternion);
     }
     // The other palm braces her against the pastry board.
-    touch(h, -1, -34.55, 13.66, -46.7, pulse(s, 66, 72, 81, 90));
+    touch(h, -1, -34.55, 13.66, -46.7, pulse(s, 67.3, 71.45, 77, 82.5));
   }
 
   trap(dt) {
@@ -381,10 +417,10 @@ export class Company {
     const approach = this.g.trapSide ?? 1;
     h.root.position.z = -25.3 + approach * 8.5;
     h.root.rotation.y = approach > 0 ? 2.81 : PI - 2.81;
-    const d = s - S.trap,
-      crouch = between(d, -23, -9),
-      lunge = between(d, -11, -2.6),
-      peek = between(d, 4, 12);
+    const d = s - S.trap;
+    const { crouch, lunge, peek } = set;
+    p.headR += 0.14 * pulse(d, -13, -10, -7, -4);
+    p.tilt -= 0.048 * pulse(d, -9, -6, -4, -1);
     HQ.squat(p, 0.76 * crouch + 0.29 * lunge - 0.12 * peek, 0.16 * crouch + 0.25 * lunge - 0.09 * peek, -1);
     p.y -= 0.66 * lunge;
     p.bend += 0.09 + 0.09 * lunge;
@@ -400,7 +436,7 @@ export class Company {
         .set(-2.54 * side * approach, 1.21, 0)
         .applyQuaternion(set.cover.quaternion)
         .add(set.cover.position);
-      touch(h, side, hand.x, hand.y, hand.z);
+      touch(h, side, hand.x, hand.y, hand.z, 1, 'in');
     }
   }
 
@@ -412,12 +448,21 @@ export class Company {
     const u = d < 0 ? -1 : d === 0 ? g.biteTime : 0.98 + d / 11;
     const pursuit = between(s, S.plates - 9, S.edge + 7);
     const p = this.chase.move(h, s, t, pursuit);
-    const glanceAt = pulse(u, 0.01, 0.17, 0.23, 0.38);
-    const snap = between(u, 0.31, 0.61),
-      guard = between(u, 0.68, 1.12);
-    const cry = pulse(u, 0.58, 0.74, 0.98, 1.45);
-    const press = pulse(d, -0.01, 2.3, 4.2, 13) * guard;
-    const hear = between(s, 63.5, 69);
+    const glanceAt = pulse(u, 0.01, 0.13, 0.18, 0.33);
+    const snap = between(u, 0.31, 0.49),
+      guard = between(u, 0.76, 1.08);
+    const cry = pulse(u, 0.55, 0.68, 0.9, 1.29);
+    const press = pulse(d, -0.01, 1.65, 3.2, 8.8) * guard;
+    // Plant first, load the shoulder as the fruit comes up, then let
+    // the fingers follow through rather than freezing at release.
+    const gatherFruit = pulse(d, 3.1, 7.4, 7.95, 10.1);
+    const throwFruit = pulse(d, 8.1, 10.8, 11.4, 15.8);
+    p.turn -= 0.095 * gatherFruit - 0.094 * throwFruit;
+    p.twist -= 0.14 * gatherFruit - 0.18 * throwFruit;
+    p.lean += 0.14 * throwFruit - 0.065 * gatherFruit;
+    p.tilt += 0.061 * gatherFruit - 0.046 * throwFruit;
+    p.headY += 0.17 * gatherFruit - 0.15 * throwFruit;
+    const hear = between(s, 64, 66.9);
     const search = hear * (1 - snap);
     const work = 1 - hear;
     // Follow the original chef's business at the stove. The free hand calls
@@ -435,7 +480,7 @@ export class Company {
     p.aRe += work * 0.52;
     HP.shout(p, t, 0.57 * order);
     HP.guard(p, t, search, 1, 0.22);
-    const scan = pulse(s, 68, 75, 79, 86);
+    const scan = pulse(s, 67, 70, 74.7, 80);
     p.headY += 0.38 * scan;
     p.bend += search * (0.18 + 0.11 * scan) + 0.14 * doubt;
     p.headP += 0.23 * doubt;
@@ -450,7 +495,7 @@ export class Company {
 
     // His left forearm stays at his chest so he can see past the open hand.
     const defend = snap * (1 - pursuit);
-    const wave = pulse(u, 0.48, 0.85, 0.96, 1.67);
+    const wave = pulse(u, 0.39, 0.61, 0.74, 1.19);
     p.aLp += 1.2 * wave - 0.39 * defend;
     p.aLa += 0.96 * wave;
     p.aLe -= 0.61 * wave;
@@ -462,7 +507,7 @@ export class Company {
       p[arm + 'p'] *= 1 - 0.34 * pursuit;
       p[arm + 'e'] -= 0.27 * pursuit;
     }
-    const point = pulse(s, 122, 132, 139, 151) + pulse(s, 258, 266, 270, 281) + pulse(s, 410, 423, 428, 439);
+    const point = pulse(s, 123, 127, 129, 134) + pulse(s, 259, 264, 266, 274) + pulse(s, 415, 421, 424, 431);
     p.aLp = lerp(p.aLp, 1.32, point);
     p.aLe = lerp(p.aLe, 0.24, point);
     p.aLa = lerp(p.aLa, 0.33, point);
@@ -470,7 +515,7 @@ export class Company {
     HP.shout(p, t, point * 0.92);
     p.headP += 0.19 * defend;
     HP.reachDown(p, press, 0.7);
-    p.gripR = 0.88 * (1 - between(s, 68, 73)) + 0.65 * pursuit;
+    p.gripR = 0.88 * (1 - between(s, 68, 71)) + 0.65 * pursuit + 0.81 * pulse(d, 2.5, 4.4, 9.6, 10.85);
     p.gripL = (0.16 + 0.49 * pursuit) * (1 - point);
     p.mouth = Math.max(
       p.mouth,
@@ -485,30 +530,50 @@ export class Company {
     HP.shout(p, t, 0.87 * warning);
     const pathLook = pulse(s, S.lid - 11, S.lid + 5, S.cart - 1, S.cart + 26);
     glance(h, m, intent * (1 - 0.77 * pathLook) * (0.89 - 0.39 * pursuit));
-    const swipe = pulse(s, S.edge - 7, S.edge + 6, S.land - 1, S.land + 9);
+    const swipe = pulse(s, S.edge + 0.15, S.edge + 5.7, S.edge + 7.25, S.land - 0.7);
+    const gather = pulse(s, S.edge - 8, S.edge - 3, S.edge - 0.5, S.edge + 3.3);
+    p.twist += 0.15 * gather - 0.17 * swipe;
+    p.lean += 0.12 * swipe - 0.09 * gather;
+    p.headP -= 0.11 * gather;
+    p.aRa += 0.48 * gather;
+    p.aRe += 0.46 * gather;
     HP.shout(p, t, 0.87 * swipe);
     p.aRp = lerp(p.aRp, 1.36, swipe);
     p.aRe = lerp(p.aRe, 0.33, swipe);
-    p.gripR *= 1 - swipe;
+    const closeHand = pulse(s, S.edge + 5.9, S.edge + 9, S.edge + 11, S.land + 3);
+    p.gripR = lerp(p.gripR * (1 - swipe), 0.88, closeHand);
+    p.gripL = lerp(p.gripL, 0.09, swipe);
     this.chase.apply(h, dt);
     // Widen the gesture away from his face, then shield his chest.
-    const startled = pulse(s, 65, 74, 106, 117);
-    touch(h, 1, h.root.position.x - 7.9 - wave, 16.5 + 5.9 * wave, h.root.position.z - 4.05 + wave, startled);
+    const startled = pulse(s, 59.2, 67, 104, 111);
+    const shield = pulse(s, 70, 79, 83, 92);
+    touch(
+      h,
+      1,
+      h.root.position.x - 5.9 - 2.15 * wave + 0.6 * shield,
+      16.45 + 5.62 * wave + 1.25 * shield - 0.88 * press + 0.72 * throwFruit,
+      h.root.position.z - 4.65 + wave - 0.74 * shield,
+      startled,
+      'in',
+    );
+    // Tuck the pointing arm back as he squeezes past the younger cook.
+    touch(h, 1, h.root.position.x + 3.15, 20.3, h.root.position.z - 1.55, pulse(s, 128.7, 135, 144, 150), 'in');
     // He lets the ladle fall against the rim instead of dragging it along.
     const ladle = set.ladle.position;
-    touch(h, -1, ladle.x, ladle.y, ladle.z, 1 - between(s, 68, 75));
+    touch(h, -1, ladle.x, ladle.y, ladle.z, 1 - between(s, 68, 72.2), 'in');
     // A short reach over the board clips the left rim of the tomato bowl.
-    const contact = pulse(u, 0.74, 1.1, 1.28, 1.91);
+    const contact = pulse(u, 0.848, 1.1, 1.43, 1.98);
     if (d >= 10.6) {
       // Keep following the release as the tomato starts its flight.
       const follow = between(d, 10.6, 15.7);
-      touch(h, -1, 2.7 + 2.7 * follow, 19.43 - 3.4 * follow, -37.78 - 0.43 * follow, 1 - follow);
+      touch(h, -1, 2.7 + 2.7 * follow, 19.83 - 3.8 * follow, -37.78 - 0.43 * follow, 1 - follow);
     } else if (contact || d >= 5) {
       hand.set(-2.3, 1.86, 0.6).applyQuaternion(set.bowl.quaternion).add(set.bowl.position);
       // His knuckles catch the bowl. He comes away with one tomato.
       const take = between(d, 3, 5);
       hand.y += 0.24;
       hand.lerp(set.fruit[4].position, take);
+      hand.y += 0.4 * take;
       touch(h, -1, hand.x, hand.y, hand.z, Math.max(contact, take));
     }
   }

@@ -1,3 +1,4 @@
+import { restWrist, facePalm } from './hands.js';
 import * as T from 'three';
 import { HP, hPose, hMix } from '../world/human.js';
 import { clamp, lerp, smooth } from '../engine/util.js';
@@ -5,19 +6,21 @@ import { clamp, lerp, smooth } from '../engine/util.js';
 const V = () => new T.Vector3();
 const goal = V(),
   pole = V(),
-  normal = V(),
-  axis = V();
+  adjusted = V();
+const wrist = new T.Quaternion(),
+  turn = new T.Euler();
 const shoulder = new T.Quaternion(),
   elbow = shoulder.clone(),
-  collar = shoulder.clone(),
-  wrist = shoulder.clone();
+  collar = shoulder.clone();
 
 // Solve a fresh unrestrained pose each frame. Reusing the last frame's IK as the
 // starting pose makes a hand stick to its target until the very last frame.
 export function stand(h, t) {
   for (const side of [1, -1]) {
     h.ikOff(side);
-    h.j.arms[side > 0 ? 0 : 1].hand.quaternion.identity();
+    const arm = h.j.arms[side > 0 ? 0 : 1];
+    arm.roll = null;
+    arm.hand.quaternion.identity();
   }
   const p = h.pose;
   HP.stand(p, t);
@@ -27,7 +30,7 @@ export function stand(h, t) {
 
 // Ease the entire arm, including the collar, from free motion into contact.
 // The pole is outside the rib cage, below and slightly behind the shoulder.
-export function touch(h, side, x, y, z, k = 1, palmUp = false) {
+export function touch(h, side, x, y, z, k = 1, surface = 'down') {
   if (k <= 0) return;
   const a = h.j.arms[side > 0 ? 0 : 1],
     clav = a.sh.parent;
@@ -36,19 +39,32 @@ export function touch(h, side, x, y, z, k = 1, palmUp = false) {
     c = Math.cos(yaw),
     s = Math.sin(yaw);
   pole.set(r.position.x + side * 8 * c - s, 11 + h.pose.y, r.position.z - side * 8 * s - c);
+  if (surface?.isQuaternion) pole.y += 8.7 * clamp(-surface.z * 2.62);
+  if (surface === 'in') pole.y += 1.8;
+  if (surface === 'bar')
+    pole.set(r.position.x + side * 3.65 * c - 4.5 * s, 10 + h.pose.y, r.position.z - side * 3.65 * s - 4.5 * c);
   shoulder.copy(a.sh.quaternion);
   elbow.copy(a.el.quaternion);
   collar.copy(clav.quaternion);
   goal.set(x, y, z);
   h.reach(side, goal, pole);
-  // Roll the palm around the forearm so that plates sit on it.
-  if (palmUp) {
-    a.hand.getWorldQuaternion(wrist);
-    normal.set(0, 0, 1).applyQuaternion(wrist);
-    axis.set(0, -1, 0).applyQuaternion(wrist);
-    const angle = Math.atan2(axis.z * normal.x - axis.x * normal.z, normal.y);
-    a.hand.rotation.y = -angle * k;
-  }
+  if (a.roll == null) restWrist(a, h.pose);
+  // The two-bone solver reaches along a straight forearm. Bending the
+  // wrist displaces the palm. Resolve once around the actual contact pad.
+  const relaxed = a.roll,
+    flex = a.flex;
+  facePalm(h, a, surface, 1);
+  wrist.setFromEuler(turn.set(a.flex, a.roll, 0, 'YXZ'));
+  adjusted.set(0, -1.6, 0.3).applyQuaternion(wrist);
+  adjusted.y += 1.6;
+  adjusted
+    .multiplyScalar(-h.opt.handScale * h.opt.scale)
+    .applyQuaternion(a.el.getWorldQuaternion(wrist))
+    .add(goal);
+  h.reach(side, adjusted, pole);
+  a.roll = relaxed;
+  a.flex = flex;
+  facePalm(h, a, surface, k);
   if (k < 1) {
     clav.quaternion.slerp(collar, 1 - k);
     a.sh.quaternion.slerp(shoulder, 1 - k);
@@ -131,15 +147,24 @@ export class Steps {
     h.root.position.set(x, 0, z);
     h.root.rotation.y = yaw;
     this.phase = phase;
-    const angle = Math.PI * (phase - 0.5);
+    // The left foot is supporting on even steps. The opposite arm
+    // leads at foot strike and the hand follows the shoulder.
+    const angle = Math.PI * phase;
     HP.stand(walk, t);
-    HP.walk(walk, angle, 0.66, arms);
+    HP.walk(walk, angle + Math.PI / 2, 0.66, arms);
     HP.stand(run, t);
-    HP.run(run, angle, 0.83);
+    HP.run(run, angle - 0.12, 0.83);
+    run.aLe += 0.14 * Math.sin(angle - 0.27);
+    run.aRe -= 0.14 * Math.sin(angle - 0.27);
+    run.headP -= 0.035 * Math.sin(angle * 2);
+    run.headY -= run.twist * 0.21;
     hMix(walk, walk, run, jog);
     hMix(p, p, walk, strength);
     p.y -= strength * (0.28 + 0.18 * Math.cos(f * 2 * Math.PI));
-    p.tilt += 0.024 * Math.cos(phase * Math.PI) * strength;
+    // Weight moves over the supporting leg before the next heel lifts.
+    p.tilt += 0.027 * Math.sin(angle - 0.21) * strength;
+    p.side -= 0.034 * Math.sin(angle - 0.48) * strength;
+    p.headR -= 0.5 * p.tilt;
     p.gripL = p.gripR = 0.14 + 0.35 * jog;
     return p;
   }
