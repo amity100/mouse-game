@@ -23,7 +23,7 @@ const g = {
 };
 g.set = new SetPieces(g, () => new T.Mesh());
 const cast = new Company(g);
-const roles = ['chef', 'baker', 'boy', 'runner', 'helper', 'busboy', 'waiter', 'server'];
+const roles = ['chef', 'catcher', 'baker', 'boy', 'runner', 'helper', 'busboy', 'waiter', 'server'];
 const vec = new T.Vector3(),
   quat = new T.Quaternion();
 const contact = (actor, side, obj, x, y, z, maxGap, lift = 0) => {
@@ -37,6 +37,7 @@ for (const hz of [30, 60, 90]) {
     prev = new Map();
   let peak = 0,
     turn = 0;
+  g.trapSide = hz === 60 ? -1 : 1;
   g.set.reset(0);
   g.s = 0;
   g.biteTime = 0;
@@ -51,11 +52,22 @@ for (const hz of [30, 60, 90]) {
     g.app.camera.position.copy(g.mouse.root.position);
     g.set.update(s, g.t, dt);
     cast.update(dt);
-    if (s > S.table && s < S.bite) contact('chef', -1, g.set.ladle, 0, 0, 0, 0.48);
+    if (s > S.table && s < 68) contact('chef', -1, g.set.ladle, 0, 0, 0, 0.48);
     if (s > S.bite + 1.5 && s < S.bite + 3) contact('chef', -1, g.set.bowl, -2.3, 1.86, 0.6, 0.54, 0.24);
     if (s > S.turn && s < S.waiter + 5) contact('waiter', -1, g.set.dish, 0, -0.55, 0, 0.36);
+    if (s > S.bite + 5 && s < S.bite + 10.6) contact('chef', -1, g.set.fruit[4], 0, 0, 0, 0.55);
+    // The rolling pin is up before the player dodges, down before contact
+    // and completely at rest even as the baker continues to react.
+    if (s > 65.2 && s < 68) assert.ok(g.set.pin.position.y > 24);
+    if (s > S.dough && s < S.dough + 8) assert.ok(g.set.pin.position.y < 13.7);
+    if (s > S.trap - 2.5 && s < S.trap) {
+      const bowl = g.set.cover.position;
+      assert.ok(bowl.y < 2.26 && (bowl.z - f.z) * g.trapSide > 1.2);
+    }
+    if (s > S.land && s < S.end) assert.ok(cast.chef.root.visible);
     for (const side of [-1, 1]) {
-      if (s < S.bite) contact('baker', side, g.set.pin, 3.65 * side, 0, 0, 0.36, 0.35);
+      if (s < (side === 1 ? 74 : 56.5)) contact('baker', side, g.set.pin, 3.65 * side, 0, 0, 0.36, 0.35);
+      if (cast.catcher.root.visible) contact('catcher', side, g.set.cover, -2.54 * side * g.trapSide, 1.21, 0, 0.51);
       if (s > S.land && s < S.cart - 10) contact('runner', side, g.set.cart, -4.85, 12.75, -side * 1.68, 0.42);
       if (s > S.waiter && s < S.pot - 23) contact('helper', side, g.set.pot, -side * 2.13, 1.76, 0, 0.42);
     }

@@ -10,29 +10,52 @@ import { Interface } from './ui.js';
 
 // One sound per cause. The staff are already at work well before the music enters.
 const sounds = [
+  [11, 'gasp'],
   [13, 'veg'],
   [35, 'cratecreak'],
-  [55, 'chef', 'TAVOLO SETTE! FORZA!'],
-  [59, 'chop'],
-  [65, 'chop'],
+  [44, 'chef', 'TAVOLO SETTE! FORZA!', 1.22, 'chef'],
+  [54, 'chop'],
+  [59, 'cook', 'UN TOPO!', 1.15, 'baker'],
+  [62, 'crowdGasp'],
+  [68.5, 'swish'],
+  [72, 'waiter', 'AAH!', 0.56],
+  [73.6, 'thud'],
+  [81, 'cook', 'AIUTO!', 0.82, 'baker'],
   [S.bite + 3, 'bowl'],
-  [S.bite + 10, 'veg'],
+  [S.bite + 10, 'swish'],
+  [S.bite + 14, 'veg'],
   [S.bite + 18, 'splat'],
-  [S.plates - 9, 'plates'],
-  [S.edge - 7, 'chef', 'IL MIO FORMAGGIO!'],
+  [S.bite + 1, 'crowdScream', null, 0.49],
+  [S.spill - 2, 'cook', 'PRENDILO!'],
+  [S.spill + 9, 'swish'],
+  [S.plates - 5, 'thud'],
+  [S.plates - 3, 'plates'],
+  [S.edge - 6, 'chef', 'FERMATI!'],
   [S.edge + 2, 'swish'],
+  [S.edge - 13, 'cook', 'ODDIO!', 0.88, 'busboy'],
   [S.lid - 13, 'clang'],
+  [S.lid - 3, 'chef', 'PRENDETELO!'],
   [S.cart - 32, 'cartRoll'],
   [S.cart - 24, 'waiter', 'PERMESSO!'],
   [S.cart - 10, 'skid'],
   [S.cart - 1, 'cartPass'],
-  [S.cart + 24, 'chef', 'TORNA QUI!'],
-  [S.sack - 12, 'fall'],
+  [S.cart + 24, 'chef', 'TORNA QUI!', 1.2, 'chef'],
+  [S.trap - 17, 'cook', 'PRENDILO!', 1, 'catcher'],
+  [S.trap - 8, 'swish'],
+  [S.trap - 2.6, 'pan'],
+  [S.trap + 4, 'gasp'],
+  [S.sack - 18, 'swish'],
+  [S.sack - 13, 'fall'],
+  [S.sack - 10, 'waiter', 'AAH!', 0.7],
   [S.sack - 3, 'thud'],
-  [S.waiter - 23, 'waiter', 'ODDIO, UN TOPO!'],
+  [S.waiter - 23, 'waiter', 'ODDIO, UN TOPO!', 1, 'waiter'],
   [S.waiter + 6, 'waiter', 'I PIATTI!'],
+  [S.pot - 19, 'cook', 'MAMMA MIA!'],
   [S.pot - 6, 'pot'],
+  [S.pot + 11, 'chef', 'TI PRENDO!', 1.2, 'chef'],
+  [S.doors - 31, 'waiter', 'ATTENZIONE!', 1, 'server'],
   [S.doors - 47, 'door'],
+  [S.doors - 12, 'chef', 'FERMATI!', 1, 'chef'],
   [S.doors - 5, 'doors'],
 ];
 export class KitchenRun {
@@ -45,7 +68,10 @@ export class KitchenRun {
     this.mouse = new Mouse(app.models, { tier: app.quality.tier });
     this.mouse.addTo(this.scene);
     this.ground = shadow(this.scene);
+    this.audio.ear = this.mouse.root.position;
     this.player = new Player();
+    // The trap has a different safe side depending on where this run went.
+    this.events = incidents.map((e) => ({ ...e }));
     this.lens = new Lens(this);
     this.set = new SetPieces(this);
     this.cast = new Company(this);
@@ -63,7 +89,15 @@ export class KitchenRun {
       p.hipY -= 0.08 * coil;
       p.squash -= 0.12 * coil;
       p.headY += 0.09 * Math.sin(4 * this.t) + 0.038 * Math.sin(11 * this.t);
-      p.earB += 0.08 * Math.sin(6 * this.t + 0.8);
+      // He spots the flurry of hands above the worktop and ducks his ears
+      // against the noise. A narrow escape leaves him glancing back at its source.
+      const blink =
+        pulse(this.s, 71, 73.6, 74.2, 76.7) + pulse(this.s, S.trap - 5, S.trap - 2.6, S.trap - 1, S.trap + 3);
+      const glance = pulse(this.s, 57, 62, 65, 70) - pulse(this.s, 125, 130, 132, 137);
+      p.earB += 0.08 * Math.sin(6 * this.t + 0.8) + 0.63 * blink;
+      p.headP -= 0.19 * Math.abs(glance);
+      p.headY += 0.33 * glance;
+      p.squint += 0.7 * blink;
     };
     let start;
     app.canvas.addEventListener('pointerdown', (e) => {
@@ -87,6 +121,8 @@ export class KitchenRun {
   say() {} // Ambient lines stay in the soundtrack.
   reset(s = 0) {
     this.player.reset();
+    this.trapSide = 1;
+    this.events.find((e) => e.key === 'trap').dir = 'right';
     this.set.reset(s);
     this.s = s;
     this.state = 'play';
@@ -125,7 +161,7 @@ export class KitchenRun {
     this.audio.setPaused(this.paused);
   }
   get next() {
-    return incidents[this.index];
+    return this.events[this.index];
   }
   input(type) {
     if (type === 'pause') return this.pause();
@@ -241,6 +277,12 @@ export class KitchenRun {
     this.s = Math.min(s + this.speed * dt, S.end);
     this.alarm = Math.max(0, this.alarm - this.s + s);
     const cross = (d) => s < d && this.s >= d;
+    // Make the cook commit as Topo clears the trolley. From here on the
+    // cook, the bowl, the hint and the collision all share this one decision.
+    if (cross(S.cart + 22)) {
+      this.trapSide = p.x > 0.38 ? -1 : 1;
+      this.events.find((e) => e.key === 'trap').dir = this.trapSide < 0 ? 'left' : 'right';
+    }
     if (cross(S.bite)) {
       this.s = S.bite;
       this.state = 'bite';
@@ -257,11 +299,24 @@ export class KitchenRun {
       this.audio.sfx('land', 0.61);
       this.lens.kick = 0.24;
     }
-    for (const [d, id, line] of sounds)
+    for (const [d, id, line, volume, actor] of sounds)
       if (cross(d)) {
-        if (line) this.audio.voice(id, line, 1.05);
-        else this.audio.sfx(id, 0.87);
+        if (line) this.audio.voice(id, line, volume ?? 1.05, actor ? this.cast[actor].root.position : null);
+        else this.audio.sfx(id, volume ?? 0.87);
       }
+    if (cross(61.5)) this.fx.flour(-31, 13.8, -46.7, 8, 1.5);
+    if (cross(73.6)) {
+      this.fx.flour(-30.8, 13.5, -42.6, 14, 2.5);
+      this.lens.kick = 0.51;
+    }
+    if (cross(S.plates - 4)) {
+      this.set.rattle = this.t;
+      this.lens.kick = 0.46;
+    }
+    if (cross(S.trap - 2.6)) {
+      this.fx.dust(-54.85, 0.1, -25.3 + 1.53 * this.trapSide, 11, 3);
+      this.lens.kick = 0.6;
+    }
     if (cross(S.sack - 4)) this.fx.flour(-71, 0.6, -9, 24, 3);
     if (cross(S.pot - 3)) this.fx.steam(11, 1.2, 4, 13, 2.4);
     if (e && cross(e.s)) {
@@ -311,6 +366,8 @@ export class KitchenRun {
     m.lookBack =
       state === 'play'
         ? pulse(s, S.cart + 20, S.cart + 24, S.cart + 30, S.cart + 36) +
+          pulse(s, S.trap + 1, S.trap + 5, S.trap + 7, S.trap + 11) * this.trapSide +
+          pulse(s, S.pot + 9, S.pot + 13, S.pot + 17, S.pot + 24) +
           pulse(s, S.waiter + 6, S.waiter + 9, S.waiter + 12, S.waiter + 19)
         : 0;
     m.setDetail(still || stealing || state === 'win' || this.app.quality.tier === 'high');

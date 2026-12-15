@@ -106,7 +106,7 @@ export class SetPieces {
       P.sack(b, 49, 0, -19, { s: 1.18, ry: -1 });
       P.crate(b, 40, 0, -31.4, { w: 8, h: 4, d: 4, ry: 0.11 });
 
-      P.sack(b, -66, 0, -12, { s: 1.36 });
+      P.sack(b, -60, 0, -8.1, { s: 1.36 });
       P.sack(b, -67, 0, -5, { s: 1.1, ry: 0.45 });
       P.crate(b, -78, 0, -5, { w: 5, h: 5, d: 8, ry: -0.25 });
       P.flourPile(b, -69, 0, -8, 1.2);
@@ -138,6 +138,8 @@ export class SetPieces {
     this.plates = new T.Vector3();
     this.pin = prop((b) => P.rollingPin(b, { len: 6.2, r: 0.54 }));
     this.bowl = prop((b) => P.bowl(b, 0, 0, 0, { r: 2.55, h: 1.95, color: 0x8e392a, metal: 0.34 }));
+    this.cover = prop((b) => P.bowl(b, 0, 0, 0, { r: 2.66, h: 1.93, color: 0xc47844, metal: 0.72 }));
+    this.coverShadow = makeShadow(g.scene);
     this.cart = prop(trolley);
     this.stockpot = prop((b) => P.pot(b, 0, 0, 0, { r: 2.1, h: 3.6 }));
     this.lid = prop((b) => P.potLid(b, { r: 2.18 }));
@@ -163,14 +165,26 @@ export class SetPieces {
     this.stack.rotation.z = tilt;
     this.stack.position.set(34.1 + tilt, 14.02 + Math.abs(tilt) * 2.45, -39.25);
     const paws = g.mouse.root.position;
-    // Several distinct passes at the dough. The final stroke reaches the near edge.
-    const d = s - S.dough;
-    const pass = pulse(d, -14, -9, -8, -4) * 0.54 + pulse(d, -4, -0.25, 0.7, 6);
-    const z = -46.8 + 0.88 * Math.sin(4.6 * t) * (1 - pulse(d, -20, -14, 6, 13)) + 4.41 * pass;
-    this.pin.position.set(-31, 13.82, z);
-    this.pin.rotation.x = (z + 46.8) / 0.54;
-    const u = s < S.bite ? 0 : s === S.bite ? g.biteTime : 1;
-    const settle = between(u, 0.41, 0.82),
+    // Pivot around the handle that remains in the baker's hand. The free
+    // end traces a larger arc. A short rebound settles it on the worktop.
+    const stop = between(s, 54, 57.5);
+    const up = between(s, 58.3, 65.2);
+    const down = between(s, 68.6, 73.6);
+    const raised = up - down;
+    const rebound = Math.sin(Math.PI * between(s, 73.6, 75.2));
+    const drift = between(s, 75, 82);
+    const roll = 0.88 * Math.sin(4.6 * t) * (1 - stop);
+    this.pin.rotation.set(
+      roll / 0.54,
+      0.59 * raised + 0.17 * down - 0.24 * drift,
+      -1.05 * raised - 0.05 * rebound,
+      'YXZ',
+    );
+    this.pin.position.set(-3.65, 0, 0).applyQuaternion(this.pin.quaternion);
+    this.pin.position.x += -27.35 + 0.62 * raised + 0.36 * drift;
+    this.pin.position.y += 13.82 + 8.65 * raised - 0.24 * down + 0.09 * rebound;
+    this.pin.position.z += -46.8 + roll - 3.54 * raised + 3.83 * down - 0.31 * drift;
+    const settle = between(s, 65, 73),
       orbit = t * 4.2;
     this.ladle.position.set(
       -3.2 + lerp(0.78 * Math.cos(orbit) + 0.26, -1.66, settle),
@@ -206,6 +220,27 @@ export class SetPieces {
         y + (lemon ? 3.46 : 1.75) * (1 - fall * fall) + Math.sin(PI * fall) * (lemon ? 0.2 : 1.8) + bounce,
         z0 + (endZ - z0) * ease,
       );
+      // The top tomato follows the rim into the chef's palm. At release,
+      // the arc carries forward the horizontal sweep of the hand.
+      if (i === 4) {
+        const a = s - S.bite;
+        const pick = between(a, 0.9, 3.6),
+          pull = between(a, 3.6, 8.1);
+        const fling = clamp((a - 8.1) / 2.5) ** 2;
+        const flight = clamp((a - 10.6) / 8.9);
+        const roll = between(a, 19.5, 26);
+        m.position.set(
+          1.9 - 3.12 * pick + 1.72 * pull + 2.2 * fling + 10.21 * flight + 3.3 * roll,
+          15.2 +
+            0.11 * pick +
+            3.42 * pull +
+            0.7 * fling -
+            5.98 * flight +
+            9.1 * flight * (1 - flight) +
+            0.65 * Math.sin(roll * Math.PI),
+          -39.3 + 0.31 * pick + 1.88 * pull - 0.67 * fling - 4.57 * flight - 0.63 * roll,
+        );
+      }
       // After contact, each piece rolls independently from its point of impact.
       const v = m.position,
         dx = v.x - paws.x,
@@ -260,6 +295,28 @@ export class SetPieces {
     this.cart.position.set(x, 0, -27.84 + 2.84 * between(s, S.cart - 60, S.cart - 2));
     this.cart.rotation.y = -0.12 + 0.16 * brake;
     this.cart.rotation.z = 0.026 * Math.sin(PI * between(s, S.cart - 10, S.cart + 1));
+    // Kitchen hand attempts to trap the mouse under a mixing bowl, loses
+    // his grip and checks underneath a moment too late.
+    const side = g.trapSide ?? 1;
+    const d = s - S.trap;
+    const crouch = between(d, -23, -9);
+    const lunge = between(d, -11, -2.6);
+    const peek = between(d, 4, 12);
+    const bounce = Math.sin(Math.PI * between(d, -2.6, 0));
+    this.cover.visible = this.coverShadow.visible = s > S.cart + 22 && d < 53;
+    this.cover.position.set(
+      -54.1 + 1.65 * (1 - crouch) - 0.75 * lunge,
+      14.8 - 7.35 * crouch - 5.48 * lunge + 0.23 * bounce + 1.91 * peek,
+      -25.3 + side * (2.4 - 0.28 * crouch - 0.59 * lunge + 1.63 * peek),
+    );
+    this.cover.rotation.set(
+      Math.PI + side * (-0.52 * (1 - lunge) + 0.42 * peek),
+      0,
+      -0.08 * (1 - crouch) + 0.08 * bounce,
+    );
+    this.coverShadow.position.set(this.cover.position.x, 0.05, this.cover.position.z);
+    this.coverShadow.scale.setScalar(6.8 + (1 - lunge) * 3.2);
+    this.coverShadow.material.opacity = 0.09 + 0.55 * lunge - 0.29 * peek;
     const drop = between(s, S.sack - 17, S.sack - 4);
     this.sack.position.set(-68.5 - drop * 0.34, 0.08 + 1.18 * drop, -9);
     this.sack.scale.set(0.69, 1.05, 1);
