@@ -209,6 +209,8 @@ export class RunClip {
     // (REACT: the ease from just before the first tell of any threat ahead until it has passed)
     let rk = 0;
     for (const h of this.hazards) { if (h.off || h.passed || h.noReact) continue; const t = (h.sHit - this.s) / this.speed, tell = Math.max(h.lockAt, h.tele) + REACT.pre; rk = Math.max(rk, smooth((tell + REACT.ramp - t) / REACT.ramp) * (1 - smooth((-0.05 - t) / 0.25))); }
+    // (v76) a thrown thing still in the air has its own shadow under it (no mark where it will land)
+    for (const h of this.hazards) { const m = h.mesh; if (h.to && h.land !== undefined && m && m.visible && h.locked && !h.off && (h.sHit - this.s) / this.speed > h.land) g.markers.shade(m.position.x, m.position.y, m.position.z, 0.9, h.to.y, 9); }
     { let ud = 0;
       for (const h of this.hazards) {
         if (h.off || h.passed || !h.locked || h.noUD || (h.kind !== 'low' && h.kind !== 'high') || !(h.lanes.length === 3 || h.lanes.includes(pl.lane))) continue;

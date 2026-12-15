@@ -296,8 +296,8 @@ export function buildAlley(game, X = {}) {
     const T = WHIP.T; if (T > 1.2 || T < -0.7) return 0;
     const up = smooth((1.0 - T) / 0.35) * (1 - smooth((0.62 - T) / 0.07)), dn = smooth((0.62 - T) / 0.07) * (1 - smooth((0.45 - T) / 0.3)), fist = (2.2 * up - 2.6 * dn) * Math.max(0, 1 - Math.abs(t - WHIP.t) / (t < WHIP.t ? WHIP.t : 0.1));
     if (T > WHIP.go) return fist;
-    const c = lerp(WHIP.t, WHIP.hit, (WHIP.go - T) / WHIP.go), w = Math.max(0, 1 - Math.abs(t - c) * WHIP.len / 5);
-    return fist + 2.3 * w * w * (3 - 2 * w) * smooth((WHIP.go - T) / 0.12) * (1 - smooth((-0.25 - T) / 0.4));
+    const c = lerp(WHIP.t, WHIP.hit, (WHIP.go - T) / WHIP.go), w = Math.max(0, 1 - Math.abs(t - c) * WHIP.len / 6.5);      // (v76: a bigger hump, plain on the cable as it runs at him - over it)
+    return fist + 3.6 * w * w * (3 - 2 * w) * smooth((WHIP.go - T) / 0.12) * (1 - smooth((-0.25 - T) / 0.4));
   };
   /** where his elbow points: on the pipe down beside him; hanging by his arms out to the side (never along the arm's own line: an
    *  elbow whose hint the arm swings through flips) */
@@ -449,7 +449,7 @@ export function buildAlley(game, X = {}) {
   const slam = (s, line, fromHand = false) => {
     const h = mk({ type: 'chefpan', kind: 'lane', aim: 'player', lockAt: 0.95, tele: 1.1, zone: [1.5, 1.2], fail: 'squash', sHit: s, noTrail: !fromHand, marker: !fromHand, markerSize: [2.4, 2.4] });
     h.mesh = hold(thing((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.6, color: 0x26262a, metal: 0.7, rough: 0.4 })));
-    h.a0 = new THREE.Vector3(); h.flying = false;
+    h.a0 = new THREE.Vector3(); h.flying = false; const _c9 = new THREE.Vector3(), _n9 = new THREE.Vector3();
     // (from his fist he is out of the lens, down in the street: so where it comes down is marked on the cloth - the film's own
     //  landing mark, laid in the cloth's plane: the rim of light round the lane it takes, the ring that closes on it)
     h.mark = !!fromHand;
@@ -465,12 +465,20 @@ export function buildAlley(game, X = {}) {
       if (tti < Fl && tti > 0) {
         if (!h.flying) { h.flying = true; if (fromHand && chef.mode === 'below') chefHand(h.a0); else { W(h.sHit - 34, 0, h.a0); h.a0.y += 15; } }
         const u = 1 - tti / Fl, lane = h.lanes[0] ?? 0, b = W(h.sHit, lane * L.lane, _w);
-        mm.position.lerpVectors(h.a0, b, u); mm.position.y += (fromHand ? 6 : 9) * Math.sin(PI * u); mm.rotation.set(0, tti * 14, 0.3);
+        // (v76: no mark on the cloth - by a third of its flight it is up over ITS lane, ahead of him, and comes down along the lane
+        //  toward him, its shadow on the cloth under it)
+        const pa = W(h.sHit + 9, lane * L.lane, _v), t9 = W(h.sHit + 1.5, lane * L.lane, _q).sub(b).normalize(), r9 = _h.copy(W(h.sHit, lane * L.lane + 1, _c9)).sub(b).normalize(), n = _n9.crossVectors(r9, t9).normalize(); if (n.y < 0) n.negate();
+        pa.addScaledVector(n, 6.5);
+        if (u < 0.34) { const a0 = 1 - u / 0.34, a = 1 - a0 * a0; mm.position.lerpVectors(h.a0, pa, a); mm.position.addScaledVector(n, 2.5 * Math.sin(PI * a)); }
+        else { const v = (u - 0.34) / 0.66; mm.position.lerpVectors(pa, b, v * (0.5 + 0.5 * v)); }
+        mm.rotation.set(0, tti * 14, 0.3);
+        const hN = _c9.copy(mm.position).sub(b).dot(n); _c9.copy(mm.position).addScaledVector(n, -hN);
+        if (u > 0.2) { _mq.setFromRotationMatrix(_m4.makeBasis(r9, t9, n)); game.markers.shade(_c9.x + n.x * 0.12, _c9.y + n.y * 0.12, _c9.z + n.z * 0.12, 1.1, _c9.y + n.y * 0.12 - Math.max(0, hN), 12, _mq); }
       }
       if (tti < 1.15 && !h.yelled) { h.yelled = true; au()?.voice?.('chef', line, 1.5); }
       if (tti <= 0 && !h.slammed) { h.slammed = true; mm.visible = false; au()?.sfx('clang', 1.1); const p = W(h.sHit, (h.lanes[0] ?? 0) * L.lane); game.fx.dust(p.x, p.y, p.z, 6, 3, 0.5); }
     };
-    if (fromHand) h.onLock = (g) => { if (!TOLD.side) { TOLD.side = true; g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.3, size: 0.95, kind: 'shout', tilt: 0 }); } };      // (once: what a thrown pan asks of him)
+    // (v76 - the owner: nothing tells him what to do. The "move aside!" caption is gone from all three places: the throw says it)      // (once: what a thrown pan asks of him)
     h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; if (BEL.thr >= 0) BEL.thr = -1; }; return h;
   };
   // something right across the way to jump: a crate of roof tiles
@@ -497,7 +505,6 @@ export function buildAlley(game, X = {}) {
       if (h.locked && tti > -0.05) { const k = clamp(1 - tti / (0.95 * (game.readK || 1))); if (k > 0.01) game.markers.show(OX + RX + 0.25, b.y + 1, b.z, k, L.lane * 0.98, L.lane * 1.4, 0, 0, 0, QWALL); }
       if (tti <= 0 && !h.slammed) { h.slammed = true; if (h.flying) { au()?.sfx('clang', 1.1); game.fx.dust(b.x + 0.5, b.y, b.z, 6, 3, 0.5); dir.shake?.(0.12); } }
     };
-    h.onLock = (g) => { if (!TOLD.side) { TOLD.side = true; g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.3, size: 0.95, kind: 'shout', tilt: 0 }); } };
     h.onReset = () => { h.slammed = false; h.yelled = false; h.flying = false; h.mesh.visible = false; }; return h;
   };
   const HZ1 = [
@@ -541,7 +548,6 @@ export function buildAlley(game, X = {}) {
     zone: [1.6, 1.6], fail: 'squash', sHit: lerp(m.p1, m.land, 0.42), noTrail: true, slowScale: 1 });
   grab.onLock = (g) => {
     CF.grab = WR(grab.sHit, (grab.lanes[0] ?? 0) * L.lane, new THREE.Vector3()); CF.grab.y = mouse.root.position.y + 1;
-    if (!grab.told) { grab.told = true; g.ui.clearBubbles(); g.ui.bubble('!זוז הצידה', 0.5, 0.22, { life: 1.4, size: 0.95, kind: 'shout', tilt: 0 }); }
   };
   grab.anim = (tti) => {
     if (CF.grab && tti > 0) CF.grab.y = mouse.root.position.y + 1;
@@ -726,7 +732,7 @@ export function buildAlley(game, X = {}) {
     name: 'climb2', path: UP, speed: SP, s0: S3, s1: m.seam, hazards: HZ2,
     camKeys: [{ s: S3, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.sill1, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.p2a, ...ACROSS, yaw: -0.6 }, { s: m.p2b, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC - 0.02, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC, ...CABLE },
       { s: at('cab0', 34), ...CABLE }, { s: at('cab1', -3), ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1 - 0.02, ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
-      { s: CUT2, ...FRONT, yaw: -2.35 }, { s: at('gate', 6), ...SIDE, yaw: SIDE.yaw - PI / 2 }, { s: at('seam', -3), ...SIDE }, { s: m.seam, ...SIDE }],      // (the same lens in the world round the roof's corner: no cut)
+      { s: CUT2, ...FRONT, yaw: -2.35 }, { s: at('gate', 3), ...SIDE, yaw: SIDE.yaw - PI / 2 }, { s: at('gate', 11), ...SIDE, yaw: -0.7, ahead: 7 }, { s: at('seam', -6), ...SIDE, yaw: -0.7, ahead: 7 }, { s: m.seam, ...SIDE }],      // (the same lens in the world round the roof's corner: no cut)
     onCam(g, c) { const p = c._ps ?? c.s; if (p < CUT1 && c.s >= CUT1) g.director.cut(); c._ps = c.s; },      // (cuts, not a whip round him)
     onUpdate(g, c) { wallLens(c); },
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)

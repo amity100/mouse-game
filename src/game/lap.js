@@ -326,7 +326,7 @@ export function buildLap(game, X) {
   }
   // THE CRATE OFF THE TABLE (A1), all of it a function of the time left: on the table's edge - the blow: it jumps, slides out over
   // the edge and rocks there - it goes: over the edge, turning as it falls, bottom up by the time it is down - a bounce, and it lies.
-  { const { g, spill, e } = DC, xe = e.xo, TOP = 13.0, hh = CRATE.h / 2, x0 = xe - 2.3, x1 = xe + 0.2, f = PL.at(A1.sHit, {});
+  { const _shp = new THREE.Vector3(); const { g, spill, e } = DC, xe = e.xo, TOP = 13.0, hh = CRATE.h / 2, x0 = xe - 2.3, x1 = xe + 0.2, f = PL.at(A1.sHit, {});
     const pose = (tti) => {
       if (tti > DROP.hop) { g.position.set(x0, TOP + hh, 0); g.rotation.set(0, 0.05, 0); return; }
       if (tti > DROP.fall) {      // the blow has made it jump: out over the edge, rocking further each time
@@ -342,6 +342,7 @@ export function buildLap(game, X) {
     };
     A1.live = (tti, dt, g2) => {
       if (A1.knockT >= 0) return; pose(tti); spill.visible = tti <= DROP.land;
+      if (tti > DROP.land && tti < DROP.fall + 0.1) { g.getWorldPosition(_shp); g2.markers.shade(_shp.x, _shp.y - hh, _shp.z, CRATE.w * 0.42, 0, 14); }      // (v76: its own shadow under it as it falls)
       const rk = g2.readK || 1, span0 = 1.3 * rk;
       if (tti > DROP.land - 0.02 && tti < DROP.land + span0) g2.markers.show(f.x + f.rx * A1.lat, 0, f.z + f.rz * A1.lat, clamp(1 - (tti - DROP.land) / span0), CRATE.w + 0.5, CRATE.d + 0.6, -f.heading, 0.5);
       if (g2.state !== 'play') return;

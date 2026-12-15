@@ -66,7 +66,7 @@ export function sideRng(game, salt) { const sd = +(game.app.params?.get('seed') 
 const WOOD_D = { color: C.woodDark, rough: 0.75, tone: 0.2, jit: 0.03 }, WOOD_L = { color: C.woodLight, rough: 0.7, tone: 0.2, jit: 0.04 };
 const BRASS = { color: C.brass, metal: 1, rough: 0.3, tone: 0.26, pair: false, dent: 0.16 };
 export function buildLowBanquet(WX = 4.8, LZ = 7) {      // (WX: half its depth along his run, LZ: half its length across it - the kitchen's serving cart is narrow and long)
-  const g = new THREE.Group(), TOP = 6.2, HEM = 2.35, SH = 1.95, BAR = 11.6, nPl = WX > 3 ? 3 : 2, k = LZ / 7, L2 = LZ * 2;
+  const g = new THREE.Group(), TOP = 6.2, HEM = 4.75, SH = 3.7, BAR = 11.6, nPl = WX > 3 ? 3 : 2, k = LZ / 7, L2 = LZ * 2;
   g.add(mesh((b) => {
     b.add(F.tbox(WX * 2, 0.45, L2, 0.01, 0.01), { pos: [0, TOP, 0], color: 0xf4ecdc, rough: 0.85, tone: 0.1, jit: 0.04 });
     const nP = Math.round(6 * k); for (const sx of [-WX, WX]) for (let i = 0; i < nP; i++) {
@@ -80,7 +80,7 @@ export function buildLowBanquet(WX = 4.8, LZ = 7) {      // (WX: half its depth 
     b.add(F.tbox(WX * 2 - 0.4, 0.4, L2 - 0.6, 0.01, 0.01), { pos: [0, SH + 0.2, 0], ...WOOD_D });
     for (const sz of [-LZ + 0.4, LZ - 0.4]) b.add(F.tbox(WX * 2 - 0.4, 0.5, 0.34, 0.01, 0.1), { pos: [0, SH + 0.5, sz], ...BRASS });
     for (let i = 0; i < nPl; i++) PR.plateStack(b, (i - (nPl - 1) / 2) * (WX > 3 ? 3.2 : 2.2), SH + 0.4, (i % 2 ? -2 : 2.5) * k, 3 + (i % 2), 1.5);
-    for (const sx of [-WX + 0.4, WX - 0.4]) for (const sz of [-LZ + 0.6, LZ - 0.6]) b.add(F.tbox(0.45, TOP - SH, 0.45, 0.2), { pos: [sx, (TOP + SH) / 2, sz], ...WOOD_D });
+    for (const sx of [-WX + 0.4, WX - 0.4]) for (const sz of [-LZ + 0.6, LZ - 0.6]) b.add(F.tbox(0.45, TOP - 1.2, 0.45, 0.2), { pos: [sx, (TOP + 1.2) / 2, sz], ...WOOD_D });      // (v76: the cloth is a short valance and the shelf is up under the top - four legs and clear air to the tiles: under it)
     // on top: a little two-tier cake, plates, a few glasses' worth of bottles (low: the lens looks over them)
     for (let i = 0; i < 2; i++) { const r = Math.min(2.3, WX - 0.5) - i * 0.75; b.add(F.cyl(r * 0.96, r, 1.25, 8), { pos: [0, TOP + 0.85 + i * 1.3, -1.5 * k], rot: [0, i * 0.4, 0], color: 0xfaf0dc, rough: 0.5, tone: 0.1 }); b.add(F.cyl(r * 1.04, r * 1.07, 0.32, 8, true), { pos: [0, TOP + 1.35 + i * 1.3, -1.5 * k], rot: [0, i * 0.4, 0], color: 0xe2506e, rough: 0.4, tone: 0.24 }); }
     PR.plateStack(b, -WX * 0.54, TOP + 0.22, 3.6 * k, 4, 1.7); PR.plateStack(b, WX * 0.5, TOP + 0.22, 3.8 * k, 3, 1.7);

@@ -57,9 +57,18 @@ export class Markers {
     };
     this.items = [];
     for (let i = 0; i < n; i++) this.items.push({ sh: mk(soft, 0x0a0612, 2), core: mk(core, 0x05030a, 3), rim: line(4, 0.15, 0.4, 0.12), ring: line(5, 0.1, 0.2, 0), used: false });
+    // (v76) THE SHADE: no mark says where a thing will land - but a thing in the air still has its own shadow on the floor, straight
+    // under where it is NOW (never ahead of it): small and faint while it is high, darker and tighter as it comes down
+    this.shades = []; for (let i = 0; i < 10; i++) { const m = mk(soft, 0x07040c, 2); m.userData.marker = false; this.shades.push(m); } this.nShade = 0;
     this.t = 0; this.fadeNear = null;      // (fadeNear: { p: the lens, d0, d1 } - a mark nearer the lens than d1 fades, gone at d0: a lens that runs AHEAD of him never has one filling the foreground)
   }
-  begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; }
+  begin(dt) { this.t += dt; for (const i of this.items) i.used = false; this.k = 0; this.nShade = 0; }
+  /** the shadow of a thing in the air at (x, y, z) over a floor at yFloor; r: its own half-width */
+  shade(x, y, z, r = 1, yFloor = 0, top = 12, quat = null) {
+    const m = this.shades[this.nShade]; if (!m) return; const h = y - yFloor; if (h < 0 || h > top) return; this.nShade++;
+    const k = 1 - h / top, sc = r * (2.6 - 1.0 * k) * 2;
+    m.visible = true; m.position.set(x, quat ? y : yFloor + 0.05, z); if (quat) m.quaternion.copy(quat); else m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set(sc, sc, 1); m.material.opacity = 0.22 + 0.6 * k * k;
+  }
   /** k: 0..1 how close the thing is - LINEAR in the time left (the ring closes at a steady pace and is shut at k = 1);
    *  w/d: its footprint across / along the run (never narrower than a lane), shadow: 0..1 extra darkness (a thing dropping
    *  straight down). (a ninth argument, the old glow, is ignored). quat: for a mark that is NOT on a floor (the awning's cloth,
@@ -91,7 +100,7 @@ export class Markers {
     const c = 1 - k, oa = 0.1 + 0.95 * c, ol = 0.1 + 2.6 * c;
     lay(i.ring, hw + oa, hd + ol, rad + oa, inK * (0.45 + 0.5 * k) * (1 - 0.6 * smooth((k - 0.96) / 0.04)), 0.07);
   }
-  end() { for (const i of this.items) if (!i.used) { i.sh.visible = false; i.core.visible = false; i.rim.visible = false; i.ring.visible = false; } }
+  end() { for (let i = this.nShade; i < this.shades.length; i++) this.shades[i].visible = false; for (const i of this.items) if (!i.used) { i.sh.visible = false; i.core.visible = false; i.rim.visible = false; i.ring.visible = false; } }
 }
 
 // ------------------------------------------------------------- base
