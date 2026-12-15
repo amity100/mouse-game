@@ -33,6 +33,12 @@ const RETRY_OPEN = 0.36;
 // speed - every second of the reading 1.25 s for the player. People, things and the rat alike (so nothing gets out of step), and
 // gently enough not to read as slow motion: no tunnel, no grade, the music at its own speed. (A threat with noReact keeps its own.)
 const REACT = { ease: 0.2, pre: 0.25, ramp: 0.45 };
+// A BREATH OF SLOW MOTION FOR OVER / UNDER (v75 - the owner: "hits from above or below ... should come in a slight slow motion, so
+// the player has an idea what to do"; no marks and no arrows say it any more). ONE mechanism, for every run clip's threats of kind
+// 'low' (over it) and 'high' (under it) that are his to deal with (all three lanes, or his own): from `from` s before he reaches
+// its near edge the world eases down to `scale` (there by `full`), and is back the moment its middle is behind him (`out`).
+// Never for a step aside; never stacked (the deepest of those in reach, not their product); no grade, no tunnel, music at its speed.
+const UD = { scale: 0.65, from: 0.5, full: 0.3, out: 0.1, rate: 14 };
 const LIVES = 3;
 // NO SLOW MOTION (the owner, v61: "nothing in the game in slow motion - it ruins the cinema"). The world always runs at its own
 // speed; what gives the time to react instead is READING the threat earlier: its aim, its mark and the hint come READ_K earlier
@@ -136,7 +142,7 @@ export class RunClip {
     this.events.sort((a, b) => a.s - b.s);
   }
   enter(fromS, prev = null) {
-    const g = this.game;
+    const g = this.game; g.udTarget = 1;
     this.s = fromS ?? this.s0;
     this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++; this.lastHint = null;      // (no hint left over from an attempt before)
     for (const h of this.hazards) h.reset(this.s, g);
@@ -203,6 +209,13 @@ export class RunClip {
     // (REACT: the ease from just before the first tell of any threat ahead until it has passed)
     let rk = 0;
     for (const h of this.hazards) { if (h.off || h.passed || h.noReact) continue; const t = (h.sHit - this.s) / this.speed, tell = Math.max(h.lockAt, h.tele) + REACT.pre; rk = Math.max(rk, smooth((tell + REACT.ramp - t) / REACT.ramp) * (1 - smooth((-0.05 - t) / 0.25))); }
+    { let ud = 0;
+      for (const h of this.hazards) {
+        if (h.off || h.passed || !h.locked || h.noUD || (h.kind !== 'low' && h.kind !== 'high') || !(h.lanes.length === 3 || h.lanes.includes(pl.lane))) continue;
+        const t = (h.sHit - this.s) / this.speed, tn = t - h.zone[0] / this.speed; if (tn > UD.from || t < -UD.out) continue;
+        ud = Math.max(ud, smooth((UD.from - tn) / (UD.from - UD.full)) * (1 - smooth(-t / UD.out)));
+      }
+      g.udTarget = 1 - (1 - UD.scale) * ud; }
     g.reactTarget = g.dodgeSlow ? 1 - REACT.ease * rk : 1;      // (v61: no easing of the world either - the reading comes earlier instead: READ_K)
     let hint = null;
     if (need === 'up' || need === 'down') hint = [need];
@@ -213,12 +226,18 @@ export class RunClip {
       // no free lane beside him: cross a lane that is only ABOUT to be hit, never one where something is landing this instant
       // (and never into a lane that something lands on before - or with - the threat he is getting out of the way of)
       if (!hint.length) for (const d of pl.lane <= 0 ? [1, -1] : [-1, 1]) { const l = pl.lane + d; if (l < -1 || l > 1 || hot.has(l) || (blockT.get(l) ?? 99) <= needT) continue; hint.push(d > 0 ? 'right' : 'left'); break; }
+      // (v75: in an outer lane, the middle taken by the same standing thing and the far lane free - the delivery, the wine: two steps
+      // across, through the middle while he is still short of it)
+      if (!hint.length && pl.lane !== 0 && !blocked.has(-pl.lane) && !hot.has(0)) hint.push(pl.lane < 0 ? 'right' : 'left');
     }
     this.lastHint = hint; this.lastNeed = needH;
     // the world runs at its own speed while he dodges (the owner: no slow motion for dodging; the story beats keep theirs).
     // Side steps: the shadow says where it lands, the crumbs say which way. A JUMP or a SLIDE (the owner: "every time you have to go
     // down or jump, an arrow that makes it clear, like the big games in the world"): THE ARROW, until he has made the move.
-    if (this.name !== 'tutorial' && !this.noArrow) {
+    // (v75 - the owner: "the game should not explain whether to duck or jump": THE ARROW is gone from the whole film - the thing's own
+    // look says it, and the breath of slow motion (UD) gives the time to read it. ?arrows=1: the tools' switch)
+    if (!g.arrowsOn) g.ui.arrowOff?.();
+    else if (this.name !== 'tutorial' && !this.noArrow) {
       if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / (needH?.arrowT || 1.3)));
       else if (need === 'lane' && needH?.sideArrow && hint?.length === 1 && g.state === 'play') g.ui.arrow?.(hint[0], clamp(1 - needT / 1.3));      // (the plates: the one free lane)
       else g.ui.arrowOff?.();
@@ -262,7 +281,7 @@ export class Game {
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
     this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0; this.react = 1; this.reactTarget = 1;
-    this.dodgeSlow = !!app.params?.has('oldgame');
+    this.dodgeSlow = !!app.params?.has('oldgame'); this.arrowsOn = !!app.params?.has('arrows'); this.ud = 1; this.udTarget = 1;
     this.readK = this.dodgeSlow ? 1 : READ_K;      // (the rejected old level keeps its slow-motion dodges)
     // LIVES: the first hits only rewind him a couple of seconds (to just before what got him); the last one sends him back to the
     // start of the run, and he has them all again. ?lives=1: one hit = back to the start. &rewind=1 (tests) / oldgame: never back.
@@ -321,7 +340,7 @@ export class Game {
     this.close = 0; this.burst = 0; this.ui.setClose?.(0);
     this.level.reroll?.(this);
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
-    this.app.gfx.iris.r = 9; this.slowTarget = 1; this.timeScale = 1; this.rewound = false;
+    this.app.gfx.iris.r = 9; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.rewound = false;
     // (AGAIN from the end card: where a hit sends him - round 2, past the tutorial's lessons, which he has been through)
     // (a chapter link: window.__startAt / ?from=<clip> - the run starts there, and a restart or AGAIN goes back there, not to the top)
     const from = (typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from'), fci = from ? this.clips.findIndex((c) => c.name === from) : -1;
@@ -422,7 +441,7 @@ export class Game {
     this.failS = this.clip?.s;
     if (info.noLife) this.oneHit = false;      // (the lap: the chef caught him - no heart, back to the check-point)
     else { this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true); }
-    this.slowTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
+    this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
     this.ui.hideHint(); this.ui.fingerOff?.(); this.ui.arrowOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
     this.flash = 0.5;
@@ -483,7 +502,7 @@ export class Game {
     const atScene = this.sceneCi !== undefined && this.sceneCi > c0;      // (v61: back to the start of the scene he is in, not the top of the film)
     const ci = atScene ? this.sceneCi : c0, clip = this.clips[ci], R = atScene ? { clip: clip.name, s: clip.type === 'run' ? clip.s0 : undefined } : R0, keep = atScene ? this.cheeseAtScene || 0 : 0;
     this.cheese = keep; this.cheeseAtCp = keep; this.ui.setCheese(keep, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
-    this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.timeScale = 1;
+    this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1;
     this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);      // (back at the start: all his lives again)
     this.app.particles.clear(); this.ui.clearBubbles();
@@ -508,7 +527,8 @@ export class Game {
     let ts = this.timeScale;
     if (this.hitstop > 0) { this.hitstop -= dtReal; ts = 0.02; }
     this.react = damp(this.react, this.state === 'play' && this.clip?.type === 'run' ? this.reactTarget : 1, 6, dtReal);
-    const dt = dtReal * ts * this.react;
+    this.ud = damp(this.ud ?? 1, this.state === 'play' && this.clip?.type === 'run' ? (this.udTarget ?? 1) : 1, UD.rate, dtReal);      // (over / under: UD)
+    const dt = dtReal * ts * this.react * this.ud;
     const look = this.app.gfx.look;
     const slowK = clamp((1 - this.timeScale) / 0.7);
     look.focus = damp(look.focus, this.state === 'play' ? slowK : 0, 10, dtReal);

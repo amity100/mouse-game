@@ -1180,7 +1180,8 @@ export function buildStoreroom(game, X) {
     const tti = (B3.sHit - c.s) / c.speed;
     if (c.s < DH.s - 0.5) DH.slid = false; DH.s = c.s;      // (a rewind: back before it, the hand again)
     if ((g.player.sliding || g.player.air) && tti < HAND_SHOW && tti > -0.3) DH.slid = true;      // (v43: over it counts too)
-    if (!B3.off && !DH.slid && tti < HAND_SHOW && tti > -0.1) { DH.on = true; g.ui.finger?.('down', (HAND_SHOW - tti) / (HAND_SHOW - HAND_SWIPE), clamp((tti + 0.1) / 0.2)); }
+    // (v75: no hand here any more - only the tutorial's teaches; the swing itself, slowed a breath, says "under")
+    if (g.arrowsOn && !B3.off && !DH.slid && tti < HAND_SHOW && tti > -0.1) { DH.on = true; g.ui.finger?.('down', (HAND_SHOW - tti) / (HAND_SHOW - HAND_SWIPE), clamp((tti + 0.1) / 0.2)); }
     else if (DH.on) { DH.on = false; g.ui.fingerOff?.(); }
   };
   /** this run's plan: where he is when they see him, who sees it first and how long the other takes, how each of them starts, where

@@ -228,21 +228,46 @@ const LESSON_PROPS = {
     }
   },
 };
+// (v75) THE DELIVERY, PUT DOWN WHERE THE DRIVER STOPPED - the step lesson. The owner: "not as if put there for the game ... obstacles
+// that are logical where they are, and really in the way". A small crate alone in the dead centre of a 17-wide aisle was neither.
+// This is what a kitchen's passage really has in it at ten in the morning: the order, stood down from the counter's foot outwards -
+// against the counter (x ~ +8), across that side's lane and the middle one - and the other side left free to get by. Built with
+// the counter at +x (the lesson turns it round for the other counter).
+const HEAPS = {
+  // the greengrocer's: three crates - one boarded with the tomatoes stood askew on it (the middle lane), the peppers beside it
+  // against the counter, a basil pot and the delivery note on them
+  heapVeg: (b) => {
+    K.crate(b, 1.15, 0, 0.1, { w: 5.2, h: 3.2, d: 4.2, ry: 0.1, open: false });
+    K.crate(b, 1.0, 3.2, 0.0, { w: 4.8, h: 2.9, d: 3.9, ry: -0.16, kind: 'tomato', seed: 3 });
+    K.crate(b, 5.95, 0, -0.35, { w: 4.3, h: 3.4, d: 4.4, ry: -0.05, kind: 'pepper', seed: 6 });
+    K.crate(b, 6.1, 0, 3.6, { w: 3.6, h: 2.6, d: 2.6, ry: 0.22, kind: 'lemon', seed: 2 });      // (a small one of lemons behind, by the counter's foot)
+    b.fadd(F.box(1.5, 0.03, 2.0), { pos: [-0.2, 3.22, -1.1], rot: [0, 0.5, 0], color: 0xf0e8d2, rough: 0.9, tone: 0.05 });      // (the delivery note, tucked under the top crate)
+  },
+  // the dry goods: two sacks stood in the passage, one slumped on the other (the middle lane), the onions in their crate against
+  // the counter with the basket they are being sorted into
+  heapDry: (b) => {
+    PR.sack(b, 0.75, 0, -0.5, { s: 1.12, ry: 0.12, color: 0xc9b083 });
+    PR.sack(b, 2.6, 0, 1.3, { s: 0.98, ry: 0.55, color: 0xbfa67a });
+    K.crate(b, 6.0, 0, -0.2, { w: 4.2, h: 3.4, d: 4.4, ry: 0.06, kind: 'onion', seed: 2 });
+    b.push([6.3, 0, 3.7], [0, 0.4, 0], 1.15); LESSON_PROPS.onions(b); b.pop();
+    PR.onion(b, 4.3, 0.1, 3.0, 0.9); PR.onion(b, 5.1, 0.1, -3.2, 0.85);      // (two that rolled - on the counter's side, not in the free lane)
+  },
+};
 // (which props each move may be, and what it is to the rules: kind, the half-extents it really covers (across, along), its height)
-const LESSON_KIND = { step: ['tomatoes', 'onions'], jump: ['sack', 'leeks'], slide: ['trolley'] };
-const LESSON_FOOT = { tomatoes: [1.5, 1.2], onions: [1.5, 1.5], sack: [5.4, 1.15], leeks: [5.9, 1.9], trolley: [6.5, 2.7] };
+const LESSON_KIND = { step: ['heapVeg', 'heapDry'], jump: ['sack', 'leeks'], slide: ['trolley'] };      // (v75: the lone tomato crate and the onion basket of the middle lane are the lap's and the storeroom's now - LESSON_PROPS)
+const LESSON_FOOT = { heapVeg: [2.4, 2.3], heapDry: [2.4, 2.2], sack: [5.4, 1.15], leeks: [5.9, 1.9], trolley: [6.5, 2.7] };
 class Lesson extends Hazard {
   constructor(game, path) {
     super({ type: 'lesson', kind: 'lane', lanes: [0], aim: 'fixed', tele: 1.3, zone: [2.5, 2.5], marker: false, slow: false, slowScale: 1, lead: 140, linger: 30, sHit: 0, fail: 'trip' });
     this.game = game; this.path = path; this.what = null; this.prop = null; this.knockT = -1; this.off = true;
     this.root = new THREE.Group(); this.root.visible = false; game.scene.add(this.root);
     this.m = {};
-    for (const k in LESSON_PROPS) {
+    for (const k of Object.values(LESSON_KIND).flat()) {      // (only what a lesson may be: not the lap's and the storeroom's pieces)
       if (k === 'trolley') { for (let i = 0; i < 3; i++) this.m['trolley' + i] = mesh((b) => LESSON_PROPS.trolley(b, i)); }
-      else this.m[k] = mesh((b) => LESSON_PROPS[k](b));
+      else this.m[k] = mesh((b) => (HEAPS[k] || LESSON_PROPS[k])(b));
       for (const j in this.m) this.m[j].name ||= 'lesson:' + j;
     }
-    for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k === 'tomatoes' || k === 'onions'; this.root.add(this.m[k]); }      // (the phone budget: the low things and the trolley cast no shadow draw - the baked floor and the lens carry them)
+    for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k in HEAPS; this.root.add(this.m[k]); }      // (the phone budget: the low things and the trolley cast no shadow draw - the baked floor and the lens carry them)
   }
   /** this run's lesson: what (step / jump / slide), which prop (and load), where (s along the path), across offset, yaw, mirrored */
   set(o) {
@@ -254,7 +279,7 @@ class Lesson extends Hazard {
     this.root.position.set(f.x + f.rx * o.off, 0, f.z + f.rz * o.off); this.root.rotation.set(0, f.heading + o.yaw, 0);
     // what it covers along the run (its footprint turned by yaw; across the outer lanes, a long thing's angle moves it along a little)
     const al = foot[1] * c + foot[0] * s * (o.what === 'step' ? 1 : 0) + (o.what === 'step' ? 0 : Math.min(foot[0], 4.5 + Math.abs(o.off)) * s);
-    this.kind = o.what === 'step' ? 'lane' : o.what === 'jump' ? 'low' : 'high'; this.lanes = o.what === 'step' ? [0] : [-1, 0, 1];
+    this.kind = o.what === 'step' ? 'lane' : o.what === 'jump' ? 'low' : 'high'; this.lanes = o.what === 'step' ? (o.flip ? [0, 1] : [-1, 0]) : [-1, 0, 1];      // (the delivery: the middle lane and its counter's side - a prop's own +x is his LEFT)
     this.zone = o.what === 'step' ? [al + 1.1, al + 1.1] : o.what === 'jump' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3];
     this.h = 1.0; this.coilAt = o.what === 'jump' ? 0.3 : 0;
   }
@@ -265,6 +290,10 @@ class Lesson extends Hazard {
     this.knockT = 0; const p = game.mouse.root.position;
     game.mouse.bump(1.4); game.mouse.flinch?.(0.9, 0); game.director.shake(0.12); game.director.punch(2); navigator.vibrate?.(25);
     game.audio?.sfx('bump', 1); game.audio?.sfx(this.what === 'step' ? 'clatter' : this.what === 'jump' ? 'thud' : 'clang', 0.7);
+    if (this.what === 'step') {      // (the delivery does not let him through: he comes off its corner into the free lane - his own doing, not a move learnt)
+      const pl = game.player, free = this.o.flip ? -1 : 1, done = game.movesDone.lane;
+      while (pl.lane !== free) pl.input(free > 0 ? 'right' : 'left'); game.movesDone.lane = done;
+    }
     if (this.o.prop === 'sack') game.fx.dust(p.x, 0.5, p.z, 10, 3.5, 0.9); else game.fx.dust(p.x, 0, p.z, 5, 2.5, 0.5);
   }
   anim(tti, dt, game) {
@@ -272,7 +301,7 @@ class Lesson extends Hazard {
     if (this.what === 'slide' && game?.player.sliding && tti > 0 && tti < this.tele + 0.2) game.player.hold = true;
     if (this.knockT < 0 || !this.what) return;
     const t = (this.knockT += dt), m = this.prop, fl = this.o.flip ? Math.PI : 0;
-    if (this.what === 'step') { const u = ease.outCubic(clamp(t / 0.3)); m.rotation.set(-1.2 * u, fl + 0.5 * u, 0); m.position.set(0.6 * u * Math.sign(this.o.off || 1), 0.5 * Math.sin(Math.PI * clamp(t / 0.3)), 2.2 * u); }      // (knocked over, skidding on)
+    if (this.what === 'step') { const k = Math.exp(-5 * t); m.rotation.set(0.04 * k * Math.sin(t * 16), fl, 0.03 * k * Math.sin(t * 12)); m.position.set(0, 0, 0.45 * (1 - k)); }      // (the heap rocks and is shoved on a hand - it does not go over)
     else if (this.what === 'jump') { const k = Math.exp(-6 * t); m.position.set(0, 0.25 * k * Math.abs(Math.sin(t * 22)), 0.6 * (1 - k)); }      // (shoved along a little)
     else { const k = Math.exp(-3.5 * t); m.rotation.set(0.05 * k * Math.sin(t * 14), fl, 0.03 * k * Math.sin(t * 11)); m.position.set(0, 0, 0.5 * (1 - k)); }      // (the trolley rocks and rolls back a hand)
   }
@@ -316,7 +345,7 @@ export function buildStory(game) {
   // A: from the retry point round the counter's end, up the west floor, into the NORTH aisle, then crate -> stool -> table top,
   //    and east along the middle of the table (its edges are dressed: the runway is the middle strip)
   const X_SHOCK = -30, SH_DUR = 1.0, X_HUNT = X_SHOCK + SPEED * SH_DUR;
-  const K1S = 47, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the broom: on the straight up the west floor, by the pail it belongs with - and a good second before the wine, v73: over it, THEN round the flasks)
+  const K1S = 43, BROOM = { foot: -5.6, along: 0, lean: -0.21, h: 0.95 };      // (the broom: on the straight up the west floor, past the cleaner's corner it belongs to - v75: 43, a full 1.3 s before the wine and the only thing before it: over it, THEN round the flasks)
   const PA = new Path([{ x: X_RET, z: AP }, { x: XN, z: AP, r: 14 }, { x: XN, z: AN, r: 9 }, { x: -58, z: AN, r: 5 }, { x: -40, z: TZ, r: 5 }, { x: X_SHOCK, z: TZ }]);
   const sC0 = PA.nearest(-58, AN), sCrate = sC0 + 4, sStool = sC0 + 10, sTable = sC0 + 15.5;
   const plats = [
@@ -351,6 +380,27 @@ export function buildStory(game) {
     // (a mesh of their own: the lap's lens swings wide round this bend, right over where they stand - lap.js takes them out of its way)
     PA.at(K1S, f); { const kb = new FacetBuilder(), at = (lat, al, y, o) => PR.crate(kb, f.x + f.rx * lat + f.fx * al, y, f.z + f.rz * lat + f.fz * al, o); at(-10.6, 0, 0, { w: 6.4, h: 4.4, d: 6.0, ry: f.heading + 0.04, open: false }); at(-10.3, 0.3, 4.4, { w: 5.8, h: 4.0, d: 5.6, ry: f.heading - 0.05 }); k1Crates = kb.mesh(VFACET); scene.add(k1Crates); }
     scene.add(b.mesh(VFACET));
+  }
+  // THE PASS AISLE IS A WORKING PASSAGE (v75 - the owner: what is there before the table must belong to the place, "not as if put
+  // there for the game"). Bare tiles from counter to counter made the three lessons look laid out on a track. What a kitchen keeps
+  // at the foot of its counters, between them: the pasta counter's flour, the empties and the oil under the pass, the potatoes.
+  // All of it hugs the counters' feet (never nearer the lanes than half a tile) and stands between the lessons' spots, not beside them.
+  // (each a mesh of its own: the later runs down this aisle - the traffic - are dressed their own way; these go once out of sight)
+  const aisleDress = [];
+  {
+    const ZN = L.B.z1 + 0.6, ZS = L.pass.z0 - 0.4, add = (x, z, fn) => { const m = mesh(fn); m.castShadow = false; m.userData.at = [x, z]; m.name = 'aisleDress'; scene.add(m); aisleDress.push(m); };
+    add(14, ZN, (b) => {      // the pasta counter's flour: two sacks stood against it, the tiles dusted where they are opened
+      PR.sack(b, 15.6, 0, ZN + 1.5, { s: 0.82, ry: 0.1, color: 0xd2c29c }); PR.sack(b, 12.2, 0, ZN + 1.6, { s: 0.74, ry: -0.3, color: 0xc9b083 });
+      K.dusting(b, 13.9, ZN + 2.6, 2.6, 0.9, 0.1, 3); PR.flourPile(b, 13.8, 0.03, ZN + 1.2, 0.7);
+    });
+    add(-12, ZS, (b) => {      // under the pass: the empties waiting to go back, the oil
+      K.crate(b, -10.4, 0, ZS - 1.6, { w: 5.6, h: 3.1, d: 2.8, ry: 0.03, open: false }); K.crate(b, -10.1, 3.1, ZS - 1.65, { w: 5.3, h: 2.9, d: 2.7, ry: -0.07, open: true });
+      K.tin(b, -15.0, 0, ZS - 1.1, 0.15); K.tin(b, -16.9, 0, ZS - 1.3, -0.35, 0x8a2a20);
+    });
+    add(-38, ZN, (b) => {      // the potatoes: a sack against the counter, a few out of it
+      PR.sack(b, -37.0, 0, ZN + 1.5, { s: 0.8, ry: -0.12, color: 0x9a7a4c });
+      K.potato(b, -39.6, 0, ZN + 1.0, 1.1, 1); K.potato(b, -40.5, 0, ZN + 2.2, 1.0, 2); K.potato(b, -34.6, 0, ZN + 0.9, 0.95, 3);
+    });
   }
   // the chef's bowl of vegetables, on the table at the east end
   const BOWL_R = 3.4, BOWL_H = 2.7, BOWL0 = V(59.5, T, -37.2);
@@ -549,10 +599,13 @@ export function buildStory(game) {
     const r = sideRng(g, 11), order = r() < 0.5 ? ['step', 'jump', 'slide'] : ['jump', 'step', 'slide'];      // (the trolley always last: the lens passes over its load ~1 s after him - no hand may be up then)
     LS.pick = order.map((what, i) => {
       const prop = r.pick(LESSON_KIND[what]), s = 26 * (i + 1) + r.range(-2, 2), flip = r() < 0.5;
-      if (what === 'step') return { what, prop, s, off: r.range(-0.3, 0.3), yaw: r.range(-0.35, 0.35), flip };      // (inside the middle lane, a touch askew)
+      if (what === 'step') return { what, prop, s, off: 0, yaw: r.range(-0.06, 0.06), flip };      // (v75 the delivery: from one counter's foot out over the middle lane - which counter: flip)
       if (what === 'jump') return { what, prop, s, off: r.range(-0.8, 0.8), yaw: r.range(-0.14, 0.14), flip };      // (still past both outer lanes)
       return { what, prop, load: r.int(0, 2), s, off: r.sign() * r.range(0.5, 1.2), yaw: r.sign() * r.range(0.07, 0.22), flip };      // (never square in the middle: pushed to one side and askew; its legs outside the lanes, one end by a counter)
     });
+    for (const tk of (g.app.params?.get('tut') || '').split(',').filter(Boolean)) {      // (debug: ?tut=step:heapDry,jump:sack,load:2,flip:1 - this run's things, for the tools)
+      const [k, v] = tk.split(':'); for (const o of LS.pick) { if (k === o.what) o.prop = v; else if (k === 'load' && o.what === 'slide') o.load = +v; else if (k === 'flip' && o.what === 'step') o.flip = v === '1'; }
+    }
     g.tutPick = LS.pick.map((o) => `${o.what}:${o.prop}${o.load ?? ''}@${o.s.toFixed(1)} off=${o.off.toFixed(2)} yaw=${o.yaw.toFixed(2)}${o.flip ? ' flip' : ''}`).join(' | ');
   };
   const tutorial = new RunClip(game, {
@@ -571,7 +624,7 @@ export function buildStory(game) {
       let want = null, tt = 0;
       for (const Ls of lessons) {
         if (Ls.off || Ls.passed) continue; const tti = (Ls.sHit - c.s) / SPEED; if (tti > HAND.show || tti < -0.1) continue;
-        if (!g.movesDone[MOVE[Ls.what]] && (Ls.what !== 'step' || Ls.lanes.includes(g.player.lane))) { want = Ls.what === 'step' ? (Ls.o.off > 0 ? 'left' : 'right') : MOVE[Ls.what]; tt = tti; }
+        if (!g.movesDone[MOVE[Ls.what]] && (Ls.what !== 'step' || Ls.lanes.includes(g.player.lane))) { want = Ls.what === 'step' ? (Ls.o.flip ? 'left' : 'right') : MOVE[Ls.what]; tt = tti; }
         break;
       }
       hand(g, want, tt);
@@ -616,12 +669,14 @@ export function buildStory(game) {
       // performs the swipe, and goes on performing it while he waits. (lastHint: the test bots' answer)
       const k = CL.step();
       if (k >= 0 && c.s >= CL.hintAt[k] && CL.isOpen(k, c.s) && c.s < CL.zone[1]) {
-        c.lastHint = ['up']; CL.handT += dt; LS.shown = 'up'; g.ui.finger?.('up', (CL.handT % CL.HAND.loop) / CL.HAND.stroke, 1); return;
+        // (v75 - the owner: nothing explains a move outside the tutorial. The hand is here only as a rescue: once the mop has caught
+        // him on a step in this visit - a player who did not find the swipe up by himself is shown it, and not left stuck)
+        c.lastHint = ['up']; CL.handT += dt; if (CL.HZ.failCount > 0) { LS.shown = 'up'; g.ui.finger?.('up', (CL.handT % CL.HAND.loop) / CL.HAND.stroke, 1); } return;
       }
       CL.handT = 0;
       // (the broom is the first thing that asks for a jump for real: if he never jumped in the tutorial, the hand shows him - the first time only)
       const tti = (broom.sHit - c.s) / SPEED;
-      hand(g, !g.movesDone.up && !g.fails && !broom.passed && tti < HAND.show && tti > -0.1 ? 'up' : null, tti);
+      void tti; hand(g, null);      // (v75: no hand outside the tutorial - it had the broom's jump if he never jumped there)
     },
   });
   const line = (clip, s0, s1, lane, step = 2.6) => { for (let s = s0; s <= s1; s += step) pk.add(clip, s, lane); };
@@ -639,21 +694,25 @@ export function buildStory(game) {
   //   and two floor cloths lie beside it, clear of the way.)
   //   THE CELLAR'S WINE, past the broom: the lap's own three demijohns (lap.js - there from the film's first picture now, so the
   //   lap finds them where the first run left them): the middle and the right lane - the left one goes by.
-  // Seen together from the bend: round the pail, over the broom, past the wine on its left - one line, and the crumbs draw it
-  // (game.trail). A hit is a hit, as with the broom: a heart, and back to before the heap.
+  // (v75: the pail is not in the way any more - see below.) From the bend: over the broom, then past the wine on its left - one
+  // thing at a time, and the crumbs draw the line (game.trail). A hit is a hit: a heart, and back to before it.
   // (where: by the sign, south of the patch the porter's mop sweeps when he is back at it in the lap - crowd.js: its head goes from
   // (-84, -27) to (-80, -17.5) - and his basket on the sign's far side, not between him and his mop)
-  const PAIL = { s: PA.nearest(XN, -12.5), lat: -3.5 };
-  const pail = new Lying(game, PA, { type: 'pail', s: PAIL.s, kind: 'lane', lanes: [-1], al: 2.3, lat: PAIL.lat, yaw: 0.55, mesh: mesh((b) => K.pail(b, 0, 0)) });
-  { // (beside it, out of the way: the basket for the whites by the wall side of his sign, a cloth wrung out and dropped, another by the basket)
+  const PAIL = { s: PA.nearest(XN, -12.5) };
+  // (v75 - the owner: nothing "placed where it doesn't really get in the way", and never "several together". The pail stood in the
+  // left lane only - the rat comes off the bend in the middle, and the wine sends him left anyway - 0.9 s before the broom and 1.9 s
+  // before the wine: three things in one picture. It is the cleaner's corner's now, by his sign, off the way: the west floor asks
+  // ONE thing before the wine - the broom, a good 1.3 s ahead of it.)
+  { // (the pail by his sign, out of the way: the basket for the whites by the wall side of his sign, a cloth wrung out and dropped, another by the basket)
     const f = PA.at(PAIL.s, {}), m = mesh((b) => {
       const at = (al, lat, ry, fn) => { b.push([f.x + f.rx * lat + f.fx * al, 0, f.z + f.rz * lat + f.fz * al], [0, f.heading + ry, 0]); fn(); b.pop(); };
-      at(1.0, -11, 0.8, () => K.hamper(b, 0, 0));
+      at(0.4, -7.6, 0.55, () => K.pail(b, 0, 0));
+      at(1.0, -11.6, 0.8, () => K.hamper(b, 0, 0));
       at(2.0, -8.4, 0.4, () => K.cloth(b, 0, 0)); at(-2.6, -10.2, -1.1, () => K.cloth(b, 0, 0));
     });
     scene.add(m);
   }
-  const KH = [broom, pail];
+  const KH = [broom];
   runA.hazards.push(...KH);
   // THE SCREAM, for the keen (optional, no fail): crumbs hanging high over the table while the chef does his double-take - a jump
   // reaches them. (The crumbs that hung over the crate and the stool for a jump on top of the old automatic hops are gone: those
@@ -1127,6 +1186,8 @@ export function buildStory(game) {
     // (... and the mop man has gone for clean water: his station is on the sneak's south-west corner, and as the lens swings round
     // it he would be a giant a few strides away. Away and back only while out of the picture)
     // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
+    if (c === tutorial || c === opening || c === runA) { for (const m of aisleDress) m.visible = true; }
+    else for (const m of aisleDress) if (m.visible && !inView(g, m.userData.at[0], m.userData.at[1], 9, 3)) m.visible = false;
     if (c !== tutorial && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
     // (... except at the climb: while the rat waits on a step he comes up behind him - spawned behind the lens, out of the picture)
     if (mopW && !MM.on && c === runA && g.state === 'play' && CL.hold >= 0) { MM.on = true; MM.ph = 'stand'; MM.said = false; MM.hit = false; MM.k = CL.hold; manLurk(CL.hold, mopW.h.root.position); { const sp = manSpot(CL.hold, _w), lp = mopW.h.root.position; mopW.h.root.rotation.set(0, Math.atan2(sp.x - lp.x, sp.z - lp.z), 0); } mopW.h.root.visible = true; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = true; }

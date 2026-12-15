@@ -65,6 +65,10 @@ export class Markers {
    *  straight down). (a ninth argument, the old glow, is ignored). quat: for a mark that is NOT on a floor (the awning's cloth,
    *  the wall of pipes): the surface's own frame - x across the run, y along it, z out of it; x, y, z is then a point on it */
   show(x, y, z, k, w = 1.9, d = 1.9, rotY = 0, shadow = 0, _glow = 0, quat = null) {
+    // NO LANDING MARKS (v75 - the owner: "the game should not show the player where a hit will land"). Nothing is drawn, anywhere
+    // in the film: every call site keeps calling, and the thing itself - coming, in the air, on the floor - is what he reads.
+    // (?marks=1: the tools' switch, to see what a scene used to light)
+    if (!Markers.ON) return;
     const i = this.items[this.k++]; if (!i) return;
     const nrm = quat ? _mn.set(0, 0, 1).applyQuaternion(quat) : null;
     const put = (m, off) => { if (quat) { m.quaternion.copy(quat); m.position.set(x + nrm.x * off, y + nrm.y * off, z + nrm.z * off); } else { m.rotation.set(-Math.PI / 2, 0, rotY); m.position.set(x, y + off, z); } };
@@ -91,6 +95,7 @@ export class Markers {
 }
 
 // ------------------------------------------------------------- base
+Markers.ON = typeof location !== 'undefined' && /[?&]marks=1/.test(location.search);
 export class Hazard {
   constructor(o) {
     Object.assign(this, {
