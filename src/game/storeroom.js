@@ -136,7 +136,7 @@ function layout(R = () => 0.5) {
   const jx = S.x + lb[0] * 3.3, jz = S.z + lb[1] * 3.3, hx = jx + (fx * Math.cos(thT) + lb[0] * Math.sin(thT)) * rch, hz = jz + (fz * Math.cos(thT) + lb[1] * Math.sin(thT)) * rch;      // (from his right shoulder)
   cA.hand = [ST.cx - hx, hz]; const tripLat = cA.hand[0] + 1.25;                               // (his left foot onto the hand)
   const c2 = tC + 0.8 + Math.max(0, Math.min(0.3, SR.tT - 0.55 - tC - 0.8)) * R();
-  SR.fl.hb.push({ t: c2, pin: true, swipe: true, lat: 1.6 + 0.8 * R(), dz: 2.6 + 0.6 * R() });
+  SR.fl.hb.push({ t: c2, pin: true, swipe: true, lat: 3.6 + 0.8 * R(), dz: 3.6 + 0.6 * R() });      // (v77: wider and further behind him - plainly a miss off to the side, not a second thing on his lane half a second before the dive)
   KH.push(at(tC + 0.78, 10.6, -4.6), at(Math.max(tC + 1.1, SR.tT - 0.45), 8.8, -1.4), [SR.tT, tripLat, hz]);
 }
 layout();
@@ -613,7 +613,7 @@ export function buildStoreroom(game, X) {
   for (let i = 0; i < 24; i++) CT.ws.push([V(), 0]);
   const wput = (p, r) => { const w = CT.ws[CT.wn++]; w[0].copy(p); w[1] = r; };
   /** the striking weapon of blow i, as spheres in the world (as the men are posed now) */
-  const weapon = (i) => {
+  const weapon = (i, onFloor = false) => {
     CT.wn = 0;
     const arms = (h) => { const s = h.opt.scale; for (const side of [1, -1]) { const a = h.j.arms[side > 0 ? 0 : 1]; a.el.updateWorldMatrix(true, false); _ce.setFromMatrixPosition(a.el.matrixWorld); h.handPos(side, _ch); for (let j = 0; j <= 4; j++) wput(_cw.lerpVectors(_ce, _ch, j / 4), (j === 4 ? 0.95 : 0.7) * s); } };
     if (i === 1 || i === 2) {
@@ -626,7 +626,8 @@ export function buildStoreroom(game, X) {
       _ch.copy(pan.position).addScaledVector(_a, 0.65 * k); wput(_ch, 0.75 * k);
       for (let j = 0; j < 8; j++) { const t = j * Math.PI / 4; wput(_cw.copy(_ch).addScaledVector(_b, Math.cos(t) * 1.05 * k).addScaledVector(_c, Math.sin(t) * 1.05 * k), 0.55 * k); }
       arms(ca);
-    } else arms(ca);
+    } else { arms(ca); if (!onFloor) return;      // (v77: the dive is his whole arm along the floor - shoulder to elbow too: on the lane nearest him it is the upper arm he runs into)
+      const s2 = ca.opt.scale; for (const side of [1, -1]) { const a = ca.j.arms[side > 0 ? 0 : 1]; if (!a.sh) continue; a.sh.updateWorldMatrix(true, false); _ch.setFromMatrixPosition(a.sh.matrixWorld); a.el.updateWorldMatrix(true, false); _ce.setFromMatrixPosition(a.el.matrixWorld); for (let j = 0; j < 4; j++) wput(_cw.lerpVectors(_ch, _ce, j / 4), 1.5 * s2); } }      // (only for a rat on the floor, where the rule says the dive can take him: one in the air over the forearm is not caught by the shoulder)
   };
   /** his body (the rat: hips to nose - a chain of spheres along his way), where he is at s, lateral x, height y */
   // (inside his mesh: the rat is 0.1 .. 2.2 high running, -0.2 .. 1.16 sliding, 4.7 long, 1.64 wide - so a contact here is a contact on the picture)
@@ -645,7 +646,7 @@ export function buildStoreroom(game, X) {
       // (the rule: is he where this blow can hit him at all? Where it says no, only a blow that goes well INTO him still lands - a
       // jump left too late, the forearm through his flank - so nothing is seen to pass through him and leave him running)
       const ok = (hz.rule || Hazard.prototype.hits).call(hz, pl, g.forgive), m = ok ? 0 : hz.rule && y > 1.2 ? 0.35 : CT.deep;      // (B3 has its own rule: over it too, v43 - and a jump over it may brush it with his feet)
-      const rb = body(c, s, x, y, pl.sliding || pl.coil); weapon(i);
+      const rb = body(c, s, x, y, pl.sliding || pl.coil); weapon(i, ok);
       for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) if (p.distanceTo(q) < r + rb - m) return i; }
     }
     return -1;
@@ -877,8 +878,8 @@ export function buildStoreroom(game, X) {
       // wound back behind his right hip, the pin trailing flat; through in front of him (the pin over the way, a hand above the
       // floor); round to his left. The pin trails the fists, then catches them up. (v43: lower - right across his head, with room
       // over it for a jump and room under it for a slide: the owner wants the jump to get past as well)
-      shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.65, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
-      const rh = kf(sw, [[0, 3.3], [0.62, 2.0], [1, 3.2]]) * s, yh = (kf(sw, [[0, 6.4], [0.36, 2.8], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) + 0.8 * smooth(B3D.k) * kf(sw, [[0.2, 0], [0.4, 1], [0.8, 1], [1, 0]])) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, 0.45], [0.62, 0], [1, -0.3]]);
+      shoulders(h, _C); const f = G3.f, l = G3.l, th = lerp(-1.25, 1.35, sw) + 0.05 * Math.sin(gt * 6) * (1 - sw);
+      const rh = kf(sw, [[0, 4.6], [0.3, 3.0], [0.62, 2.0], [1, 3.2]]) * s, yh = (kf(sw, [[0, 2.9], [0.36, 2.4], [0.44, 2.1], [0.78, 2.1], [1, 4.6]]) + 0.8 * smooth(B3D.k) * kf(sw, [[0.2, 0], [0.4, 1], [0.8, 1], [1, 0]])) * s, slope = kf(sw, [[0, 0.1], [0.45, -0.03], [0.76, -0.03], [1, 0.16]]), lag = kf(sw, [[0, -0.3], [0.4, -0.05], [0.62, 0], [1, -0.3]]);      // (v77: wound back LOW and out to his side, the pin flat a hand above the tiles and pointing away from him - in plain sight from the wind-up on, not up behind his shoulder)
       const dX = (a) => f.x * Math.cos(a) + l.x * Math.sin(a), dZ = (a) => f.z * Math.cos(a) + l.z * Math.sin(a);
       _Hl.set(_C.x + dX(th) * rh, yh, _C.z + dZ(th) * rh);
       _pdw.set(dX(th - lag) * Math.cos(slope), -Math.sin(slope), dZ(th - lag) * Math.cos(slope));
@@ -1126,7 +1127,7 @@ export function buildStoreroom(game, X) {
   const PINF = { on: false, p: V(), v: V(), yaw: 0, tl: 0.4 };      // (the pin, once it has flown out of his hand)
   // per blow (in the order of SR.B: the pan, the pin, the flat swing, the dive): [aim, lens] sideways (+ his right), and the tti it
   // comes in from / goes out from (the flat swing lets go at once: the dive's man is coming up on the other side by then)
-  const LEAN = [[-3, 0, 1.75, -0.15, 0], [3, 2.5, 1.75, -0.15, 0], [4.5, 8, 1.75, -0.04, 2], [-4.5, -10, 1.8, -0.15, 14]];      // (+ the lens a little wider for the dive: [4])
+  const LEAN = [[-3, 0, 1.75, -0.15, 0], [3, 2.5, 1.75, -0.15, 0], [3.5, 1.5, 1.75, -0.04, 2], [-3, 5, 1.8, -0.15, 8]];      // (v77: the bat from behind the rat, not from behind the man - his pin, wound back low and then round across the way, is never behind his own body; the dive from the far side of the way - the arm on the floor, not his back)      // (+ the lens a little wider for the dive: [4])
   const lean = (c) => {
     if (c !== store) return;
     // (each blow's striker well inside the frame from before his wind-up to the blow: the lens leans its aim, and slides over, to

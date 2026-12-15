@@ -228,6 +228,7 @@ export function buildDining(game, X = {}) {
   // owner: he gets out of it DOWN - the arrow points down) her arms are flung out ahead of her at the height of his head and her
   // hands come together on him: a clap. Flat on his belly it closes over his back; running tall (or jumping) it closes on him -
   // in any lane: her hands go where he is. Only the hands count (her chest comes down behind him)
+  const POUNCE_PRE = 0.42;      // (v77: she lunges after him with her arms out over him this long before they come down)
   const PN = new Contact(game, { type: 'pounce', id: 'pounce', sHit: S_T0 + 54.5, kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, marker: false, zone: [2.4, 2.4], fail: 'squash',
     onReset() { this.told = this.fired = false; },
     anim(tti, dt, g) {
@@ -488,7 +489,7 @@ export function buildDining(game, X = {}) {
         if (hz === PN) {      // the pounce: she closes right up behind him, rears up, and throws herself flat where he is
           if (tti <= 1.25 && !hz.told) { hz.told = true; sfx('babySqueal', 1); }
           if (tti <= 1.25) want = lerp(7.6, 3.0, smooth((1.25 - tti) / 0.7));
-          if (tti <= POUNCE_T + 0.02 && !hz.fired && tti > 0.1) { hz.fired = true; ba.pounce(W(PN.sHit, 0, _v), 1.1, mouse.root.position, c.speed); BB.haz = hz; }
+          if (tti <= POUNCE_T + POUNCE_PRE + 0.02 && !hz.fired && tti > 0.1) { hz.fired = true; ba.pounce(W(PN.sHit, 0, _v), 1.1, mouse.root.position, c.speed, Math.max(0, tti - POUNCE_T)); BB.haz = hz; }
         } else {
           if (tti <= 1.0 && !hz.told) { hz.told = true; ba.lurch(); sfx(hz.id === 'grab3' ? 'babyBaba' : 'babySqueal', 1); }
           if (tti <= 1.0) want = lerp(7.6, 4.2, smooth((1.0 - tti) / 0.62));

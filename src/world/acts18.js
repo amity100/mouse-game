@@ -197,7 +197,7 @@ export class BabyActor {
   /** THE POUNCE: up on her knees, both arms flung up and wide ... and she throws herself flat on her tummy, the arms slapped down
    *  on the floor as wide as they go - right across the way. line: the point on the floor her chest is to land on (she slides
    *  the last of the way there on her tummy); lie: how long she lies there. The arms are down POUNCE_T seconds after it starts. */
-  pounce(line = null, lie = 1.0, rat = null, v = 0) { return this._queue({ type: 'pounce', len: POUNCE_T + lie + 0.6, hold: POUNCE_T + lie, t: 0, line: line ? line.clone() : null, rat, v }); }
+  pounce(line = null, lie = 1.0, rat = null, v = 0, pre = 0) { return this._queue({ type: 'pounce', pre, len: pre + POUNCE_T + lie + 0.6, hold: pre + POUNCE_T + lie, t: 0, line: line ? line.clone() : null, rat, v }); }
 
   update(dt, target = null) {
     dt = Math.min(dt, 0.05); this.events.length = 0; this.t += dt;
@@ -263,30 +263,34 @@ export class BabyActor {
         // (v43, the owner: he gets under it) up and back, the arms high and wide - everyone sees it coming - and thrown forward on
         // her tummy just short of him, both arms flung out ahead at the height of his head ... and the hands come together on him:
         // a CLAP. Flat on his belly he is under it, it closes over his back; running tall it closes on him; jumping, he jumps into it.
-        moving = false; const R1 = POUNCE_T - 0.15, rear = ease(a.t / (R1 - 0.04)), fall = clamp((a.t - R1) / 0.15), f2 = fall * fall, upk = ease((a.t - a.hold) / 0.5), bounce = a.t > POUNCE_T ? 0.14 * Math.exp(-(a.t - POUNCE_T) * 9) * Math.cos((a.t - POUNCE_T) * 26) : 0;
-        const clapK = ease((a.t - POUNCE_T) / CLAP_T), k = (f2 - bounce) * (1 - upk), up = rear * (1 - f2);
-        plopK = k; lean += -0.36 * up + 0.36 * k; bend += -0.06 * up - 0.22 * k; hipZ = (-0.5 * up + 1.5 * k) * s;      // (she is under a table: up on her hands' height, no higher)
-        mouth = lerp(mouth, a.t < POUNCE_T + 0.4 ? 0.9 : 0.4, Math.max(up, k)); eye = lerp(eye, 1.5, Math.max(up, k)); brow = lerp(brow, -0.9, Math.max(up, k));
+        // (v77: `pre` - a lunge before it: she comes on after him with both arms stretched out AHEAD of her, high, over him - seen coming
+        //  over his head, clear air under her hands - for `pre` seconds; then down as before)
+        const PRE = a.pre || 0, T = a.t - PRE, pk = PRE > 0 ? ease(a.t / 0.2) : 0;
+        if (T >= 0) moving = false;      // (through the lunge she is still coming on after him, on her knees: the crawl carries her)
+        const R1 = POUNCE_T - 0.15, rear = PRE > 0 ? ease(a.t / 0.2) : ease(a.t / (R1 - 0.04)), fall = clamp((T - R1) / 0.15), f2 = fall * fall, upk = ease((a.t - a.hold) / 0.5), bounce = T > POUNCE_T ? 0.14 * Math.exp(-(T - POUNCE_T) * 9) * Math.cos((T - POUNCE_T) * 26) : 0;
+        const clapK = ease((T - POUNCE_T) / CLAP_T), k = (f2 - bounce) * (1 - upk), up = rear * (1 - f2);
+        plopK = k; lean += (pk > 0 ? 0.12 : -0.36) * up + 0.36 * k; bend += -0.06 * up - 0.22 * k; hipZ = (-0.5 * up + 1.5 * k) * s;      // (she is under a table: up on her hands' height, no higher)
+        mouth = lerp(mouth, T < POUNCE_T + 0.4 ? 0.9 : 0.4, Math.max(up, k)); eye = lerp(eye, 1.5, Math.max(up, k)); brow = lerp(brow, -0.9, Math.max(up, k));
         const fx0 = Math.sin(yaw0), fz0 = Math.cos(yaw0), cx0 = Math.cos(yaw0);
         // (the dive: her chest comes down a little short of the line, and she slides on a bit on her tummy as the hands close)
         // (where he will be as her hands come down: he runs on at v)
-        if (a.d === undefined) { a.lineF = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + a.v * Math.max(0, POUNCE_T - a.t) : a.line ? (a.line.x - r.position.x) * fx0 + (a.line.z - r.position.z) * fz0 : 4.3 * s + 1.6; a.d = clamp(a.lineF - 4.3 * s - 1.4, 0, 5 * s); a.done = 0; }
-        { const e = a.d * f2 + 1.2 * clapK; r.position.x += fx0 * (e - a.done); r.position.z += fz0 * (e - a.done); a.done = e; }
+                if (a.d === undefined && T >= 0) { a.lineF = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + a.v * Math.max(0, POUNCE_T - T) : a.line ? (a.line.x - r.position.x) * fx0 + (a.line.z - r.position.z) * fz0 : 4.3 * s + 1.6; a.d = clamp(a.lineF - 4.3 * s - 1.4, 0, 5 * s); a.done = 0; }
+        if (a.d !== undefined) { const e = a.d * f2 + 1.2 * clapK; r.position.x += fx0 * (e - a.done); r.position.z += fz0 * (e - a.done); a.done = e; }
         // where the hands close: on him - over his shoulders, wherever he is across the way (as far as her arms go) - till they meet
         if (a.c === undefined || clapK < 1) {
           a.c = a.rat ? clamp((a.rat.x - r.position.x) * cx0 - (a.rat.z - r.position.z) * fx0, -1.6, 1.6) : 0;
-          a.fw = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + 0.5 + a.done : a.lineF;      // (from where she started: she slides on under it)
+          a.fw = a.rat ? (a.rat.x - r.position.x) * fx0 + (a.rat.z - r.position.z) * fz0 + 0.5 + (a.done || 0) : a.lineF;      // (from where she started: she slides on under it)
         }
-        const lineRel = a.fw - a.done;
+        const lineRel = a.fw - (a.done || 0);
         this.clapK = upk < 0.3 ? clapK : 0;
         for (const l of this.limbs) {
           if (l.kind === 'knee') { if (fall > 0 && upk <= 0) { this._home(l, l.lock); l.cur.copy(l.lock); l.up = false; } continue; }
           if (!l.pf) l.pf = V(); if (a.t <= dt * 1.5) l.pf.copy(l.cur);
-          const sd = l.side, along = lerp(1.6 * s, lineRel, f2), wide = lerp(sd * 2.3 * s, sd * CLAP_W, f2), lat = lerp(wide, a.c + sd * 0.2, clapK);
-          const hy = lerp(3.1 * s, CLAP_Y, f2) - 0.07 * Math.sin(PI * clapK);
+          const sd = l.side, along = lerp(lerp(1.6 * s, Math.max(1.6 * s, lineRel), pk), lineRel, f2), wide = lerp(sd * lerp(2.3, 1.0, pk) * s, sd * CLAP_W, f2), lat = lerp(wide, a.c + sd * 0.2, clapK);
+          const hy = lerp(lerp(3.1, 3.5, pk) * s, CLAP_Y, f2) - 0.07 * Math.sin(PI * clapK);
           _t.set(r.position.x + fx0 * along + cx0 * lat, hy, r.position.z + fz0 * along - fx0 * lat);
           // (no further than her arm goes from her shoulder: what she can reach is what she claps)
-          const arm = this.h.j.arms[sd > 0 ? 0 : 1]; if (arm && fall > 0) { arm.sh.updateWorldMatrix(true, false); _t2.setFromMatrixPosition(arm.sh.matrixWorld); const dd = _t.distanceTo(_t2), mx = this.arm * 0.97; if (dd > mx) _t.sub(_t2).multiplyScalar(mx / dd).add(_t2); }
+          const arm = this.h.j.arms[sd > 0 ? 0 : 1]; if (arm && (fall > 0 || pk > 0)) { arm.sh.updateWorldMatrix(true, false); _t2.setFromMatrixPosition(arm.sh.matrixWorld); const dd = _t.distanceTo(_t2), mx = this.arm * 0.97; if (dd > mx) _t.sub(_t2).multiplyScalar(mx / dd).add(_t2); }
           l.cur.lerpVectors(l.pf, _t, rear); l.lock.copy(l.cur); l.up = false; l.u = 1; l.lift = clamp(up * 1.2);
           if (upk > 0) { this._home(l, _t2); l.cur.lerp(_t2, upk); l.lock.copy(l.cur); l.cur.y += 0.9 * s * Math.sin(PI * upk); }
         }
@@ -315,12 +319,13 @@ export class BabyActor {
     const stride = (2.3 + 0.17 * this.v / s) * this.strideK * s, swing = 0.4;      // (a faster crawl is longer reaches as much as quicker ones: at 12 units / s about 2.7 cycles a second)
     let adv = step / stride; const hanging = this.limbs.some((l) => l.up) && !a;
     if (hanging && this.v < 1.5) adv = Math.max(adv, dt * 2.2);
-    if (sit > 0 || (a && (a.type === 'grab' || a.type === 'plop' || a.type === 'pounce'))) adv = 0;
+    const lunge = !!(a && a.type === 'pounce' && a.pre && a.t < a.pre);
+    if (sit > 0 || (a && (a.type === 'grab' || a.type === 'plop' || (a.type === 'pounce' && !lunge)))) adv = 0;
     this.ph += adv;
     const lead = stride * (1 - swing) * 0.5 * clamp(this.v / 2.5, 0, 1);
     for (const l of this.limbs) {
       if (a && a.type === 'grab' && a.hands.some((g) => g.limb === l && g.set)) continue;        // (the grabbing hand is the action's)
-      if (a && a.type === 'pounce') continue;
+      if (a && a.type === 'pounce' && !(lunge && l.kind === 'knee')) continue;
       const u = frac(this.ph - l.off);
       if (!l.up && u < swing && adv > 0) { l.up = true; l.from.copy(l.cur); l.jx = R.range(-0.14, 0.14) * this.wob; l.jz = R.range(-0.12, 0.12); }
       if (l.up) {
