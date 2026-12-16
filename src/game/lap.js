@@ -1,7 +1,7 @@
 // IL GIRO - the lap of the kitchen (v63).
 // The bowl has thrown him onto the floor east of the prep table, and the chef is right there with a copper pan. Instead of three
 // seconds straight to the door he runs ONE LAP round the long table with the chef on his tail: west down the south aisle (past
-// the chef's own feet), a long sweep round the table's west end, east along the stoves, round the table's north-east corner - and
+// the chef's own feet), a long sweep round the table's west end, through the bakehouse by the stoves - and
 // back onto the first frame of the traffic's path, where the waiter's kick and the trolley are waiting as they always were.
 // THE PLAY (the owner: "the core mechanic first"):
 //   1. THE ROUTE IS THE OBSTACLE COURSE - and it must not look like one (v64, the owner: "as if thrown or put down at random,
@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { RunClip } from './game.js';
 import { Hazard } from './hazards.js';
-import { Path } from './path.js';
+import { kitchenLap } from './path.js';
 import { HP } from '../world/human.js';
 import { POSES, POSE_KEYS, makePose } from '../world/mouse.js';
 import { lookAt } from './actors.js';
@@ -51,7 +51,7 @@ const BONK = { cam: 2.2, own: 2.0, t: 0.3 };      // the blow that has him caugh
 // (lapkit.js builds them: the delivery's crates, the mill's sacks, the cooks' stock pots, the range's oven door. Here: what each
 // really covers - half-extents across / along the run - for the hit, for the pan that must not come down through one, and for
 // where he is put back beside it.)
-const FOOT = { drop: [2.95, 2.3], flour: [1.45, 2.7], cheese: [2.95, 3.0], leeks: [5.9, 2.0], lemons: [1.45, 2.8], wine: [2.95, 3.6], door: [2.95, 3.2], cook: [1.45, 3.4], spuds: [1.45, 2.6], crate2: [2.95, 2.95], sack: [5.8, 2.6], logs: [5.9, 2.5] };
+const FOOT = { drop: [2.95, 2.3], flour: [1.45, 2.7], cheese: [2.95, 3.0], leeks: [5.9, 2.0], lemons: [1.45, 2.8], wine: [2.95, 3.6], door: [2.95, 3.2], cook: [1.45, 3.4], crate2: [2.95, 2.95], sack: [5.8, 2.6], logs: [5.9, 2.5] };
 const DROP = { hop: 1.95, fall: 0.94, land: 0.3 };      // the crate off the table, in s before he is at it: the chef's blow makes it jump - it tips - it is down (and he still has this long to see it lie there)
 
 /** a thing standing or lying in his way. Never a fail of its own: a hit is a STUMBLE (the lap's rule decides what that costs) */
@@ -113,15 +113,11 @@ export function buildLap(game, X) {
   const { PX, SP, CAM, chef, crowd, CH } = X, mouse = game.mouse, dir = game.director, pk = game.pickups, pl = game.player, scene = game.scene;
   const sim = !!game.app.params?.has('sim'), LOG = (...a) => { if (sim) console.log('LAP ' + a.join(' ')); };
   // ================================================================== the route
-  // (first and last legs on the traffic path's own line, so the bowl lands him on it and the traffic takes it up without a move.
-  //  Round the table's west end in one long sweep. The north aisle a little towards the stoves: the two cooks at them stand IN its
-  //  left lane - their legs are part of the course. The path runs on 30 past its end, so the last corner can be a wide one: the
-  //  oven's hearth is right there.)
-  const P0 = PX.at(0, {}), AS = L.aisleS + 0.5, AN = -61.5, XW = -79, sl = P0.fx / P0.fz, XNE = P0.x + sl * (AN - P0.z);
-  const PL = new Path([{ x: P0.x, z: P0.z }, { x: P0.x + sl * (AS - P0.z), z: AS, r: 8 }, { x: XW, z: AS, r: 19 }, { x: XW, z: AN, r: 19 }, { x: XNE, z: AN, r: 11 }, { x: P0.x + P0.fx * 30, z: P0.z + P0.fz * 30 }]);
-  const END = PL.length - 30;
-  const sS = (x) => PL.nearest(x, AS), sN = (x) => PL.nearest(x, AN), sApex = PL.nearest(XW, (AS + AN) / 2), sU0 = sS(XW + 18.2), sU1 = sN(XW + 18.2), sNE = sN(XNE - 17.8);
-  const ovenTurn = (s) => win(s, sNE - 14.5, END, 13, 11);
+  const bakery = !game.app.params?.has('oldset'), B = L.bakery, XW = B.entry, P0 = PX.at(0, {});
+  const { path: PL, end: END, south: AS, north: AN, corner: VX, exitX: XNE } = kitchenLap(P0, bakery);
+  const sS = (x) => PL.nearest(x, AS), sN = (x) => PL.nearest(x, AN), sApex = PL.nearest(XW, -43), sU0 = sS(XW + 18.2), sU1 = sN(XW + 18.2), sNE = sN(XNE - 17.8);
+  const atEntry = PL.nearest(XW, L.room.z0), atExit = bakery ? PL.nearest(B.exit, L.room.z0) : END;
+  const ovenTurn = (s) => win(s, sNE - 14.5, atExit, 13, 14);
   const LP = X.LESSON_PROPS || {};
 
   // ================================================================== the rule: the chef is his life
@@ -185,17 +181,15 @@ export function buildLap(game, X) {
   //        the leeks gone over right across (the first jump), the lemons gone over. A quick one-two, a breath, a one-two, a breath.
   //   II.  THE BEND (round the table's west end): a long breath. The day's wine stands on the INSIDE of the bend (the lens swings
   //        wide there: a thing on the outside would be right in front of it); the crumbs run round the outside.
-  //   III. THE HOT LINE (the north aisle): the range's oven door let down (the first slide - the lane beside it is free and
-  //        bare), the two cooks at their pans with what each has taken off the fire at his heel, potatoes and a crate across the
-  //        way - closer together, all three moves - and by the bread oven a sack of flour and then the oven's firewood, a bound
-  //        apart: over, and over again.
+  //   III. THE BAKEHOUSE: slide under the oven door or take the clear side.
+  //        Weave between pots and produce, jump the flour sack and firewood.
   //   Then the chef, who is on the rat's tail and looking at the rat, meets that sack.
   // (edges in a thing's own frame - x to his LEFT - for the lanes it takes: xi the edge of its last lane, xo the table's foot)
-  const SA = { R: 9.5, L: 8.5 }, NA = { R: 10.5, L: 6.5 };      // the feet of what stands either side of the way: the south aisle (prep table right, pasta counter left), the north (prep table right, the range left)
+  const SA = { R: 9.5, L: 8.5 }, NA = { R: 10.5, L: bakery ? B.rangeOffset : 6.5 };      // the feet of what stands either side of the way: the south aisle (prep table right, pasta counter left), the north (prep table right, the range left)
   const span = (lanes, side, A) => { const lat = lanes.reduce((a, b) => a + b, 0) / lanes.length * L.lane, inner = side > 0 ? Math.min(...lanes) * L.lane - L.lane / 2 : Math.max(...lanes) * L.lane + L.lane / 2; return { xi: -(inner - lat), xo: -(side * (side > 0 ? A.R : A.L) - lat) }; };
   const things = [], add = (o) => { const h = new Thing(game, PL, o, rule); things.push(h); return h; };
   const SB = LP.sackBody;
-  const gate = (id, s, kind, lanes, prop, build, o = {}) => add({ id, s, kind, lanes, prop, mesh: build ? mesh(build, o.shadow !== false) : undefined, ...o });
+  const gate = (id, s, kind, lanes, prop, build, o = {}) => add({ id, s, kind, lanes, prop, always: bakery && id !== 'A1', mesh: build ? mesh(build, o.shadow !== false) : undefined, ...o });
   // NOTHING IS SET OUT (v64 - the owner: "as if thrown or put down at random, like a real restaurant - not as if a waiter had come and
   // built the rat an obstacle course"). What that takes, and what each thing below is held to:
   //   - nothing square to the way, nothing flush on a lane's line: each has its own turn, and its far side runs on into the mess
@@ -216,20 +210,20 @@ export function buildLap(game, X) {
   A1.root.add(DC.spill);
   // (A2: the mill's flour, dumped at the foot of the pasta counter: one sack standing out in the left lane, another slumped against
   //  it, one lying along the counter's foot with its neck come open, its flour out over the tiles)
-  const A2 = gate('A2', A1.sHit + 14, 'lane', [-1], 'flour', (b) => {
+  const A2 = gate('A2', A1.sHit + 17.5, 'lane', [-1], 'flour', (b) => {
     b.push([3.75, 0, -1.9], [0, H2 + 0.07, 0], [1, 1, 0.86]); SB(b, true); b.pop();
     sk(b, 0.36, 0.1, 1.0, H2 + 0.16, 0.07, 0xd6caa8); sk(b, 3.5, 3.3, 0.8, 0.55, -0.24, 0xcbbd9a); skFlat(b, 3.3, 0.5, 0.62, 2.5, 0xc4b48e);
     K.dusting(b, 1.2, -3.9, 2.0, 1.4, 0.4, 3); PR.flourPile(b, 2.0, 0.03, -4.4, 0.9);
   }, { solid: true, snd: 'thud', yaw: 0.03 });
   // (A3: the cheese - two wheels of parmigiano one on the other where the porter let them down, a third stood on its rim against
   //  them, the oil beside)
-  const A3 = gate('A3', A1.sHit + 36, 'lane', [-1, 0], 'cheese', (b) => {
+  const A3 = gate('A3', A1.sHit + 35, 'lane', [-1, 0], 'cheese', (b) => {
     K.wheel(b, -0.25, 0, -0.25, { ry: 0.4, seed: 2 }); K.wheel(b, 0.2, 2.9, 0.25, { ry: 1.9, seed: 5 });
     K.wheel(b, 3.5, 0, 0.5, { r: 2.3, h: 2.4, ry: Math.PI + 0.12, lean: 1.3, seed: 8 });
     K.tin(b, 5.7, 0, -3.3, 0.3); K.tin(b, 4.4, 0, -4.2, 1.1, 0x8a2a20);
   }, { solid: true, snd: 'thunk', yaw: -0.05 });
   // (A4: the leeks - their crate has gone over at the counter's foot and they lie right across the way)
-  const A4 = gate('A4', A3.sHit + 13, 'low', [-1, 0, 1], 'leeks', (b) => LP.leeks(b), { h: 1.4, snd: 'thud', yaw: -0.06 });
+  const A4 = gate('A4', A3.sHit + 17.5, 'low', [-1, 0, 1], 'leeks', (b) => LP.leeks(b), { h: 1.4, snd: 'thud', yaw: -0.06 });
   // (A5: the lemons - a crate over on its side in the right lane, what was in it gone on over the tiles; the peppers it stood on, the oil)
   const A5 = gate('A5', A4.sHit + 18, 'lane', [1], 'lemons', (b) => {
     K.crateTipped(b, -1.5, 0.1, { ry: -0.35, kind: 'lemon', seed: 3 });
@@ -243,41 +237,52 @@ export function buildLap(game, X) {
     K.demijohn(b, 0.85, 0, -1.2, { r: 2.1, h: 6.3, ry: 0.4 }); K.demijohn(b, -1.3, 0, 2.0, { r: 1.7, h: 5.2, ry: 2.1, straw: 0xa07a3c }); K.demijohn(b, 1.65, 0, 2.6, { r: 1.3, h: 4.2, ry: 1.1, glass: 0x4f6f34, straw: 0xc09a58 });
     K.scraps(b, [[-2.3, -0.9], [0.1, 0.9], [2.5, 0.5], [-0.5, 4.0], [-3.2, 3.1], [1.2, -3.6]], 0xc9a85e, 1.3);
   }, { solid: true, snd: 'thunk', always: true });      // (always: the cellar's wine was there before any of this - the kitchen run goes past it too. story.js)
+  // A delivery has tipped onto one side of the threshold. The centre and
+  // the right are clear all the way through the open door.
+  const delivery = bakery && gate('delivery', atEntry - 4.5, 'lane', [-1], 'lemons', b => {
+    K.crateTipped(b, 0.98, 0, { ry: 0.12, w: 4, kind: 'lemon', seed: 34 });
+    K.spill(b, 'lemon', [[1.8, -2.1, 1], [0.1, -2.8, 0.94], [1.1, 2.8, 0.86]]);
+  }, { solid: true, lat: -2.5, yaw: -0.09, snd: 'thud' });
   // ---- III. the hot line
   // (the two cooks at their pans stand IN the left lane, their backs to the way - and by each one's heel what he has taken off the
   //  fire: the one his tall stock pot, the other the wide copper one. The lens takes out whoever it is about to run into; the pot stays.)
-  const cookAt = (x) => crowd?.workers?.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - (AN - L.lane)) < 2.2) || null;
-  const HOT = { x0: -34, x1: 36, lo: 0.9, hi: 1.8 };      // (where the lens keeps to the gap between the cooks' backs: their x run, and its sides - the range's men stand at -3, the prep table's at +6.2. v72: hi 1.8 - with him in the right lane it stays off the prep men's heels and looks past them at him)
-  const cooks = [cookAt(-19.4), cookAt(17.2)], beside = (crowd?.workers || []).filter((w) => { const p = w.h.root.position; return p.x > -62 && p.x < 72 && Math.abs(p.z - AN) < 9; });
+  const cookAt = (x) => crowd?.workers?.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - (AN - (bakery ? B.cookOffset : L.lane))) < 2.2) || null;
+  const HOT = { x0: -34, x1: 36, lo: bakery ? 2.4 : 0.9, hi: bakery ? 3.1 : 1.8 };
+  const cookX = bakery ? [B.sauceX, B.fryX] : [-19.4, 17.2];
+  const cooks = cookX.map(cookAt), beside = (crowd?.workers || []).filter((w) => { const p = w.h.root.position; return p.x > -62 && p.x < 72 && Math.abs(p.z - AN) < 9; });
   const POT = (z, copper) => (b) => { const e = span([-1], -1, NA); K.stockpots(b, e.xi, e.xo, z, copper); };
-  const cookGate = (id, w, x0, z, copper) => gate(id, sN(w?.h.root.position.x ?? x0) - 1.6, 'lane', [-1], 'cook', POT(z, copper), { solid: true, who: w, snd: 'clang' });
+  const cookGate = (id, i, z, copper) => gate(id, sN(cookX[i]) - 1.6, 'lane', [-1], 'cook', POT(z, copper), { solid: true, who: cooks[i], snd: 'clang' });
   const DOOR = (b) => { const e = span([-1, 0], -1, NA); K.ovenDoor(b, e.xo, e.xi + 0.2); };
   const N1 = gate('N1', sN(-41.5), 'high', [-1, 0], 'door', DOOR, { snd: 'clang' });
   N1.live = (tti, dt, g) => {
     if (pl.sliding && tti > 0 && tti < 1.25 && N1.lanes.includes(pl.lane)) pl.hold = true;      // (gone flat early for it: he stays flat till he is through - the arrow is up a full second before)
     if (g.state !== 'play' || tti > 3.4 || tti < 0.75) return; N1.st = (N1.st || 0) - dt; if (N1.st > 0) return; N1.st = 0.22; const p = N1.root.position, f = PL.at(N1.sHit, _f), x = 1.0; g.fx.steam(p.x - f.rx * x, 4.2, p.z - f.rz * x, 1, 1.4);
   };      // (the loaves on it are just out: they steam)
-  const N2 = cookGate('N2', cooks[0], -19.4, -1.5, false);
-  // (N2C: the potatoes - a sack of them stood in the right lane, one slumped on it, one gone over and its potatoes out; the onions behind)
-  const N2C = gate('N2C', N2.sHit + 4.8, 'lane', [1], 'spuds', (b) => {
-    sk(b, -0.3, -0.1, 0.96, H2 - 0.14, 0.05, 0x9a7a4c); sk(b, -3.6, 1.5, 0.82, 0.5, -0.22, 0x8c6c40); skFlat(b, -3.6, -2.7, 0.8, -2.2, 0xa5844f);
-    [[-1.0, -3.1], [0.4, -3.5], [-2.3, -4.9], [-0.4, -2.6], [-4.9, -5.3], [-2.9, -6.2]].forEach(([x, z], i) => K.potato(b, x, 0, z, 0.9 + 0.2 * ((i * 7) % 3) / 2, i));
-    K.crate(b, -5.9, 0, 3.6, { ry: 0.14, kind: 'onion', seed: 7, w: 4.6, d: 4.0 });
-  }, { solid: true, snd: 'thud', lat: L.lane + 0.36 });
-  // (N3: a crate put down askew across the left and the middle lane, on the range side between the two cooks - and the aubergines'
-  //  crate gone over at the range's foot)
-  const N3 = gate('N3', sN(1.0), 'lane', [-1, 0], 'crate2', (b) => {      // (v72: on the RANGE side - left and middle - so the way past it is to the right, out in the open: never in behind the first cook's back)
+  const N2 = cookGate('N2', 0, -1.5, false);
+  // The potatoes are stacked at the exit, clear of the cooking aisle.
+  if (bakery) {
+    const potatoes = mesh(b => {
+      sk(b, -0.3, -0.1, 0.96, H2 - 0.14, 0.05, 0x9a7a4c);
+      sk(b, -3.6, 1.5, 0.82, 0.5, -0.22, 0x8c6c40);
+      skFlat(b, -3.6, -2.7, 0.8, -2.2, 0xa5844f);
+      [[-1, -3.1], [0.4, -3.5], [-2.3, -4.9], [-0.4, -2.6], [-1.9, -5.3]].forEach(([x, z], i) => K.potato(b, x, 0, z, 0.9 + 0.1 * (i % 3), i));
+    });
+    potatoes.position.set(B.exit - 5.8, 0, L.room.z0 + 8);
+    scene.add(potatoes);
+  }
+  // A crate has fallen off the opposite bench. Step left from the middle.
+  const N3 = gate('N3', sN(-2.1), 'lane', [0, 1], 'crate2', (b) => {
     K.crate(b, 0.7, 0, 0.1, { ry: -0.2, kind: null, mark: 'lemon', seed: 9 });
     K.crateTipped(b, 4.4, 2.6, { ry: -2.6, kind: 'eggplant', seed: 4, w: 4.2 }); K.spill(b, 'eggplant', [[3.4, -1.6, 1], [4.6, -2.9, 0.95]]);
     K.tin(b, 4.9, 0, 5.4, 0.3);
-  }, { solid: true, snd: 'thunk' });
-  const N4 = cookGate('N4', cooks[1], 17.2, 0.5, true);
+  }, { solid: true, snd: 'thunk', yaw: Math.PI });
+  const N4 = cookGate('N4', 1, 0.5, true);
   // (N5: by the bread oven, where the flour is kept: a sack slid off its pile, right across - not square: as it fell)
   const SACK_N = (b) => { b.push([0, 0, 0], [0, Math.PI, 0]); LP.sack(b); b.pop(); };      // (in the north aisle the pile it fell off stands at the prep table's foot, his right: the range is on his left)
   const N5 = gate('N5', sN(33.55), 'low', [-1, 0, 1], 'sack', SACK_N, { h: 1.6, snd: 'thud', yaw: 0.13 });
   // (N6: the oven's firewood - the stack at the table's foot has let go and the billets lie over the way, every one its own way.
   //  A bound and a stride on from the sack: even off the latest of jumps over that he is down in time to go again)
-  const N6 = gate('N6', N5.sHit + 14.65, 'low', [-1, 0, 1], 'logs', (b) => {
+  const N6 = gate('N6', N5.sHit + 18.1, 'low', [-1, 0, 1], 'logs', (b) => {
     [[-3.7, -0.5, 0.12, 5.6, 0.82, 0, 0, 1], [1.7, 0.6, -0.2, 6.0, 0.78, 0, 0, 2], [4.7, -0.8, 0.42, 4.2, 0.7, 0, 0, 3], [-0.9, -1.4, -0.06, 4.6, 0.66, 0, 0, 4], [-2.3, 1.0, 0.36, 4.4, 0.6, 0.3, 0.13, 5], [-6.9, 0.7, -0.5, 4.8, 0.75, 0, 0, 6]]
       .forEach(([x, z, ry, len, r, y, rz, sd]) => K.billet(b, x, y, z, { len, r, ry, rz, seed: sd }));
     for (const [x, y, z, r, sd] of [[-9.9, 0, 1.2, 0.8, 7], [-8.4, 0, 1.0, 0.75, 8], [-9.2, 1.36, 1.1, 0.72, 9], [-9.8, 0, -3.9, 0.7, 10]]) K.billet(b, x, y, z, { len: 5.4, r, ry: H2 + 0.05 * (sd - 8), seed: sd });      // what is left of the stack
@@ -319,7 +324,7 @@ export function buildLap(game, X) {
       at(b, n0 + 30, -2.7, 0, () => K.scraps(b, [[0, 0], [1.5, 1.1], [-0.4, 2.8], [2.6, 3.6]], 0xb08a52));
       at(b, n0 + 49, -1.4, -0.4, () => K.cloth(b, 0, 0));
     }, false);
-    for (const m of [MESS.tall, MESS.flat]) { m.visible = false; scene.add(m); } }
+    for (const m of [MESS.tall, MESS.flat]) { m.visible = bakery; scene.add(m); } }
   // (run into: the pot rings and rocks on its foot - and the man whose heels it stands at hops)
   for (const h of [N2, N4]) {
     h.onKnock = (t) => { const k = Math.exp(-4 * t), m = h.mesh, w = h.who; m.rotation.set(0.07 * k * Math.sin(t * 19), 0, 0.06 * k * Math.sin(t * 15 + 1)); m.position.set(0, 0.12 * k * Math.abs(Math.sin(t * 19)), 0.3 * (1 - k)); if (w) w.h.root.position.y = t < 0.34 ? 1.5 * Math.sin(Math.PI * t / 0.34) : 0; };
@@ -368,7 +373,7 @@ export function buildLap(game, X) {
   // HIS MARK: dead ahead of the rat as it comes off the fling - just outside the first corner, between it and the door it was
   // making for. So the rat runs AT him for a second (the pan up, "ECCOTI!"), the way bends away at his feet, and the pan comes
   // down on the tiles where its tail just was.
-  const VX = { x: P0.x + sl * (AS - P0.z), z: AS }, CHEF0 = { x: VX.x + P0.fx * 9.5, z: VX.z + P0.fz * 9.5 };
+  const CHEF0 = { x: VX.x + P0.fx * 9.5, z: VX.z + P0.fz * 9.5 };
   const sA1 = PL.nearest(VX.x - 5, AS), sSlam0 = sA1 + 2.4;      // (the first blow: as he straightens out of the corner)
   const PK = 1.25, HL = 6.3 * PK, HH = 0.83 * PK;      // (his own pan: a quarter bigger than the ones he throws - HL from its middle to his fist on the handle, HH the handle above its bottom)
   const pan = mesh((b) => PR.fryingPan(b, 0, 0, 0, { r: 1.5, color: C.copper, metal: 1, rough: 0.3, food: 0x2b1f1a })); pan.scale.setScalar(1.6 * PK); pan.visible = false; scene.add(pan);      // (its cooking face black with years of use: a pan, not a gold dish)
@@ -619,17 +624,23 @@ export function buildLap(game, X) {
   // check-points. A catch comes back to the last one that is a good second behind him (hunt.update): so they stand close - and each
   // with the lane he is put back in: one that stays free for a second or so, BESIDE the thing he has just passed, never behind it
   // (the iris opens on all of him).
-  const CPS = [[sSlam0 + 12, 0], [A1.sHit - 8, -1], [A1.sHit + 9, 0], [A3.sHit - 8, 1], [A5.sHit + 7.5, 0], [W1.sHit - 20, 0], [W1.sHit + 8, -1], [N1.sHit - 22, -1], [N1.sHit + 3, 1],
-    [N2C.sHit + 4.7, 0], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
+  const CPS = [[sSlam0 + 12, 0], [A1.sHit - 8, -1], [A1.sHit + 9, 0], [A3.sHit - 8, 1], [A5.sHit + 7.5, 0], [W1.sHit - 20, 0], [W1.sHit + 8, -1], ...(delivery ? [[atEntry - 13, 0]] : []), [N1.sHit - 22, 0], [N1.sHit + 5, 1],
+    [N2.sHit + 5.5, 0], [N4.sHit + 2.6, 0], [LAST.sHit + 6, 0]].map(([s, lane]) => ({ s, lane }));
   const clip = new RunClip(game, {
     name: 'lap', path: PL, speed: SP, s1: END,
-    camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: N1.sHit - 16, ...CAM }, { s: N1.sHit - 3, ...HOTCAM }, { s: Math.min(N5.sHit - 8, sNE - 16), ...HOTCAM }, { s: Math.min(N5.sHit + 3, sNE - 8), ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: END - 9, ...CAM, side: 3.2 }, { s: END - 1.5, ...CAM }, { s: END, ...CAM }],
+    entryPoints: bakery ? { bakery: atEntry - 24 } : undefined,
+    camKeys: [{ s: 0, ...INTRO }, { s: 11, ...INTRO }, { s: sSlam0 + 3, ...CAM }, { s: N1.sHit - 16, ...CAM }, { s: N1.sHit - 3, ...HOTCAM }, { s: Math.min(N5.sHit - 8, sNE - 16), ...HOTCAM }, { s: Math.min(N5.sHit + 3, sNE - 8), ...CAM }, { s: sNE - 4, ...CAM }, { s: sNE + 7, ...CAM, side: 3.2 }, { s: atExit - 12, ...CAM, side: 2.4 }, { s: atExit - 2, ...CAM }, { s: END, ...CAM }],
     events: CPS.map(({ s }) => ({ s, fn: (g, c) => { g.setCheckpoint(c, s); LOG('cp', s.toFixed(1)); } })),
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mouse.lookBack = 0; dir.blend(c.s < 1 ? 0.12 : 0.01); CH.mode = 'hunt';
       if (c.s < 1) { dir.heading = PL.at(c.s, _g).heading; dir.headingInit = true; dir.latX = 0; dir.latV = 0; }      // (the fling already put the lens behind him: no swing round)
-      // the course is set out (it is not standing there while he climbs to the table, an age ago)
-      S.on = true; for (const h of things) h.show(true); MESS.tall.visible = MESS.flat.visible = true; if (X.climbCrate) X.climbCrate.visible = false; if (X.k1Crates) X.k1Crates.visible = false; if (X.broom) X.broom.lapHide = true;      // (... and the two crates the broom stood against: the lens swings wide over that corner)
+      // Stationary props stay in both shots. The fallen broom has been cleared.
+      S.on = true;
+      for (const h of things) h.show(true);
+      MESS.tall.visible = MESS.flat.visible = true;
+      if (X.climbCrate) X.climbCrate.visible = bakery;
+      if (X.k1Crates) X.k1Crates.visible = bakery;
+      if (X.broom) X.broom.lapHide = true;
       for (const w of beside) w.h._lensAl = 2.5;      // (the people of the hot line: the lens runs between them (HOT) - each goes out of the side of the picture by himself, and only once he is beside the lens is he put away)
       for (const v of X.VEG || []) v.m.visible = false;
       // a fresh start: the chef far, nothing owed
@@ -646,7 +657,7 @@ export function buildLap(game, X) {
       // Sample the road across each bend instead of magnifying a short
       // heading change. Frame the exit before the actor crosses the aisle.
       const west = win(c.s, sU0 - 13, sU1 + 6, 13, 14);
-      const east = win(c.s, sNE - 17, END, 14, 10);
+      const east = win(c.s, sNE - 17, atExit + 2, 14, 12);
       const bend = Math.max(west, east);
       if (bend > 0) {
         const next = PL.at(c.s + 15, _g);
@@ -667,17 +678,21 @@ export function buildLap(game, X) {
       }
     },
     onUpdate(g, c, dt) {
-      // (the hot line: the cooks at the range and at the prep table stand back to back with forty centimetres between them. The lens
-      //  keeps to that gap whatever lane the rat is in - it pans to him - so it runs past the men, never into one, and nobody has to
-      //  be taken out of the picture)
-      { const wp = dir.wantPos, k = smooth((wp.x - HOT.x0) / 6) * (1 - smooth((wp.x - HOT.x1) / 6)) * (Math.abs(wp.z - AN) < 8 ? 1 : 0);
-        if (k > 0) { const lat = wp.z - AN; wp.z += (clamp(lat, HOT.lo, HOT.hi) - lat) * k; } }
+      // Look past the cooks' heels. Pan back toward the runner as the
+      // camera moves sideways, especially when weaving left after the pot.
+      const wp = dir.wantPos;
+      if (Math.abs(wp.z - AN) < 8) {
+        const k = smooth((wp.x - HOT.x0) / 6) * (1 - smooth((wp.x - HOT.x1) / 6));
+        const lat = wp.z - AN, offset = (clamp(lat, HOT.lo, HOT.hi) - lat) * k;
+        wp.z += offset;
+        if (bakery) dir.wantTgt.z -= offset * 0.65;
+      }
       // Stay in front of the stove cabinets even when the chef is close
       // and the lens pulls back. Re-aim through the runner as the rig pivots.
       const arc = ovenTurn(c.s);
       if (arc > 0) {
         const p = dir.wantPos, t = dir.wantTgt, f = c.frame;
-        p.z = Math.max(p.z, L.hot.z1 + 2.4);
+        p.z = Math.max(p.z, AN - 4.1);
         const x = f.x + f.rx * dir.latX * 0.59, z = f.z + f.rz * dir.latX * 0.59;
         const scale = c.cam.ahead / Math.hypot(x - p.x, z - p.z);
         t.x = lerp(t.x, x + (x - p.x) * scale, arc * 0.82);
@@ -709,10 +724,16 @@ export function buildLap(game, X) {
     arc(A4, 1); line(A4.sHit + 6.6, A4.sHit + 9.3, 1); line(A5.sHit - 6.4, W1.sHit - 24, 0);
     // II. the washed floor: round the outside of the bend
     pk.add(clip, W1.sHit - 21.3, -0.5);
-    line(W1.sHit - 18.7, N1.sHit - 6.5, -1);
-    // III. the hot line: under the oven door - between the cook and the crates - right of the crate - back past the second cook - over, and over
-    line(N1.sHit - 3.9, N1.sHit + 3.9, -1, 0.7); line(N1.sHit + 6.5, N1.sHit + 6.6, -1); line(N2.sHit - 7.4, N2C.sHit + 3.4, 0);
-    line(N3.sHit - 9.0, N3.sHit + 5, 1); line(N4.sHit - 6.6, N5.sHit - 6.2, 0);
+    line(W1.sHit - 18.7, W1.sHit + 7.3, -1);
+    pk.add(clip, W1.sHit + 9.9, -0.5);
+    line(W1.sHit + 12.5, N1.sHit - 6.5, 0);
+    // III. Through the arch, under the oven door, around the aubergines.
+    line(N1.sHit - 3.9, N1.sHit + 3.9, 0, 0.63);
+    line(N1.sHit + 6.5, N2.sHit + 3.9, 0);
+    pk.add(clip, N2.sHit + 6.4, -0.5);
+    line(N3.sHit - 9.4, N3.sHit + 4, -1);
+    pk.add(clip, N3.sHit + 6.5, -0.5);
+    line(N4.sHit - 8.4, N5.sHit - 6.2, 0);
     arc(N5, 0); pk.add(clip, (N5.sHit + N6.sHit) / 2, 0); arc(N6, 0);
     line(N6.sHit + 6.5, END - 9, 0);
   }
@@ -771,7 +792,7 @@ export function buildLap(game, X) {
     reset() {},
     /** a new run / back to the start: the kitchen as it was before the lap */
     restart(g) {
-      S.on = false; for (const h of things) { h.show(false); h.reset(-999, g); } MESS.tall.visible = MESS.flat.visible = false; if (X.climbCrate) X.climbCrate.visible = true; if (X.k1Crates) X.k1Crates.visible = true; if (X.broom) X.broom.lapHide = false; mouse.ghost = 0;
+      S.on = false; for (const h of things) { h.show(false); h.reset(-999, g); } MESS.tall.visible = MESS.flat.visible = bakery; if (X.climbCrate) X.climbCrate.visible = true; if (X.k1Crates) X.k1Crates.visible = true; if (X.broom) X.broom.lapHide = false; mouse.ghost = 0;
       pan.visible = false; shadow.visible = false; fly.hide(); g.app.gfx.look.vig = VIG0; HN.slamT = -1; HN.preRan = false; if (HN.preHud) { HN.preHud = false; g.ui.noLives?.(false); } R.D = 0; R.near = 0; R.stumT = -1; R.catchT = -1; R.catchGo = false; R.bonkT = -1; R.gone = false; R.n.stumble = R.n.burst = R.n.caught = 0;
       for (const w of cooks) if (w) w.h.root.position.y = 0; for (const w of beside) w.h._lensAl = 0;
     },

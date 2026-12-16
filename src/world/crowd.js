@@ -24,13 +24,13 @@ const wave = (t, f, ph = 0) => Math.sin(t * f + ph);
 const pulse = (u, a, b, edge = 0.08) => smooth((u - a) / edge) * (1 - smooth((u - b) / edge));      // 1 between a and b of a 0..1 cycle
 
 export function buildCrowd(game) {
-  const models = game.app.models, scene = game.scene, list = [];
-  const make = (o, x, z, heading) => {
+  const models = game.app.models, scene = game.scene, list = [], bakers = [];
+  const make = (o, x, z, heading, group = list) => {
     const h = new Human(models, o); game.people.push(h);
     h.root.position.set(x, 0, z); h.root.rotation.y = heading; scene.add(h.root);
     const baseLod = h.setLod.bind(h); h.farLod = true; h.setLod = (lo) => baseLod(lo || h.farLod);      // background people drop to the light meshes sooner than the principals
     const w = { h, t: Math.random() * 20, seen: 0, said: false, ph: Math.random() * 6, vel: 0, amt: 0, state: 0, wait: 0, n: 0, home: heading, alarm: 30, lines: SHOUTS, seenAt: -99, yell: 0, walkPh: 0, carry: 0 };
-    list.push(w); return w;
+    group.push(w); return w;
   };
   // local (his own left / up / forward) -> world
   const toWorld = (w, lx, ly, lz, out) => { const r = w.h.root, s = Math.sin(r.rotation.y), c = Math.cos(r.rotation.y), k = w.h.opt.scale; return out.set(r.position.x + (lx * c + lz * s) * k, ly * k, r.position.z + (-lx * s + lz * c) * k); };
@@ -169,8 +169,12 @@ export function buildCrowd(game) {
     };
   }
   // 3) saucier on the stove line: stirs, lifts the spoon, blows, tastes, thinks about it
-  {
-    const w = make(cook('cookStout', 'cookB', 1.03, 0x8a5a3c, 0x2e1c10, 0x15100d, 0xe9e4d8, 0xb8261b), S.sauce.x, S.sauce.z, PI);
+  const bakehouse = !game.app.params?.has('oldset');
+  const stations = (s, x) => bakehouse ? [s, { x, z: L.bakery.aisle - L.bakery.cookOffset, group: bakers }] : [s];
+  for (const station of stations(S.sauce, L.bakery.sauceX)) {
+    const w = make(station !== S.sauce
+      ? cook('cookStout', 'handA', 0.99, 0xd6a17a, 0x425932, 0x3d2419, 0x1d685e, WHITE, { trousers: 0x374447 })
+      : cook('cookStout', 'cookB', 1.03, 0x8a5a3c, 0x2e1c10, 0x15100d, 0xe9e4d8, 0xb8261b), station.x, station.z, PI, station.group);
     const spoon = mk((b) => PR.ladle(b, 0, 0, 0, { s: 1.2, color: C.steel })); w.h.hold(-1, spoon, [0, -1.7, 0.9], [0.25, 0, 0]);
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, u = (t % 11) / 11;
@@ -185,8 +189,10 @@ export function buildCrowd(game) {
     };
   }
   // 4) fry cook: lifts the basket out of the oil, shakes it, hangs it to drain, drops it back
-  {
-    const w = make(cook('cookSlim', 'cookC', 1.04, 0xe0a984, 0x4f7a55, 0x2a1a10, 0x1f2126, 0x1f2126), S.fry.x, S.fry.z, PI);
+  for (const station of stations(S.fry, L.bakery.fryX)) {
+    const w = make(station !== S.fry
+      ? cook('cookSlim', 'cookA', 1.02, 0xb97e50, 0x402617, 0x422515, 0xa33627, WHITE, { trousers: 0x493329 })
+      : cook('cookSlim', 'cookC', 1.04, 0xe0a984, 0x4f7a55, 0x2a1a10, 0x1f2126, 0x1f2126), station.x, station.z, PI, station.group);
     const basket = mk((b) => {
       for (const [sx, sz, wx, wz] of [[1, 0, 0.08, 3.2], [-1, 0, 0.08, 3.2], [0, 1, 3.2, 0.08], [0, -1, 3.2, 0.08]]) b.add(G.box(wx, 1.6, wz), { pos: [sx * 1.6, 0, sz * 1.6], color: 0x9aa1a6, rough: 0.4, metal: 1 });
       b.add(G.box(3.2, 0.08, 3.2), { pos: [0, -0.8, 0], color: 0x8d9499, rough: 0.45, metal: 1 }); b.add(G.box(2.9, 0.7, 2.9), { pos: [0, -0.4, 0], color: 0xd9a43a, color2: 0xe9c05a, rough: 0.7 });
@@ -325,6 +331,8 @@ export function buildCrowd(game) {
   waiter(waiterLook('waiter', 1.02, 0xf0c9a8, 0x3a2414, 0x3d6f8f), { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 12.5, 1.5);
   waiter(waiterLook('cookC', 0.96, 0xa8714c, 0x15100d, 0x2e1c10), { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 11.5, 5);
 
+  // Preserve the original kitchen cast order and reaction styles.
+  list.push(...bakers);
   // each man starts in his own way (HP.startle: 0 thrown back, 1 recoiling, 2 shrinking) and with his own hand
   list.forEach((w, i) => { w.fright = { style: [1, 0, 2, 0, 1, 2, 1, 0, 2, 0][i % 10], side: i % 2 ? 1 : -1, amp: 0.9 + 0.1 * (i % 3) }; });
   // ------------------------------------------------------------------ per frame

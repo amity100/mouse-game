@@ -55,6 +55,31 @@ export class Path {
   nearest(x, z) { let best = 0, bd = 1e9; for (let i = 0; i < this.n; i++) { const d = (this.xs[i] - x) ** 2 + (this.zs[i] - z) ** 2; if (d < bd) { bd = d; best = i; } } return best * STEP; }
 }
 
+// The lap starts and finishes on the waiter's line so the same shot can
+// follow either the bowl or the chase through the bakery.
+export function trafficPath() {
+  return new Path([{ x: 71, z: -44 }, { x: 64.5, z: -31, r: 8 }, { x: 64, z: 13 }]);
+}
+
+export function kitchenLap(start, bakery = true) {
+  const b = L.bakery, slope = start.fx / start.fz;
+  const south = L.aisleS + 0.5, north = bakery ? b.aisle : -61.5;
+  const exitX = bakery ? b.exit : start.x + slope * (north - start.z);
+  const corner = { x: start.x + slope * (south - start.z), z: south };
+  // Stay straight through both doors. Realign with the waiter before
+  // reaching him so the camera can look down the original aisle.
+  const lead = 30;
+  const path = new Path([
+    start, { ...corner, r: 8 }, { x: b.entry, z: south, r: 18.5 },
+    { x: b.entry, z: north, r: 19 }, { x: exitX, z: north, r: bakery ? 15 : 11 },
+    ...(bakery ? [{ x: b.exit, z: -65, r: 10 }, { x: start.x - slope * 4, z: start.z - 4, r: 7 }] : []),
+    { x: start.x + start.fx * lead, z: start.z + start.fz * lead },
+  ]);
+  const tail = path.at(path.length);
+  const end = path.length - Math.hypot(tail.x - start.x, tail.z - start.z);
+  return { path, end, south, north, corner, exitX };
+}
+
 // A height profile made of platforms joined by hops: [{s0, s1, y}] in order.
 export function hopProfile(plats, apex = 1.5) {
   const hops = [];

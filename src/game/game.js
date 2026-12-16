@@ -347,10 +347,11 @@ export class Game {
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.rewound = false;
     // (AGAIN from the end card: where a hit sends him - round 2, past the tutorial's lessons, which he has been through)
     // (a chapter link: window.__startAt / ?from=<clip> - the run starts there, and a restart or AGAIN goes back there, not to the top)
-    const from = (typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from'), fci = from ? this.clips.findIndex((c) => c.name === from) : -1;
-    this.chapter = fci >= 0 ? { clip: from, s: undefined } : null;
+    const from = (typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from');
+    const chapter = from && this.clips.find(c => c.name === from || Number.isFinite(c.entryPoints?.[from]));
+    this.chapter = chapter ? { clip: chapter.name, s: chapter.entryPoints?.[from] } : null;
     const R = this.chapter || (skipIntro ? this.level.retry : null), rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
-    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.chapter && this.clips[this.ci].type === 'run' ? this.ci : this.level.firstRun, s: null };
+    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.chapter && this.clips[this.ci].type === 'run' ? this.ci : this.level.firstRun, s: this.chapter?.s ?? null };
     this.level.restart?.(this);      // (AGAIN from the end card: nothing of the last run left about either)
     this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter(rci >= 0 ? R.s : undefined);
     this.director.cut();

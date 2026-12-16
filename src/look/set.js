@@ -12,9 +12,12 @@ import { FB, GEO, rng, sstep, makeFacetMaterial } from './facet.js';
 import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { L } from '../world/layout.js';
+import { addBakehouse } from './bakehouse.js';
 
 const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
-const R = L.room, A = L.A, BC = L.B, PS = L.pass, K = L.corr, HOT = L.hot;
+const R = L.room, A = L.A, BC = L.B, PS = L.pass, K = L.corr, HOT = { ...L.hot, x1: L.hot.x1 - 12.2 };
+const BA = L.bakery;
+const serviceDoors = [BA.entry, BA.exit].map(uc => ({ uc, hw: BA.doorHalf, sill: 0, vA: 22 }));
 const WH = 50, SB = 15;                                                  // wall height (the vaults spring at 44), height of the stone base course
 
 /** every knob of the game's mood in one place: golden hour in the kitchen, a dim cool lantern-lit corridor */
@@ -32,7 +35,7 @@ export const MOOD = {
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
 const WWIN = [-59.5, -42.5, -25, -8, 9].map((z) => ({ uc: z, hw: 6.2, sill: 19, vA: 36.5 }));
 const EWIN = [-25, 4].map((z) => ({ uc: z, hw: 7, sill: 20, vA: 34.5 }));
-const NWIN = [{ uc: -88, hw: 8, sill: 20, vA: 33 }];
+const NWIN = [{ uc: -100.5, hw: 6.6, sill: 20, vA: 33 }];
 const PASSA = [-82.5, -47.5, -12.5, 22.5].map((x) => ({ uc: x, hw: 14.5, sill: PS.top, vA: 19 }));
 const DOORA = { uc: (L.door.x0 + L.door.x1) / 2, hw: 7, sill: 0, vA: 23 };
 const OVEN = { x: 79, uc: -59, hw: 6.5, sill: 12, vA: 17, z0: -72, z1: -46 };
@@ -41,7 +44,7 @@ const BEAMS = []; for (let x = R.x0 + 12; x < R.x1 - 4; x += 19.6) BEAMS.push(x)
 const BAYS = [R.x0, ...BEAMS, R.x1];
 const vaultY = (x) => { for (let i = 0; i < BAYS.length - 1; i++) if (x >= BAYS[i] && x <= BAYS[i + 1]) return 44 + 5 * Math.sin(Math.PI * (x - BAYS[i]) / (BAYS[i + 1] - BAYS[i])); return 44; };
 // footprints that darken the floor round them (painted contact shadow): x0, x1, z0, z1
-const OCC = [[BC.x0, BC.x1, BC.z0, BC.z1], [HOT.x0, HOT.x1, HOT.z0, HOT.z1], [PS.x0, PS.x1, PS.z0, PS.z1], [77, 88, -34, 6], [OVEN.x, 88, OVEN.z0, OVEN.z1], [CAUL.x - 6, CAUL.x + 6, CAUL.z - 6, CAUL.z + 6], [-100, -76, -80, -73]];
+const OCC = [[BC.x0, BC.x1, BC.z0, BC.z1], [HOT.x0, HOT.x1, HOT.z0, HOT.z1], [PS.x0, PS.x1, PS.z0, PS.z1], [77, 88, -34, 6], [OVEN.x, 88, OVEN.z0, OVEN.z1], [CAUL.x - 6, CAUL.x + 6, CAUL.z - 6, CAUL.z + 6], [-109, -90, -80, -73]];
 // what stops the baked sun (boxes: x0, x1, y0, y1, z0, z1)
 const BOX = [[A.x0, A.x1, 11.6, 13, A.z0, A.z1], [BC.x0, BC.x1, 0, 13, BC.z0, BC.z1], [HOT.x0, HOT.x1, 0, 13, HOT.z0, HOT.z1], [PS.x0, PS.x1, 0, 13, PS.z0, PS.z1 + 2]];
 const STN = [0x857a68, 0x7a6f5e, 0x8c806c, 0x726858, 0x7f7058];              // worn pale stone: the tops things stand and run on
@@ -60,12 +63,13 @@ function makeShade(bake, M) {
   };
   return (P, N, C, B, Rg, i) => {
     const x = P[i], y = P[i + 1], z = P[i + 2], nx = N[i], ny = N[i + 1], nz = N[i + 2];
+    const baking = z < R.z0 - 0.05;
     const corr = z > R.z1 + 0.2 && x > K.x0 - 0.5, floor = ny > 0.93 && y < 0.5 && y > -0.5, metal = Rg[i + 1] > 0.5;
     let ao = 1;
     if (!floor) ao *= 0.55 + 0.45 * sstep(0, 8, y);
-    ao *= 0.62 + 0.38 * sstep(0, corr ? 7 : 12, corr ? Math.min(x - K.x0, K.x1 - x) : z > R.z1 ? 12 : Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z));
+    ao *= 0.62 + 0.38 * sstep(0, corr ? 7 : 12, corr ? Math.min(x - K.x0, K.x1 - x) : baking ? Math.min(x - BA.x0, BA.x1 - x, z - BA.z0, R.z0 - z) : z > R.z1 ? 12 : Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z));
     ao *= 1 - 0.5 * sstep(corr ? 22 : 31, corr ? 36 : 50, y);
-    if (!corr && z < HOT.z1 + 1.6 && y > 13.5 && y < 33 && x > HOT.x0 - 2 && x < HOT.x1 + 2) ao *= 0.72;                // under the hood of the range
+    if (!baking && !corr && z < HOT.z1 + 1.6 && y > 13.5 && y < 33 && x > HOT.x0 - 2 && x < HOT.x1 + 2) ao *= 0.72;                // under the hood of the range
     if (floor && !corr) for (const o of OCC) ao *= 0.4 + 0.6 * sstep(-1, 5, Math.max(o[0] - x, x - o[1], o[2] - z, z - o[3]));
     C[i] *= Math.pow(ao, 1.3); C[i + 1] *= ao; C[i + 2] *= Math.pow(ao, 0.75);              // occluded = darker AND cooler
     let br = 0, bg = 0, bb = 0;
@@ -76,7 +80,7 @@ function makeShade(bake, M) {
       if (metal) { br += l.c[0] * f; bg += Math.max(l.c[1], l.c[0] * 0.44) * f; bb += Math.max(l.c[2], l.c[0] * 0.2) * f; } else { br += l.c[0] * f; bg += l.c[1] * f; bb += l.c[2] * f; }
     }
     // the sun: does the way to it lead through one of the west windows?
-    if (!corr && z < R.z1 && x > R.x0 + 0.6 && !metal) {
+    if (!baking && !corr && z < R.z1 && x > R.x0 + 0.6 && !metal) {
       const ndl = nx * sx + ny * sy + nz * sz;
       if (ndl > 0.03) {
         const t = (R.x0 - x) / sx, hy = y + sy * t, hz = z + sz * t; let lit = 0;
@@ -180,7 +184,7 @@ export function buildSet(M = MOOD) {
     blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.68), rowH: 3.9, minW: 5.5, maxW: 10.5, pal: MASON, relief: 0.4, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
-  wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
+  wall(sh, north, R.x0, R.x1, not([...NWIN, ...serviceDoors]), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
   const frame = (map, w) => {            // dark mullions against the sky
     const d = -3.6, o = { c: 0x14101a, r: 0.6, tone: 0.1 }, bar = (u0, v0, u1, v1) => sh.quad(map(u0, v0, d), map(u1, v0, d), map(u1, v1, d), map(u0, v1, d), o);
     bar(w.uc - 0.3, w.sill, w.uc + 0.3, w.vA + w.hw);
@@ -228,7 +232,7 @@ export function buildSet(M = MOOD) {
   
   // ------------------------------------------------------------------ the range line on the north wall (the cooks stand at z = -64.5)
   const HZ0 = HOT.z0, HZ1 = HOT.z1, HC = (HZ0 + HZ1) / 2, T = HOT.top, STOVES = [0, 2, 3, 5, 6, 8, 10], FLAME = [2, 5, 8, 10];
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 10; i++) {
     const x = HOT.x0 + 6 + i * 12.2;
     if (STOVES.includes(i)) {
       big.add(GEO.cbox(11.8, 11.6, 11.4, 0.4), { pos: [x, 6.0, HC], c: 0x3a1614, c2: 0x5a221c, r: 0.35, m: 0.3, tone: 0.16, jit: 0.1 });
@@ -257,11 +261,11 @@ export function buildSet(M = MOOD) {
   }
   const hx0 = HOT.x0 - 1, hx1 = HOT.x1 + 1, MAJ = [0xe8dcc0, 0x3f8a80, 0xd8b060, 0xe8dcc0, 0xb85a3a, 0xe8dcc0];
   for (let x = hx0; x < hx1 - 0.1; x += 3.09) for (let j = 0; j < 3; j++) sh.quad(north(x + 0.1, T + j * 3.1 + 0.1, 0.5), north(x + 3.0, T + j * 3.1 + 0.1, 0.5), north(x + 3.0, T + j * 3.1 + 3.0, 0.5), north(x + 0.1, T + j * 3.1 + 3.0, 0.5), { c: MAJ[(rd() * 6) | 0], r: 0.22, tone: 0.14 });      // old majolica behind the stoves
-  for (let x = hx0; x < hx1 - 1; x += 17) { sm.add(GEO.cbox(16.9, 0.7, 4.2, 0.2), { pos: [x + 8.5, 23.4, HZ0 + 2.3], c: WOOD, tone: 0.16, jit: 0.08 }); sm.add(GEO.box(0.7, 2.6, 3.4), { pos: [x + 0.6, 21.9, HZ0 + 1.9], c: WOOD_D, tone: 0.15 }); }
+  for (let x = hx0; x < hx1 - 10; x += 17) { sm.add(GEO.cbox(16.9, 0.7, 4.2, 0.2), { pos: [x + 8.5, 23.4, HZ0 + 2.3], c: WOOD, tone: 0.16, jit: 0.08 }); sm.add(GEO.box(0.7, 2.6, 3.4), { pos: [x + 0.6, 21.9, HZ0 + 1.9], c: WOOD_D, tone: 0.15 }); }
   dress(sm, [hx0 + 1.5, HZ0 + 2.3], [hx1 - 1.5, HZ0 + 2.3], 23.8, 3.0);
   // the hood: a timber lintel on two stone piers, plaster rising into the vault; copper hangs from the lintel
   const LZ = HZ1 + 1.4;
-  for (let x = hx0 - 1, k = 0; x < hx1; x += 17.25, k++) {
+  for (let x = hx0 - 1, k = 0; x < hx1 - 8; x += 17.25, k++) {
     sm.add(GEO.cbox(17.2, 2.6, 2.4, 0.4), { pos: [x + 8.62, 31, LZ + 0.2], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.2 });
     const c = [0xaa9c88, 0x9e9080, 0xb4a690][k % 3], xa = x, xb = x + 17.25;
     sh.quad([xa, 32.2, LZ + 1.2], [xb, 32.2, LZ + 1.2], [xb, 41, LZ - 4.6], [xa, 41, LZ - 4.6], { c, r: 0.95, tone: 0.12, face: [0, 30, 200] });
@@ -382,10 +386,10 @@ export function buildSet(M = MOOD) {
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
-    big.add(GEO.cbox(24, 11.6, 6.6, 0.5), { pos: [-88, 5.8, R.z0 + 3.4], c: 0x6f6a74, c2: 0x8d8279, r: 0.85, tone: 0.16, jit: 0.22 }); slabs(big, -100.4, -75.6, R.z0, R.z0 + 7.2, 12.6, 1.2, 4, 1);
-    pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
+    big.add(GEO.cbox(15.2, 11.6, 6.6, 0.5), { pos: [-97.7, 5.8, R.z0 + 3.4], c: 0x6f6a74, c2: 0x8d8279, r: 0.85, tone: 0.16, jit: 0.22 }); slabs(big, -105.7, -89.7, R.z0, R.z0 + 7.2, 12.6, 1.2, 4, 1);
+    pot(sm, -102, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-99, R.z0 + 3.2], [-94, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -92, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -99, 19.7, R.z0 - 1.2, 0.7, rd);
     crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);
-    barrel(big, -70, 0, R.z0 + 5.2, 0.9);
+    barrel(big, -67.5, 0, R.z0 + 5.2, 0.81);
     bake.push({ p: [-100, 6, -66], c: lin(0xffa860), k: 0.7, rad: 12 }, { p: [-104.5, 5, -57.5], c: lin(0xffa860), k: 0.9, rad: 9 });
     crate(big, -108.2, 0, -60.4, 6, 3.6, 5.6, 0.06); basket(sm, -108.2, 3.6, -60.4, 0.95); basilPot(sm, fo, -108.6, 0, -55.4, 1.0, rd);            // behind the rat in his first close-up            // the sun pool on the floor bounces into the corner where the film starts
   }
@@ -439,6 +443,8 @@ export function buildSet(M = MOOD) {
   }
 
   // ------------------------------------------------------------------ assemble
+  addBakehouse({ sh, fl, sm, big, fo, bake, fires, rays, fx, wet, wall, not, north, serviceDoors,
+    lampAt, lanternAt, pot, dress, stack, basket, crate, barrel, sack });
   const shade = makeShade(bake, M);
   const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matCloth = makeFacetMaterial({ side: THREE.DoubleSide, map: gingham() }), matFloor = makeFacetMaterial({ wet: true });
   matFloor.envMapIntensity = M.floorEnv;
@@ -449,7 +455,7 @@ export function buildSet(M = MOOD) {
   const corr = co.mesh(mat, shade, { cast: false, name: 'corridor' }), corrBig = cb.mesh(mat, shade, { name: 'corridorBig' });
   root.add(fl.mesh(matFloor, shade, { cast: false, name: 'floor' }), sh.mesh(mat, shade, { cast: false, name: 'shell' }), big.mesh(mat, shade, { name: 'big' }), small, leaves, cloth, corr, corrBig);
   // the view through the windows: one painting behind each window wall
-  root.add(backdrops(M, [{ a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 62, rep: 2 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 62, rep: 2 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 62, rep: 1 }]));
+  root.add(backdrops(M, [{ a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 62, rep: 2 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 62, rep: 2 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-90, 1, R.z0 - 11], h: 62, rep: 1 }]));
   const flames = new Flames(fires); root.add(rays.mesh, flames.mesh);
   fx.rays = rays; fx.fire = flames; fx.wet = wet; fx.hide = [small, leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };

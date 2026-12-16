@@ -13,7 +13,7 @@
 // clip's clock, so slow motion, rewinds and check-points all agree.
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
-import { Path } from './path.js';
+import { Path, trafficPath } from './path.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { VFACET, F, poly } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
@@ -383,7 +383,7 @@ export function buildChaos(game, X) {
 
   // ================================================================== 2. the bowl fling: off the table, over its end, onto the floor
   let LAP = null;
-  const PX = new Path([{ x: 71, z: -44 }, { x: 64.5, z: -31, r: 8 }, { x: 64, z: 13 }]);
+  const PX = trafficPath();
   const FL = { hit: 0.12, land: 0.95, dur: 1.42 };
   const P1 = V(), LA = V(), P2 = V(), fdir = V(), camA = {}, camB = {}, fF = {};
   const LANDS = { skid: { land: V(68.5, 0, -45.5), spin: -TAU, turns: -1 }, wall: { land: V(82.5, 0, -47.5), spin: TAU * 0.75, turns: 0 } };
