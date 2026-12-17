@@ -60,7 +60,7 @@ class Thing extends Hazard {
     const al = FOOT[o.prop][1];
     super({
       type: o.prop, aim: 'fixed', marker: false, slow: false, slowScale: 1, noReact: true, noTrail: true, noClose: true, lead: 170, linger: 45, fail: 'trip', h: 1.0,
-      tele: o.kind === 'lane' ? 0.75 : o.kind === 'low' ? 0.9 : 1.0, zone: o.kind === 'lane' ? [al + 1.1, al + 1.1] : o.kind === 'low' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3],
+      tele: o.kind === 'lane' ? 0.89 : o.kind === 'low' ? 0.9 : 1.0, zone: o.kind === 'lane' ? [al + 1.1, al + 1.1] : o.kind === 'low' ? [al + 0.35, al + 0.35] : [al + 0.3, al + 0.3],
       coilAt: o.kind === 'low' ? 0.3 : 0, sHit: o.s, ...o,
     });
     this.game = game; this.path = path; this.rule = rule; this.knockT = -1; this.skid = o.skid ?? (o.kind === 'lane' ? (o.solid ? 0.35 : 2.4) : o.kind === 'low' ? 0.9 : 0.5);      // (how far along the run a hit shoves it: anim() below)
@@ -142,7 +142,7 @@ export function buildLap(game, X) {
   const rule = {
     /** he ran into a thing */
     stumble(h, g, c) {
-      const p = mouse.root.position; R.n.stumble++; let bonk = false;
+      g.hits++; const p = mouse.root.position; R.n.stumble++; let bonk = false;
       if (R.D > 0 && R.grace <= 0 && !R.gone && R.catchT < 0) {      // the second one while he is that close: this pan is for him
         // (it comes down as he comes CLEAR of what tripped him - on bare tiles, the whole of the pan: never through a crate or a trolley.
         //  A thing at head height - a bench, the trolley - would hide all of it from the lens: off THAT he is thrown back, and the
@@ -277,6 +277,8 @@ export function buildLap(game, X) {
     K.tin(b, 4.9, 0, 5.4, 0.3);
   }, { solid: true, snd: 'thunk', yaw: Math.PI });
   const N4 = cookGate('N4', 1, 0.5, true);
+  // Let players spot the flour and the crossing cook before committing to the turn.
+  A2.tele=1.01; N4.tele=.98;
   // (N5: by the bread oven, where the flour is kept: a sack slid off its pile, right across - not square: as it fell)
   const SACK_N = (b) => { b.push([0, 0, 0], [0, Math.PI, 0]); LP.sack(b); b.pop(); };      // (in the north aisle the pile it fell off stands at the prep table's foot, his right: the range is on his left)
   const N5 = gate('N5', sN(33.55), 'low', [-1, 0, 1], 'sack', SACK_N, { h: 1.6, snd: 'thud', yaw: 0.13 });
@@ -671,7 +673,7 @@ export function buildLap(game, X) {
         // Bring the camera in for the narrowest part of the oven corner.
         const arc = ovenTurn(c.s);
         cam.dist -= 4.1 * arc;
-        cam.height -= 0.6 * arc;
+        cam.height -= 1.42 * arc;
         cam.fovH += 4 * arc;
         cam.side *= 1 - 0.47 * arc;
         cam.turn *= 1 - 0.08 * arc;
@@ -747,6 +749,7 @@ export function buildLap(game, X) {
       if (R.stumT >= 0) { R.stumT += dt; if (R.stumT > 0.9) { R.stumT = -1; if (mouse.override === stumblePose) mouse.override = null; } }
       if (R.boostT > 0) R.boostT -= dt; if (R.grace > 0) R.grace -= dt; if (R.D > 0 && R.catchT < 0) R.D = Math.max(0, R.D - dt);
       if (R.D <= 0 && R.wasD && !R.gone && HN.stage === 3) { if (HN.sayT <= 0) { voice(game, LINES_FAR[HN.said++ % LINES_FAR.length], 0.8, 38); HN.sayT = 2.5; } LOG('chef-far', 's=' + clip.s.toFixed(1)); }
+      if(game.storyRules) game.pressure=R.D;
       R.wasD = R.D > 0;
       const st = R.stumT < 0 ? 1 : R.stumT < 0.2 ? 0.42 : lerp(0.42, 1, smooth((R.stumT - 0.2) / 0.55)), bo = R.boostT > 0 ? 1 + (BOOST.k - 1) * smooth(R.boostT / 0.35) : 1;
       if (R.bonkT >= 0) {      // stopped dead (the run recoils a little with him; base() below would step it on: taken off again)

@@ -515,8 +515,11 @@ export function buildStory(game) {
       for (const h of KH) h.reset(-999, g);
       placeLessons();      // (the things lie about from the first picture of the kitchen: never switched on in front of him)
       placeWedge();
+      // The tap on the title commits the bite. Begin on the last sniff.
+      if(g.storyRules) this.t=OPX.bite-.24;
     },
     onUpdate(g, c, t, dt) {
+      if(g.storyRules && t<OPX.go) c.t=t=Math.min(OPX.go,t+dt*.55);
       const X = OPX, mp = mouse.root.position, ev = this.ev, once = (k, at) => (t >= at && !ev[k] ? (ev[k] = true) : false);
       OPA.tt = t; g.groundY = 0; mp.y = 0;
       // ---- the rat
@@ -753,7 +756,10 @@ export function buildStory(game) {
     const plInput = game.player.input.bind(game.player);
     game.player.input = (d, steerWindow) => {
       const c = game.clip;
-      if (d === 'up' && c === runA && game.state === 'play' && c.s >= CL.zone[0] && c.s < CL.zone[1]) { const k = CL.step(); if (k >= 0 && CL.isOpen(k, c.s)) { CL.given[k] = true; game.player.emit('climb', k); } return; }
+      if (d === 'up' && c === runA && game.state === 'play' && c.s >= CL.zone[0] && c.s < CL.zone[1]) { const k = CL.step(); if (k >= 0 && CL.isOpen(k, c.s)) { if(CL.hold<0 && c.s>=CL.at[k]-SPEED*.48 && game.storyRules) {
+        game.reward(); game.fx.ring(mouse.root.position.x,game.groundY,mouse.root.position.z,2.4);
+      }
+      CL.given[k] = true; game.player.emit('climb', k); } return; }
       plInput(d, steerWindow);
     };
   }

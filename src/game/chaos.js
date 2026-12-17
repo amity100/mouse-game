@@ -54,9 +54,12 @@ export function inView(game, x, z, r = 14, y = 13) {
   _sph.center.set(x, y, z); _sph.radius = r; return _fr.intersectsSphere(_sph);
 }
 
-/** a stream of dice of its own for a run (round 3): new things rolled per run never move the dice the rest of the film already uses
- *  (the same seed, the same run, everywhere else). salt: which stream. Unseeded play: as random as g.rng itself. */
-export function sideRng(game, salt) { const sd = +(game.app.params?.get('seed') ?? 0) || ((Math.random() * 1e9) | 0); return mulberry32((Math.imul(sd, 2654435761) + Math.imul(salt, 40503)) >>> 0); }
+// Each encounter rolls independently. Only a newly started run chooses
+// a seed, so restoring a chapter also restores the props and walking paths.
+export function sideRng(game, salt) {
+  const seed = game.seed ?? (Number(game.app.params?.get('seed')) || 0);
+  return mulberry32((Math.imul(seed, 2654435761) + Math.imul(salt, 40503)) >>> 0);
+}
 
 // ------------------------------------------------------------------------------------------------ the banquet trolley, LOW
 // (the play pass: the old one stood 9.6 tall under a three-tier cake, and from the chase lens its cloth filled half the frame as
@@ -359,6 +362,34 @@ export function buildChaos(game, X) {
   const TH = PN.hazards;
   const place = () => { PN.place(); CH.flipX = PN.chefX(xOf(END_T) + 0.1 * SP); };
   const BOWL0 = V(0, T, -38.0);
+  // A ladle balanced on a salad bowl. Stay by the plates or skim under
+  // the handle to take a running start into the skid. The bowl itself is
+  // outside all three lanes, only the projecting handle can catch him.
+  const saladS=63.8;
+  const salad=mesh(b=>{
+    PR.bowl(b,0,0,0,{r:1.93,h:1.75,color:C.copper,seg:12});
+    PR.tomato(b,.57,1.76,.18,.94);PR.onion(b,-.77,1.6,.34,.7);
+  });
+  salad.position.set(xOf(saladS),T,TZ+6.42);
+  const spoon=mesh(b=>PR.ladle(b,0,4.29,0,{s:1.1}));
+  spoon.position.set(xOf(saladS),T+1.82,TZ+6.42);
+  spoon.rotation.x=-1.53; scene.add(salad,spoon);
+  const overhang=new Hazard({
+    type:'salad', kind:'high', sHit:saladS, lanes:[1], zone:[.75,.9],
+    marker:false, noTrail:true, tele:.88, fail:'trip',
+    onReset(){this.rattle=false;spoon.rotation.set(-1.53,0,0);},
+    anim(tti,dt,g) {
+      if(!this.stumbled||tti>0)return;
+      if(!this.rattle){ this.rattle=true; g.audio?.sfx('clang',.65); }
+      const t=-tti;
+      spoon.rotation.set(-1.53-.28*Math.sin(18*t)*Math.exp(-6*t),-.78*smooth(t/.42),0);
+    },
+    onPass(g) {
+      if(g.player.lane===1 && g.player.sliding) {
+        g.reward(); g.audio?.sfx('swish');
+      }
+    }
+  });
   const table = new RunClip(game, {
     name: 'table', path: PT, speed: SP, s1: END_T,
     camKeys: [{ s: 0, ...WIDE }, { s: END_T, ...WIDE }],
@@ -375,7 +406,7 @@ export function buildChaos(game, X) {
       dir.wantTgt.x += f.rx * k; dir.wantTgt.z += f.rz * k;
     },
   });
-  table.hazards.push(...TH);
+  table.hazards.push(...TH,overhang);
 
   // ================================================================== the bowl and the vegetables
   const resetBowl = () => { BOWL0.x = CH.flipX - 1.6; bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false; };
@@ -392,6 +423,10 @@ export function buildChaos(game, X) {
   const fling1 = new CineClip(game, {
     name: 'bowl', dur: FL.dur, bars: false, dof: 0.25,
     onEnter(g) {
+      if(g.storyRules) {
+        land1=g.player.lane===1 && !overhang.stumbled ? LANDS.skid : LANDS.wall;
+        g.bowlLanding=land1===LANDS.skid?'skid':'wall';
+      }
       this.hit = this.down = this.bonk = this.boing = false; g.player.reset(0); mouse.override = null; dir.held(1.4);
       P1.copy(mouse.root.position); PX.at(0, fF); P2.set(fF.x, 0, fF.z); LA.copy(land1.land);
       this.c0 = { px: dir.pos.x, py: dir.pos.y, pz: dir.pos.z, tx: dir.tgt.x, ty: dir.tgt.y, tz: dir.tgt.z };
@@ -601,7 +636,7 @@ export function buildChaos(game, X) {
   };
   return {
     lapWine: LAP ? LAP.wine : null,
-    clips, update, chefPerform, hazards: [...TH, ...(LAP ? LAP.hazards : []), ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
+    clips, update, chefPerform, hazards: [...TH,overhang, ...(LAP ? LAP.hazards : []), ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
     reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; LAP?.reset(); SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
     /** a restart (one hit = back to the start): nothing of the last attempt stays on the floor - every one of them back off-stage */

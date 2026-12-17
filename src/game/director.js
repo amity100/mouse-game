@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), subject = new THREE.Vector3(), inverse = new THREE.Quaternion();
 const CLOSER = 0.8, D2R = Math.PI / 180;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
@@ -90,9 +90,9 @@ export class Director {
     { const h = Math.min(realDt, 0.033);
       this.rollV += (-this.rollK * 190 - this.rollV * 11) * h; this.rollK += this.rollV * h;
       this.dipV += (-this.dipK * 150 - this.dipV * 13) * h; this.dipK += this.dipV * h; }
-    const sh = this.trauma * this.trauma, t = this.time, hk = this.hand;
+    const sh = this.calm?0:this.trauma * this.trauma, t = this.time, hk = this.calm?0:this.hand;
     const c = this.cam;
-    let px = this.pos.x, py = this.pos.y + this.dipK, pz = this.pos.z, tx = this.tgt.x, ty = this.tgt.y + this.dipK * 0.4, tz = this.tgt.z, fov = this.fovH;
+    let px = this.pos.x, py = this.pos.y + (this.calm ? 0 : this.dipK), pz = this.pos.z, tx = this.tgt.x, ty = this.tgt.y + this.dipK * 0.4, tz = this.tgt.z, fov = this.fovH;
 
     // a glance at a threat: the aim whips towards it, the lens tightens, then it comes back to the hero
     if (this.gt < 1) {
@@ -118,10 +118,23 @@ export class Director {
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);
-    const roll = this.roll + this.rollK + noise1(t * 0.31 + 80) * 0.006 * hk + noise1(t * 23 + 70) * sh * 0.06;
+    const roll = this.calm ? this.roll*.25 : this.roll + this.rollK + noise1(t * 0.31 + 80) * 0.006 * hk + noise1(t * 23 + 70) * sh * 0.06;
     if (roll) c.rotateZ(roll);
     this.vmax = damp(this.vmax ?? 72, this.wantVmax ?? 72, 4, realDt);
-    this.app.setFov(fov + this.kick, this.vmax);
+    this.app.setFov(fov + (this.calm ? 0 : this.kick), this.vmax);
+    // Reframe on a narrow phone after FOV clamping. Keep the leading space
+    // of the authored shot until the hero approaches its actual screen edge.
+    if(this.guard) {
+      subject.copy(this.guard); subject.y+=.82;
+      subject.sub(c.position).applyQuaternion(inverse.copy(c.quaternion).invert());
+      if(subject.z<-.2){
+        const span=Math.tan(c.fov*D2R*.5), dx=Math.atan2(subject.x,-subject.z);
+        const dy=Math.atan2(subject.y,Math.hypot(subject.x,subject.z));
+        const x=Math.atan(span*c.aspect*.51), y=Math.atan(span*.60);
+        c.rotateY(clamp(dx,-x,x)-dx);
+        c.rotateX(dy-clamp(dy,-y,y));
+      }
+    }
     c.updateMatrixWorld();
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }

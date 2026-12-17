@@ -181,12 +181,12 @@ export function leaf(f, p, yaw, pitch, len, c = 0x3f8a2a, wide = 0.36, e = 0) {
 }
 const PINK = [0xe0218a, 0xff3fa0, 0xc0147a, 0xf06ac0, 0xd81c6a, 0xff5ab0];
 /** bougainvillea: a cascade of small magenta bracts (3 or 4 cornered facets) with a few leaves */
-export function bougainvillea(f, x, y, z, n, sx, drop, sz, rd, glow = 0.3, ps = 1) {
+export function bougainvillea(f, x, y, z, n, sx, drop, sz, rd, glow = 0.3, ps = 1, petals=PINK) {
   for (let i = 0; i < n; i++) {
     const t = rd(), px = x + (rd() - 0.5) * 2 * sx * (1 - 0.5 * t), py = y - t * t * drop + (rd() - 0.5) * 1.2, pz = z + (rd() - 0.5) * 2 * sz, s = (0.45 + 0.6 * rd()) * ps;
     if (rd() < 0.14) { leaf(f, [px, py, pz], rd() * 6.3, rd() * 1.4 - 0.2, 1.2 + rd() * 1.2, rd() < 0.5 ? 0x3f7a2a : 0x5a9a34, 0.4); continue; }
     f.push([px, py, pz], [rd() * 6.3, rd() * 6.3, rd() * 6.3], s);
-    f.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: PINK[(rd() * PINK.length) | 0], e: glow * (0.5 + rd()), r: 0.6, tone: 0.25, split: 0.12 });
+    f.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: petals[(rd() * petals.length) | 0], e: glow * (0.5 + rd()), r: 0.6, tone: 0.25, split: 0.12 });
     f.pop();
   }
 }

@@ -280,11 +280,23 @@ export function buildAlley(game, X = {}) {
     const ks = smooth((c - CWM.cj) / 6); p.lLp = lerp(lerp(0.3 + 0.35 * q, -0.08 + 0.1 * q, ks), 1.75, tuck); p.lRp = lerp(lerp(0.3 - 0.35 * q, -0.08 - 0.1 * q, ks), 1.6, tuck); p.lLk = lerp(0.7 + 0.3 * Math.sin(t * 7.5 + 1), 2.0, tuck); p.lRk = lerp(0.7 - 0.3 * Math.sin(t * 7.5 + 1), 1.9, tuck); p.lLs = 0.1 * (1 - kp); p.lRs = 0.1 * (1 - kp); p.lLa = 0.2; p.lRa = 0.2;
     if (land > 0) { p.lLp = lerp(p.lLp, 0.7, land); p.lRp = lerp(p.lRp, 0.5, land); p.lLk = lerp(p.lLk, 1.1, land); p.lRk = lerp(p.lRk, 0.9, land); }
     p.aLp = 2.6; p.aRp = 2.6; p.aLe = 0.6; p.aRe = 0.6; p.aLa = 0; p.aRa = 0; p.gripL = 1; p.gripR = 1;
+    // A travelling hand opens, searches, then closes just as the boot
+    // pushes. Add the transfer to the pelvis before the limb solvers.
+    for(let i=0;i<2;i++){
+      const next=HL[i].find(mark=>mark.c>c);
+      if(!next?.p) continue;
+      const u=clamp(1-(next.c-c)/next.sw), side=i?-1:1;
+      const search=smooth(u/.25)*(1-smooth((u-.68)/.32));
+      p[i?'gripR':'gripL']=1-.86*search;
+      p.twist+=side*.1*search; p.side+=side*.09*search;
+      p.y-=.52*search*kp; p.bend+=.058*search;
+      p.headY+=side*.13*search;
+    }
     // the face: on the rat - the head back and round to him (under the gutter and the cable his hat tips back clear of them)
     const hp = chef.h.headPos(_q), dx = mp.x - r.position.x, dz = mp.z - r.position.z, dh = Math.hypot(dx, dz); let dy = Math.atan2(dx, dz) - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const upA = clamp(Math.atan2(mp.y - hp.y, dh + 2), -0.3, 1.2), tn = smooth((c - CWM.cb0 + 6) / 4) * (1 - smooth((c - CWM.cb0 - 7) / 4)), under = (1 - kp) * (1 - smooth((k - 0.05) / 0.2)) * (1 + 0.32 * tn);      // (tn: under the cable from its near side to its far one, and round to its line: hanging his full length, his head right back - the hat goes under it)
-    p.headP = -Math.max(upA * 0.85, 0.3 * kp, 0.95 * under) + 0.3 * land; p.headY = clamp(dy, -1.2, 1.2) * (0.75 - 0.4 * under); p.headR = 0.5 * smooth((c - CWM.cb0 - 7) / 4) * (1 - smooth((c - CWM.cj + 2) / 6)); p.twist += clamp(dy, -1, 1) * 0.12 * kp;
-    p.brow = 1; p.eye = 1.3; p.mouth = 0.45 + 0.5 * Math.abs(Math.sin(t * 9));
+    p.headP = -Math.max(upA * 0.85, 0.3 * kp, 0.95 * under) + 0.3 * land; p.headY += clamp(dy, -1.2, 1.2) * (0.75 - 0.4 * under); p.headR = 0.5 * smooth((c - CWM.cb0 - 7) / 4) * (1 - smooth((c - CWM.cj + 2) / 6)); p.twist += clamp(dy, -1, 1) * 0.12 * kp;
+    p.brow = 1; p.eye = 1.3; p.mouth=.38+.4*Math.abs(Math.sin(ph+.33))+.12*Math.sin(t*3.4);
     // THE THROW (on the pipe): his right hand off the pipe to the pan at his back, the pan drawn out and back over his shoulder -
     // out from the wall, in the lens - the roar, and up the wall with it
     const T = WL.thr; if (T < 1.15 && T > -0.45) { const cock = smooth((1.1 - T) / 0.35) * (1 - smooth((0.62 - T) / 0.1)), thru = smooth((0.62 - T) / 0.1) * (1 - smooth((-0.05 - T) / 0.4)); p.twist += -0.5 * cock + 0.35 * thru; p.side = -0.12 * cock; p.bend += -0.12 * cock + 0.12 * thru; p.mouth = lerp(p.mouth, 1.1, Math.max(cock, thru)); p.eye = 1.4; }
@@ -542,7 +554,7 @@ export function buildAlley(game, X = {}) {
   gap.inDanger = (pl) => !pl.air && GJ.d < WIN && GJ.d > -0.5;      // (the tools' hint: the right moment)
   gap.anim = (tti, dt, g, c) => {
     const pl = g.player, d = m.p1 - c.s; GJ.d = d;
-    if (pl.air && !GJ.took && d >= -0.6 && d < 22) { GJ.took = true; pl._jump(Math.min(d + NEED, WIN + NEED) / c.speed); au()?.sfx('whoosh', 1.2); if (chef.mode === 'chase' && g.state === 'play') diveStart(c); }
+    if (pl.air && !GJ.took && d >= -0.6 && d < 22) { GJ.took = true; pl.setJumpArc(pl.airT + Math.min(d + NEED, WIN + NEED) / c.speed); au()?.sfx('whoosh', 1.2); if (chef.mode === 'chase' && g.state === 'play') diveStart(c); }
     if (!pl.air && GJ.took && c.s < m.p1 - 1) GJ.took = false;
   };
   gap.onReset = () => { GJ.took = false; GJ.d = 99; };
@@ -570,7 +582,7 @@ export function buildAlley(game, X = {}) {
     r.root.scale.setScalar(0.82 + 0.08 * ((i * 5) % 4)); r.ph = i * 1.37; r.groundY = OY + YB; r.cheeseVisible = false; r.setState(i % 3 ? 'idle' : 'grab', 0.01); rats.push(r);
   }
   // three of them come to the parapet and look down at him on his line
-  const peek = (v) => { for (let i = 0; i < 3; i++) { const r = rats[i * 3 + 1]; r.peek = v; if (v) { r.root.position.set(OX + R.line.x - 4 + i * 3.6, OY + YB + 1.1, OZ + A.gap.z1 + 1.3); r.root.rotation.set(0, PI + 0.3 * (i - 1), 0); r.setState('reach', 0.2); } } };
+  const peek = (v) => { for (let i = 0; i < 3; i++) { const r = rats[i * 3 + 1]; r.peek = v; if(!v)r.cheeseVisible=false; if (v) { r.root.position.set(OX + R.line.x - 4 + i * 3.6, OY + YB + 1.1, OZ + A.gap.z1 + 1.3); r.root.rotation.set(0, PI + 0.3 * (i - 1), 0); r.setState('reach', 0.2); } } };
   const showRats = (v) => { for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
   const cheerRats = (dt, k, t) => {
     const mp = mouse.root.position;
@@ -686,7 +698,7 @@ export function buildAlley(game, X = {}) {
   // (v59) the air-conditioner, the sill and the corner pipes: ONE lens, its place set in the world (not swung round him by his turns):
   // out from the wall ahead of the rat, looking back along it - the rat near, on the wall's side of the frame; the man beyond him
   // on the alley's side, coming up the drainpipe and then along the gutter at us - aimed between the two; into CABLE at the cable
-  const LN = { a: [11, 4, 14], b: [14, 5, 18], d0: 14, d1: 30, aim: 0.5, aim2: 0.4, dn: 6, fov: 58, vmax: 96 }, _ln = new THREE.Vector3();
+  const LN = { a: [11, 4, 14], b: [14, 5, 18], d0: 14, d1: 30, aim: 0.33, aim2: 0.35, dn: 6, fov: 58, vmax: 96 }, _ln = new THREE.Vector3();
   const wallLens = (c) => {
     const w = 1 - smooth((c.s - m.cab0 - 2) / 14), wa = 1 - smooth((c.s - sW - 3) / 14); if (wa <= 0 || chef.mode !== 'wall') return;      // (w: its place; wa: its aim - he stays in the frame through his whip)
     if (c.s < m.cab0) dir.heading = CYAW;      // (the rig's own lens, when it takes over, is already round on the cable's line)
@@ -699,11 +711,32 @@ export function buildAlley(game, X = {}) {
     name: 'climb', path: UP, speed: SP, s0: m.go, s1: S2, hazards: HZ1,
     camKeys: [{ s: m.go, ...CK }, { s: at('g2', -6), ...CK, height: CK.height + 2 }, { s: m.crate, ...CK, height: CK.height + 4, lookY: 6, dist: CK.dist + 2 },
       { s: m.aw0, ...CK, height: CK.height + 3, lookY: 6, yaw: 0.3 }, { s: m.aw1, ...PIPE, height: 2, lookY: 9, yaw: 0.45 }, { s: at('p1a', 5), ...UPW }, { s: at('p1b', -3), ...UPW }, { s: S2, ...UPW, yaw: UPW.yaw - PI / 2 }],      // (the same lens in the world, round the corner onto the AC)
+    onGesture(g,dir) {
+      // Spring from the bin onto the striped awning. No extra jump input
+      // needed to stay on the ordinary route.
+      if(dir!=='up' || this.s<m.bin-5 || this.s>m.bin+7) return false;
+      if(!this.spring){
+        this.spring=true; g.reward(); au()?.sfx('jump');
+        g.fx.dust(mouse.root.position.x,g.groundY,mouse.root.position.z,4,2.5);
+      }
+      return true;
+    },
+    onUpdate(g,c) {
+      const t=(c.s-m.aw0)/SP;
+      const arc=Math.sin(PI*clamp((c.s-m.bin)/(m.aw0-m.bin)));
+      if(c.spring && arc>0) mouse.root.position.y+=arc*3;
+      const sag=t<0?0:Math.sin(t*18)*Math.exp(-6*t)*(c.spring?1.25:.67);
+      if(t>=0 && t<1){
+        const d=SET.flex(sag);
+        if(!g.player.air){mouse.root.position.y-=d;g.groundY-=d;}
+      } else SET.flex(0);
+    },
     onCam(g, c, cam) {      // (the further under the rat he is - stopped for his throw - the wider and lower the lens: the man, his pan arm and the rat in the one frame)
       if (chef.mode !== 'wall') return; const lag = mouse.root.position.y - chef.h.root.position.y - 26, k = smooth((lag - 6) / 24) * smooth((c.s - m.p1a - 2) / 8) * (1 - smooth((c.s - m.p1b) / 8));
       cam.lookY -= 6 * k; cam.dist += 18 * k; cam.height -= 5 * k;
     },
     onEnter(g, c) {      // (a retry: where the chef would be by then - behind him on the street, under him at the house, or gone)
+      c.spring=false; SET.flex(0);
       CL.on = false; CL.vault = -1; BEL.thr = -1; chef.side = 1;
       if (c.s < m.g2 - 3) { setMode('chase'); const fromDoor = c.s < m.go + 1; chef.startChase(UP, fromDoor ? CF.cEnd : c.s - BACK, 0, fromDoor ? 0.5 : 0); chef.back = c.s - chef.s; CF.backT = BACK; }
       else if (c.s <= KEYS[0][0]) { const f = UP.at(m.g2 - 9, _f); toBelow(at('g2', 18), f.x + f.rx * 3.95, f.z + f.rz * 3.95); BEL.s = c.s; }
@@ -731,6 +764,10 @@ export function buildAlley(game, X = {}) {
     },
     onExit() { mouse.lookBack = 0; WL.cine = -1; },
   });
+  // Commit while launching from the sill. Travel across to the chosen
+  // pipe in the air and converge on the single cable overhead.
+  const originalLock=UP.locked.bind(UP);
+  UP.locked=s=>(s>m.sill1-1 && s<m.p2a+1) ? false : originalLock(s);
   const climb2 = new RunClip(game, {
     name: 'climb2', path: UP, speed: SP, s0: S3, s1: m.seam, hazards: HZ2,
     camKeys: [{ s: S3, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.sill1, ...ACROSS, yaw: ACROSS.yaw - PI / 2 }, { s: m.p2a, ...ACROSS, yaw: -0.6 }, { s: m.p2b, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC - 0.02, ...ACROSS, yaw: -1.0, dist: 40 }, { s: CUTC, ...CABLE },
@@ -752,10 +789,17 @@ export function buildAlley(game, X = {}) {
     onEnter(g, c) {
       CL.on = false; CL.vault = -1; const on = chef.mode === 'chase' && chef.path === CP && c.s < m.seamR + 1; setMode('chase'); chef.side = 0.25;      // (the leap is his too: he comes on along his own side of the roof, closing in - straight on from the deck, as he is)
       if (!on) { xfStart(); const f = ROOF.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 7), 1, 0); chef.back = 7; CF.vt = 9; CF.yaw = CP.at(Math.max(0, chef.s), _g).heading; } CF.backT = 5; GJ.took = false;
-      if (!this.told) { this.told = true; g.ui.bubble('!קפוץ בסוף הקרש', 0.5, 0.22, { life: 2.2, size: 0.95, kind: 'shout', tilt: 0 }); }
+      if (!this.told) { this.told = true; g.ui.bubble(g.ui.jumpCue, 0.5, 0.22, { life: 2.2, size: 0.95, kind: 'shout', tilt: 0 }); }
     },
     onUpdate(g, c) {
       if (g.state !== 'play') return;
+      // The plank and landing stay in the frame. The mouse rises through
+      // the lower third. The grab comes in from the chef's side.
+      const air=smooth((c.s-m.p0+9)/13)*(1-smooth((c.s-m.land-1)/12));
+      const p=mouse.root.position;
+      dir.wantTgt.lerp(_ln.set(p.x-1.6,p.y+1.7,p.z+5.4),air);
+      dir.wantPos.lerp(_ln.set(p.x+9,c.frame.y+10.6+g.player.y*.68,p.z-15.5),air);
+      dir.wantFov=lerp(dir.wantFov,52,air); dir.wantVmax=lerp(dir.wantVmax,91,air);
       const tti = (m.p1 - c.s) / c.speed, k = smooth((1.1 - tti) / 0.6) * (1 - smooth((-0.2 - tti) / 0.2));
       if (k > 0 && !GJ.took) g.slowTarget = Math.min(g.slowTarget, 1 - 0.55 * k);      // (the plank's end: the world holds its breath)
       const tg = (grab.sHit - c.s) / c.speed; if (GJ.took && tg < 0.7 && tg > -0.25) g.slowTarget = Math.min(g.slowTarget, 0.3);      // (his hand coming for him)
@@ -770,6 +814,8 @@ export function buildAlley(game, X = {}) {
     onUpdate(g, c, t, dt) {
       const u = Math.min(t, 0.5), f = ROOF.at(m.end + SP * (u - u * u), _f); mouse.root.position.set(f.x, f.y, f.z); g.groundY = f.y;
       mouse.root.rotation.set(0, f.heading + PI * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'grab' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20;
+      // Each treasure makes it to a friend, with a beat between bites.
+      for(let i=0;i<3;i++)rats[i*3+1].cheeseVisible=!!(g.mask&(1<<i))&&t>3.35+i*.35;
       peek(t > 3.2); cheerRats(dt, smooth(t / 0.4), g.playTime); armTick(dt); chef.update(dt, 0); xfade(dt);
       if (t > 0.9 && !this.said) { this.said = 1; const p = mouse.root.position; g.say('BRAVO TOPO!', p.x + 4, p.y + 8, p.z + 4, { life: 2.2, size: 1.1, kind: 'shout' }); au()?.sfx('squeak', 1); }
       if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); g.say('MALEDETTO!', hp.x - 6, hp.y + 10, hp.z, { life: 1.8, size: 1.0, kind: 'shout' }); }

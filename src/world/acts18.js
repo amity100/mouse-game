@@ -523,12 +523,22 @@ export class DinerActor {
         for (const f of this.feet) { this._w(f.side * this.sx[f.side > 0 ? 0 : 1] * s, this.ank + 0.5 * s * up, this.sz[f.side > 0 ? 0 : 1] * s - (o.d < 0 ? 1 : -1) * 0.8 * s * up, f.sit); }
       } else if (o && o.type === 'pushBack') {
         // the palms on the table's edge, the arms straighten: he and his chair slide back together (the feet follow a little, the soles on the floor)
-        const u = clamp(o.t / o.len), e = u * u * (3 - 2 * u), yw = r.rotation.y, k = ease(u / 0.2), back = o.d * e;
+        const u = clamp(o.t/o.len), load = ease(u/.22)*(1-ease((u-.22)/.36));
+        const glide = ease((u-.15)/.85), yw = r.rotation.y, k = ease(u/.2), back = o.d*glide;
         r.position.set(o.from.x - Math.sin(yw) * back, 0, o.from.z - Math.cos(yw) * back);
-        p.lean -= 0.07 * hump(u) ; p.bend += 0.08 * k; p.headP += 0.12 * k; lookAmt = 0.2;
+        p.lean += .22*load-.09*hump(glide);
+        p.bend += .08*k+.11*load; p.headP += .12*k-.18*load;
+        p.twist += .085*load; p.headY -= .12*load;
+        lookAmt=.2;
         for (const sd of [1, -1]) { const A = this.arm[sd > 0 ? 0 : 1]; A.wT = 1; A.pT.copy(o.hands[sd > 0 ? 0 : 1]); A.rate = 30; this._w(sd * 3, -6, -1.5, A.pole).sub(r.position); }
-        this.feet.forEach((f, i) => { f.sit.copy(o.f0[i]); f.sit.x -= Math.sin(yw) * back * 0.6; f.sit.z -= Math.cos(yw) * back * 0.6; });
-        if (!o.scr && u > 0.08) { o.scr = true; this._ev('chair'); }
+        this.feet.forEach((f,i)=>{
+          // One shoe bears his weight while the other slides back by a half step.
+          const step=ease((u-(i?.41:.21))/(i?.56:.64));
+          const shift=o.d*.6*step;
+          f.sit.copy(o.f0[i]); f.sit.x-=Math.sin(yw)*shift; f.sit.z-=Math.cos(yw)*shift;
+          f.sit.y+=hump(step)*(i?.22:.4)*s;
+        });
+        if (!o.scr && u>.18){ o.scr=true;this._ev('chair'); }
       } else if (o && o.type === 'standUp') this._standUp(o, dt);
     } else {
       // ================================================================= ON HIS FEET

@@ -852,6 +852,15 @@ export function buildStoreroom(game, X) {
     // (the trip: his left foot comes down on the young one's hand)
     const onHand = bump(xt, -0.16, 0.03, 0.09, 0.05);
     if (onHand > 0.001) { ca.handPos(-1, _md); _md.y = ANK * s + 1.3 + 2.6 * s * (1 - smooth(Math.min(1, onHand * 1.3))); legTo(h, 1, _md, { w: onHand, toe: 0.35, out: 0.1 }); }      // (lifted on its way: it comes down on the hand)
+    // The first pan misses. Follow its arc, recoil on the weight-bearing leg,
+    // then turn back to the mouse. The feet and wrist are solved afterwards.
+    if(!falling){
+      const miss=-tti(0,rz), side=Math.sign((TG[0].x||mp.x)-r.position.x)||1;
+      const glance=bump(miss,.07,.24,.075,.22), recoil=bump(miss,.14,.28,.1,.19);
+      p.headY+=.31*side*glance; p.headP+=.12*glance;
+      p.twist-=side*.12*recoil; p.y-=.45*recoil; p.lLk+=.16*recoil;
+      p.mouth=Math.max(p.mouth,glance*.84);
+    }
     antiSkate(h, st, !falling && !(tau > tC - 0.8 && tau < tC - 0.34));
     if (!falling) { preHips(h, true); floorClamp(h, 1); }      // (whatever the blends did: no foot through the floor)
     h.ikOff(1); h.ikOff(-1); h.apply(dt); feet(h);
@@ -1048,6 +1057,9 @@ export function buildStoreroom(game, X) {
       }
     }
     if (!(dive && t4 < DV)) { if ((up2 > 0 && !dive && t2 > -0.3 && t2 < 0.3) || ck4 > 0.999) stuck(h, st); antiSkate(h, st); preHips(h, true); floorClamp(h, 1); } else antiSkate(h, st, false);
+    const flinch=bump(-tti(1,rz),.1,.32,.095,.23);
+    p.headY-=flinch*.33; p.headP+=flinch*.13; p.bend-=flinch*.10;
+    p.aRa+=flinch*.22; p.eye+=flinch*.16;
     h.ikOff(1); h.ikOff(-1); h.apply(dt); feet(h);
     if (dive && t4 < DV) { const k = smooth((DV - t4 - 0.3) / 0.15); for (const S of ['L', 'R']) h.B['apron' + S].rotation.x = lerp(h.B['apron' + S].rotation.x, 0.35, k); }      // (lying on it: the apron pressed in against his legs)
     resetHand(h, 1); resetHand(h, -1);

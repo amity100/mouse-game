@@ -16,6 +16,7 @@
 //         C (z 320) and D (z 400) rows climbing the hill behind | the sky: moon, stars, the castle on its hill (painted, at infinity)
 //   the scaffold: x 12..34 along L2; three steel stair flights (switchbacks, rise 45 over 72) from the alley to the roof's level
 import * as THREE from 'three';
+import {clamp} from '../engine/util.js';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET } from './facet.js';
 import { blocks, backing, tiles, bougainvillea, vine, leaf, IRON } from './room.js';
 import { Rays } from './fx.js';
@@ -57,12 +58,12 @@ const A = ALLEY, S = A.scaf;
 export const NIGHT = {
   ...MOOD, name: 'alley-night', night: true,
   bg: 0x050a26, fog: [0x1a1c4a, 0.0021], sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
-  hemi: [0x4a58b0, 0x3a2230, 0.52], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
+  hemi: [0x4a58b0, 0x423046, 0.61], fill: [0xffa56b, 0.29], fillDir: [0.3, 0.2, -0.9],
   amb: [0.05, 0.038, 0.075], setKey: 0.55, sunPatch: 0.6,
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.12, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.22, leafGlow: 0.08,
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { exposure: 1.02, bloom: 0.42, threshold: 1.45, vig: 0.85, contrast: 1.18, grain: 0.02, satK: 1.16, shadowTint: [0.82, 0.9, 1.28], highTint: [1.12, 1.0, 0.84], lift: [0.012, 0.008, 0.04] },
+  grade: { exposure: 1.06, bloom: 0.32, threshold: 1.55, vig: 0.73, contrast: 1.13, grain: 0.02, satK: 1.16, shadowTint: [0.82, 0.9, 1.28], highTint: [1.12, 1.0, 0.84], lift: [0.012, 0.008, 0.04] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
@@ -361,6 +362,7 @@ function tarpTex() {
  */
 export function buildAlleySet(game) {
   const app = game.app, scene = game.scene, M = NIGHT, rd = rng(4242), [OX, OY, OZ] = A.O;
+  const awning=new FB(510);
   const sh = new FB(501), fl = new FB(502), sm = new FB(503), ds = new FB(504), fo = new FB(505), far = new FB(506), cb = new FB(507);     // shell (walls), wet floor, small solid dressing, double-sided (shutters, cloth, awning), foliage, the far rows
   for (const b of [sh, sm, far, cb]) b.dent = M.dent;
   const bake = [], wet = [], practicals = [], glows = [], signs = [], tarps = [];
@@ -641,8 +643,13 @@ export function buildAlleySet(game) {
     for (const [a0, b0, a1, b1] of [[u0 - 1.6, 0, u0, 27.6], [u1, 0, u1 + 1.6, 27.6], [u0 - 1.6, 26, u1 + 1.6, 27.6]]) R1.q(sh, a0, b0, a1, b1, 0.6, { c: TRAV[0], r: 0.88, tone: 0.1 });
     const aw = A.up.awn, n = 12;
     for (let i = 0; i < n; i++) {
-      const ua = u0 - 6 + i * (u1 - u0 + 12) / n, ub = ua + (u1 - u0 + 12) / n, col = i % 2 ? 0xf0e8dc : 0xc0262a, sag = (t) => 0.6 * Math.sin(PI * t);
-      ds.quad(m(ua, aw.v, 0.6), m(ub, aw.v, 0.6), m(ub, aw.v - aw.drop + sag(0.5), aw.d), m(ua, aw.v - aw.drop + sag(0.5), aw.d), { c: col, r: 0.85, tone: 0.08, split: 0.06, face: m((ua + ub) / 2, aw.v + 40, aw.d) });
+      const ua = u0 - 6 + i * (u1 - u0 + 12) / n, ub = ua + (u1 - u0 + 12) / n, col = i % 2 ? 0xf0e8dc : 0xc0262a;
+      const point=(u,k)=>m(u,aw.v-(aw.drop-.6)*k,.6+(aw.d-.6)*k);
+      for(let j=0;j<6;j++){
+        const l=j/6,h=(j+1)/6;
+        awning.quad(point(ua,l),point(ub,l),point(ub,h),point(ua,h),
+          { c:col, r:.83,tone:.055,split:.05,face:m((ua+ub)/2,aw.v+40,aw.d) });
+      }
       // the scalloped valance
       const vb = aw.v - aw.drop, um = (ua + ub) / 2; ds.quad(m(ua, vb, aw.d), m(ub, vb, aw.d), m(ub, vb - 2.2, aw.d + 0.1), m(ua, vb - 2.2, aw.d + 0.1), { c: col, r: 0.85, tone: 0.06, face: R1.out(um, vb) }); ds.tri(m(ua, vb - 2.2, aw.d + 0.1), m(ub, vb - 2.2, aw.d + 0.1), m(um, vb - 3.4, aw.d + 0.12), { c: col, r: 0.85, face: R1.out(um, vb) });
     }
@@ -886,12 +893,30 @@ export function buildAlleySet(game) {
   matFloor.envMapIntensity = M.floorEnv;
   const root = new THREE.Group(); root.name = 'alleySet'; root.visible = false;
   const meshes = {
+    canvas:awning.mesh(matDS,shade,{cast:false,name:'alAwning'}),
     floor: fl.mesh(matFloor, shade, { cast: false, name: 'alFloor' }), shell: sh.mesh(mat, shade, { cast: false, name: 'alShell' }), small: sm.mesh(mat, shade, { cast: false, name: 'alSmall' }),
     ds: ds.mesh(matDS, shade, { cast: false, name: 'alCloth' }), foliage: fo.mesh(matDS, shade, { cast: false, name: 'alFoliage' }), far: far.mesh(mat, shade, { cast: false, name: 'alFar' }), cable: cb.mesh(mat, shade, { cast: false, name: 'alCable' }),
   };
   const sMat = makeFacetMaterial({ map: signTex() }), tMat = makeFacetMaterial({ map: tarpTex(), side: THREE.DoubleSide });
   meshes.sign = signs[0].mesh(sMat, shade, { cast: false, name: 'alSign' }); meshes.tarp = tarps[0].mesh(tMat, shade, { cast: false, name: 'alTarp' });
   for (const m of Object.values(meshes)) { m.geometry.translate(OX, OY, OZ); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); root.add(m); }
+  // Store one weight per canvas vertex. The steel wall rail and front
+  // tube remain rigid as the canvas ripples under the mouse.
+  const pos=meshes.canvas.geometry.attributes.position;
+  const base=Float32Array.from({length:pos.count},(_,i)=>pos.getY(i));
+  const weights=Float32Array.from(base,(_,i)=>{
+    const dx=pos.getX(i)-OX-A.xR, dz=pos.getZ(i)-OZ-46;
+    const u=clamp((dx-.6)/(A.up.awn.d-.6));
+    return Math.sin(Math.PI*u)*Math.exp(-.028*dz*dz);
+  });
+  let last=0;
+  const flex=sag=>{
+    if(last!==sag){
+      for(let i=0;i<pos.count;i++)pos.setY(i,base[i]-sag*weights[i]);
+      pos.needsUpdate=true;last=sag;
+    }
+    return sag*.82;
+  };
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
   // glows (world coordinates: the Rays shader ignores the mesh's matrix)
@@ -956,7 +981,7 @@ export function buildAlleySet(game) {
   };
   const reset = () => { time = 0; };
   const anchors = { ...A, O: [...A.O], W };
-  return { root, update, reset, enter, leave, anchors, mood: M, wet, practicals, faceKey: rigPracticals.find((p) => p.faceKey), stats, meshes, env, shade, sky, get entered() { return !!saved; } };
+  return { root, flex, update, reset, enter, leave, anchors, mood: M, wet, practicals, faceKey: rigPracticals.find((p) => p.faceKey), stats, meshes, env, shade, sky, get entered() { return !!saved; } };
 }
 /** chimney smoke: soft billboards that rise from each pot, drift with the air, grow and fade (one draw call) */
 function makeSmoke(src) {

@@ -150,7 +150,7 @@ ${fur ? '' : `
     float lit = clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
     reflectedLight.directSpecular += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * band * lit * cao * (0.25 + 0.75 * furTip) * 0.55 * furMask;
     float rim = pow(1.0 - clamp(dot(normal, vd), 0.0, 1.0), 2.6);
-    reflectedLight.directDiffuse += diffuseColor.rgb * (uKeyCol * 0.8 + vec3(0.2, 0.32, 0.5)) * rim * furTip * 0.5;
+    reflectedLight.directDiffuse += diffuseColor.rgb * (uKeyCol * 0.83 + vec3(0.23,0.38,0.64)) * rim * furTip * 0.58;
   }` : ''}
 }`);
   };
@@ -186,7 +186,7 @@ export function facetAttr(g, model = null, seed = 7) {
 /** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives) } */
 export function makeFacetMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true, side: o.side ?? THREE.FrontSide });
-  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 } };
+  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 }, uMoon: { value: 0 } };
   m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uViolet: FACET_LOOK.violet, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
@@ -196,7 +196,7 @@ export function makeFacetMaterial(o = {}) {
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uViolet; uniform float uWarm; uniform float uRim; uniform float uGloss;
+uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uViolet; uniform float uWarm; uniform float uRim; uniform float uGloss; uniform float uMoon;
 varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= uTint;
@@ -240,6 +240,19 @@ diffuseColor.rgb *= uTint;
   // a soft warm rim
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl);
   reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uKeyCol * rim * uRim * cao;
+  // Cool bounce on the unlit, grazing facets. Keep the face and apron whites intact.
+  float edge = (1.0-ndv)*(1.0-ndv) * (1.0-smoothstep(-0.52,0.18,ndl));
+  float dark = 1.0-smoothstep(0.12,0.53,dot(alb,vec3(0.21,0.72,0.07)));
+  reflectedLight.indirectDiffuse += vec3(0.06,0.095,0.165) * edge * dark * cao * uRim;
+  // Moonlight picks out the upper planes of the mouse. Warm bounce
+  // from the windows keeps the ears legible against red roof tiles.
+  if (uMoon > .001) {
+    float up = smoothstep(-.45,.92,dot(normal,vec3(-.43,.78,.45)));
+    float outline = pow(1.0 - ndv,2.3);
+    vec3 sky = vec3(.15,.21,.34) * (up + 1.1*outline);
+    vec3 bounce = vec3(.34,.19,.10) * (.18 + .8*skin);
+    reflectedLight.indirectDiffuse += uMoon * (sky+bounce) * (.18+sqrt(max(alb,vec3(0.0)))) * aoT;
+  }
 }`);
   };
   m.customProgramCacheKey = () => 'facet1' + (o.side || 0);

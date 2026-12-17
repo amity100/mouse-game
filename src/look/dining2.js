@@ -96,10 +96,10 @@ const TABLES = [
   { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
   { id: 'M3', x: 26, z: 474, a: [0.6, 2.2, 3.75, 5.3], who: ['d', 'd', 'd', ''] },
   // the way back east (z 508) and then slantwise through the tables to the front door: the uproar
-  { id: 'DN', x: 17, z: 491.5, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
-  { id: 'S2', x: -18, z: 521.5, a: [0.0, 5.1], who: ['d', 'd'] },
+  { id: 'DN', x: 10.4, z: 489.2, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
+  { id: 'S2', x: -19, z: 531.5, a: [0.0, 5.1], who: ['d', 'd'] },
   { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['d', 'd'] },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
-  { id: 'R3', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['d', 'd'] },
+  { id: 'R3', x: 1.8, z: 529.5, a: [3.9, 5.6], who: ['d', 'd'] },
   { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6], who: ['d', 'd'] },
   { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5, 3.9], who: ['d', 'd', ''] },
   { id: 'W4', x: -34, z: 540, a: [1.6, 3.15, 4.7], who: ['d', 'd', 'd'] },
@@ -127,7 +127,7 @@ export const GOLD = {
 const FLOOR_D = [0x7a4a3c, 0x6a4034, 0x845040, 0x5e3a32, 0x744638, 0x8a5644, 0x5a3a30, 0x76483a, 0x6e4436];          // the kitchen's flags (FLOOR_T), a touch rosier
 const GILT = { c: 0xc8962e, m: 0.9, r: 0.32, tone: 0.18, hue: 0.15, pair: false }, BRASS = { c: 0xb8862e, m: 0.9, r: 0.3, tone: 0.2, hue: 0.12, pair: false };
 const VELVET = 0x8a1622, VELVET_L = 0xb0283a, LINEN = 0xf2ece2, SKIRT = 0x7e1420, SKIRT_L = 0xa82030;
-const PINK = [0xe0218a, 0xff3fa0, 0xc0147a, 0xf06ac0, 0xd81c6a];
+const PINK = [0xbe3856, 0xe57a72, 0x972556, 0xee9e8e, 0xb35756];
 
 // ================================================================================================ small builders
 /** an arched opening with its stone ring (like room.js arch(), but the arch may be a flattened ellipse: A.rise = its height above the springing) */
@@ -269,8 +269,8 @@ export function buildDiningSet(game, X = {}) {
     wet.push({ p: east(w.uc, w.vA - 6, -6), r: 7, c: lin(0xffc0b0, 1.0) });
     rays.glow(east(w.uc, w.vA, -4), 24, lin(0xffc0a0), 0.09);
     const tp = east(w.uc - w.hw * 0.4, w.vA + w.hw + 3, 1.6), tq = east(w.uc + w.hw + 2, w.vA + w.hw * 0.4, 1.6);
-    bougainvillea(fo, tp[0], tp[1], tp[2], 220, 1.8, 24, w.hw * 0.95, rd, M.flowerGlow, 1.35);
-    if (k % 2) bougainvillea(fo, tq[0], tq[1], tq[2], 120, 1.5, 28, 2.8, rd, M.flowerGlow, 1.35); else vine(fo, tq[0], tq[1], tq[2], 22, 1.2, 28, 2.4, rd, M.leafGlow);
+    bougainvillea(fo, tp[0], tp[1], tp[2], 220, 1.8, 24, w.hw * 0.95, rd, M.flowerGlow*.36, 1.35*.8, PINK);
+    if (k % 2) bougainvillea(fo, tq[0], tq[1], tq[2], 120, 1.5, 28, 2.8, rd, M.flowerGlow*.36, 1.35*.8, PINK); else vine(fo, tq[0], tq[1], tq[2], 22, 1.2, 28, 2.4, rd, M.leafGlow);
   }
   // the west wall's blind arches: a recess with a gilded painting in each
   for (const [k, w] of WNICHE.entries()) {
@@ -321,7 +321,7 @@ export function buildDiningSet(game, X = {}) {
     bake.push({ p: [DOOR.uc, DOOR.vA + 6, Z1 - 6], c: lin(0xffd0b0), k: 1.0, rad: 28 }, { p: [DOOR.uc, 3, Z1 - 14], c: lin(0xffc8a0), k: 0.55, rad: 24 }, { p: [DOOR.uc - 40, 30, Z1 + 26], c: sunC, k: 1.4, rad: 44 }, { p: [DOOR.uc, 4, Z1 + 16], c: sunC, k: 1.2, rad: 30 });
     wet.push({ p: [DOOR.uc, DOOR.vA + 8, Z1 + 8], r: 11, c: lin(0xffc8a8, 1.3) }, { p: [DOOR.uc, 16, Z1 + 8], r: 10, c: lin(0xffd0a8, 1.0) });
     rays.glow([DOOR.uc, DOOR.vA - 6, Z1 + 2], 46, lin(0xffc8a0), 0.08);
-    bougainvillea(fo, DOOR.uc + 4, DOOR.vA + DOOR.hw + 6, Z1 - 1.8, 380, DOOR.hw * 0.9, 26, 1.6, rd, M.flowerGlow, 1.8);
+    bougainvillea(fo, DOOR.uc + 4, DOOR.vA + DOOR.hw + 6, Z1 - 1.8, 380, DOOR.hw * 0.9, 26, 1.6, rd, M.flowerGlow*.36, 1.8*.8, PINK);
     vine(fo, DOOR.uc - DOOR.hw - 3, DOOR.vA + 6, Z1 - 1.8, 24, 2, 30, 1.2, rd, M.leafGlow);
   }
 
@@ -350,8 +350,8 @@ export function buildDiningSet(game, X = {}) {
     // bougainvillea spilling over every arch on the aisle side (the run sees these on his left all the way down), vines between
     ARCS.forEach((a, k) => {
       const side = k % 2 ? 1 : -1, top = a.vA + a.hw;
-      bougainvillea(fo, ARC.x - ARC.hw - 1.4, top + 4, a.uc + side * a.hw * 0.25, 230, 1.5, 20, a.hw * 0.75, rd, M.flowerGlow, 1.5);
-      bougainvillea(fo, ARC.x - ARC.hw - 1.4, top - 4, a.uc + side * (a.hw + 1), 110, 1.4, 26, 3.2, rd, M.flowerGlow, 1.4);
+      bougainvillea(fo, ARC.x - ARC.hw - 1.4, top + 4, a.uc + side * a.hw * 0.25, 230, 1.5, 20, a.hw * 0.75, rd, M.flowerGlow*.36, 1.5*.8, PINK);
+      bougainvillea(fo, ARC.x - ARC.hw - 1.4, top - 4, a.uc + side * (a.hw + 1), 110, 1.4, 26, 3.2, rd, M.flowerGlow*.36, 1.4*.8, PINK);
       vine(fo, ARC.x - ARC.hw - 1.2, top + 2, a.uc - side * a.hw * 0.6, 18, 1, 14, 5, rd, M.leafGlow);
     });
   }

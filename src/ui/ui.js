@@ -36,6 +36,12 @@ const HAND = `<svg class="hand" viewBox="0 0 46 58" aria-hidden="true"><g fill="
 const HEART = `<svg viewBox="0 0 32 29" aria-hidden="true"><path class="full" d="M16 27.5C9 22 2 16.6 2 9.6 2 5.2 5.4 2 9.4 2c2.8 0 5 1.5 6.6 3.9C17.6 3.5 19.8 2 22.6 2 26.6 2 30 5.2 30 9.6c0 7-7 12.4-14 17.9z"/><path class="crack" d="M16 6l-2.4 5 3.6 2.6-2.8 5.4"/><ellipse class="shine" cx="9.6" cy="8.4" rx="3" ry="2.1" transform="rotate(-28 9.6 8.4)"/></svg>`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
+function action(box,label,fn) {
+  const btn=el('button','choice');
+  btn.setAttribute('data-ui',''); btn.textContent=label;
+  btn.onclick=e=>{e.preventDefault();e.stopPropagation();fn();};
+  box.append(btn);return btn;
+}
 export class UI {
   constructor(root) {
     this.root = root; root.dir = 'ltr';
@@ -89,7 +95,70 @@ export class UI {
     this.pauseEl.querySelector('.resume').onclick = (e) => { stop(e); h.resume(); };
     this.pauseEl.querySelector('.restart').onclick = (e) => { stop(e); h.restart(); };
     const snd = this.pauseEl.querySelector('.snd');
+    if(h.quiet){snd.textContent=STR.soundOff;snd.classList.add('off');}
+    const label=k=>HE?(k?'מצלמה רגועה':'מצלמה קולנועית'):(k?'Reduced motion':'Cinematic camera');
+    const box=this.pauseEl.querySelector('.btns');
+    const btn=action(box,label(h.calm),()=>{btn.textContent=label(h.motion());});
+    action(box,HE?'למסך הפתיחה':'Main menu',h.title);
     snd.onclick = (e) => { stop(e); const off = h.mute(); snd.textContent = off ? STR.soundOff : STR.soundOn; snd.classList.toggle('off', !!off); };
+  }
+  get jumpCue(){ return HE?'קפצו בקצה הקרש!':'Jump at the edge!'; }
+  warn(){ this.toast(HE?'זהירות, עוד מכה ותיתפסו!':'Careful! One more hit…'); }
+  toastRestart(){ this.toast(HE?'ניסיון חדש':'New attempt'); }
+  modes(book, play){
+    this.title.querySelector('.extras')?.remove();
+    if(!book||!(book.best||book.save))return;
+    const box=el('div','extras');
+    this.title.append(box);
+    if(book.save) {
+      const i=['kitchen','lap','storeroom','feet','climb'].indexOf(book.save.clip);
+      const stage=(HE?['המטבח','המרדף','המחסן','האולם','הסמטה']:['Kitchen','Chase','Pantry','Dining hall','Alley'])[i];
+      action(box,(HE?'המשך מ':'Continue · ')+stage,()=>play({resume:true}));
+    }
+    if(book.best)action(box,(HE?'ריצה נקייה':'Clean run')+(book.record?' · '+book.record.toFixed(1)+'s':''),()=>play({clean:true}));
+  }
+  prize(mask,pop=false,enabled=true,clean=this.clean){
+    this.clean=clean;
+    if(!this.special) {
+      this.special=el('div','reserve','<i></i><i></i><i></i><b></b>');
+      this.meter=el('div','rush','<i></i>');
+      this.hud.querySelector('.hl').append(this.special,this.meter);
+    }
+    this.special.hidden=!enabled;
+    for(let i=0;i<3;i++)this.special.children[i].classList.toggle('found',!!(mask&(1<<i)));
+    if(pop){this.special.classList.remove('pop'); void this.special.offsetWidth; this.special.classList.add('pop');}
+    this.special.lastChild.hidden=!clean;
+  }
+  pressure(frac,clean,time){
+    if(!this.meter)return;
+    if(clean && this._clock!==Math.floor(10*time)) {
+      this._clock=Math.floor(10*time); this.special.lastChild.textContent=time.toFixed(1)+'s';
+    }
+    if(this._frac===frac)return;
+    this._frac=frac; this.meter.hidden=frac<=0;
+    this.meter.firstChild.style.transform='scaleX('+Math.min(1,frac)+')';
+  }
+  recap(d) {
+    const a=d.summary;
+    const card=this.results.querySelector('.card');
+    card.classList.add('summary');
+    const row=(s,v)=>card.querySelector('.rows').append(el('div','',`<span>${s}</span><b>${v}</b>`));
+    row(HE?'פירורים':'Crumbs',d.cheese);
+    row(HE?'גבינות מיוחדות':'Special cheese',a.count+' / 3');
+    row(HE?'בריחות ברגע האחרון':'Close calls',a.close);
+    if(a.timeBest&&!a.partial) row(a.best?(HE?'שיא חדש':'New best'):(HE?'שיא אישי':'Personal best'),a.timeBest.toFixed(1)+'s');
+    const box=el('div','extras');
+    card.querySelector('p').replaceWith(box);
+    if(a.partial) {
+      card.querySelector('h1').textContent=HE?'סיום הקטע':'Stage clear';
+      action(box,HE?'לסיפור המלא':'Full story',a.main);
+    }
+    if(a.missing>=0) {
+      const name=(HE?['מטבח','אולם','גגות']:['Kitchen','Hall','Roofs'])[a.missing];
+      action(box,(HE?'לגבינה ב':'Find it · ')+name,a.practice);
+    }
+    if(a.tryClean && !a.clean && !a.partial) action(box,a.first?(HE?'נפתח · ריצה נקייה':'Unlocked · Clean run'):(HE?'ריצה נקייה':'Clean run'),a.tryClean);
+    if(a.clean) action(box,HE?'לסיפור':'Story mode',a.main);
   }
   showPauseBtn(on) { if (this._pzOn !== on) { this._pzOn = on; this.pzBtn.classList.toggle('on', on); } }
   showPause(on) { this.pauseEl.classList.toggle('on', on); this.pzBtn.classList.toggle('is', on); }
@@ -204,7 +273,7 @@ export class UI {
     this.results.innerHTML = `
       <div class="card">
         <h1>${d.title ?? STR.escaped}</h1>
-        ${d.story ? '' : `<div class="stars">${stars}</div>`}
+        ${d.story && !d.summary ? '' : `<div class="stars">${stars}</div>`}
         <div class="rows">
           ${d.story ? '' : `<div><span>${STR.cheese}</span><b>${d.cheese}<small>/${d.total}</small></b></div>`}
           <div><span>${STR.time}</span><b>${d.time.toFixed(1)}<small>s</small></b></div>
@@ -213,10 +282,13 @@ export class UI {
         <div class="btns"><button class="again" data-ui>${STR.again}</button><button class="share" data-ui>${STR.share}</button></div>
         <p>${d.cont ?? STR.cont}</p>
       </div>`;
+    if(d.summary)this.recap(d);
     this.results.classList.add('on');
     this.results.querySelector('.again').onclick = () => { this.results.classList.remove('on'); onAgain(); };
     this.results.querySelector('.share').onclick = async () => {
-      const text = d.story ? STR.storyText(d.time.toFixed(1), d.fails) : STR.shareText(d.cheese, d.fails), url = location.href.split('?')[0];
+      const recap=d.summary;
+      const score=recap?(HE?'אספתי '+recap.count+' מתוך 3 גבינות מיוחדות':'Found '+recap.count+'/3 special cheeses'):'';
+      const text = recap ? (recap.partial?'TOPO!':STR.storyText(d.time.toFixed(1),d.fails))+' '+score : d.story ? STR.storyText(d.time.toFixed(1), d.fails) : STR.shareText(d.cheese, d.fails), url = location.href.split('?')[0];
       try { if (navigator.share) await navigator.share({ title: 'TOPO!', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); this.toast(STR.copied); } } catch {}
     };
   }

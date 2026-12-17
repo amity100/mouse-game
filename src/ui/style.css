@@ -143,3 +143,34 @@
 .btns .restart { background: #fff; }
 .btns .snd { background: rgba(20,10,4,.72); color: #fff; border-color: #1b0e06; font-size: 24px; padding: 10px 8px 7px; box-shadow: 0 5px 0 #1b0e06; }
 .btns .snd.off { color: #ffb0a0; }
+
+/* The three waxed wedges stay next to the crumb counter. */
+.hud .hl { position:relative }
+.reserve:not([hidden]) { display:flex; gap:4px; align-items:center; height:17px; margin:3px 0 0 3px; filter:drop-shadow(0 2px 2px #260e01); }
+.reserve i { width:16px; height:13px; background:#47201f; border-bottom:3px solid #b87d66; clip-path:polygon(3% 60%,80% 0,100% 40%,100% 100%,0 100%); }
+.reserve i.found { background:radial-gradient(circle at 61% 55%,#b94d11 11%,transparent 13%),#ffd854; border-color:#d52d29; }
+.reserve b { font:800 14px system-ui; letter-spacing:0; font-variant-numeric:tabular-nums }
+.rush { margin-top:5px; width:76px; height:6px; background:#38150c; border-radius:5px; overflow:hidden }
+.rush i { display:block; width:100%; height:100%; background:#ff6540; transform-origin:left; }
+.extras { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.title .extras { position:absolute; bottom:calc(2dvh + env(safe-area-inset-bottom,0px)); max-width:96vw }
+#ui .extras .choice,#ui .pause .choice { color:#ffe39b; padding:10px 12px; background:#2a100cf5; font:750 clamp(13px,3.7vw,18px)/1.2 system-ui; border:1.6px solid #dc9458; border-radius:15px; cursor:pointer; pointer-events:auto; letter-spacing:0; }
+.he .choice,.he .summary .rows span { direction:rtl }
+.title:not(.on) .choice,.results:not(.on) .choice,.pause:not(.on) .choice {pointer-events:none}
+.summary h1,.he .summary h1 {font-size:min(13vw,7.2dvh,62px)}
+.summary .stars { margin:2px 0 }
+.summary .rows { gap:3px }
+.summary .rows div { padding:3px 11px; border-width:2px }
+.summary .rows b,.he .summary .rows b { font-size:min(5.8vw,3.3dvh,27px) }
+.summary .rows span,.he .summary .rows span { font-size:min(4.8vw,2.7dvh,23px); letter-spacing:.015em }
+.summary .btns button,.he .summary .btns button { font-size:min(6vw,27px) }
+#ui .summary .extras .choice { font-size:min(3.6vw,16px) }
+@media(max-height:570px) {
+ .summary,.pause .card { max-height:97dvh; padding:12px; overflow:auto; touch-action:pan-y; transform:none }
+ .summary .stars,.summary h1 {display:none}
+ .pause .btns {margin-top:10px;gap:9px}
+ .pause .btns button {padding:7px;font-size:17px}
+ .title {padding:6vh 0 25vh}
+ .logo span {font-size:22vh}
+ .logo em,.tap {font-size:5vh}
+}

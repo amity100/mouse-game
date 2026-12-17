@@ -27,9 +27,9 @@ export const MOOD = {
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
   wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.1, envDiffuse: 0.35, envK: 0.9,
-  rayCol: lin(0xffc880), rayK: 0.6, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 0.95,
+  rayCol: lin(0xffc880), rayK: 0.49, lampRay: 0.32, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 0.95,
   facet: { vary: 0.12, warm: 1.25, violet: 0.6, rim: 0.7 },
-  grade: { exposure: 1.12, bloom: 0.3, threshold: 1.8, vig: 0.72, contrast: 1.1, grain: 0.02, satK: 1.06, shadowTint: [0.84, 0.95, 1.2], highTint: [1.1, 1.0, 0.85], lift: [0.018, 0.006, 0.032] },
+  grade: { exposure: 1.12, bloom: 0.225, threshold: 1.93, vig: 0.72, contrast: 1.1, grain: 0.02, satK: 1.06, shadowTint: [0.84, 0.95, 1.2], highTint: [1.1, 1.0, 0.85], lift: [0.018, 0.006, 0.032] },
 };
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
@@ -298,7 +298,7 @@ export function buildSet(M = MOOD) {
   };
   for (let x = A.x0 + 9; x < A.x1 - 15; x += 6.2) {
     if (Math.abs(x + 12) > 8.5 && Math.abs(x - 27) > 9.5) topItem(x + (rd() - 0.5), A.z0 + 2.4, rd(), 1);          // (stations of src/world/crowd.js: chop x = -12, pastry x = 27)
-    const xs = x + 3 + (rd() - 0.5), ks = rd(); if (Math.abs(xs + 4) > 7.5) topItem(xs, A.z1 - 2.4, ks, -1);          // (keep the chef's station clear: his pot and board stand at x -6.4 .. -0.5)
+    const xs = x + 3 + (rd() - 0.5), ks = rd(); if (Math.abs(xs + 4) > 7.5 && Math.abs(xs - 33.8) > 4.25) topItem(xs, A.z1 - 2.4, ks, -1);          // (keep the chef's station clear: his pot and board stand at x -6.4 .. -0.5)
   }
   for (const z of [L.tableZ - 4.7, L.tableZ + 4.7]) rail(-42, 54, 36.4, z, 4.2, true);          // (high and light: from the table camera they must not fill the top of the frame)
 

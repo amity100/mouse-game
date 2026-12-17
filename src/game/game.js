@@ -2,6 +2,8 @@
 // owns the hero, the player input, pickups, slow-motion, failing and check-pointing.
 import * as THREE from 'three';
 import { Mouse } from '../world/mouse.js';
+import { contact, endCard, enterChapter, loadRun, storeRun, WINDOW } from './runbook.js';
+import { reserve } from './riserva.js';
 import { Player } from './player.js';
 import { Director, RIG_DEFAULT } from './director.js';
 import { Fx } from './fx.js';
@@ -71,6 +73,10 @@ class Pickups {
   }
   add(clip, s, lane, y = 0.95, big = false, dyn = false) {
     if (this.items.length >= this.max) return;
+    if(!big && clip.name!=='tutorial'){
+      const prev=this.items.at(-1);
+      if(prev?.clip===clip && prev.lane===lane && Math.abs(prev.s-s)<4.1 && prev.dyn===dyn)return;
+    }
     const f = clip.path.at(s, this._f || (this._f = {}));
     this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0, dyn });
   }
@@ -182,6 +188,10 @@ export class RunClip {
     pl.update(dt);
     const f = path.at(this.s, this.frame);
     g.placeMouse(f);
+    if(this.offset) {
+      const extra=this.offset(this.s,pl.x);
+      g.mouse.root.position.x+=f.rx*extra; g.mouse.root.position.z+=f.rz*extra;
+    }
     // animation state
     const hop = path.yFn?.air ? path.yFn.air(this.s) : null;
     const m = g.mouse;
@@ -303,6 +313,11 @@ export class Game {
     this.markers = new Markers(this.scene); this.seen = {};
     this.focusPoint = new THREE.Vector3(); this.focusSet = false; this.dofRange = 9;
 
+    this.book = loadRun();
+    this.storyRules = !['oldgame','lives','rewind'].some(k=>app.params?.has(k));
+    this.updatePrize = reserve(this,this.pickups.glint.material.map);
+    this.pressure = this.boost = this.mask = this.hits = 0;
+    if (this.book.quiet && !this.audio?.muted) this.audio?.toggleMute();
     const lvl = app.params?.has('oldgame') ? buildLevel(this) : buildStory(this);      // the new film; the rejected one only behind ?oldgame=1
     this.clips = lvl.clips; this.level = lvl;
     this.ci = 0; this.clip = null; this.cp = { ci: lvl.firstRun, s: null };
@@ -320,7 +335,22 @@ export class Game {
     app.input.on((type, event, stroke) => this.onInput(type, stroke));
     // pause: the button in the corner, Esc / P, or leaving the tab (he waits on the pause card when you come back)
     this.paused = false;
-    this.ui.bindPause({ toggle: () => this.setPause(!this.paused), resume: () => this.setPause(false), restart: () => { this.setPause(false); this.startRun(true); }, mute: () => this.audio?.toggleMute() ?? false });
+    const restart = () => { this.setPause(false); this.startRun(true,this.options); };
+    this.ui.bindPause({
+      toggle: () => this.setPause(!this.paused), resume: () => this.setPause(false), restart,
+      quiet:this.book.quiet, calm:this.book.calm,
+      mute: () => {
+        this.book.quiet=this.audio?.toggleMute() ?? false;
+        storeRun(this.book); return this.book.quiet;
+      },
+      motion: () => {
+        this.book.calm=!this.book.calm; storeRun(this.book);
+        this.director.calm=this.book.calm; return this.book.calm;
+      },
+      title: () => { this.setPause(false); this.ui.clearBubbles(); this.level.restart?.(this);
+        this.app.gfx.iris.r=9; this.ui.hideHint(); this.showTitle(); },
+    });
+    this.director.calm=this.book.calm;
     document.addEventListener('visibilitychange', () => { this.hidden = document.hidden; if (this.hidden) this.setPause(true); this.audio?.setPaused(this.hidden || this.paused); });
   }
   canPause() { return this.state === 'play' || this.state === 'fail'; }
@@ -332,30 +362,47 @@ export class Game {
   // ----- flow
   showTitle() {
     this.state = 'title'; this.ui.showTitle(true); this.ui.showHud(false); this.ui.letterbox(false);
+    const play=opts=>{this.audio?.unlock();this.startRun(false,opts)};
+    this.ui.modes(this.storyRules && !this.app.params?.has('from') ? this.book : null,play);
     this.level.titleShot(this, 0); this.director.cut();
     this.mouse.root.visible = this.level.titleMouse?.(this) ?? true;
   }
-  startRun(skipIntro = false) {
-    this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
-    this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);
-    this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
+  startRun(skipIntro = false, opts={}) {
+    const record=opts.resume ? this.book.save : null;
+    this.options={...opts, resume:false};
+    this.pend=null; this.boost=this.pressure=this.rampT=this.hitstop=0;
+    this.cheese=record?.cheese??0; this.fails=record?.fails??0;
+    this.playTime=record?.time??0; this.cheeseAtCp=this.cheese;
+    this.hits=record?.hits??0; this.mask=record?.mask??0;
+    this.clean=!!(opts.clean && this.book.best);
+    this.practice=opts.practice?.name; this.charged=null;
+    this.ui.setCheese(this.cheese,false);
+    this.ui.prize(this.mask,false,this.storyRules,this.clean);
+    this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.storyRules?0:this.maxLives);
+    this.seed=record?.seed ?? (+(this.app.params?.get('seed') ?? 0) || (Math.random()*1e9)|0);
+    this.rng=mulberry32(this.seed);
     this.seen = {}; this.sceneCi = undefined; this.cheeseAtScene = 0;
     this.pickups.restoreAll(); this.pickups.clearDyn();
-    this.close = 0; this.burst = 0; this.ui.setClose?.(0);
+    this.close=record?.close??0; this.burst=0; this.ui.setClose?.(this.close);
     this.level.reroll?.(this);
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.rewound = false;
     // (AGAIN from the end card: where a hit sends him - round 2, past the tutorial's lessons, which he has been through)
     // (a chapter link: window.__startAt / ?from=<clip> - the run starts there, and a restart or AGAIN goes back there, not to the top)
-    const from = (typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from');
+    const from = record?.clip || opts.practice?.from || (!(opts.main||opts.clean) && ((typeof window !== 'undefined' && window.__startAt) || this.app.params?.get('from')));
     const chapter = from && this.clips.find(c => c.name === from || Number.isFinite(c.entryPoints?.[from]));
     this.chapter = chapter ? { clip: chapter.name, s: chapter.entryPoints?.[from] } : null;
-    const R = this.chapter || (skipIntro ? this.level.retry : null), rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
-    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro ? this.level.firstRun : 0; this.cp = { ci: this.chapter && this.clips[this.ci].type === 'run' ? this.ci : this.level.firstRun, s: this.chapter?.s ?? null };
+    this.ranked=this.storyRules && (!this.chapter || !!record) &&
+      !['immortal','bot','oldgame','nolap'].some(k=>this.app.params?.has(k));
+    const R = this.chapter || (this.clean || (skipIntro&&!this.storyRules) ? this.level.retry : null), rci = R ? this.clips.findIndex((c) => c.name === R.clip) : -1;
+    this.state = 'play'; this.ci = rci >= 0 ? rci : skipIntro && !this.storyRules ? this.level.firstRun : 0; this.cp = { ci: this.chapter && this.clips[this.ci].type === 'run' ? this.ci : this.level.firstRun, s: this.chapter?.s ?? null };
     this.level.restart?.(this);      // (AGAIN from the end card: nothing of the last run left about either)
     this.director.cut(); this.clip = this.clips[this.ci]; this.clip.enter(rci >= 0 ? R.s : undefined);
     this.director.cut();
     this.audio?.startMusic();
+    this.ui.pressure(0,this.clean,this.playTime);
+    if(skipIntro && this.storyRules && this.clip.name==='opening') this.clip.t=this.clip.dur-1.34;
+    if(record)this.chapter=null;
   }
   nextClip() {
     this.ui.arrowOff?.();
@@ -363,6 +410,7 @@ export class Game {
     if (this.ci >= this.clips.length) { this.finish(); return; }
     const prev = this.clip; this.clip = this.clips[this.ci];
     this.clip.enter(undefined, prev);
+    enterChapter(this);
     if (this.clip.prime) this.clip.onUpdate?.(this, this.clip, 0, 0);      // (v56: a cut's first frame is already the new shot - its lens set before the director moves)
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
     // (v61: a new scene - the storeroom, the dining room, the alley - is a fresh start: all his hearts back, and that is where the last one sends him)
@@ -371,9 +419,10 @@ export class Game {
   finish() {
     this.state = 'results';
     const total = this.pickups.total, pct = this.cheese / Math.max(1, total);
-    const stars = 1 + (this.fails <= 2 ? 1 : 0) + (this.fails === 0 && pct > 0.6 ? 1 : 0);
-    this.ui.showHud(false); this.ui.hideHint();
-    this.ui.showResults({ cheese: this.cheese, total, fails: this.fails, time: this.playTime, stars, ...(this.level.end || {}) }, () => this.startRun(true));
+    const summary=this.storyRules?endCard(this):null;
+    const stars = summary ? 1+Number(!this.fails)+Number(summary.count===3) : 1 + (this.fails <= 2 ? 1 : 0) + (this.fails === 0 && pct > 0.6 ? 1 : 0);
+    this.ui.showHud(false); this.ui.hideHint(); this.ui.clearBubbles();
+    this.ui.showResults({ cheese: this.cheese, total, fails: this.fails, time: this.playTime, stars, summary, ...(this.level.end || {}) }, () => this.startRun(true,this.options));
     this.audio?.sfx('win');
   }
   addCheese(n) { this.cheese += n; this.ui.setCheese(this.cheese); this.audio?.sfx('cheese', this.cheese); }
@@ -397,6 +446,8 @@ export class Game {
   /** he just got past a threat: if it was in the next lane (or he went over / under it), a close shave - a whoosh, a flash at
    *  that edge of the screen, the counter ticks, and a burst of speed */
   passedThreat(h, clip) {
+    if(h.stumbled || (this.storyRules && this.charged!==h)) return;
+    if(this.storyRules) { this.charged=null; this.reward(); }
     if (h.noClose) return;      // (the lap: only a LATE dodge is a close shave there - lap.js)
     const pl = this.player; let side = 0, close = false;
     if (h.kind === 'lane') { for (const l of h.lanes) if (Math.abs(l - pl.lane) === 1) { close = true; side = l - pl.lane; } }
@@ -408,16 +459,18 @@ export class Game {
     const L = this.app.gfx.look, sd = side * facing; if (sd <= 0) L.edgeL = 1; if (sd >= 0) L.edgeR = 1;      // (the light at the edge it passed: drawn by the grade, on the game's clock)
   }
 
+  reward() {
+    this.boost=.74; this.burst=1;
+    this.pressure=Math.max(0,this.pressure-1.85);
+  }
   onInput(type, stroke) {
     if (type === 'extend') {
-      // Only continue a deliberate sweep out of a two-lane obstruction.
-      // On open ground one swipe always means one lane.
+      // The initial screen direction is frozen for this gesture, even through a cut.
       const step = stroke?.cross;
       if (step && !this.paused && this.state === 'play' && this.clip === step.clip &&
-          !this.player.locked && this.player.lane === 0 && !step.h.passed &&
-          this.clip.s < step.h.sHit && !this.clip.hazards.some(h =>
+          !this.player.locked && this.player.lane === 0 && !this.clip.hazards.some(h =>
             !h.off && !h.passed && h.locked && h.kind === 'lane' && h.lanes.includes(step.dest) &&
-            h.sHit - this.clip.s < this.clip.speed * 0.45)) this.player.input(step.dir);
+            h.sHit - this.clip.s < this.clip.speed * 1.12)) this.player.input(step.dir);
       return;
     }
     if (type === 'pause') { this.setPause(!this.paused); return; }
@@ -438,13 +491,15 @@ export class Game {
       const lane = this.player.lane;
       if (stroke && !stroke.extended && !this.player.locked && lane === (dir === 'left' ? 1 : -1)) {
         const clip = this.clip;
-        const h = clip.hazards.find(h => !h.off && !h.passed && h.locked && h.kind === 'lane' &&
-          h.lanes.length === 2 && h.lanes.includes(0) && h.lanes.includes(lane) &&
-          h.sHit > clip.s && h.sHit - clip.s < clip.speed * 1.15);
-        if (h) stroke.cross = { clip, h, dir, dest: -lane };
+        stroke.cross = { clip, dir, dest:-lane };
       }
     }
-    this.player.input(dir, this.clip.lastNeed?.steerWindow);
+    const h=this.clip.lastNeed;
+    if (h && !h.noClose && !h.passed && !h.off && this.clip.name!=='lap') {
+      const t=(h.sHit-this.clip.s-h.zone[0])/this.clip.speed;
+      if (t>=-.06 && t<.36 && (h.kind==='lane' ? ['right','left'].includes(dir) : dir===(h.kind==='low'?'up':'down'))) this.charged=h;
+    }
+    if(!this.clip.onGesture?.(this,dir))this.player.input(dir,h?.steerWindow);
   }
 
   placeMouse(f) {
@@ -462,6 +517,12 @@ export class Game {
     if (this.state !== 'play') return;
     // debug (?immortal=1): the threat lands on him and he runs on - for filming every threat un-dodged
     if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
+    if (contact(this,info.hazard)) return;
+    if (this.storyRules) {
+      this.pressure=this.boost=0;
+      this.hits++;
+      info.noLife=true;
+    }
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++; this.pend = null;
     this.failS = this.clip?.s;
     if (info.noLife) this.oneHit = false;      // (the lap: the chef caught him - no heart, back to the check-point)
@@ -499,6 +560,11 @@ export class Game {
     }
   }
   restoreCheckpoint() {
+    this.charged=null;
+    if(this.clean) {
+      this.startRun(false,{clean:true}); this.ui.toastRestart();
+      return;
+    }
     if (this.oneHit && this.level.retry) { this.restartRun(); return; }
     const cp = this.cp, clip = this.clips[cp.ci], h = this.failInfo?.hazard;
     // not back to the start of the section: a couple of seconds before what got him (RunClip.retryFrom)
@@ -546,14 +612,15 @@ export class Game {
     if (this.hidden || this.paused) return;
     this.clockT = (this.clockT || 0) + dtReal;
     // time scale: slow motion + hit-stop
-    let slowWant = this.dodgeSlow ? this.slowTarget : 1;      // (v61: the film has none - clips may still ask, it is not done)
+    let slowWant = (this.dodgeSlow || this.clip?.name==='leap') ? this.slowTarget : 1;      // (v61: the film has none - clips may still ask, it is not done)
     if (this.rampT > 0) { this.rampT -= dtReal; if (this.state === 'play') slowWant = Math.min(slowWant, this.rampScale); }
     this.timeScale = damp(this.timeScale, slowWant, slowWant < this.timeScale ? 16 : 7, dtReal);
     let ts = this.timeScale;
     if (this.hitstop > 0) { this.hitstop -= dtReal; ts = 0.02; }
     this.react = damp(this.react, this.state === 'play' && this.clip?.type === 'run' ? this.reactTarget : 1, 6, dtReal);
     this.ud = damp(this.ud ?? 1, this.state === 'play' && this.clip?.type === 'run' ? (this.udTarget ?? 1) : 1, UD.rate, dtReal);      // (over / under: UD)
-    const dt = dtReal * ts * this.react * this.ud;
+    const boost=this.state==='play' && this.clip.type==='run' ? this.boost : 0;
+    const dt = dtReal * ts * this.react * this.ud * (1+boost*.118);
     const look = this.app.gfx.look;
     const slowK = clamp((1 - this.timeScale) / 0.7);
     look.focus = damp(look.focus, this.state === 'play' ? slowK : 0, 10, dtReal);
@@ -563,6 +630,8 @@ export class Game {
     this.markers.begin(dtReal);
     if (this.state === 'play') {
       this.playTime += dtReal;
+      this.boost=Math.max(0,this.boost-dtReal);
+      this.pressure=Math.max(0,this.pressure-dt);
       this.clip.update(dt, dtReal);
     } else if (this.state === 'fail') {
       this.updateFail(dt, dtReal);
@@ -573,31 +642,45 @@ export class Game {
       this.level.resultsShot?.(this, dt);
     }
     this.markers.end();
+    this.updatePrize(this.clip);
+    if(this.storyRules) this.ui.pressure(this.pressure/WINDOW,this.clean,this.playTime);
     if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (p.open || this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
     this.level.update?.(this, dt, dtReal);
     this.mouse.groundY = this.onWall && this.state === 'play' && this.clip?.type === 'run' ? -1e9 : this.groundY;      // (on a wall his tail hangs free)
-    this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
+    const hero=this.mouse.root;
+    const near=this.app.camera.position.distanceToSquared(hero.position);
+    this.heroDetail=near<(this.heroDetail?315:225) && this.app.quality.level<3;
+    this.mouse.setDetail(this.state==='play' && (!!this.clip.closeup || this.heroDetail));
     this.mparams.stretch = this.state === 'play' && this.clip.type === 'run' ? 0.07 + 0.08 * this.burst : 0;      // (at full gallop he stretches out long)
+    if (this.book.calm) {look.flash*=.12;look.ca=0;}
     this.mouse.update(dt, this.mparams);
     // contact shadow
+    // Lift the silhouette against the blue walls without brightening the whole set.
+    const face=this.mouse.facetMat?.userData.uniforms;
+    if(face){
+      const moon=this.state==='play' && this.clip && ['alley','climb','chefup','climb2','leap','cheer'].includes(this.clip.name);
+      this.rim=damp(this.rim??0,moon?1:0,9,dtReal);
+      face.uMoon.value=this.rim;
+    }
     const mp = this.mouse.root.position, h = Math.max(0, mp.y - this.groundY);
     const bs = 1.5 * (this.mouse.size / 1.55) * (1 + h * 0.12) * (this.mouse.root.visible && !(this.onWall && this.clip?.type === 'run') ? 1 : 0);
     this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
+    this.director.guard=this.storyRules && this.state==='play' && this.clip.type==='run' ? mp : null;
     this.director.update(dt, dtReal);
     // SPEED: thin streaks at the screen's edges (stronger in a burst), dust kicked up behind his feet, a gallop bob in the lens
     {
       const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run' && !this.onWall;
       this.burst = Math.max(0, this.burst - dtReal * 1.4);
       const want = run ? 0.55 + 0.45 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
-      look.speed = damp(look.speed ?? 0, want, 5, dtReal);
+      look.speed = damp(look.speed ?? 0, this.book.calm?0:want, 5, dtReal);
       look.edgeL = Math.max(0, (look.edgeL ?? 0) - dtReal * 3.5); look.edgeR = Math.max(0, (look.edgeR ?? 0) - dtReal * 3.5);
       if (grounded && dt > 0) {
         this.kickT -= dt;
         if (this.kickT <= 0) { this.kickT = 0.045; const r = m.root, h = r.rotation.y, bx = -Math.sin(h), bz = -Math.cos(h); this.fx.kick(mp.x + bx * 1.5, this.groundY, mp.z + bz * 1.5, bx, bz); }
       }
-      this.bobK = damp(this.bobK, grounded ? 1 : 0, 6, dtReal);
+      this.bobK = damp(this.bobK, grounded && !this.book.calm ? 1 : 0, 6, dtReal);
       if (this.bobK > 0.01) { const cam = this.app.camera, ph = m.phase; cam.position.y += this.bobK * (0.09 * Math.sin(ph) + 0.03 * Math.sin(ph * 2 + 1)); cam.position.x += this.bobK * 0.04 * Math.sin(ph * 0.5); cam.updateMatrixWorld(); }
     }
     // depth of field: on for the scripted shots, focused on the hero unless the shot says otherwise
@@ -621,7 +704,7 @@ export class Game {
       const hp = h.root.position, sc = h.opt.scale, d = Math.hypot(hp.x - cp.x, hp.z - cp.z);
       _sphere.center.set(hp.x, hp.y + 14 * sc, hp.z); _sphere.radius = 19 * sc;
       h.skin.visible = _frustum.intersectsSphere(_sphere);
-      h.setLod(d > this.lodDist); h.setShadows(d < this.shadowDist);
+      h.setLod(d > this.lodDist+(this.app.quality.level<2?5:0)); h.setShadows(d < this.shadowDist);
     }
     // the frame tightens a little whenever time slows: thin bars creep in
     this.tension = damp(this.tension, this.state === 'play' && this.clip.type === 'run' ? clamp((1 - this.slowTarget) * 1.6) : 0, 7, dtReal);
@@ -664,7 +747,8 @@ export class Game {
   say(text, x, y, z, opts) {
     const s = this.screen(x, y, z);
     if (this.quiet) { if (!opts?.lead || s.off) return null; this.ui.clearBubbles(); }
-    return this.ui.bubble(text, s.x, s.y, opts);
+    const playing=this.state==='play' && this.clip?.type==='run';
+    return this.ui.bubble(text,s.x,playing?clamp(s.y-.077,.14,.29):s.y,opts);
   }
 }
 export { STR };

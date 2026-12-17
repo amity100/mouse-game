@@ -119,6 +119,7 @@ export class Hazard {
   roll(rng) { if (this.aim === 'random') this.lanes = this.pickLanes(rng.int(-1, 1), rng); this.rolled = true; }
   pickLanes(lane) { return [lane]; }
   reset(s, game) {
+    this.stumbled = false;
     this.passed = s > this.sHit + this.zone[1]; this.active = false; this.shown = false;
     this.locked = this.aim !== 'player'; this.impacted = this.passed;
     if (this.aim === 'player') this.lanes = [];
@@ -169,7 +170,7 @@ export class Hazard {
     const zf = game.forgive ? FORGIVE.along : 1;      // (forgiving: only the middle of its length along the run)
     if (s >= this.sHit - this.zone[0] * zf && s <= this.sHit + this.zone[1] * zf) {
       if (this.locked && this.hits(pl, game.forgive)) {
-        if (this.soft) { this.passed = true; this.stumbled = true; this.soft(game, clip); return null; }      // (the tutorial: no fail - a soft stumble, and he runs on)
+        if (this.soft && !game.clean) { this.passed = true; this.stumbled = true; this.soft(game, clip); return null; }      // (the tutorial: no fail - a soft stumble, and he runs on)
         this.failCount++; game.fail(this.fail, { hazard: this }); return null;
       }
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
@@ -178,7 +179,7 @@ export class Hazard {
     // (a jump asked for in that time is a longer bound that comes down past it - or, earlier still, a crouch that springs when it can: player.js)
     if (this.kind === 'low' && pl.air && s > this.sHit - this.zone[0] - 0.7 * clip.speed && s < this.sHit + this.zone[1]) pl.overLow = true;      // (he is going over it: a swipe down waits for the landing)
     if (this.kind === 'low' && tti <= (this.coilAt || 0.3) && tti > -0.25) pl.lowNear = this;      // (he is AT this one: a swipe up now is a jump over IT - never a crouch for the one lying a bound behind it)
-    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this) && !(pl.lowNear && pl.lowNear !== this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
+    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + .05 && (!pl.coilBy || pl.coilBy === this) && !(pl.lowNear && pl.lowNear !== this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
     // ground marker
     if (this.marker && rt < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - rt / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
@@ -186,7 +187,7 @@ export class Hazard {
       else if (this.markWide && this.lanes.length === 2 && this.lanes[1] - this.lanes[0] === 1) { const m = (this.lanes[0] + this.lanes[1]) * 0.5 * L.lane; game.markers.show(f.x + f.rx * m, f.y, f.z + f.rz * m, k, this.markerSize[0] + L.lane, this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1); }      // (markWide: two lanes side by side are ONE thing coming down - one mark)
       else for (const l of this.lanes) game.markers.show(f.x + f.rx * l * L.lane, f.y, f.z + f.rz * l * L.lane, k, this.markerSize[0], this.markerSize[1], -f.heading, this.shadow ? k : 0, this.glow ?? 1);
     }
-    if ((this.kind === 'lane' ? rt : tti) < this.tele && tti > 0) {      // (a step aside can be read early; a jump or a slide is about WHEN - its call keeps the motion's clock)
+    if ((this.kind === 'lane' ? rt : tti) < (this.kind==='low' && this.coilAt ? Math.min(.91,this.tele) : this.tele) && tti > 0) {      // (a step aside can be read early; a jump or a slide is about WHEN - its call keeps the motion's clock)
       return { blocked: this.kind === 'lane' ? this.lanes : null, hot: s >= this.sHit - this.zone[0], danger: this.inDanger(pl), need: this.kind === 'lane' ? 'lane' : (this.kind === 'low' ? 'up' : 'down'), slow: this.wantsSlow(game) ? this.slowScale : 1 };
     }
     // a little earlier it already counts as "that lane is taken", so dodging one threat never suggests stepping under the next

@@ -65,9 +65,13 @@ export class Player {
   /** the coiled jump goes off (the threat that asked for it calls this when a bound from here would clear it; tti: how far off it is) */
   release(tti = 0) { if (this.coil) { this.coil = false; if (!this.air) this._jump(Math.max(JUMP_T, Math.min(LONG_MAX, tti + LONG_PAST))); } }
   /** a hop of T seconds (a longer one goes a little higher, and floats) */
-  _jump(T = JUMP_T) {
+  setJumpArc(T) {
     const H = JUMP_H * Math.sqrt(T / JUMP_T);
     this.jT = T; this.g = (8 * H) / (T * T); this.v0 = (this.g * T) / 2;
+    this.vy=this.v0-this.g*this.airT;
+  }
+  _jump(T = JUMP_T) {
+    this.setJumpArc(T);
     this.slideT = -1; this.air = true; this.airT = 0; this.vy = this.v0; this.coil = false; this.emit('jump');
   }
   _slide() { this.slideT = 0; this.emit('slide'); }

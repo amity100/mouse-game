@@ -22,6 +22,7 @@ export class Quality {
     this.pr = this.s.maxPR;
     this.acc = 0; this.frames = 0; this.slow = 0; this.good = 0; this.level = 0;
     this.locked = false;
+    this.steps = []; this.retryAfter = 0; this.ups = 0;
     this.onChange = null;
     gfx.configure({ samples: this.s.samples, bloom: this.s.bloom });
   }
@@ -33,18 +34,35 @@ export class Quality {
   }
   // call every frame with the real frame time
   tick(dtReal) {
-    if (this.locked || dtReal > 0.25) return;
+    if (this.locked || this.forced || dtReal > 0.25 || dtReal<=0) return;
     this.acc += dtReal; this.frames++;
     if (this.acc < 0.75) return;
     const avg = (this.acc / this.frames) * 1000;
     this.acc = 0; this.frames = 0;
     this.lastAvg = avg;
+    this.retryAfter=Math.max(0,this.retryAfter-1);
     if (avg > 21) {            // under ~48 fps
       this.slow++; this.good = 0;
       if (this.slow >= 2) { this.slow = 0; this._down(avg > 30 ? 0.8 : 0.9); }
-    } else { this.slow = 0; this.good++; }
+    } else {
+      this.slow=0;
+      this.good = avg<17.9 && !this.retryAfter ? this.good+1 : 0;
+      if (this.steps.length && this.good>=9) this._up();
+    }
+  }
+  _up() {
+    const prior=this.steps.pop();
+    if(!prior)return;
+    const old=this.s;
+    this.pr=prior.pr; this.s=prior.settings;
+    if(this.s.samples!==old.samples || this.s.bloom!==old.bloom)
+      this.gfx.configure({samples:this.s.samples,bloom:this.s.bloom});
+    if (this.s.shadow!==old.shadow)this.onChange?.('shadow');
+    this.level=this.steps.length; this.good=0; this.ups=5; this.retryAfter=5;
+    this.resize();
   }
   _down(f) {
+    const prior={pr:this.pr,settings:{...this.s}};
     if (this.pr > this.s.minPR + 0.01) {
       this.pr = Math.max(this.s.minPR, this.pr * f);
     } else if (this.s.samples > 0) {
@@ -57,7 +75,10 @@ export class Quality {
     } else if (this.s.bloom) {
       this.s.bloom = false; this.gfx.configure({ bloom: false });
     } else return;
-    this.level++;
+    this.steps.push(prior);
+    this.retryAfter=this.retryAfter && this.ups ? 34 : 7;
+    this.ups=0;
+    this.level=this.steps.length;
     this.resize();
   }
 }
