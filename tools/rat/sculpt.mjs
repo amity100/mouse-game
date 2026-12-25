@@ -20,12 +20,12 @@ export function clayBody() {
   // two haunches with the ridge of the back between them, then the waist, then the shoulders
   S.ellipsoid(0.205, 0.285, 0.225, { at: [0, 0.4, -0.4] });
   barrel(S, [
-    [-0.42, 0.682, 0.112, 0.2, 2.1, 2.4],
-    [-0.34, 0.708, 0.104, 0.21, 2.1, 2.4],
-    [-0.21, 0.71, 0.1, 0.2, 2.15, 2.4],
-    [-0.08, 0.694, 0.108, 0.18, 2.2, 2.3],
-    [0.05, 0.676, 0.132, 0.168, 2.2, 2.2],
-    [0.16, 0.66, 0.165, 0.16, 2.1, 2.1],
+    [-0.42, 0.682, 0.112, 0.2, 2.1, 2.0],
+    [-0.34, 0.708, 0.096, 0.21, 2.1, 1.9],
+    [-0.21, 0.71, 0.086, 0.2, 2.15, 1.8],
+    [-0.08, 0.694, 0.094, 0.18, 2.2, 1.8],
+    [0.05, 0.676, 0.124, 0.168, 2.2, 1.9],
+    [0.16, 0.66, 0.165, 0.16, 2.1, 2.0],
     [0.26, 0.662, 0.225, 0.142, 2, 2],
     [0.34, 0.68, 0.3, 0.12, 2, 2],
   ], { cap0: 0.1, cap1: 0.03, k: 0.07 });
@@ -44,18 +44,28 @@ export function clayBody() {
     S.ellipsoid(0.052, 0.21, 0.05, { at: [s * 0.243, 0.36, 0.018], rot: [0.16, 0, s * 0.12], k: 0.035 }).cut();
     // the hollow under the hip, between thigh and tail
     S.ellipsoid(0.034, 0.17, 0.055, { at: [s * 0.125, 0.27, -0.665], rot: [-0.25, s * 0.7, 0], k: 0.04 }).cut();
+    // the crease between thigh and belly: upright, one sees a round belly between two thighs
+    S.ellipsoid(0.026, 0.05, 0.21, { at: [s * 0.142, 0.07, -0.17], rot: [0, s * 0.16, 0], k: 0.03 }).cut();
     // ---- shin, to just above the hock
     S.with({ bone: 'knee' + (s > 0 ? 'L' : 'R') });
     S.loft([{ at: [0, -0.03, 0.01], w: 0.07, f: 0.075, b: 0.09 }, { at: [0, -0.12, 0.004], w: 0.055, f: 0.052, b: 0.072 }, { at: [0, -0.19, 0.004], w: 0.042, f: 0.039, b: 0.05 }, { at: [0, -0.232, 0.006], w: 0.034, f: 0.032, b: 0.037 }], { ...DN, k: 0.035, cap0: 0.04, cap1: 0.012 });
     S.with({ bone: null });
     // ---- the shoulder blade: a flat kite on the ribs, its upper corner standing up at the withers
     S.hull(m([[0.035, 0.676, 0.03], [0.045, 0.668, 0.15], [0.14, 0.6, -0.005], [0.178, 0.47, -0.01], [0.192, 0.42, 0.1], [0.174, 0.47, 0.2], [0.115, 0.6, 0.2], [0.02, 0.5, 0.1]]), { round: 0.012, k: 0.028 });
-    // ---- the point of the shoulder and the sleeve of fur down to the middle of the forearm
-    S.hull(m([[0.186, 0.44, 0.12], [0.172, 0.42, 0.28], [0.206, 0.33, 0.2], [0.186, 0.23, 0.1], [0.166, 0.24, 0.25], [0.15, 0.35, 0.33], [0.17, 0.33, 0.07], [0.06, 0.38, 0.2], [0.07, 0.25, 0.17]]), { round: 0.012, k: 0.032 });
-    S.with({ bone: 'el' + (s > 0 ? 'L' : 'R') });
-    S.loft([{ at: [0, 0.075, -0.025], w: 0.06, f: 0.07, b: 0.075 }, { at: [0, 0.0, -0.016], w: 0.056, f: 0.054, b: 0.064 }, { at: [0, -0.05, -0.002], w: 0.047, f: 0.046, b: 0.05 }, { at: [0, -0.095, 0.0], w: 0.036, f: 0.036, b: 0.038 }], { ...DN, k: 0.03, cap0: 0.04, cap1: 0.012 });
-    S.with({ bone: null });
   }
+  return S.finish();
+}
+/**
+ * the left arm: the point of the shoulder and the sleeve of fur down to the middle of the forearm. A piece of its own, its round top deep inside the chest:
+ * glued to the trunk, the flank would open like a bat's wing as soon as he lifts his paws
+ */
+export function clayArm() {
+  const S = new Sculpt(ratRig(), CLAY), s = 1, m = (pts) => pts; S.with({ grp: 'body', bone: null, mat: 'fur', k: 0.05 });
+  // ---- the point of the shoulder and the sleeve of fur down to the middle of the forearm
+  S.hull(m([[0.186, 0.44, 0.12], [0.172, 0.42, 0.28], [0.206, 0.33, 0.2], [0.186, 0.23, 0.1], [0.166, 0.24, 0.25], [0.15, 0.35, 0.33], [0.17, 0.33, 0.07], [0.06, 0.38, 0.2], [0.07, 0.25, 0.17]]), { round: 0.012, k: 0.032 });
+  S.with({ bone: 'el' + (s > 0 ? 'L' : 'R') });
+  S.loft([{ at: [0, 0.075, -0.025], w: 0.06, f: 0.07, b: 0.075 }, { at: [0, 0.0, -0.016], w: 0.056, f: 0.054, b: 0.064 }, { at: [0, -0.05, -0.002], w: 0.047, f: 0.046, b: 0.05 }, { at: [0, -0.095, 0.0], w: 0.036, f: 0.036, b: 0.038 }], { ...DN, k: 0.03, cap0: 0.04, cap1: 0.012 });
+  S.with({ bone: null });
   return S.finish();
 }
 /** which bone moves which part of the trunk */
@@ -67,20 +77,24 @@ export function cageBody() {
     { in: null, at: [0, 0.4, -0.27], w: 0.2, f: 0.3, wt: { hips: 0.75, loin: 0.25 } }, { in: null, at: [0, 0.41, -0.15], w: 0.2, f: 0.3, wt: { loin: 0.75, spine: 0.25 } },
     { in: null, at: [0, 0.42, 0.0], w: 0.19, f: 0.28, wt: { spine: 0.75, chest: 0.25 } }, { in: null, at: [0, 0.42, 0.13], w: 0.17, f: 0.25, wt: 'chest' }, { in: null, at: [0, 0.44, 0.24], w: 0.15, f: 0.22, wt: { chest: 0.85, neck: 0.15 } }, { in: null, at: [0, 0.47, 0.34], w: 0.12, f: 0.18, wt: { chest: 0.4, neck: 0.6 } },
   ], { ...DN });
-  S.ellipsoid(0.13, 0.07, 0.2, { bone: null, at: [0, 0.13, -0.05], weights: { belly: 0.6, spine: 0.25, loin: 0.15 }, k: 0.06 });
   for (const [L, s] of [['L', 1], ['R', -1]]) {
     const b = (n) => n + L;
     S.with({ k: 0.03, kw: 0.09 }).ellipsoid(0.045, 0.13, 0.1, { bone: null, at: [s * 0.13, 0.54, 0.1], rot: [0, 0, s * 0.35], weights: { [b('scap')]: 0.85, chest: 0.15 } });
-    S.with({ k: 0.03, kw: 0.075 }).loft([
-      { in: b('sh'), at: [s * 0.03, 0.1, 0.0], w: 0.06, f: 0.09, wt: { [b('scap')]: 0.8, [b('shH')]: 0.2 } }, { in: b('sh'), at: [s * 0.02, 0.0, 0.0], w: 0.07, f: 0.09, wt: { [b('scap')]: 0.35, [b('shH')]: 0.65 } },
-      { in: b('sh'), at: [0, -0.09, 0], w: 0.06, f: 0.07, wt: { [b('shH')]: 0.35, [b('sh')]: 0.65 } }, { in: b('el'), at: [0, 0.0, 0], w: 0.055, f: 0.06, wt: { [b('elH')]: 0.8, [b('sh')]: 0.2 } }, { in: b('el'), at: [0, -0.05, 0], w: 0.045, f: 0.045, wt: b('el') }, { in: b('el'), at: [0, -0.1, 0], w: 0.034, f: 0.034, wt: b('el') },
-    ], { ...DN, bone: b('sh') });
     S.with({ k: 0.04, kw: 0.1 }).loft([
       { in: b('hip'), at: [s * 0.04, 0.14, -0.02], w: 0.07, f: 0.16, wt: { hips: 0.8, [b('hipH')]: 0.2 } }, { in: b('hip'), at: [s * 0.06, 0.03, -0.02], w: 0.09, f: 0.2, wt: { hips: 0.35, [b('hipH')]: 0.65 } },
       { in: b('hip'), at: [s * 0.06, -0.08, -0.01], w: 0.09, f: 0.18, wt: { [b('hipH')]: 0.45, [b('hip')]: 0.55 } }, { in: b('hip'), at: [s * 0.04, -0.18, 0], w: 0.08, f: 0.13, wt: { [b('hip')]: 0.85, [b('kneeH')]: 0.15 } },
       { in: b('hip'), at: [s * 0.02, -0.24, 0], w: 0.08, f: 0.1, wt: { [b('hip')]: 0.35, [b('kneeH')]: 0.65 } }, { in: b('knee'), at: [0, -0.1, 0], w: 0.06, f: 0.065, wt: b('knee') }, { in: b('knee'), at: [0, -0.24, 0], w: 0.036, f: 0.036, wt: b('knee') },
     ], { ...DN, bone: b('hip') });
   }
+  return S.finish();
+}
+
+export function cageArm() {
+  const S = new Sculpt(ratRig(), CLAY), s = 1, b = (n) => n + 'L'; S.with({ grp: 'body', bone: null, mat: 'fur' });
+  S.with({ k: 0.03, kw: 0.075 }).loft([
+    { in: b('sh'), at: [s * 0.03, 0.1, 0.0], w: 0.06, f: 0.09, wt: { [b('scap')]: 0.8, [b('shH')]: 0.2 } }, { in: b('sh'), at: [s * 0.02, 0.0, 0.0], w: 0.07, f: 0.09, wt: { [b('scap')]: 0.35, [b('shH')]: 0.65 } },
+    { in: b('sh'), at: [0, -0.09, 0], w: 0.06, f: 0.07, wt: { [b('shH')]: 0.35, [b('sh')]: 0.65 } }, { in: b('el'), at: [0, 0.0, 0], w: 0.055, f: 0.06, wt: { [b('elH')]: 0.8, [b('sh')]: 0.2 } }, { in: b('el'), at: [0, -0.05, 0], w: 0.045, f: 0.045, wt: b('el') }, { in: b('el'), at: [0, -0.1, 0], w: 0.034, f: 0.034, wt: b('el') },
+  ], { ...DN, bone: b('sh') });
   return S.finish();
 }
 

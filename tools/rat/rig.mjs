@@ -3,6 +3,7 @@
 //   hips - loin - spine - chest - neck - head          (three bends in the back: it arches, it does not hinge)
 //   chest - scap - sh - el - hand - grip - gripT       (the shoulder blade slides on the ribs and carries the arm)
 //   hips - hip - knee - ankle - toe                    (thigh forward, shin back, a long flat foot)
+//   keelA (chest), belly (spine), keelB (loin), keelC (hips): the soft underside
 //   "H" bones turn half as far as their joint, so shoulders, elbows, hips and knees keep their volume
 //   tail0..tailN (rest: straight back) are moved by the game's rope, not by the pose
 import { Rig } from '../sculpt/sdf.mjs';
@@ -28,7 +29,9 @@ export function ratRig() {
     { name: 'jaw', parent: 'head', pos: h3(...HINGE) },
     { name: 'tongue', parent: 'jaw', pos: h3(...jl(0, -0.075, 0.12)) },
     { name: 'nose', parent: 'head', pos: h3(NOSE[0], NOSE[1], NOSE[2] - 0.03) },
-    { name: 'belly', parent: 'spine', pos: [0, -0.2, 0.0] },
+    // the underside of the trunk hangs on four bones, one under each joint of the back: standing on all fours it hangs down, upright the breast lies
+    // in and the belly sags into a pear, upside down it all slides towards the chest (rat.js: sag). They carry the breath and the wobble too
+    { name: 'keelA', parent: 'chest', pos: [0, -0.2, 0.1] }, { name: 'belly', parent: 'spine', pos: [0, -0.25, 0.02] }, { name: 'keelB', parent: 'loin', pos: [0, -0.27, 0.0] }, { name: 'keelC', parent: 'hips', pos: [0, -0.2, -0.02] },
     { name: 'knot', parent: 'chest', pos: [0, 0.25, -0.05] },               // the scarf's knot, on the nape
   ];
   for (const [S, s] of [['L', 1], ['R', -1]]) {
