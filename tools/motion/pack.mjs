@@ -38,7 +38,7 @@ export function encode(M, def) {
   if (M.meta.travel && loop) m.mid = [0, 1].map((s) => passing(M, s));
   { // how far from where he began the blow lands (somebody who has the choice takes the clip that reaches as far as the target is)
     const k = ['hit', 'grab'].find((x) => M.marks[x] !== undefined); if (k) { const f = M.frame(M.marks[k]), X = M.fk(f), h = String(def.hands || M.meta.hands || 'R'), of = (b, p) => { const v = qrot(X.Q[b], p); return [X.P[b][0] + v[0], X.P[b][2] + v[2]]; };
-      const p = h === 'head' ? of(4, [0, 2.35, 2.35]) : h.startsWith('foot') ? of(h.endsWith('L') ? 15 : 18, [0, -0.3, 2.4]) : h === 'both' ? [0, 1].map((c) => (of(8, [0, -1.5, 0.3])[c] + of(12, [0, -1.5, 0.3])[c]) / 2) : of(h.endsWith('L') ? 8 : 12, [0, -1.5, 0.3]), a = M.root[f * 3 + 2], c = Math.cos(a), s = Math.sin(a); m.at = +Math.hypot(M.root[f * 3] + p[0] * c + p[1] * s, M.root[f * 3 + 1] - p[0] * s + p[1] * c).toFixed(1); } }
+      const p = h === 'head' ? of(4, [0, 2.35, 2.35]) : h.startsWith('foot') ? ((i) => { const a = M.getFp(f, i), v = qrot(M.getFq(f, i), [0, -0.3, 2.4]); return [a[0] + v[0], a[2] + v[2]]; })(h.endsWith('L') ? 0 : 1) : h === 'both' ? [0, 1].map((c) => (of(8, [0, -1.5, 0.3])[c] + of(12, [0, -1.5, 0.3])[c]) / 2) : of(h.endsWith('L') ? 8 : 12, [0, -1.5, 0.3]), a = M.root[f * 3 + 2], c = Math.cos(a), s = Math.sin(a); m.at = +Math.hypot(M.root[f * 3] + p[0] * c + p[1] * s, M.root[f * 3 + 1] - p[0] * s + p[1] * c).toFixed(1); } }
   for (const k of ['aka', 'tags', 'desc', 'grip', 'face', 'seat', 'tip', 'hands', 'dir', 'then', 'hold', 'high', 'low', 'top', 'prop', 'propL', 'stick', 'info']) { const v = def[k] ?? M.meta[k]; if (v !== undefined) m[k] = v; }
   return { m, bytes: Uint8Array.from(bytes) };
 }
