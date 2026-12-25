@@ -112,11 +112,14 @@ class Tailor:
         """a button"""
         n = nrm(np.array(n, float)); x = nrm(np.cross([0.1, 1, .05], n)); y = np.cross(n, x); a = np.linspace(0, 2 * np.pi, k, endpoint=False); R = np.cos(a)[:, None] * x + np.sin(a)[:, None] * y; V = np.concatenate([c + R * r, c + R * r * .8 + n * h, [c + n * h]]); F = [(i, (i + 1) % k, k + (i + 1) % k) for i in range(k)] + [(i, k + (i + 1) % k, k + i) for i in range(k)] + [(k + i, k + (i + 1) % k, 2 * k) for i in range(k)]; return Mesh(V, np.array(F), mat(name), W=np.zeros((len(V), len(s.rig.names))))
 
-    def rolled(s, S, t=1.12, r=.86, name='shirt', n=9, turns=2, seed=0):
-        """a sleeve rolled up over the elbow: a fat band of turns"""
-        M = s.W0['el' + S]; f = s.rig.p['fore']; k = 1 if S == 'L' else -1; rows = [(t + .13, r - .22), (t + .145, r - .02)]
-        for i in range(turns): q = t + .13 - .105 * i; rows += [(q, r + .10 + .07 * i), (q - .075, r + .15 + .07 * i), (q - .10, r + .03 + .06 * i)]
-        rows += [(rows[-1][0] - .02, r - .1)]; rng = np.random.RandomState(seed + (S == 'R')); a = np.linspace(0, 2 * np.pi, n, endpoint=False); J = rng.normal(0, .035, (len(rows), n)); P = np.array([[(np.cos(x + .35 * (i // 3)) * (q + J[i, j]) * k, -(tt - 1 + .02 * np.sin(x + i)) * f, np.sin(x + .35 * (i // 3)) * (q + J[i, j]) + .03) for j, x in enumerate(a)] for i, (tt, q) in enumerate(rows)]); V, F = grid(P, True, flip=k > 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); T = -V[:, 1] / f; W = np.zeros((len(V), len(s.rig.names))); I = s.rig.idx; h = smooth(-.25, .22, T); W[:, I['el' + S]] = .4 + .5 * h; W[:, I['elH' + S]] = .6 - .6 * h; W[:, I['foA' + S]] = .1 * h; m.A['W'] = W / W.sum(1, keepdims=True); return m
+    def rolled(s, S, t=1.12, r=.86, name='shirt', n=9, turns=2, seed=0, fat=1.0):
+        """a sleeve rolled up over the elbow (t > 1) or left above it (t < 1): a fat band of turns"""
+        above = t < .97; M = s.W0[('sh' if above else 'el') + S]; f = s.rig.p['up' if above else 'fore']; t0 = 0 if above else 1; k = 1 if S == 'L' else -1; q = 4.05 / f; rows = [(t + .13 * q, r - .22), (t + .145 * q, r - .02)]
+        for i in range(turns): h = t + (.13 - .105 * fat * i) * q; rows += [(h, r + .10 * fat + .07 * i), (h - .075 * fat * q, r + .15 * fat + .07 * i), (h - .10 * fat * q, r + .03 + .06 * i)]
+        rows += [(rows[-1][0] - .02, r - .1)]; rng = np.random.RandomState(seed + (S == 'R')); a = np.linspace(0, 2 * np.pi, n, endpoint=False); J = rng.normal(0, .035 * fat, (len(rows), n)); P = np.array([[(np.cos(x + .35 * (i // 3)) * (q_ + J[i, j]) * k, -(tt - t0 + .02 * np.sin(x + i)) * f, np.sin(x + .35 * (i // 3)) * (q_ + J[i, j]) + .03) for j, x in enumerate(a)] for i, (tt, q_) in enumerate(rows)]); V, F = grid(P, True, flip=k > 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); T = -V[:, 1] / f + t0; W = np.zeros((len(V), len(s.rig.names))); I = s.rig.idx
+        if above: h = smooth(.72, 1.04, T); W[:, I['sh' + S]] = 1 - .5 * h; W[:, I['elH' + S]] = .5 * h
+        else: h = smooth(.75, 1.22, T); W[:, I['el' + S]] = .4 + .5 * h; W[:, I['elH' + S]] = .6 - .6 * h; W[:, I['foA' + S]] = .1 * h
+        m.A['W'] = W / W.sum(1, keepdims=True); return m
 
     def trousers(s, prof=((0, 0), (.12, 1.2), (.3, 1.62), (.6, 1.56), (1, 1.42), (1.5, 1.36), (2.0, 1.34), (2.3, 1.34)), ease=.12, folds=1.0, crease=.13, brk=.16, hem=2.03, seed=2, name='trousers', top=None, zfit=.06):
         S = s.S; top = s.belt + .12 if top is None else top; V = s.soft(6); V = V + S.N * (ease + .05 * S.leg)[:, None]; H = np.zeros(len(V))
@@ -280,7 +283,11 @@ class Tailor:
 
     def skin(s, keep, name='skin'):
         """bare skin of the body: keep = field(s) on MakeHuman's own vertices"""
-        F = s.bodyF; m = Mesh(s.P[:13380], F, mat(name), W=s.PW[:13380], id=np.arange(13380.)[:, None]); m.A['cut'] = np.stack([np.asarray(f, float)[:13380] for f in keep], 1)
+        F = s.bodyF; G = s.bm.G; b = np.zeros(13380)                                          # fingertips, knuckles and elbows are rosier
+        for S in 'LR':
+            for i in range(1, 6): b = np.maximum(b, .42 * G[f'F{i}3' + S][:13380]); q = s.bm.knuck[i] * [1 if S == 'L' else -1, 1, 1]; b = np.maximum(b, .34 * np.exp(-(np.linalg.norm(s.P[:13380] - q, axis=1) / .26) ** 2))
+            q = s.W0['el' + S][:3, 3] - s.W0['el' + S][:3, 2] * .5; b = np.maximum(b, .4 * np.exp(-(np.linalg.norm(s.P[:13380] - q, axis=1) / .5) ** 2))
+        m = Mesh(s.P[:13380], F, mat(name), W=s.PW[:13380], id=np.arange(13380.)[:, None], blush=b[:, None]); m.A['cut'] = np.stack([np.asarray(f, float)[:13380] for f in keep], 1)
         for i in range(m.A['cut'].shape[1]): m.keep(m.split(m.A['cut'][:, i]))
         del m.A['cut']; return m
 

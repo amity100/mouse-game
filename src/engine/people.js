@@ -70,7 +70,7 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
   const col = new Uint16Array(nv * 4), pbr = new Uint8Array(nv * 4), put = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535))); let o = 0;
   for (const [p, l] of [[body, b], [head, h]]) {
     const ms = dress(p, palette), sk = ms.find((m) => m.name === 'skin'); let br = 0, bg = 0, bb = 0, sr = 0, sg = 0, sb = 0;
-    if (sk) { _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(0xd2564e), 0.55); br = _c.r; bg = _c.g; bb = _c.b; _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(palette.stubble?.color ?? palette.stubble ?? 0x4c4040), 0.6); sr = _c.r; sg = _c.g; sb = _c.b; }
+    if (sk) { _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(0xd2564e), 0.55); br = _c.r; bg = _c.g; bb = _c.b; _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(palette.stubble?.color ?? palette.stubble ?? p.meta.stub ?? 0x4c4040), p.meta.stub > 0xd00000 ? 0.92 : 0.6); sr = _c.r; sg = _c.g; sb = _c.b; }
     for (let t = 0; t < l.nf; t++) {
       const m = ms[l.M[t]];
       for (let c = 0; c < 3; c++, o++) {

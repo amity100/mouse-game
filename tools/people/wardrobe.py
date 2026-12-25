@@ -12,7 +12,7 @@ MAT = dict(
     hair=(0x3c2822, .5, 0, 'hair'), hair2=(0x5a3c2c, .5, 0, 'hair'), beard=(0x3c2822, .55, 0, 'hair'), brow=(0x32221e, .55, 0, 'hair'), lash=(0x221818, .6, 0, 'cloth'), white=(0xf4eee6, .3, 0, 'hard'), iris=(0x2a1810, .25, 0, 'hard'),
     shirt=(0xe6e0d6, .85, 0, 'cloth'), collar=(0xeee9e0, .85, 0, 'cloth'), cuff=(0xeee9e0, .85, 0, 'cloth'), jacket=(0xe6e0d6, .85, 0, 'cloth'), vest=(0x2a2a32, .8, 0, 'cloth'), trousers=(0x33333d, .85, 0, 'cloth'), apron=(0x8e1c2c, .85, 0, 'cloth'), string=(0x8e1c2c, .85, 0, 'cloth'),
     dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
-    shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), lace=(0x8c8074, .8, 0, 'cloth'), clog=(0xb88a5a, .7, 0, 'hard'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
+    shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), lace=(0x8c8074, .8, 0, 'cloth'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
 class Outfit:
@@ -21,7 +21,7 @@ class Outfit:
     def add(s, name, m, hi=None, mid=None, lo=None):
         """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level"""
         if isinstance(m, (list, tuple)): m = join(list(m))
-        full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush')}; s.n[name] = (min(hi, full), min(mid, full), min(lo, full))
+        full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub')}; s.n[name] = (min(hi, full), min(mid, full), min(lo, full))
         for l, n in zip(s.L, (hi, mid, lo)):
             if n: l.append(PT.thin(m, n))
         return m
@@ -43,7 +43,8 @@ def make(q, log=print):
     t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); T = G.Tailor(bm, p.P + p.hb); O = Outfit(T); q['wear'](T, O, p)
     body = [join(l) for l in O.L]; head = p.reduced(**h.get('faces', {})); head[2] = join([head[2], eyecaps(p)])
     for m in body:
-        if 'blush' not in m.A: m.A['blush'] = np.zeros((len(m.V), 1))
+        for k in ('blush', 'stub'):
+            if k not in m.A: m.A[k] = np.zeros((len(m.V), 1))
     # how open everything lies, against the whole person near the lens
     hv = head[0].V + p.hb; OV = np.concatenate([body[0].V, hv]); OF = np.concatenate([body[0].F, head[0].F + len(body[0].V)]); aos = []
     for ms, off in ((body, 0), (head, p.hb)):
@@ -56,4 +57,4 @@ def make(q, log=print):
         else: col[k] = list(v)
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
     log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: v[0] for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)
-    return dict(name=q['name'], body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), scale=q.get('scale', 1.0))
+    return dict(name=q['name'], body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0))

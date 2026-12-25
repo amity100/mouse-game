@@ -43,7 +43,8 @@ class Portrait:
         s.lids = {}; s.parts = []; bw = brow(sk, **spec['brow']); bw = mirrored(*bw); s.bound(*bw, 'brow', still=LIDS, ring=spec['brow'].get('sides', 5))
         if spec.get('lash') is not None: s.lash(spec['lash'])
         if spec.get('mous'): s.bound(*mirrored(*H.moustache(sk, **spec['mous'])), 'beard')
-        for b in spec.get('bound', ()): s.bound(*b)
+        s.lm_nose = LM['nosetip']; s.hair_pivot = None
+        for b in spec.get('bound', ()): s.bound(*(b(s) if callable(b) else b))
         from mathutils.bvhtree import BVHTree
         s.sc = H.Scalp(BVHTree.FromPolygons((v0 + D).tolist(), sk.f.tolist())); s.locks = []
         if spec.get('locks'):
@@ -52,7 +53,7 @@ class Portrait:
     def teeth(s, g, up, n=7, dy=0.0):
         """a row of teeth as one clean curved plane with a cutting edge and an underside"""
         from mesh import grid
-        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .97; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 46); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1) if up > 0 else (y1, y0); bow = .05 * (a / am) ** 2
+        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 46); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1) if up > 0 else (y1, y0); bow = .05 * (a / am) ** 2
         rows = np.array([np.stack([X, np.full(n, root), Z], 1), np.stack([X, cut + bow, Z], 1), np.stack([X * .80, cut + bow + (root - cut) * .16, Z - .15], 1)]); V, F = grid(rows, False, flip=up > 0); d = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); return s.loose(V, F, 'teeth', s.shapes[i[d]])
 
     def tongue(s):
@@ -62,12 +63,29 @@ class Portrait:
         for t, w, y in ((0, .42, -.20), (.06, .60, -.05), (.32, .74, .05), (.62, .76, .06), (1, .66, .0)): rows.append(np.stack([a * hw * w, y1 + y - .15 * a ** 2 - .035 * np.exp(-(a / .3) ** 2), np.full(5, zf - .11 - t * .85)], 1)); k += [1 - .6 * t] * 5
         V, F = grid(np.array(rows), False, flip=False); f = s.shapes[i[np.argsort(-v[:, 2])[:12]]].mean(0); return s.loose(V, F, 'tongue', f[None] * np.array(k)[:, None, None])
 
+    def behind(s, t, skin, eps=.045):
+        """the teeth t kept behind the lips and cheeks of the reduced skin, in the calm face and in every single expression"""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); F = skin.F[skin.M != mat('mouth')]; c = t.V[:, 2].min() - .25; V0 = t.V.copy()
+        def fix(P, V):
+            b = BVHTree.FromPolygons(V.tolist(), F.tolist()); o = np.zeros_like(P)
+            for i, p in enumerate(P):
+                d = nrm(np.array([p[0] * 1.1, 0, p[2] - c])); q, n, _, k = b.ray_cast(Vector(p + d * 1.2), Vector(-d), 2.4)
+                if q is not None and np.array(n) @ d > .05: g = (np.array(q) - p) @ d; o[i] = -d * min(max(0, eps - g), .5) if g > -.6 else 0
+            return o
+        t.V = V0 + fix(V0, skin.V)
+        for i, n in enumerate(NAMES):
+            if np.abs(S[:, i]).max() > 1e-4 or n in ('smile', 'ee', 'press', 'oo', 'frown', 'upper', 'lower'): S[:, i] += fix(t.V + S[:, i], skin.V + K[:, i])
+        t.A['S'] = S.reshape(len(t.V), -1); return t
+
     def loose(s, V, F, name, S): return Mesh(V, F, mat(name), W=np.tile(s.one('head'), (len(V), 1)), S=np.asarray(S).reshape(len(V), -1), blush=np.zeros((len(V), 1)), stub=np.zeros((len(V), 1)))
 
     def one(s, b): r = np.zeros(len(s.bm.rig.names)); r[s.bm.rig.idx[b]] = 1; return r
 
     def rigid(s, v, f, name, bone='head'):
-        w = s.one(bone) if isinstance(bone, str) else sum(s.one(b) * k for b, k in bone.items()); n = len(v); return Mesh(v, f, mat(name), W=np.tile(w, (n, 1)), S=np.zeros((n, len(NAMES) * 3)), blush=np.zeros((n, 1)), stub=np.zeros((n, 1)))
+        """a piece fixed to the skull; bone: 'head', 'hairB' (it swings), or each vertex's share of the swinging bone"""
+        n = len(v); w = np.tile(s.one(bone), (n, 1)) if isinstance(bone, str) else np.asarray(bone)[:, None] * s.one('hairB') + (1 - np.asarray(bone))[:, None] * s.one('head'); return Mesh(v, f, mat(name), W=w, S=np.zeros((n, len(NAMES) * 3)), blush=np.zeros((n, 1)), stub=np.zeros((n, 1)))
 
     def bound(s, v, f, name, still=(), ring=0):
         """a piece that rides on the skin; ring: that many vertices in a row move as one (a brow is stiff across)"""
@@ -109,6 +127,8 @@ class Portrait:
             for sg in (1, -1): b = np.maximum(b, k * np.exp(-(((v - np.array(at) * [sg, 1, 1]) / np.array(r)) ** 2).sum(1)))
         b = np.maximum(b, .45 * M['ear']) * pal; stb = s.spec.get('stubble', 0)
         if stb: st = stb * smooth(-.06, .16, H.beard_mask(under=.34)) * smooth(1.15, .7, M['lipv'])
+        if s.spec.get('flour'):                                               # dabs of flour: one cheek, the nose, the forehead
+            for c, r, k in (((-1.02, mo[1] + .62, 1.0), (.42, .30, .8), 1.0), ((.86, mo[1] + .28, 1.1), (.26, .20, .8), .9), ((.10, lm['nosetip'][1] + .10, lm['nosetip'][2]), (.17, .15, .4), .9), ((.42, lm['brow'][1] + .55, 1.3), (.34, .22, .8), .85)): st = np.maximum(st, k * smooth(1.15, .55, np.linalg.norm((v - np.array(c)) / np.array(r), axis=1)))
         return np.clip(b, 0, 1), st
 
     # ---- to planes
@@ -124,7 +144,7 @@ class Portrait:
         R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
         for l, r in enumerate(R):
             n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); ps = [o]
-            if l < 2: ps += s.inner
+            if l < 2: ps += [s.behind(q, o) for q in s.inner[:2]] + s.inner[2:]
             for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
             if s.locks: a = join([x for x in s.locks]); ps.append(a if locks[l] == 1 else thin(a, int(len(a.F) * locks[l])))
             out.append(join(ps))

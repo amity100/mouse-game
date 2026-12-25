@@ -99,7 +99,7 @@ export class Human {
     // ---- the skeleton. Bound with the arms out (the clothes are cut in that pose); at rest every limb hangs straight down
     const B = this.B = {}, list = [], index = {}, hk = HAND_SCALE;
     for (const [name, parent, pos, rot] of body.bones) {
-      const b = new THREE.Bone(), inHand = parent && /^hand/.test(parent), deep = /^(i2|f2|thumb2)/.test(name); b.name = name; b.position.fromArray(pos); if (inHand || deep) b.position.multiplyScalar(1 / hk);
+      const b = new THREE.Bone(), inHand = parent && /^hand/.test(parent), deep = /^(i2|f2|thumb2)/.test(name); b.name = name; b.position.fromArray(name === 'hairB' && head.meta.hair ? head.meta.hair : pos); if (inHand || deep) b.position.multiplyScalar(1 / hk);
       b.rotation.set(rot[0], rot[1], rot[2]); if (/^hand/.test(name)) b.scale.setScalar(hk); b.userData.restPos = b.position.clone(); b.userData.rest = new THREE.Quaternion(); index[name] = list.length; list.push(b); B[name] = b; if (parent) B[parent].add(b);
     }
     B.hips.updateMatrixWorld(true); const inverses = list.map((b) => b.matrixWorld.clone().invert()); this.headAt = new THREE.Vector3().setFromMatrixPosition(B.head.matrixWorld).toArray(); this.index = index;
@@ -133,7 +133,7 @@ export class Human {
     this.hand = [0, 1].map(() => ({ grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0 }));
     // ---- the face
     /** single muscles on top of everything else, by name (SHAPES, …L / …R for one side): human.face.smile = 0.5 */
-    this.face = {}; this.moods = []; this.w = new Float32Array(NS * 2); this.t = rnd(2) * 50; this.talk = 0; this.talkT = 0; this.phon = PHON[0]; this.phonW = new Float32Array(NS * 2); this.quirk = { browUpL: 0.16 * rnd(3), browDownR: 0.1 * rnd(4), smileL: 0.1 * rnd(5), smileR: 0.07 * rnd(6) };
+    this.face = {}; this.moods = []; this.w = new Float32Array(NS * 2); this.t = rnd(2) * 50; this.talk = 0; this.talkT = 0; this.phon = PHON[0]; this.phonW = new Float32Array(NS * 2); this.mien = head.meta.mien || {}; this.quirk = { browUpL: 0.16 * rnd(3), browDownR: 0.1 * rnd(4), smileL: 0.1 * rnd(5), smileR: 0.07 * rnd(6) };
     // things that trail behind the acting: the belly, each half of the apron
     this.bellySp = new Spring(70, 7, 0); this.apronSp = [new Spring(55, 7, 0), new Spring(55, 7, 0)]; this.lastY = 0;
     const um = root.updateMatrixWorld; root.updateMatrixWorld = (f) => { this._follow(); this._level(); um.call(root, f); };      // (the small bones follow whoever drives the big ones: poses, IK or recorded motion)
@@ -237,7 +237,7 @@ export class Human {
       this.talkT -= dt; if (this.talkT < 0) { this.talkT = 0.07 + Math.random() * 0.11; this.phon = Math.random() < 0.12 ? PHON[3] : PHON[(Math.random() * PHON.length) | 0]; this.phonK = 0.6 + Math.random() * 0.6; }
       const f = this.phonW, r = 1 - Math.exp(-dt * 22); for (let i = 0; i < f.length; i++) f[i] -= f[i] * r; addShapes(f, this.phon, r * this.phonK * talk); for (let i = 0; i < f.length; i++) w[i] += f[i]; const s = 0.35 * talk * Math.max(0, noise1(t * 1.7 + this.seed * 9) - 0.45); w[IX.browUp] += s; w[IX.browUp + NS] += s;
     }
-    addShapes(w, this.face, 1); if (calm > 0) addShapes(w, this.quirk, calm);
+    addShapes(w, this.face, 1); calm -= clamp(up + dn + 0.8 * m + 0.5 * wd); if (calm > 0) { addShapes(w, this.quirk, calm); addShapes(w, this.mien, calm); }      // (at rest everybody has a face of their own)
 
     // lids: blinking, the gaze
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.5 + Math.random() * 4; this.blink = p.eye > 1.25 || w[IX.wide] > 0.6 ? 0 : 1; }
