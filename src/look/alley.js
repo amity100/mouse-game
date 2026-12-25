@@ -16,7 +16,7 @@
 //         C (z 320) and D (z 400) rows climbing the hill behind | the sky: moon, stars, the castle on its hill (painted, at infinity)
 //   the scaffold: x 12..34 along L2; three steel stair flights (switchbacks, rise 45 over 72) from the alley to the roof's level
 import * as THREE from 'three';
-import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET } from './facet.js';
+import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven } from './facet.js';
 import { blocks, backing, tiles, bougainvillea, vine, leaf, IRON } from './room.js';
 import { Rays } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
@@ -365,7 +365,7 @@ export function buildAlleySet(game) {
   for (const b of [sh, sm, far, cb]) b.dent = M.dent;
   const bake = [], wet = [], practicals = [], glows = [], signs = [], tarps = [];
   const warm = lin(0xffa456), lampC = lin(0xffb466), winC = lin(0xffa04a), deep = lin(0xff8a3a);
-  const W = (p) => [p[0] + OX, p[1] + OY, p[2] + OZ];
+  const W = (p) => [p[0] + OX, p[1] + OY, p[2] + OZ], ov = (k, p, i, o) => oven('alley', k, W(p), i, o);
   const glow = (p, s, c, k) => glows.push([p, s, c, k]);
   const wetL = (p, r, c, k) => wet.push({ p: W(p), r, c: c.map((v) => v * k) });
 
@@ -533,6 +533,7 @@ export function buildAlleySet(game) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; sm.add(GEO.box(0.16, 4, 0.16), { pos: [x + Math.cos(a) * 1.4, y, z + Math.sin(a) * 1.4], ...ir }); }
     sm.add(GEO.cyl(1.3, 0.6, 1.0, 6), { pos: [x, y - 2.4, z], ...ir });
     bake.push({ p: [x, y, z], c: lampC, k: k * 1.4, rad: 9 }, { p: m(u, v - 6, out * 0.5), c: lampC, k: k * 0.7, rad: 26 }, { p: [x, 3, z], c: warm, k: k * 0.25, rad: 30 });
+    ov('lantern', p, k, { r: 1.2 });
     glow(p, 13, lin(0xffa040), 0.24 * k); glow(p, 4.2, lin(0xffd090), 0.5 * k);
     wetL(p, 2.2, lin(0xffa040), 2.4 * k / 1.7);
     practicals.push({ x: x + OX, y: y - 2 + OY, z: z + OZ, color: 0xffb877, intensity: 260 * k, flicker: 0.08, keep: true, group: 'alley' });
@@ -543,6 +544,7 @@ export function buildAlleySet(game) {
     sm.add(GEO.lathe([[0.3, 1.6], [0.9, 1.2], [2.6, 0]], 9), { pos: [x, y, z], c: 0x2a2420, m: 0.9, r: 0.4, tone: 0.2 }); sm.add(GEO.lathe([[2.5, 0.02], [0.8, 1.15]], 9), { pos: [x, y, z], c: 0xffb060, e: 1.6 });
     sm.add(GEO.ico(0.6, 0), { pos: [x, y - 0.1, z], c: 0xffe0a0, e: 14 });
     bake.push({ p: [x, y - 1, z], c: lampC, k: k * 1.3, rad: 10 }, { p: [x, y - 16, z], c: warm, k: k * 0.5, rad: 26 });
+    ov('pendant', [x, y - 0.6, z], k, { r: 0.9 });
     glow([x, y - 0.6, z], 12, lin(0xffa040), 0.24 * k); glow([x, y - 0.6, z], 3.6, lin(0xffd090), 0.5 * k);
     wetL([x, y, z], 2.2, lin(0xffa040), 2.2 * k / 1.4);
     practicals.push({ x: x + OX, y: y - 3 + OY, z: z + OZ, color: 0xffb877, intensity: 220 * k, flicker: 0.05, keep: true, group: 'alley' });
@@ -580,7 +582,7 @@ export function buildAlleySet(game) {
     for (let k = 0; k < 4; k++) sm.add(GEO.cyl(2 - k * 0.3, 1.6 - k * 0.3, 0.6, 10), { pos: m(DOOR.uc - 4 + k * 3.2, 25, -D + 0.6), rot: [PI / 2, L1.yaw, 0], ...COPPERP, e: 0.35 });
     // (v56: the leaf is the game's - shut, until the chef bursts it open: game/alley.js)
     bake.push({ p: m(DOOR.uc, 16, -12), c: deep, k: 1.5, rad: 16 }, { p: m(DOOR.uc, 4, 8), c: warm, k: 1.3, rad: 18 }, { p: m(DOOR.uc, 2, 24), c: warm, k: 0.55, rad: 30 });
-    glow(m(DOOR.uc, 14, -6), 34, lin(0xff9a40), 0.12); wetL(m(DOOR.uc, 14, -2), 7, lin(0xffa050), 1.4);
+    ov('door', m(DOOR.uc, 24, -12), 1, { r: 2.5 }); glow(m(DOOR.uc, 14, -6), 34, lin(0xff9a40), 0.12); wetL(m(DOOR.uc, 14, -2), 7, lin(0xffa050), 1.4);
     practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 9 + OX, y: 27, z: DOOR.uc + OZ, color: 0xffa860, intensity: 170, flicker: 0.12, keep: true, group: 'alley' });
     practicals.push({ x: m(DOOR.uc, 0, 0)[0] - 15 + OX, y: OY + 19, z: DOOR.uc - 8 + OZ, color: 0xffb27a, intensity: 0, flicker: 0.05, keep: true, group: 'alley', faceKey: true });      // (v56: the lantern's light on the chef's face at the door - up only while he rants)
     // a step of worn stone at the threshold, a crate of empties and a bin by the door
@@ -815,11 +817,11 @@ export function buildAlleySet(game) {
         tb.quad([bw(za, ya), ya, za], [bw(zb, ya), ya, zb], [bw(zb, yb), yb, zb], [bw(za, yb), yb, za], { c: 0xffffff, r: 0.8, tone: 0.06, uv: [[i / N, 1 - j / 4], [(i + 1) / N, 1 - j / 4], [(i + 1) / N, 1 - (j + 1) / 4], [i / N, 1 - (j + 1) / 4]], face: [x - 50, (ya + yb) / 2, (za + zb) / 2] }); }
       tarps.push(tb); for (const [y, z] of [[y1, z0], [y1, z1], [y0, z0], [y0, z1], [y1, (z0 + z1) / 2]]) sm.add(GEO.box(0.6, 1.4, 0.6), { pos: [x + 0.2, y, z], c: 0x1a1a1a }); }
     // what is on the decks: a builder's lamp (it lights the scaffold), buckets, a bag of cement, a wheelbarrow's tub, planks
-    const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.18); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.3); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
+    const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); ov('work', [x, y + 6, z - 1.6], 1, { r: 1.2, d: [0, -0.25, -0.97, 0] }); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.18); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.3); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
     workLamp(30, 90, 180); workLamp(31, 135, 186);
     // festoon bulbs strung along the inner standards: they light the flights (the reference's scaffold glows)
     for (const y of [40, 85, 130]) { let p0 = null; for (let z = S.z0 + 4; z <= S.z1 - 4; z += 9) { const p = [XI - 0.6, y - 1.6 * Math.sin((z - S.z0) / 9 * PI) ** 2, z]; if (p0) tube(sm, p0, p, 0.1, 0x141216, 3); p0 = p;
-      sm.add(GEO.ico(0.42, 0), { pos: [p[0], p[1] - 0.7, p[2]], c: 0xffd890, e: 9 }); glow([p[0], p[1] - 0.7, p[2]], 2.4, lin(0xffc070), 0.35); if ((z - S.z0) % 18 < 9) bake.push({ p: [p[0] - 3, p[1] - 3, p[2]], c: lampC, k: 0.75, rad: 13 }); }
+      sm.add(GEO.ico(0.42, 0), { pos: [p[0], p[1] - 0.7, p[2]], c: 0xffd890, e: 9 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1, { r: 0.5 }); glow([p[0], p[1] - 0.7, p[2]], 2.4, lin(0xffc070), 0.35); if ((z - S.z0) % 18 < 9) bake.push({ p: [p[0] - 3, p[1] - 3, p[2]], c: lampC, k: 0.75, rad: 13 }); }
       practicals.push({ x: XI - 3 + OX, y: y - 3, z: (S.z0 + S.z1) / 2 + OZ, color: 0xffc080, intensity: 160, flicker: 0.03, keep: true, group: 'alley' }); }
     for (const [x, y, z, c] of [[16, 45, 170, 0x2a4a8a], [20, 45, 176, 0x8a8a84], [26, 90, 46, 0x2a4a8a], [30, 135, 190, 0xb85a24]]) { sm.add(GEO.lathe([[0, 0], [1.6, 0], [2, 3.6], [2.05, 3.8]], 8), { pos: [x, y + 0.6, z], c, r: 0.6, tone: 0.12 }); }
     sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27, 46.8, 190], rot: [0, 0.3, 0], c: 0xd8ccb0, r: 0.9, tone: 0.1 }); sm.add(GEO.cbox(6, 2.6, 4.2, 0.8), { pos: [27.5, 49.2, 190.5], rot: [0, 0.1, 0], c: 0xd0c4a8, r: 0.9, tone: 0.1 });
@@ -873,6 +875,7 @@ export function buildAlleySet(game) {
   // ================================================================== lights of the windows; the alley's general warm bounce; the moon's wash is in the shade
   for (const [F, uc, v0, Wd, Ht, k] of lit) {
     bake.push({ p: F.map(uc, v0 + Ht * 0.6, -3), c: winC, k: 0.9 * k, rad: 7 }, { p: F.map(uc, v0 - 2, 5), c: warm, k: 0.35 * k, rad: 12 });
+    { const a = F.map(uc, v0 + Ht * 0.55, 0), b = F.map(uc, v0 + Ht * 0.55, 1); ov('window', F.map(uc, v0 + Ht * 0.55, 0.9), k * Wd * Ht / 209, { r: 4, d: [b[0] - a[0], b[1] - a[1], b[2] - a[2], 0] }); }
     glow(F.map(uc, v0 + Ht * 0.55, 1), 16 + 4 * k, lin(0xff9a40), 0.07 * k);
     if (v0 < 80 && wet.length < 22) wetL(F.map(uc, v0 + Ht * 0.6, -1), 3.5, lin(0xffa050), 0.9 * k);
   }

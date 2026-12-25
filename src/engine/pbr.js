@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { probeLit } from './lightfield.js';
 
 // Global knobs shared by every surface in the game.
 //  envDiffuse: how much of the reflection environment is allowed to act as flat ambient light.
@@ -10,20 +11,17 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export const SHADE = { envDiffuse: { value: 0.3 } };
 
 function inject(sh, vertexAttrs) {
-  sh.uniforms.uEnvDiffuse = SHADE.envDiffuse;
-  let f = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse;' + (vertexAttrs ? '\nvarying vec3 vPbr;' : ''))
-    .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif');
   if (vertexAttrs) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr;\nvarying vec3 vPbr;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
-    f = f
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPbr;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
   }
-  sh.fragmentShader = f;
+  probeLit(sh);          // the light of the place (src/engine/lightfield.js); three's own lights are not used anywhere
 }
 function patch(m) {
   m.onBeforeCompile = (sh) => inject(sh, true);
@@ -41,7 +39,7 @@ export function makeVPBR(opts = {}) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts }));
 }
 export function makeVPBRPhysical(opts = {}) {
-  return patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts }));
+  return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts }));
 }
 
 // shared default material (opaque, single sided)

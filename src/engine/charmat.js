@@ -4,7 +4,7 @@
 //  * fine procedural surface grain (cloth weave / pores) so close-ups do not look like plastic
 //  * optional shell fur: the mesh is drawn several times, pushed out along its normals, with strands cut out
 import * as THREE from 'three';
-import { SHADE } from './pbr.js';
+import { probeLit } from './lightfield.js';
 
 export const CHAR = {
   keyDirV: { value: new THREE.Vector3(0, 1, 0) },     // key light direction in view space
@@ -24,14 +24,14 @@ export function updateCharUniforms(camera, lightDirWorld, lightColor, intensity,
 export function makeCharMaterial(o = {}) {
   if (o.facet) return makeFacetMaterial(o);
   const base = { vertexColors: true, roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide };
-  const m = o.physical ? new THREE.MeshPhysicalMaterial({ ...base, sheen: o.sheen ?? 0, sheenRoughness: o.sheenRoughness ?? 0.5, sheenColor: new THREE.Color(o.sheenColor ?? 0xffffff), clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.15 }) : new THREE.MeshStandardMaterial(base);
+  const m = new THREE.MeshStandardMaterial(base);
   const fur = o.fur || null, person = !!o.person;
   if (fur && fur.shell > 0) m.alphaToCoverage = true;       // strands are cut out with coverage, so they stay soft-edged
   const uni = { uDetail: { value: o.detail ?? 0 }, uDetailScale: { value: o.detailScale ?? 30 }, uTint: { value: new THREE.Color(o.tint ?? 0xffffff) } };
   if (fur) Object.assign(uni, { uShell: { value: fur.shell }, uFurLen: { value: fur.len }, uFurDensity: { value: fur.density }, uComb: fur.comb, uLean: { value: fur.lean ?? 1.0 } });
   m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uDither: CHAR.dither });
+    Object.assign(sh.uniforms, uni, { uDither: CHAR.dither });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 aPbr; attribute vec4 aMisc; varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
@@ -51,7 +51,7 @@ ${fur ? `{ // shells: push the surface out along the hair - which leans the way 
 }` : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform float uDetail; uniform float uDetailScale; uniform vec3 uTint; uniform float uDither;
+uniform float uDetail; uniform float uDetailScale; uniform vec3 uTint; uniform float uDither;
 varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
 ${fur ? 'uniform float uShell; uniform float uFurDensity; varying vec3 vFlow; varying vec3 vFurT;' : ''}
 float chHash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -112,47 +112,10 @@ ${fur ? '' : `
     vec3 sg = sign(det) * (dhx * r1 + dhy * r2) / max(abs(det), 1e-7);
     normal = normalize(normal - sg * (uDetail * fade / uDetailScale));
   }
-}`}`)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-{ float cao = vMisc.x;
-  ${fur ? 'cao = mix(cao, 1.0, 0.45 * furMask);' : ''}
-  reflectedLight.indirectDiffuse *= cao; reflectedLight.indirectSpecular *= cao * cao; reflectedLight.directDiffuse *= mix(1.0, cao, 0.55); reflectedLight.directSpecular *= mix(1.0, cao, 0.7);
-  float skin = vMisc.w, ndl = dot(normal, uKeyDirV);
-  // light coming through thin flesh from behind
-  float back = clamp(-ndl * 0.6 + 0.4, 0.0, 1.0) * vMisc.y * skin;
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.34, 0.22) * uKeyCol * back * 0.24;
-  // soft, warm terminator
-  float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.22, 0.12) * uKeyCol * wrap * skin * 0.16;
-  ${fur ? '' : `
-  { vec3 vdn = normalize(vViewPosition); float ndv = clamp(dot(normal, vdn), 0.0, 1.0);
-    // skin: blood shows where the light falls off - a narrow red band along the terminator - and the fine down on it
-    // catches the light at the silhouette (what keeps a face from looking like vinyl)
-    float term = smoothstep(-0.5, 0.02, ndl) * (1.0 - smoothstep(0.02, 0.5, ndl));
-    reflectedLight.directDiffuse += diffuseColor.rgb * ${person ? 'vec3(1.0, 0.42, 0.3) * 0.03' : 'vec3(1.0, 0.3, 0.18) * 0.045'} * uKeyCol * term * skin * mix(1.0, cao, 0.6);
-    // (the broad wrap above is too red for people - it turned tanned, shadowed skin crimson: take most of it back, less saturated)
-    ${person ? `reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.78, 0.52, 0.42) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.88) * uKeyCol * wrap * skin;
-    // the same for the light through thin flesh: on a person it is a faint warm glow in an ear, not red paint on every finger
-    reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.9, 0.5, 0.38) * 0.07 - vec3(1.0, 0.34, 0.22) * 0.24 * 0.75) * uKeyCol * back;` : 'reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(0.8, 0.44, 0.32) * 0.07 - vec3(0.9, 0.22, 0.12) * 0.16 * 0.7) * uKeyCol * wrap * skin;'}
-    float fz = pow(1.0 - ndv, 3.5);
-    reflectedLight.directDiffuse += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * fz * skin * 0.06 * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * cao;
-    reflectedLight.directSpecular *= mix(1.0, ${person ? '0.6' : '0.8'}, skin);          // (a person's skin: a broad soft sheen, never a hard wet highlight)
-    // cloth: the loose fibres standing off the weave scatter light at grazing angles - a soft sheen, never a hard highlight
-    float clothK = (1.0 - skin) * (1.0 - step(0.5, vMisc.z)) * smoothstep(0.5, 0.75, roughnessFactor);
-    reflectedLight.directDiffuse += diffuseColor.rgb * uKeyCol * pow(1.0 - ndv, 3.0) * clothK * 0.085 * clamp(ndl * 0.5 + 0.5, 0.0, 1.0) * cao;
-    reflectedLight.directSpecular *= 1.0 - 0.5 * clothK;
-  }`}
-  ${fur ? `
-  { // hair shines in a band across the strands, not in a dot (Kajiya-Kay), and catches light along its fuzzy outline
-    vec3 vd = normalize(vViewPosition), hv = normalize(uKeyDirV + vd), tn = normalize(vFurT);
-    float th = dot(tn, hv), band = pow(sqrt(max(0.0, 1.0 - th * th)), 90.0);
-    float lit = clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
-    reflectedLight.directSpecular += (diffuseColor.rgb * 0.6 + 0.12) * uKeyCol * band * lit * cao * (0.25 + 0.75 * furTip) * 0.55 * furMask;
-    float rim = pow(1.0 - clamp(dot(normal, vd), 0.0, 1.0), 2.6);
-    reflectedLight.directDiffuse += diffuseColor.rgb * (uKeyCol * 0.8 + vec3(0.2, 0.32, 0.5)) * rim * furTip * 0.5;
-  }` : ''}
-}`);
+}`}`);
+    probeLit(sh, { ao: 'vMisc.x', gloss: 'mix(1.0, 0.6, vMisc.w)', after: `{ // light coming through thin flesh from behind; a soft rim (fur: along its fuzzy outline)
+    float back = clamp(-ndl * 0.6 + 0.4, 0.0, 1.0) * vMisc.y * vMisc.w; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.26) * keyC * back * 0.3;
+    float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.04) * keyC * rim * ao * ${fur ? '0.6 * (0.3 + furTip)' : '0.3'}; }` });
   };
   m.customProgramCacheKey = () => (fur ? 'char2' : person ? 'char3P' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
   return m;
@@ -183,20 +146,20 @@ export function facetAttr(g, model = null, seed = 7) {
   g.setAttribute('aFacet', new THREE.BufferAttribute(a, 1, true));
   return g;
 }
-/** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives) } */
+/** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives), pop (light gain: 1; the hero a little more), rim (gain of the rim light) } */
 export function makeFacetMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true, side: o.side ?? THREE.FrontSide });
-  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 } };
+  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 }, uPop: { value: o.pop ?? 1 }, uRimK: { value: o.rim ?? 1 } };
   m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uni, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uViolet: FACET_LOOK.violet, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
+    Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;')
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uViolet; uniform float uWarm; uniform float uRim; uniform float uGloss;
+uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uGloss; uniform float uPop;
 varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= uTint;
@@ -208,39 +171,21 @@ diffuseColor.rgb *= uTint;
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, uSoft)); }`)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-{ float cao = vMisc.x, skin = vMisc.w, ndl = dot(normal, uKeyDirV);
-  vec3 vd = normalize(vViewPosition); float ndv = clamp(dot(normal, vd), 0.0, 1.0);
-  float lit = smoothstep(-0.25, 0.55, ndl);
-  vec3 alb = diffuseColor.rgb;
-  // creases: deeper and cooler, never greyer
-  vec3 aoT = mix(vec3(0.34, 0.3, 0.5), vec3(1.0), cao);
-  reflectedLight.indirectDiffuse *= aoT; reflectedLight.directDiffuse *= mix(vec3(1.0), aoT, 0.6);
-  reflectedLight.indirectSpecular *= cao * cao * uGloss; reflectedLight.directSpecular *= cao * uGloss * mix(1.0, 0.45, skin);
-  // the lit side: warm and saturated
-  reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uWarm);
-  // the shadow side falls towards blue-violet
-  float sh = (1.0 - lit) * uViolet;
-  reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.86, 0.84, 1.08), sh);
-  reflectedLight.indirectDiffuse += alb * vec3(0.055, 0.05, 0.11) * sh * aoT * (0.35 + 0.65 * length(uKeyCol));
+{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, uSoft)); }`);
+    probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)',
+      paint: 'E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);',          // the lit side: warm and saturated
+      after: `{ float skin = vMisc.w;
   // light through thin flesh: an ear held against the light glows
-  float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin;
-  reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * uKeyCol * back * 0.55;
-  // faceted hair of the version-2 heads (fur 0.8, tools/sculpt/models/human.mjs): near-black hair would swallow its
-  // planes, so the facets that face the key catch a warm brown light and a broad sheen - the locks of a moustache read
+  float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * keyC * back * 0.42;
+  // faceted hair of the version-2 heads (fur 0.8): near-black hair would swallow its planes, so the facets that face the light catch a warm brown light and a broad sheen
   float hairV2 = smoothstep(0.6, 0.72, vMisc.z) * (1.0 - smoothstep(0.88, 0.95, vMisc.z));
   if (hairV2 > 0.0) {
-    float hl = clamp(ndl, 0.0, 1.0);
-    reflectedLight.directDiffuse += (alb * 2.2 + vec3(0.016, 0.01, 0.006)) * uKeyCol * hl * hairV2;
-    reflectedLight.directSpecular += vec3(0.05, 0.035, 0.024) * uKeyCol * pow(max(dot(normal, normalize(uKeyDirV + vd)), 0.0), 6.0) * hairV2 * cao;
-    reflectedLight.indirectDiffuse += vec3(0.006, 0.005, 0.009) * hairV2;
+    reflectedLight.directDiffuse += (alb * 2.0 + vec3(0.016, 0.01, 0.006)) * keyC * clamp(ndl, 0.0, 1.0) * hairV2 * 0.45 * sh;
+    reflectedLight.directSpecular += vec3(0.05, 0.035, 0.024) * keyC * pow(max(dot(wn, normalize(keyD + wv)), 0.0), 6.0) * hairV2 * ao * 0.45 * sh; reflectedLight.indirectDiffuse += vec3(0.006, 0.005, 0.009) * hairV2;
   }
-  // a soft warm rim
-  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl);
-  reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uKeyCol * rim * uRim * cao;
-}`);
+  // a soft warm rim on the side of the light: it lifts him off the room
+  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
+}` });
   };
   m.customProgramCacheKey = () => 'facet1' + (o.side || 0);
   return m;

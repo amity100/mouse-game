@@ -11,8 +11,8 @@
 //   * FACET_DYN.pop / .sat / .lift: a threat is a notch brighter and more saturated than the set and never sinks into black.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FacetBuilder, SHADE } from '../engine/pbr.js';
-import { CHAR, FACET_LOOK } from '../engine/charmat.js';
+import { FacetBuilder } from '../engine/pbr.js';
+import { probeLit } from '../engine/lightfield.js';
 
 export const TAU = Math.PI * 2;
 export const rnd = (seed) => { const s = Math.sin(seed * 91.17 + 13.7) * 43758.5453; return s - Math.floor(s); };
@@ -30,29 +30,20 @@ export const FACET_DYN = {
 export function makeFacetDyn(opts = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uEnvDiffuse: SHADE.envDiffuse, uKeyDirV: CHAR.keyDirV, uKeyCol: CHAR.keyCol, uViolet: FACET_LOOK.violet, uWarm: FACET_LOOK.warm,
-      uFPop: FACET_DYN.pop, uFSat: FACET_DYN.sat, uFLift: FACET_DYN.lift, uFRim: FACET_DYN.rim, uFMRim: FACET_DYN.metalRim });
+    Object.assign(sh.uniforms, { uFPop: FACET_DYN.pop, uFSat: FACET_DYN.sat, uFLift: FACET_DYN.lift, uFRim: FACET_DYN.rim, uFMRim: FACET_DYN.metalRim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; uniform vec3 uKeyDirV; uniform vec3 uKeyCol; uniform float uViolet; uniform float uWarm; uniform float uFPop; uniform float uFSat; uniform float uFLift; uniform float uFRim; uniform float uFMRim; varying vec3 vPbr;')
+      .replace('#include <common>', '#include <common>\nuniform float uFPop; uniform float uFSat; uniform float uFLift; uniform float uFRim; uniform float uFMRim; varying vec3 vPbr;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = max(mix(vec3(l), diffuseColor.rgb, uFSat), 0.0) * uFPop; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-{ float ndl = dot(normal, uKeyDirV), nm = 1.0 - metalnessFactor; vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb;
-  float ndv = clamp(dot(normal, vd), 0.0, 1.0), lit = smoothstep(-0.25, 0.55, ndl), sh = (1.0 - lit) * uViolet;
-  reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uWarm);                               // the lit side: warm
-  reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.86, 0.84, 1.08), sh);                             // the shadow side: blue-violet, never grey
-  reflectedLight.indirectDiffuse += alb * nm * (vec3(0.055, 0.05, 0.11) * sh * (0.35 + 0.65 * length(uKeyCol)) + vec3(1.0, 0.92, 0.86) * uFLift);
-  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl);                                             // a soft warm rim
-  vec3 rc = (alb * 0.75 + 0.05) * uKeyCol * rim;
-  reflectedLight.directDiffuse += rc * nm * uFRim; reflectedLight.directSpecular += rc * metalnessFactor * uFMRim;
-}`);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
+    // a threat never sinks into the dark: a floor of its own colour, and a warm rim on the side the light comes from
+    probeLit(sh, { paint: 'E += vec3(1.0, 0.92, 0.86) * uFLift;', after: `{ float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); vec3 rc = (alb * 0.75 + 0.05) * keyC * rim * sh * 0.5;
+  reflectedLight.directDiffuse += rc * (1.0 - me) * uFRim; reflectedLight.directSpecular += rc * me * uFMRim; }` });
   };
   m.customProgramCacheKey = () => 'facetdyn' + m.side;
   return m;
