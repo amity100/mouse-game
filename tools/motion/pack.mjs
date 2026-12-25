@@ -18,6 +18,8 @@ function channel(v) {      // one row of whole numbers -> bytes: constant, first
   const code = (k) => { const out = [k, ...first]; let d = 0; for (let i = 1; i < n; i++) { const e = v[i] - v[i - 1], r = k === 1 ? e : e - d; d = e; const z = r >= 0 ? r * 2 : -r * 2 - 1; if (z < 255) out.push(z); else out.push(255, z & 255, (z >> 8) & 255, (z >> 16) & 255); } return out; };
   const a = code(1), b = code(2), cost = (o) => { let s = 0; for (let i = 3; i < o.length; i++) s += Math.log2(1 + o[i]); return s + o.length; }; return cost(a) <= cost(b) ? a : b;
 }
+/** when this foot carries him and the other one is just passing it (a walk is begun there) */
+function passing(M, s) { let best = 1e9, at = 0; for (let f = 0; f < M.n - 1; f++) { if (M.on[s][f] < 0.5 || M.on[1 - s][f] > 0.5) continue; const a = M.getFp(f, s), b = M.getFp(f, 1 - s), d = Math.abs(a[2] - b[2]); if (d < best) { best = d; at = f; } } return +(at / M.fps).toFixed(3); }
 /** a finished Motion -> { m (manifest entry), bytes } at the clip's own frame rate, with the main mark exactly on a frame */
 export function encode(M, def) {
   const fps = def.fps || 30, dur = M.dur, loop = !!M.meta.loop, n = Math.max(2, Math.round(dur * fps) + 1), rate = (n - 1) / dur, bytes = [], tmp = M.clone(), S = tmp, out = [];
@@ -33,7 +35,8 @@ export function encode(M, def) {
   const on = [0, 1].map((s) => { const r = []; let a = -1; const N = M.n; for (let f = 0; f <= N; f++) { const v = f < N && M.on[s][f] > 0.5; if (v && a < 0) a = f; if (!v && a >= 0) { if (f - a > 2) r.push(+(a / M.fps).toFixed(3), +((f - 1) / M.fps).toFixed(3)); a = -1; } } return r; }); void out;
   const m = { n, fps: +rate.toFixed(4), ...(loop ? { loop: 1 } : {}), ...(M.meta.travel ? { v: +M.meta.travel.toFixed(3) } : {}), ...(moves ? { moves: 1 } : {}), ...(M.rig.name !== 'adult' ? { rig: M.rig.name } : {}), up: UP, uq: UQ, on };
   if (Object.keys(M.marks).length) m.marks = Object.fromEntries(Object.entries(M.marks).map(([k, t]) => [k, +(tk && k === key ? Math.round(tk * rate) / rate : t).toFixed(3)]));
-  for (const k of ['tags', 'desc', 'grip', 'face', 'seat', 'tool', 'hands', 'info']) if (def[k] !== undefined) m[k] = def[k];
+  if (M.meta.travel && loop) m.mid = [0, 1].map((s) => passing(M, s));
+  for (const k of ['tags', 'desc', 'grip', 'face', 'seat', 'tip', 'hands', 'dir', 'then', 'high', 'info']) { const v = def[k] ?? M.meta[k]; if (v !== undefined) m[k] = v; }
   return { m, bytes: Uint8Array.from(bytes) };
 }
 export async function buildAll({ only = null, log = console.log } = {}) {

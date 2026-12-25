@@ -6,7 +6,7 @@ import { add, sub, mul, mad, dot, cross, len, norm, clamp, ss, lerp, vlerp, qmul
 export function clavOf(d, sg, k = 1) { const lift = clamp((d[1] + 0.35) / 1.35), fwd = clamp(d[2], -1, 1); return qmul(qy(sg * fwd * -0.28 * k), qz(sg * lift * 0.5 * k)); }
 
 /** the last few percent of a limb's length come on softly: it never snaps straight */
-export function softReach(d, L, zone = 0.05) { const m = L * 0.998, d0 = L * (1 - zone); return d <= d0 ? d : m - (m - d0) * Math.exp(-(d - d0) / (m - d0)); }
+export function softReach(d, L, zone = 0.05) { const m = L * 0.9988, d0 = L * (1 - zone); return d <= d0 ? d : m - (m - d0) * Math.exp(-(d - d0) / (m - d0)); }
 
 /** arm to a wrist position. E: roughly where the elbow is; zr: the way the recorded elbow folds (for a straight arm); hq: the hand's turn in the world */
 export function solveArm(rig, sh, CQ, W, E, zr, hq, sg) {
@@ -44,7 +44,7 @@ export function pushOut(rig, P, R, X, r, grow = 0) {
 
 /** leg: hip joint h, the hips' turn HQ, ankle a, knee direction dir, foot turn fq -> local turns. Knees only fold backwards. */
 export function solveLeg(rig, h, HQ, a, dir, fq) {
-  const A = rig.thigh, B = rig.shin, t = sub(a, h), d = clamp(softReach(len(t), A + B, 0.035), 0.35 * (A + B), A + B), tn = norm(t); let po = mad(dir, tn, -dot(dir, tn)); if (len(po) < 1e-4) po = [0, 0, 1]; po = norm(po);
+  const A = rig.thigh, B = rig.shin, t = sub(a, h), d = clamp(softReach(len(t), A + B, 0.008), 0.35 * (A + B), A + B), tn = norm(t); let po = mad(dir, tn, -dot(dir, tn)); if (len(po) < 1e-4) po = [0, 0, 1]; po = norm(po);
   const ca = clamp((A * A + d * d - B * B) / (2 * A * d), -1, 1), u = norm(add(mul(tn, ca), mul(po, Math.sqrt(1 - ca * ca)))), k = mad(h, u, A), an = mad(h, tn, d), f = norm(sub(an, k));
   let z = mad(mul(f, -1), u, dot(f, u)); const lz = len(z), zb = mad(po, u, -dot(po, u)); z = norm(add(mul(norm(z), ss(0.03, 0.12, lz)), mul(norm(zb), 1.0001 - ss(0.03, 0.12, lz))));
   const Y = mul(u, -1), S = qbasis(cross(Y, z), Y, z), phi = Math.acos(clamp(dot(u, f), -1, 1)), K = qmul(S, qx(phi));

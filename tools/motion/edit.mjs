@@ -63,12 +63,15 @@ function mixInto(m, g, o, f, w) {
 /** how unlike two poses are (hips-relative joint places, plus the feet) */
 export function unlike(A, B) { let d = 0; for (const b of [2, 4, 7, 8, 11, 12]) d += dist(sub(A.P[b], A.P[0]), sub(B.P[b], B.P[0])) * (b === 8 || b === 12 ? 1.4 : 1); return d + Math.abs(A.P[0][1] - B.P[0][1]) * 2; }
 /** finds the two moments where a loop shows least: [t0, t1] with t0 >= from, t1 <= to, min <= t1 - t0 <= max */
-export function findLoop(m, { from = 0, to = m.dur, min = 2, max = 60, step = 0.05 } = {}) {
+export function findLoop(m, { from = 0, to = m.dur, min = 2, max = 60, step = 0.05, blend = 0.6, stand = true } = {}) {
+  // (a foot that stands on one side of the seam and steps on the other would be dragged through the blend: both feet should stand all through it)
+  const loose = new Float64Array(m.n), Wb = Math.round(blend * m.fps); if (stand) { const bad = new Float64Array(m.n + 1); for (let f = 0; f < m.n; f++) bad[f + 1] = bad[f] + (m.on[0][f] > 0.5 ? 0 : 1) + (m.on[1][f] > 0.5 ? 0 : 1); for (let f = 0; f < m.n; f++) loose[f] = (bad[Math.min(m.n, f + Wb + 1)] - bad[f]) / (Wb + 1); }
   const S = []; for (let t = from; t <= to + 1e-6; t += step) { const f = m.frame(t), g = Math.min(m.n - 1, f + 4), a = m.fk(f), v = m.fk(g); S.push({ t, a, v, fp: [m.getFp(f, 0), m.getFp(f, 1)] }); }
   let best = [1e9, from, to]; const loc = (x) => { const H = qconj(qy(qyaw(x.a.Q[0]))); return (P) => P.map((p) => qrot(H, sub(p, [x.a.P[0][0], 0, x.a.P[0][2]]))); };
   const L = S.map((x) => { const g = loc(x); return { P: g(x.a.P), V: g(x.v.P), F: g(x.fp), y: qyaw(x.a.Q[0]) }; });
   for (let i = 0; i < S.length; i++) for (let j = i + Math.ceil(min / step); j < S.length && S[j].t - S[i].t <= max; j++) {
-    const A = L[i], B = L[j]; let d = unlike({ P: A.P }, { P: B.P }) + 1.5 * unlike({ P: A.V.map((p, k) => add(A.P[0], mul(sub(p, A.P[k]), 4))) }, { P: B.V.map((p, k) => add(B.P[0], mul(sub(p, B.P[k]), 4))) }) + 2.5 * (dist(A.F[0], B.F[0]) + dist(A.F[1], B.F[1])) + dist(S[i].a.P[0], S[j].a.P[0]) * 0.5 + Math.abs(angleDiff(A.y, B.y)) * 6;
+    const A = L[i], B = L[j]; let d = unlike({ P: A.P }, { P: B.P }) + 1.5 * unlike({ P: A.V.map((p, k) => add(A.P[0], mul(sub(p, A.P[k]), 4))) }, { P: B.V.map((p, k) => add(B.P[0], mul(sub(p, B.P[k]), 4))) }) + 2.5 * (dist(A.F[0], B.F[0]) + dist(A.F[1], B.F[1])) + dist(S[i].a.P[0], S[j].a.P[0]) * 0.5 + Math.abs(angleDiff(A.y, B.y)) * 6 + 30 * (loose[m.frame(S[i].t)] + loose[m.frame(S[j].t)]);
+    if (S[j].t + blend > m.dur) d += 20;
     if (d < best[0]) best = [d, S[i].t, S[j].t];
   }
   return { t0: best[1], t1: best[2], d: best[0] };

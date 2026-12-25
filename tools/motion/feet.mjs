@@ -1,6 +1,6 @@
 // Feet on the floor. Finds out when each foot stands, then makes it really stand: one place on the floor per step, the sole flat, rolling
 // from the heel over the ball without sliding; in between, the correction runs smoothly from one footprint to the next.
-import { clamp, lerp, smoother, ss, qmul, qconj, qrot, qy, qyaw, qeuler, qfromEuler, angleDiff } from './mathq.mjs';
+import { clamp, lerp, smoother, ss, qmul, qconj, qrot, qy, qlog, qexp, angleDiff } from './mathq.mjs';
 import { FPS } from './motion.mjs';
 
 export function intervals(on) { const r = []; let a = -1; for (let i = 0; i <= on.length; i++) { const v = i < on.length && on[i] > 0.5; if (v && a < 0) a = i; if (!v && a >= 0) { r.push([a, i - 1]); a = -1; } } return r; }
@@ -22,11 +22,13 @@ export function contacts(m, T, foot, k, o = {}) {
   });
 }
 const DEG = Math.PI / 180;
+/** how far a foot is turned about the upright axis, whatever its pitch (on tiptoe the way its toes point no longer says it) */
+const twistY = (q) => 2 * Math.atan2(q[1], q[3]);
 export function lockFeet(m, o = {}) {
   const n = m.n, sole = m.rig.sole, warn = [];
   for (let s = 0; s < 2; s++) {
     const on = m.on[s], yaw = new Float64Array(n), pit = new Float64Array(n), rol = new Float64Array(n), src = [];
-    for (let f = 0; f < n; f++) { const q = m.getFq(f, s), y = qyaw(q), e = qeuler(qmul(qconj(qy(y)), q)); yaw[f] = f ? yaw[f - 1] + angleDiff(yaw[f - 1], y) : y; pit[f] = e[0]; rol[f] = e[2]; src.push(m.getFp(f, s)); }
+    for (let f = 0; f < n; f++) { const q = m.getFq(f, s), y = twistY(q), e = qlog(qmul(qconj(qy(y)), q)); yaw[f] = f ? yaw[f - 1] + angleDiff(yaw[f - 1], y) : y; pit[f] = e[0]; rol[f] = e[2]; src.push(m.getFp(f, s)); }
     // a foot that is dragged a little (low and slow all the time) does not stand: its shuffle is a small step of its own
     const pr = []; for (let f = 0; f < n; f++) { const heel = pit[f] < -3 * DEG, q = heel ? sole.heel : sole.ball, w = qrot(m.getFq(f, s), q), g = heel ? qrot(qy(yaw[f]), [sole.ball[0] - sole.heel[0], 0, sole.ball[2] - sole.heel[2]]) : [0, 0, 0]; pr.push([src[f][0] + w[0] + g[0], src[f][2] + w[2] + g[2]]); }
     const split = (a, b, deep) => {
@@ -43,7 +45,7 @@ export function lockFeet(m, o = {}) {
     // while it stands flat it does not twist (unless it really pivots)
     for (const [a, b] of iv) { const flat = []; for (let f = a; f <= b; f++) if (Math.abs(pit[f]) < 2 * DEG) flat.push(yaw[f]); if (flat.length < 3) continue; const lo = Math.min(...flat), hi = Math.max(...flat), md = flat.slice().sort((x, y) => x - y)[flat.length >> 1]; if (hi - lo < 14 * DEG) for (let f = Math.max(0, a - R); f <= Math.min(n - 1, b + R); f++) yaw[f] = lerp(yaw[f], md, cw[f] * (1 - ss(6 * DEG, 25 * DEG, Math.abs(pit[f])))); }
     const out = src.map((p) => p.slice()), rot = [];
-    for (let f = 0; f < n; f++) rot.push(qfromEuler(pit[f], yaw[f], rol[f]));
+    for (let f = 0; f < n; f++) rot.push(qmul(qy(yaw[f]), qexp([pit[f], 0, rol[f]])));
     const low = (f) => { let y = 1e9; for (const p of [sole.heel, sole.ball]) y = Math.min(y, qrot(rot[f], p)[1]); return y; };
     for (const [a, b] of iv) {
       // the footprint: where the ball of the foot is while it carries (if it only ever touches with the heel: the heel)
@@ -62,7 +64,11 @@ export function lockFeet(m, o = {}) {
     for (const [a, b, ia, ib] of seg) for (let f = a; f <= b; f++) {
       if (f === ia || f === ib) continue; const d0 = ia !== null ? O.get(ia) : O.get(ib) || [0, 0, 0], d1 = ib !== null ? O.get(ib) : O.get(ia) || [0, 0, 0], u = smoother((f - a) / Math.max(1, b - a));
       for (let c = 0; c < 3; c++) out[f][c] = src[f][c] + lerp(d0[c], d1[c], u);
-      const fl = -low(f), g = out[f][1] - fl, z = 0.12; if (o.floor !== false && g < z) out[f][1] = fl + z * Math.exp((g - z) / z) * 1;      // (never through the floor on the way)
+    }
+    // on its way a foot clears the floor: the further it goes, the higher (a sole that skims along the floor reads as skating)
+    if (o.floor !== false) for (const [a, b, ia, ib] of seg) {
+      const A = out[a], B = out[b], way = ia !== null && ib !== null ? Math.hypot(B[0] - A[0], B[2] - A[2]) : 4, C = clamp(0.05 + 0.055 * way, 0.05, 0.42) * (m.rig.big ?? 1) * (o.clear ?? 1);
+      for (let f = a; f <= b; f++) { if (f === ia || f === ib) continue; const x = (f - a) / Math.max(1, b - a), w = (ia !== null ? smoother(x / 0.24) : 1) * (ib !== null ? smoother((1 - x) / 0.2) : 1), fl = -low(f), g = out[f][1] - fl, c = C * w, k = 0.012 + 0.06 * w; out[f][1] = fl + c + k * Math.log1p(Math.exp(Math.min(40, (g - c) / k))); }
     }
     for (let f = 0; f < n; f++) { m.setFp(f, s, out[f]); m.setFq(f, s, rot[f]); }
   }

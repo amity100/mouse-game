@@ -14,13 +14,13 @@ clip('idle_lady', { tags: ['idle', 'stand', 'lady'], desc: 'a lady stands with h
 });
 
 // ---------------------------------------------------------------------------------------------------------------- walking
-clip('walk_a', { tags: ['walk'], desc: 'plain, relaxed walk' }, () => {
+clip('walk_a', { tags: ['walk', 'gait'], desc: 'plain, relaxed walk' }, () => {
   const m = cycle(retarget('104_02', { from: 0.3, to: 5.2 }), { strides: 2 }); return ampHips(m, [1.25, 1.2, 1], 0.6);
 });
-clip('walk_elegant', { tags: ['walk', 'elegant', 'waiter'], desc: 'a proud, upright walk, chin up, arms carried high' }, () => {
+clip('walk_elegant', { tags: ['walk', 'gait', 'elegant', 'waiter'], desc: 'a proud, upright walk, chin up, arms carried high' }, () => {
   const m = cycle(retarget('142_10', { from: 3, to: 9.5, cal: { head: -9, neck: -4 } }), { strides: 2 }); return ampHips(m, [1.2, 1.15, 1], 0.6);
 });
-clip('walk_hurry', { tags: ['walk', 'fast', 'stern'], desc: 'a hard, hurried walk, leaning in' }, () => cycle(retarget('104_28', { from: 0.5, to: 3.9 }), { strides: 1 }));
+clip('walk_hurry', { tags: ['walk', 'gait', 'fast', 'stern'], desc: 'a hard, hurried walk, leaning in' }, () => cycle(retarget('104_28', { from: 0.5, to: 3.9 }), { strides: 1 }));
 clip('walk_old', { tags: ['walk', 'old'], desc: 'an old man, bent, short careful steps' }, () => cycle(retarget('142_07', { from: 4, to: 16 }), { strides: 2 }));
 
 // ---------------------------------------------------------------------------------------------------------------- sitting

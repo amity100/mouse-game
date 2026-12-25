@@ -107,6 +107,7 @@ export function retarget(id, o = {}) {
   if (o.floor !== false) {
     const c = o.feet ? given(o.feet, n) : contacts(m, T, foot, k, o); m.on = c; m.meta.contactsBy = o.feet ? 'hand' : 'data';
     if (o.lock !== false) lockFeet(m, o);
+    if (o.extend !== false) extend(m, T, o.knee ?? N.knee ?? [14, 14]);
   } else if (o.feet) m.on = given(o.feet, n);
 
   // ---- arms
@@ -145,6 +146,22 @@ export function retarget(id, o = {}) {
   for (let f = 0; f < n; f++) { m.root[f * 3 + 2] = 0; }
   m.meta.src = `${id}:${(o.from ?? 0)}-${(o.to ?? take.dur).toFixed(1)}`;
   return m;
+}
+/** The hips ride as high as the leg that carries them is stretched on the actor: a knee that was straight is straight. (The height itself can only be nearly
+ *  right on another body, and a twentieth of a unit already bends a straight knee by ten degrees.) bias: how bent each knee reads on this actor when it is not */
+function extend(m, T, bias) {
+  const n = m.n, A = m.rig.thigh, B = m.rig.shin, d = new Float64Array(n), w = new Float64Array(n);
+  for (let s = 0; s < 2; s++) {
+    const S = s ? 'Right' : 'Left';
+    for (let f = 0; f < n; f++) {
+      if (m.on[s][f] < 0.5) continue; const H = v3(T.P[S + 'UpLeg'], f), K = v3(T.P[S + 'Leg'], f), F = v3(T.P[S + 'Foot'], f), read = Math.acos(clamp(dot(norm(sub(K, H)), norm(sub(F, K))), -1, 1)) / RAD, phi = Math.max(4, read - bias[s] * (1 - ss(45, 110, read))) * RAD;
+      const h = add(m.getP(f), qrot(m.getQ(f, 0), m.rig.off[s ? 16 : 13])), a = m.getFp(f, s), dh = Math.hypot(a[0] - h[0], a[2] - h[2]), D = Math.min(Math.sqrt(A * A + B * B + 2 * A * B * Math.cos(phi)), 0.9965 * (A + B)); if (dh >= D || h[1] < a[1]) continue;
+      const g = (1 - ss(55, 85, read)) / (0.6 + dh); d[f] += clamp(Math.sqrt(D * D - dh * dh) - (h[1] - a[1]), 0, 0.8) * g; w[f] += g;      // (only up: a leg that is too short lifts its heel instead, see bakeLegs)
+    }
+  }
+  // (in the air, and where he crouches, it runs from one hold to the next)
+  let last = -1; for (let f = 0; f < n; f++) if (w[f] > 1e-3) { d[f] /= w[f]; const c = clamp(w[f] * 2); d[f] *= c; if (last >= 0 && f - last > 1) for (let j = last + 1; j < f; j++) d[j] = lerp(d[last], d[f], (j - last) / (f - last)); if (last < 0) d.fill(d[f], 0, f); last = f; } if (last >= 0) d.fill(d[last], last + 1); else return;
+  const g = gauss(d, 0.055 * FPS); for (let f = 0; f < n; f++) m.p[f * 3 + 1] += g[f]; m.meta.extend = [+Math.min(...g).toFixed(2), +Math.max(...g).toFixed(2)];
 }
 /** our hand hangs with the fingers down and the palm forward; in the T-pose the palm looks down and the thumb forward */
 const HAND_L = qbasis([0, 0, 1], [-1, 0, 0], [0, -1, 0]), HAND_R = qbasis([0, 0, -1], [1, 0, 0], [0, -1, 0]);
