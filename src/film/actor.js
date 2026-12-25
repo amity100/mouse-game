@@ -89,7 +89,7 @@ export class Actor {
     const m = this.m, p = this.pos, f = this._pf || (this._pf = {}); if (this.ps === undefined || this.pp !== path) { this.ps = o.from ?? path.nearest(p.x, p.z); this.pp = path; this.run = null; }
     path.at(this.ps, f); this.ps += (p.x - f.x) * f.fx + (p.z - f.z) * f.fz;      // (where he is along it: he never moves far in a frame)
     const b = m.blow; if (b) { this.since = b.hit ? (this.since || 0) + dt : 0; this.run = null; if (!b.hit || this.since < (o.rest ?? 0.3)) return; }
-    if (!this.run || m.way !== this.run) { const pts = [], lat = o.lat || 0; for (let k = this.ps + 8; k < Math.min(path.length, this.ps + 90); k += 8) { path.at(k, f); pts.push([f.x + f.rx * lat, f.z + f.rz * lat]); } if (!pts.length) return; this.run = m.walkAlong(pts, { style: o.style, speed: o.base ?? 17, stop: false, round: 6, fade: 0.22 }); }
+    const lat = o.lat || 0; if (!this.run || m.way !== this.run || Math.abs(lat - this.runLat) > 0.9) { const pts = []; this.runLat = lat; for (let k = this.ps + 8; k < Math.min(path.length, this.ps + 90); k += 8) { path.at(k, f); pts.push([f.x + f.rx * lat, f.z + f.rz * lat]); } if (!pts.length) return; this.run = m.walkAlong(pts, { style: o.style, speed: o.base ?? 17, stop: false, round: 6, fade: 0.22 }); }
     this.run.speed = clamp((o.base ?? 17) + (s - gap - this.ps) * 2.8, 5, o.max ?? 42);
   }
 
