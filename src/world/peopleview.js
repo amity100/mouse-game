@@ -1,14 +1,14 @@
 // VIEWER ONLY: the people on their own, in the light of the real rooms. Normal play never loads this (app.js imports it for ?people=...). With &nogame=1.
 //   ?people=chef|all|chef,rosa,...   &expr=calm|laugh|...   &pose=stand|sit|reach|squat|...   &light=kitchen|lamp|store|range|hall|alley|day
 //   &cam=yaw,pitch,distance,height (degrees, units)   &fov=   &lod=hi|mid|lo   &turn= (slow turntable, degrees a second)   &t= seconds of life first
-// window.sheet(spec) -> a contact sheet as a data url: { w, h, cols, cells: [{ who, pose, expr, light, yaw, pitch, dist, at, eyeY, fov, lod, label, bone (at is counted from it) }] } (tools/people/sheet.cjs)
+// window.sheet(spec) -> a contact sheet as a data url: { w, h, cols, cells: [{ who, pose, expr, light, spot, yaw, pitch, dist, at, eyeY, fov, lod, label, bone (at is counted from it) }] } (tools/people/sheet.cjs)
 import * as THREE from 'three';
 import { makeCast, EVERYBODY } from './cast.js';
 import { HP, hPose, LENS } from './human.js';
 import { useProbes, LF } from '../engine/lightfield.js';
 import { FACET_LOOK, updateCharUniforms } from '../engine/charmat.js';
 
-const SPOTS = { kitchen: ['kitchen', 20, 40], lamp: ['kitchen', 20, 40], store: ['kitchen', 62, 200], range: ['kitchen', 10, -62], window: ['kitchen', -90, -20], hall: ['dining', -6, 420], aisle: ['dining', 16, 380], alley: ['alley', 1430, 40], day: ['kitchen', 0, 0] };
+const SPOTS = { kitchen: ['kitchen', -75, -10], lamp: ['kitchen', 20, 40], store: ['kitchen', 62, 200], range: ['kitchen', 10, -62], window: ['kitchen', -90, -20], hall: ['dining', -6, 420], aisle: ['dining', 16, 380], alley: ['alley', 1430, 40], day: ['kitchen', 0, 0] };
 /** poses for looking at the bodies: the 33 numbers, hands beyond them, a fall */
 export const POSES = {
   rest: () => hPose(),
@@ -53,7 +53,7 @@ export async function peopleView(app) {
   window.sheet = async (spec) => {
     const w = spec.w || 360, hh = spec.h || 480, cols = spec.cols || spec.cells.length, rows = Math.ceil(spec.cells.length / cols), out = document.createElement('canvas'); out.width = cols * w; out.height = rows * hh; const cx = out.getContext('2d'); app.gfx.setSize(w, hh); app.sheet = true; let i = 0; const tri = {};
     for (const c0 of spec.cells) {
-      const c = { ...spec.all, ...c0 }; for (const n in all) all[n].root.visible = false; const day = light(c.light || 'day'), list = c.who.split(','); list.forEach((n, k) => place(get(n), spot[0] + (k - (list.length - 1) / 2) * (c.gap || 9), spot[1] + (c.row ? (k % 2) * -c.row : 0), c)); cam.aspect = w / hh; aim(c, spot[0], spot[1]); LENS.any = false; shoot(day); shoot(day);
+      const c = { ...spec.all, ...c0 }; for (const n in all) all[n].root.visible = false; const day = light(c.light || 'day'); if (c.spot) { spot = c.spot; floor.position.set(spot[0], -0.02, spot[1]); } const list = c.who.split(','); list.forEach((n, k) => place(get(n), spot[0] + (k - (list.length - 1) / 2) * (c.gap || 9), spot[1] + (c.row ? (k % 2) * -c.row : 0), c)); cam.aspect = w / hh; aim(c, spot[0], spot[1]); LENS.any = false; shoot(day); shoot(day);
       const h0 = get(list[0]), lv = h0.levels[{ hi: 0, mid: 1, lo: 2 }[c.lod || 'hi']]; tri[list[0] + ' ' + (c.lod || 'hi')] = lv.mesh.geometry.attributes.position.count / 3; cx.drawImage(app.canvas, (i % cols) * w, Math.floor(i / cols) * hh); if (c.label) { cx.fillStyle = '#fff'; cx.font = '13px sans-serif'; cx.fillText(c.label, (i % cols) * w + 7, Math.floor(i / cols) * hh + 17); } i++;
     }
     window.__tris = tri; return out.toDataURL('image/png');

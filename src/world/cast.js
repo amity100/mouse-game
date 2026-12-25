@@ -26,6 +26,7 @@ export function makeCast(models, people = []) {
     handC: (o) => H('porter', { palette: { shirt: 0x8c9a86, vest: 0x4a4038 }, ...o }),
     // ---- waiters
     waiterA: (o) => H('waiter', o), waiterK: (o) => H('waiterK', o),
+    waiterB: (o) => H('waiter', { head: 'waiterK', palette: { hair: 0x6b4327, brow: 0x5a3820 }, iris: 0x4f7a8f, ...o }), waiterC: (o) => H('waiter', { head: 'cookC', scale: 0.97, ...o }),      // (the pass: between kitchen and hall)
     waiterR: (o) => H('waiter', { palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
     waiterS: (o) => H('waiterK', { palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
     waiterT: (o) => H('waiter', { head: 'cookC', palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
