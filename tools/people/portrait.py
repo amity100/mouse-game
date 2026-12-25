@@ -18,6 +18,7 @@ SHAPES = {  # name: (MakeHuman's units, state of the lids, weight in the reducer
     'browUp': (None, {}, .2), 'browDown': (None, {}, .2), 'browSad': (None, {}, .2)}
 NAMES = list(SHAPES)
 MIXED = (dict(open=1, ee=.35, upper=.5, lower=.6), dict(open=1, smile=.8, upper=.4), dict(open=.9, frown=.6, sneer=.6, ee=.4), dict(open=1, oo=.3))      # (laughing, screaming, raging mouths: people.js mixes such)
+HATS = ('cap', 'band', 'hat', 'scarf')
 LIDS = ('squint', 'half', 'blink', 'wide')                    # these leave the brow alone
 
 
@@ -33,11 +34,12 @@ class Portrait:
         if spec.get('scalp') is not None: s.hairF, d = H.grow_scalp(v0, n0, **spec['scalp']); D += d
         if spec.get('beard') is not None: b = dict(spec['beard']); s.beardF = H.beard_mask(**b.pop('mask', {})); D += H.grow_beard(v0, n0, s.beardF, **b)
         T = topo(); q = mh.group('body'); sock = np.zeros(NB, bool); sock[T['socket']] = True; keep = ~sock[q].any(1); keep &= s.P[q][:, :, 1].max(1) > -(s.hb[1] - bm.rig.world()['neck'][1, 3]) + cut - .8; cav = np.concatenate([M['cavity'][keep]] * 2); f = mh.tris(q[keep]); s.D = D
-        blush, stub = s.paint(); m = Mesh(s.P[:NB] + D, f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut, s.flour()], 1), id=np.arange(NB * 1.0)[:, None]); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
+        blush, stub = s.paint(); m = Mesh(s.P[:NB], f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut, s.flour()], 1), id=np.arange(NB * 1.0)[:, None], D=D); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
         m.keep(m.split(m.A['fld'][:, 3]))
         if spec.get('flour'): side = m.split(m.A['fld'][:, 4], .1); m.M[side & (m.M != mat('mouth'))] = mat('flour')
         for k, name in ((2, 'lip'), (0, 'hair'), (1, 'beard')):
             if (m.A['fld'][:, k] > 0).any(): side = m.split(m.A['fld'][:, k], .2); m.M[side & (m.M != mat('mouth'))] = mat(name)
+        m.V = m.V + m.A.pop('D') * smooth(1.0, .70, m.A['fld'][:, 2] + 1)[:, None]; s.inside(m)                                                                             # (what grows starts outside the lips)
         for _ in range(3): i = np.zeros(len(m.V), bool); i[np.unique(m.F[m.M == mat('lip')])] = True; m.M[(m.M == mat('mouth')) & i[m.F].any(1)] = mat('lip')      # the inside of the lips is lip, too
         hairy = np.zeros(len(m.V), bool); hairy[np.unique(m.F[np.isin(m.M, [mat('hair'), mat('beard')])])] = True; m.A['blush'][hairy] *= .0; s.skin = m
         # ---- teeth and tongue
@@ -52,6 +54,21 @@ class Portrait:
         s.sc = H.Scalp(BVHTree.FromPolygons((v0 + D).tolist(), sk.f.tolist())); s.locks = []
         if spec.get('locks'):
             for l in spec['locks'](s): s.locks.append(s.rigid(l[0], l[1], l[2] if len(l) > 2 else 'hair', l[3] if len(l) > 3 else 'head'))
+
+    def inside(s, m):
+        """the skin between the lips and the hollow of the mouth is lip: every face near the lips that is closer to the mouth than to the open face"""
+        F, M = m.F, m.M; mo = mat('mouth'); lv = m.A['fld'][:, 2][F].max(1) + 1; E = {}; nb = [[] for _ in F]
+        for i, t in enumerate(F):
+            for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                j = E.setdefault((min(a, b), max(a, b)), i)
+                if j != i: nb[i].append(j); nb[j].append(i)
+        def far(seed, ok):
+            d = np.full(len(F), 10 ** 6); q = list(np.where(seed)[0]); d[q] = 0
+            for i in q:
+                for j in nb[i]:
+                    if ok[j] and d[j] > d[i] + 1: d[j] = d[i] + 1; q.append(j)
+            return d
+        near = lv >= .5; tip = np.zeros(len(F), bool); tip[np.argmin(np.linalg.norm(m.V[F].mean(1) - s.P[LM['nosetip']], axis=1))] = True; out = far(tip, ~near & (M != mo)) < 10 ** 6; r = ~out & (M != mo) & (np.abs(m.V[F].mean(1) - s.P[LM['stomU']]) < [.75, .5, .7]).all(1); a, b = far(out, r), far(M == mo, r); c = m.V[F].mean(1); M[r & ((b < a) | ((np.abs(c[:, 0]) < .42) & (c[:, 2] < s.P[LM['uplip']][2] - .15 - .9 * c[:, 0] ** 2)))] = mat('lip')
 
     def teeth(s, g, up, n=7, dy=0.0):
         """a row of teeth as one clean curved plane with a cutting edge and an underside"""
@@ -152,23 +169,27 @@ class Portrait:
         for r, k in ((10, 4.0), (9, 2.0), (11, 1.0), (5, 1.6)): w[L[r]] = np.maximum(w[L[r]], k); w[mir[L[r]]] = np.maximum(w[mir[L[r]]], k)
         w[(s.hairF > 3)] = .16; w[(s.beardF > .06)] = .5; return w
 
-    def reduced(s, faces=(2400, 900, 340), locks=(1.0, .45, .16), small=(1.0, .5, 0.0)):
-        """-> one Mesh per level of detail"""
+    def reduced(s, faces=(2400, 800, 270), locks=(1.0, .45, .16), small=(1.0, .5, 0.0), total=(4500, 1450, 400)):
+        """-> one Mesh per level of detail. total: what does not fit is taken from the locks"""
         m = s.skin; ns = len(NAMES); imp = np.interp(np.arange(1), [0], [1]); w = s.importance(); wi = w[np.clip(m.A['id'][:, 0].round().astype(int), 0, NB - 1)]; S = m.A['S'].reshape(-1, ns, 3); used = [i for i in range(ns) if SHAPES[NAMES[i]][2] > 0]; at = np.concatenate([m.A['W'][:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]], m.A['blush'], m.A['stub']], 1)
         R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
         for l, r in enumerate(R):
             n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(o, o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o) for q in s.inner[:2]] + s.inner[2:]
             for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
-            if s.locks: a = join([x for x in s.locks]); ps.append(a if locks[l] == 1 else thin(a, int(len(a.F) * locks[l])))
+            if l == 2: o.keep(o.V[o.F].mean(1)[:, 1] > .35 - (s.hb[1] - s.bm.rig.world()['neck'][1, 3]))          # (far away the neck ends at the collar)
+            if s.locks:
+                hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)
+                for g, n in ((hat, nh), (hair, na)):
+                    if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else .5 if l == 2 else n / (nh + na)))); q = max(q, 80) if l == 2 and g is hat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))
             out.append(join(ps))
         return out
 
 
-def thin(m, n, lenw=1e-3):
-    """any piece to n faces, everything it carries interpolated"""
+def thin(m, n, lenw=1e-3, borderw=1.0):
+    """any piece to n faces, everything it carries interpolated; borderw: how firmly open edges (hems, necklines) hold their line"""
     if len(m.F) <= n: return m
-    ks = [k for k in m.A if k != 'id']; at = np.concatenate([m.A[k].reshape(len(m.V), -1) for k in ks], 1); r = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw)[0]; o = Mesh(r['P'], r['F'], r['mat']); i = 0
+    ks = [k for k in m.A if k != 'id']; at = np.concatenate([m.A[k].reshape(len(m.V), -1) for k in ks], 1); r = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw, borderw=borderw)[0]; o = Mesh(r['P'], r['F'], r['mat']); i = 0
     for k in ks: d = m.A[k].reshape(len(m.V), -1).shape[1]; o.A[k] = r['attr'][:, i:i + d].reshape((len(r['P']),) + m.A[k].shape[1:]); i += d
     if 'W' in o.A: o.A['W'] = np.maximum(o.A['W'], 0)
     return o

@@ -108,7 +108,6 @@ void main(){
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
-  col += vec3(1.0, 0.95, 0.82) * (edge.x * smoothstep(0.1, 0.0, uv.x) + edge.y * smoothstep(0.9, 1.0, uv.x)) * 0.3;
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
   if (iris.z < 2.0) {

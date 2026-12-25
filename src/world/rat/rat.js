@@ -43,7 +43,7 @@ export class Mouse {
     this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo';
     // the tail hangs from the root, not from the squashed and stretched body: its links are moved by the chain, in his size
     this.tailRoot = N(root); this.tailRoot.add(B.tail0); this.tb = []; for (let i = 0; i < X.tail.n; i++) this.tb.push(B['tail' + i]);
-    this.chain = new Tail(X.tail.n, X.tail.len, X.tail.r0, X.tail.r1); this.scarf = new Scarf(makeRatMaterial(uni, { side: THREE.DoubleSide }), X.cloth);
+    this.chain = new Tail(X.tail.n, X.tail.len, X.tail.r0, X.tail.r1); this.scarf = new Scarf(makeRatMaterial(uni, { side: THREE.DoubleSide, cloth: true }), X.cloth);
     /** what hangs in the scene itself (world space): the scarf's ends. (`material` only for scenes written for the old tail) */
     this.tail = new THREE.Group(); this.tail.name = 'mouse.cloth'; this.tail.add(this.scarf.mesh); this.tail.material = { userData: { uniforms: { uTint: { value: new THREE.Color(1, 1, 1) } } } };
     this.setDetail(false);
@@ -66,7 +66,7 @@ export class Mouse {
     this.earP = [sp(430, 16), sp(410, 15)]; this.earT = [sp(270, 11), sp(255, 11)]; this.earR = [sp(330, 15), sp(350, 15)]; this.whisk = sp(260, 10); this.jig = sp(420, 13); this.bel = sp(300, 13);
     this.blinkT = 1.3; this.blink = 0; this.dartEye = 0.8; this.ex = 0; this.ey = 0; this.ex1 = 0; this.ey1 = 0; this.pup = 0; this.breathe = 0; this.twitch = [2.1, 3.4]; this.tw = [0, 0];
     this.hv = new THREE.Vector3(); this.hp = new THREE.Vector3(); this.ha = new THREE.Vector3();
-    this.override = null; this.lookBack = 0; this.lookK = 0; this.flinchK = 0; this.flinchDir = 0; this.squashExtra = 1; this.restPose = false; this.groundY = undefined; this.look = new THREE.Vector3(); this.lookW = 0; this.lookOn = 0; this.faceName = null; this.faceK = 0; this.faceTo = 0; this.faceHl = 0.05; this.wet = 0; this.tailHeld = null; this.tailHi = 0; this.scarfHeld = null; this.wind = new THREE.Vector3();
+    this.override = null; this.lookBack = 0; this.fear = 0; this.lookK = 0; this.flinchK = 0; this.flinchDir = 0; this.squashExtra = 1; this.restPose = false; this.groundY = undefined; this.look = new THREE.Vector3(); this.lookW = 0; this.lookOn = 0; this.faceName = null; this.faceK = 0; this.faceTo = 0; this.faceHl = 0.05; this.wet = 0; this.tailHeld = null; this.tailHi = 0; this.scarfHeld = null; this.wind = new THREE.Vector3();
     /** how he looks: soaked, floured, splashed with sauce (0..1 each; colours: uni.uFlour, uni.uMess) */
     /** on the tray: { lean, air, vy, duck, speed, fear } (acts.js: surf), written by the game every frame */
     this.surf = null; this.sfL = this.sfD = this.sfA = 0; this.gust = 0; this.windS = new THREE.Vector3(); this.flour = 0; this.mess = 0; this.y0 = 0; this.fwd = 0; this.rise = 0; this.alt = 0; this.left = 9; this.vy1 = 0; this.a = 0; this.b = 0; this.spinT = 0; this.spin0 = 0; this.spinD = 0; this.swX = 0; this.swZ = 0; this.swVX = 0; this.swVZ = 0; this.mv = new THREE.Vector3(); this.lift = new THREE.Vector3();
@@ -146,7 +146,7 @@ export class Mouse {
     if (P.speed !== undefined) { v = P.speed / S; I.dz = v * dt; if (P.steerV === undefined) vx = 0; } else if ((P.runRate || 0) > 8 && this.state === 'run' && v < P.runRate * 0.12) { v = P.runRate * 0.24; I.dz = v * dt; }          // (running on the spot)
     if (P.steerV !== undefined) { vx = P.steerV / S; I.dx = vx * dt; } if (P.turn !== undefined) w = P.turn;
     I.acc = lerp(I.acc, clamp((v - this.vs) * i, -60, 60), 1 - Math.exp(-22 * dt)); I.ax = clamp((vx - this.vxs) * i, -220, 220); this.vs = v; this.vxs = vx; I.v = v; I.vx = vx; I.w = w;
-    I.k = P.intensity ?? 1; I.fear = P.fear ?? 0; I.wet = P.wet ?? 0; I.u = P.airU ?? P.u ?? 0; I.vy = P.vy ?? (P.airU !== undefined ? 1 - 2 * P.airU : 0); I.slope = P.slopePitch ?? 0; I.stretch = P.stretch ?? 0; I.reach = P.k ?? 1; I.bank = P.bank ?? 0; I.steerX = (P.steerX ?? 0) / S; I.rate = P.runRate || 0; I.duck = P.duck ?? 0; I.airY = (P.airY ?? 0) / S; if (P.groundY !== undefined) this.groundY = P.groundY;
+    I.k = P.intensity ?? 1; I.fear = P.fear ?? this.fear; I.wet = P.wet ?? 0; I.u = P.airU ?? P.u ?? 0; I.vy = P.vy ?? (P.airU !== undefined ? 1 - 2 * P.airU : 0); I.slope = P.slopePitch ?? 0; I.stretch = P.stretch ?? 0; I.reach = P.k ?? 1; I.bank = P.bank ?? 0; I.steerX = (P.steerX ?? 0) / S; I.rate = P.runRate || 0; I.duck = P.duck ?? 0; I.airY = (P.airY ?? 0) / S; if (P.groundY !== undefined) this.groundY = P.groundY;
     // how long he will still be in the air, going by how fast he loses height
     if (dt > 1e-5) { const r = (this.vy1 - I.vy) / dt; this.left = r > 0.4 ? (I.vy + 1) / r : 9; this.vy1 = I.vy; }
     this.uni.uWetK.value = this.wet; this.uni.uFlour.value.w = this.flour; this.uni.uMess.value.w = this.mess;
@@ -205,7 +205,7 @@ export class Mouse {
     PC.add(_v.copy(R.chest.p).applyQuaternion(QC)); q1.setFromEuler(_e.set(p.lean * 0.36 + p.ch, tw * 0.5, sw * 0.5, 'YXZ')); B.chest.quaternion.copy(q1); QC.multiply(q1);
     // ---- neck and head: steady over the working body; the eyes find a thing first, the head follows
     const nod = clamp(this.nod.x, -0.5, 0.5); PN.copy(PC).add(_v.copy(R.neck.p).setZ(R.neck.p.z + p.nz).applyQuaternion(QC)); B.neck.position.copy(R.neck.p); B.neck.position.z += p.nz;
-    let hP = p.headP, hY = p.headY, eyeX = p.lookX, eyeY = p.lookY; this.lookW += (this.lookOn - this.lookW) * (1 - Math.exp(-12 * dt)); const lw = clamp(this.lookW), hs = Math.max(p.hs, lw);
+    let hP = p.headP - 0.2 * max(0, p.mouth - 0.12), hY = p.headY, eyeX = p.lookX, eyeY = p.lookY; this.lookW += (this.lookOn - this.lookW) * (1 - Math.exp(-12 * dt)); const lw = clamp(this.lookW), hs = Math.max(p.hs, lw);
     if (lw > 0.01) { _m.copy(this.root.matrixWorld).multiply(_m2.compose(this.pivot.position, this.pivot.quaternion, this.pivot.scale)).invert(); _v.copy(this.look).applyMatrix4(_m).sub(PN); _v.y -= 0.06; const y = Math.atan2(_v.x, _v.z), q = -Math.atan2(_v.y, Math.hypot(_v.x, _v.z)), y2 = clamp(y, -1.75, 1.75), q2 = clamp(q, -0.95, 0.75); this.lookYw.target = y2 * 0.86; this.lookP.target = q2 * 0.86; this.lookYw.step(dt); this.lookP.step(dt); hY = lerp(hY, this.lookYw.x, lw); hP = lerp(hP, this.lookP.x, lw); eyeX = lerp(eyeX, clamp((y - this.lookYw.x) * 1.7, -1.1, 1.1), lw); eyeY = lerp(eyeY, clamp((this.lookP.x - q) * 1.9, -1, 1), lw); }
     else { this.lookYw.snap(p.headY); this.lookP.snap(p.headP); }
     q1.setFromEuler(_e.set(hP * 0.45 + nod * 0.4, hY * 0.45, p.headR * 0.4, 'YXZ')); q2.setFromEuler(_e.set(hP * 0.55 + nod * 0.6, hY * 0.55, p.headR * 0.6, 'YXZ'));
@@ -294,11 +294,12 @@ export class Mouse {
       // where the rims of the two lids are (radians above straight ahead). The upper one follows the gaze, as real lids do
       const up = (open < 1 ? lerp(-0.3, 0.68, open) : lerp(0.68, LD.up, (open - 1) / 0.5)) + pitch * 0.4 * clamp(open) - 0.2 * ang * clamp(open), dn = (open < 1 ? lerp(-0.3, -0.58, open) : lerp(-0.58, -LD.down, (open - 1) / 0.5)) + 0.3 * p.squint * clamp(open) + 0.12 * Math.max(0, p.smile) * clamp(open);
       B['lidU' + L].quaternion.copy(R['lidU' + L].q).multiply(q1.setFromEuler(_e.set(LD.up - Math.min(LD.up, up), 0, s * (0.24 * ang - 0.2 * sad), 'ZXY'))); B['lidD' + L].quaternion.copy(R['lidD' + L].q).multiply(q1.setFromEuler(_e.set(-(dn + LD.down), 0, s * -0.1 * p.smile, 'ZXY')));
-      aimEye(e.mat, lerp(-s * yaw0 * 0.3 + lx * 0.42, clamp(lx * 0.55 - s * yaw0 * 0.7, -0.75, 0.75), lw), pitch, up); e.u.uPupil.value = clamp(0.62 + 0.2 * this.pup, 0.3, 0.86);
+      aimEye(e.mat, lerp(-s * yaw0 * 0.3 + lx * 0.42, clamp(lx * 0.55 - s * yaw0 * 0.7, -0.75, 0.75), lw), pitch, up); e.u.uPupil.value = clamp(0.62 + (this.pup > 0 ? 0.2 : 0.09) * this.pup, 0.3, 0.86);
       const br = B['brow' + L], rb = R['brow' + L].p; br.position.set(rb.x - s * 0.004 * ang, rb.y + 0.02 * p.browA + 0.006 * Math.max(0, open - 1) - 0.01 * ang + 0.004 * sad, rb.z + 0.004 * ang); br.quaternion.setFromEuler(_e.set(0.12 * ang, 0, s * (0.3 * ang - 0.32 * sad), 'XYZ'));
       const pd = B['pad' + L], rp = R['pad' + L].p, sn = Math.sin(this.time * 41 + i) * 0.0022 * p.nose; pd.position.set(rp.x + s * 0.006 * Math.max(0, p.smile), rp.y + (0.014 * p.pad + 0.008 * p.smile) * HS + sn, rp.z - 0.006 * p.pad);
     }
-    B.jaw.quaternion.setFromEuler(_e.set(p.mouth * 0.62 + (this.cheeseVisible ? p.bite * (1 - hold) * 0.3 : 0) + 0.05 * p.pant * (1 + Math.sin(this.breathe)) * (this.cheeseVisible && p.bite > 0.5 ? 0 : 1), 0, 0, 'XYZ')); const nw = Math.sin(this.time * 36) * p.nose + 0.4 * Math.sin(this.time * 23) * p.nose; B.nose.position.set(R.nose.p.x, R.nose.p.y + 0.004 * nw + 0.004 * p.pad, R.nose.p.z); B.nose.quaternion.setFromEuler(_e.set(-0.12 * nw - 0.2 * p.pad, 0.1 * Math.sin(this.time * 17) * p.nose, 0, 'XYZ'));
+    { const o = clamp(p.mouth, 0, 1.3); B.jaw.position.copy(R.jaw.p); B.jaw.position.z += 0.022 * o; B.jaw.position.y -= 0.004 * o; }          // (it drops and slides forward a little)
+    B.jaw.quaternion.setFromEuler(_e.set(p.mouth * 0.52 + (this.cheeseVisible ? p.bite * (1 - hold) * 0.3 : 0) + 0.05 * p.pant * (1 + Math.sin(this.breathe)) * (this.cheeseVisible && p.bite > 0.5 ? 0 : 1), 0, 0, 'XYZ')); const nw = Math.sin(this.time * 36) * p.nose + 0.4 * Math.sin(this.time * 23) * p.nose; B.nose.position.set(R.nose.p.x, R.nose.p.y + 0.004 * nw + 0.004 * p.pad, R.nose.p.z); B.nose.quaternion.setFromEuler(_e.set(-0.12 * nw - 0.2 * p.pad, 0.1 * Math.sin(this.time * 17) * p.nose, 0, 'XYZ'));
     const tg = clamp(p.tongue, 0, 1.4); B.tongue.position.set(R.tongue.p.x, R.tongue.p.y + 0.012 * tg, R.tongue.p.z + 0.085 * tg); B.tongue.quaternion.setFromEuler(_e.set(0.35 * tg + 0.05 * Math.sin(this.breathe) * p.pant, 0, 0, 'XYZ'));
   }
   /** tail and scarf: they live in the world */

@@ -83,23 +83,28 @@ class Tailor:
         del m.A['cut']; return m
 
     # ---- garments
-    def shirt(s, sleeves='long', ease=.13, blouse=.34, r=1.0, seed=1, folds=1.0, body=True, name='shirt', length=None, open_=0.0, end=None):
-        """long: buttoned cuffs with links; rolled: up over the elbow. blouse: how far it hangs over the belt"""
+    def shirt(s, sleeves='long', ease=.13, blouse=.34, r=1.0, seed=1, folds=1.0, body=True, name='shirt', length=None, open_=0.0, end=None, heavy=False, crew=0.0):
+        """long: buttoned cuffs with links; rolled: up over the elbow; short: a T-shirt's. blouse: how far it hangs over the belt; heavy: few, large folds; crew: how far below the neck a round neckline lies in front"""
         S, rig = s.S, s.rig; V = s.soft(5); V9 = s.soft(26); V = V * S.arm[:, None] + V9 * (1 - S.arm[:, None]); belt = s.belt if length is None else length; tr = 1 - np.clip(S.arm, 0, 1); d = S.y - belt; e = ease + .10 * S.arm + blouse * tr * np.exp(-((d - .75) / .75) ** 2) * (d > -1); V = V + S.N * e[:, None]; out = []
-        end = (1.93 if sleeves == 'long' else 1.16) if end is None else end; H = np.zeros(len(V))
+        end = {'long': 1.93, 'rolled': 1.16, 'short': .60}[sleeves] if end is None else end; H = np.zeros(len(V)); big = lambda L, i: [(q, w * 1.5, h * 1.35, l) for q, w, h, l in (L[j] for j in i)]; SL = {'long': SLEEVE, 'rolled': SLEEVE[:3] + SLEEVE[4:5], 'short': SLEEVE[:2]}[sleeves]; SL = big(SLEEVE, (0, 1, 3, 5, 6) if sleeves == 'long' else (0, 1, 2)) if heavy else SL
         for k in 'LR':
-            V = s.tube(V, k, 'arm', [(0, 0), (.12, .2), (.32, .96 * r), (.7, .96 * r), (1.0, 1.02 * r), (1.35, 1.0 * r), (1.72, .94 * r), (1.86, .74 * r), (1.93, .60 * r), (2.2, .6 * r)] if sleeves == 'long' else [(0, 0), (.12, .2), (.32, 1.1 * r), (.7, 1.12 * r), (1.0, 1.15 * r), (2.2, 1.1 * r)], sag=.18)
-            H = np.maximum(H, s.limbfolds(k, 'arm', SLEEVE if sleeves == 'long' else SLEEVE[:3] + SLEEVE[4:5], 1.0 * r, folds * 1.15, seed))
+            V = s.tube(V, k, 'arm', [(0, 0), (.12, .2), (.32, .96 * r), (.7, .96 * r), (1.0, 1.02 * r), (1.35, 1.0 * r), (1.72, .94 * r), (1.86, .74 * r), (1.93, .60 * r), (2.2, .6 * r)] if sleeves == 'long' else [(0, 0), (.12, .2), (.32, .88 * r), (.62, 1.0 * r), (2.2, 1.0 * r)] if sleeves == 'short' else [(0, 0), (.12, .2), (.32, 1.1 * r), (.7, 1.12 * r), (1.0, 1.15 * r), (2.2, 1.1 * r)], sag=.18)
+            H = np.maximum(H, s.limbfolds(k, 'arm', SL, 1.0 * r, folds * 1.15, seed))
             if sleeves == 'long': H = np.maximum(H, s.zigzag(k, 'arm', 1.88, 1.60, 5, .22 * folds, .44, .9 * r, .2, seed))
         if body:
             az = S.az; y = S.y; ah = s.W0['shL'][1, 3] - 1.55; T = lambda path, w, h, lean=0: ridge(-y, az * .034, [(-a, b * .034, c) for a, b, c in path], w, h, lean, wrap=360 * .034)
-            for sg in (1, -1):
+            for sg in (1, -1) if heavy else ():                                           # from the armpit to the buttons, from the shoulder blade to the small of the back
+                for path, w, h, l in (([(ah + .2, 70 * sg, .6), (ah - 1.5, 46 * sg, 1), (belt + 1.0, 14 * sg, .3)], 1.15, .34, .35), ([(ah - .8, 88 * sg, .6), (belt + 1.6, 74 * sg, 1), (belt + .3, 56 * sg, .7)], .95, .26, .2), ([(ah + .1, 112 * sg, .6), (ah - 1.7, 134 * sg, 1), (belt + .6, 160 * sg, .4)], 1.15, .32, -.35)): H = np.maximum(H, T(path, w, h * folds, l * sg) * tr)
+            for sg in (1, -1) if not heavy else ():
                 for path, w, h, l in (([(ah, 66 * sg, .5), (ah - 1.6, 48 * sg, 1), (belt + 1.1, 26 * sg, .2)], .66, .20, .3), ([(ah - .3, 80 * sg, .5), (ah - 2.2, 76 * sg, 1), (belt + .5, 62 * sg, .4)], .5, .15, 0), ([(ah, 112 * sg, .5), (ah - 1.7, 130 * sg, 1), (belt + .9, 150 * sg, .3)], .66, .20, -.3), ([(ah - .4, 98 * sg, .4), (ah - 2.4, 106 * sg, 1), (belt + .4, 118 * sg, .5)], .5, .14, 0)): H = np.maximum(H, T(path, w, h * folds, l * sg) * tr)
             rng = np.random.RandomState(seed)
-            for i in range(9): a = -170 + 40 * i + rng.rand() * 14; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + .8 + q * .5, a + 9 * (q - .5), 1), (belt + 1.9 + q, a + 18 * (q - .5), 0)], .52, .20 * folds) * tr)
+            if heavy:
+                for i in range(5): a = -152 + 72 * i + rng.rand() * 20; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + 1.0 + q * .4, a + 14 * (q - .5), 1), (belt + 2.5 + q, a + 26 * (q - .5), 0)], .95, .32 * folds, .3) * tr)
+            for i in range(0 if heavy else 9): a = -170 + 40 * i + rng.rand() * 14; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + .8 + q * .5, a + 9 * (q - .5), 1), (belt + 1.9 + q, a + 18 * (q - .5), 0)], .52, .20 * folds) * tr)
         V = s.out(V, H); q = smooth(belt + .30, belt - .10, S.y) * tr; V = V * (1 - q[:, None]) + (s.soft(6) + S.N * .03) * q[:, None]              # tucked in: inside the trousers from the belt down
         top = s.W0['neck'][1, 3] + .30; keep = [np.where(S.arm > .5, 1.0, S.y - (belt - .5)), np.where(S.arm > .4, 1.0, top - S.y - .10 * np.abs(S.az) / 180), np.where(S.arm > .5, end - np.where(S.a['L'] > S.a['R'], S.at['L'], S.at['R']), 1.0)]
         if open_: keep.append(np.where((np.abs(S.az) < 90) & (S.y > top - 6), np.abs(V[:, 0]) - np.clip((S.y - (top - open_)) * .42, -1, 9), 1.0))
+        if crew: nk = s.W0['neck'][:3, 3]; s.crewf = lambda V: np.maximum((nk[1] - crew) - V[:, 1], np.hypot(V[:, 0] / 1.12, V[:, 2] - nk[2] - .10) - 1.16); keep.append(np.where(S.arm < .5, s.crewf(V), 1.0))
         if not body: keep.append(S.arm - .02)
         m = s.cloth(V, name, keep); s.last = V; return m
 
@@ -134,7 +139,7 @@ class Tailor:
 
     def turnup(s, S, m, name='trousers', h=.62, out=.09, n=12):
         """a turned-up hem: a band round the end of the trouser leg"""
-        I = s.rig.idx; k = 1 if S == 'L' else -1; c = s.W0['ankle' + S][:3, 3]; sel = m.V[(m.V[:, 0] * k > 0) & (m.V[:, 1] < c[1] + 1.4)]; y0 = sel[:, 1].min(); a = np.linspace(0, 2 * np.pi, n, endpoint=False); cc = np.array([sel[:, 0].mean(), 0, sel[:, 2].mean()]); az = np.arctan2(sel[:, 2] - cc[2], sel[:, 0] - cc[0]); R = np.array([np.hypot(*(sel[np.abs((az - x + np.pi) % (2 * np.pi) - np.pi) < .35][:, [0, 2]] - cc[[0, 2]]).T).max() for x in a]); P = []
+        I = s.rig.idx; k = 1 if S == 'L' else -1; c = s.W0['ankle' + S][:3, 3]; sel = m.V[m.V[:, 0] * k > 0]; y0 = sel[:, 1].min(); sel = sel[sel[:, 1] < y0 + 1.1]; a = np.linspace(0, 2 * np.pi, n, endpoint=False); cc = np.array([sel[:, 0].mean(), 0, sel[:, 2].mean()]); az = np.arctan2(sel[:, 2] - cc[2], sel[:, 0] - cc[0]); R = np.array([np.hypot(*(sel[(w := np.abs((az - x + np.pi) % (2 * np.pi) - np.pi)) < max(.35, w.min() + .01)][:, [0, 2]] - cc[[0, 2]]).T).max() for x in a]); P = []
         for dy, g in ((h, -.06), (h + .02, out), (h * .5, out + .05), (-.06, out + .02), (-.04, -.10)): P.append([(cc[0] + np.cos(x) * (r + g), y0 + dy + .07 * np.cos(x - np.pi / 2), cc[2] + np.sin(x) * (r + g)) for x, r in zip(a, R)])
         V, F = grid(np.array(P), True); o = Mesh(V, F, mat(name)); W = np.zeros((len(V), len(s.rig.names))); W[:, I['knee' + S]] = .85; W[:, I['ankle' + S]] = .15; o.A['W'] = W; return o
 
@@ -263,7 +268,7 @@ class Tailor:
         q = np.array([(-.2, .2, .1), (.2, .2, .1), (.2, -.2, .1), (-.2, -.2, .1), (-.13, .13, .36), (.13, .13, .36), (.13, -.13, .36), (-.13, -.13, .36)]) * k; out.append((q, np.array([(4, 7, 6), (4, 6, 5), (0, 4, 5), (0, 5, 1), (1, 5, 6), (1, 6, 2), (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0)])))
         ms = [Mesh(np.array(c) + v @ B.T, f, mat(name), W=np.tile(s.w(**{bone: 1}), (len(v), 1))) for v, f in out]; return join(ms)
 
-    def shoe(s, S, style='oxford', upper='shoe', sole='sole', L=1.14, W=1.18, heel=.26, h=1.0, toe=1.0, lace='lace'):
+    def shoe(s, S, style='oxford', upper='shoe', sole='sole', L=1.14, W=1.18, heel=.26, h=1.0, toe=1.0, lace='lace', cap=None):
         """a leather shoe: sole with a heel block, upper with a toe cap, tongue and laces. Ankle bone at height rig.ankle"""
         k = 1 if S == 'L' else -1; an = s.rig.p['ankle']; z = np.array([-1.02, -.86, -.45, .15, .75, 1.35, 1.95, 2.55, 2.95, 3.12]) * L; hw = np.array([.34, .58, .66, .62, .66, .80, .84, .70, .44, .16]) * W; off = np.array([0, 0, 0, .02, .05, .08, .08, .03, -.02, -.04]); top = np.array([.62, 1.10, 1.32, 1.36, 1.22, .98, .82, .76, .62, .42]) * h * toe ** .5; st = heel; y0 = -an
         # cross-sections: bottom of the sole, top of the sole (welt), side, shoulder, crest
@@ -271,11 +276,11 @@ class Tailor:
         def ring(i): w, t = hw[i], top[i]; b = spring[i]; o = off[i]; g = soleh[i] + b; return [(-w * .92 + o, b), (-w * 1.06 + o, g - .02), (-w * 1.0 + o, g + .02), (-w * .98 + o, g + (t - g) * .42), (-w * .62 + o, g + (t - g) * .86), (o * .6, t + .02), (w * .62 + o, g + (t - g) * .86), (w * .98 + o, g + (t - g) * .42), (w * 1.0 + o, g + .02), (w * 1.06 + o, g - .02), (w * .92 + o, b)]
         P = np.array([[(x, y + y0, zz) for x, y in ring(i)] for i, zz in enumerate(z)]); r, c = P.shape[:2]; V = P.reshape(-1, 3); F, M = [], []; su, ss = mat(upper), mat(sole)
         for i in range(r - 1):
-            for j in range(c - 1): a, b, d, e = i * c + j, i * c + j + 1, (i + 1) * c + j + 1, (i + 1) * c + j; m = ss if j in (0, 1, c - 2, c - 3) else su; F += [(a, b, d), (a, d, e)] if (i + j) % 2 else [(a, b, e), (b, d, e)]; M += [m, m]
+            for j in range(c - 1): a, b, d, e = i * c + j, i * c + j + 1, (i + 1) * c + j + 1, (i + 1) * c + j; m = ss if j in (0, 1, c - 2, c - 3) else mat(cap) if cap and i >= 6 else su; F += [(a, b, d), (a, d, e)] if (i + j) % 2 else [(a, b, e), (b, d, e)]; M += [m, m]
             a, b, d, e = i * c + c - 1, i * c, (i + 1) * c, (i + 1) * c + c - 1; F += [(a, b, d), (a, d, e)]; M += [ss, ss]
         for i, fl in ((0, 1), (r - 1, 0)):
             ct = len(V); V = np.concatenate([V, P[i].mean(0)[None] + [0, 0, -.06 if fl else .05]])
-            for j in range(c): a, b = i * c + j, i * c + (j + 1) % c; F.append((b, a, ct) if fl else (a, b, ct)); M.append(ss if j in (0, 1, c - 1, c - 2, c - 3) else su)
+            for j in range(c): a, b = i * c + j, i * c + (j + 1) % c; F.append((b, a, ct) if fl else (a, b, ct)); M.append(ss if j in (0, 1, c - 1, c - 2, c - 3) else mat(cap) if cap and not fl else su)
         V[:, 0] *= k; F = np.array(F); F = F[:, ::-1] if k > 0 else F; m = Mesh(V, F, np.array(M))
         # the edge of the heel block
         if lace:

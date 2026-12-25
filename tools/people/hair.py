@@ -31,15 +31,15 @@ def masks():
         for x in t[1:]: par[find(x)] = r
     root = np.array([find(t[0]) for t in ft]); cav = root[np.where((f == 673).any(1))[0][0]]; _m['cavity'] = root == cav
     up = np.linalg.norm(mh.target('mouth/mouth-upperlip-volume-incr')[:NB], axis=1); lo = np.linalg.norm(mh.target('mouth/mouth-lowerlip-volume-incr')[:NB], axis=1); _m['lipv'] = np.maximum(up / 0.0085, lo / 0.0155)
-    e = np.maximum(np.abs(mh.target('ears/l-ear-scale-incr')[:NB]).sum(1), np.abs(mh.target('ears/r-ear-scale-incr')[:NB]).sum(1)); _m['ear'] = e > 1e-3; _m['earIn'] = e > .22 * e.max()
+    e = np.maximum(np.abs(mh.target('ears/l-ear-wing-incr')[:NB]).sum(1), np.abs(mh.target('ears/r-ear-wing-incr')[:NB]).sum(1)); _m['ear'] = _m['earIn'] = e > .02 * e.max()      # (the target that folds the ear out moves the ear and nothing else)
     r = b['v'] + mh.dense(mh.macro('male')); _m['ref'] = r[:NB]; _m['refl'] = {k: r[i] for k, i in LM.items()}
     return _m
 
 
-def beard_mask(line=((0, .52), (.2, .50), (.34, .45), (.45, .48), (.54, .58), (.59, .74), (.635, 1.0), (.95, 1.08)), under=.30, lipgap=.0):
-    """0..1 on the skin (NB,), and how deep inside the beard a vertex is (in face heights): below the cheek line, round the lips, down to the throat"""
+def beard_mask(line=((0, .52), (.2, .50), (.34, .45), (.45, .48), (.54, .58), (.59, .74), (.635, 1.0), (.95, 1.08)), under=.30, back=((.30, .22), (.60, .60), (1.1, .60))):
+    """0..1 on the skin (NB,), and how deep inside the beard a vertex is (in face heights): below the cheek line, round the lips, down to the throat; back: how far to the rear it goes (z) at each height: under the jaw to the neck, before the ear not behind it"""
     M = masks(); v, L = M['ref'], M['refl']; t = (v[:, 1] - L['menton'][1]) / (L['nasion'][1] - L['menton'][1]); ax = np.abs(v[:, 0]); T = np.interp(ax, [a for a, _ in line], [b for _, b in line])
-    front = v[:, 2] - (0.18 + 0.10 * np.clip(t, 0, 1)); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.where(M['ear'], -1, d); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (.86 - M['lipv']) * .30)
+    front = v[:, 2] - np.interp(t, [a for a, _ in back], [b for _, b in back]); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.where(M['ear'], -1, d); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (1.0 - M['lipv']) * .30)
     return d
 
 

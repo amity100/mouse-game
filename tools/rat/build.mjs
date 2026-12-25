@@ -54,7 +54,7 @@ function model(name, o) {
     for (const p of cut.polys) {
       const r = luck2(), h = toHead(p.c), kind = ['fur', 'nose', 'mouth', 'skin', 'socket', 'pad'][p.cls], tone = R(), neck = part === 'head' && h[2] < -0.02 && (h[1] < -0.02 || h[2] < -0.11); let n = p.n; if (Math.abs(n[0]) < 0.12 && p.loop.filter((v) => Math.abs(cut.pos.get(v)[0]) < 1e-5).length > 1) { const l = Math.hypot(n[1], n[2]); n = [0, n[1] / l, n[2] / l]; }
       const col = (q) => (kind === 'nose' ? luck(C.nose, r, 0.08, 0.2) : kind === 'mouth' ? C.mouth : kind === 'socket' ? mix(C.dusk, C.ash, 0.35) : kind === 'pad' ? luck(C.white, r, 0.05, 0.2) : part === 'jaw' ? luck(mix(C.cream, C.sand, 0.25), r, 0.08, 0.2) : neck ? coatNeck(q, p.n, r) : coatHead(toHead(q), p.n, r));
-      const cs = p.loop.map((v) => { const q = cut.pos.get(v); return { p: q, n: [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], w: wOf(m, v), c: mix(col(p.c), col(q), 0.25), ao: kind === 'mouth' ? 0.5 : m.misc[v * 4] / 255, rough: kind === 'nose' ? 0.4 : 0.88, skin: kind === 'nose' ? 1 : 0, thin: kind === 'nose' ? 0.5 : 0, fur: kind === 'nose' || kind === 'mouth' ? 0 : 0.5 }; });
+      const cs = p.loop.map((v) => { const q = cut.pos.get(v); return { p: q, n: [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], w: wOf(m, v), c: mix(col(p.c), col(q), 0.25), ao: kind === 'mouth' ? 0.5 : m.misc[v * 4] / 255, rough: kind === 'nose' ? 0.4 : 0.88, skin: kind === 'nose' ? 1 : 0, thin: kind === 'nose' ? 0.5 : 0, fur: kind === 'nose' || kind === 'mouth' ? 0 : 0.5, clean: kind === 'mouth' ? 1 : 0 }; });
       S.poly(cs, { n: p.n, tone }); S.poly(cs.map((c) => ({ ...c, p: [-c.p[0], c.p[1], c.p[2]], n: [-c.n[0], c.n[1], c.n[2]], w: mirrorW(c.w) })).reverse(), { n: [-p.n[0], p.n[1], p.n[2]], tone });
     }
   }
@@ -65,8 +65,8 @@ function model(name, o) {
   S.name('hands'); hands(S, BOX, o.digits); S.name('feet'); feet(S, BOX, o.digits);
   S.name('tail'); tail(S, BOX, o.tail);
   S.name('scarf'); const rows = band(S, BOX, solid, o.band);
-  { const m = clay('knot', clayKnot, null, 0.0065, 2), cut = chisel(m, { planes: o.knot, compact: 0.05, minEdge: 0.011, move: 0.014, log: name + ' knot' }); S.name('knot'); for (const p of cut.polys) { const r = luck2(); S.poly(p.loop.map((v) => { const ao = m.misc[v * 4] / 255; return { p: cut.pos.get(v), n: [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], w: [[rig.index('knot'), 1]], c: luck(mix(C.scarfFold, mix(C.scarf, C.scarfLit, 0.35), Math.max(0, Math.min(1, (ao - 0.35) / 0.5))), r, 0.1, 0.2), ao, rough: 0.8, thin: 0.2 }; }), { n: p.n, tone: R() }); } }
-  S.name('lids'); lids(S, BOX, o.lids); S.name('mouth'); mouth(S, BOX); if (o.whiskers) { S.name('whiskers'); whiskers(S, BOX, o.whiskers); }
+  { const m = clay('knot', clayKnot, null, 0.0065, 2), cut = chisel(m, { planes: o.knot, compact: 0.05, minEdge: 0.011, move: 0.014, log: name + ' knot' }); S.name('knot'); for (const p of cut.polys) { const r = luck2(); S.poly(p.loop.map((v) => { const ao = m.misc[v * 4] / 255; return { p: cut.pos.get(v), n: [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], w: [[rig.index('knot'), 1]], c: luck(mix(C.scarfFold, mix(C.scarf, C.scarfLit, 0.35), Math.max(0, Math.min(1, (ao - 0.35) / 0.5))), r, 0.1, 0.2), ao, rough: 0.8, thin: 0.2, clean: 0.55 }; }), { n: p.n, tone: R() }); } }
+  S.name('lids'); lids(S, BOX, o.lids); S.name('mouth'); mouth(S, BOX, (x, y, z) => solids.h.dist(x, y, z)); if (o.whiskers) { S.name('whiskers'); whiskers(S, BOX, o.whiskers); }
   S.name('tufts'); tufts(S, { body: mb, head: clay('head', clayHead, cageHead, 0.0105, 3), wOf, toHead, solid, rows, lo: !!o.lo });
   { const b = {}; for (const [q, n] of insideOut(S)) { b[q] = b[q] || [0, 0]; b[q][0]++; b[q][1] += n; } for (const q in b) lap(`   INSIDE OUT? ${q}: ${b[q][0]} pieces, ${b[q][1]} triangles`); }
   S.tidy(); lap(`${name}: ${S.tris} triangles   ` + Object.entries(S.count).map(([k, v]) => k + ' ' + v).join(', '));

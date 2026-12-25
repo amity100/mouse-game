@@ -3,7 +3,7 @@
 import zlib from 'node:zlib';
 import { earcut3, norm3, cross3 } from './planes.mjs';
 
-/** a corner: { p: [x, y, z], n: smooth normal or null, c: [r, g, b] sRGB 0..1, w: [[bone, weight], ...], ao, thin, rough, skin, fur } */
+/** a corner: { p: [x, y, z], n: smooth normal or null, c: [r, g, b] sRGB 0..1, w: [[bone, weight], ...], ao, thin, rough, skin, fur, clean: how little of flour and sauce sticks to it (1: nothing; kept in the pack's `metal`) } */
 export class Soup {
   constructor(rig) { this.rig = rig; this.v = []; this.tri = []; this.count = {}; this.part = '?'; this._m = new Map(); }
   /** everything added from here on is counted under this name */
@@ -14,7 +14,7 @@ export class Soup {
     if (cs.length < 3) return;
     let nn = n; if (!nn) { let x = 0, y = 0, z = 0; for (let i = 0; i < cs.length; i++) { const a = cs[i].p, b = cs[(i + 1) % cs.length].p; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } nn = norm3([x, y, z]); }
     const base = this.v.length, t = Math.max(0, Math.min(255, Math.round(tone * 255)));
-    for (const c of cs) this.v.push({ part: this.part, ao: 1, thin: 0, rough: 0.85, skin: 0, fur: 0, ...c, n: c.n || nn, tone: t });
+    for (const c of cs) this.v.push({ part: this.part, ao: 1, thin: 0, rough: 0.85, skin: 0, fur: 0, clean: 0, ...c, n: c.n || nn, tone: t });
     const T = cs.length === 3 ? [[0, 1, 2]] : earcut3(cs.map((c) => c.p), nn);
     for (const q of T) this.tri.push(base + q[0], base + q[1], base + q[2]);
     this.count[this.part] = (this.count[this.part] || 0) + T.length;
@@ -52,10 +52,10 @@ export function packSoup(S, extra = null) {
   for (;; step *= 1.15) {
     pal = new Map(); ids = new Int32Array(nv);
     const q = (x, s) => Math.round(x / s) * s;
-    for (let i = 0; i < nv; i++) { const v = S.v[i], c = v.c.map((x) => Math.max(0, Math.min(1, q(x, step)))), key = c.map((x) => x.toFixed(3)).join() + '|' + q(v.rough, 0.1).toFixed(1) + '|' + q(v.skin, 0.25) + '|' + q(v.fur, 0.25); let e = pal.get(key); if (!e) { e = { i: pal.size, c, rough: q(v.rough, 0.1), skin: q(v.skin, 0.25), fur: q(v.fur, 0.25) }; pal.set(key, e); } ids[i] = e.i; }
+    for (let i = 0; i < nv; i++) { const v = S.v[i], c = v.c.map((x) => Math.max(0, Math.min(1, q(x, step)))), key = c.map((x) => x.toFixed(3)).join() + '|' + q(v.rough, 0.1).toFixed(1) + '|' + q(v.skin, 0.25) + '|' + q(v.fur, 0.25) + '|' + v.clean; let e = pal.get(key); if (!e) { e = { i: pal.size, c, rough: q(v.rough, 0.1), skin: q(v.skin, 0.25), fur: q(v.fur, 0.25), clean: v.clean }; pal.set(key, e); } ids[i] = e.i; }
     if (pal.size <= 250) break;
   }
-  const mats = [...pal.values()].map((e) => ({ name: 'c' + e.i, color: e.c.map((x) => +x.toFixed(3)), rough: +e.rough.toFixed(1), skin: e.skin, fur: e.fur }));
+  const mats = [...pal.values()].map((e) => ({ name: 'c' + e.i, color: e.c.map((x) => +x.toFixed(3)), rough: +e.rough.toFixed(1), skin: e.skin, fur: e.fur, ...(e.clean ? { metal: e.clean } : null) }));
   const pos = new Uint16Array(nv * 3), nor = new Int8Array(nv * 3), mat = new Uint8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4);
   for (let i = 0; i < nv; i++) {
     const v = S.v[i], l = Math.hypot(v.n[0], v.n[1], v.n[2]) || 1;

@@ -150,7 +150,7 @@ export class Mover {
   // -------------------------------------------------------------------------------------------------------------- playing clips
   /**
    * o: fade (s; 0 = a cut), speed, at (second to begin with; 'match': where the legs are most like now; default: the beginning, loops begin somewhere of his own), mirror, loop (other than the
-   *    clip's own), weight, mask ('upper' | 'lower' | 'arms' | 'armL' | 'armR' | 'head' | 'trunk': plays over the body clip), then (what comes after it: a name, or a list; default this.rest),
+   *    clip's own), weight, mask ('upper' | 'lower' | 'arms' | 'armL' | 'armR' | 'head' | 'trunk': plays over the body clip), then (what comes after it: a name, 'name@second', or a list; default this.rest),
    *    root ('go': he goes where the recording went; 'pin': he stays on the spot), hold (true: stays in the last pose), on(mark, handle) (called as marks go by), key (layers: replaces the one with the same key)
    * Returns the handle { clip, t, speed, weight, done, passed(mark), left(mark) in seconds, stop(fade) }
    */
@@ -318,7 +318,7 @@ export class Mover {
     const v = dt * t.speed * t.rate, c = t.clip; this._marks(t, t.t, t.t + v); t.t += v; if (t.loop && t.t >= c.dur) { t.t -= c.dur; if (this.t0 >= c.dur) this.t0 -= c.dur; }
     if (!t.loop && t.t >= c.dur) {
       t.t = c.dur; t.done = true;
-      if (!t.hold && !t.ended) { t.ended = true; const n = t.then !== undefined ? t.then : c.m.then || this._rest(); if (n) { const list = Array.isArray(n), next = list ? n[0] : n; this.play(next, { fade: 0.5, at: this._clip(next).loop ? 'near' : 0, then: list && n.length > 1 ? n.slice(1) : undefined, keep: true, blow: true }); this.t0 = this.base.t; } }
+      if (!t.hold && !t.ended) { t.ended = true; const n = t.then !== undefined ? t.then : c.m.then || this._rest(); if (n) { const list = Array.isArray(n), [next, from] = (list ? n[0] : n).split('@'); this.play(next, { fade: from ? 0.15 : 0.5, at: from ? +from : this._clip(next).loop ? 'near' : 0, then: list && n.length > 1 ? n.slice(1) : undefined, keep: true, blow: true }); this.t0 = this.base.t; } }
     }
     for (let i = this.over.length - 1; i >= 0; i--) {
       const l = this.over[i], D = l.clip.dur; if (l.by !== null) this._time(l, dt); const v2 = dt * l.speed * l.rate; this._marks(l, l.t, l.t + v2); l.t += v2; if (!l.loop) { if (l.t >= D - l.fadeOut * l.speed && !l.hold) l.over = true; if (l.t > D) { l.t = D; l.done = true; } } else if (l.t >= D) l.t -= D;

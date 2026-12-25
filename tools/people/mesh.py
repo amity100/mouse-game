@@ -9,6 +9,9 @@ def normals(V, F):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+RIM = 1024                      # added to the material of a turned-in edge, so that the coarsest models can leave it out (plain())
+
+
 class Mesh:
     def __init__(s, V, F, M=0, **A):
         """A: per-vertex arrays (n, ...) - interpolated by cut(), kept by everything"""
@@ -84,7 +87,12 @@ class Mesh:
         F = np.concatenate([np.array([(b, a, i[int(a)]) for a, b in E]), np.array([(b, i[int(a)], i[int(b)]) for a, b in E])]); fa = {}
         for f, m in zip(s.F, s.M):
             for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])): fa[(int(a), int(b))] = m
-        m = np.array([fa[(int(a), int(b))] for a, b in E]); s.V = np.concatenate([s.V, V2]); s.A = {k: np.concatenate([a, a[u]]) for k, a in s.A.items()}; s.F = np.concatenate([s.F, F]); s.M = np.concatenate([s.M, m, m] if mat is None else [s.M, np.full(len(F), mat)]); return s
+        m = np.array([fa[(int(a), int(b))] for a, b in E]); s.V = np.concatenate([s.V, V2]); s.A = {k: np.concatenate([a, a[u]]) for k, a in s.A.items()}; s.F = np.concatenate([s.F, F]); s.M = np.concatenate([s.M, (m % RIM) + RIM, (m % RIM) + RIM] if mat is None else [s.M, np.full(len(F), mat + RIM)]); return s
+
+    def plain(s, rims=True):
+        """the materials without the mark of the edges; rims=False: without the edges themselves"""
+        if not rims and (s.M >= RIM).any(): s = s.copy().keep(s.M < RIM)
+        s.M = s.M % RIM; return s
 
     def relax(s, it=5, lam=.5, w=None, fixed=None):
         E = np.unique(np.sort(np.concatenate([s.F[:, [0, 1]], s.F[:, [1, 2]], s.F[:, [2, 0]]]), 1), axis=0); deg = np.maximum(np.bincount(E.ravel(), minlength=len(s.V)), 1); w = np.ones(len(s.V)) if w is None else np.asarray(w, float).copy()

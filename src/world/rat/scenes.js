@@ -94,8 +94,8 @@ const H = [0, 0, 0];
 
 /** plays a scene on a rat: moves his root as the game would, gives him his cues and inputs. (The viewer draws it, tools/rat/check.mjs measures it) */
 export class Play {
-  /** at: [x, y, z, heading]; override: a function for mouse.override; cheese: he has the wedge in every scene */
-  constructor(m, { at = [0, 0, 0, 0], props = null, override = null, cheese = false } = {}) { this.m = m; this.at = at; this.props = props; this.ov = override; this.cheese = cheese; this.name = ''; this.scene = null; this.in = {}; this.x0 = this.z0 = 0; this.y = 0; }
+  /** at: [x, y, z, heading]; override: a function for mouse.override; cheese: he has the wedge in every scene; looks: { flour, wet, mess } all the time */
+  constructor(m, { at = [0, 0, 0, 0], props = null, override = null, cheese = false, looks = null } = {}) { this.m = m; this.looks = looks; this.at = at; this.props = props; this.ov = override; this.cheese = cheese; this.name = ''; this.scene = null; this.in = {}; this.x0 = this.z0 = 0; this.y = 0; }
   reset(name) {
     const m = this.m, R = m.root, at = this.at, S = this; S.name = name; S.scene = SCENES[name] || { len: 3, cues: [{ t: 0, s: name, speed: 0 }] }; S.t = 0; S.i = 0; S.speed = 0; S.from = 0; S.to = 0; S.ramp = 0; S.rt = 0; S.steer = 0; S.dart = S.air = S.rise = S.sl = S.wedge = S.tray = null; S.y = 0; S.in = {};
     R.position.set(at[0], at[1], at[2]); R.rotation.set(0, at[3] || 0, 0); m.lookBack = 0; m.lookAt(null); m.face(null); m.faceK = 0; m.override = this.ov; m.wet = m.mess = m.flour = 0; m.tailHeld = m.scarfHeld = null; m.tailHi = 0; m.cheeseVisible = this.cheese || !!S.scene.cheese; m.groundY = at[1]; m.renew();
@@ -116,7 +116,7 @@ export class Play {
     const I = S.in; I.speed = S.speed; I.steerV = S.steer; if (S.air) { const A = S.air; A.t += dt; const u = clamp(A.t / A.T); S.y = lerp(A.y0, A.y1, u) + 4 * A.H * u * (1 - u); I.u = I.airU = u; I.vy = 1 - 2 * u; if (u >= 1) { S.air = null; S.y = A.y1; } }
     if (S.rise) { const A = S.rise; A.t += dt; const u = clamp(A.t / A.T); S.y = lerp(A.y0, A.y1, A.slow ? smooth((u - 0.5) / 0.5) : smooth(u)); if (u >= 1) S.rise = null; }
     if (S.sl) { const A = S.sl; A.t += dt; I.u = I.airU = A.t < 0.16 ? A.t / 0.16 * 0.55 : A.t < 0.16 + A.hold ? 0.55 : Math.min(1, 0.55 + (A.t - 0.16 - A.hold) / 0.14 * 0.45); if (I.u >= 1 && m.state !== 'slide') S.sl = null; }
-    R.position.x += (Math.sin(r) * S.speed + Math.cos(r) * S.steer) * dt; R.position.z += (Math.cos(r) * S.speed - Math.sin(r) * S.steer) * dt; R.position.y = at[1] + S.y; if (I.turn) R.rotation.y += I.turn * dt; m.groundY = at[1] + (S.scene.ground?.(R.position.z - S.z0, R.position.x - S.x0) ?? 0); if (!warm) S.scene.run?.(m, S, dt, R); m.update(dt, I);
+    R.position.x += (Math.sin(r) * S.speed + Math.cos(r) * S.steer) * dt; R.position.z += (Math.cos(r) * S.speed - Math.sin(r) * S.steer) * dt; R.position.y = at[1] + S.y; if (I.turn) R.rotation.y += I.turn * dt; m.groundY = at[1] + (S.scene.ground?.(R.position.z - S.z0, R.position.x - S.x0) ?? 0); if (!warm) S.scene.run?.(m, S, dt, R); if (S.looks) Object.assign(m, S.looks); m.update(dt, I);
   }
 }
 const INPUTS = ['fear', 'wet', 'turn', 'slopePitch', 'airU', 'vy', 'u', 'duck', 'bank'];

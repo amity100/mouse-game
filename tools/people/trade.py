@@ -80,6 +80,26 @@ def braces(T, over, name='apron', w=.17, cross=True, button='gold', low=.35):
     return join(out)
 
 
+def neckband(T, over, w=.15, name='shirt', n=20):
+    """the ribbed edge of a round neckline, laid along the edge that shirt(crew=..) has cut"""
+    V = over[0].V; e = V[np.abs(T.crewf(V)) < .02]; c = e.mean(0); a = np.degrees(np.arctan2(e[:, 0] - c[0], e[:, 2] - c[2])); P = []
+    for b in np.arange(n) * 360 / n - 180: d = np.abs((a - b + 180) % 360 - 180); q = np.exp(-(d / 12) ** 2) + 1e-9; P.append((e * q[:, None]).sum(0) / q.sum())
+    P = np.array(P)
+    for _ in range(2): P = P * .5 + (np.roll(P, 1, 0) + np.roll(P, -1, 0)) * .25
+    N = nrm((P - [0, c[1], T.W0['neck'][2, 3]]) * [1, 0, 1]) * .8 + [0, .75, 0]; P, N = np.concatenate([P, P[:1]]), np.concatenate([N, N[:1]]); V, F = band(P + nrm(N) * .03, N, w, .08, ends=False); return Mesh(V, F, mat(name), W=T.near(V, TRUNK + ('neck',)))
+
+
+def suspenders(T, over, name='strap', w=.15, x=1.05, fallen=0, metal='steel'):
+    """straps from the waistband over the shoulders to the small of the back; fallen: the one (1 left, -1 right) that has slipped off and hangs in a loop at the hip"""
+    sh = T.W0['shL'][:3, 3]; b = T.belt + .12; G = Ground(over); out = []
+    for k in (1, -1):
+        if k == fallen:
+            f, h = np.array(G.ray((x * k, b, 9), (0, 0, -1))[0]), np.array(G.ray((.7 * k, b, -9), (0, 0, 1))[0]); m = np.array([T.HIP * 0 + (T.rig.p['hipx'] + 1.55) * k, b - 2.7, .1]); u = np.linspace(0, 1, 11)[:, None]; C = curve(np.array([f + [0, .05, .05], f + [.35 * k, -.9, .28], m + [-.10 * k, .30, .75], m, m + [-.12 * k, .35, -.75], h + [.45 * k, -.85, -.25], h + [0, .05, -.05]]), 14); N = nrm(np.stack([C[:, 0] * .9, 0 * C[:, 0], C[:, 2]], 1)); q = [G.ray(p + n * 3, -n, 3.6) for p, n in zip(C, N)]; C = np.array([p if h_ is None else p + n * max(0, (h_[0] - p) @ n + .09) for p, n, h_ in zip(C, N, q)]); v, fc = band(C, N, w, .05); m_ = Mesh(v, fc, mat(name)); dn = smooth(b - .3, b - 2.4, v[:, 1])[:, None]; I = T.rig.idx; W = np.tile(T.w(hips=1), (len(v), 1)) * (1 - .45 * dn); W[:, I['hip' + ('L' if k > 0 else 'R')]] += .45 * dn[:, 0]; m_.A['W'] = W; out.append(m_)
+        else: pts = [(x * k, b, 2.2), (x * 1.08 * k, (sh[1] + b) / 2, 2.6), (sh[0] * .50 * k, sh[1] + .4, 1.6), (sh[0] * .52 * k, sh[1] + 1.4, -.2), (sh[0] * .46 * k, sh[1] + .3, -2.0), (.55 * k, (sh[1] + b) / 2, -2.4), (.62 * k, b, -2.2)]; out.append(strap(T, over, pts, w, name=name, n=18, bones=TRUNK, it=4))
+        p, n, _ = G.ray((x * k, b + .10, 9), (0, 0, -1)); d = T.disc(p + n * .06, n, .17, .08, 5, metal); d.A['W'] = np.tile(T.near(p[None], TRUNK), (len(d.V), 1)); out.append(d)
+    return join(out)
+
+
 def kerchief(T, over, name='scarf', r=.20, h=.30, az=0, drop=.30, tips=1.1, out=.30, up=.0):
     """a cloth rolled round the foot of the neck and knotted; az: where the knot sits (0 front, 90 their left); out: how far off the neck"""
     nk = T.W0['neck'][:3, 3]; G = Ground(over); n = 18; A = np.radians(az) + np.linspace(0, 2 * np.pi, n, endpoint=False); C = np.array([0, 0, nk[2]]); P = []

@@ -66,8 +66,9 @@ export const BOX = {
   },
   vein: (side) => ({ c: side === 'in' ? C.vein : mix(C.vein, C.earOut, 0.25), rough: 0.7, skin: 1, thin: 0.55, ao: 1 }),
   tail: (u, up, band, lk = 0.5) => ({ c: mix(mul(mix(mix(C.tail, C.skinRed, 0.5 * lk), C.tailLow, ss(0.35, -0.8, up) * 0.8), (0.93 + 0.12 * lk) * (1 - 0.1 * ss(0.12, 0, u))), C.tailBand, band * (0.35 + 0.65 * ss(-0.6, 0.4, up))), rough: 0.62, skin: 1, thin: 0.12 + 0.18 * u, ao: up < -0.3 ? 0.8 : 1 }),
-  scarf: (v, lift, j) => ({ c: j === 9 ? C.scarfFold : mix(C.scarfFold, mix(C.scarf, C.scarfLit, ss(0.024, 0.044, lift)), ss(0.004, 0.026, lift)), rough: 0.8, skin: 0, thin: 0.3, ao: lerp(0.6, 1, ss(0, 0.025, lift)) }),
-  lid: (up, j) => ({ c: j === 0 ? (up > 0 ? C.lash : [0.3, 0.2, 0.22]) : up > 0 ? mix(C.slate, C.dusk, 0.6) : mix(C.dusk, C.ash, 0.5), rough: 0.85, ao: j === 0 ? 0.7 : 1 }),
+  scarf: (v, lift, j) => ({ c: j === 9 ? C.scarfFold : mix(C.scarfFold, mix(C.scarf, C.scarfLit, ss(0.024, 0.044, lift)), ss(0.004, 0.026, lift)), rough: 0.8, skin: 0, thin: 0.3, ao: lerp(0.6, 1, ss(0, 0.025, lift)), clean: 0.55 }),
+  lid: (up, j) => ({ c: j === 0 ? (up > 0 ? C.lash : [0.3, 0.2, 0.22]) : up > 0 ? mix(C.slate, C.dusk, 0.6) : mix(C.dusk, C.ash, 0.5), rough: 0.85, ao: j === 0 ? 0.7 : 1, clean: j === 0 ? 1 : 0 }),
   whisker: (t) => ({ c: mix(C.cream, C.white, t), rough: 0.6, skin: 0, thin: 1, fur: 1 }),
-  tooth: { c: C.tooth, rough: 0.35, ao: 0.95 }, tongue: () => ({ c: C.tongue, rough: 0.45, skin: 1, thin: 0.3, ao: 0.85 }),
+  gum: { c: C.mouth, rough: 0.5, ao: 0.5, clean: 1 }, lip: { c: mix(C.cream, C.sand, 0.5), rough: 0.88, fur: 0.5 },
+  tooth: { c: C.tooth, rough: 0.35, ao: 0.95, clean: 1 }, tongue: () => ({ c: C.tongue, rough: 0.45, skin: 1, thin: 0.3, ao: 0.85, clean: 1 }),
 };
