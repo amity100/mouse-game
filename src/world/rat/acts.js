@@ -3,7 +3,7 @@
 // The body answers at once: whatever wind-up there is lasts one to three frames, and the change from the last state is carried over by rat.js.
 // (His units: about 0.8 of his body's length; times 2.64 = world units in the game.)
 import { clamp, lerp, smooth, ss, noise1, ease, TAU } from '../../engine/util.js';
-import { stand, carry, trunk, tuck, track, paws, hinds, tall, makePose, mixPose, copyPose } from './pose.js';
+import { stand, carry, trunk, tuck, track, paws, hinds, tall, flatOut, makePose, mixPose, copyPose } from './pose.js';
 import { wear } from './face.js';
 
 const _g = { v: 0, vx: 0, w: 0, dz: 0, dx: 0, da: 0, k: 1, slip: 0, hold: false }, TP = makePose(), sin = Math.sin, cos = Math.cos, abs = Math.abs, max = Math.max, min = Math.min, PI = Math.PI;
@@ -15,6 +15,9 @@ export const bump = (t, a, b) => (t <= a || t >= b ? 0 : sin(PI * (t - a) / (b -
 /** on between a and b, with soft edges of e seconds */
 export const win = (t, a, b, e = 0.1) => smooth((t - a) / e) * (1 - smooth((t - b + e) / e));
 /** what is over runs on as something else, without a pop: once t passes T */
+const SF = { lean: 0, air: 0, vy: 0, duck: 0, speed: 1, fear: 0 };
+/** the ride by the ordinary inputs, if nobody writes rat.surf */
+function surfOf(I, o) { SF.lean = clamp(-I.vx * 0.2 - I.bank * 1.6, -1, 1); SF.air = I.airY > 0.03 ? 1 : 0; SF.vy = I.vy; SF.duck = max(I.duck, o.duck ?? 0); SF.speed = clamp(I.v / 5); SF.fear = I.fear; return SF; }
 const after = (m, T, hl = 0.09) => { if (m.at(T)) m.cut(hl, 0.8); return m.stateTime >= T; };
 
 /**
@@ -32,13 +35,13 @@ function over(p, m, r, u, kick, str) {
 export const ACTS = {
   // ================================================================================================ running
   /** running at whatever speed the game says: standing, creeping, trotting, galloping, flat out. Braking hard he sits back on his heels */
-  run(p, m, t, dt) {
+  run: Object.assign((p, m, t, dt) => {
     const I = m.I; m.gait.step(dt, inputs(m)); m.gait.pose(p, _g, m.time + m.seed); carry(p, cos(m.phase));
     const br = m.brk = lerp(m.brk, clamp(-(I.acc + 9) / 22), 1 - Math.exp(-18 * dt));
     if (br > 0.01) { p.hipY -= 0.09 * br; p.pelvis -= 0.22 * br; p.lean += 0.25 * br; p.headP -= 0.05 * br; p.tailUp += 0.35 * br; p.earB -= 0.3 * br; p.pLz += 0.05 * br; p.pRz += 0.05 * br; }
     const go = clamp(I.acc / 26) * (1 - ss(5, 8, I.v)); if (go > 0.01) { p.rx -= 0.16 * go; p.nz += 0.03 * go; p.earB += 0.3 * go; }          // (off he goes: the nose lifts, the rump digs in)
     if (m.scrab > 0.01) { const s = m.scrab; p.fLy += 0.03 * s * abs(sin(m.time * 47)); p.fRy += 0.03 * s * abs(cos(m.time * 51)); p.pLz += 0.05 * s * sin(m.time * 53); p.pRz += 0.05 * s * cos(m.time * 49); p.hipX -= 0.04 * s * sin(m.time * 31); wear(p, 'scared', 0.5 * s); }
-  },
+  }, { enter(m, old) { if (old !== 'idle' && old !== 'stop' && old !== 'carry') { m.gait.take(m.pose); if (m.I.v > 1.5 && old !== 'air') m.gait.at(0.02); } } }),
   /** the same, the wedge carried high and proudly */
   carry(p, m, t, dt) { ACTS.run(p, m, t, dt); p.headP -= 0.1; p.nk += 0.16; p.tailUp += 0.12; wear(p, 'cheeky', 0.35); p.mouth = 0; },
   /** stopping dead: forelegs braced, rump down, all four feet skid and scrabble; everything loose flies on forwards; then he settles. o.look: seconds until he looks about */
@@ -106,13 +109,25 @@ export const ACTS = {
     p.fLx = (0.13 + 0.05 * kick) * k; p.fRx = -(0.13 + 0.05 * kick) * k; p.fLz = (-0.38 + 0.16 * kick) * k; p.fRz = (-0.34 + 0.16 * kick) * k; p.fLp = p.fRp = 2.55 * k; p.fLy = p.fRy = 0.045 * k; p.fLw = p.fRw = 0.3 * k;
     p.nk = lerp(0.42, 0.06, k); p.headP = 0.0 * k; p.nz = 0.02 * k; p.earB = lerp(0.1, 1.0, k); p.earS = 0.12 * k; p.earY = -0.3; p.tailUp = 0.03; p.tailW = 0.15; p.tailS = -0.3 * S; carry(p); wear(p, 'brave', 0.7 * k); p.earB = lerp(0.1, 1.0, k); p.eye = 0.95; p.lookY = 0.25 * k; p.whis = -0.6 * k;
   },
-  /** riding a tray like a sled. o or inputs: duck 0..1 (flat on the tray), airY > 0 (tray and rat hop: he grips the rim). steerV / bank throw him about */
+  /**
+   * Riding the silver tray (its middle = the root, its rim 0.93 of his size away and 0.08 high): sitting at the bow like the captain of a sled, forepaws on the rim, hind feet braced wide.
+   * The game writes rat.surf = { lean -1..1 (+ = to his right), air 0|1, vy, duck 0..1 (flat: something is coming at his head), speed 0..1, fear 0..1 } every frame
+   */
   surf(p, m, t, dt, o) {
-    const I = m.I, T = m.time, d = m.a = lerp(m.a, max(I.duck, o.duck ?? 0), 1 - Math.exp(-20 * dt)), a = m.b = lerp(m.b, clamp(max(I.airY, m.alt > 0.03 ? m.alt : 0) / 0.18), 1 - Math.exp(-30 * dt)), S = clamp(I.vx * 0.2 + I.bank * 1.6, -1.2, 1.2), b = (0.5 * sin(T * 21) + 0.5 * noise1(T * 13)) * clamp(I.v / 4) * (1 - a), g = max(a, 0.35 * d); stand(p); p.hs = 0.95;
-    trunk(p, -0.085 - 0.05 * d + 0.012 * b, -0.05 - 0.09 * d + 0.02 * b, 0.2 * (1 - d), -0.12 * (1 - d), 0.4); p.squash = 1 - 0.24 * d + 0.08 * a; p.up = 0.05 * a * (1 - d); p.rz = -0.42 * S * (1 - 0.6 * d); p.hipX = -0.07 * S; p.sway = 0.22 * S; p.twist = 0.12 * S; p.ry = 0.1 * S;
-    // the feet stay where they stand on the tray, spread wide; the outer leg is stretched
-    p.pLx = 0.085; p.pRx = -0.085; p.pLz = 0.06 + 0.05 * g; p.pRz = 0.06 + 0.05 * g; p.pLw = p.pRw = 0.35; p.gripL = p.gripR = 0.35 + 0.65 * g; p.fLx = 0.12; p.fRx = -0.12; p.fLz = 0.02; p.fRz = 0.02; p.fLw = p.fRw = 0.4; const lift = 0.05 * a * abs(sin(T * 26)); p.fLy = lift; p.fRy = 0.05 * a * abs(cos(T * 23)); p.fLp = p.fRp = 0.35 * a;
-    p.headP = -0.06 + 0.12 * d - 0.1 * a; p.nk = lerp(0.62, 0.1, d); p.headR = 0.18 * S; p.earB = lerp(0.12, 0.95, d) - 0.45 * a; p.earS = 0.12 + 0.2 * a; p.earY = -0.3; p.tailUp = 0.34 + 0.35 * a - 0.25 * d; p.tailS = -1.05 * S; p.tailC = 0.12; p.tailW = 0.35; p.tailK = 1.2; carry(p); wear(p, d > 0.5 ? 'strain' : 'brave', 0.6); p.earB = lerp(0.12, 0.95, d) - 0.45 * a; p.eye = lerp(1.15, 0.85, d) + 0.3 * a; p.mouth = 0.3 * a;
+    const I = m.I, Q = m.surf || surfOf(I, o), T = m.time, e = (r) => 1 - Math.exp(-r * dt), L = m.sfL = lerp(m.sfL, clamp(Q.lean || 0, -1, 1), e(26)), d = m.sfD = lerp(m.sfD, clamp(Q.duck || 0), e(30)), a = m.sfA = lerp(m.sfA, Q.air ? 1 : 0, e(Q.air ? 24 : 34)), f = clamp(Q.fear || 0), hi = 1 - d, vy = clamp(Q.vy || 0, -1, 1) * a;
+    const rat = (0.5 * sin(T * 33.9) + 0.5 * noise1(T * 15)) * (Q.speed ?? 1) * (1 - a), hum = noise1(T * 41) * (1 - a) * (Q.speed ?? 1); stand(p); p.hs = 0.92;          // (the joints of the tiles go by under him five times a second)
+    trunk(p, -0.115 + 0.01 * rat + 0.07 * a, 0.01 + 0.02 * rat + 0.05 * a, 0.3 + 0.12 * a, -0.2, 0.4); p.hipZ += 0.44 - 0.05 * a; p.squash = 1 + 0.05 * a; p.up = 0.004 * hum * hi; p.nk = 0.62; p.headP = -0.02;
+    const h0 = p.hipZ; flatOut(p, d); { const q = 1 / Math.sqrt(p.squash) * p.long; p.hipZ = lerp(h0, (h0 - 0.38) / q + 0.36, d); }          // (stretched out flat he must not grow over the rim)
+    const roll = m.root.rotation.order === 'YXZ' ? m.root.rotation.z : 0; p.rz = (0.5 * L - roll) * (1 - 0.8 * d); p.hipX = -0.06 * L * hi; p.sway = -0.24 * L; p.twist = -0.16 * L; p.ry = -0.1 * L; p.rx = -0.16 * vy * hi;
+    // paws on the rim (they slide along it as he leans), feet spread wide on the silver; in the air the feet come off it and only the paws hold on
+    const iv = 1 / Math.sqrt(p.squash), kx = iv * p.wide, kz = iv * p.long, th = -0.16 * L, R = 0.9, w = 0.25 + 0.05 * d; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, q = s * w + th * 0.6, x = R * sin(q) / kx, z = R * cos(q) / kz; if (i) { p.pRx = x + 0.134; p.pRz = z - 0.263; } else { p.pLx = x - 0.134; p.pLz = z - 0.263; } } p.pLy = p.pRy = 0.07 / p.squash; p.pLp = p.pRp = 0.35; p.pLw = p.pRw = 0.12; p.gripL = p.gripR = 0.95;
+    const kick = a * 0.1; hinds(p, 0.13 + 0.05 * d, 0, 0.4 + 0.02 * d, 0, 0.55 + 0.2 * d); p.fLx += 0.05 * max(0, L); p.fRx += 0.05 * min(0, L); p.fLy = kick * (0.8 + 0.4 * sin(T * 21)); p.fRy = kick * (0.8 + 0.4 * cos(T * 19)); p.fLp = p.fRp = 0.7 * a;
+    p.headP += (-0.14 * vy - 0.03 * rat) * hi; p.headY = -0.3 * L; p.headR = 0.1 * L; p.nz = 0.02;
+    p.tailUp = 0.22 - 0.2 * d + 0.5 * a; p.tailS = 0.55 * L; p.tailC = 0.06; p.tailW = 0.25; p.tailK = 0.9; carry(p);
+    // the face: set, then frightened; once he is really frightened (the tray turns him round: now we see it) he stares, and his eyes go back over his shoulder
+    wear(p, d > 0.5 ? 'strain' : 'brave', 0.7); p.earB = lerp(0.18, 1.05, d) - 0.3 * a * hi; p.earS = 0.1 + 0.15 * a; p.earY = -0.32; p.eye = lerp(1.18, 0.8, d) + 0.2 * a; p.mouth = 0.12 + 0.2 * a; p.cheek = 0.25 * abs(rat); p.whis = -0.6; p.lookY = 0.05;
+    const k = smooth((f - 0.25) / 0.65) * hi; if (k > 0.001) { wear(p, 'scared', k); p.earB = lerp(p.earB, 0.42, k); p.earS = lerp(p.earS, 0.42, k); p.earY = lerp(p.earY, 0.1, k); p.mouth = lerp(p.mouth, m.cheeseVisible ? 0.12 : 0.75 + 0.12 * hum, k * smooth((f - 0.5) / 0.4)); if (m.cheeseVisible) { p.pad = lerp(p.pad, 0.9, k); p.smile = lerp(p.smile, -0.7, k); } else p.tongue = 0.25 * k * f; p.headP -= 0.2 * k; p.nk += 0.22 * k; p.nz -= 0.04 * k; p.headR += 0.06 * hum * k; p.headY *= 1 - 0.7 * k; p.lookY = 0.1; p.pupil = lerp(p.pupil, -0.8, k); }
+    m.gust = (-0.2 * d * (Q.speed ?? 1) + (0.42 + 0.25 * noise1(T * 9)) * k * f) * max(I.v, 6 * (Q.speed ?? 1));          // (the ends of the scarf: along his back when he lies flat; up and out of his face when the wind comes from behind)
   },
 
   // ================================================================================================ hit

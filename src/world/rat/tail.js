@@ -4,7 +4,7 @@
 import { clamp, lerp, noise1 } from '../../engine/util.js';
 
 export class Tail {
-  constructor(n, len, r0, r1) { this.n = n; this.len = len; this.r0 = r0; this.r1 = r1; this.x = new Float64Array((n + 1) * 3); this.v = new Float64Array((n + 1) * 3); this.p = new Float64Array((n + 1) * 3); this.d = new Float64Array(n * 3); this.ready = false; this.bx = 0; this.by = 0; this.bz = 0; this.e = new Float64Array(n); this.a = new Float64Array(n); }
+  constructor(n, len, r0, r1) { this.n = n; this.len = len; this.r0 = r0; this.r1 = r1; this.x = new Float64Array((n + 1) * 3); this.v = new Float64Array((n + 1) * 3); this.p = new Float64Array((n + 1) * 3); this.d = new Float64Array(n * 3); this.ready = false; this.bx = 0; this.by = 0; this.bz = 0; this.e = new Float64Array(n); this.a = new Float64Array(n); this.g = new Float64Array(n + 1); this.hist = new Float64Array(64); this.way = 0; this.cell = -1; }
   reset() { this.ready = false; }
   /** o: { x, y, z: root; back, up, side: his axes (THREE.Vector3, world); S, ground, up0 (raised), curl, swing (to his left), whip, phase, wag, stiff, speed, time, held: null | [x, y, z] (somebody holds it), hi: at which link (n = the tip) } */
   step(dt, o) {
@@ -15,6 +15,8 @@ export class Tail {
       e += o.whip * 0.06 * Math.sin(o.phase - 1.6 - u * 4.4) * k; this.e[i] = clamp(e, -1.35, 2.6);
       this.a[i] = o.swing * (0.35 + 1.0 * u) + o.wag * Math.sin(o.time * 7 - u * 4) * k + 0.16 * noise1(o.time * 0.6 + u * 1.3) * u * (1 - 0.5 * run) + (0.08 + 0.2 * o.whip) * run * Math.sin(o.phase - 0.6 - u * 4.6) * k;          // (and a wave runs down it with every bound: what one sees from behind)
     }
+    // the floor under each link: he may just have climbed onto something, or come down from it, while the tail is still over the edge. (Heights every 0.08 of his size of way)
+    { const H = this.hist, C = 0.08; if (!this.ready) { H.fill(o.ground); this.way = 0; this.cell = 0; } this.way += o.go || 0; const c = Math.floor(this.way / C); if (Math.abs(c - this.cell) > 60) H.fill(o.ground); else while (this.cell < c) { this.cell++; H[this.cell & 63] = o.ground; } H[this.cell & 63] = o.ground; for (let i = 0; i <= n; i++) { const j = i * 3, d = clamp(((X[j] - o.x) * B.x + (X[j + 2] - o.z) * B.z) / S + 0.25, 0, 4.9), a = d / C, k = Math.floor(a); this.g[i] = this.ready ? Math.max(-1e9, lerp(H[(this.cell - k) & 63], H[(this.cell - k - 1) & 63], a - k)) : o.ground; } }
     if (!this.ready) { X[0] = o.x; X[1] = o.y; X[2] = o.z; for (let i = 0; i < n; i++) { this.dir(i, B, U, D); const j = i * 3; X[j + 3] = X[j] + _d[0] * seg; X[j + 4] = Math.max(o.ground + this.r(i + 1) * S, X[j + 1] + _d[1] * seg); X[j + 5] = X[j + 2] + _d[2] * seg; } V.fill(0); this.bx = o.x; this.by = o.y; this.bz = o.z; this.ready = true; }
     const m = Math.max(1, Math.min(6, Math.ceil(dt * 120 - 0.01))), h = dt / m; if (dt <= 0) return this.dirs(seg);
     const x0 = this.bx, y0 = this.by, z0 = this.bz, dy = (o.y - y0) * 0.8 / m, g = 24 * S * lerp(1, 0.42, run), air = Math.exp(-1.6 * h);
@@ -33,13 +35,13 @@ export class Tail {
         X[j - 3] += ax * c * wa; X[j - 2] += ay * c * wa; X[j - 1] += az * c * wa; X[j] -= ax * c * wb; X[j + 1] -= ay * c * wb; X[j + 2] -= az * c * wb;
       }
       for (let i = 1; i <= n; i++) {
-        const j = i * 3, fl = o.ground + this.r(i) * S;
+        const j = i * 3, fl = this.g[i] + this.r(i) * S;
         if (X[j + 1] < fl) { const sink = fl - X[j + 1]; X[j + 1] = fl; const f = Math.min(0.55, 0.12 + sink * 3 / S); X[j] += (P[j] - X[j]) * f * (1 - 0.7 * run); X[j + 2] += (P[j + 2] - X[j + 2]) * f * (1 - 0.7 * run); }          // it drags on the floor
         V[j] = (X[j] - P[j]) / h * air; V[j + 1] = (X[j + 1] - P[j + 1] - dy * (1 - 0.4 * i / n)) / h * air; V[j + 2] = (X[j + 2] - P[j + 2]) / h * air;
       }
     }
     // last: every link exactly as long as it is (from the root outwards)
-    for (let i = 1; i <= n; i++) { if (o.held) break; const j = i * 3; let ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1]; const l = seg / (Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6); X[j] = X[j - 3] + ax * l; X[j + 1] = Math.max(o.ground + this.r(i) * S * 0.9, X[j - 2] + ay * l); X[j + 2] = X[j - 1] + az * l; }
+    for (let i = 1; i <= n; i++) { if (o.held) break; const j = i * 3; let ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1]; const l = seg / (Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6); ax *= l; ay *= l; az *= l; const lo = this.g[i] + this.r(i) * S - X[j - 2]; if (ay < lo) { ay = Math.min(lo, seg); const q = Math.sqrt(Math.max(0, seg * seg - ay * ay)), w = Math.sqrt(ax * ax + az * az); if (w > 1e-6) { ax *= q / w; az *= q / w; } else { ax = B.x * q; az = B.z * q; } } X[j] = X[j - 3] + ax; X[j + 1] = X[j - 2] + ay; X[j + 2] = X[j - 1] + az; }
     this.bx = o.x; this.by = o.y; this.bz = o.z; this.dirs(seg);
   }
   /** a jump of the whole rat (a cut): carry the chain along */

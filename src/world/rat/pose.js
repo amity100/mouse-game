@@ -64,6 +64,12 @@ export function rear(p, k) {
   p.hipY = lerp(p.hipY, 0.335, k); p.hipZ = lerp(p.hipZ, 0.07, k); p.pelvis = lerp(p.pelvis, -1.12, k); p.lean = lerp(p.lean, 0.42, k);
   p.headP = p.headP + 0.78 * k * (1 - p.hs); p.ika = p.ika * (1 - smooth(k * 1.6)); tuck(p, k); p.tailUp = lerp(p.tailUp, 0, k);
 }
+/** flat on his belly, chin on the floor (k: 0..1): no higher than 0.24 of his size. Limbs: see acts.js. Writes the trunk, so call it after trunk() */
+export function flatOut(p, k) {
+  if (k <= 0) return p; const z = p.hipZ; copyTrunk(_f, p); trunk(p, -0.135, -0.125, 0.0, 0.03, 0.4); p.hipZ += z; for (const q of TRUNK) p[q] = _f[q] + (p[q] - _f[q]) * k;
+  p.squash = lerp(p.squash, 0.4, k); p.wide = lerp(p.wide, 0.84, k); p.long = lerp(p.long, 0.8, k); p.nk = lerp(p.nk, -0.34, k); p.ch = lerp(p.ch, 0, k); p.headP = lerp(p.headP, -0.02, k); p.hs = lerp(p.hs, 1, k); return p;
+}
+const TRUNK = ['hipY', 'hipZ', 'pelvis', 'lean'], _f = {}, copyTrunk = (a, b) => { for (const q of TRUNK) a[q] = b[q]; };
 /** a looping curve through evenly spaced values. u: 0..1 (any number) */
 export function cyc(a, u) {
   const n = a.length; u = (u - Math.floor(u)) * n; const i = u | 0, f = u - i, p0 = a[(i + n - 1) % n], p1 = a[i], p2 = a[(i + 1) % n], p3 = a[(i + 2) % n];

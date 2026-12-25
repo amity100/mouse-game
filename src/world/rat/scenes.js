@@ -11,12 +11,24 @@ export class Props {
   add(geo, color) { const g = geo.toNonIndexed(); g.computeVertexNormals(); const n = g.attributes.normal, c = new THREE.Color(color), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const k = 0.5 + 0.42 * n.getY(i) - 0.13 * n.getZ(i) + 0.09 * n.getX(i); a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); const m = new THREE.Mesh(g, this.mat); this.g.add(m); return m; }
   box(x0, x1, y0, y1, z0, z1, color = 0x8a5a38) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return this.add(g, color); }
   tube(a, b, r, color = 0x9a6a44, n = 10) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return this.add(g, color); }
-  tray(r = 2.5, color = 0xb8bcc4) { const g = new THREE.CylinderGeometry(r, r * 0.9, 0.16, 20); g.translate(0, 0.08, 0); const m = this.add(g, color), t = new THREE.TorusGeometry(r, 0.09, 6, 20); t.rotateX(Math.PI / 2); t.translate(0, 0.17, 0); m.add(new THREE.Mesh(this.add(t, color).geometry, this.mat)); this.g.remove(this.g.children[this.g.children.length - 1]); return m; }
+  /** the silver tray of the ride: 2.45 across the middle, its floor at 0.2 (he stands at 0.3), its rim at 0.5 */
+  tray(r = 2.45, color = 0xb8bcc4) { const f = new THREE.CylinderGeometry(r * 0.93, r * 0.86, 0.12, 14); f.translate(0, 0.14, 0); const m = this.add(f, color), w = new THREE.LatheGeometry([[0.9, 0.16], [0.97, 0.42], [1.02, 0.5], [1.02, 0.4], [0.95, 0.26], [0.88, 0.06]].map(([x, y]) => new THREE.Vector2(x * r, y)), 14), q = this.add(w, color); m.add(q); return m; }
 }
 
 const RUN = 17, still = (s, len, o, more) => ({ len, cues: [{ t: 0, s, speed: 0, o, ...more }] });
 /** the hand that holds him: goes up, then from side to side */
 const hand = (m, S, dt, R) => { const t = S.t, k = smooth(t / 0.3); R.position.y = 1.2 + 4.6 * k + 0.25 * Math.sin(t * 3); R.position.x = S.x0 + 1.5 * Math.sin(Math.max(0, t - 0.5) * 2.4) * smooth((t - 0.5) / 0.3); };
+
+/** the sled of src/film/kitchen.js: how the tray and he are moved there, and what the game tells him */
+function sled({ carve = 0, hop = null, duck = null, turn = null }) {
+  return (m, S, dt, R) => {
+    const t = S.t, F = S.sf || (S.sf = {}), damp = (a, b, r) => a + (b - a) * (1 - Math.exp(-r * dt)); if (t <= dt * 1.5) { F.roll = F.tilt = F.slew = F.duck = 0; F.yaw = 0; } m.surf = m.surf || { lean: 0, air: 0, vy: 0, duck: 0, speed: 1, fear: 0.4 };
+    const vx = carve ? 13 * Math.sin(t * 3.6) * smooth(t / 0.25) : 0, u = hop ? (t - hop[0]) / hop[1] : -1, air = u > 0 && u < 1, vy = air ? 1 - 2 * u : 0, y = air ? 4 * hop[2] * u * (1 - u) : 0, h = S.at[3] || 0; R.position.x -= Math.cos(h) * vx * dt; R.position.z += Math.sin(h) * vx * dt;
+    F.roll = damp(F.roll, clamp(vx / 13, -1, 1), 14); F.tilt = damp(F.tilt, air ? clamp(vy, -0.7, 1) * 0.42 : 0, air ? 16 : 9); F.slew = damp(F.slew, -F.roll * 0.5, 9); F.duck = damp(F.duck, duck && t > duck[0] && t < duck[1] ? 1 : 0, 16); F.yaw += (0.9 + vx * 0.16) * dt; const him = turn ? Math.PI * smooth((t - turn[0]) / (turn[1] - turn[0])) : 0;
+    S.y = y + 0.3; R.position.y = S.y; m.groundY = S.y; R.rotation.set(-F.tilt * 0.8, h + F.slew + him, -F.roll * 0.3, 'YXZ'); const q = m.surf; q.lean = F.roll; q.air = air ? 1 : 0; q.vy = vy; q.duck = F.duck; q.fear = turn && him > 0.3 ? 1 : 0.4;
+    if (S.tray) { S.tray.position.set(R.position.x - S.x0, y + (air ? 0.05 : 0), R.position.z - S.z0); S.tray.rotation.set(-F.tilt, 0, -F.roll * 0.13, 'YXZ'); }
+  };
+}
 
 export const SCENES = {
   // ------------------------------------------------------------------------------------------------ on the floor
@@ -47,8 +59,10 @@ export const SCENES = {
   scramble: { len: 1.8, props: (P) => P.box(-3, 3, 0, 2.3, 5.7, 16, 0x9a6a40), ground: (z) => (z > 5.6 ? 2.3 : 0), cues: [{ t: 0, s: 'run', speed: 12 }, { t: 0.35, s: 'scramble', d: 0.05, o: { T: 0.8, h: 2.3 }, up: { T: 0.8, y: 2.3, slow: true }, speed: 1.4 }, { t: 1.15, s: 'run', d: 0.09, speed: 12, ramp: 0.2 }] },
   squeeze: { len: 1.5, props: (P) => { P.box(-4, -0.72, 0, 3, 4, 9, 0x7a5236); P.box(0.72, 4, 0, 3, 4, 9, 0x7a5236); }, cues: [{ t: 0, s: 'run', speed: 12 }, { t: 0.2, s: 'squeeze', d: 0.08, speed: 7, ramp: 0.1 }, { t: 1.0, s: 'run', d: 0.09, speed: 14, ramp: 0.1 }] },
   wall: { len: 1.4, fixed: true, props: (P) => P.box(2.2, 2.6, 0, 7, 3, 16, 0x7a5a48), cues: [{ t: 0, s: 'run', speed: RUN }, { t: 0.25, s: 'wall', d: 0.07, o: { side: 1 } }, { t: 0.75, s: 'air', d: 0.06, o: { }, jump: { T: 0.42, H: 1.0, to: 0 } }, { t: 1.17, s: 'run', d: 0.07, land: 0.8 }], run(m, S, dt, R) { const t = S.t; if (t > 0.13 && t < 0.25) { const k = smooth((t - 0.13) / 0.12); R.position.x = S.x0 + 2.15 * k; R.position.y = 1.7 * k; S.y = R.position.y; } else if (t >= 0.25 && t < 0.75) { R.position.x = S.x0 + 2.2; S.y = 1.7 + 0.6 * Math.sin(Math.PI * (t - 0.25) / 0.5); R.position.y = S.y; m.groundY = -1e9; } else if (t >= 0.75) { m.groundY = 0; R.position.x = S.x0 + 2.2 * (1 - smooth((t - 0.75) / 0.42)); } } },
-  surf: { len: 3, props: (P, S) => { S.tray = P.tray(); }, ground: () => 0.2, cues: [{ t: 0, s: 'surf', speed: 20 }], run(m, S, dt, R) { const t = S.t; S.in.steerV = 10 * Math.sin(t * 3.4) * smooth(t / 0.3); S.in.bank = 0.1 * Math.sin(t * 3.4); R.position.x += S.in.steerV * dt; const hop = (t % 1.5) / 0.4 - 2.6, y = hop > 0 && hop < 1 ? 4 * 0.9 * hop * (1 - hop) : 0; S.in.airY = y; S.in.duck = 0; S.y = 0.2 + y; R.position.y = S.y; if (S.tray) { S.tray.position.set(R.position.x - S.x0, y, R.position.z - S.z0); S.tray.rotation.z = -0.018 * S.in.steerV; } } },
-  surfduck: { len: 1.6, props: (P, S) => { S.tray = P.tray(); P.box(-5, 5, 1.5, 1.9, 9, 14, 0x8a5a38); }, ground: () => 0.2, cues: [{ t: 0, s: 'surf', speed: 20 }, { t: 0.2, duck: 1 }, { t: 0.95, duck: 0 }], run(m, S, dt, R) { S.y = 0.2; R.position.y = 0.2; if (S.tray) S.tray.position.set(R.position.x - S.x0, 0, R.position.z - S.z0); } },
+  surf: { way: true, len: 3.2, props: (P, S) => { S.tray = P.tray(); }, ground: () => 0.3, cues: [{ t: 0, s: 'surf', speed: 25 }], run: sled({ carve: 1 }) },
+  surfhop: { way: true, len: 1.4, props: (P, S) => { S.tray = P.tray(); }, ground: () => 0.3, cues: [{ t: 0, s: 'surf', speed: 25 }, { t: 0.95, land: 1 }], run: sled({ hop: [0.3, 0.65, 3] }), followY: 0.6 },
+  surfduck: { way: true, len: 1.6, props: (P, S) => { S.tray = P.tray(); P.box(-5, 5, 1.25, 1.9, 9, 14, 0x8a5a38); }, ground: () => 0.3, cues: [{ t: 0, s: 'surf', speed: 25 }], run: sled({ duck: [0.15, 0.95] }) },
+  surfend: { way: true, len: 1.2, props: (P, S) => { S.tray = P.tray(); }, ground: () => 0.3, fixed: true, cues: [{ t: 0, s: 'surf', speed: 25 }], run: sled({ turn: [0.15, 0.67] }) },
   // ------------------------------------------------------------------------------------------------ hit
   roll: { len: 1.3, cues: [{ t: 0, s: 'run', speed: RUN }, { t: 0.2, s: 'roll', d: 0.05, o: { T: 0.5, side: 1 }, speed: 12 }, { t: 0.72, s: 'run', d: 0.08, speed: RUN, ramp: 0.2 }] },
   tumble: { len: 1.2, cues: [{ t: 0, s: 'run', speed: RUN }, { t: 0.2, s: 'tumble', d: 0.05, o: { spin: -1.6 }, speed: 9, jump: { T: 0.6, H: 2.0 } }, { t: 0.8, s: 'flat', d: 0.04, o: { T: 0.2 }, speed: 0 }] },
@@ -97,7 +111,7 @@ export class Play {
   }
   tick(dt, warm = false) {
     const S = this, m = S.m, R = m.root, at = S.at, Q = S.scene.cues; S.t += dt; if (!warm) while (S.i + 1 < Q.length && Q[S.i + 1].t <= S.t) S.cue(Q[++S.i]);
-    if (S.ramp) { S.rt += dt; const k = clamp(S.rt / S.ramp); S.speed = lerp(S.from, S.to, k); if (k >= 1) S.ramp = 0; } S.steer = 0; const r = R.rotation.y;
+    if (S.ramp) { S.rt += dt; const k = clamp(S.rt / S.ramp); S.speed = lerp(S.from, S.to, k); if (k >= 1) S.ramp = 0; } S.steer = 0; const r = S.scene.way ? at[3] || 0 : R.rotation.y;          // (way: which way he goes has nothing to do with where he looks)
     if (S.dart) { const D = S.dart, e = (q) => 1 - (1 - q) ** 2.2, a = e(clamp(D.t / D.T)); D.t += dt; const b = e(clamp(D.t / D.T)); S.steer = -D.d * (b - a) / dt; if (D.t >= D.T) S.dart = null; }
     const I = S.in; I.speed = S.speed; I.steerV = S.steer; if (S.air) { const A = S.air; A.t += dt; const u = clamp(A.t / A.T); S.y = lerp(A.y0, A.y1, u) + 4 * A.H * u * (1 - u); I.u = I.airU = u; I.vy = 1 - 2 * u; if (u >= 1) { S.air = null; S.y = A.y1; } }
     if (S.rise) { const A = S.rise; A.t += dt; const u = clamp(A.t / A.T); S.y = lerp(A.y0, A.y1, A.slow ? smooth((u - 0.5) / 0.5) : smooth(u)); if (u >= 1) S.rise = null; }
