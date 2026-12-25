@@ -22,9 +22,9 @@ const SLIDE_MAX = 1.5, COYOTE = 0.1;
 const sticky = (u) => { const n = Math.round(u), f = u - n, a = Math.abs(f); return n + Math.sign(f) * (a <= 0.15 ? 0 : ((a - 0.15) / 0.35) * 0.5); };
 
 export class Player {
-  constructor() { this.listeners = []; this._lane = 0; this.reset(); }
+  constructor() { this.listeners = []; this._lane = 0; this.soft = 1; this.lw = L.lane; this.reset(); }      // (soft: below 1 he drifts after the finger - on the sled. lw: how far apart the three lines are just now)
   reset(lane = 0) {
-    this._lane = lane; this.tx = this.x = lane * L.lane; this.vx = 0; this.ax = 0; this.grip = null;
+    this._lane = lane; this.tx = this.x = lane * this.lw; this.vx = 0; this.ax = 0; this.grip = null;
     this.y = 0; this.vy = 0; this.air = false; this.airT = 0; this.floor = 0; this.dropT = 9;      // floor: the top of whatever is under him just now (the clip says)
     this.slideT = -1; this.slideAge = 0; this.buffer = null; this.bufferT = 0;
     this.upHeld = false; this.downHeld = false;
@@ -37,14 +37,16 @@ export class Player {
   get sliding() { return this.slideT >= 0; }
   get height() { return this.sliding ? 0.75 : 1.6; }
   get lane() { return this._lane; }
-  set lane(n) { this._lane = clamp(Math.round(n), -1, 1); this.tx = this._lane * L.lane; this.grip = null; }
+  set lane(n) { this._lane = clamp(Math.round(n), -1, 1); this.tx = this._lane * this.lw; this.grip = null; }
+  /** the way is wider (or narrower) from here on: the three lines move apart, he goes over to his own */
+  set width(w) { if (w === this.lw) return; this.lw = w; this.tx = this._lane * w; this.grip = null; }
   /** one clean move: 'left' | 'right' | 'up' | 'down' in his own frame (a key, a flick, the tools' autopilot) */
   input(dir) {
     if (dir === 'left' || dir === 'right') {
       if (this.locked) return;      // (a climb: the lines are the script's; a jump or a slide still answers)
       const d = dir === 'left' ? -1 : 1, n = this._lane + d; this.grip = null;
-      if (n < -1 || n > 1) { this.tx = this._lane * L.lane; this.x += d * 0.22; this.emit('bump', d); return; }
-      this._lane = n; this.tx = n * L.lane; this.emit('lane', d);
+      if (n < -1 || n > 1) { this.tx = this._lane * this.lw; this.x += d * 0.22; this.emit('bump', d); return; }
+      this._lane = n; this.tx = n * this.lw; this.emit('lane', d);
     } else if (dir === 'up') {
       if (!this.air || (this.dropT < COYOTE && this.vy <= 0)) this._jump(); else { this.buffer = 'up'; this.bufferT = BUFFER; }
     } else if (dir === 'down') {
@@ -57,7 +59,7 @@ export class Player {
   steer(u, fresh = false) {
     if (this.locked) { this.grip = null; return; }
     if (!this.grip || fresh) this.grip = { base: this._lane - (fresh ? 0 : sticky(u)), out: false };      // (taken hold of again after a rewind or a script: from where he is, no jump)
-    const g = this.grip, want = g.base + sticky(u), t = clamp(want, -EDGE, EDGE); this.tx = t * L.lane;
+    const g = this.grip, want = g.base + sticky(u), t = clamp(want, -EDGE, EDGE); this.tx = t * this.lw;
     const n = clamp(Math.round(t), -1, 1), out = Math.abs(want) > 1.55;
     if (n !== this._lane) { const d = Math.sign(n - this._lane); this._lane = n; this.emit('lane', d); }
     if (out && !g.out) this.emit('bump', Math.sign(want));
@@ -68,9 +70,9 @@ export class Player {
   /** the finger is off the glass (v: how fast it was still going, lanes/s): he settles into the nearest line - or on into the next, if it was thrown that way */
   letGo(v = 0) {
     if (!this.grip) return; this.grip = null;
-    const t = this.tx / L.lane, n = clamp(Math.round(t + clamp(v * 0.05, -0.45, 0.45)), -1, 1);
+    const t = this.tx / this.lw, n = clamp(Math.round(t + clamp(v * 0.05, -0.45, 0.45)), -1, 1);
     if (n !== this._lane) { const d = Math.sign(n - this._lane); this._lane = n; this.emit('lane', d); }
-    this.tx = this._lane * L.lane;
+    this.tx = this._lane * this.lw;
   }
   /** a leap of T seconds (a longer one goes a little higher, and floats) */
   _jump(T = JUMP_T) {
@@ -82,7 +84,7 @@ export class Player {
   update(dt) {
     // sideways: a critically damped spring, solved exactly (the same at any frame rate)
     if (dt > 0) {
-      const w = this.air ? W.air : this.sliding ? W.slide : W.run, d = this.x - this.tx, v0 = this.vx, k = (v0 + w * d) * dt, e = Math.exp(-w * dt);
+      const w = (this.air ? W.air : this.sliding ? W.slide : W.run) * this.soft, d = this.x - this.tx, v0 = this.vx, k = (v0 + w * d) * dt, e = Math.exp(-w * dt);
       this.vx = (v0 - w * k) * e; this.x = this.tx + (d + k) * e; this.ax = (this.vx - v0) / dt;
       if (Math.abs(this.x - this.tx) < 1e-4 && Math.abs(this.vx) < 1e-3) { this.x = this.tx; this.vx = 0; }
     }
