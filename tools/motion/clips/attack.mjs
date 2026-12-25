@@ -1,18 +1,20 @@
 // Blows at the rat, throws, falls. Every recipe marks when it hits (hit) or lets go (release) and the top of the wind-up (hold).
-import { book, retarget, best, amp, ampHips, turn, when, mark, hand, palmOf, fist, shift, shiftFoot, join, layer, face, carry, scaleTurn, curve, mq, FPS } from './kit.mjs';
-const clip = book('attack.mjs'), { lerp, ss, add, sub, mul, qmul, qfromEuler } = mq, RAD = Math.PI / 180;
+import { book, retarget, best, amp, ampHips, turn, when, mark, snap, bounce, hand, palmOf, fist, shift, shiftFoot, join, layer, face, carry, scaleTurn, curve, mq, FPS } from './kit.mjs';
+const clip = book('attack.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qfromEuler } = mq, RAD = Math.PI / 180;
 const speedOf = (b) => (X, f, m) => { const A = m.fk(Math.max(0, f - 1)), B = m.fk(Math.min(m.n - 1, f + 1)); return Math.hypot(...B.P[b].map((x, i) => x - A.P[b][i])); }, fast = speedOf(12);
 const rage = { mouth: [[0, 0.3], [0.5, 0.7], [1.3, 1.1], [1.9, 0.5]], brow: [[0, 0.9], [2, 0.8]], eye: [[0, 1.2], [1.2, 1.35], [2, 1.15]] };
 
 // ---------------------------------------------------------------------------------------------------------------- blows
-clip('smash_a', { tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'both hands high over the head, down to the floor', face: rage }, () => { const m = retarget('79_01', { from: 1.7, to: 3.8 }); return mark(m, { hold: when(m, 0.3, 1.0, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.0, 1.4, (X) => -X.P[12][1] - X.P[8][1]) }); });
+clip('smash_a', { local: true, tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'both hands high over the head, down to the floor', face: rage }, () => { const m = retarget('79_01', { from: 1.7, to: 3.8 }), hold = when(m, 0.3, 1.0, (X) => X.P[12][1] + X.P[8][1]), hit = when(m, 1.0, 1.4, (X) => -X.P[12][1] - X.P[8][1]); return bounce(snap(mark(m, { hold, hit }), hit, { of: 'palms', at: hold }), hit, 0.9); });
 clip('smash_b', { local: true, tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'heaves it up behind his head and slams it down, the whole back goes with it, deep into the knees', face: rage }, () => {
   // (80_71 chops wood on a block at hip height; ours hits the floor: hips, knees and back go down the rest of the way)
   const m = face(retarget('80_71', { from: 5.5, to: 6.62 })), up = when(m, 0.2, 0.62, (X) => X.P[12][1] + X.P[8][1]), hit = up + 0.27, g = m.warp([[0, 0], [up, up], [up + 0.07, up + 0.1], [up + 0.13, up + 0.18], [0.74, hit], [1.0, hit + 0.42], [1.12, hit + 0.62]]), e = hit + 0.12, end = g.dur;
   shift(g, [[0, [0, -0.6, 0]], [up - 0.05, [0, 0.35, 0.9]], [up + 0.05, [0, 0.3, 0.8]], [hit, [0, -4.4, -2.2]], [e, [0, -4.7, -2.3]], [e + 0.3, [0, -2.6, -1.2]], [end, [0, -0.2, 0]]]);
   turn(g, 'hips', [[0, [0, 0, 0]], [up, [-9, 0, 0]], [hit, [34, 0, 0]], [e, [36, 0, 0]], [e + 0.35, [16, 0, 0]], [end, [2, 0, 0]]]); turn(g, 'spine', [[0, [0, 0, 0]], [up, [-9, 0, 0]], [hit, [16, 0, 0]], [e + 0.3, [8, 0, 0]], [end, [0, 0, 0]]]); turn(g, 'chest', [[0, [0, 0, 0]], [up, [-8, 0, 0]], [hit, [14, 0, 0]], [e + 0.3, [6, 0, 0]], [end, [0, 0, 0]]]); turn(g, 'head', [[0, [0, 0, 0]], [up, [12, 0, 0]], [hit, [-30, 0, 0]], [e + 0.3, [-14, 0, 0]], [end, [0, 0, 0]]]);
-  for (const s of [0, 1]) hand(g, s, () => ({ p: [s ? -0.35 : 0.5, s ? 2.1 : 2.9, 8.8], out: [s ? -0.8 : 0.8, 0.6, 0] }), [[up + 0.06, 0], [hit, 1], [e, 1], [e + 0.3, 0]]);
-  return mark(g, { hold: up, hit });
+  // the hands: from behind his head over the top and down, faster and faster until the floor stops them; the pan trails behind them and whips through at the end
+  const T0 = up - 0.01, X0 = g.fk(g.frame(T0)), c0 = mul(add(palmOf(g, X0, 0), palmOf(g, X0, 1)), 0.5), S = (t) => clamp((t - T0) / (hit - T0)) ** 1.8, arc = curve([[0, c0], [0.3, [0, 25.6, 6]], [0.66, [0, 16.5, 11.6]], [1, [0.05, 2.5, 8.8]]]), way = curve([[0, 132], [0.35, 116], [0.72, 78], [1, -7]]);
+  for (const s of [0, 1]) hand(g, s, (t) => { const u = S(t), p = arc(u), a = way(u) * RAD, tool = [0, Math.sin(a), Math.cos(a)], fingers = [0, -Math.cos(a), Math.sin(a)]; return { p: add(p, add([s ? -0.4 : 0.4, 0, 0], mul(tool, s ? 0.45 : -0.45))), q: fist(s, tool, fingers), out: [s ? -0.8 : 0.8, 0.6, 0] }; }, [[up - 0.1, 0], [up + 0.03, 1], [e, 1], [e + 0.3, 0]]);
+  return bounce(mark(g, { hold: up, hit }), hit, 0.9);
 });
 clip('sweep_a', { tags: ['sweep', 'attack', 'two-hands', 'low'], root: 'path', desc: 'a long low swing across the floor, round behind him and through', face: rage }, () => {
   const m = retarget('64_01', { from: 1.2, to: 4.2 }), low = (X) => -X.P[12][1] - X.P[8][1]; return mark(m, { hold: when(m, 0.3, 1.2, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.2, 1.9, low) });
@@ -22,7 +24,7 @@ clip('sweep_floor', { local: true, tags: ['sweep', 'attack', 'one-hand', 'low'],
   shift(m, [[0, [0, 0, 0]], [0.4, [0.4, -2.6, -1]], [hold, [0.7, -4.2, -1.8]], [hit, [0, -4.6, -1.8]], [0.86, [-0.8, -3.4, -1.2]], [end, [0, 0, 0]]]);
   turn(m, 'hips', [[0, [0, 0, 0]], [hold, [22, 6, 0]], [hit, [26, 0, 0]], [0.86, [20, -6, 0]], [end, [0, 0, 0]]]); turn(m, 'spine', [[0, [0, 0, 0]], [hold, [8, 6, 0]], [hit, [12, 0, 0]], [0.86, [10, -8, 0]], [end, [0, 0, 0]]]); turn(m, 'chest', [[0, [0, 0, 0]], [hold, [6, 6, 0]], [hit, [12, 0, 0]], [0.9, [6, -8, 0]], [end, [0, 0, 0]]]); turn(m, 'head', [[0, [0, 0, 0]], [hold, [-22, -10, 0]], [hit, [-34, 0, 0]], [0.9, [-18, 10, 0]], [end, [0, 0, 0]]]);
   // the hand skims the floor in one long arc from outside his left foot to far out on the right
-  const arc = curve([[0.42, [5.6, 5.6, 4.5]], [hold, [5.4, 3.0, 6.4]], [hit, [0, 2.0, 9.6]], [0.76, [-5.5, 2.2, 8.4]], [0.86, [-9.8, 4.2, 3.6]]]), way = curve([[0.42, [0.75, 0.1, -0.6]], [hold, [1, 0, -0.1]], [hit, [0.42, -0.04, 0.9]], [0.76, [-0.5, 0, 0.86]], [0.86, [-0.95, 0.15, 0.3]], [0.96, [-0.8, 0.5, 0.1]]]);
+  const arc = curve([[0.42, [5.6, 5.6, 4.5]], [hold, [5.4, 3.0, 6.4]], [0.63, [3.5, 2.2, 8.6]], [hit, [0, 2.0, 9.6]], [0.73, [-4.5, 2.1, 8.9]], [0.8, [-8.6, 3.2, 5.6]], [0.9, [-10, 5.2, 2.0]]]), way = curve([[0.42, [0.75, 0.1, -0.6]], [hold, [1, 0, -0.1]], [0.63, [0.86, -0.02, 0.5]], [hit, [0.42, -0.04, 0.9]], [0.73, [-0.32, 0, 0.94]], [0.8, [-0.86, 0.06, 0.5]], [0.9, [-0.95, 0.3, 0.1]]]);
   hand(m, 1, (t) => ({ p: arc(t), q: fist(1, way(t), [arc(t)[0] * 0.05, -1, 0.35]), out: [-0.8, 1.2, 0] }), [[0.3, 0], [0.48, 1], [0.8, 1], [0.96, 0]]); return mark(m, { hold, hit });
 });
 

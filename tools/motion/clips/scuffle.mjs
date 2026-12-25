@@ -1,5 +1,5 @@
 // Two men after the same rat: they grab at the floor, bump their heads, and strike low from the side with a rolling pin.
-import { book, retarget, best, amp, ampHips, turn, turnFoot, flatFoot, knees, shift, shiftFoot, hand, palmTo, palmOf, footTo, frozen, living, free, pitchTo, scaleTurn, straight, handQ, fist, carry, face, plant, join, layer, mark, when, curve, series, keysOf, mq, FPS } from './kit.mjs';
+import { book, retarget, best, amp, ampHips, turn, turnFoot, flatFoot, snap, bounce, knees, shift, shiftFoot, hand, palmTo, palmOf, footTo, frozen, living, free, pitchTo, scaleTurn, straight, handQ, fist, carry, face, plant, join, layer, mark, when, curve, series, keysOf, mq, FPS } from './kit.mjs';
 import { UPPER, ARMS } from '../rig.mjs';
 const clip = book('scuffle.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qconj, qrot, qfromEuler, qslerp } = mq, RAD = Math.PI / 180;
 const eager = { mouth: [[0, 0.2], [0.3, 0.7], [1, 0.4]], brow: [[0, 0.7], [1.2, 0.4]], eye: [[0, 1.3], [1.2, 1.2]] };
@@ -30,7 +30,7 @@ const pounce = (end, o = {}) => {
   shiftFoot(m, 0, [[0, [0.4, 0, o.lead ?? 0.9]]]); shiftFoot(m, 1, [[0, [-0.8, 0, -(o.lead ?? 0.9) * 0.6]]]); for (const s of [0, 1]) turnFoot(m, s, [[0, 12]]); knees(m, [[0, 6], [HIT, 26]]);
   const h = m.getP(0), P = curve([[0, [h[1] - 0.75, h[2]]], [0.1, [h[1] - 0.55, h[2] - 0.2]], [0.26, [h[1] - 1.6, h[2] - 2.2]], [HIT, [7.7, -3.4]], [end, [7.4, -3.6]]]); carry(m, (t, p) => { const [y, z] = P(t); return [lerp(p[0], 0, ss(0.1, HIT, t)), y, z]; }, 0);
   pitchTo(m, { hips: [[0, 0], [0.12, -4], [0.28, 20], [HIT, 34]], spine: [[0, 5], [0.12, -4], [0.28, 44], [HIT, 66]], chest: [[0, 5], [0.12, -8], [0.28, 50], [HIT, 72]], neck: [[0, 20], [0.12, 10], [0.28, 50], [HIT, 62]], head: [[0, 24], [0.12, 20], [0.28, 46], [HIT, 56]] }, [[0, 0], [0.12, 1]], [[0, 0], [0.3, 0.9]]);
-  const X = m.fk(m.frame(HIT)), top = add(X.P[4], add(qrot(X.Q[4], [0, 2.35, 0]), [0, 0, 2.35])), dz = SPOT - top[2]; carry(m, (t, p) => [p[0], p[1], p[2] + dz * ss(0.1, HIT, t)], 0); m.meta.headAt = top.map((x) => +x.toFixed(2)); return m;
+  const X = m.fk(m.frame(HIT)), top = add(X.P[4], add(qrot(X.Q[4], [0, 2.35, 0]), [0, 0, 2.35])), dz = SPOT - top[2]; carry(m, (t, p) => [p[0], p[1], p[2] + dz * ss(0.1, HIT, t)], 0); return snap(m, HIT, { of: 'head', keep: 0.8, at: 0.1 });
 };
 /** both palms on the forehead */
 const ouch = (m, w, sides = [0, 1]) => { for (const s of sides) { const g = s ? -1 : 1; hand(m, s, (t, X) => { const H = X.Q[4]; return { p: add(X.P[4], qrot(H, [g * 1.25, 3.5, 2.55])), q: qmul(H, handQ([-g * 0.5, 0.82, -0.2], [-g * 0.2, -0.12, -1])), out: qrot(H, [g * 1.3, -1, 0.4]) }; }, w); } return m; };
