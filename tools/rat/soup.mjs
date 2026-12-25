@@ -53,7 +53,8 @@ export function packSoup(S, extra = null) {
     for (let c = 0; c < 3; c++) { pos[i * 3 + c] = Math.round(65535 * (v.p[c] - mn[c]) / (mx[c] - mn[c] || 1)); nor[i * 3 + c] = Math.max(-127, Math.min(127, Math.round(127 * v.n[c] / l))); }
     mat[i * 4] = ids[i]; mat[i * 4 + 1] = ids[i]; mat[i * 4 + 3] = v.tone;
     let acc = 0; const w = weights(S.rig, v.w); for (let t = 0; t < 4; t++) { const e = w[t]; si[i * 4 + t] = e ? e[0] : 0; const q = t === 0 ? 0 : e ? Math.round(255 * e[1]) : 0; sw[i * 4 + t] = q; acc += q; } sw[i * 4] = 255 - acc;
-    misc[i * 4] = Math.round(255 * Math.max(0, Math.min(1, v.ao))); misc[i * 4 + 1] = Math.round(255 * Math.max(0, Math.min(1, v.thin))); misc[i * 4 + 2] = Math.round(255 * v.fur);
+    misc[i * 4] = Math.round(255 * (0.75 + 0.25 * Math.max(0, Math.min(1, v.ao))));          // (the light of the place does the shading: never darker than 0.75)
+    misc[i * 4 + 1] = Math.round(255 * Math.max(0, Math.min(1, v.thin))); misc[i * 4 + 2] = Math.round(255 * v.fur);
   }
   return { nv, ni, bmin: mn, bmax: mx, wide: nv > 65535, flow: false, mats, bones: S.rig.export(), extra, buffers: [pos, nor, mat, si, sw, misc, nv > 65535 ? new Uint32Array(S.tri) : new Uint16Array(S.tri)], step };
 }

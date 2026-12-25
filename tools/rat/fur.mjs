@@ -47,10 +47,11 @@ export function tufts(S, { body, head, wOf, toHead, lo }) {
   const coatAt = (t) => coat(t.p, t.n, [0.5, 0.5]);
 
   S.name('tufts');
-  // ---- the rump: long pale guard hairs that run out over the edge, above and beside the tail
-  run(scatter(body, (p, n) => box(p[2], -0.64, -0.42) * box(p[1], 0.36, 0.69) * (0.15 + 0.85 * box(Math.abs(p[0]), 0.09, 0.24)), 30, 0.052), (t) => { const s = Math.sign(t.p[0]) || 1, L = R.r(0.09, 0.17); return { d: lay(t.n, [s * 0.22, -0.75, -0.62], 0.42, 0.12), L, W: R.r(0.009, 0.014), c0: coatAt(t), c1: mix(mix(coatAt(t), C.steel, 0.35), C.cream, 0.12 + 0.55 * R() * box(t.p[2], -0.7, -0.52, 0.06)), bend: [0, -0.18 * L, 0], segs: seg }; });
+  // ---- the rump: long guard hairs that run out over its rear edge, above and beside the tail (nothing lies on the big planes in front of it)
+  run(scatter(body, (p, n) => box(p[2], -0.7, -0.5, 0.05) * box(p[1], 0.34, 0.7) * box(-n[2], 0.25, 1.2, 0.3) * (0.1 + 0.9 * box(Math.abs(p[0]), 0.07, 0.24)), 26, 0.045), (t) => { const s = Math.sign(t.p[0]) || 1, L = R.r(0.07, 0.14); return { d: lay(t.n, [s * 0.3, -0.9, -0.5], 0.3, 0.12), L, W: R.r(0.009, 0.014), c0: coatAt(t), c1: mix(mix(coatAt(t), C.steel, 0.45), C.cream, 0.35 * R()), bend: [0, -0.16 * L, 0], segs: seg }; });
+  run(scatter(body, (p, n) => box(p[2], -0.62, -0.3, 0.05) * box(p[1], 0.5, 0.75) * box(Math.abs(n[0]), 0.35, 0.9, 0.2), 14, 0.05), (t) => { const s = Math.sign(t.p[0]) || 1, L = R.r(0.05, 0.1); return { d: lay(t.n, [s * 0.35, -0.35, -1], 0.24, 0.1), L, W: R.r(0.008, 0.012), c0: coatAt(t), c1: mix(coatAt(t), C.steel, 0.3 + 0.5 * R()), segs: 1 }; });
   // ---- the ridge of the back: short, upright
-  run(scatter(body, (p) => box(Math.abs(p[0]), -0.1, 0.045) * box(p[1], 0.6, 0.8) * box(p[2], -0.56, 0.06), 17, 0.04), (t) => ({ d: lay(t.n, [0, -0.05, -1], 0.42, 0.14), L: R.r(0.05, 0.085), W: R.r(0.007, 0.011), c0: coatAt(t), c1: mix(C.steel, C.white, 0.35 + 0.5 * R()), segs: 1 }));
+  run(scatter(body, (p) => box(Math.abs(p[0]), -0.1, 0.045) * box(p[1], 0.6, 0.8) * box(p[2], -0.56, 0.06), 17, 0.04), (t) => ({ d: lay(t.n, [0, -0.05, -1], 0.42, 0.14), L: R.r(0.05, 0.085), W: R.r(0.007, 0.011), c0: coatAt(t), c1: mix(coatAt(t), C.steel, 0.4 + 0.6 * R()), segs: 1 }));
   // ---- the side of the back: a few, almost flat
   run(scatter(body, (p) => box(Math.abs(p[0]), 0.1, 0.24) * box(p[1], 0.46, 0.68) * box(p[2], -0.45, 0.02), 20, 0.075), (t) => ({ d: lay(t.n, [0, -0.45, -1], 0.13, 0.12), L: R.r(0.06, 0.1), W: R.r(0.009, 0.014), c0: coatAt(t), c1: luck(mix(coatAt(t), R() < 0.5 ? C.steel : C.deep, 0.65), [R(), R()], 0.15, 0.4), segs: 1 }));
   // ---- front edge of the thigh, pale; its lower edge ragged and dark
@@ -68,10 +69,10 @@ export function tufts(S, { body, head, wOf, toHead, lo }) {
     // ---- cheeks and jowls (weights: the cheek bone, so they shake)
     run(scatter(head, (p) => { const h = toHead(p); return box(h[0] * s, 0.09, 0.2) * box(h[1], -0.11, -0.005) * box(h[2], -0.03, 0.075); }, 15, 0.027), (t) => { const l = R.r(0.07, 0.125); return { d: lay(t.n, [s * 0.3, -0.62, -0.85], 0.4, 0.14), L: l, W: R.r(0.009, 0.014), c0: mix(C.dusk, C.sand, 0.5 + 0.5 * R()), c1: mix(C.cream, C.white, R()), bend: [0, -0.15 * l, 0], segs: seg }; });
     // ---- before the ear, and behind it
-    run(scatter(head, (p) => { const h = toHead(p); return box(h[0] * s, 0.055, 0.14) * box(h[1], 0.07, 0.16) * box(h[2], -0.075, 0.06); }, 9, 0.026), (t) => ({ d: lay(t.n, [s * 0.35, 0.25, -1], 0.5, 0.2), L: R.r(0.05, 0.09), W: R.r(0.008, 0.012), c0: C.ash, c1: C.white, segs: 1 }));
+    run(scatter(head, (p) => { const h = toHead(p); return box(h[0] * s, 0.055, 0.14) * box(h[1], 0.07, 0.16) * box(h[2], -0.075, 0.06); }, 9, 0.026), (t) => ({ d: lay(t.n, [s * 0.35, 0.25, -1], 0.5, 0.2), L: R.r(0.055, 0.1), W: R.r(0.006, 0.01), c0: C.ash, c1: mix(C.steel, C.cream, R()), segs: 1 }));
   }
   // ---- nape and crown; throat
-  run(scatter(head, (p) => { const h = toHead(p); return box(Math.abs(h[0]), -0.1, 0.08) * box(h[1], 0.09, 0.2) * box(h[2], -0.13, 0.03); }, 15, 0.03), (t) => { const h = toHead(t.p); return { d: lay(t.n, [t.p[0] * 2, 0.2, -1], 0.55, 0.2), L: R.r(0.05, 0.1) * (h[2] > -0.05 ? 0.8 : 1), W: R.r(0.008, 0.012), c0: C.steel, c1: C.white, segs: 1 }; });
+  run(scatter(head, (p) => { const h = toHead(p); return box(Math.abs(h[0]), -0.1, 0.08) * box(h[1], 0.09, 0.2) * box(h[2], -0.13, 0.03); }, 15, 0.03), (t) => { const h = toHead(t.p); return { d: lay(t.n, [t.p[0] * 2, 0.2, -1], 0.55, 0.2), L: R.r(0.06, 0.115) * (h[2] > -0.05 ? 0.8 : 1), W: R.r(0.006, 0.009), c0: C.slate, c1: mix(C.steel, C.white, 0.5 * R()), segs: 1 }; });
   run(scatter(head, (p, n) => { const h = toHead(p); return box(Math.abs(h[0]), -0.1, 0.12) * box(h[1], -0.3, -0.1) * box(h[2], -0.09, 0.09) * box(n[1], -1.2, -0.15); }, 18, 0.034), (t) => ({ d: lay(t.n, [t.p[0] * 1.5, -0.6, -1], 0.45, 0.16), L: R.r(0.05, 0.09), W: R.r(0.009, 0.013), c0: C.sand, c1: C.white, segs: 1 }));
   // ---- the collar of fur round the root of the tail
   { const M = S.rig.world('tail0'), k = lo ? 6 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.02; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, 0.012]), n, d: [n[0] * 0.24, n[1] * 0.24 - 0.05, -1], L: R.r(0.075, 0.13), W: R.r(0.012, 0.017) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? C.ash : C.deep, w: { hips: 0.6, tail0: 0.4 }, tone: R() }); } }

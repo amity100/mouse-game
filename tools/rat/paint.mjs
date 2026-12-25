@@ -5,11 +5,11 @@ export const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 export const C = {
-  steel: [0.58, 0.645, 0.73], slate: [0.385, 0.43, 0.515], deep: [0.25, 0.27, 0.335], dark: [0.165, 0.17, 0.215], black: [0.085, 0.08, 0.105],
-  ash: [0.52, 0.5, 0.51], dusk: [0.36, 0.33, 0.35], sand: [0.74, 0.66, 0.59], cream: [0.97, 0.9, 0.79], white: [0.99, 0.965, 0.93],
+  steel: [0.62, 0.685, 0.765], slate: [0.46, 0.51, 0.595], deep: [0.345, 0.375, 0.45], dark: [0.255, 0.265, 0.325], black: [0.085, 0.08, 0.105],
+  ash: [0.575, 0.565, 0.585], dusk: [0.44, 0.415, 0.44], sand: [0.74, 0.66, 0.59], cream: [0.97, 0.9, 0.79], white: [0.99, 0.965, 0.93],
   skin: [0.97, 0.63, 0.57], skinLow: [0.78, 0.43, 0.42], skinRed: [0.93, 0.5, 0.46], tail: [0.93, 0.57, 0.54], tailLow: [0.7, 0.34, 0.37], tailBand: [1.0, 0.74, 0.68],
-  earOut: [0.95, 0.62, 0.55], earIn: [0.99, 0.66, 0.56], earMid: [0.94, 0.5, 0.43], earDeep: [0.42, 0.09, 0.12], earRim: [1.0, 0.86, 0.77], vein: [0.86, 0.4, 0.37],
-  scarf: [0.8, 0.065, 0.095], scarfLit: [0.95, 0.16, 0.13], scarfFold: [0.46, 0.015, 0.06], nose: [0.97, 0.53, 0.51], tongue: [0.93, 0.46, 0.48], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.36, 0.35, 0.4], lash: [0.06, 0.05, 0.07],
+  earOut: [0.95, 0.62, 0.55], earIn: [0.99, 0.66, 0.56], earMid: [0.94, 0.5, 0.43], earDeep: [0.66, 0.24, 0.24], earRim: [1.0, 0.86, 0.77], vein: [0.86, 0.4, 0.37],
+  scarf: [0.8, 0.065, 0.095], scarfLit: [0.95, 0.16, 0.13], scarfFold: [0.6, 0.03, 0.075], nose: [0.97, 0.53, 0.51], tongue: [0.93, 0.46, 0.48], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.36, 0.35, 0.4], lash: [0.06, 0.05, 0.07],
 };
 const spot = (p, c, r) => { const d = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return ss(1.25, 0.6, d); };
 
@@ -23,7 +23,7 @@ export function coat(p, n, r) {
   // the planes under the hips are darker, the side of the back has one pale slab that runs down into the thigh
   c = mix(c, C.steel, 0.55 * spot([x, y, z], [0.2, 0.58, -0.42], [0.1, 0.12, 0.09]));
   // the dark diamond on the haunch
-  c = mix(c, C.dark, 0.93 * spot([x, y, z], [0.285, 0.3, -0.3], [0.1, 0.17, 0.155]));
+  c = mix(c, C.dark, 0.9 * spot([x, y, z], [0.285, 0.3, -0.3], [0.1, 0.17, 0.155]));
   // the edge of the thigh catches the light: sand, almost cream
   c = mix(c, C.sand, 0.85 * ss(-0.115, -0.045, z) * ss(0.05, 0.0, z) * ss(0.19, 0.23, x) * ss(0.52, 0.36, y));
   c = mix(c, C.ash, 0.7 * spot([x, y, z], [0.24, 0.13, -0.16], [0.09, 0.07, 0.16]));

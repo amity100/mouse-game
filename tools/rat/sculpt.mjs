@@ -29,7 +29,7 @@ export function clayBody() {
     [0.34, 0.676, 0.3, 0.118, 2, 2],
   ], { cap0: 0.1, cap1: 0.03, k: 0.07 });
   // the coat runs out a little onto the root of the tail
-  S.cone([0, 0.405, -0.5], [0, 0.39, -0.672], 0.13, 0.062, { k: 0.05 });
+  S.cone([0, 0.405, -0.5], [0, 0.388, -0.645], 0.135, 0.078, { k: 0.05 });
   // the breast between the arms
   S.ellipsoid(0.095, 0.125, 0.08, { at: [0, 0.315, 0.285], k: 0.06 });
   for (const s of [1, -1]) {

@@ -44,7 +44,7 @@ const solids = {};
 function model(name, o) {
   const S = new Soup(rig), R = rng(77), luck2 = () => [R(), R()];
   // ---------------------------------------------------------------- trunk
-  const mb = clay('body', clayBody, cageBody, 0.0165), cb = chisel(mb, { planes: o.body, compact: 0.035, minEdge: o.weld, move: 0.04, log: name + ' body', weight: (x, y, z) => (Math.abs(x) < 0.1 && y < 0.2 ? 0.7 : z > 0.05 ? 1.2 : Math.abs(x) > 0.2 && z < -0.08 ? 0.72 : 1) });
+  const mb = clay('body', clayBody, cageBody, 0.0165), cb = chisel(mb, { planes: o.body, compact: 0.035, minEdge: o.weld, move: 0.04, log: name + ' body', weight: (x, y, z) => (Math.abs(x) < 0.1 && y < 0.2 ? 0.6 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders)
   S.name('body');
   for (const p of cb.polys) { const r = luck2(), cc = coat(p.c, p.n, r); S.poly(p.loop.map((v) => { const q = cb.pos.get(v); return { p: q, n: [mb.normal[v * 3], mb.normal[v * 3 + 1], mb.normal[v * 3 + 2]], w: wOf(mb, v), c: mix(cc, coat(q, p.n, r), 0.3), ao: mb.misc[v * 4] / 255, rough: 0.9, fur: 0.5 }; }), { n: p.n, tone: R() }); }
   // ---------------------------------------------------------------- head (half, mirrored) and jaw
@@ -71,7 +71,7 @@ function model(name, o) {
   return S;
 }
 
-const near = model('rat', { body: 250, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 4 }, lids: { seg: 7 }, whiskers: { n: 7, segs: 3 } });
+const near = model('rat', { body: 165, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 4 }, lids: { seg: 7 }, whiskers: { n: 7, segs: 3 } });
 const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 105, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }

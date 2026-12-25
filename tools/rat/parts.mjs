@@ -119,10 +119,10 @@ export function feet(S, P, { sides = 4, lo = false } = {}) {
 // ------------------------------------------------------------------------------------------------ TAIL
 /** a ringed rope: long rings with a narrow pale band between them, every ring turned a little against the last */
 export function tail(S, P, { sides = 6, rings = 15 } = {}) {
-  const R = rng(5), M = S.rig.world('tail0'), L = TAIL.len, rad = (t) => lerp(TAIL.r0, TAIL.r1, 1 - (1 - t) ** 1.25) * (t < 0.02 ? 1.12 : 1);
+  const R = rng(5), M = S.rig.world('tail0'), L = TAIL.len, rad = (t) => lerp(TAIL.r0, TAIL.r1, 1 - (1 - t) ** 1.25) * (t < 0.02 ? 1.04 : 1);
   const at = (t) => { const g = cl(t) * TAIL.n, i = Math.min(TAIL.n - 1, Math.floor(g)), f = g - i; return f < 0.5 && i > 0 ? { ['tail' + i]: 0.5 + f, ['tail' + (i - 1)]: 0.5 - f } : i < TAIL.n - 1 && f >= 0.5 ? { ['tail' + i]: 1.5 - f, ['tail' + (i + 1)]: f - 0.5 } : { ['tail' + i]: 1 }; };
-  const rows = []; const t = -0.07;
-  for (let i = 0; i < rings; i++) { const u0 = i / rings, u1 = (i + 1) / rings, a = u0 ** 1.0, b = u1 ** 1.0, bandAt = lerp(a, b, 0.8); rows.push([i ? a : t, 1.0, 0]); rows.push([bandAt, 0.95, 0]); rows.push([lerp(a, b, 0.83), 1.035, 1]); }
+  const rows = []; const t = -0.05;
+  for (let i = 0; i < rings; i++) { const u0 = i / rings, u1 = (i + 1) / rings, a = u0 ** 1.0, b = u1 ** 1.0, bandAt = lerp(a, b, 0.8); rows.push([i ? a : t, 1.0, 0]); if (i) { rows.push([bandAt, 0.95, 0]); rows.push([lerp(a, b, 0.83), 1.035, 1]); } }          // (the first ring is under the coat)
   rows.push([1, 1, 0]);
   const ring = ([u, k, band], i) => { const r = rad(cl(u)) * k, tw = i * 0.012 + (band ? 0 : R.r(-0.035, 0.035)); return Array.from({ length: sides }, (_, j) => { const a = (j / sides) * TAU + tw + Math.PI / sides, x = Math.sin(a) * r, y = Math.cos(a) * r * 0.94; return { p: mPoint(M, [x, y, -u * L]), w: at(u), u, band, up: Math.cos(a) }; }); };
   const RR = rows.map(ring);
