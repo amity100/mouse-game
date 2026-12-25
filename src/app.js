@@ -43,7 +43,7 @@ export class App {
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
-    const lit = P.has('oven') ? null : loadLight(new URL('light/kitchen.bin', document.baseURI).href).catch((e) => console.warn(e.message));
+    const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL('light/' + n + '.bin', document.baseURI).href).catch((e) => console.warn(e.message))));
     this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
