@@ -3,7 +3,7 @@
 export const FACE_KEYS = ['eye', 'squint', 'lidL', 'lidR', 'pupil', 'brow', 'browA', 'mouth', 'smile', 'pad', 'cheek', 'tongue', 'nose', 'whis', 'earB', 'earS', 'earL', 'earR'];
 const f = (o) => { const r = {}; for (const k of FACE_KEYS) r[k] = o[k] ?? (k === 'eye' ? 1 : 0); return r; };
 export const FACES = {
-  calm: f({ smile: 0.15 }),
+  calm: f({ smile: 0.2, eye: 1.16, browA: 0.15, pupil: 0.12 }),
   brave: f({ brow: 0.62, browA: -0.25, eye: 0.98, squint: 0.3, pupil: -0.05, earB: -0.12, smile: 0.2, pad: 0.25, whis: 0.35 }),
   scared: f({ brow: -0.95, browA: 0.75, eye: 1.5, pupil: -0.55, earB: 0.55, earS: 0.35, mouth: 0.3, smile: -0.5, whis: -0.6 }),
   awe: f({ brow: -0.4, browA: 1, eye: 1.42, pupil: 0.65, mouth: 0.4, earB: -0.32, smile: 0.35, whis: 0.7 }),

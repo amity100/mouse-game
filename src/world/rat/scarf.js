@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, noise1, mulberry32 } from '../../engine/util.js';
 
-const ROWS = 10, COLS = 3, PER = ROWS * COLS, LEN = [0.7, 0.58];
-const WIDE = [0.021, 0.036, 0.054, 0.069, 0.08, 0.086, 0.087, 0.083, 0.076, 0.07];          // half width, row by row
+const ROWS = 10, COLS = 3, PER = ROWS * COLS, LEN = [0.78, 0.64];
+const WIDE = [0.03, 0.052, 0.069, 0.08, 0.088, 0.093, 0.094, 0.091, 0.086, 0.08];          // half width, row by row
 export class Scarf {
   constructor(material, colors) {
     const n = PER * 2; this.n = n; this.x = new Float64Array(n * 3); this.p = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.pin = new Float64Array(COLS * 2 * 3); this.pin0 = new Float64Array(COLS * 2 * 3); this.ready = false;
@@ -19,7 +19,7 @@ export class Scarf {
     // the picture: every triangle its own corners, its own tone
     const tri = [], ton = []; const R = mulberry32(12); for (let s = 0; s < 2; s++) for (let r = 0; r + 1 < ROWS; r++) for (let c = 0; c + 1 < COLS; c++) { const a = at(s, r, c), b = at(s, r, c + 1), d = at(s, r + 1, c), e = at(s, r + 1, c + 1); if ((r + c + s) & 1) tri.push(a, d, b, b, d, e); else tri.push(a, d, e, a, e, b); const t = R(); ton.push(t, (t + 0.25 + 0.5 * R()) % 1); }
     this.map = Int16Array.from(tri); const m = tri.length, g = new THREE.BufferGeometry(), col = new Float32Array(m * 3), pbr = new Float32Array(m * 3), misc = new Uint8Array(m * 4), fac = new Uint8Array(m), c = new THREE.Color(), lit = new THREE.Color().setRGB(...colors.lit, THREE.SRGBColorSpace), red = new THREE.Color().setRGB(...colors.red, THREE.SRGBColorSpace), dark = new THREE.Color().setRGB(...colors.fold, THREE.SRGBColorSpace);
-    for (let i = 0; i < m; i++) { const t = ton[(i / 3) | 0], r = Math.floor((tri[i] % PER) / COLS); c.copy(red).lerp(lit, 0.55 * t).lerp(dark, 0.5 * Math.max(0, 1 - r / 1.5)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; pbr[i * 3] = 0.8; misc[i * 4] = 255; misc[i * 4 + 1] = 150; misc[i * 4 + 2] = 255; misc[i * 4 + 3] = 0; fac[i] = Math.round(t * 255); }
+    for (let i = 0; i < m; i++) { const t = ton[(i / 3) | 0], r = Math.floor((tri[i] % PER) / COLS); c.copy(dark).lerp(red, Math.min(1, 0.25 + 1.5 * t)).lerp(lit, Math.max(0, t - 0.5)).lerp(dark, 0.6 * Math.max(0, 1 - r / 1.6)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; pbr[i * 3] = 0.8; misc[i * 4] = 255; misc[i * 4 + 1] = 80; misc[i * 4 + 2] = 255; misc[i * 4 + 3] = 0; fac[i] = Math.round(t * 255); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4, true)); g.setAttribute('aFacet', new THREE.BufferAttribute(fac, 1, true));
     this.mesh = new THREE.Mesh(g, material); this.mesh.name = 'scarf'; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
@@ -31,12 +31,12 @@ export class Scarf {
     const X = this.x, P = this.p, V = this.v, S = o.S, Q = this.pin, Q0 = this.pin0, n = this.n, N = COLS * 2;
     if (!this.ready) { Q.set(pins); for (let s = 0; s < 2; s++) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = (s * PER + r * COLS + c) * 3, a = (s * COLS + c) * 3, l = LEN[s] / (ROWS - 1) * r * S, sp = (s ? -1 : 1) * 0.3 * l + (c - 1) * (WIDE[r] - WIDE[0]) * S; X[i] = pins[a] + o.back.x * l + o.side.x * sp; X[i + 1] = pins[a + 1] + o.back.y * l * 0.2; X[i + 2] = pins[a + 2] + o.back.z * l + o.side.z * sp; } V.fill(0); this.ready = true; }
     Q0.set(Q); Q.set(pins); if (dt <= 0) return this.draw();
-    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.24 * sp;
+    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.24 * sp, up = 0.34 * sp;          // (up: his back throws the air upwards; the ends ride on it)
     for (let q = 1; q <= m; q++) {
       const f = q / m, t = o.time - dt * (1 - f);
       for (let s = 0; s < 2; s++) for (let c = 0; c < COLS; c++) { const a = (s * COLS + c) * 3, i = (s * PER + c) * 3; for (let k = 0; k < 3; k++) { X[i + k] = Q0[a + k] + (Q[a + k] - Q0[a + k]) * f; P[i + k] = X[i + k]; } }
       for (let s = 0; s < 2; s++) for (let r = 1; r < ROWS; r++) {
-        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), wx = o.side.x * w1 + o.up.x * w2 + o.wind.x, wy = o.up.y * w2 + o.wind.y, wz = o.side.z * w1 + o.up.z * w2 + o.wind.z;
+        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), w3 = w2 + up * (1 - 0.35 * r / ROWS), w4 = w1 + (s ? -1 : 1) * 0.2 * sp, wx = o.side.x * w4 + o.up.x * w3 + o.wind.x, wy = o.up.y * w3 + o.wind.y, wz = o.side.z * w4 + o.up.z * w3 + o.wind.z;
         for (let c = 0; c < COLS; c++) {
           const i = (s * PER + r * COLS + c) * 3, ua = i - COLS * 3, ub = r + 1 < ROWS ? i + COLS * 3 : i, ca = c ? i - 3 : i, cb = c < 2 ? i + 3 : i;
           const ax = X[ub] - X[ua], ay = X[ub + 1] - X[ua + 1], az = X[ub + 2] - X[ua + 2], bx = X[cb] - X[ca], by = X[cb + 1] - X[ca + 1], bz = X[cb + 2] - X[ca + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9); nx *= l; ny *= l; nz *= l;

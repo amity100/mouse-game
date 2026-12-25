@@ -14,7 +14,7 @@ export class Soup {
     if (cs.length < 3) return;
     let nn = n; if (!nn) { let x = 0, y = 0, z = 0; for (let i = 0; i < cs.length; i++) { const a = cs[i].p, b = cs[(i + 1) % cs.length].p; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } nn = norm3([x, y, z]); }
     const base = this.v.length, t = Math.max(0, Math.min(255, Math.round(tone * 255)));
-    for (const c of cs) this.v.push({ ao: 1, thin: 0, rough: 0.85, skin: 0, fur: 0, ...c, n: c.n || nn, tone: t });
+    for (const c of cs) this.v.push({ part: this.part, ao: 1, thin: 0, rough: 0.85, skin: 0, fur: 0, ...c, n: c.n || nn, tone: t });
     const T = cs.length === 3 ? [[0, 1, 2]] : earcut3(cs.map((c) => c.p), nn);
     for (const q of T) this.tri.push(base + q[0], base + q[1], base + q[2]);
     this.count[this.part] = (this.count[this.part] || 0) + T.length;
@@ -26,6 +26,15 @@ export class Soup {
     for (let i = 0; i < this.tri.length; i += 3) { const a = V[this.tri[i]].p, b = V[this.tri[i + 1]].p, c = V[this.tri[i + 2]].p, x = cross3([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]); if (Math.hypot(...x) < 2e-8) { bad++; continue; } T.push(this.tri[i], this.tri[i + 1], this.tri[i + 2]); }
     this.tri = T; return bad;
   }
+}
+
+/** is every closed piece the right way out? Pieces are found by their shared points; a piece with a negative volume is inside out. -> [[part, triangles, volume]] */
+export function insideOut(S) {
+  const id = new Map(), up = [], find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, key = (p) => p.map((x) => Math.round(x * 5e3)).join();
+  const vid = S.v.map((v) => { const k = key(v.p); let i = id.get(k); if (i === undefined) { i = id.size; id.set(k, i); up.push(i); } return i; }); for (let i = 0; i < S.tri.length; i += 3) { const a = find(vid[S.tri[i]]); up[find(vid[S.tri[i + 1]])] = a; up[find(vid[S.tri[i + 2]])] = find(a); }
+  const G = new Map(); for (let i = 0; i < S.tri.length; i += 3) { const g = find(vid[S.tri[i]]); let l = G.get(g); if (!l) G.set(g, l = []); l.push(i); }
+  const bad = []; for (const l of G.values()) { const c = [0, 0, 0]; for (const i of l) for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) c[a] += S.v[S.tri[i + k]].p[a] / (l.length * 3); let vol = 0; for (const i of l) { const [a, b, d] = [0, 1, 2].map((k) => S.v[S.tri[i + k]].p.map((x, q) => x - c[q])), x = cross3(b, d); vol += (a[0] * x[0] + a[1] * x[1] + a[2] * x[2]) / 6; } if (vol < -1e-9) bad.push([S.v[S.tri[l[0]]].part, l.length, vol]); }
+  return bad;
 }
 
 /** corners { bone: weight } or [[index, weight]] -> four strongest, normalised */

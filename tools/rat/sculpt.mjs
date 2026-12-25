@@ -101,7 +101,7 @@ export function clayHead() {
   for (const s of [1, -1]) {
     const m = (pts) => pts.map(([x, y, z]) => [s * x, y, z]);
     // cheekbone: a bevel running back from under the eye; the full cheek below it, hanging a little over the jaw
-    S.hull(m([[0.08, 0.004, 0.19], [0.13, 0.008, 0.105], [0.151, 0.004, 0.02], [0.136, -0.055, 0.09], [0.132, -0.08, 0.015], [0.09, -0.06, 0.165], [0.1, -0.108, 0.065], [0.04, 0.0, 0.05], [0.03, -0.07, 0.08]]), { round: 0.01, k: 0.028 });
+    S.hull(m([[0.08, 0.004, 0.19], [0.13, 0.008, 0.105], [0.151, 0.004, 0.02], [0.138, -0.055, 0.09], [0.134, -0.085, 0.015], [0.098, -0.062, 0.18], [0.09, -0.096, 0.182], [0.112, -0.112, 0.1], [0.108, -0.122, 0.05], [0.04, 0.0, 0.05], [0.03, -0.07, 0.08]]), { round: 0.01, k: 0.028 });          // (the cheek hides the jaw as far as the whisker pads: his mouth is small)
     // whisker pads: two big soft cushions hanging over the mouth
     S.ellipsoid(0.042, 0.041, 0.057, { at: [s * PAD[0], PAD[1], PAD[2]], rot: [0.12, s * 0.12, 0], mat: 'pad', k: 0.014, kc: 0.01 });
     // the brow: a hard little roof over the eye, from the bridge of the nose to the temple

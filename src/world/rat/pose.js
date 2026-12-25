@@ -6,7 +6,7 @@ import { clamp, lerp, smooth, ease, TAU } from '../../engine/util.js';
 export const POSE_KEYS = [
   // ---- trunk
   'hipY', 'hipX', 'hipZ',                                   // the hips: height (0.5 = standing), shifted sideways / forward
-  'pitch', 'roll', 'yaw', 'squash',                         // everything, feet included, turned about the floor under him; squash < 1: flat and wide
+  'pitch', 'roll', 'yaw', 'squash', 'long',                 // everything, feet included, turned about the floor under him; squash < 1: flat and wide; long: stretched along his length
   'rx', 'ry', 'rz', 'up',                                   // the body (not the planted feet) turned about its own middle, and lifted
   'pelvis', 'lean', 'lo', 'ch',                             // pitch of the pelvis (- = tucked under); the arch of the back (+ = a cat's back); extra bend at the loins / the chest
   'twist', 'sway',                                          // the back bent sideways (+ = head to his left); wrung along its length
@@ -27,7 +27,7 @@ export const POSE_KEYS = [
   'breath', 'pant',                                         // how deep, how fast he breathes
 ];
 const N = POSE_KEYS.length, K = POSE_KEYS;
-const DEF = { squash: 1, eye: 1, hipY: 0.5, ik: 1, ika: 1, breath: 1 };
+const DEF = { squash: 1, long: 1, eye: 1, hipY: 0.5, ik: 1, ika: 1, breath: 1 };
 export function makePose() { const p = {}; for (let i = 0; i < N; i++) p[K[i]] = DEF[K[i]] ?? 0; return p; }
 export function copyPose(a, b) { for (let i = 0; i < N; i++) a[K[i]] = b[K[i]]; return a; }
 export function mixPose(out, a, b, t) { for (let i = 0; i < N; i++) { const k = K[i]; out[k] = a[k] + (b[k] - a[k]) * t; } return out; }
@@ -36,7 +36,7 @@ export function mixPose(out, a, b, t) { for (let i = 0; i < N; i++) { const k = 
 /** all four on the floor, at ease: every pose starts from this (it resets everything) */
 export function stand(p) {
   for (let i = 0; i < N; i++) p[K[i]] = 0;
-  p.squash = 1; p.eye = 1; p.hipY = 0.5; p.ik = 1; p.ika = 1; p.breath = 1; p.tailUp = 0.1; p.nk = 0.42; p.pupil = 0; p.tailK = 1; tuck(p, 0.3); return p;
+  p.squash = 1; p.long = 1; p.eye = 1; p.hipY = 0.5; p.ik = 1; p.ika = 1; p.breath = 1; p.tailUp = 0.1; p.nk = 0.42; p.pupil = 0; p.tailK = 1; tuck(p, 0.3); return p;
 }
 /** forelegs folded up against the chest (what they do when they are not on the floor and hold nothing) */
 export function tuck(p, k = 1) { p.aLp = 0.75 * k; p.aLa = 0.12; p.aLe = 1.75 * k; p.aLt = 0; p.aRp = 0.75 * k; p.aRa = 0.12; p.aRe = 1.75 * k; p.aRt = 0; }

@@ -13,7 +13,7 @@ export const STATES = {
   idle(p, m, t, dt) {
     const T = m.time + m.seed; stand(p); p.hs = 1; feet(p, m, dt);
     const sniff = ss(0.25, 0.6, noise1(T * 0.42 + 5.3)), look = noise1(T * 0.55 + 2.2), b = Math.sin(m.breathe), up = ss(0.42, 0.62, noise1(T * 0.21 + 9.1));
-    trunk(p, -0.012 + 0.004 * b, -0.02 + 0.02 * sniff + 0.004 * b, 0.12 - 0.06 * sniff, -0.03, 0.4); p.twist = 0.12 * look; p.sway = 0.05 * noise1(T * 0.3); p.hipX = 0.014 * noise1(T * 0.33 + 7);
+    trunk(p, -0.01 + 0.004 * b, 0.035 + 0.025 * sniff + 0.004 * b, 0.1 - 0.1 * sniff, -0.03, 0.4); p.ch = -0.14 - 0.08 * sniff; p.nk = 0.72 + 0.15 * sniff; p.twist = 0.12 * look; p.sway = 0.05 * noise1(T * 0.3); p.hipX = 0.014 * noise1(T * 0.33 + 7);
     p.headP = 0.08 - 0.3 * sniff + 0.035 * Math.sin(T * 12) * sniff; p.headY = 0.62 * look * (1 - 0.5 * sniff); p.headR = 0.12 * noise1(T * 0.37 + 40); p.nz = 0.02 * sniff;
     p.nose = 0.25 + 0.75 * sniff; p.whis = 0.5 * sniff; p.earB = 0.02 - 0.16 * sniff; p.earY = 0.2 * noise1(T * 0.5 + 70); p.lookX = 0.7 * look; p.tailUp = 0.05; p.tailS = 0.3 * noise1(T * 0.25 + 3); p.tailC = 0.0; wear(p, 'calm', 0.5); p.earB -= 0.1 * sniff;
     if (up > 0.002) { rear(p, up * 0.9); p.headP = lerp(p.headP, -0.1, up); }

@@ -8,7 +8,7 @@
 import { Rig } from '../sculpt/sdf.mjs';
 
 export const HS = 1.22;                                  // the head is sculpted in its own units
-export const TAIL = { n: 16, len: 1.66, r0: 0.063, r1: 0.011, root: [0, -0.008, -0.232] };        // (root: seen from the hips)
+export const TAIL = { n: 16, len: 1.66, r0: 0.057, r1: 0.01, root: [0, -0.008, -0.232] };        // (root: seen from the hips)
 export const ARM = { up: 0.162, fore: 0.16 }, LEG = { thigh: 0.235, shin: 0.262, foot: 0.165 };
 export const EYE = { x: 0.09, y: 0.05, z: 0.137, r: 0.047, yaw: 0.68, pitch: 0.0 };
 export const HINGE = [0, -0.034, 0.045];                   // the jaw's hinge, head units
@@ -29,7 +29,7 @@ export function ratRig() {
     { name: 'tongue', parent: 'jaw', pos: h3(...jl(0, -0.075, 0.12)) },
     { name: 'nose', parent: 'head', pos: h3(NOSE[0], NOSE[1], NOSE[2] - 0.03) },
     { name: 'belly', parent: 'spine', pos: [0, -0.2, 0.0] },
-    { name: 'knot', parent: 'chest', pos: [0, 0.232, 0.0] },               // the scarf's knot, on the nape
+    { name: 'knot', parent: 'chest', pos: [0, 0.25, -0.05] },               // the scarf's knot, on the nape
   ];
   for (const [S, s] of [['L', 1], ['R', -1]]) {
     b.push({ name: 'ear' + S, parent: 'head', pos: h3(s * EAR.at[0], EAR.at[1], EAR.at[2]), rot: [EAR.rot[0], s * EAR.rot[1], s * EAR.rot[2]] });

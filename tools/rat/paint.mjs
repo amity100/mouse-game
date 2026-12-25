@@ -9,7 +9,7 @@ export const C = {
   ash: [0.575, 0.565, 0.585], dusk: [0.44, 0.415, 0.44], sand: [0.74, 0.66, 0.59], cream: [0.97, 0.9, 0.79], white: [0.99, 0.965, 0.93],
   skin: [0.97, 0.63, 0.57], skinLow: [0.78, 0.43, 0.42], skinRed: [0.93, 0.5, 0.46], tail: [0.93, 0.57, 0.54], tailLow: [0.7, 0.34, 0.37], tailBand: [1.0, 0.74, 0.68],
   earOut: [0.95, 0.62, 0.55], earIn: [0.99, 0.66, 0.56], earMid: [0.94, 0.5, 0.43], earDeep: [0.66, 0.24, 0.24], earRim: [1.0, 0.86, 0.77], vein: [0.86, 0.4, 0.37],
-  scarf: [0.8, 0.065, 0.095], scarfLit: [0.95, 0.16, 0.13], scarfFold: [0.6, 0.03, 0.075], nose: [0.97, 0.53, 0.51], tongue: [0.93, 0.46, 0.48], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.36, 0.35, 0.4], lash: [0.06, 0.05, 0.07],
+  scarf: [0.74, 0.055, 0.08], scarfLit: [0.9, 0.14, 0.11], scarfFold: [0.47, 0.025, 0.065], nose: [0.97, 0.53, 0.51], tongue: [0.93, 0.46, 0.48], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.36, 0.35, 0.4], lash: [0.06, 0.05, 0.07],
 };
 const spot = (p, c, r) => { const d = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return ss(1.25, 0.6, d); };
 
@@ -40,15 +40,15 @@ export function coat(p, n, r) {
 /** the coat of the head, in head units */
 export function coatHead(h, n, r) {
   const x = Math.abs(h[0]), y = h[1], z = h[2], nx = Math.abs(n[0]);
-  let c = mix(C.ash, C.steel, 0.3 + 0.35 * ss(0.05, -0.08, z));
+  let c = mix(mix(C.ash, C.slate, 0.35), C.steel, 0.3 + 0.35 * ss(0.05, -0.08, z));
   c = mix(c, C.slate, ss(0.0, -0.1, z) * 0.75);
-  c = mix(c, [0.68, 0.66, 0.67], ss(0.55, 0.9, n[1]) * ss(0.02, 0.1, z));                                   // the forehead
+  c = mix(c, [0.62, 0.62, 0.655], ss(0.55, 0.9, n[1]) * ss(0.02, 0.1, z));                                   // the forehead
   c = mix(c, C.sand, ss(0.13, 0.24, z) * 0.9);                                                              // the bridge of the nose goes sandy
   c = mix(c, C.dusk, 0.85 * ss(0.075, 0.1, x) * ss(0.028, -0.005, y) * ss(-0.075, -0.03, y) * ss(0.19, 0.12, z));          // the shadow under the cheekbone, from the ear to below the eye
   c = mix(c, C.cream, ss(-0.035, -0.085, y) * ss(0.4, 0.05, n[1]));                                                 // jowls
-  c = mix(c, C.sand, 0.8 * spot([x, y, z], [0.11, 0.012, 0.15], [0.035, 0.022, 0.05]));                          // a pale plane under the eye
+  c = mix(c, C.ash, 0.7 * spot([x, y, z], [0.11, 0.012, 0.15], [0.035, 0.022, 0.05]));                          // a pale plane under the eye
   c = mix(c, C.white, ss(0.2, 0.27, z) * ss(0.004, -0.028, y));                                             // muzzle
-  c = mix(c, C.white, 0.6 * spot([x, y, z], [0.06, 0.118, 0.13], [0.05, 0.02, 0.06]) * ss(0.2, 0.6, n[1]));
+  c = mix(c, C.white, 0.35 * spot([x, y, z], [0.06, 0.118, 0.13], [0.05, 0.02, 0.06]) * ss(0.2, 0.6, n[1]));
   void nx;
   return luck(c, r, 0.1, 0.35);
 }
@@ -66,7 +66,7 @@ export const BOX = {
   },
   vein: (side) => ({ c: side === 'in' ? C.vein : mix(C.vein, C.earOut, 0.25), rough: 0.7, skin: 1, thin: 0.55, ao: 1 }),
   tail: (u, up, band, lk = 0.5) => ({ c: mix(mul(mix(mix(C.tail, C.skinRed, 0.5 * lk), C.tailLow, ss(0.35, -0.8, up) * 0.8), (0.93 + 0.12 * lk) * (1 - 0.1 * ss(0.12, 0, u))), C.tailBand, band * (0.35 + 0.65 * ss(-0.6, 0.4, up))), rough: 0.62, skin: 1, thin: 0.15 + 0.35 * u, ao: up < -0.3 ? 0.8 : 1 }),
-  scarf: (v, lift, j) => ({ c: j === 9 ? C.scarfFold : mix(C.scarfFold, mix(C.scarf, C.scarfLit, ss(0.026, 0.045, lift)), ss(0.0, 0.022, lift)), rough: 0.8, skin: 0, thin: 0.3, ao: lerp(0.6, 1, ss(0, 0.025, lift)) }),
+  scarf: (v, lift, j) => ({ c: j === 9 ? C.scarfFold : mix(C.scarfFold, mix(C.scarf, C.scarfLit, ss(0.024, 0.044, lift)), ss(0.004, 0.026, lift)), rough: 0.8, skin: 0, thin: 0.3, ao: lerp(0.6, 1, ss(0, 0.025, lift)) }),
   lid: (up, j) => ({ c: j === 0 ? (up > 0 ? C.lash : [0.3, 0.2, 0.22]) : up > 0 ? mix(C.ash, C.sand, 0.3) : mix(C.ash, C.sand, 0.5), rough: 0.85, ao: j === 0 ? 0.7 : 1 }),
   whisker: (t) => ({ c: mix(C.cream, C.white, t), rough: 0.6, skin: 0, thin: 1, fur: 1 }),
   tooth: { c: C.tooth, rough: 0.35, ao: 0.95 }, tongue: () => ({ c: C.tongue, rough: 0.45, skin: 1, thin: 0.3, ao: 0.85 }),

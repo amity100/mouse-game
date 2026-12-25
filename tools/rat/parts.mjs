@@ -53,7 +53,7 @@ export function ears(S, P, { n = 16, m = 8, veins = true } = {}) {
       const nA = A.length, nB = B.length; let i = 0, j = 0, st = 0; { let d = 9; for (let k = 0; k < nB; k++) { const e = Math.abs(((B[k].a - A[0].a + Math.PI * 3) % TAU) - Math.PI); if (e < d) { d = e; st = k; } } }
       while (i < nA || j < nB) { const a0 = A[i % nA], b0 = B[(st + j) % nB], ti = (i + 1) / nA, tj = (j + 0.5 + 0.5 * (nB / nA < 1 ? 1 : 0)) / nB; if (j >= nB || (i < nA && ti <= tj)) { face([a0, b0, A[(i + 1) % nA]], side, R()); i++; } else { face([a0, b0, B[(st + j + 1) % nB]], side, R()); j++; } }
     };
-    for (let i = 0; i < n; i++) { const k = (i + 1) % n; face([rim[i], band[i], band[k], rim[k]], 'in', 0.7); face([rim[i], rim[k], rimB[k], rimB[i]].slice().reverse(), 'in', 0.8); }
+    for (let i = 0; i < n; i++) { const k = (i + 1) % n; face([rim[i], band[i], band[k], rim[k]], 'in', 0.7); face([rim[i], rim[k], rimB[k], rimB[i]], 'in', 0.8); }
     ring(band, midF, 'in'); ring(midF, fun, 'in'); for (let i = 0; i < m; i++) face([fun[i], { ...at(0, 0), z: at(0, 0).z - 0.012 }, fun[(i + 1) % m]], 'in', R());
     // the back: from the rim down to a stalk that goes into the head
     ring(rimB, midB, 'out'); ring(midB, funB, 'out');
@@ -83,8 +83,7 @@ export function hands(S, P, { sides = 4, lo = false } = {}) {
     const E = S.rig.world('el' + L), H = S.rig.world('hand' + L), wr = 'hand' + L, el = 'el' + L, gr = 'grip' + L, gt = 'gripT' + L, sk = (l, kind, t, w) => ({ w, ...P.skin(kind, t), l });
     const ring = (M, y, z, rx, rz, w, kind, t, n = 5) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + 0.3, q = [Math.sin(a) * rx, y, z + Math.cos(a) * rz]; return { p: mPoint(M, [s * q[0], q[1], q[2]]), w, ...P.skin(Math.cos(a) > -0.2 ? kind : 'low', t) }; });
     const arm = [ring(E, -0.066, 0, 0.026, 0.025, { [el]: 1 }, 'arm', -0.4), ring(E, -0.112, 0, 0.0215, 0.0205, { [el]: 1 }, 'arm', 0), ring(E, -0.15, 0.001, 0.0235, 0.0185, { [el]: 0.5, [wr]: 0.5 }, 'top', 0.2)];
-    // (rings run downwards, so they are listed clockwise for the left hand)
-    tube(S, s > 0 ? arm.map((r) => r.slice().reverse()) : arm, { tone: (i, k) => 0.3 + 0.13 * ((k * 2 + i) % 4) });
+    tube(S, s > 0 ? arm : arm.map((r) => r.slice().reverse()), { tone: (i, k) => 0.3 + 0.13 * ((k * 2 + i) % 4) });
     // palm: a wedge from the wrist to the knuckles
     const m = (l, kind, t = 0.3, w = { [wr]: 1 }) => ({ p: mPoint(H, [s * l[0], l[1], l[2]]), ...P.skin(kind, t), w });
     const kn = { [wr]: 0.55, [gr]: 0.45 }, T = [m([-0.0215, 0.007, -0.014], 'top'), m([0.0215, 0.007, -0.014], 'top'), m([0.036, 0.0005, 0.044], 'top', 0.4, kn), m([0.0, 0.0085, 0.05], 'top', 0.4, kn), m([-0.035, 0.0005, 0.044], 'top', 0.4, kn)], B = [m([-0.019, -0.0165, -0.018], 'low'), m([0.019, -0.0165, -0.018], 'low'), m([0.034, -0.0165, 0.044], 'low', 0.4, kn), m([-0.033, -0.0165, 0.044], 'low', 0.4, kn)], f = (q, tone) => S.poly(s > 0 ? q : q.slice().reverse(), { tone });
@@ -124,8 +123,8 @@ export function tail(S, P, { sides = 6, rings = 15 } = {}) {
   const rows = [[-0.045, 0.9, 0, 0], [0.02, 0.98, 0, 0]]; for (let i = 1; i <= rings; i++) { const u = lerp(0.02, 1, (i / rings) ** 0.94); rows.push([u - 0.007, 1.045, 1, i]); if (i < rings) rows.push([u, 0.965, 0, i]); }
   const ring = ([u, k], i) => { const r = rad(cl(u)) * k, tw = (i >> 1) * 0.05 + (i & 1 ? 0 : R.r(-0.05, 0.05)); return Array.from({ length: sides }, (_, j) => { const a = (j / sides) * TAU + tw + Math.PI / sides, x = Math.sin(a) * r, y = Math.cos(a) * r * 0.94; return { p: mPoint(M, [x, y, -u * L]), w: at(u), u, up: Math.cos(a) }; }); };
   const RR = rows.map(ring);
-  for (let i = 0; i + 1 < RR.length; i++) { const lip = rows[i][2] === 1, tn = R(), lk = R(); for (let k = 0; k < sides; k++) { const q = [RR[i][k], RR[i][(k + 1) % sides], RR[i + 1][(k + 1) % sides], RR[i + 1][k]].map((c, j) => ({ ...c, ...P.tail(c.u, c.up, lip ? 0.55 : j > 1 ? 0.3 : 0, lk) })); quad(S, q.reverse(), cl(tn * 0.6 + 0.4 * R())); } }
-  const tip = { p: mPoint(M, [0, 0, -L * 1.015]), w: at(1) }, last = RR[RR.length - 1]; for (let k = 0; k < sides; k++) S.poly([last[k], tip, last[(k + 1) % sides]].map((c) => ({ ...c, ...P.tail(1, 0.5, 0, 0.5) })), { tone: 0.5 });
+  for (let i = 0; i + 1 < RR.length; i++) { const lip = rows[i][2] === 1, tn = R(), lk = R(); for (let k = 0; k < sides; k++) { const q = [RR[i][k], RR[i][(k + 1) % sides], RR[i + 1][(k + 1) % sides], RR[i + 1][k]].map((c, j) => ({ ...c, ...P.tail(c.u, c.up, lip ? 0.55 : j > 1 ? 0.3 : 0, lk) })); quad(S, q, cl(tn * 0.6 + 0.4 * R())); } }
+  const tip = { p: mPoint(M, [0, 0, -L * 1.015]), w: at(1) }, last = RR[RR.length - 1]; for (let k = 0; k < sides; k++) S.poly([last[k], last[(k + 1) % sides], tip].map((c) => ({ ...c, ...P.tail(1, 0.5, 0, 0.5) })), { tone: 0.5 });
 }
 
 // ------------------------------------------------------------------------------------------------ SCARF (the part that never flies: band and knot)
@@ -143,7 +142,7 @@ export function band(S, P, solid, { n = 18, pleats = 4 } = {}) {
     const a = (i / n) * TAU, d = [Math.sin(a), up[1] * Math.cos(a), up[2] * Math.cos(a)], u = Math.cos(a), hw = BAND.half * (1 + 0.5 * ss(0.2, -1, u) - 0.2 * ss(0.75, 1, u)), row = [], z0 = lerp(BAND.throat, BAND.nape, 0.5 + 0.5 * u), C = [0, BAND.y + BAND.rise * z0, z0];
     for (let j = 0; j <= pleats; j++) {
       const v = j / pleats, e = lerp(-hw, hw, v) + (j && j < pleats ? 0.35 * hw / pleats * Math.sin(a * 1 + j * 2.1) * 2 : 0), o = add(C, ax, e), r = reach(o, d);
-      const lift = j === 0 || j === pleats ? 0.004 : [0.019, 0.03, 0.021][(j - 1) % 3] * (1 + 0.35 * Math.sin(a * 3 + j * 1.7)) + 0.004;
+      const lift = j === 0 || j === pleats ? 0.004 : (pleats > 4 ? [0.03, 0.012, 0.037, 0.013, 0.031] : [0.019, 0.03, 0.021])[j - 1] * (1 + 0.3 * Math.sin(a * 2 + j * 1.9)) + 0.004;          // (folds: a ridge, a valley, a ridge)
       const p = add(o, d, r + lift); row.push({ p, w: wt(p, u), a, v, j, d, lift });
     }
     rows.push(row);
@@ -160,7 +159,7 @@ export function band(S, P, solid, { n = 18, pleats = 4 } = {}) {
  * a lid: a shell over the eyeball that runs from corner to corner (the corners lie on the bone's x axis, so turning the bone about x opens
  * and shuts it like a real one). `edge`: the angle of its rim above / below straight ahead when the bone is at rest = wide open
  */
-export const LID = { up: 0.78, down: 0.62 };
+export const LID = { up: 0.92, down: 0.74 };
 export function lids(S, P, { seg = 8 } = {}) {
   const r = EYE.r * HS;
   for (const L of ['L', 'R']) for (const [b, up] of [['lidU', 1], ['lidD', -1]]) {
@@ -185,7 +184,7 @@ export function whiskers(S, P, { n = 7, segs = 3 } = {}) {
       for (let k = 0; k <= segs; k++) { const u = k / segs, q = add(o, d, u * l / HS); q[1] -= u * u * 0.05; q[2] -= u * u * 0.05; pts.push(mPoint(H, [q[0] * HS, q[1] * HS, q[2] * HS])); }
       hair(S, pts, 0.0026, P.whisker, { ['whisk' + L]: 1 });
     }
-    for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.128, z], pts = [0, 0.5, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.12 - u * u * 0.02) * HS, (o[2] - u * u * 0.05) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
+    for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.128, z], pts = [0, 0.3, 0.65, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.1 - u * u * 0.015) * HS, (o[2] - 0.02 * u - u * u * 0.055) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
   }
 }
 /** a little block with a taper: teeth */

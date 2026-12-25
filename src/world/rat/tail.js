@@ -11,13 +11,13 @@ export class Tail {
     const n = this.n, X = this.x, V = this.v, P = this.p, S = o.S, seg = this.len * S / n, B = o.back, U = o.up, D = o.side, run = clamp(o.speed / 4);
     // the shape he wants: elevation and sideways angle of every link
     for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n, k = 0.25 + 0.75 * u; let e = -0.2 + o.up0 * 1.5 * (1 - 0.35 * u) + (0.1 - 0.3 * u) * (1 - run) + 0.12 * run * Math.sin(u * 3.4) + o.curl * u * 2.4;
-      e += o.whip * 0.3 * Math.sin(o.phase - 1.6 - u * 4.4) * k; this.e[i] = clamp(e, -1.35, 2.6);
-      this.a[i] = o.swing * (0.35 + 1.0 * u) + o.wag * Math.sin(o.time * 7 - u * 4) * k + 0.16 * noise1(o.time * 0.6 + u * 1.3) * u * (1 - 0.5 * run) + 0.1 * run * Math.sin(o.phase * 0.5 - u * 3) * k;
+      const u = (i + 0.5) / n, k = 0.25 + 0.75 * u; let e = -0.2 + o.up0 * 1.5 * (1 - 0.35 * u) + (0.1 - 0.3 * u) * (1 - run) + run * (0.12 - 0.26 * Math.sin(u * 2.6)) + o.curl * u * 2.4;          // (running: it leaves him a little raised, sags, and carries its tip)
+      e += o.whip * 0.13 * Math.sin(o.phase - 1.6 - u * 4.4) * k; this.e[i] = clamp(e, -1.35, 2.6);
+      this.a[i] = o.swing * (0.35 + 1.0 * u) + o.wag * Math.sin(o.time * 7 - u * 4) * k + 0.16 * noise1(o.time * 0.6 + u * 1.3) * u * (1 - 0.5 * run) + (0.12 + 0.42 * o.whip) * run * Math.sin(o.phase - 0.6 - u * 4.8) * k;          // (and a wave runs down it with every bound: what one sees from behind)
     }
     if (!this.ready) { X[0] = o.x; X[1] = o.y; X[2] = o.z; for (let i = 0; i < n; i++) { this.dir(i, B, U, D); const j = i * 3; X[j + 3] = X[j] + _d[0] * seg; X[j + 4] = Math.max(o.ground + this.r(i + 1) * S, X[j + 1] + _d[1] * seg); X[j + 5] = X[j + 2] + _d[2] * seg; } V.fill(0); this.bx = o.x; this.by = o.y; this.bz = o.z; this.ready = true; }
     const m = Math.max(1, Math.min(6, Math.ceil(dt * 120 - 0.01))), h = dt / m; if (dt <= 0) return this.dirs(seg);
-    const x0 = this.bx, y0 = this.by, z0 = this.bz, dy = (o.y - y0) * 0.5 / m, g = 24 * S * lerp(1, 0.3, run), air = Math.exp(-1.6 * h);
+    const x0 = this.bx, y0 = this.by, z0 = this.bz, dy = (o.y - y0) * 0.5 / m, g = 24 * S * lerp(1, 0.42, run), air = Math.exp(-1.6 * h);
     for (let s = 1; s <= m; s++) {
       const q = s / m; X[0] = x0 + (o.x - x0) * q; X[1] = y0 + (o.y - y0) * q; X[2] = z0 + (o.z - z0) * q;
       for (let i = 1; i <= n; i++) {
@@ -25,6 +25,8 @@ export class Tail {
         // the muscles pull this link towards the direction it should have, seen from the link before
         this.dir(i - 1, B, U, D); const k = 1 - Math.exp(-h * o.stiff * lerp(95, 7, Math.pow(u, 0.55))); X[j] += (X[j - 3] + _d[0] * seg - X[j]) * k; X[j + 1] += (X[j - 2] + _d[1] * seg - X[j + 1]) * k; X[j + 2] += (X[j - 1] + _d[2] * seg - X[j + 2]) * k;
       }
+      // it bends, it never breaks: every joint is pulled a little towards the straight line between its neighbours
+      for (let i = 1; i < n; i++) { const j = i * 3, q = 0.16 + 0.2 * (1 - i / n); X[j] += ((X[j - 3] + X[j + 3]) * 0.5 - X[j]) * q; X[j + 1] += ((X[j - 2] + X[j + 4]) * 0.5 - X[j + 1]) * q; X[j + 2] += ((X[j - 1] + X[j + 5]) * 0.5 - X[j + 2]) * q; }
       if (o.held) { const j = n * 3; X[j] = o.held[0]; X[j + 1] = o.held[1]; X[j + 2] = o.held[2]; }
       for (let it = 0; it < 3; it++) for (let i = 1; i <= n; i++) {
         const j = i * 3, ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1], l = Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6, wa = i === 1 ? 0 : 0.42, wb = o.held && i === n ? 0 : i === 1 ? 1 : 0.58, c = (l - seg) / l;

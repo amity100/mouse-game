@@ -48,7 +48,7 @@ export class Mouse {
     this.tail = new THREE.Group(); this.tail.name = 'mouse.cloth'; this.tail.add(this.scarf.mesh); this.tail.material = { userData: { uniforms: { uTint: { value: new THREE.Color(1, 1, 1) } } } };
     this.setDetail(false);
     // ---- eyes
-    this.eyes = []; for (const [L, s] of SIDES) { const mat = makeEyeMaterial({ iris: 0x2c150a, iris2: 0x9a5a22, irisR: 1.02, pupil: 0.62, sclera: 0xf6f1ea, veins: 0, catchSize: 2.3, catchGain: 1.5, env: 0.3 }), e = new THREE.Mesh(eyeCap(), mat), q = this.rest['lidU' + L]; e.position.copy(q.p); e.quaternion.copy(q.q); e.scale.setScalar(X.eye.r); e.frustumCulled = false; B.head.add(e); this.eyes.push({ mat, mesh: e, s, u: mat.userData.uniforms }); }
+    this.eyes = []; for (const [L, s] of SIDES) { const mat = makeEyeMaterial({ iris: 0x22100a, iris2: 0x8a4a1c, irisR: 1.12, pupil: 0.64, sclera: 0xf4efe9, veins: 0, balance: 0.72, catchSize: 2.3, catchGain: 1.5, env: 0.3 }), e = new THREE.Mesh(eyeCap(), mat), q = this.rest['lidU' + L]; e.position.copy(q.p); e.quaternion.copy(q.q); e.scale.setScalar(X.eye.r); e.frustumCulled = false; B.head.add(e); this.eyes.push({ mat, mesh: e, s, u: mat.userData.uniforms }); }
     // ---- the wedge of cheese: in his teeth, or (sitting up) between his paws
     this.cheese = N(B.head); const cm = models.get('cheese'), cg = cm.geometry(); cg.deleteAttribute('skinIndex'); cg.deleteAttribute('skinWeight'); facetAttr(cg, cm); const cheese = new THREE.Mesh(cg, makeFacetMaterial({ vary: 0.8, gloss: 0.4 })); cheese.scale.setScalar(CS); cheese.position.set(0, -0.15 * CS, 0); cheese.castShadow = true; this.cheese.add(cheese); this.cheeseVisible = true; this.mouthOff = new THREE.Vector3().fromArray(X.mouth);
     this.cheeseGeo = models.get('cheese.lo').geometry(); this.cheeseGeo.deleteAttribute('skinIndex'); this.cheeseGeo.deleteAttribute('skinWeight');
@@ -177,7 +177,7 @@ export class Mouse {
     const steer = this.state === 'run' || this.state === 'air' || this.state === 'slide' || this.state === 'carry' ? 1 : 0.35, go = clamp(I.v / 2.5), want = Math.atan2(I.vx, Math.max(Math.abs(I.v), 3.2)) * 0.62 * steer;
     this.yawB.target = want + clamp(I.w * 0.05, -0.35, 0.35) * go; this.yawB.step(dt); this.yawH.target = want; this.yawH.step(dt); this.bank.target = clamp(I.vx * 0.048 + I.ax * 0.0016 + I.w * I.v * 0.022 + I.bank, -0.55, 0.55) * steer; this.bank.step(dt); const scr = this.scrab * Math.sin(this.time * 38) * 0.12, drift = clamp((this.yawB.x - this.yawH.x) * 1.05, -0.6, 0.6) + scr, bank = this.bank.x;
     this.sq.step(dt); this.nod.step(dt); this.dip.step(dt); this.chSp.step(dt); this.jig.step(dt); this.bel.step(dt);
-    const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv)); this.pivot.scale.set(inv, sqv, inv * (1 + I.stretch * R0(this.gait.u))); this.pivot.rotation.set(p.pitch - I.slope, p.yaw, p.roll, 'YXZ'); this.pivot.position.set(0, 0, 0);
+    const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv)); this.pivot.scale.set(inv, sqv, inv * p.long * (1 + I.stretch * R0(this.gait.u))); this.pivot.rotation.set(p.pitch - I.slope, p.yaw, p.roll, 'YXZ'); this.pivot.position.set(0, 0, 0);
     // ---- the trunk
     const tw = p.twist + drift, sw = p.sway, dip = clamp(this.dip.x, -0.14, 0.08); _e.set(p.rx, p.ry + this.yawB.x - drift * 0.35, p.rz - bank, 'YXZ'); QS.setFromEuler(_e);
     _v.set(p.hipX, this.HIP.y * (p.hipY / 0.5) + dip * 0.6, this.HIP.z + p.hipZ).sub(MID).applyQuaternion(QS).add(MID); _v.y += p.up; PH.copy(_v); B.hips.position.copy(_v);
@@ -268,9 +268,9 @@ export class Mouse {
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, L = i ? 'R' : 'L', e = this.eyes[i], open = clamp(p.eye * (1 - bk) * (1 - clamp(i ? p.lidR : p.lidL)), 0, 1.6), pitch = ly * 0.45 + 0.03;
       // where the rims of the two lids are (radians above straight ahead). The upper one follows the gaze, as real lids do
-      const up = (open < 1 ? lerp(-0.3, 0.52, open) : lerp(0.52, LD.up, (open - 1) / 0.5)) + pitch * 0.4 * clamp(open) - 0.16 * ang * clamp(open), dn = (open < 1 ? lerp(-0.3, -0.52, open) : lerp(-0.52, -LD.down, (open - 1) / 0.5)) + 0.3 * p.squint * clamp(open) + 0.12 * Math.max(0, p.smile) * clamp(open);
+      const up = (open < 1 ? lerp(-0.3, 0.68, open) : lerp(0.68, LD.up, (open - 1) / 0.5)) + pitch * 0.4 * clamp(open) - 0.2 * ang * clamp(open), dn = (open < 1 ? lerp(-0.3, -0.58, open) : lerp(-0.58, -LD.down, (open - 1) / 0.5)) + 0.3 * p.squint * clamp(open) + 0.12 * Math.max(0, p.smile) * clamp(open);
       B['lidU' + L].quaternion.copy(R['lidU' + L].q).multiply(q1.setFromEuler(_e.set(LD.up - Math.min(LD.up, up), 0, s * (0.24 * ang - 0.2 * sad), 'ZXY'))); B['lidD' + L].quaternion.copy(R['lidD' + L].q).multiply(q1.setFromEuler(_e.set(-(dn + LD.down), 0, s * -0.1 * p.smile, 'ZXY')));
-      aimEye(e.mat, lerp(-s * yaw0 * 0.6 + lx * 0.5, clamp(lx * 0.6 - s * yaw0 * 0.9, -0.95, 0.95), lw), pitch, up); e.u.uPupil.value = clamp(0.62 + 0.2 * this.pup, 0.25, 0.86);
+      aimEye(e.mat, lerp(-s * yaw0 * 0.34 + lx * 0.42, clamp(lx * 0.55 - s * yaw0 * 0.7, -0.75, 0.75), lw), pitch, up); e.u.uPupil.value = clamp(0.64 + 0.2 * this.pup, 0.3, 0.86);
       const br = B['brow' + L], rb = R['brow' + L].p; br.position.set(rb.x - s * 0.004 * ang, rb.y + 0.02 * p.browA + 0.006 * Math.max(0, open - 1) - 0.01 * ang + 0.004 * sad, rb.z + 0.004 * ang); br.quaternion.setFromEuler(_e.set(0.12 * ang, 0, s * (0.3 * ang - 0.32 * sad), 'XYZ'));
       const pd = B['pad' + L], rp = R['pad' + L].p, sn = Math.sin(this.time * 41 + i) * 0.0022 * p.nose; pd.position.set(rp.x + s * 0.006 * Math.max(0, p.smile), rp.y + (0.014 * p.pad + 0.008 * p.smile) * HS + sn, rp.z - 0.006 * p.pad);
     }
@@ -286,7 +286,7 @@ export class Mouse {
     const D = this.chain.d; q2.copy(QR).invert(); _x.set(1, 0, 0); q3.identity(); for (let i = 0; i < this.tb.length; i++) { const j = i * 3; _z.set(-D[j], -D[j + 1], -D[j + 2]).applyQuaternion(q2); _x.addScaledVector(_z, -_x.dot(_z)).normalize(); _y.crossVectors(_z, _x); QW.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); this.tb[i].quaternion.copy(q3.invert()).multiply(QW); q3.copy(QW); }
     // the scarf: where the knot lets go of it, and the back it lies on
     const K = B.knot.matrixWorld, P = this.pins, C = this.X.cloth.exit; for (let s = 0; s < 2; s++) for (let c = 0; c < 3; c++) { const o = (s * 3 + c) * 3; _v.set((s ? -1 : 1) * (C[0] + (s ? -1 : 1) * (c - 1) * C[3]), C[1], C[2]).applyMatrix4(K); P[o] = _v.x; P[o + 1] = _v.y; P[o + 2] = _v.z; }
-    const Q = this.body, ball = (i, b, x, y, z, r) => { _v.set(x, y, z).applyMatrix4(b.matrixWorld); Q[i * 4] = _v.x; Q[i * 4 + 1] = _v.y; Q[i * 4 + 2] = _v.z; Q[i * 4 + 3] = r * S; }; ball(0, B.hips, 0, 0.01, -0.07, 0.29); ball(1, B.loin, 0, -0.035, 0.03, 0.275); ball(2, B.spine, 0, -0.04, 0.0, 0.25); ball(3, B.chest, 0, 0.005, 0.05, 0.2); ball(4, B.head, 0, 0.05, 0.0, 0.17);
+    const Q = this.body, ball = (i, b, x, y, z, r) => { _v.set(x, y, z).applyMatrix4(b.matrixWorld); Q[i * 4] = _v.x; Q[i * 4 + 1] = _v.y; Q[i * 4 + 2] = _v.z; Q[i * 4 + 3] = r * S; }; ball(0, B.hips, 0, 0.02, -0.06, 0.305); ball(1, B.loin, 0, -0.03, 0.03, 0.29); ball(2, B.spine, 0, -0.03, 0.0, 0.265); ball(3, B.chest, 0, 0.025, 0.03, 0.225); ball(4, B.head, 0, 0.05, 0.0, 0.17);
     const O = this.sO; O.S = S; O.ground = G; O.speed = sp + 0.4 * Math.abs(I.vyw || 0); O.time = this.time + this.seed; O.held = this.scarfHeld; this.scarf.step(dt, P, O); this.scarf.mesh.visible = this.root.visible;
   }
   /** a point of him in the world: 'head', 'nose', 'mouth', 'handL', 'tail' (its tip), ... or any bone */

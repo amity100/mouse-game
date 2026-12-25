@@ -9,7 +9,7 @@ export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 
 
 /**
  * o: { iris (colour), iris2 (colour near the pupil), irisR (angular radius of the iris, radians), pupil (0..1 of the iris),
- *      sclera (colour), veins (0..1), catchSize (1 = a small window; 3 = a big storybook catch-light), catchGain }
+ *      sclera (colour), veins (0..1), balance (0..1: how far the white stays white in coloured light), catchSize (1 = a small window; 3 = a big storybook catch-light), catchGain }
  * returns a material with .userData.look (Vector3, unit, in the eyeball's own space) and .userData.lid (Vector3: normal of
  * the upper lid's edge plane) to be updated every frame.
  */
@@ -19,16 +19,16 @@ export function makeEyeMaterial(o = {}) {
   const uni = {
     uLook: { value: look }, uLid: { value: lid }, uIrisR: { value: o.irisR ?? 0.62 }, uPupil: { value: o.pupil ?? 0.4 },
     uCatch: { value: new THREE.Vector2(900 / ((o.catchSize ?? 1) * (o.catchSize ?? 1)), 5 * (o.catchGain ?? 1)) },     // the catch-light: (sharpness, brightness)
-    uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 },
+    uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 }, uBal: { value: o.balance ?? 0 },
   };
   m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
-    probeLit(sh, { gloss: '1.8', fill: '1.6', paint: 'E += vec3(0.05);' });
+    probeLit(sh, { gloss: '1.8', fill: '1.6', paint: 'E = mix(E, vec3(1.0, 0.98, 1.0) * dot(E, vec3(0.3, 0.59, 0.11)), uBal); E += vec3(0.05);' });
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vEyeN; uniform vec2 uCatch; uniform vec3 uLook; uniform vec3 uLid; uniform float uIrisR; uniform float uPupil; uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uSclera; uniform float uVeins;
+varying vec3 vEyeN; uniform vec2 uCatch; uniform vec3 uLook; uniform vec3 uLid; uniform float uIrisR; uniform float uPupil; uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uSclera; uniform float uVeins; uniform float uBal;
 float eyHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float eyNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(eyHash(i), eyHash(i + vec2(1,0)), f.x), mix(eyHash(i + vec2(0,1)), eyHash(i + vec2(1,1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>

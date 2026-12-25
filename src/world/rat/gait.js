@@ -9,16 +9,16 @@ import { clamp, lerp, smooth, ss, noise1, TAU } from '../../engine/util.js';
 import { cyc, trunk, stand } from './pose.js';
 
 //                    fore left, fore right, hind left, hind right: when each strikes, and for how much of the stride it stays down
-const TD = { walk: [0.25, 0.75, 0, 0.5], trot: [0.5, 1.0, 0, 0.5], run: [0.6, 0.67, 0, 0.06] };
-const DUTY = { walk: [0.6, 0.6, 0.64, 0.64], trot: [0.42, 0.42, 0.44, 0.44], run: [0.25, 0.25, 0.27, 0.27] };
+const TD = { walk: [0.25, 0.75, 0, 0.5], trot: [0.5, 1.0, 0, 0.5], run: [0.58, 0.66, 0, 0.07] };
+const DUTY = { walk: [0.6, 0.6, 0.64, 0.64], trot: [0.42, 0.42, 0.44, 0.44], run: [0.25, 0.25, 0.3, 0.3] };
 const FORE_ZERO = 0.6;          // (the game's phase 0 = the leading forepaw strikes)
 // the body through one bound, from the moment the leading forepaw strikes: hips and shoulders above standing, arch of the back, tuck of the pelvis
 const RUN = {
-  hip: [0.045, 0.06, 0.055, 0.04, -0.03, -0.055, 0.0, 0.035], sh: [-0.005, -0.06, -0.05, 0.005, 0.055, 0.075, 0.06, 0.03],
-  arch: [-0.02, 0.2, 0.5, 0.68, 0.52, 0.14, -0.2, -0.24], tuck: [0.02, -0.08, -0.24, -0.36, -0.3, -0.06, 0.1, 0.12], nod: [0.05, 0.05, 0.0, -0.04, -0.04, 0.0, 0.02, 0.03],
+  hip: [0.075, 0.085, 0.075, 0.05, -0.03, -0.05, 0.02, 0.065], sh: [0.0, -0.055, -0.04, 0.03, 0.085, 0.105, 0.09, 0.045],
+  arch: [-0.08, 0.2, 0.56, 0.8, 0.6, 0.12, -0.26, -0.3], tuck: [0.1, -0.06, -0.26, -0.42, -0.34, -0.04, 0.17, 0.2], nod: [0.05, 0.05, 0.0, -0.04, -0.05, 0.0, 0.02, 0.03],
 };
 /** strides per second at this speed */
-export const cadence = (v) => (v < 2 ? 1.15 + 0.9 * v : 2.95 + (v - 2) * 0.19);
+export const cadence = (v) => (v < 2 ? 1.15 + 0.8 * v : 2.75 + (v - 2) * 0.13);
 
 export class Gait {
   constructor(G) {
@@ -42,10 +42,10 @@ export class Gait {
     this.moving = moving; this.f = cadence(vf) * (1 + 0.7 * this.slip); if (moving) { this.u += dt * this.f; this.u -= Math.floor(this.u); }
     const ca = Math.cos(o.da), sa = Math.sin(o.da), slide = 1 - 0.75 * this.slip; let air = 0; for (let i = 0; i < 4; i++) if (!this.on[i]) air++;
     for (let i = 0; i < 4; i++) {
-      const fore = i < 2, td = this.walk * TD.walk[i] + T * TD.trot[i] + R * TD.run[i], reach = fore ? 0.25 : 0.31, h = this.h(i), side = i & 1 ? -1 : 1;
+      const fore = i < 2, td = this.walk * TD.walk[i] + T * TD.trot[i] + R * TD.run[i], reach = fore ? 0.26 : 0.34, h = this.h(i), side = i & 1 ? -1 : 1;
       let duty = this.walk * DUTY.walk[i] + T * DUTY.trot[i] + R * DUTY.run[i]; const lim = 2 * this.f * reach / Math.max(0.01, Math.hypot(v, vx)); if (duty > lim) duty = lim;
-      // where it will come down: as far ahead of its place as he travels in half the time it will stand
-      const S = duty / (2 * this.f), hx = h[0] * (fore ? lerp(0.86, 0.7, R) : lerp(0.9, 1.08, R)), hz = h[1] + (fore ? 0.0 : 0.13 * R); let tx = hx + (vx + w * hz) * S, tz = hz + (v - w * hx) * S;
+      // where it will come down: as far ahead of its place as he travels in half the time it will stand (at a gallop the hind feet push until they are far behind him)
+      const S = duty / (2 * this.f), hx = h[0] * (fore ? lerp(0.86, 0.7, R) : lerp(0.9, 1.08, R)), hz = h[1] + (fore ? 0.0 : -0.05 * R); let tx = hx + (vx + w * hz) * S, tz = hz + (v - w * hx) * S;
       // the floor carries a standing foot backwards
       if (this.on[i]) { this.down[i] += dt; const x = this.x[i] - o.dx * slide, z = this.z[i] - o.dz * slide; this.x[i] = x * ca - z * sa; this.z[i] = x * sa + z * ca; this.y[i] = 0; const ex = this.x[i] - hx, ez = this.z[i] - hz, d = Math.hypot(ex, ez), mx = reach * 1.45; if (d > mx) { this.x[i] = hx + ex * mx / d; this.z[i] = hz + ez * mx / d; } }
       if (!moving) {          // standing: a foot that is not in its place steps home, one after the other
@@ -61,10 +61,10 @@ export class Gait {
         if (this.on[i]) { if (r > 0.86 && this.down[i] < 0.25) continue; this.on[i] = 0; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.l0[i] = r; this.st[i] = this.p[i]; }
         const q = clamp((r - this.l0[i]) / Math.max(0.05, 1 - this.l0[i])), Ts = (1 - duty) / this.f, m = clamp(Math.hypot(v, vx) * Ts, 0, 1.05) / Math.max(1e-3, Math.hypot(v, vx));
         // it leaves the floor still moving with the floor, trails, is whipped forward past its mark, and comes back onto it at the floor's speed
-        const q2 = q * q, q3 = q2 * q, a = 2 * q3 - 3 * q2 + 1, b = q3 - 2 * q2 + q, c = 3 * q2 - 2 * q3, d = q3 - q2, k0 = -(fore ? 0.55 : 0.95) * m, k1 = -(fore ? 0.95 : 0.55) * m;
+        const q2 = q * q, q3 = q2 * q, a = 2 * q3 - 3 * q2 + 1, b = q3 - 2 * q2 + q, c = 3 * q2 - 2 * q3, d = q3 - q2, k0 = -(fore ? 0.55 : 1.5) * m, k1 = -(fore ? 0.95 : 0.55) * m;
         this.x[i] = a * this.lx[i] + (b * k0 + d * k1) * vx * 0.6 + c * tx; this.z[i] = a * this.lz[i] + (b * k0 + d * k1) * v + c * tz;
-        const L = this.walk * 0.045 + T * 0.075 + R * (fore ? 0.12 : 0.13); this.y[i] = L * Math.sin(Math.PI * Math.pow(q, fore ? 0.75 : 0.85)) * (fore ? 1 : 1 + 0.5 * R * Math.sin(Math.PI * clamp(q / 0.5)));
-        const top = fore ? lerp(1.15, 1.75, R) : lerp(1.5, 2.25, R), rise = smooth(q / 0.26), fall = smooth((q - (fore ? 0.3 : 0.4)) / (fore ? 0.4 : 0.45)); this.p[i] = lerp(lerp(this.st[i], top, rise), fore ? -0.12 : -0.06, fall); this.w[i] = 0.25 * Math.sin(Math.PI * q) * R;
+        const L = this.walk * 0.045 + T * 0.075 + R * (fore ? 0.12 : 0.13); this.y[i] = L * Math.sin(Math.PI * Math.pow(q, fore ? 0.75 : 0.95)) * (fore ? 1 : 1 + 0.25 * R);
+        const top = fore ? lerp(1.15, 1.75, R) : lerp(1.5, 2.25, R), rise = smooth(q / 0.3), fall = smooth((q - (fore ? 0.3 : 0.5)) / (fore ? 0.4 : 0.42)); this.p[i] = lerp(lerp(this.st[i], top, rise), fore ? -0.12 : -0.06, fall); this.w[i] = 0.25 * Math.sin(Math.PI * q) * R;
       }
     }
   }
@@ -75,11 +75,12 @@ export class Gait {
     const go = this.moving ? 1 : 0, creep = W * go * ss(0.1, 0.5, this.v);
     const hip = A * live * cyc(RUN.hip, q) - 0.012 * R - 0.02 * creep + go * (0.012 * T * c2 - 0.006 * W * c2), sh = A * live * cyc(RUN.sh, q) - 0.03 * R - 0.025 * creep + go * (0.014 * T * Math.cos(2 * TAU * this.u - 0.9) + 0.006 * W * s2);
     trunk(p, hip, sh, A * live * cyc(RUN.arch, q) + 0.06 * R + 0.05 * (T + W) + 0.03 * T * go * s2, A * cyc(RUN.tuck, q) - 0.02, 0.72);
-    p.squash = 1 + 0.02 * A * Math.cos(TAU * (q - 0.8));
-    p.twist = go * (0.11 * W * s1 + 0.07 * T * s1) + 0.05 * A * Math.sin(TAU * (q - 0.2)); p.sway = go * (0.07 * W * c1 + 0.03 * T * c1) + 0.07 * A * Math.sin(TAU * q); p.hipX = go * (0.012 * W * s1); p.rz = go * -0.03 * W * c1;
-    p.headP = lerp(0.05, -0.02, R) + A * cyc(RUN.nod, q) + 0.1 * creep; p.headY = 0; p.headR = -0.04 * A * Math.sin(TAU * q); p.nz = 0.02 * fast - 0.03 * A * Math.cos(TAU * (q - 0.35));
+    p.squash = 1 + 0.035 * A * Math.cos(TAU * (q - 0.34)); p.long = 1 - 0.055 * A * Math.cos(TAU * (q - 0.34));          // gathered: short and tall, in flight: long and low
+    p.twist = go * (0.13 * W * s1 + 0.1 * T * s1) + 0.09 * A * Math.sin(TAU * (q - 0.2)); p.sway = go * (0.07 * W * c1 + 0.05 * T * c1) + 0.1 * A * Math.sin(TAU * q); p.hipX = go * (0.012 * W * s1); p.rz = go * -0.03 * W * c1;
+    p.headP = lerp(0.05, -0.02, R) + A * cyc(RUN.nod, q) + 0.1 * creep; p.headY = 0; p.headR = -0.04 * A * Math.sin(TAU * q); p.nz = 0.02 * fast - 0.03 * A * Math.cos(TAU * (q - 0.35)); p.nk = lerp(0.5, 0.42, R) - 0.12 * fast;
     for (let i = 0; i < 4; i++) this.put(p, i);
-    p.earB = 0.02 + 0.28 * R + 0.42 * fast; p.earS = 0.15 * R; p.eye = 1.05 + 0.12 * R; p.brow = 0.1 * R; p.lookY = 0.03; p.tailUp = 0.12 + 0.14 * R; p.tailW = R; p.whis = -0.25 * fast; p.breath = 1; p.pant = 0.3 * fast; p.squint = 0.12 * fast;
+    p.earB = 0.02 + 0.03 * R + 0.12 * fast; p.earS = 0.08 * R + 0.1 * fast;          // (seen from behind the big ears must stay UP: folded flat they would be two thin lines. Air and bounds make them flap)
+    p.eye = 1.05 + 0.12 * R; p.brow = 0.1 * R; p.lookY = 0.03; p.tailUp = 0.12 + 0.04 * R; p.tailW = R; p.whis = -0.25 * fast; p.breath = 1; p.pant = 0.3 * fast; p.squint = 0.12 * fast;
     return p;
   }
   put(p, i) {
