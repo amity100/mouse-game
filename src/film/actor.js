@@ -13,7 +13,7 @@ import { V, Blow } from './stage.js';
 import { clamp } from '../engine/util.js';
 import { L } from '../world/layout.js';
 
-const _sc = {}, _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _sc = {}, _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _f = V(), _d = V(), _qh = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 
 /** how a thing lies in a hand: pos / rot of its origin in the hand's own frame (fingers -y, palm +z, thumb: +x on the left hand, -x on the right). Made for the right hand */
 export const HOLD = {
@@ -24,7 +24,7 @@ export const HOLD = {
 export class Actor {
   constructor(game, h, o = {}) {
     this.game = game; this.h = h; this.voice = o.voice || 'cook'; this.power = o.power ?? 1; this.seed = o.seed ?? 1; this.rest = o.rest || 'idle_a'; this.worker = o.worker || null;
-    this.on = false; this.hand = { L: null, R: null }; this.vel = { L: V(), R: V() }; this.at = { L: V(), R: V() }; this.fresh = true; this.said = {};
+    this.on = false; this.keep = !!o.keep; this.hand = { L: null, R: null }; this.vel = { L: V(), R: V() }; this.at = { L: V(), R: V() }; this.fresh = true; this.said = {};
     if (!h.root.parent) game.scene.add(h.root); if (!o.worker && !o.standing) h.root.visible = false; { const r = h.root; this.home = { x: r.position.x, z: r.position.z, yaw: r.rotation.y }; }
   }
   /** what moves him */
@@ -32,7 +32,7 @@ export class Actor {
   get pos() { return this.h.root.position; }
   /** on stage, put there at once */
   enter(x, z, heading, clip = this.rest, o = {}) {
-    const m = this.m; this.on = true; this.h._film = true; this.h._lensHid = false; this.h.root.visible = true; this.h.root.rotation.set(0, heading, 0); this.fresh = true; this.ps = undefined; this.run = null;
+    const m = this.m; this.on = true; this.h._film = true; this.h._lensHid = false; this.tools(false); this.h.root.visible = true; this.h.root.rotation.set(0, heading, 0); this.fresh = true; this.ps = undefined; this.run = null;
     m.lookAt(null); m.lean(0, 0); m.sway(0); m.handTo('L', null); m.handTo('R', null); m.bothHands(null); m.keepLevel('L', 0); m.keepLevel('R', 0); m.hush(null, 0); m.face.mouth = m.face.brow = m.face.eye = null;
     m.place(x, z, heading, o.y ?? 0); m.play(clip, { fade: 0, ...o }); m.update(0); return this;
   }
@@ -41,9 +41,12 @@ export class Actor {
     if (this.on) return this; const m = this.m, r = this.h.root; this.on = true; this.h._film = true; this.fresh = true; this.h.ikOff?.(1); this.h.ikOff?.(-1);
     m.x = r.position.x; m.z = r.position.z; m.y = r.position.y; m.yaw = r.rotation.y; m._seen(); m.play(clip, { fade: 0.25, ...o }); return this;
   }
+  /** what one of the crowd works with (a piping bag, a frying basket): put away while the film has him (o.keep: he runs with it in his hand) */
+  tools(v) { if (!this.worker || this.keep) return; if (!this._tools) { this._tools = []; this.h.root.traverse((c) => { if (c.userData.tool) this._tools.push(c); }); } for (const t of this._tools) t.visible = v; }
   /** off again: hidden (one of the cast) or given back to his work (one of the crowd) */
   leave() {
-    if (!this.on) return; this.on = false; this.h._film = false; this.said = {}; this.ps = undefined; this.run = null; const m = this.m; m.shape('L', null); m.shape('R', null);
+    if (!this.on) return; this.on = false; this.h._film = false; this.staring = null; this.said = {}; this.ps = undefined; this.run = null; const m = this.m; m.shape('L', null); m.shape('R', null);
+    this.tools(true);
     if (this.worker) { this.h.root.position.set(this.home.x, 0, this.home.z); this.h.root.rotation.set(0, this.home.yaw, 0); } else this.h.root.visible = false;
     for (const s of ['L', 'R']) if (this.hand[s]) this.hand[s].g.visible = !!this.hand[s].stay;
   }
@@ -51,7 +54,17 @@ export class Actor {
   update(dt) {
     if (!this.on) return; const m = this.m, c = this.game.app.camera.position, r = this.h.root.position, d = Math.hypot(r.x - c.x, r.z - c.z); m.distance(d); this.h.farLod = d > 34; m.update(dt);
     for (const s of ['L', 'R']) if (this.hand[s] && dt > 0) { const p = m.handPos(s, _a); if (!this.fresh) this.vel[s].copy(p).sub(this.at[s]).divideScalar(dt); this.at[s].copy(p); }
-    if (dt > 0) this.fresh = false;
+    if (this.staring) this._stare(dt); if (dt > 0) this.fresh = false;
+  }
+  /** his FACE turned right to a point, however he stands or kneels: more than the neck does by itself (`look` is enough for everything but a close-up). null: no more */
+  stare(point, o = {}) { if (!point && !this.staring) return; const S = this.staring || (this.staring = { w: 0 }); S.at = point; S.rate = o.rate ?? 7; S.chest = o.chest ?? 0.25; S.max = o.max ?? 1.35; }
+  _stare(dt) {
+    const S = this.staring, B = this.h.B; S.w += ((S.at ? 1 : 0) - S.w) * (1 - Math.exp(-S.rate * dt)); if (!S.at && S.w < 0.01) { this.staring = null; return; } if (S.at) (S.p ||= V()).copy(S.at);
+    for (const [bone, k] of [[B.chest, S.chest], [B.head, 1]]) {
+      B.head.updateWorldMatrix(true, false); _m.copy(B.head.matrixWorld).decompose(_a, _q, _s); _f.set(0, 0, 1).applyQuaternion(_q); _d.copy(S.p).sub(_a).normalize();
+      _qh.setFromUnitVectors(_f, _d); const ang = 2 * Math.acos(Math.min(1, Math.abs(_qh.w))), u = (ang > 1e-4 ? Math.min(1, S.max / ang) : 1) * S.w * k; _qi.identity().slerp(_qh, u);
+      bone.getWorldQuaternion(_q).premultiply(_qi); bone.parent.getWorldQuaternion(_qp).invert(); bone.quaternion.copy(_qp.multiply(_q));
+    }
   }
 
   // ------------------------------------------------------------------ what he has in his hands
@@ -79,7 +92,7 @@ export class Actor {
   /** a line, shouted from where he is. o: power, size, life, key (said only once per scene under that key), role (another voice), quiet: only heard, no bubble */
   say(text, o = {}) {
     const k = o.key || text; if (this.said[k]) return; this.said[k] = true; const p = this.m.headPos(_a), g = this.game;
-    if (!o.quiet) { const q = g.screen(p.x, p.y + 3.2, p.z, _sc); if (q.behind || q.off || q.y > 0.46) { q.x = clamp(q.behind ? 1 - q.x : q.x, 0.3, 0.7); q.y = 0.17; } else if (g.app.camera.position.distanceTo(p) < 40) { q.x = clamp(q.x + (q.x < 0.5 ? 0.3 : -0.3), 0.28, 0.72); q.y += 0.04; } g.ui.clearBubbles(); g.ui.bubble(text, q.x, Math.min(q.y, 0.4), { life: 1.0, size: 0.9, kind: 'shout', ...o }); } g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
+    if (!o.quiet) { const q = g.screen(p.x, p.y + 3.2, p.z, _sc); if (o.at) { q.x = o.at[0]; q.y = o.at[1]; } else if (q.behind || q.off || q.y > 0.46) { q.x = clamp(q.behind ? 1 - q.x : q.x, 0.3, 0.7); q.y = 0.17; } else if (g.app.camera.position.distanceTo(p) < 40) { q.x = clamp(q.x + (q.x < 0.5 ? 0.3 : -0.3), 0.28, 0.72); q.y += 0.04; } g.ui.clearBubbles(); g.ui.bubble(text, q.x, Math.min(q.y, 0.4), { life: 1.0, size: 0.9, kind: 'shout', ...o }); } g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
   }
   look(point, w = 1, o) { this.m.lookAt(point, w, o); }
 
