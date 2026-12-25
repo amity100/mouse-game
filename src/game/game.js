@@ -15,6 +15,7 @@ import { damp, clamp, lerp, smooth, mulberry32, ease } from '../engine/util.js';
 import { buildLevel } from './level1.js';
 import { buildStory } from './story.js';
 import { Markers } from './hazards.js';
+import { Debris } from './debris.js';
 import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
 
@@ -302,6 +303,7 @@ export class Game {
     this.groundY = 0;
     this.markers = new Markers(this.scene); this.seen = {};
     this.focusPoint = new THREE.Vector3(); this.focusSet = false; this.dofRange = 9;
+    this.debris = new Debris(this, this.scene);
 
     const lvl = app.params?.has('oldgame') ? buildLevel(this) : buildStory(this);      // the new film; the rejected one only behind ?oldgame=1
     this.clips = lvl.clips; this.level = lvl;
@@ -572,6 +574,7 @@ export class Game {
     const bs = 1.5 * (this.mouse.size / 1.55) * (1 + h * 0.12) * (this.mouse.root.visible && !(this.onWall && this.clip?.type === 'run') ? 1 : 0);
     this.blob.position.set(mp.x, this.groundY + 0.035, mp.z); this.blob.scale.set(bs, bs, 1);
     this.blob.material.opacity = 0.55 / (1 + h * 0.35);
+    this.debris.update(dt);
     this.pickups.update(dt, mp, this.clip, this.clip && this.clip.type === 'run' ? this.clip.s : -1e9);
     this.director.update(dt, dtReal);
     // SPEED: thin streaks at the screen's edges (stronger in a burst), dust kicked up behind his feet, a gallop bob in the lens
