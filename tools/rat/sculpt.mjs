@@ -107,8 +107,8 @@ export function clayHead() {
     // the brow: a hard little roof over the eye, from the bridge of the nose to the temple
     S.hull(m([[0.022, 0.122, 0.142], [0.05, 0.115, 0.168], [0.106, 0.113, 0.128], [0.133, 0.1, 0.068], [0.03, 0.158, 0.08], [0.09, 0.15, 0.052], [0.04, 0.05, 0.11]]), { round: 0.007, k: 0.02 });
   }
-  // under the muzzle: flat, the roof of the mouth
-  S.with({ mat: 'mouth', k: 0.01, kc: 0.004 }).hull([[0.06, -0.0705, 0.4], [-0.06, -0.0705, 0.4], [0.075, -0.0705, 0.185], [-0.075, -0.0705, 0.185], [0.06, -0.13, 0.4], [-0.06, -0.13, 0.4], [0.075, -0.13, 0.13], [-0.075, -0.13, 0.13]], { round: 0.004 }).cut();
+  // under the muzzle: flat (the mouth itself is cut into it further down)
+  S.with({ mat: 'pad', k: 0.01, kc: 0.004 }).hull([[0.06, -0.0705, 0.4], [-0.06, -0.0705, 0.4], [0.075, -0.0705, 0.185], [-0.075, -0.0705, 0.185], [0.06, -0.13, 0.4], [-0.06, -0.13, 0.4], [0.075, -0.13, 0.13], [-0.075, -0.13, 0.13]], { round: 0.004 }).cut();
   // ---- eye sockets
   for (const s of [1, -1]) S.with({ k: 0.01, mat: 'socket', kc: 0.01 }).sphere(EYE.r + 0.006, { at: [s * EYE.x, EYE.y, EYE.z] }).cut();
   // ---- nose leather: a small blunt heart, nostrils, the groove down to the lip
@@ -123,6 +123,8 @@ export function clayHead() {
     { in: 'neck', at: [0, -0.01, -0.03], w: 0.132, f: 0.135, b: 0.155 }, { in: 'neck', at: [0, 0.014, 0.05], w: 0.126, f: 0.126, b: 0.142 },
     { in: 'head', at: [0, 0.01, 0.01], w: 0.126, f: 0.115, b: 0.126 }, { in: 'head', at: [0, 0.006, 0.07], w: 0.108, f: 0.09, b: 0.1 },
   ], { ...DN, cap0: 0.03, cap1: 0.05 });
+  // ---- the mouth: a dark hollow, a little wider than the jaw that shuts it, as deep as the throat
+  { const P = [[0.06, 0.1], [0.05, 0.165], [0.036, 0.21], [0.025, 0.25], [0.018, 0.27]], q = []; for (const [x, z] of P) for (const s of [1, -1]) q.push([s * x, -0.064, z], [s * x, -0.15, z]); S.with({ grp: 'head', bone: 'head', gs: HS, mat: 'mouth', k: 0.005, kc: 0.003 }).hull(q, { round: 0.003 }).cut(); }
   return S.finish();
 }
 export function cageHead() {

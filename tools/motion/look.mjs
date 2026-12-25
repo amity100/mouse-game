@@ -1,6 +1,6 @@
 // Looks at motion on our own skeleton (the wooden mannequin), without building the game:
 //   node tools/motion/look.mjs out.jpg [--n=16] [--h=190] [--yaw=35] [--still=6] row ...      (still: the figure moves through its cell, seen from where he is after so many units)
-// row: 18_10:2-6 (a recording, retargeted with the default settings)   |   =walk_a or =walk_a:0.4-1.2 (a clip of the library)   |   ...@yaw
+// row: 18_10:2-6 (a recording, retargeted with the default settings)   |   =walk_a or =walk_a:0.4-1.2 (a clip of the library) or =argue_a1+argue_b1~15 (two of them, face to face, so far apart)   |   ...@yaw
 import { retarget } from './retarget.mjs';
 import { bakeLegs, toOrigin } from './bake.mjs';
 import { figureOf, moveParts } from './figure.mjs';
@@ -12,7 +12,7 @@ const rest = args.filter((a) => !a.startsWith('--')), out = rest.shift(), N = +f
 const rows = [];
 for (const spec of rest) {
   const [main, yw] = spec.split('@'), yaw = (yw !== undefined ? +yw : YAW) * Math.PI / 180; let ms, label;
-  if (main.startsWith('=')) { const { buildClip } = await import('./clips/index.mjs'); const [nm, sp] = main.slice(1).split(':'), m = buildClip(nm); if (sp) { const [a, b] = sp.split('-').map(Number); m.span = [m.frame(a), m.frame(b)]; } ms = [m]; label = `${main.slice(1)}  ${m.dur.toFixed(2)}s  ${m.meta.src || ''}  ${JSON.stringify(m.marks)}`; }
+  if (main.startsWith('=')) { const { buildClip } = await import('./clips/index.mjs'); const [nms, sp] = main.slice(1).split(':'), [nm, ot] = nms.split('+'), m = buildClip(nm); if (sp) { const [a, b] = sp.split('-').map(Number); m.span = [m.frame(a), m.frame(b)]; } ms = [m]; if (ot) { const [on, gap] = ot.split('~'), q = buildClip(on); for (let f = 0; f < q.n; f++) { const [x, z, y] = q.getRoot(f); q.root.set([-x, +(gap || 15) - z, y + Math.PI], f * 3); } ms.push(q); } label = `${main.slice(1)}  ${m.dur.toFixed(2)}s  ${m.meta.src || ''}  ${JSON.stringify(m.marks)}`; }
   else { const [ids, span] = main.split(':'), [a, b] = span ? span.split('-').map(Number) : []; ms = ids.split('+').map((id) => retarget(id, { from: a, to: b })); if (ms.length === 1) toOrigin(ms[0]); ms.forEach((m) => bakeLegs(m)); label = `${main} drop ${ms[0].meta.drop} short ${ms[0].meta.short} ${(ms[0].meta.warn || []).join('; ')}`; }
   const M = ms[0], cells = [], turn = qy(yaw);
   for (let i = 0; i < N; i++) {

@@ -125,19 +125,20 @@ export class Falling extends Hazard {
     if (s < this.sHit - this.lead || s > this.sHit + this.linger) { if (this.active) { this.active = false; this.onHide(game); } return null; }
     if (!this.active) { this.active = true; this.onShow(game); }
     this.locked = true;
+    const f = this.f;
     if (!this.gone) {
       const w = this.wind ? this.wind(tti) : { x: 0, z: 0 }, h = this.hang; h.position.copy(this.from); h.quaternion.copy(this.q0); h.rotateX(w.z || 0); h.rotateZ(w.x || 0);
       if (tti <= this.land + this.tf) {
         this.gone = true; h.visible = false; const T = Math.max(0.05, tti - this.land), v = V((this.to.x - h.position.x) / T, (this.to.y - h.position.y) / T + 0.5 * GRAV * T, (this.to.z - h.position.z) / T), D = game.debris;
-        this.body = D.spawn(this.name, h.position, v, V((D.rnd() - 0.5) * 7, (D.rnd() - 0.5) * 6, (D.rnd() - 0.5) * 7), { q: h.quaternion, scale: this.scale, threat: true, soft: 0.6, whole: this.whole, onLand: () => { game.fx.dust(this.to.x, 0, this.to.z, 6, 4, 0.7); if (game.state === 'play') game.nearMiss(this.to.x, this.to.z, 0.62); } });
+        this.body = D.spawn(this.name, h.position, v, V((D.rnd() - 0.5) * 7, (D.rnd() - 0.5) * 6, (D.rnd() - 0.5) * 7), { q: h.quaternion, scale: this.scale, threat: true, soft: 0.6, whole: this.whole, onLand: (b) => { const l = (b.v.x * f.rx + b.v.z * f.rz) * 0.92; b.v.x -= f.rx * l; b.v.z -= f.rz * l; b.w.multiplyScalar(0.6);      /* (it rolls on along the way, in the line it came down in: what he has got past stays past) */ game.fx.dust(this.to.x, 0, this.to.z, 6, 4, 0.7); if (game.state === 'play') game.nearMiss(this.to.x, this.to.z, 0.62); } });
         this.onGo?.(game);
       }
     } else if (this.body?.on && this.body.p.y > 2.5) game.markers.shade(this.body.p.x, this.body.p.y, this.body.p.z, this.R * 0.8, 0, 26);
     if (this.passed) return null;
-    const f = clip.frame, b = this.body, p = game.mouse.root.position;
+    const b = this.body, p = game.mouse.root.position;
     if (b?.on) {
-      const dx = b.p.x - p.x, dz = b.p.z - p.z, a = dx * f.fx + dz * f.fz, l = dx * f.rx + dz * f.rz, r = this.R * 0.82, hy = Math.min(this.R, this.hy + 0.4), ly = f.y + pl.y;
-      const c = Math.max(Math.abs(l) - r - this.half, a - r - BODY.nose, -a - r - BODY.tail, ly + BODY.feet - (b.p.y + hy), b.p.y - hy - ly - (pl.sliding ? BODY.flat : BODY.stand));
+      const f = clip.frame, dx = b.p.x - p.x, dz = b.p.z - p.z, a = dx * f.fx + dz * f.fz, l = dx * f.rx + dz * f.rz, r = this.R * 0.82, hy = Math.min(this.R, this.hy + 0.4), ly = f.y + pl.y;
+      const c = Math.max(Math.abs(l) - r - this.half, a - r - BODY.nose, -a - r * 0.4, ly + BODY.feet - (b.p.y + hy), b.p.y - hy - ly - (pl.sliding ? BODY.flat : BODY.stand));
       if (Math.abs(a) < r + 1.2) this.closest = Math.min(this.closest, c);
       if (c < 0 && !this.done) { this.done = true; this.failCount++; game.fail(this.fail, { hazard: this, how: b.v.y < -12 ? 'flat' : 'spin' }); return null; }
       if (a < -r - 1.2) { this.passed = true; this.onPass?.(game, clip); return null; }

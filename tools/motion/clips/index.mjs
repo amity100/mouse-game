@@ -5,6 +5,7 @@ import './kitchen.mjs';
 import './quarrel.mjs';
 import './fright.mjs';
 import './attack.mjs';
+import './scuffle.mjs';
 import './chef.mjs';
 import './baby.mjs';
 /** ids of the recordings a clip uses, read out of its recipe */

@@ -68,6 +68,7 @@ const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length 
  *   stance     how much wider each foot stands than recorded      feet    { L: [[a, b], ...], R: ... } contacts given by hand (seconds of the result)
  *   floor      false: stairs, ladders (no floor: feet are not locked)      cal   { hips, spine, chest, neck, head } degrees of extra posture correction
  */
+const whole = {};
 export function retarget(id, o = {}) {
   const take = openTake(id), rig = RIGS.adult, i0 = Math.round((o.from ?? 0) / take.dt), i1 = Math.min(take.n - 1, Math.round((o.to ?? take.dur) / take.dt));
   const T = tracks(take, i0, i1, o), n = T.n, m = new Motion(n, rig);
@@ -76,11 +77,13 @@ export function retarget(id, o = {}) {
   const P = (j, f) => mul(v3(T.P[j], f), k), Q = (j, f) => q4(T.Q[j], f);
 
   // ---- the feet: how high the ankle is and how the foot is turned when it stands flat
+  // (contacts given by hand: a short, wild cut, where a foot may never stand flat; then it is measured over the whole recording)
+  const U = o.feet ? (whole[id] ??= tracks(take, 0, take.n - 1, {})) : T, un = U.n;
   const foot = ['Left', 'Right'].map((S, s) => {
-    const A = [], pit = [], rol = [], ay = [], ty = []; const v = T.V[S + 'Foot'], vt = T.V[S + 'ToeBase'];
-    for (let f = 0; f < n; f++) A.push([v3(T.P[S + 'Foot'], f)[1], f]);
-    const low = A.slice().sort((a, b) => a[0] - b[0])[Math.floor(n * 0.03)][0];
-    for (let f = 0; f < n; f++) if (v[f] < 6 && vt[f] < 6 && A[f][0] < low + 1.0) { const q = Q(S + 'Foot', f), e = qeuler(qmul(qconj(qy(qyaw(q))), q)); pit.push(e[0]); rol.push(e[2]); ay.push(A[f][0]); ty.push(v3(T.P[S + 'ToeBase'], f)[1]); }
+    const A = [], pit = [], rol = [], ay = [], ty = []; const v = U.V[S + 'Foot'], vt = U.V[S + 'ToeBase'];
+    for (let f = 0; f < un; f++) A.push([v3(U.P[S + 'Foot'], f)[1], f]);
+    const low = A.slice().sort((a, b) => a[0] - b[0])[Math.floor(un * 0.03)][0];
+    for (let f = 0; f < un; f++) if (v[f] < 6 && vt[f] < 6 && A[f][0] < low + 1.0) { const q = q4(U.Q[S + 'Foot'], f), e = qeuler(qmul(qconj(qy(qyaw(q))), q)); pit.push(e[0]); rol.push(e[2]); ay.push(A[f][0]); ty.push(v3(U.P[S + 'ToeBase'], f)[1]); }
     const enough = ay.length > 12, F = N.foot ? N.foot[s] : null;
     // (the flattest frames: heel and toe both down. The median of all still frames would be fooled by someone standing on his toes)
     return { S, n: qconj(qfromEuler(enough ? med(pit) : F ? F[0] * RAD : 0, 0, enough ? med(rol) : F ? F[1] * RAD : 0)), a0: (o.ankle0 ?? (enough ? med(ay) : F ? F[2] : 1.4)) * k, t0: (enough ? med(ty) : F ? F[3] : 0.8) * k, enough };

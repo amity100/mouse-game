@@ -20,7 +20,7 @@ export const STATIONS = {
   dish: { x: 74.2, z: -24 }, mop: { x: -92, z: -19 }, expo: { x: -30, z: 28.5 },
 };
 
-const mk = (fn, shadow = true) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = shadow; m.receiveShadow = true; return m; };
+const mk = (fn, shadow = true) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = shadow; m.receiveShadow = true; m.userData.tool = true; return m; };      // (a tool of his trade: put away when the film takes him - film/actor.js)
 const wave = (t, f, ph = 0) => Math.sin(t * f + ph);
 const pulse = (u, a, b, edge = 0.08) => smooth((u - a) / edge) * (1 - smooth((u - b) / edge));      // 1 between a and b of a 0..1 cycle
 
