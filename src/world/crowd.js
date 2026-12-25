@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { Builder, G, VPBR } from '../engine/pbr.js';
 import * as PR from './props.js';
-import { Human, HP, HQ } from './human.js';
+import { HP, HQ } from './human.js';
+import { makeCast } from './cast.js';
 import { L } from './layout.js';
 import { clamp, lerp, smooth, damp, TAU } from '../engine/util.js';
 
 const { C } = PR;
-const PI = Math.PI, H = PI / 2, WHITE = 0xf4f1ea;
+const PI = Math.PI, H = PI / 2;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 // where the standing workers are (the set builder keeps these spots clear and dresses them)
@@ -24,12 +25,13 @@ const wave = (t, f, ph = 0) => Math.sin(t * f + ph);
 const pulse = (u, a, b, edge = 0.08) => smooth((u - a) / edge) * (1 - smooth((u - b) / edge));      // 1 between a and b of a 0..1 cycle
 
 export function buildCrowd(game) {
-  const models = game.app.models, scene = game.scene, list = [];
-  const make = (o, x, z, heading) => {
-    const h = new Human(models, o); game.people.push(h);
+  const cast = makeCast(game.app.models, game.people), scene = game.scene, list = [];
+  // who: a name of the cast (cast.js), or a function that makes him. role: his station, so that a scene can find him (workers.find((w) => w.role === 'sauce'))
+  const make = (who, x, z, heading, role) => {
+    const h = typeof who === 'function' ? who() : cast[who]();
     h.root.position.set(x, 0, z); h.root.rotation.y = heading; scene.add(h.root);
     const baseLod = h.setLod.bind(h); h.farLod = true; h.setLod = (lo) => baseLod(lo || h.farLod);      // background people drop to the light meshes sooner than the principals
-    const w = { h, t: Math.random() * 20, seen: 0, said: false, ph: Math.random() * 6, vel: 0, amt: 0, state: 0, wait: 0, n: 0, home: heading, alarm: 30, lines: SHOUTS, seenAt: -99, yell: 0, walkPh: 0, carry: 0 };
+    const w = { h, t: Math.random() * 20, seen: 0, said: false, ph: Math.random() * 6, vel: 0, amt: 0, state: 0, wait: 0, n: 0, home: heading, alarm: 30, lines: SHOUTS, seenAt: -99, yell: 0, walkPh: 0, carry: 0, role };
     list.push(w); return w;
   };
   // local (his own left / up / forward) -> world
@@ -127,11 +129,9 @@ export function buildCrowd(game) {
   const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; scene.add(setMesh);
 
   // ------------------------------------------------------------------ the people
-  const cook = (body, head, scale, skin, iris, hair, apron, hat, extra = {}) => ({ body, head, scale, skin, iris, palette: { jacket: WHITE, apron, trousers: 0x23262c, hair, hat, ...extra }, buttons: body === 'cookStout' ? null : 0xd8d2c6 });
-
-  // 1) prep cook: chops fast at a board on the prep table, scrapes the pile into a bowl, starts again
+  // 1) Rosa, the prep cook: chops fast at a board on the prep table, scrapes the pile into a bowl, starts again
   {
-    const w = make(cook('cookSlim', 'handB', 1.0, 0xb9805a, 0x2e1c10, 0x15100d, 0x2b4f7a, 0x2b4f7a), S.chop.x, S.chop.z, 0);
+    const w = make('rosa', S.chop.x, S.chop.z, 0, 'chop');
     const knife = mk((b) => PR.knife(b, { len: 3.3, handle: 1.5 })); w.h.hold(-1, knife, [0.75, -1.5, 0.55], [0, 0, 0]);
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, u = (t % 9) / 9;
@@ -152,7 +152,7 @@ export function buildCrowd(game) {
   }
   // 2) pastry cook: pipes cream along a tray, puff by puff
   {
-    const w = make(cook('cookSlim', 'cookA', 0.95, 0xf3cdb4, 0x3d6f8f, 0x7a3418, 0xd98aa0, WHITE), S.pastry.x, S.pastry.z, 0);
+    const w = make('pastry', S.pastry.x, S.pastry.z, 0, 'pastry');
     const bag = mk((b) => { b.add(G.cone(0.75, 3.4, 10), { pos: [0, 1.7, 0], rot: [PI, 0, 0], color: 0xf7f3ea, rough: 0.55 }); b.add(G.sphere(0.75, 10, 6), { pos: [0, 3.5, 0], scale: [1, 0.8, 1], color: 0xf7f3ea, rough: 0.55 }); b.add(G.cone(0.14, 0.5, 6), { pos: [0, 0.05, 0], rot: [PI, 0, 0], color: C.steel, rough: 0.3, metal: 1 }); });
     w.h.root.add(bag);
     w.update = (dt, g) => {
@@ -168,9 +168,9 @@ export function buildCrowd(game) {
       h.reach(1, toWorld(w, lx / sc + 0.5, ly + 1.6, lz + 0.1, _a), toWorld(w, 9, 12, -2, _b));
     };
   }
-  // 3) saucier on the stove line: stirs, lifts the spoon, blows, tastes, thinks about it
+  // 3) Beppe, the saucier on the stove line: stirs, lifts the spoon, blows, tastes, thinks about it
   {
-    const w = make(cook('cookStout', 'cookB', 1.03, 0x8a5a3c, 0x2e1c10, 0x15100d, 0xe9e4d8, 0xb8261b), S.sauce.x, S.sauce.z, PI);
+    const w = make('beppe', S.sauce.x, S.sauce.z, PI, 'sauce');
     const spoon = mk((b) => PR.ladle(b, 0, 0, 0, { s: 1.2, color: C.steel })); w.h.hold(-1, spoon, [0, -1.7, 0.9], [0.25, 0, 0]);
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, u = (t % 11) / 11;
@@ -186,7 +186,7 @@ export function buildCrowd(game) {
   }
   // 4) fry cook: lifts the basket out of the oil, shakes it, hangs it to drain, drops it back
   {
-    const w = make(cook('cookSlim', 'cookC', 1.04, 0xe0a984, 0x4f7a55, 0x2a1a10, 0x1f2126, 0x1f2126), S.fry.x, S.fry.z, PI);
+    const w = make('cookB', S.fry.x, S.fry.z, PI, 'fry');
     const basket = mk((b) => {
       for (const [sx, sz, wx, wz] of [[1, 0, 0.08, 3.2], [-1, 0, 0.08, 3.2], [0, 1, 3.2, 0.08], [0, -1, 3.2, 0.08]]) b.add(G.box(wx, 1.6, wz), { pos: [sx * 1.6, 0, sz * 1.6], color: 0x9aa1a6, rough: 0.4, metal: 1 });
       b.add(G.box(3.2, 0.08, 3.2), { pos: [0, -0.8, 0], color: 0x8d9499, rough: 0.45, metal: 1 }); b.add(G.box(2.9, 0.7, 2.9), { pos: [0, -0.4, 0], color: 0xd9a43a, color2: 0xe9c05a, rough: 0.7 });
@@ -208,7 +208,7 @@ export function buildCrowd(game) {
   }
   // 5) dishwasher at the sinks: scrubs a plate, dunks it, racks it, reaches for the next
   {
-    const w = make({ body: 'cookStout', head: 'handA', scale: 0.99, skin: 0x6f4630, iris: 0x2e1c10, palette: { jacket: 0x9fb2bd, apron: 0x2f3a44, trousers: 0x3a3f48, hair: 0x15100d, hat: 0x2f3a44 }, buttons: null }, S.dish.x, S.dish.z, H);
+    const w = make('cookC', S.dish.x, S.dish.z, H, 'dish');
     const plate = mk((b) => PR.plate(b, 0, 0, 0, { r: 1.9 }), false); w.h.root.add(plate);
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, u = (t % 6.5) / 6.5, sc = h.opt.scale;
@@ -224,9 +224,9 @@ export function buildCrowd(game) {
       if (rack < 0.3) h.reach(-1, toWorld(w, px / sc - 0.5 + 0.9 * Math.cos(a) * scrub, py / sc + 0.5 + 0.7 * Math.sin(a) * scrub, pz / sc - 1.2, _a), toWorld(w, -10, 11, 0, _b)); else h.ikOff(-1);
     };
   }
-  // 6) porter: mops the floor by the store shelves in long S-strokes, wrings, shuffles on
+  // 6) the cleaner: mops the floor by the store shelves in long S-strokes, wrings, shuffles on
   {
-    const w = make({ body: 'cookSlim', head: 'handB', scale: 1.02, skin: 0xe9bd9c, iris: 0x4a2d16, palette: { jacket: 0x7f97a6, apron: 0x39424d, trousers: 0x2b2e36, hair: 0xa9a39a, hat: 0x39424d }, buttons: null }, S.mop.x, S.mop.z, 1.9);
+    const w = make('cleaner', S.mop.x, S.mop.z, 1.9, 'mop');
     const mop = mk((b) => {
       b.add(G.cyl(0.17, 0.17, 19, 8), { pos: [0, 9.5, 0], color: C.woodLight, rough: 0.6 });
       b.add(G.rbox(4.2, 0.7, 1.4, 0.3, 2), { pos: [0, 0.35, 0], color: 0xb9b5aa, rough: 0.95 });
@@ -253,10 +253,10 @@ export function buildCrowd(game) {
   }
   // 7) store porter: carries crates from the walk-in to the shelves and walks back for the next
   {
-    const w = make(cook('cookStout', 'cookB', 0.96, 0xd8a47e, 0x3a5a36, 0x5a3418, 0x6b5a3a, 0x8a6a2a), -106, -41.5, -H);
+    const w = make('porter', -106, -41.5, -H, 'porter');
     const A = { x: -106, z: -41.5 }, B = { x: -99.5, z: -3 };
     const crate = mk((b) => { PR.crate(b, 0, 0, 0, { w: 6.6, h: 3.6, d: 4.6 }); PR.tomato(b, -1.8, 3.3, 0.4, 1.2); PR.tomato(b, -0.3, 3.3, -0.6, 1.1); PR.tomato(b, 1.2, 3.4, 0.5, 1.2); PR.pepper(b, 2.2, 3.3, -0.7, 1, C.pepperG); PR.tomato(b, 0.4, 3.3, 0.9, 1.0); });
-    w.h.root.add(crate); w.state = 0; w.wait = 1; w.alarm = 26; w.role = 'porter';      // (role: the story holds him at the cooler door while the rat sneaks past: w.hold)
+    w.h.root.add(crate); w.state = 0; w.wait = 1; w.alarm = 26; // (role 'porter': the story holds him at the cooler door while the rat sneaks past: w.hold)
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale, SPEED = 10.5;
       if (w.hold) { if (w.state === 1 || w.state === 2) w.state = 3; else if (w.state === 0) w.wait = Math.max(w.wait, 0.95); }      // (held: back to the cooler door, and he waits there, a crate in his arms)
@@ -277,7 +277,7 @@ export function buildCrowd(game) {
   }
   // 8) the expediter, on the dining-room side of the pass: reads the tickets, calls the orders, slaps the bell
   {
-    const w = make(cook('cookStout', 'handA', 1.0, 0xe2ad8a, 0x2e1c10, 0x3a3a3c, 0x16161a, WHITE), S.expo.x, S.expo.z, PI);
+    const w = make('cookA', S.expo.x, S.expo.z, PI, 'expo');
     const ticket = mk((b) => b.add(G.box(1.3, 2.6, 0.03), { pos: [0, 0, 0], color: C.paper, rough: 0.8 }), false); w.h.root.add(ticket);
     w.callT = 3 + Math.random() * 4; w.call = 0; w.alarm = 0; w.li = 0;
     w.update = (dt, g) => {
@@ -299,8 +299,8 @@ export function buildCrowd(game) {
     };
   }
   // 9-10) waiters: arrive at the pass from the dining room, pick up a plate, carry it away shoulder-high
-  const waiter = (look, pocket, spots, speed, delay) => {
-    const w = make(look, pocket.x, pocket.z, pocket.x < 0 ? H : -H);
+  const waiter = (who, pocket, spots, speed, delay) => {
+    const w = make(who, pocket.x, pocket.z, pocket.x < 0 ? H : -H, 'waiter');
     const dish = mk((b) => PR.pastaDish(b, 0, 0, 0, 1, pocket.x), false); w.h.root.add(dish); dish.visible = false;
     w.walkPh = 0; w.state = 3; w.wait = delay; w.alarm = 0; w.voice = 'waiter';
     w.update = (dt, g) => {
@@ -321,9 +321,8 @@ export function buildCrowd(game) {
     };
     return w;
   };
-  const waiterLook = (head, scale, skin, hair, iris) => ({ body: 'waiter', head, scale, skin, iris, palette: { jacket: WHITE, trim: 0x18181c, apron: 0x16161a, trousers: 0x121214, hair }, buttons: null });
-  waiter(waiterLook('waiter', 1.02, 0xf0c9a8, 0x3a2414, 0x3d6f8f), { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 12.5, 1.5);
-  waiter(waiterLook('cookC', 0.96, 0xa8714c, 0x15100d, 0x2e1c10), { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 11.5, 5);
+  waiter('waiterB', { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 12.5, 1.5);
+  waiter('waiterC', { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 11.5, 5);
 
   // each man starts in his own way (HP.startle: 0 thrown back, 1 recoiling, 2 shrinking) and with his own hand
   list.forEach((w, i) => { w.fright = { style: [1, 0, 2, 0, 1, 2, 1, 0, 2, 0][i % 10], side: i % 2 ? 1 : -1, amp: 0.9 + 0.1 * (i % 3) }; });
