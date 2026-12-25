@@ -17,6 +17,7 @@ SHAPES = {  # name: (MakeHuman's units, state of the lids, weight in the reducer
     'sneer': ({**both('nose-*-elevation')}, dict(squint=.2), .2), 'squint': ({}, dict(squint=1.0), .2), 'half': ({}, dict(blink=.5), .2), 'blink': ({}, dict(blink=1.0), .4), 'wide': ({}, dict(wide=1.0), .15),
     'browUp': (None, {}, .2), 'browDown': (None, {}, .2), 'browSad': (None, {}, .2)}
 NAMES = list(SHAPES)
+MIXED = (dict(open=1, ee=.35, upper=.5, lower=.6), dict(open=1, smile=.8, upper=.4), dict(open=.9, frown=.6, sneer=.6, ee=.4), dict(open=1, oo=.3))      # (laughing, screaming, raging mouths: people.js mixes such)
 LIDS = ('squint', 'half', 'blink', 'wide')                    # these leave the brow alone
 
 
@@ -24,7 +25,7 @@ class Portrait:
     """spec: lipk, hairline (None: bald), scalp{...}, beard{mask{}, thick..}, stubble 0..1, brow{}, browB (another path), lash{}, mous{}, locks(p) -> [(v, f[, material])], paint [(channel, at, radii, k)], bound: more pieces fixed to the skin [(v, f, material)]"""
     def __init__(s, h, spec, bm, cut=.45):
         """h: Head; bm: the BodyMap of the body it was made with; cut: how far above the neck bone the head's mesh ends"""
-        s.h, s.spec, s.bm = h, spec, bm; sk = s.sk = Skin(h); s.v0 = sk.v; s.hb = bm.rig.world()['head'][:3, 3]; M = H.masks(); s.G = np.clip(bm.G['head'], 0, 1)
+        s.h, s.spec, s.bm = h, spec, bm; cut = spec.get('cut', cut); sk = s.sk = Skin(h); s.v0 = sk.v; s.hb = bm.rig.world()['head'][:3, 3]; M = H.masks(); s.G = np.clip(bm.G['head'], 0, 1)
         s.P = bm(h.raw, lambda v: h.to_head(h.neutral) + s.hb) - s.hb                       # all vertices, relative to the head bone
         s.shapes = np.stack([s.shape(n) for n in NAMES], 1); s.shapes *= s.G[:, None, None]; W = bm.weights(s.P + s.hb); I = bm.rig.idx; s.W = np.zeros((len(W), len(bm.rig.names))); s.W[:, I['head']], s.W[:, I['neck']] = W[:, I['head']], W[:, I['neck']]; s.W[:, I['chest']] = np.clip(1 - s.W.sum(1), 0, 1)
         # ---- the skin and what grows on it
@@ -32,10 +33,12 @@ class Portrait:
         if spec.get('scalp') is not None: s.hairF, d = H.grow_scalp(v0, n0, **spec['scalp']); D += d
         if spec.get('beard') is not None: b = dict(spec['beard']); s.beardF = H.beard_mask(**b.pop('mask', {})); D += H.grow_beard(v0, n0, s.beardF, **b)
         T = topo(); q = mh.group('body'); sock = np.zeros(NB, bool); sock[T['socket']] = True; keep = ~sock[q].any(1); keep &= s.P[q][:, :, 1].max(1) > -(s.hb[1] - bm.rig.world()['neck'][1, 3]) + cut - .8; cav = np.concatenate([M['cavity'][keep]] * 2); f = mh.tris(q[keep]); s.D = D
-        blush, stub = s.paint(); m = Mesh(s.P[:NB] + D, f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut], 1), id=np.arange(NB * 1.0)[:, None]); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
+        blush, stub = s.paint(); m = Mesh(s.P[:NB] + D, f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut, s.flour()], 1), id=np.arange(NB * 1.0)[:, None]); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
         m.keep(m.split(m.A['fld'][:, 3]))
+        if spec.get('flour'): side = m.split(m.A['fld'][:, 4], .1); m.M[side & (m.M != mat('mouth'))] = mat('flour')
         for k, name in ((2, 'lip'), (0, 'hair'), (1, 'beard')):
             if (m.A['fld'][:, k] > 0).any(): side = m.split(m.A['fld'][:, k], .2); m.M[side & (m.M != mat('mouth'))] = mat(name)
+        for _ in range(3): i = np.zeros(len(m.V), bool); i[np.unique(m.F[m.M == mat('lip')])] = True; m.M[(m.M == mat('mouth')) & i[m.F].any(1)] = mat('lip')      # the inside of the lips is lip, too
         hairy = np.zeros(len(m.V), bool); hairy[np.unique(m.F[np.isin(m.M, [mat('hair'), mat('beard')])])] = True; m.A['blush'][hairy] *= .0; s.skin = m
         # ---- teeth and tongue
         s.inner = [s.teeth('helper-upper-teeth', 1, dy=-.05), s.teeth('helper-lower-teeth', -1, dy=-.17), s.tongue()]
@@ -53,30 +56,37 @@ class Portrait:
     def teeth(s, g, up, n=7, dy=0.0):
         """a row of teeth as one clean curved plane with a cutting edge and an underside"""
         from mesh import grid
-        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 46); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1) if up > 0 else (y1, y0); bow = .05 * (a / am) ** 2
+        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 38); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1 + .24) if up > 0 else (y1 - .08, y0 - .10); bow = .05 * (a / am) ** 2
         rows = np.array([np.stack([X, np.full(n, root), Z], 1), np.stack([X, cut + bow, Z], 1), np.stack([X * .80, cut + bow + (root - cut) * .16, Z - .15], 1)]); V, F = grid(rows, False, flip=up > 0); d = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); return s.loose(V, F, 'teeth', s.shapes[i[d]])
 
     def tongue(s):
         """a soft mound behind the lower teeth; its tip goes down with the jaw, its root stays"""
         from mesh import grid
         i = np.unique(mh.group('helper-lower-teeth')); v = s.P[i]; hw = np.abs(v[:, 0]).max(); y1 = v[:, 1].max() - .15; zf = v[:, 2].max(); a = np.linspace(-1, 1, 5); rows, k = [], []
-        for t, w, y in ((0, .42, -.20), (.06, .60, -.05), (.32, .74, .05), (.62, .76, .06), (1, .66, .0)): rows.append(np.stack([a * hw * w, y1 + y - .15 * a ** 2 - .035 * np.exp(-(a / .3) ** 2), np.full(5, zf - .11 - t * .85)], 1)); k += [1 - .6 * t] * 5
+        for t, w, y in ((0, .40, -.22), (.07, .58, -.07), (.30, .70, .02), (.55, .70, -.06), (.85, .60, -.30)): rows.append(np.stack([a * hw * w, y1 + y - .15 * a ** 2 - .035 * np.exp(-(a / .3) ** 2), np.full(5, zf - .11 - t * .85)], 1)); k += [1 - .6 * t] * 5
         V, F = grid(np.array(rows), False, flip=False); f = s.shapes[i[np.argsort(-v[:, 2])[:12]]].mean(0); return s.loose(V, F, 'tongue', f[None] * np.array(k)[:, None, None])
 
-    def behind(s, t, skin, eps=.045):
-        """the teeth t kept behind the lips and cheeks of the reduced skin, in the calm face and in every single expression"""
+    def behind(s, t, skin, eps=.045, only=None):
+        """the teeth t kept behind the lips and cheeks of the reduced skin: in the calm face, in every single expression and in the wide open ones that mix several.
+        only: these vertices of t (the walls of the mouth, which are part of the skin itself)"""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); F = skin.F[skin.M != mat('mouth')]; c = t.V[:, 2].min() - .25; V0 = t.V.copy()
+        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); F = skin.F[skin.M != mat('mouth')]; I = np.arange(len(t.V)) if only is None else only; c = t.V[I, 2].min() - .25; V0 = t.V.copy()
         def fix(P, V):
             b = BVHTree.FromPolygons(V.tolist(), F.tolist()); o = np.zeros_like(P)
-            for i, p in enumerate(P):
-                d = nrm(np.array([p[0] * 1.1, 0, p[2] - c])); q, n, _, k = b.ray_cast(Vector(p + d * 1.2), Vector(-d), 2.4)
-                if q is not None and np.array(n) @ d > .05: g = (np.array(q) - p) @ d; o[i] = -d * min(max(0, eps - g), .5) if g > -.6 else 0
+            for i in I:
+                p = P[i]
+                for d in (nrm(np.array([p[0] * 1.1, 0, p[2] - c])), np.array([0, -1.0, 0]))[:1 if only is None else 2]:            # out through the cheek, and down through the chin
+                    q, n, _, k = b.ray_cast(Vector(p + d * 1.2), Vector(-d), 2.4)
+                    if q is not None and np.array(n) @ d > .05:
+                        g = (np.array(q) - p) @ d
+                        if g > -.7: o[i] -= d * min(max(0, eps - g), .7)
             return o
         t.V = V0 + fix(V0, skin.V)
         for i, n in enumerate(NAMES):
             if np.abs(S[:, i]).max() > 1e-4 or n in ('smile', 'ee', 'press', 'oo', 'frown', 'upper', 'lower'): S[:, i] += fix(t.V + S[:, i], skin.V + K[:, i])
+        for mix in MIXED:
+            w = np.array([mix.get(n, 0) for n in NAMES]); S[:, NAMES.index('open')] += fix(t.V + np.tensordot(S, w, (1, 0)), skin.V + np.tensordot(K, w, (1, 0))) / max(.5, mix['open'])
         t.A['S'] = S.reshape(len(t.V), -1); return t
 
     def loose(s, V, F, name, S): return Mesh(V, F, mat(name), W=np.tile(s.one('head'), (len(V), 1)), S=np.asarray(S).reshape(len(V), -1), blush=np.zeros((len(V), 1)), stub=np.zeros((len(V), 1)))
@@ -127,9 +137,13 @@ class Portrait:
             for sg in (1, -1): b = np.maximum(b, k * np.exp(-(((v - np.array(at) * [sg, 1, 1]) / np.array(r)) ** 2).sum(1)))
         b = np.maximum(b, .45 * M['ear']) * pal; stb = s.spec.get('stubble', 0)
         if stb: st = stb * smooth(-.06, .16, H.beard_mask(under=.34)) * smooth(1.15, .7, M['lipv'])
-        if s.spec.get('flour'):                                               # dabs of flour: one cheek, the nose, the forehead
-            for c, r, k in (((-1.02, mo[1] + .62, 1.0), (.42, .30, .8), 1.0), ((.86, mo[1] + .28, 1.1), (.26, .20, .8), .9), ((.10, lm['nosetip'][1] + .10, lm['nosetip'][2]), (.17, .15, .4), .9), ((.42, lm['brow'][1] + .55, 1.3), (.34, .22, .8), .85)): st = np.maximum(st, k * smooth(1.15, .55, np.linalg.norm((v - np.array(c)) / np.array(r), axis=1)))
         return np.clip(b, 0, 1), st
+
+    def flour(s):
+        """where the baker has touched his face: over 0 inside a dab"""
+        v = s.v0; f = np.full(NB, -1.0)
+        for x, y, z, rx, ry, a in s.spec.get('flour', ()): q = (v - [x, y, z]) / [1, 1, 2.2]; c, n = np.cos(np.radians(a)), np.sin(np.radians(a)); u, w = q[:, 0] * c + q[:, 1] * n, q[:, 1] * c - q[:, 0] * n; f = np.maximum(f, 1 - np.sqrt((u / rx) ** 2 + (w / ry) ** 2 + (q[:, 2] / max(rx, ry)) ** 2) + .26 * np.sin(u * 17 + 3 * x) * np.sin(w * 23 + 5 * y) + .12 * np.sin(u * 31 + w * 9))
+        return f
 
     # ---- to planes
     def importance(s):
@@ -143,7 +157,7 @@ class Portrait:
         m = s.skin; ns = len(NAMES); imp = np.interp(np.arange(1), [0], [1]); w = s.importance(); wi = w[np.clip(m.A['id'][:, 0].round().astype(int), 0, NB - 1)]; S = m.A['S'].reshape(-1, ns, 3); used = [i for i in range(ns) if SHAPES[NAMES[i]][2] > 0]; at = np.concatenate([m.A['W'][:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]], m.A['blush'], m.A['stub']], 1)
         R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
         for l, r in enumerate(R):
-            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); ps = [o]
+            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(o, o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o) for q in s.inner[:2]] + s.inner[2:]
             for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
             if s.locks: a = join([x for x in s.locks]); ps.append(a if locks[l] == 1 else thin(a, int(len(a.F) * locks[l])))
