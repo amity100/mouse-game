@@ -220,9 +220,9 @@ export function armTo(m, f, side, X, W, q, push = null) {
 }
 /** after all edits: hands near the floor lie on it, not in it (where the wrist cannot bend that far back he leans on his fingers) */
 export function handsDown(m) {
-  for (let f = 0; f < m.n; f++) for (let s = 0; s < 2; s++) {
-    const b = s ? 12 : 8; let X = m.fk(f), W = X.P[b], up = 0; if (W[1] > 3.2) continue; const q0 = X.Q[b];
-    for (let i = 0; i < 4; i++) { const w = [W[0], Math.max(W[1], 0.6) + up, W[2]], q = flatHand(w, q0); if (i || q !== q0 || w[1] !== W[1]) { armTo(m, f, s, X, w, q); X = m.fk(f); } const tip = add(X.P[b], qrot(X.Q[b], [0, -2.5, 0]))[1]; if (tip > 0.1) break; up += 0.2 - tip; }
+  const k = m.rig.big ?? 1; for (let f = 0; f < m.n; f++) for (let s = 0; s < 2; s++) {
+    const b = s ? 12 : 8; let X = m.fk(f), W = X.P[b], up = 0; if (W[1] > 3.2 * k) continue; const q0 = X.Q[b];
+    for (let i = 0; i < 4; i++) { const w = [W[0], Math.max(W[1], 0.6 * k) + up, W[2]], q = flatHand(w, q0, 2.5 * k, 0.3 * k); if (i || q !== q0 || w[1] !== W[1]) { armTo(m, f, s, X, w, q); X = m.fk(f); } const tip = add(X.P[b], qrot(X.Q[b], [0, -2.5 * k, 0]))[1]; if (tip > 0.1 * k) break; up += 0.2 * k - tip; }
   }
   return m;
 }

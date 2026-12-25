@@ -1,5 +1,5 @@
 // Looks at motion on our own skeleton (the wooden mannequin), without building the game:
-//   node tools/motion/look.mjs out.jpg [--n=16] [--h=190] [--yaw=35] [--still=6] [--prop=pan] row ...      (still: the figure moves through its cell, seen from where he is after so many units)
+//   node tools/motion/look.mjs out.jpg [--n=16] [--h=190] [--yaw=35] [--still=6] [--prop=pan] [--units=34: how much of the world fits the height] row ...      (still: the figure moves through its cell, seen from where he is after so many units)
 // row: 18_10:2-6 (a recording, retargeted with the default settings)   |   =walk_a or =walk_a:0.4-1.2 (a clip of the library) or =argue_a1+argue_b1~15 (two of them, face to face, so far apart)   |   ...@yaw
 import { retarget } from './retarget.mjs';
 import { bakeLegs, toOrigin } from './bake.mjs';
@@ -8,7 +8,7 @@ import { drawSheets } from './sheet.mjs';
 import { qy, qrot, add } from './mathq.mjs';
 
 const args = process.argv.slice(2), flag = (n, d) => { const a = args.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
-const rest = args.filter((a) => !a.startsWith('--')), out = rest.shift(), N = +flag('n', 16), H = +flag('h', 190), YAW = +flag('yaw', 35), STILL = flag('still', null), CW = +flag('cw', Math.round(H * 0.7));
+const rest = args.filter((a) => !a.startsWith('--')), out = rest.shift(), N = +flag('n', 16), H = +flag('h', 190), YAW = +flag('yaw', 35), STILL = flag('still', null), UNITS = +flag('units', 34), CW = +flag('cw', Math.round(H * 0.7));
 const rows = [];
 for (const spec of rest) {
   const [main, yw] = spec.split('@'), yaw = (yw !== undefined ? +yw : YAW) * Math.PI / 180; let ms, label;
@@ -23,4 +23,4 @@ for (const spec of rest) {
   }
   rows.push({ label, cells });
 }
-await drawSheets([{ out, rows, cw: CW, h: H, units: 34 }]);
+await drawSheets([{ out, rows, cw: CW, h: H, units: UNITS, tilt: +flag('tilt', 0.16), base: +flag('base', 2.2) }]);
