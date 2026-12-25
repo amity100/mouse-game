@@ -75,8 +75,10 @@ export function buildKitchenFilm(game, X) {
   // --- THE TUNA: two of them are bringing it in, right across the way, and it is slipping
   const tunaM = mesh((b) => FP.tuna(b)), TUNA_X = -60;
   const tunaY = (tti) => lerp(10.4, 3.75, smooth((1.75 - tti) / 1.1)) + 0.3 * Math.sin(tti * 9) * win(tti, 0.7, 2.2, 0.3, 0.4);
-  const tuna = solid({ s: sx(TUNA_X), id: 'tuna', lat: 0, mesh: tunaM, how: 'bonk', still: false, boxes: (tti) => { const y = tti > -0.1 ? tunaY(Math.max(0, tti)) : 3.75; return [{ x0: -9.6, x1: 7.6, y0: y - 2.5, y1: y + 2.6, z0: -1.6, z1: 1.6 }]; },
-    move(tti) { const t = -tti, y = tti > 0 ? tunaY(tti) : Math.max(1.9, 3.75 - 42 * tti * tti); tunaM.position.set(0, y, 0); tunaM.rotation.set(0.05 * Math.sin(tti * 7), 0.05 * Math.sin(tti * 3.1), tti > 0 ? 0.06 * Math.sin(tti * 5) : 0.12 * Math.exp(-6 * t) * Math.sin(t * 24)); if (t > 0.22 && !this.fell) { this.fell = true; au()?.sfx('splat', 1.2); au()?.sfx('thud', 1); } }, restore() { this.fell = false; } });
+  // (he is through: with a last heave they have it up again - over the lens, which comes through under it after him - and then it is gone for good)
+  const TUNA_UP = 0.62, tunaAt = (tti) => (tti > 0 ? tunaY(tti) : tti > -TUNA_UP ? lerp(tunaY(0), 6.4, ease.outCubic(clamp(-tti / 0.36))) : Math.max(1.9, 6.4 - 52 * (tti + TUNA_UP) ** 2));
+  const tuna = solid({ s: sx(TUNA_X), id: 'tuna', lat: 0, mesh: tunaM, how: 'bonk', still: false, boxes: (tti) => { const y = tunaAt(tti); return [{ x0: -9.6, x1: 7.6, y0: y - 2.5, y1: y + 2.6, z0: -1.6, z1: 1.6 }]; },
+    move(tti) { const t = -tti - TUNA_UP, y = tunaAt(tti); tunaM.position.set(0, y, 0); tunaM.rotation.set(0.05 * Math.sin(tti * 7), 0.05 * Math.sin(tti * 3.1), t < 0 ? 0.06 * Math.sin(tti * 5) : 0.12 * Math.exp(-6 * t) * Math.sin(t * 24)); if (t > 0.3 && !this.fell) { this.fell = true; au()?.sfx('splat', 1.2); au()?.sfx('thud', 1); } }, restore() { this.fell = false; } });
   // --- a pyramid of tinned tomatoes by the wall: straight through it, if he likes
   const CANS = { s: sx(-73), lat: -3.4 }, canAt = PS.at(CANS.s, {}), pile = [];
   for (let r = 0, n = 4; n > 0; r++, n--) for (let i = 0; i < n; i++) pile.push({ name: 'can', p: V(canAt.x, 0.86 + r * 1.72, canAt.z + canAt.rz * CANS.lat + (i - (n - 1) / 2) * 1.72), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), i * 1.7 + r), tint: (i + r) % 3 === 1 ? 0xffd9a0 : undefined });
@@ -125,7 +127,7 @@ export function buildKitchenFilm(game, X) {
     // the cook at the pasta counter jumps - his elbow, the stock pot
     const tp = (pot.sHit - s) / SV; if (tp < POT.fall + 0.32 && !PLS.pot) { PLS.pot = true; potMan.play(['startle_back', 'startle_a'], { fade: 0.12 }); potMan.say('MADONNA!', { key: 'pm' }); } potMan.look(tp < POT.fall + 0.5 ? rat : null);
     // the two with the tuna: it hangs in their hands, and it is slipping
-    const tt = (tuna.sHit - s) / SV, y = tt > 0 ? tunaY(tt) : 3.75, held = tt > -0.12; tunaN.look(tt < 2.2 ? rat : tunaS.pos); tunaS.look(tt < 2 ? rat : tunaN.pos);
+    const tt = (tuna.sHit - s) / SV, y = tunaAt(Math.max(tt, -TUNA_UP)), held = tt > -TUNA_UP; tunaN.look(tt < 2.2 ? rat : tunaS.pos); tunaS.look(tt < 2 ? rat : tunaN.pos);
     if (tt < 1.75 && !PLS.tuna) { PLS.tuna = true; tunaS.say('ATTENZIONE!', { key: 'tu', role: 'waiter' }); for (const a of [tunaN, tunaS]) a.play('heave_slip', { marker: 'low', by: Math.max(0.3, tt - 0.25), fade: 0.25 }); }
     if (held) { for (const [a, d, k] of [[tunaN, -1, 'N'], [tunaS, 1, 'S']]) { const z = AS + d * 8.3; tuG[k].set(TUNA_X - 1.5, y - 0.9, z); tuG[k + '2'].set(TUNA_X + 1.5, y - 0.9, z); a.m.handTo(d < 0 ? 'R' : 'L', tuG[k], { rate: 14 }); a.m.handTo(d < 0 ? 'L' : 'R', tuG[k + '2'], { rate: 14 }); a.m.lean(0, y < 8 ? 0.5 : 0.15); } }
     else if (!PLS.tunaOff) { PLS.tunaOff = true; for (const a of [tunaN, tunaS]) { a.m.handTo('L', null); a.m.handTo('R', null); a.play(['startle_back', 'startle_a'], { fade: 0.15 }); } }
@@ -143,7 +145,7 @@ export function buildKitchenFilm(game, X) {
       g.quiet = true; pl.soft = 0.46; const yaw = sled.yaw; sled.reset(); sled.yaw = yaw; sled.h0 = PS.at(c.s, _g).heading; staging(true); dir.blend(c.s < 1 ? 0.2 : 0.01);
       if (c.s < 1) { sled.spin = 11; dir.heading = _g.heading; dir.headingInit = true; dir.latX = dir.latV = 0; }
     },
-    onCam(g, c, cam) { const q = win(c.s, PLS.s - 12, PLS.s + 13, 9, 7); cam.height = lerp(cam.height, 5.2, q); cam.lookY = lerp(cam.lookY, 4.4, q); cam.follow = lerp(cam.follow, 0.35, q); cam.roll = -clamp(pl.vx * 0.0085, -0.12, 0.12) + sled.turn * 0.07; if (pl.air) cam.fovH += 4 * pl.jumpU; },
+    onCam(g, c, cam) { const q = win(c.s, PLS.s - 12, PLS.s + 13, 9, 7), qt = win(c.s, tuna.sHit - 13, tuna.sHit + 17, 9, 6); cam.height = lerp(lerp(cam.height, 5.2, q), 2.9, qt); cam.lookY = lerp(lerp(cam.lookY, 4.4, q), 3.4, qt); cam.follow = lerp(cam.follow, 0.35, q); cam.dist = lerp(cam.dist, 11.5, qt); cam.roll = -clamp(pl.vx * 0.0085, -0.12, 0.12) + sled.turn * 0.07; if (pl.air) cam.fovH += 4 * pl.jumpU; },
     onUpdate(g, c, dt) {
       // the last yards: it turns round under him - he comes in backwards, sees the whole kitchen after him, and then what is behind him
       const u = smooth((c.s - (S_END - 20)) / 13); sled.spinHim = Math.PI * u; if (u > 0 && u < 1) sled.spin = 7; sled.fear = u > 0.1 ? 1 : 0.4;
@@ -228,21 +230,22 @@ export function buildKitchenFilm(game, X) {
   };
   // --- the men at the range and at the table, along whose backs all this comes: they are moved where the lens will not run into them while nobody looks, and get out of the way as he comes
   const beside = [of('chop', { seed: 40 }), of('sauce', { seed: 43, keep: true }), of('fry', { seed: 46 }), of('expo', { seed: 49 })]; folk.push(...beside);
-  const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 19, -4.3], [beppe, -65.5, -34, 25, 3.6]], ends = [[longCook, 74.5, -67.2, -0.9], [redCook, 77.5, -52.4, -1.75]];
+  const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 19, -4.3], [beppe, -65.5, -34, 25, 3.6]], ends = [[longCook, 77.2, -73.4, -1.05], [redCook, 75.0, -69.8, -1.2]];
   const runCast = (g, c, dt) => {
     if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
     if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: 0.26 }); else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
     // (everybody who hears it comes running: round the table's corner, after the chef)
     tail.forEach(([a, x, z, gap, lat], i) => { if (!a.on && s > 57 + 3 * i && s < 100) { a.enter(x, z, Math.PI - 0.2, 'run_a'); a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
     // (and at the end of the range two of them see everything that hangs there come down, one after the other, towards them)
-    ends.forEach(([a, x, z, h], i) => { if (!a.on && s < C_END - 6) { a.enter(x, z, h, 'idle_a'); } if (!a.on) return; const d = cx(58) - s; a.look(rat); a.h.feel?.(d > 60 ? 'surprise' : 'fear', 1, 0.3); if (d < 58 - 9 * i && !a.jumped) { a.jumped = true; a.play('startle_a', { fade: 0.15, root: 'stay' }); if (!i) a.say('AIUTO!', { key: 'jump' }); } if (d < 30 - 7 * i && !a.ducked) { a.ducked = true; a.play('cover_head', { fade: 0.18 }); } });
+    ends.forEach(([a, x, z, h], i) => { if (!a.on && s < C_END - 6) { a.enter(x, z, h, 'idle_a'); } if (!a.on) return; const d = cx(58) - s; a.look(rat); a.h.feel?.(d > 60 ? 'surprise' : 'fear', 1, 0.3); if (d < 58 - 9 * i && !a.jumped) { a.jumped = true; a.play('startle_a', { fade: 0.15, root: 'stay' }); if (!i) a.say('AIUTO!', { key: 'jump' }); } if (d < 34 - 13 * i && !a.ducked) { a.ducked = true; a.play('cover_head', { fade: 0.18 }); } });
   };
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
     camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52 }, { s: 12, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
     onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true; },
-    onUpdate(g, c, dt) { mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.06; const p = mouse.root.position; g.fx.flour(p.x, 0.8, p.z, 1, 1.4); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
+    onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.06; const p = mouse.root.position; g.fx.flour(p.x, 0.8, p.z, 1, 1.4); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
+    leave() { mouse.fear = 0; },
     onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); if (k > 0 && k < 1) { cam.dist *= 1 - 0.48 * Math.sin(Math.PI * k); cam.lookY = lerp(cam.lookY, 3, Math.sin(Math.PI * k)); } },
   });
   chase.hazards.push(run1, run2, run3, run4);
