@@ -2,7 +2,7 @@
 // character is looking. That keeps everything else fixed to the socket - the shadow under the upper lid, the pink
 // corners, the wet highlight that makes a character look alive in every shot.
 import * as THREE from 'three';
-import { patchEnv } from './pbr.js';
+import { probeLit } from './lightfield.js';
 
 let GEO = null;
 export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 22); return GEO; }
@@ -14,7 +14,7 @@ export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 
  * the upper lid's edge plane) to be updated every frame.
  */
 export function makeEyeMaterial(o = {}) {
-  const m = patchEnv(new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: o.clearcoat ?? 1, clearcoatRoughness: 0.035, envMapIntensity: o.env ?? 1.25 }));       // (storybook eyes: env about 0.3, so the painted catch-light reads instead of a mirror of the room)
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0, envMapIntensity: o.env ?? 1.25 });       // (storybook eyes: env about 0.3, so the painted catch-light reads instead of a mirror of the room)
   const look = new THREE.Vector3(0, 0, 1), lid = new THREE.Vector3(0, 0.9, -0.44), c = (v, d) => new THREE.Color(v ?? d);
   const uni = {
     uLook: { value: look }, uLid: { value: lid }, uIrisR: { value: o.irisR ?? 0.62 }, uPupil: { value: o.pupil ?? 0.4 },
@@ -22,9 +22,8 @@ export function makeEyeMaterial(o = {}) {
     uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 },
   };
   m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => {
-    prev?.(sh, r);
+  m.onBeforeCompile = (sh) => {
+    probeLit(sh, { gloss: '1.8', fill: '1.6', paint: 'E += vec3(0.05);' });
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = position;');
     sh.fragmentShader = sh.fragmentShader

@@ -1,10 +1,11 @@
 // One draw call for every spark, puff of steam, crumb and flour cloud in the game.
 import * as THREE from 'three';
 import { particleAtlas } from './textures.js';
+import { LF, GLSL_DEC } from './lightfield.js';
 
 const VERT = /* glsl */`
-precision highp float;
-uniform mat4 viewMatrix; uniform mat4 projectionMatrix;
+precision highp float; precision highp sampler3D;
+uniform mat4 viewMatrix; uniform mat4 projectionMatrix; uniform sampler3D uLfA; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain; ${GLSL_DEC}
 in vec3 position; in vec2 uv;
 in vec3 iPos; in vec4 iSRT; in vec4 iCol;
 out vec2 vUv; out vec4 vCol;
@@ -19,6 +20,8 @@ void main(){
   vec2 cell = vec2(mod(ti, 4.0), floor(ti / 4.0));
   vUv = vec2((cell.x + uv.x) * 0.25, 1.0 - (cell.y + 1.0 - uv.y) * 0.5);
   vCol = iCol;
+  // dust, steam and crumbs show the light they float in (sparks and flames - additive, alpha 0 - are light themselves)
+  if (iCol.a > 1e-5) vCol.rgb *= clamp(lfDec(texture(uLfA, (clamp((iPos - uLfLo) * uLfInv, 0.0, 1.0) * (uLfN - 1.0) + 0.5) / uLfN).rgb) * uLfGain * 1.7, 0.02, 2.4);
 }`;
 const FRAG = /* glsl */`
 precision highp float;
@@ -48,7 +51,7 @@ export class Particles {
     g.instanceCount = 0;
     const m = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG,
-      uniforms: { tAtlas: { value: particleAtlas() } },
+      uniforms: { tAtlas: { value: particleAtlas() }, uLfA: LF.uLfA, uLfLo: LF.uLfLo, uLfInv: LF.uLfInv, uLfN: LF.uLfN, uLfGain: LF.uLfGain },
       transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,

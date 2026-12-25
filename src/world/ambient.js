@@ -95,13 +95,6 @@ export class Ambient {
       const fx = this.fx, c = Math.min(1, Math.max(0, (cam.z - 28) / 30));
       fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time;
       this.scene.fog.color.lerpColors(this.fogA, this.fogB, c); this.scene.fog.density = M.fog[1] + (M.fogCorr[1] - M.fog[1]) * c;
-      // the wet floor mirrors the 24 lamps / fires / windows nearest to the camera (re-chosen a few times a second, nothing allocated)
-      if ((this.wetT -= dt) <= 0) {
-        this.wetT = 0.2; const W = fx.wet, n = Math.min(WET.n, W.length);
-        for (let i = 0; i < W.length; i++) { const l = W[i]; l.d = (l.p[0] - cam.x) ** 2 + (l.p[2] - cam.z) ** 2; }
-        for (let i = 0; i < n; i++) { let m = i; for (let j = i + 1; j < W.length; j++) if (W[j].d < W[m].d) m = j; const l = W[m]; W[m] = W[i]; W[i] = l; WET.pos.value[i].set(l.p[0], l.p[1], l.p[2], l.r); WET.col.value[i].set(l.c[0], l.c[1], l.c[2]); }
-        for (let i = n; i < WET.n; i++) { WET.pos.value[i].set(0, -999, 0, 1); WET.col.value[i].set(0, 0, 0); }
-      }
       // dust motes drifting in the light round the camera
       this.dustAcc += dt * 9 * k;
       while (this.dustAcc > 1) {

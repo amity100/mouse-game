@@ -1,0 +1,132 @@
+// THE FLOORS. A floor is two triangles; everything that makes it a floor happens in its shader:
+//   * big worn tiles (or the setts of an alley): each its own tone, its own tilt, its own polish, a softened edge that catches the light, a dark joint;
+//     every tile is cut into two planes, as everything else in this world
+//   * the light of the place on it, from the light map baked offline (the pools under the lamps, the shade under the tables, the sun through the windows)
+//   * THE MIRROR: the room and everybody in it, rendered upside down at a low resolution, drawn out into long soft streaks and broken up tile by tile
+import * as THREE from 'three';
+import { LF, LIGHT, GLSL_DEC, GLSL_FRAG_PARS, noSceneLights } from '../engine/lightfield.js';
+import { rng } from './facet.js';
+
+export const MIRROR_LAYER = 3;
+/** show this in the floors' mirror */
+export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || q.isLight) { if (on) q.layers.enable(MIRROR_LAYER); else q.layers.disable(MIRROR_LAYER); } }); return o; };
+
+const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+export const FLOOR = {
+  uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
+};
+
+const STREAK_V = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const STREAK_F = `precision highp float; uniform sampler2D tSrc; uniform vec2 px; in vec2 vUv; out vec4 o;
+vec3 g(float i){ vec3 c = textureLod(tSrc, vUv + vec2(0.0, i * px.y), 0.0).rgb; return min(mix(vec3(0.0), c, lessThan(abs(c), vec3(6.0e4))), vec3(9.0)); }
+void main(){ vec3 a = g(0.0) + g(px.x * 0.0); a *= 0.5; float w = 1.0;
+  for (int i = 1; i < 9; i++) { float t = float(i) * 1.9, k = exp(-t * t * 0.0085); a += (g(t) + g(-t)) * k; w += 2.0 * k; } o = vec4(a / w, 1.0); }`;
+/** renders the room upside down, small; draws it out into upright streaks; the floors read it by screen position */
+export class Mirror {
+  constructor(renderer, float) { this.r = renderer; this.float = float; this.cam = new THREE.PerspectiveCamera(); this.cam.matrixAutoUpdate = false; this.cam.matrixWorldAutoUpdate = false; this.cam.layers.set(MIRROR_LAYER); this.scale = 0.4; this.rt = null; this.on = true; this.y = 0; this._m = new THREE.Matrix4();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: STREAK_V, fragmentShader: STREAK_F, uniforms: { tSrc: { value: null }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
+    this.quad = new THREE.Mesh(g, this.mat); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera(); }
+  setSize(w, h) {
+    FLOOR.uRes.value.set(w, h); const ww = Math.max(2, Math.round(w * this.scale)), hh = Math.max(2, Math.round(h * this.scale)); if (this.rt && this.rt.width === ww && this.rt.height === hh) return;
+    this.rt?.dispose(); this.out?.dispose(); const o = { type: this.float ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, samples: 0, magFilter: THREE.LinearFilter, colorSpace: THREE.LinearSRGBColorSpace };
+    this.rt = new THREE.WebGLRenderTarget(ww, hh, { ...o, depthBuffer: true, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.out = new THREE.WebGLRenderTarget(ww, hh >> 1, { ...o, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+    this.mat.uniforms.tSrc.value = this.rt.texture; this.mat.uniforms.px.value.set(1 / ww, 1 / hh); FLOOR.uMir.value = this.out.texture; FLOOR.uMirLod.value = Math.log2(hh / 512);
+  }
+  render(scene, camera) {
+    const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
+    const c = this.cam, e = camera.matrixWorld.elements, m = this._m.elements, Y = this.y * 2, r = this.r;
+    // the camera under the floor: x axis turned round, so that it stays a proper camera (the picture comes out mirrored left to right: the shader reads it so)
+    m[0] = -e[0]; m[1] = e[1]; m[2] = -e[2]; m[3] = 0; m[4] = e[4]; m[5] = -e[5]; m[6] = e[6]; m[7] = 0; m[8] = e[8]; m[9] = -e[9]; m[10] = e[10]; m[11] = 0; m[12] = e[12]; m[13] = Y - e[13]; m[14] = e[14]; m[15] = 1;
+    c.matrixWorld.copy(this._m); c.matrixWorldInverse.copy(this._m).invert(); c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.near = camera.near; c.far = camera.far;
+    if (camera.view?.enabled) { c.projectionMatrix.elements[8] *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
+    const au = r.shadowMap.autoUpdate, bg = scene.background; r.shadowMap.autoUpdate = false; FLOOR.uMirOn.value = 0;
+    r.setRenderTarget(this.rt); r.render(scene, c); r.setRenderTarget(this.out); r.render(this.qs, this.qc); r.shadowMap.autoUpdate = au; scene.background = bg; FLOOR.uMirOn.value = 1;
+  }
+}
+
+// ------------------------------------------------------------------ the two little textures every floor shares: four random bytes per tile; soft noise for wear and stains
+let RND = null, NOI = null;
+function textures() {
+  if (RND) return; const r = rng(77), a = new Uint8Array(64 * 64 * 4); for (let i = 0; i < a.length; i++) a[i] = (r() * 256) | 0;
+  RND = new THREE.DataTexture(a, 64, 64); RND.wrapS = RND.wrapT = THREE.RepeatWrapping; RND.minFilter = RND.magFilter = THREE.NearestFilter; RND.needsUpdate = true;
+  const N = 128, n = new Uint8Array(N * N * 4), lat = (seed) => { const q = rng(seed), g = {}; return (f) => (g[f] || (g[f] = Float32Array.from({ length: f * f }, () => q()))); };
+  for (let c = 0; c < 4; c++) { const L = lat(5 + c * 13); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0, w = 0; for (const [f, k] of [[4, 1], [8, 0.6], [16, 0.4], [32, 0.22]]) { const G = L(f), u = x / N * f, t = y / N * f, i = u | 0, j = t | 0, fu = u - i, ft = t - j, s = (q) => q * q * (3 - 2 * q), at = (p, o) => G[((p + f) % f) + ((o + f) % f) * f]; v += k * ((at(i, j) * (1 - s(fu)) + at(i + 1, j) * s(fu)) * (1 - s(ft)) + (at(i, j + 1) * (1 - s(fu)) + at(i + 1, j + 1) * s(fu)) * s(ft)); w += k; } n[(y * N + x) * 4 + c] = Math.max(0, Math.min(255, ((v / w - 0.5) * 1.9 + 0.5) * 255)); } }
+  NOI = new THREE.DataTexture(n, N, N); NOI.wrapS = NOI.wrapT = THREE.RepeatWrapping; NOI.minFilter = THREE.LinearMipmapLinearFilter; NOI.magFilter = THREE.LinearFilter; NOI.generateMipmaps = true; NOI.needsUpdate = true;
+}
+
+/**
+ * o: { rects: [[x0, z0, x1, z1]...], y, place: which light file, map: which of its light maps, tile: size of a tile, org: [x, z] a corner of the grid, kind: 'tile' | 'sett',
+ *      pal: [four colours], joint: colour, vary (0..1), tilt, polish (0..1), wet (0..1: puddles), worn }
+ */
+export function makeFloor(o) {
+  textures(); const y = o.y ?? 0, P = [], I = []; o.rects.forEach((r, i) => { P.push(r[0], y, r[1], r[0], y, r[3], r[2], y, r[3], r[2], y, r[1]); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I);
+  const lm = LIGHT.places[o.place]?.maps[o.map ?? 0], pal = o.pal.map((c) => new THREE.Color(c)), sett = o.kind === 'sett';
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const uni = m.userData.uniforms = {
+    uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
+    uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain,
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, LF, FLOOR, uni);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = noSceneLights(sh.fragmentShader)
+      .replace('#include <common>', `#include <common>
+varying vec3 vW; ${GLSL_DEC}
+uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod;
+vec3 fN; float fGl; float fWet;`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
+      .replace('#include <color_fragment>', `{
+  vec2 g = (vW.xz - uOrg) / uTile; ${sett ? 'float row = floor(g.y); g.x += 0.5 * mod(row, 2.0) + 0.23 * texture2D(uRnd, vec2(0.5, row + 0.5) / 64.0).r;' : ''}
+  vec2 id = floor(g), f = g - id; vec4 r = texture2D(uRnd, (id + 0.5) / 64.0), q = texture2D(uRnd, (id + vec2(23.5, 41.5)) / 64.0);
+  vec4 n1 = texture2D(uNoi, vW.xz * 0.021), n2 = texture2D(uNoi, vW.xz * 0.13 + 0.37);
+  float px = length(fwidth(vW.xz));
+  ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = min(f, 1.0 - f) * uTile; float d = min(e.x, e.y);
+  ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : 'float gw = 0.03 + 0.022 * n2.z, bw = 0.13;'}
+  float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
+  vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;            // the softened edge
+  // the tile's own tilt, and the fold across it
+  float side = q.x < 0.5 ? step(f.x, f.y) : step(1.0 - f.x, f.y), dg = q.x < 0.5 ? 1.0 : -1.0;
+  vec2 tl = (r.xy - 0.5) * 0.034 * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);
+  ${sett ? 'tl = (r.xy - 0.5) * 0.16 * uTilt; vec2 dome = (f - 0.5) * 0.34; tl += dome;' : ''}
+  tl += (n2.xy - 0.5) * 0.02 * uTilt; tl *= 1.0 - 0.75 * far;
+  fN = normalize(vec3(tl.x + b.x * ${sett ? '0.75' : '0.2'} * (1.0 - far), 1.0, tl.y + b.y * ${sett ? '0.75' : '0.2'} * (1.0 - far)));
+  // colour: one of four clays, lighter or darker, a stain, the wear of a thousand shoes
+  float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
+  c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
+  c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
+  c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); diffuseColor.rgb = c;
+  fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9));
+  fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
+}`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fN, 0.0)).xyz);')
+      .replace('#include <aomap_fragment>', `{
+  vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), sh = lfShadow();
+  vec4 lm = texture2D(uLm, (vW.xz - uLmR.xy) * uLmR.zw); vec3 E = uLmOn > 0.5 ? lfDec(lm.rgb) * uSetGain : vec3(0.4); float kf = uLmOn > 0.5 ? lm.a : 0.7;
+  // the light map is for a flat floor: an edge that turns towards the light takes more of it, one that turns away less
+  E *= 1.0 + clamp(dot(fN - vec3(0.0, 1.0, 0.0), uKeyW), -0.5, 0.6) * 1.1;
+  E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);
+  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E;
+  // the mirror
+  float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normal - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
+  float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
+  if (uMirOn > 0.5) {
+    vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; uv += vec2(-dn.x, dn.y) * 0.62; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
+    float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
+    for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
+    reflectedLight.indirectSpecular += a * F * uMirK * (1.0 - 0.3 * (1.0 - sh));
+  }
+  #if defined( USE_ENVMAP )
+  else reflectedLight.indirectSpecular += getIBLRadiance(vd, normal, 0.3) * F * clamp(dot(E, vec3(0.33)) * 1.6, 0.05, 1.2);
+  #endif
+}`);
+  };
+  m.customProgramCacheKey = () => 'floor' + (sett ? 's' : 't');
+  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = o.name || 'floor'; mesh.userData.floor = o; return mesh;
+}
+/** the bare floor for the light oven: a few quads in its mean colour (it throws warm light back up) */
+export function floorStandIn(b, o) { const c = new THREE.Color(0, 0, 0); for (const p of o.pal) c.add(new THREE.Color(p)); c.multiplyScalar(0.92 / o.pal.length); for (const r of o.rects) { const nx = Math.max(1, Math.round((r[2] - r[0]) / 8)), nz = Math.max(1, Math.round((r[3] - r[1]) / 8)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const X = (k) => r[0] + (r[2] - r[0]) * k / nx, Z = (k) => r[1] + (r[3] - r[1]) * k / nz, y = o.y ?? 0; b.quad([X(i), y, Z(j)], [X(i), y, Z(j + 1)], [X(i + 1), y, Z(j + 1)], [X(i + 1), y, Z(j)], { c: c.clone(), tone: 0, split: 0, face: [X(i), 1e4, Z(j)] }); } } }

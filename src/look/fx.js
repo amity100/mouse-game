@@ -110,10 +110,10 @@ export function backdropTex(M) {
   const W = 768, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rd = rng(M.night ? 5 : 9), N = M.night;
   const sky = x.createLinearGradient(0, 0, 0, H);
   if (N) { sky.addColorStop(0, '#04092c'); sky.addColorStop(0.3, '#0a1c66'); sky.addColorStop(0.6, '#173a9c'); sky.addColorStop(1, '#0c1a52'); }
-  else { sky.addColorStop(0, '#6f8ad8'); sky.addColorStop(0.22, '#b79ad6'); sky.addColorStop(0.42, '#f6a8a8'); sky.addColorStop(0.6, '#ffc890'); sky.addColorStop(1, '#f4a868'); }
+  else { sky.addColorStop(0, '#3c4ea6'); sky.addColorStop(0.2, '#7468bc'); sky.addColorStop(0.38, '#c080bc'); sky.addColorStop(0.52, '#f09a9c'); sky.addColorStop(0.66, '#ffc08a'); sky.addColorStop(1, '#e88a70'); }
   x.fillStyle = sky; x.fillRect(0, 0, W, H);
   const poly = (pts, fill) => { x.fillStyle = fill; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill(); };
-  for (let i = 0; i < 60; i++) { const px = rd() * W, py = rd() * H * 0.6, s = 50 + rd() * 130; poly([[px, py], [px + s, py + (rd() - 0.5) * s], [px + (rd() - 0.5) * s, py + s * 0.6]], N ? `rgba(${30 + rd() * 40},${60 + rd() * 60},255,0.06)` : `rgba(255,${170 + rd() * 60},${150 + rd() * 80},0.1)`); }       // faceted sky: big translucent shards
+  for (let i = 0; i < 60; i++) { const px = rd() * W, py = rd() * H * 0.6, s = 50 + rd() * 130; poly([[px, py], [px + s, py + (rd() - 0.5) * s], [px + (rd() - 0.5) * s, py + s * 0.6]], N ? `rgba(${30 + rd() * 40},${60 + rd() * 60},255,0.06)` : `rgba(255,${150 + rd() * 60},${190 + rd() * 60},0.07)`); }       // faceted sky: big translucent shards
   if (N) {
     for (let i = 0; i < 300; i++) { const s = rd() < 0.12 ? 2.4 : 1.3; x.fillStyle = `rgba(${200 + rd() * 55},${220 + rd() * 35},255,${0.3 + rd() * 0.7})`; x.fillRect(rd() * W, rd() * H * 0.55, s, s); }
     const mx = W * 0.4, my = H * 0.3, g = x.createRadialGradient(mx, my, 20, mx, my, 250); g.addColorStop(0, 'rgba(170,205,255,0.95)'); g.addColorStop(0.22, 'rgba(90,140,255,0.45)'); g.addColorStop(0.55, 'rgba(50,90,230,0.12)'); g.addColorStop(1, 'rgba(40,80,220,0)');
@@ -121,25 +121,25 @@ export function backdropTex(M) {
     for (let i = 0; i < 12; i++) { const a0 = i / 12 * 6.283, a1 = (i + 1) / 12 * 6.283, r = 58; poly([[mx, my], [mx + Math.cos(a0) * r, my + Math.sin(a0) * r], [mx + Math.cos(a1) * r, my + Math.sin(a1) * r]], `rgb(${214 + rd() * 36},${230 + rd() * 25},255)`); }
     for (const [dx, dy, r] of [[-18, -13, 12], [16, 9, 15], [-6, 24, 9], [24, -21, 8], [-27, 15, 7]]) { x.fillStyle = 'rgba(150,180,236,0.5)'; x.beginPath(); x.arc(mx + dx, my + dy, r, 0, 6.3); x.fill(); }
   } else {
-    const sx = W * 0.3, sy = H * 0.52, g = x.createRadialGradient(sx, sy, 10, sx, sy, 380); g.addColorStop(0, 'rgba(255,236,180,0.75)'); g.addColorStop(0.3, 'rgba(255,196,130,0.32)'); g.addColorStop(1, 'rgba(255,170,120,0)');
+    const sx = W * 0.3, sy = H * 0.52, g = x.createRadialGradient(sx, sy, 10, sx, sy, 380); g.addColorStop(0, 'rgba(255,214,170,0.6)'); g.addColorStop(0.3, 'rgba(255,170,140,0.25)'); g.addColorStop(1, 'rgba(255,140,140,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 9; i++) { const px = rd() * W, py = H * (0.12 + rd() * 0.28), s = 40 + rd() * 70; poly([[px, py], [px + s * 1.6, py - s * 0.12], [px + s * 2.2, py + s * 0.2], [px + s * 0.5, py + s * 0.3]], `rgba(255,${180 + rd() * 40},${180 + rd() * 50},0.55)`); }
   }
   const ridge = (y0, amp, col, seed) => { const pts = [[0, H]]; for (let i = 0; i <= 16; i++) pts.push([i / 16 * W, H * y0 - amp * (Math.sin(i * 0.7 + seed) * 0.5 + 0.5) - amp * 0.4 * Math.sin(i * 2.1 + seed * 3)]); pts.push([W, H]); poly(pts, col); };
-  ridge(0.56, 50, N ? '#12206a' : '#a884b8', 1); ridge(0.62, 60, N ? '#0e1a54' : '#8f709a', 4);
+  ridge(0.56, 50, N ? '#12206a' : '#7c68ac', 1); ridge(0.62, 60, N ? '#0e1a54' : '#5f5296', 4);
   // the hill town: rows of little faceted houses climbing a slope (higher on the right), windows lit
   const hill = (u) => H * (0.68 - 0.3 * Math.pow(u, 1.25) - 0.03 * Math.sin(u * 9));
-  { const pts = [[0, H]]; for (let i = 0; i <= 20; i++) pts.push([i / 20 * W, hill(i / 20) + 12]); pts.push([W, H]); poly(pts, N ? '#0a1038' : '#5f7044'); }
-  const WALLS = N ? ['#232862', '#2e3474', '#1d2254', '#383672', '#2a2f68', '#40336c'] : ['#ffd49a', '#f4b880', '#ffe2b0', '#ee9c6c', '#ffc890', '#e6b088', '#f8c8a8'];
-  const ROOFS = N ? ['#34264f', '#432b58', '#272148'] : ['#cf6844', '#b85436', '#e08250'];
+  { const pts = [[0, H]]; for (let i = 0; i <= 20; i++) pts.push([i / 20 * W, hill(i / 20) + 12]); pts.push([W, H]); poly(pts, N ? '#0a1038' : '#3a4060'); }
+  const WALLS = N ? ['#232862', '#2e3474', '#1d2254', '#383672', '#2a2f68', '#40336c'] : ['#a87ca0', '#8d6c9c', '#c0909c', '#7a6296', '#d49a94', '#9a74a4', '#b48aa8'];
+  const ROOFS = N ? ['#34264f', '#432b58', '#272148'] : ['#8a4a62', '#74405e', '#a05a68'];
   const house = (px, base, w, h) => {
     const sk = (rd() - 0.5) * 3;
     poly([[px, base], [px + w, base], [px + w + sk, base - h], [px + sk, base - h]], WALLS[(rd() * WALLS.length) | 0]);
-    poly([[px, base], [px + w * 0.42, base], [px + w * 0.42 + sk, base - h], [px + sk, base - h]], N ? 'rgba(8,10,44,0.5)' : 'rgba(140,84,128,0.5)');      // the shaded side: every house has two facets
+    poly([[px, base], [px + w * 0.42, base], [px + w * 0.42 + sk, base - h], [px + sk, base - h]], N ? 'rgba(8,10,44,0.5)' : 'rgba(70,50,110,0.5)');      // the shaded side: every house has two facets
     poly([[px - 2 + sk, base - h], [px + w + 2 + sk, base - h], [px + w * 0.5 + sk, base - h - 5 - rd() * 6]], ROOFS[(rd() * ROOFS.length) | 0]);
     const nw = 1 + ((rd() * (h > 40 ? 5 : 3)) | 0);
-    for (let k = 0; k < nw; k++) if (rd() < (N ? 0.85 : 0.5)) {
-      const wx = px + 2.5 + rd() * (w - 7), wy = base - 6 - rd() * (h - 12), col = N ? ['#ffd070', '#ffb040', '#ffe6a0', '#ff9a3a'][(rd() * 4) | 0] : ['#7a4a5a', '#fff0c0', '#8a5a6a'][(rd() * 3) | 0];
+    for (let k = 0; k < nw; k++) if (rd() < (N ? 0.85 : 0.6)) {
+      const wx = px + 2.5 + rd() * (w - 7), wy = base - 6 - rd() * (h - 12), col = N ? ['#ffd070', '#ffb040', '#ffe6a0', '#ff9a3a'][(rd() * 4) | 0] : ['#ffd080', '#ffb850', '#ffe8a8'][(rd() * 3) | 0];
       if (N) { x.fillStyle = 'rgba(255,150,50,0.2)'; x.fillRect(wx - 2.5, wy - 2.5, 8, 9.5); }
       x.fillStyle = col; x.fillRect(wx, wy, 3 + rd() * 1.2, 4 + rd() * 1.8);
     }
@@ -149,7 +149,7 @@ export function backdropTex(M) {
     house(u * W, base, 13 + rd() * 15, 16 + rd() * 24);
   }
   for (const [u, h, w] of [[0.62, 96, 17], [0.48, 64, 20], [0.78, 80, 15]]) { const base = hill(u) + 14; house(u * W, base, w, h); poly([[u * W - 2, base - h], [u * W + w + 2, base - h], [u * W + w / 2, base - h - 20]], ROOFS[0]); }      // bell towers
-  if (!N) for (let i = 0; i < 26; i++) { const u = rd(), b = hill(u) + 16 + rd() * 190, s = 9 + rd() * 11; poly([[u * W - s * 0.3, b], [u * W + s * 0.3, b], [u * W, b - s * 3]], ['#3a5a3a', '#2f4a34', '#4a6a3a'][i % 3]); }       // cypresses
+  if (!N) for (let i = 0; i < 26; i++) { const u = rd(), b = hill(u) + 16 + rd() * 190, s = 9 + rd() * 11; poly([[u * W - s * 0.3, b], [u * W + s * 0.3, b], [u * W, b - s * 3]], ['#2c3c56', '#26324c', '#36465a'][i % 3]); }       // cypresses
   if (N) { const g = x.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(255,160,80,0)'); g.addColorStop(1, 'rgba(255,150,70,0.14)'); x.fillStyle = g; x.fillRect(0, H * 0.5, W, H * 0.5); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
