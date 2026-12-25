@@ -9,12 +9,11 @@ import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, TAU } from '../engine/util.js';
 
 const _v = new THREE.Vector3(), _f = {};
-const LONG_SPRING = 0.7;      // a crouched jump springs this long before the thing (player.js: the longest bound, less what it comes down past)
 const PRE = { blocked: null, danger: false, hot: false, set(l, hot = false) { this.blocked = l; this.hot = hot; return this; } };
 // FORGIVING HITS (the owner, with one hit = back to the start: "much more forgiving"): a near miss is a dodge. Only a rat clearly
 // in the path is hit: well inside the lane it lands on (not just brushing its edge), well inside its length along the run, and
 // for something low, under the top of a jump that has hardly started. (game.forgive: off for the old level)
-export const FORGIVE = { lat: 0.36, along: 0.66, low: 0.62 };      // (v61: a little more forgiving, now that nothing slows down)
+export const FORGIVE = { lat: 0.5, along: 0.66, low: 0.62 };      // (v61: a little more forgiving, now that nothing slows down)
 
 // ------------------------------------------------------------- ground markers: WHERE it lands - and WHEN
 // No arrows in this film. What a falling / flying thing shows on the tiles (v63, the owner: "something smarter than a plain
@@ -124,8 +123,12 @@ export class Hazard {
     if (this.aim === 'player') this.lanes = [];
     this.onReset?.(game, this.passed);
   }
-  blocks(x, k = 0.55) { for (const l of this.lanes) if (Math.abs(x - l * L.lane) < k * L.lane) return true; return false; }      // (about half a lane: scales with the lane width)
+  /** is x (units across) inside what it covers? Two lines side by side are ONE thing: there is no slipping through between them (he can be anywhere now) */
+  blocks(x, k = 0.55) { const u = x / L.lane; for (const l of this.lanes) if (Math.abs(u - l) < k || (u > l && u < l + 1 && this.lanes.includes(l + 1))) return true; return false; }
+  /** standing over it / coming down on it: is its top what is under his feet? (top: its height; topA: half its length along the run, topX / topW: its middle and half its width across, in units) */
+  under(pl, s) { return pl.y >= this.top - 0.75 && Math.abs(s - this.sHit) < (this.topA ?? this.zone[1]) && (this.topW === undefined ? this.blocks(pl.x, 0.62) : Math.abs(pl.x - (this.topX ?? 0)) < this.topW + 0.35); }
   hits(pl, fg = false) {
+    if (this.top && pl.y >= this.top - 0.75) return false;      // (up on it: he runs over it)
     const k = fg ? FORGIVE.lat : 0.55;      // (forgiving: only well inside the lane)
     if (this.kind === 'lane') return this.blocks(pl.x, k);
     if (this.kind === 'low') return pl.y < this.h * (fg ? FORGIVE.low : 1) && (this.lanes.length === 3 || this.blocks(pl.x, k));
@@ -167,11 +170,7 @@ export class Hazard {
       }
     } else if (s > this.sHit + this.zone[1]) { this.passed = true; game.seen[this.type] = true; this.onPass?.(game, clip); return null; }
     if (!this.locked) return null;
-    // a long reading time for something to jump: a jump asked for before it can clear is held as a crouch and goes off at coilAt
-    // (a jump asked for in that time is a longer bound that comes down past it - or, earlier still, a crouch that springs when it can: player.js)
     if (this.kind === 'low' && pl.air && s > this.sHit - this.zone[0] - 0.7 * clip.speed && s < this.sHit + this.zone[1]) pl.overLow = true;      // (he is going over it: a swipe down waits for the landing)
-    if (this.kind === 'low' && tti <= (this.coilAt || 0.3) && tti > -0.25) pl.lowNear = this;      // (he is AT this one: a swipe up now is a jump over IT - never a crouch for the one lying a bound behind it)
-    if (this.kind === 'low' && this.coilAt) { if (tti > this.coilAt && tti < this.tele + 0.05 && (!pl.coilBy || pl.coilBy === this) && !(pl.lowNear && pl.lowNear !== this)) { pl.coilOk = true; pl.coilBy = this; pl.coilTti = tti; if (pl.coil && tti <= LONG_SPRING) pl.release(tti); } else if (pl.coil && pl.coilBy === this && tti <= this.coilAt && tti > -0.2) pl.release(tti); }      // (only the throw he crouched for lets him go)
     // ground marker
     if (this.marker && rt < this.tele + 0.25 && tti > -0.1) {
       const k = clamp(1 - rt / (this.tele + 0.25)), f = clip.path.at(this.sHit, _f);
