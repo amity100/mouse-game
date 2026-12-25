@@ -19,3 +19,11 @@ Object.assign(module.exports, {
     return { dur: time + 1.9, update(t, dt) { if (!b && t > 0.4) b = m.hit(o.clip || 'smash_a', { target: T, time, tool: o.stick ? { tip: [0, -1.3, o.stick * 0.92] } : undefined, side: o.left ? 'L' : undefined }); T.x += (o.vx || 0) * dt; T.z += (o.vz || 0) * dt; } };
   },
 });
+Object.assign(module.exports, {
+  /** two men quarrel face to face (o.gap apart), at o.at seconds both see something on the floor between them and dive for it: their heads bump */
+  bump: (M, o) => {
+    const gap = o.gap || 19, bodies = String(o.body || 'handA+handC').split('+'), A = M.spawn(bodies[0], 0, 0, 90, { rest: 'idle_a', seed: 3 }), B = M.spawn(bodies[1] || 'handC', 0, 0, -90, { rest: 'idle_hips', seed: 5 }); A.place(M.X0 - gap / 2, M.Z0, Math.PI / 2); B.place(M.X0 + gap / 2, M.Z0, -Math.PI / 2); A.play('argue_a1', { fade: 0, at: o.start ?? 1 }); B.play('argue_b1', { fade: 0, at: o.start ?? 1 });
+    const T = M.prop(0.5, 0xffcc22, 0, 12, 0).position; let on = false; Object.assign(M.cam, { x: 0, z: 0, yaw: 15, pitch: 6, dist: 74 }); const at = o.at ?? 0.8, tt = o.tt ?? 0.55;
+    return { dur: at + tt + 2.4, update(t) { if (!on && t > at) { on = true; A.hit('bump_a', { target: T, time: tt }); B.hit('bump_b', { target: T, time: tt }); } } };
+  },
+});

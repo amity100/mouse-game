@@ -42,6 +42,8 @@ export function shift(m, keys) { const c = curve(keys); for (let f = 0; f < m.n;
 export function shiftFoot(m, side, keys) { const c = curve(keys); for (let f = 0; f < m.n; f++) { const e = c(f / FPS), p = m.getFp(f, side); m.setFp(f, side, add(p, e)); } return m; }
 /** a foot turned out (degrees, both sides: + = outwards), keys [[t, deg], ...]; only while it is in the air, or for the whole clip */
 export function turnFoot(m, side, keys) { const c = curve(keys), sg = side ? -1 : 1; for (let f = 0; f < m.n; f++) { const a = c(f / FPS); if (a) m.setFq(f, side, qmul(qy(sg * a * RAD), m.getFq(f, side))); } return m; }
+/** a foot put flat on the floor (somebody who was recorded standing on his heel): w = weight, number or keys */
+export function flatFoot(m, side, w = 1) { const g = fn(w); for (let f = 0; f < m.n; f++) { const k = g(f / FPS); if (k <= 0) continue; const q = m.getFq(f, side), Y = qy(2 * Math.atan2(q[1], q[3])), p = m.getFp(f, side); m.setFq(f, side, qmul(Y, qexp(mul(qlog(qmul(qconj(Y), q)), 1 - k)))); m.setFp(f, side, [p[0], lerp(p[1], Math.min(p[1], m.rig.ankle), k), p[2]]); } return m; }
 /** where a knee points, turned out by keys [[t, deg], ...] (both sides: + = outwards) */
 export function knees(m, keys, sides = [0, 1]) { const c = curve(keys); for (const s of sides) for (let f = 0; f < m.n; f++) { const a = c(f / FPS); if (a) m.setKn(f, s, qrot(qy((s ? -1 : 1) * a * RAD), m.getKn(f, s))); } return m; }
 /** the way of a foot by hand: keys [[t, x, y, z, pitch, yaw], ...] (the ankle; pitch: heel up +, toes up -; yaw: outwards +), w: weight (number or keys) */

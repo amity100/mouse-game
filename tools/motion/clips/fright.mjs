@@ -1,5 +1,5 @@
 // Fright: first the body, then the head. Everybody jumps differently.
-import { book, retarget, best, amp, ampHips, turn, turnFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, straight, pitchTo, handQ, footTo, palmTo, frozen, free, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
+import { book, retarget, best, amp, ampHips, turn, turnFoot, flatFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, straight, pitchTo, handQ, footTo, palmTo, frozen, free, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
 import { ARMS, UPPER } from '../rig.mjs';
 const clip = book('fright.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qrot, qfromEuler, qslerp, norm, cross, dot, mad } = mq, RAD = Math.PI / 180;
 const wide = { mouth: [[0, 0.1], [0.12, 0.85], [0.5, 0.6], [1.1, 0.35]], brow: [[0, -0.2], [0.1, -1], [1.2, -0.7]], eye: [[0, 1], [0.08, 1.6], [1.3, 1.4]] }, open = { L: [[0, 'open'], [0.9, 'claw']], R: [[0, 'open'], [1.0, 'claw']] };
@@ -50,7 +50,7 @@ const onKnees = (m, w, up = 0.6) => { for (const s of [0, 1]) { const g = s ? -1
 const onFloor = (m, s, x, z, w, inn = 18) => { const g = s ? -1 : 1; return hand(m, s, () => ({ p: [x, 0.36, z], q: handQ([-g * Math.sin(inn * RAD), 0, Math.cos(inn * RAD)], [0, -1, 0]), out: [g * 2.4, 0.6, -0.6] }), w); };
 /** goes down with his whole trunk, hands on his knees, then on the floor, until his nose is a hand's breadth over it (77_08: the way his weight goes back and the knees give) */
 const peer = () => {
-  const m = face(retarget('77_08', { from: 0.72, to: 2.5, feet: { L: [[0, 1.78]], R: [[0, 1.78]] } })).warp([[0, 0], [0.24, 0.24], [0.8, 0.84], [1.1, 1.2], [1.78, 2.3]]); scaleTurn(m, ['clavL', 'clavR'], 0.6);
+  const m = face(retarget('77_08', { from: 0.72, to: 2.5, feet: { L: [[0, 1.78]], R: [[0, 1.78]] } })).warp([[0, 0], [0.24, 0.24], [0.8, 0.84], [1.1, 1.2], [1.78, 2.3]]); scaleTurn(m, ['clavL', 'clavR'], 0.6); flatFoot(m, 0);
   shiftFoot(m, 0, [[0, [0.3, 0, 0.8]]]); shiftFoot(m, 1, [[0, [-0.7, 0, -0.1]]]); turnFoot(m, 0, [[0, 8]]); turnFoot(m, 1, [[0, 14]]); knees(m, [[0, 8], [0.5, 18], [1.0, 34]]);
   carry(m, (t, p) => { const u = ss(0.3, 1.12, t); return [lerp(p[0], 0.1, u) - 0.5 * ss(1.2, 1.6, t) + 1.0 * ss(1.75, 2.15, t), lerp(p[1], 8.6 - 0.6 * ss(1.3, 1.7, t) + 0.25 * ss(1.8, 2.2, t), u), lerp(p[2], -4.4 + 0.6 * ss(1.3, 1.7, t), u)]; }, 0);
   const yaw0 = series(m, (X) => mq.qyaw(X.Q[0]) / RAD, 0.05); turn(m, 'hips', keysOf(m.dur, (t) => [0, -yaw0(t) * ss(0.4, 1, t) + 5 * ss(1.2, 1.6, t) - 8 * ss(1.75, 2.1, t), 0]));
