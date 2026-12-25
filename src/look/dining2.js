@@ -1,7 +1,5 @@
-// THE DINING HALL (la sala) at golden hour: the same moment as the kitchen and the storeroom, a few seconds later. The owner's
-// reference is a night scene; the owner asked for the game's own time of day instead: the kitchen's evening sky (fx.js backdropTex,
-// its non-night variant: blue, lilac, pink, warm orange low, the hill town), the same low sun from the west, the same grade.
-// No moon, no night sky. The candles and chandeliers are lit: early evening service.
+// THE DINING HALL (la sala), the same evening a few minutes later: outside it is the blue hour (the town's windows are lit, the first stars),
+// inside a hundred candles. Warm pools under the chandeliers and round every table, blue light from the windows on the stone between them.
 //
 // WHERE: straight on through the storeroom's far wall. The rat crawls into the gap (ST.gap: x 49, z 286, at the foot of the
 // storeroom's south wall) and comes out on the other side of that same wall (4 units of stone), through a hole where a stone is
@@ -26,8 +24,10 @@
 // cards for glows, shafts and flames. INERT until enter(): built invisible, its lights / floor mirrors / reflections are only
 // handed to the game's systems by enter(), and taken back by leave().
 import * as THREE from 'three';
-import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven } from './facet.js';
-import { blocks, backing, inArch, tiles, bougainvillea, vine, leaf, cheeseWedge, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D, WOOD_L } from './room.js';
+import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, ovenWin, OVEN as BAKE } from './facet.js';
+import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { useProbes } from '../engine/lightfield.js';
+import { blocks, backing, inArch, bougainvillea, vine, leaf, cheeseWedge, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D, WOOD_L } from './room.js';
 import { Rays, Flames, Blobs, backdrops } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { FACET_LOOK } from '../engine/charmat.js';
@@ -113,15 +113,13 @@ for (const z of PIERZ) LANT.push([ARC.x - ARC.hw, 25, z, -1, 0], [ARC.x + ARC.hw
 LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 30, HALL.z1, 0, -1], [GAP.x - 13, 21, HALL.z0, 0, 1], [GAP.x + 13, 21, HALL.z0, 0, 1], [-30, 28, HALL.z0, 0, 1]);     // (two flank the hole: his first light)
 
 // ================================================================================================ the mood
-/** the hall's golden hour: the game's MOOD (set.js) as it is - the same low sun from the west, sky fill, haze, grade and facet dials.
- *  Only what a big candle-lit room needs differs. Both ends of the light rig's blend are the golden ones (the rig drifts to its
- *  'corridor' end once the action is past z 30: in the hall there is no corridor). */
+/** the hall's evening: candle light against the blue hour. (Both ends of the old rig's blend are the hall's own.) */
 export const GOLD = {
-  ...MOOD, name: 'hall-golden', night: false,
-  fogCorr: MOOD.fog, keyCorr: [MOOD.keyCol, MOOD.keyK], hemiCorr: MOOD.hemi, ambCorr: MOOD.amb,
-  setKey: 0.3,                     // (how much of the real sun the baked set takes: the hall is roofed; its own pools of sun are baked through the high windows)
-  wet: 3, floorTint: [0.62, 0.42, 0.38], floorAmb: 0.45,   // (a deep wine-red polished floor: darker under the lights so their shine and the sun pools stand out, as in the reference)
+  ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
+  fog: [0x2c2342, 0.0036], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  grade: { ...MOOD.grade, exposure: 1.32, bloom: 0.36, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.94, 1.2], highTint: [1.06, 1.0, 0.92], lift: [0.012, 0.008, 0.034] },
 };
+GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
 
 // palettes
 const FLOOR_D = [0x7a4a3c, 0x6a4034, 0x845040, 0x5e3a32, 0x744638, 0x8a5644, 0x5a3a30, 0x76483a, 0x6e4436];          // the kitchen's flags (FLOOR_T), a touch rosier
@@ -221,11 +219,8 @@ export function buildDiningSet(game, X = {}) {
   const ZM = (Z0 + Z1) / 2, IN = [20, 24, ZM];
 
   // ------------------------------------------------------------------ the floor: big warm stone flags, polished wet (bevelled near the aisle)
-  const tint = new THREE.Color().fromArray(M.floorTint), frd = rng(61);
-  // (smaller tiles than the kitchen's flags, every one its own red-brown, dark joints between them; their edges are bevelled only along his way)
-  const nearRoute = (x, z, d) => { for (let i = 0; i < ROUTE.length - 1; i++) { const a = ROUTE[i], b = ROUTE[i + 1], ux = b.x - a.x, uz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz))); if (Math.hypot(x - a.x - ux * t, z - a.z - uz * t) < d) return true; } return false; };
-  tiles(fl, X0, X1, Z0, Z1, 0, 5.2, frd, tint, (x, z) => nearRoute(x + 2.6, z + 2.6, 11), null, { pal: FLOOR_D, vary: 0.2 });
-  fl.quad([DOOR.uc - 70, -0.05, Z1 - 0.2], [DOOR.uc + 70, -0.05, Z1 - 0.2], [DOOR.uc + 70, -0.05, Z1 + 42], [DOOR.uc - 70, -0.05, Z1 + 42], { c: 0xa07a62, r: 0.3, tone: 0.1, face: [DOOR.uc, 100, Z1 + 20] });      // the terrace outside the door (from under the threshold: no gap to see through)
+  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'dining', map: 0, tile: 5.2, org: [AISLE - 2.6, Z0], pal: [0x935a48, 0x7a4639, 0xa66f56, 0x693c33], joint: 0x38211b, vary: 0.34, tilt: 1, polish: 0.98, wet: 0.35, mirror: 1.4, name: 'd2floor' };
+  const FA = { rects: [[DOOR.uc - 160, Z1 + 6.3, DOOR.uc + 160, Z1 + 78]], y: -0.06, place: 'dining', map: 0, kind: 'sett', pal: [0x3a3640, 0x2e2b36, 0x4a4248, 0x37323c], joint: 0x15131a, vary: 0.4, tilt: 1, polish: 0.95, wet: 0.9, name: 'd2alleyFloor' };      // the alley outside the door
   fl.add(GEO.cbox(DOOR.hw * 2 + 2, 0.5, 6.5, 0.2), { pos: [DOOR.uc, 0.2, Z1 + 3.2], c: 0xb8987a, c2: 0xd0b090, r: 0.5, tone: 0.12 });      // a worn stone threshold
 
   // ------------------------------------------------------------------ walls: a base course of big stones, dressed stone above
@@ -265,9 +260,10 @@ export function buildDiningSet(game, X = {}) {
     for (const du of [-0.5, 0, 0.5]) { const u = w.uc + du * w.hw; bar(u - 0.22, w.sill, u + 0.22, w.vA + Math.sqrt(Math.max(0, 1 - du * du)) * w.hw); }
     for (let v = w.sill + 5; v < w.vA + w.hw * 0.9; v += 5) { const hw = v < w.vA ? w.hw : Math.sqrt(w.hw * w.hw - (v - w.vA) ** 2); bar(w.uc - hw, v - 0.12, w.uc + hw, v + 0.12); }
     sm.add(GEO.cbox(6.5, 1.3, w.hw * 2 + 5, 0.4), { pos: east(w.uc, w.sill - 0.65, 1.4), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.15 });
+    ovenWin('dining', 'east', east(w.uc - w.hw, w.sill, -6.2), east(w.uc + w.hw, w.vA + w.hw, -7.2));
     bake.push({ p: east(w.uc, w.vA - 4, 10), c: sky, k: 0.75, rad: 22 }, { p: east(w.uc, 2, 14), c: sky, k: 0.3, rad: 16 });
     wet.push({ p: east(w.uc, w.vA - 6, -6), r: 7, c: lin(0xffc0b0, 1.0) });
-    rays.glow(east(w.uc, w.vA, -4), 24, lin(0xffc0a0), 0.09);
+    rays.glow(east(w.uc, w.vA, -4), 24, lin(0x8c90ff), 0.06);
     const tp = east(w.uc - w.hw * 0.4, w.vA + w.hw + 3, 1.6), tq = east(w.uc + w.hw + 2, w.vA + w.hw * 0.4, 1.6);
     bougainvillea(fo, tp[0], tp[1], tp[2], 220, 1.8, 24, w.hw * 0.95, rd, M.flowerGlow, 1.35);
     if (k % 2) bougainvillea(fo, tq[0], tq[1], tq[2], 120, 1.5, 28, 2.8, rd, M.flowerGlow, 1.35); else vine(fo, tq[0], tq[1], tq[2], 22, 1.2, 28, 2.4, rd, M.leafGlow);
@@ -287,7 +283,7 @@ export function buildDiningSet(game, X = {}) {
     for (const du of [-0.34, 0.34]) { const u = w.uc + du * w.hw, top = w.vA + Math.sqrt(1 - du * du) * w.hw; sh.quad(west(u - 0.18, w.sill, -4.2), west(u + 0.18, w.sill, -4.2), west(u + 0.18, top, -4.2), west(u - 0.18, top, -4.2), ob); }
     for (const v of [w.sill + 4.5, w.vA]) sh.quad(west(w.uc - w.hw, v - 0.12, -4.2), west(w.uc + w.hw, v - 0.12, -4.2), west(w.uc + w.hw, v + 0.12, -4.2), west(w.uc - w.hw, v + 0.12, -4.2), ob);
     for (let j = 0; j < 2; j++) { const y0 = j ? w.vA + 3 : w.sill + 3, len = y0 / -TR[1] * 0.97; rays.ray([X0 + 0.5, y0, w.uc + (j ? 1.6 : -1.6)], TR.map((c, q) => (c + (q === 1 ? (j - 0.5) * 0.03 : 0)) * len), 4.0, 9 + 2 * j, M.rayCol, M.rayK * (1.05 - 0.3 * j) * (k % 2 ? 0.85 : 1), true); }
-    rays.glow(west(w.uc, w.vA, -3), 15, lin(0xffd0a0), 0.16);
+    rays.glow(west(w.uc, w.vA, -3), 15, lin(0xa0acff), 0.1); ovenWin('dining', 'high', west(w.uc - w.hw, w.sill, -6.2), west(w.uc + w.hw, w.vA + w.hw, -7.2));
     for (const yw of [w.sill + 1, (w.sill + w.vA) / 2 + 2, w.vA + w.hw * 0.6]) { const t = yw / -TR[1], p = [X0 + TR[0] * t, 0, w.uc + TR[2] * t]; if (p[2] > Z0 + 2) { bake.push({ p: [p[0], 1.2, p[2]], c: sunC, k: 1.1, rad: 5 }); sunFloor.push(p); } }
     wet.push({ p: west(w.uc, w.vA, -5), r: 5, c: lin(0xffc890, 1.6) });
   }
@@ -316,11 +312,9 @@ export function buildDiningSet(game, X = {}) {
       bake.push({ p: south(w.uc, w.vA - 4, 8), c: sky, k: 0.6, rad: 16 }); wet.push({ p: south(w.uc, w.vA - 4, -4), r: 5.5, c: lin(0xffc8a8, 1.1) });
     }
     // outside: a low parapet against the sky (gives the view its depth), two cypresses in pots, lemon trees
-    for (let x = DOOR.uc - 64; x < DOOR.uc + 64; x += 8) if (Math.abs(x + 4 - DOOR.uc) > 22) sh.add(GEO.box(7.9, 7, 2.4), { pos: [x + 4, 3.5, Z1 + 32], c: 0xd0a080, r: 0.9, tone: 0.18 });      // (dining18: open in front of the door - his way to the pavement, the kerb and the road)
-    for (const x of [DOOR.uc - 30, DOOR.uc + 30]) { sh.add(GEO.cone(4, 28, 6), { pos: [x, 21, Z1 + 26], c: 0x2f4a34, r: 0.9, tone: 0.2, jit: 0.4 }); sh.add(GEO.cyl(3, 2.4, 5, 7), { pos: [x, 2.5, Z1 + 26], c: 0xb8643a, tone: 0.15 }); }
     bake.push({ p: [DOOR.uc, DOOR.vA + 6, Z1 - 6], c: lin(0xffd0b0), k: 1.0, rad: 28 }, { p: [DOOR.uc, 3, Z1 - 14], c: lin(0xffc8a0), k: 0.55, rad: 24 }, { p: [DOOR.uc - 40, 30, Z1 + 26], c: sunC, k: 1.4, rad: 44 }, { p: [DOOR.uc, 4, Z1 + 16], c: sunC, k: 1.2, rad: 30 });
     wet.push({ p: [DOOR.uc, DOOR.vA + 8, Z1 + 8], r: 11, c: lin(0xffc8a8, 1.3) }, { p: [DOOR.uc, 16, Z1 + 8], r: 10, c: lin(0xffd0a8, 1.0) });
-    rays.glow([DOOR.uc, DOOR.vA - 6, Z1 + 2], 46, lin(0xffc8a0), 0.08);
+    rays.glow([DOOR.uc, DOOR.vA - 6, Z1 + 2], 46, lin(0x7c84e0), 0.05); for (const w of FARWIN) ovenWin('dining', 'east', south(w.uc - w.hw, w.sill, -6.2), south(w.uc + w.hw, w.vA + w.hw, -7.2));
     bougainvillea(fo, DOOR.uc + 4, DOOR.vA + DOOR.hw + 6, Z1 - 1.8, 380, DOOR.hw * 0.9, 26, 1.6, rd, M.flowerGlow, 1.8);
     vine(fo, DOOR.uc - DOOR.hw - 3, DOOR.vA + 6, Z1 - 1.8, 24, 2, 30, 1.2, rd, M.leafGlow);
   }
@@ -507,7 +501,7 @@ export function buildDiningSet(game, X = {}) {
       plateAt(sm, x + s * (hw - 2.2), top + 0.16, cz, i + (s > 0 ? 2 : 0)); glass(sm, x + s * (hw - 1.5), top + 0.16, cz + 2.2, (i + (s > 0 ? 1 : 0)) % 3 !== 0);
       tt.seats.push({ id: `L.${tt.seats.length + 1}`, x: cx, z: +cz.toFixed(2), a: s > 0 ? PI / 2 : -PI / 2, heading: h, seatY: T.SEAT_TOP, who, actor: isActor(who), role: isActor(who) ? who.slice(2) : '', side: s });
     }
-    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); oven('dining', 'candle', [x, top + 4.6, z], 1.4, { r: 0.8 }); }
+    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); oven('dining', 'under', [x, 7.4, z], 1, { r: 3 }); oven('dining', 'candle', [x, top + 4.6, z], 1.4, { r: 0.8 }); }
     for (let z = z0 + 4; z < z1; z += 9) OCC.push([x, z, hw + 1.5]);
     for (let z = z0 + 3; z < z1; z += 9) bake.push({ p: [x, 2.6, z], c: candle, k: 0.8, rad: 12 });      // (v36) the floor's warm bounce under the cloth: the rat and the baby are READ in there
     blobs.push({ x, y: 0, z: zc, rx: hw + 2.6, rz: len / 2 + 2.5, k: 0.6 });
@@ -592,14 +586,15 @@ export function buildDiningSet(game, X = {}) {
   // ------------------------------------------------------------------ bake + assemble
   bake.push({ p: [20, 40, 430], c: warm, k: 0.28, rad: 140 }, { p: [AISLE, 12, 380], c: warm, k: 0.16, rad: 80 }, { p: [72, 14, 430], c: sky, k: 0.18, rad: 90 });
   const shade = makeShade(bake, M, OCC);
-  const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matFloor = makeFacetMaterial({ wet: true });
-  matFloor.envMapIntensity = M.floorEnv;
+  const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matP = makeFacetMaterial({ lit: 'probe' }), matPDS = makeFacetMaterial({ lit: 'probe', side: THREE.DoubleSide }), S1 = 'dining';      // (P: the pieces that move read the light of wherever they are)
   const root = new THREE.Group(); root.name = 'dining2'; root.visible = false;
   const meshes = {
-    floor: fl.mesh(matFloor, shade, { cast: false, name: 'd2floor' }), shell: sh.mesh(mat, shade, { cast: false, name: 'd2shell' }),
-    small: sm.mesh(mat, shade, { cast: false, name: 'd2small' }), foliage: fo.mesh(matDS, shade, { cast: false, name: 'd2foliage' }), cloth: cl.mesh(matDS, shade, { cast: false, name: 'd2cloth' }),
+    floor: makeFloor(FT), alleyFloor: makeFloor(FA), sill: fl.mesh(mat, shade, { name: 'd2sill', set: S1 }), shell: sh.mesh(mat, shade, { name: 'd2shell', set: S1 }),
+    small: sm.mesh(mat, shade, { name: 'd2small', set: S1 }), foliage: fo.mesh(matDS, shade, { name: 'd2foliage', set: S1, kind: 'leaf' }), cloth: cl.mesh(matDS, shade, { name: 'd2cloth', set: S1 }),
   };
-  const furn = fu.map((b, i) => b.mesh(mat, shade, { cast: true, name: 'd2furniture' + i })), tabl = tb.map((b, i) => b.mesh(matDS, shade, { cast: false, name: 'd2tables' + i }));
+  if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); floorStandIn(fb, FA); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
+  const furn = fu.map((b, i) => b.mesh(mat, shade, { name: 'd2furniture' + i, set: S1 })), tabl = tb.map((b, i) => b.mesh(matDS, shade, { name: 'd2tables' + i, set: S1, kind: 'leaf' }));
+  for (const m of [meshes.shell, meshes.small, ...furn, ...tabl]) mirrored(m);
   for (const m of [...Object.values(meshes), ...furn, ...tabl]) root.add(m);
   meshes.furniture = furn; meshes.tables = tabl;
   // the banded meshes are culled by their own tight boxes (a band runs right across the hall: its bounding sphere would reach far behind the lens)
@@ -613,106 +608,40 @@ export function buildDiningSet(game, X = {}) {
     { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, rep: 2.6 },
     { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, rep: 2.2 },
     { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, rep: 3 },
-]); skyM.name = 'd2sky'; root.add(skyM);
-  // ------------------------------------------------------------------ THE STREET OUTSIDE (dining18): a plain modern Italian street at the same golden hour - not a painting: low geometry, merged
-  // into one mesh, hazed with distance. South of the front door: the pavement, a narrow asphalt road with a zebra crossing on the
-  // door's axis, parked cars and two Vespas, the far pavement with street lamps, and the houses opposite (ochre, terracotta, cream;
-  // shutters, iron balconies with plants; a bar with a striped awning, a tabaccheria). East, behind the windows: a side street, its
-  // houses lit gold by the low sun. (The outdoors run comes next: the road is a real place, 1 unit = 7 cm like everything else.)
-  const street = { road: { z0: Z1 + 44, z1: Z1 + 84, x0: DOOR.uc - 330, x1: DOOR.uc + 330 }, zebra: { x: DOOR.uc, w: 26 }, farWalk: { z0: Z1 + 84, z1: Z1 + 100 }, facadeZ: Z1 + 100, people: [], lamps: [] };
-  { const sb = new FB(881), SUN = new THREE.Vector3(-0.8, 0.45, 0.25).normalize(), HZ = lin(0xf2b88c), srd = rng(4407);
-    const shadeSt = (P, N, C, B, R, i) => {
-      const d = Math.max(0, N[i] * SUN.x + N[i + 1] * SUN.y + N[i + 2] * SUN.z), up = 0.5 + 0.5 * N[i + 1], f = Math.min(0.5, Math.hypot(P[i] - DOOR.uc, P[i + 2] - Z1) / 700) + (R[i + 2] > 0.5 ? -1 : 0);
-      B[i] = 0.34 + 0.3 * up + 1.25 * d; B[i + 1] = 0.3 + 0.27 * up + 0.92 * d; B[i + 2] = 0.4 + 0.3 * up + 0.5 * d;
-      if (f > 0) { C[i] += (HZ[0] - C[i]) * f; C[i + 1] += (HZ[1] - C[i + 1]) * f; C[i + 2] += (HZ[2] - C[i + 2]) * f; }
+]); skyM.name = 'd2sky'; root.add(mirrored(skyM));
+  // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
+  // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
+  const street = { facadeZ: Z1 + 76, people: [], lamps: [] };
+  { const ab = new FB(881), ard = rng(4407), FZ = street.facadeZ, F = (u, v, d) => [DOOR.uc + u, v, FZ - d], see = [DOOR.uc, 20, Z0], RED = [0x8e3430, 0x9a3c36, 0x822e2c, 0xa24640, 0x883632], BRK = [0x7a4436, 0x8a5040, 0x6a3a30];
+    const inWin = (u, v) => (Math.abs(u + 9) < 7 && v > 17 && v < 39) || (Math.abs(u - 40) < 7 && v > 52 && v < 74) || (Math.abs(u + 52) < 7 && v > 52 && v < 74);
+    for (let u = -160; u < 160; u += 5.5) for (let v = 0; v < 112; v += 5.5) { if (inWin(u + 2.75, v + 2.75)) continue; const n = hash(Math.floor(u / 16), Math.floor(v / 13), 5) + 0.5 * hash(u, v, 2), old = n > 1.18 || v < 5 + 6 * hash(Math.floor(u / 11), 3); ab.quad(F(u, v, 0), F(u + 5.5, v, 0), F(u + 5.5, v + 5.5, 0), F(u, v + 5.5, 0), { c: old ? BRK[(ard() * 3) | 0] : RED[(hash(Math.floor(u / 33), Math.floor(v / 28)) * 5) | 0], r: 0.95, tone: 0.1, face: see }); }
+    const win = (u, v, w, h, lit) => {
+      ab.quad(F(u - w / 2, v, -0.6), F(u + w / 2, v, -0.6), F(u + w / 2, v + h, -0.6), F(u - w / 2, v + h, -0.6), { c: lit ? 0xffb860 : 0x1a2040, e: lit ? 2.2 : 0.15, r: 0.4, tone: 0.1, face: see });
+      for (const du of [-w / 2 - 0.5, 0, w / 2 + 0.5]) ab.add(GEO.box(0.9, h + 1.6, 1.4), { pos: F(u + du, v + h / 2, 0.3), c: 0xd8c8a8, r: 0.8, tone: 0.1 }); for (const dv of [-0.6, h * 0.55, h + 0.6]) ab.add(GEO.box(w + 1.8, dv < 0 ? 1.6 : 0.8, dv < 0 ? 3 : 1.2), { pos: F(u, v + dv, 0.6), c: 0xd8c8a8, r: 0.8, tone: 0.1 });
+      for (const sd of [-1, 1]) { ab.push(F(u + sd * (w / 2 + 1), v + h / 2, 0.7), [0, sd * 0.35, 0]); ab.add(GEO.box(w * 0.5, h, 0.7), { pos: [sd * w * 0.27, 0, 0], c: 0x2f6a4a, c2: 0x3a7c58, r: 0.7, tone: 0.12 }); for (let k = 0; k < 9; k++) ab.add(GEO.box(w * 0.4, 0.5, 0.35), { pos: [sd * w * 0.27, -h * 0.42 + k * h * 0.105, -0.45], c: 0x265a3e, r: 0.7, tone: 0.08 }); ab.pop(); }
+      if (lit) oven(S1, 'swin', F(u, v + h * 0.5, 1.6), w * h / 300, { r: 4, d: [0, 0, -1, 0] });
     };
-    const S = street, RZ0 = S.road.z0, RZ1 = S.road.z1, FZ = S.facadeZ, XA0 = S.road.x0, XA1 = S.road.x1, UPF = [0, 1e4, 0];
-    const flat = (x0, x1, z0, z1, y, c, o = {}) => sb.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], { c, r: 0.85, tone: 0.06, face: UPF, ...o });
-    for (let x = XA0; x < XA1; x += 60) { flat(x, x + 60, Z1 + 0.6, RZ0, -0.12, 0xa89a8c); flat(x, x + 60, RZ0, RZ1, -1.6, 0x3c3a40, { r: 0.6, tone: 0.1 }); flat(x, x + 60, RZ1, FZ, 0.0, 0x9c9084); }
-    sb.add(GEO.box(XA1 - XA0, 1.8, 1.6), { pos: [DOOR.uc, -0.8, RZ0 + 0.6], c: 0xb8aea2, tone: 0.08 }); sb.add(GEO.box(XA1 - XA0, 1.8, 1.6), { pos: [DOOR.uc, -0.8, RZ1 - 0.6], c: 0xb8aea2, tone: 0.08 });
-    for (let i = 0; i < 6; i++) flat(S.zebra.x - 13 + i * 4.6, S.zebra.x - 13 + i * 4.6 + 2.6, RZ0 + 3, RZ1 - 3, -1.52, 0xe8e2d6, { r: 0.7 });      // the zebra crossing, on the door's axis
-    for (let x = XA0 + 10; x < XA1; x += 34) if (Math.abs(x + 8 - S.zebra.x) > 24) flat(x, x + 16, (RZ0 + RZ1) / 2 - 0.5, (RZ0 + RZ1) / 2 + 0.5, -1.54, 0xd8d2c6, { r: 0.7 });
-    /** a house front on a map(u, v, d) (d: out of the wall, towards the street): storeys of shuttered windows, balconies, a cornice */
-    const house = (map, u0, u1, H, col, seed, shop) => {
-      const hr = rng(seed), q = (a, b, c, d2, o) => sb.quad(a, b, c, d2, o), nrm = map((u0 + u1) / 2, 30, 300);
-      const W = (ua, ub, va, vb, d, c, o = {}) => q(map(ua, va, d), map(ub, va, d), map(ub, vb, d), map(ua, vb, d), { c, r: 0.9, tone: 0.07, face: nrm, ...o });
-      const G = 46, st = 40, n = Math.floor((H - G) / st);
-      for (let u = u0; u < u1 - 0.1; u += 40) for (let v = 0; v < H; v += 60) W(u, Math.min(u1, u + 40), v, Math.min(H, v + 60), 0, col, { tone: 0.09 });
-      W(u0, u1, 0, 4, 0.6, 0x8a8078); W(u0, u1, G - 2.5, G, 0.9, 0xe8dcc8); W(u0, u1, H - 4, H, 1.6, 0xe8dcc8); W(u0 - 1, u1 + 1, H, H + 5, 3, 0xb2603c);      // plinth, string course, cornice, the tiles' edge
-      const cols = Math.max(2, Math.round((u1 - u0) / 19)), du = (u1 - u0) / cols, SH = [0x3f6a4a, 0x6a4a34, 0x4a6a78, 0x7a3a30][seed % 4];
-      for (let j = 0; j < n; j++) for (let i = 0; i < cols; i++) {
-        const uc = u0 + (i + 0.5) * du, v0 = G + j * st + 9, open = hr() < 0.55, lit = hr() < 0.3;
-        if (seed < 13 || seed === 22 || seed === 23) W(uc - 4.4, uc + 4.4, v0 - 1.2, v0 + 21.2, 0.3, 0xe8dcc8);         // the stone surround (the near houses)
-        if (open) { W(uc - 3.4, uc + 3.4, v0, v0 + 20, 0.5, lit ? 0xffc070 : 0x2a2a34, lit ? { e: 1.1, r: 0.5 } : { r: 0.3 }); W(uc - 6.9, uc - 3.5, v0, v0 + 20, 0.9, SH); W(uc + 3.5, uc + 6.9, v0, v0 + 20, 0.9, SH); }
-        else { W(uc - 3.4, uc, v0, v0 + 20, 0.7, SH); W(uc + 0.1, uc + 3.4, v0, v0 + 20, 0.7, SH, { tone: 0.12 }); }
-        if (hr() < 0.42) {      // an iron balcony, a plant or two on it
-          const a = map(uc, v0 - 1.4, 2.6); sb.push(a, [0, Math.atan2(nrm[0] - a[0], nrm[2] - a[2]), 0]); sb.add(GEO.box(13, 1, 5), { pos: [0, 0, 0], c: 0xd0c4b0, tone: 0.08 });
-          sb.add(GEO.box(13, 0.5, 0.5), { pos: [0, 8.6, 2.3], c: 0x1e1c22, tone: 0 }); for (let k = 0; k < 4; k++) sb.quad([-6.3 + k * 4.2, 0.5, 2.3], [-6.3 + k * 4.2 + 0.5, 0.5, 2.3], [-6.3 + k * 4.2 + 0.5, 8.4, 2.3], [-6.3 + k * 4.2, 8.4, 2.3], { c: 0x1e1c22, tone: 0, face: [0, 4, 300] });
-          for (const sx of [-4.5, 4]) if (hr() < 0.7) { sb.add(GEO.cyl(1.5, 1.1, 2.6, 6), { pos: [sx, 1.8, 1.2], c: 0xb0603a, tone: 0.1 }); sb.add(GEO.ico(2.4, 0), { pos: [sx, 4.6, 1.2], c: hr() < 0.4 ? 0xd8306a : 0x4a8a34, tone: 0.25 }); }
-          sb.pop();
-        }
-      }
-      shop?.(W, map, hr);
-    };
-    const SM = (u, v, d) => [u, v, FZ - d];           // the houses opposite the door (they face north, into the street)
-    // the bar: a lit window and door, a striped awning, its sign; two little tables on the pavement
-    house(SM, DOOR.uc - 62, DOOR.uc + 14, 172, 0xd8a24a, 11, (W, map) => {
-      W(DOOR.uc - 54, DOOR.uc - 20, 5, 36, 0.4, 0xffc878, { e: 1.5, r: 0.4 }); W(DOOR.uc - 14, DOOR.uc + 2, 0.5, 38, 0.4, 0xffb860, { e: 1.2, r: 0.4 }); for (const u of [-37, -6]) W(DOOR.uc + u - 0.6, DOOR.uc + u + 0.6, 0.5, 38, 0.7, 0x3a2418);
-      for (let i = 0; i < 12; i++) { const ua = DOOR.uc - 57 + i * 5.2; sb.quad(map(ua, 43, 0.5), map(ua + 5.2, 43, 0.5), map(ua + 5.2, 36, 12), map(ua, 36, 12), { c: i % 2 ? 0xf0e8d8 : 0xb02a2a, r: 0.85, tone: 0.06, face: [DOOR.uc, 300, Z1] }); sb.quad(map(ua, 36, 12), map(ua + 5.2, 36, 12), map(ua + 5.2, 33.5, 12), map(ua, 33.5, 12), { c: i % 2 ? 0xf0e8d8 : 0xb02a2a, r: 0.85, face: [DOOR.uc, 30, Z1] }); }
-      for (const u of [-46, -30]) { sb.add(GEO.cyl(3.4, 3.4, 0.5, 8), { pos: map(DOOR.uc + u, 10.6, 9), c: 0xd8d4cc, m: 0.6, r: 0.3 }); sb.add(GEO.cyl(0.4, 1.6, 10.4, 5), { pos: map(DOOR.uc + u, 5.2, 9), c: 0x2a2a30 }); for (const k of [-1, 1]) sb.add(GEO.box(4.6, 6.4, 4.6), { pos: map(DOOR.uc + u + k * 6.4, 3.2, 9), c: 0x3a6a8a, tone: 0.12 }); }
-    });
-    // the tabaccheria: a narrow lit window and door, the blue sign with its white T hung out over the pavement
-    house(SM, DOOR.uc + 14, DOOR.uc + 74, 140, 0xc86a44, 12, (W, map) => {
-      W(DOOR.uc + 22, DOOR.uc + 40, 6, 34, 0.4, 0xffd090, { e: 1.3, r: 0.4 }); W(DOOR.uc + 44, DOOR.uc + 56, 0.5, 36, 0.4, 0x4a3424); W(DOOR.uc + 20, DOOR.uc + 58, 37, 43, 1.2, 0x1e2c5a);
-      const a = map(DOOR.uc + 62, 52, 4.5); sb.add(GEO.box(8.5, 12, 1.2), { pos: a, c: 0x1c2a66, tone: 0.04 });
-      for (const dz of [-0.75, 0.75]) { sb.add(GEO.box(5.6, 1.6, 0.2), { pos: [a[0], a[1] + 3.2, a[2] + dz], c: 0xf4f0e6, e: 0.9, tone: 0 }); sb.add(GEO.box(1.7, 7.4, 0.2), { pos: [a[0], a[1] - 0.6, a[2] + dz], c: 0xf4f0e6, e: 0.9, tone: 0 }); }
-      W(DOOR.uc + 62, DOOR.uc + 70, 0.5, 34, 0.4, 0x8a8e94, { tone: 0.1 });      // (the shop next door: its shutter down)
-    });
-    house(SM, DOOR.uc - 132, DOOR.uc - 62, 150, 0xe6d2a8, 13, (W) => { W(DOOR.uc - 120, DOOR.uc - 98, 0.5, 36, 0.4, 0x8a8e94, { tone: 0.1 }); W(DOOR.uc - 90, DOOR.uc - 76, 0.5, 38, 0.4, 0x4a3424); });
-    house(SM, DOOR.uc + 74, DOOR.uc + 150, 166, 0xe0c890, 14, (W) => { W(DOOR.uc + 84, DOOR.uc + 112, 5, 36, 0.4, 0xffc878, { e: 0.9, r: 0.4 }); W(DOOR.uc + 120, DOOR.uc + 134, 0.5, 38, 0.4, 0x3a4a34); });
-    house(SM, DOOR.uc - 210, DOOR.uc - 132, 168, 0xc8784a, 15); house(SM, DOOR.uc + 150, DOOR.uc + 232, 148, 0xd89a52, 16); house(SM, DOOR.uc - 300, DOOR.uc - 210, 150, 0xe2c898, 17); house(SM, DOOR.uc + 232, DOOR.uc + 320, 170, 0xcf8a58, 18);
-    // the side street behind the east windows: the houses across it take the low sun full in the face
-    const EX = X1 + 112, EM = (u, v, d) => [EX - d, v, u];
-    for (let x = X1 + 1; x < EX; x += 56) flat(x, Math.min(EX, x + 56), Z0 - 220, Z1 + 42, -0.4, 0x8c8078, { tone: 0.1 });
-    [[Z0 - 220, Z0 - 130, 160, 0xd89a52, 21], [Z0 - 130, Z0 - 40, 150, 0xe6d2a8, 25], [Z0 - 40, 350, 168, 0xe0b868, 22], [350, 428, 146, 0xcf7a4c, 23], [428, 508, 172, 0xe6d2a8, 24], [508, Z1 + 42, 156, 0xd8a24a, 26]].forEach(([a, b2, H, c, sd]) => house(EM, a, b2, H, c, sd));
-    // street lamps on the far pavement (and one each side of the door, on ours)
-    const lamp = (x, z) => { sb.add(GEO.cyl(0.7, 1.1, 62, 6), { pos: [x, 31, z], c: 0x26262c, tone: 0.05 }); sb.add(GEO.box(1, 1, 9), { pos: [x, 61, z - 4], c: 0x26262c, tone: 0 }); sb.add(GEO.cyl(2.6, 1.2, 2.4, 6), { pos: [x, 59.6, z - 8], c: 0x26262c, tone: 0 }); sb.add(GEO.ico(1.7, 0), { pos: [x, 58, z - 8], c: 0xffe0a0, e: 9, tone: 0 }); rays.glow([x, 58, z - 8], 26, lin(0xffc070), 0.3); S.lamps.push({ x, z }); };
-    for (const dx of [-170, -84, 26, 112, 196]) lamp(DOOR.uc + dx, RZ1 + 3);
-    /** a small parked car (about 3.6 m), along x */
-    const car = (x, z, c, hd = 0) => {
-      sb.push([x, -1.6, z], [0, hd, 0]);
-      sb.add(GEO.box(50, 9.5, 22), { pos: [0, 9.2, 0], c, r: 0.35, tone: 0.07 }); sb.add(GEO.cyl(13.5, 17.5, 9, 4), { pos: [-2, 18, 0], rot: [0, PI / 4, 0], scale: [1.1, 1, 0.82], c, r: 0.35, tone: 0.07 });
-      sb.add(GEO.box(22, 5.4, 20.6), { pos: [-2, 18, 0], c: 0x1c2630, r: 0.15, tone: 0.1 });
-      for (const sx of [-15.5, 15.5]) for (const sz of [-10.6, 10.6]) { sb.add(GEO.cyl(4.6, 4.6, 2.6, 8), { pos: [sx, 4.6, sz], rot: [PI / 2, 0, 0], c: 0x17171a, tone: 0.05 }); }
-      for (const sz of [-7.5, 7.5]) { sb.add(GEO.box(0.6, 2.4, 4), { pos: [25.1, 10.5, sz], c: 0xfff0c0, e: 1.2 }); sb.add(GEO.box(0.6, 2.2, 3.4), { pos: [-25.1, 11, sz], c: 0xd82a20, e: 0.8 }); }
-      sb.pop();
-    };
-    car(DOOR.uc - 96, RZ1 - 13.5, 0xb8322a); car(DOOR.uc + 88, RZ1 - 13.5, 0xe8e0cc, PI); car(DOOR.uc + 158, RZ1 - 13.5, 0x4a6a80); car(DOOR.uc - 190, RZ0 + 13.5, 0x2e3a34, PI); car(DOOR.uc + 250, RZ0 + 13.5, 0xd8a030);
-    /** a Vespa on its stand, along x */
-    const vespa = (x, z, c) => {
-      sb.push([x, -1.6, z], [0, 0.12, 0]);
-      for (const sx of [-8.5, 8.5]) sb.add(GEO.cyl(3.4, 3.4, 2.2, 9), { pos: [sx, 3.4, 0], rot: [PI / 2, 0, 0], c: 0x17171a, tone: 0.05 });
-      sb.add(GEO.ico(1, 1), { pos: [-5.5, 8, 0], scale: [6.6, 4.2, 3.3], c, r: 0.3, tone: 0.08 }); sb.add(GEO.box(9, 1.6, 5.6), { pos: [0.5, 4.6, 0], c, r: 0.3 }); sb.add(GEO.box(2.2, 14, 7.4), { pos: [7.2, 10, 0], rot: [0, 0, -0.22], c, r: 0.3, tone: 0.08 });
-      sb.add(GEO.box(11, 2, 5), { pos: [-5, 13, 0], c: 0x2a1c16, tone: 0.1 }); sb.add(GEO.cyl(0.5, 0.5, 9, 5), { pos: [8.6, 17.4, 0], rot: [PI / 2, 0, 0], c: 0x2a2a30 }); sb.add(GEO.ico(1.5, 0), { pos: [9.6, 14.6, 0], c: 0xfff0c0, e: 1 }); 
-      sb.pop();
-    };
-    vespa(DOOR.uc - 26, RZ1 - 5.5, 0x8ec8b8); vespa(DOOR.uc + 34, RZ1 - 5.2, 0xc8322a);
-    // a row of bollards and two planters on our pavement, either side of the door's way
-    for (const dx of [-40, -28, 28, 40]) sb.add(GEO.cyl(1.1, 1.3, 9, 6), { pos: [DOOR.uc + dx, 4.5, RZ0 - 3], c: 0x2c2c32, tone: 0.05 });
-    const sMesh = sb.mesh(mat, shadeSt, { cast: false, name: 'd2street' }); root.add(sMesh); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
-    S.people = [{ x: DOOR.uc - 44, z: RZ1 + 8, h: PI / 2, walk: 1 }, { x: DOOR.uc + 8, z: RZ1 + 9, h: -PI / 2, walk: 1 }, { x: DOOR.uc - 16, z: RZ1 + 11, h: 2.6, walk: 0 }];
+    win(-9, 18, 12, 20, true); win(40, 53, 12, 20, false); win(-52, 53, 12, 20, true);
+    // the awning (left of the axis as he sees it), its striped cloth
+    for (let i = 0; i < 9; i++) { const u0 = 22 + i * 3.6; ab.quad(F(u0, 45, 0.3), F(u0 + 3.6, 45, 0.3), F(u0 + 3.6, 36, 16), F(u0, 36, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: [DOOR.uc, 200, Z1] }); ab.quad(F(u0, 36, 16), F(u0 + 3.6, 36, 16), F(u0 + 3.6, 33.6, 16), F(u0, 33.6, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: see }); }
+    // pipes, a lantern, washing, a crate of empties and a bin under the wall
+    for (const [u, c, r] of [[61, 0xa8623a, 0.8], [64.4, 0x9aa0a8, 1.2], [67.8, 0xc8a030, 0.7], [-78, 0x9aa0a8, 1.2]]) { ab.add(GEO.cyl(r, r, 110, 6), { pos: F(u, 55, 1.6), c, m: c === 0xc8a030 ? 0 : 0.8, r: 0.45, tone: 0.12 }); for (let v = 10; v < 108; v += 19) ab.add(GEO.box(r * 3.2, 0.9, 1.2), { pos: F(u, v, 0.9), c: 0x2a2a30, m: 0.5, r: 0.5, tone: 0.1 }); }
+    for (const [u, v] of [[-30, 40], [96, 42]]) { const q = F(u, v, 5); ab.add(GEO.box(0.5, 0.5, 5.2), { pos: F(u, v + 3, 2.4), ...IRON }); ab.add(GEO.cyl(1.4, 1.0, 3.6, 6, true), { pos: q, c: 0xffc070, e: 3, r: 0.6, tone: 0.2 }); ab.add(GEO.ico(0.6, 0), { pos: q, c: 0xffe0a8, e: 12, tone: 0.05 }); ab.add(GEO.cone(2.2, 1.8, 6), { pos: [q[0], q[1] + 2.6, q[2]], ...IRON }); oven(S1, 'street', q, 1, { r: 1.2 }); rays.glow(q, 16, wc, 0.24); rays.glow(q, 4, lin(0xffd090), 0.4); }
+    { const y = 66, n = 11; for (let i = 0; i < n; i++) { const u = -44 + i * 8, sag = 3 * Math.sin(i / (n - 1) * PI), w = 3 + 3 * hash(i, 9), h = 7 + 5 * hash(i, 4), z = Z1 + 40; ab.quad([DOOR.uc + u, y - sag, z], [DOOR.uc + u + w, y - sag, z], [DOOR.uc + u + w, y - sag - h, z + 0.6], [DOOR.uc + u, y - sag - h, z + 0.4], { c: [0xe8e0d4, 0x9ab0c8, 0xd89a8a, 0xf0e8d8][i % 4], r: 0.9, tone: 0.08, face: see }); } ab.add(GEO.box(100, 0.16, 0.16), { pos: [DOOR.uc, 65.4, Z1 + 40], c: 0x1c1a20, tone: 0 }); }
+    ab.add(GEO.cbox(9, 6, 7, 0.3), { pos: F(20, 3, 5), rot: [0, 0.2, 0], c: 0x2a6a3a, r: 0.6, tone: 0.15 }); ab.add(GEO.cyl(4, 3.6, 10, 10), { pos: F(-34, 5, 6), c: 0x3a4a3a, r: 0.5, tone: 0.12 }); ab.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: F(-34, 10.3, 6), c: 0x2a3a2a, r: 0.5 });
+    const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(mirrored(sMesh)); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
   }
-  const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, fl2.mesh);
+  const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, mirrored(fl2.mesh));
   const bl = new Blobs(blobs); bl.mesh.name = 'd2blobs'; root.add(bl.mesh);
   rays.mesh.name = 'd2rays';
   scene.add(root);
 
-  // ------------------------------------------------------------------ what moves (the game's: src/game/dining.js): each a mesh of its own, built in place (so the baked light is its place's) and then given its own origin
+  // ------------------------------------------------------------------ what moves (the game's: src/game/dining.js): each a mesh of its own, built in place (its light comes from the probes) and then given its own origin
   let dynN = 0;
   /** fn(b): build with an FB at world (x, z) turned h -> a Mesh whose origin is (x, 0, z) / heading h */
   const dynOf = (fn, x, z, h = 0, o = {}) => {
     const b = new FB(700 + dynN++); b.dent = M.dent; fn(b);
-    const m = b.mesh(o.ds ? matDS : mat, shade, { cast: !!o.cast, name: o.name || 'd2dyn' });
+    const m = mirrored(b.mesh(o.ds ? matPDS : matP, null, { cast: !!o.cast, name: o.name || 'd2dyn' }));
     m.geometry.applyMatrix4(new THREE.Matrix4().makeRotationY(-h).multiply(new THREE.Matrix4().makeTranslation(-x, -(o.y || 0), -z)));
     m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
     m.position.set(x, o.y || 0, z); m.rotation.y = h; m.userData.home = { x, y: o.y || 0, z, h }; root.add(m); return m;
@@ -742,12 +671,12 @@ export function buildDiningSet(game, X = {}) {
   // ------------------------------------------------------------------ reflections: the hall itself, captured once at build (what the wet floor, the gilt and the metal mirror)
   let env = null;
   if (app.gfx?.renderer) {
-    const tmp = new THREE.Scene(); tmp.background = new THREE.Color(0x8a5232); tmp.add(root); root.visible = true; skyM.visible = false;
+    const tmp = new THREE.Scene(); tmp.background = new THREE.Color(0x241c38); tmp.add(root); root.visible = true; skyM.visible = false;
     rays.mesh.visible = false; if (people) people.group.visible = false;
     const pm = new THREE.PMREMGenerator(app.gfx.renderer);
     env = pm.fromScene(tmp, 0.02, 0.5, 600, { position: new THREE.Vector3(AISLE - 6, 14, 410), size: 128 }).texture; pm.dispose();
     rays.mesh.visible = true; skyM.visible = true; if (people) people.group.visible = true; scene.add(root); root.visible = false;
-    for (const m of [mat, matDS, matFloor]) m.envMap = env;
+    for (const m of [mat, matDS, matP, matPDS]) m.envMap = env;
   }
 
   // ------------------------------------------------------------------ in and out: the hall's mood, lights, mirrors and reflections go to the game's systems only between enter() and leave()
@@ -759,7 +688,7 @@ export function buildDiningSet(game, X = {}) {
     saved = { mood: L?.mood, amood: A?.mood, fogA: A?.fogA, fogB: A?.fogB, bg: scene.background?.clone?.(), env: scene.environment, envI: scene.environmentIntensity, envD: SHADE.envDiffuse.value, setKey: SET.key.value, wg: WET.gain.value, wa: WET.amb.value,
       facet: Object.fromEntries(Object.keys(M.facet).map((k) => [k, FACET_LOOK[k].value])), look: g ? Object.fromEntries(Object.keys(M.grade).map((k) => [k, g.look[k]])) : null, fog: scene.fog ? [scene.fog.color.clone(), scene.fog.density] : null,
       wet: kfx?.wet, prac: L ? L.practicals.slice() : null };
-    root.visible = true;
+    root.visible = true; useProbes('dining');
     if (L?.setMood) L.setMood(M);
     if (L) { L.practicals.length = 0; L.practicals.push(...rigPracticals); }
     if (kfx) { kfx.wet = wet; if (A) A.wetT = 0; }
@@ -774,7 +703,7 @@ export function buildDiningSet(game, X = {}) {
   /** back to whatever was there before enter() (a retry from an earlier section) */
   const leave = () => {
     if (!saved) return; const S = saved, L = app.lights, A = app.ambient, g = app.gfx, kfx = app.kitchen?.fx; saved = null;
-    root.visible = false;
+    root.visible = false; useProbes('kitchen');
     if (L?.setMood && S.mood) L.setMood(S.mood);
     if (L && S.prac) { L.practicals.length = 0; L.practicals.push(...S.prac); }
     if (kfx && S.wet) { kfx.wet = S.wet; if (A) A.wetT = 0; }
@@ -807,7 +736,7 @@ export function buildDiningSet(game, X = {}) {
   };
   const reset = () => { time = 0; people?.reset(); };
 
-  return { root, update, reset, setLodTier, enter, leave, anchors, mood: M, wet, practicals, stats, meshes, people, env, dyn, shade, mats: { mat, matDS }, get entered() { return !!saved; } };
+  return { root, update, reset, setLodTier, enter, leave, anchors, mood: M, wet, practicals, stats, meshes, people, env, dyn, shade, mats: { mat: matP, matDS: matPDS }, get entered() { return !!saved; } };
 }
 
 /** Baked look of a vertex: occlusion (floor near the walls, round the tables and piers, the corners, the dark under the ceiling), every candle, lantern and window, and the low sun through the high west windows (and, beyond the arcade, through its arches) */

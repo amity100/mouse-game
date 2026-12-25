@@ -15,4 +15,24 @@ export const PLACES = {
     maps: [{ x0: -112, z0: -80, x1: 88, z1: 140, w: 560, h: 616 }, { x0: 28, z0: 138.6, x1: 96, z1: 286, w: 208, h: 448 }],
     grid: { lo: [-109, 1.2, -77], hi: [93, 43, 284], cell: [6, 6, 6] },
   },
+  // the hall: candles by the hundred, the blue hour in the windows, moonlight slanting in through the high ones; outside the door the alley under its lantern
+  dining: {
+    perTri: /^(d2small|d2foliage|d2cloth|d2sill)$/, bounce: 1.1, key: 1, leaf: 0.4, knee: 2.0,
+    void: [0.016, 0.022, 0.05],
+    sun: { d: [-0.8, 0.55, 0.22], c: [1.5, 2.0, 4.6], a: 0.03, portal: 1 },
+    lamps: { chandelier: { i: 900, c: [1.0, 0.63, 0.34] }, lantern: { i: 380, c: [1.0, 0.6, 0.3] }, candle: { i: 330, c: [1.0, 0.61, 0.3] }, under: { i: 42, c: [1.0, 0.5, 0.3] }, street: { i: 1500, c: [1.0, 0.58, 0.27] }, swin: { i: 800, c: [1.0, 0.62, 0.3] } },
+    windows: { east: [[0.55, 0.72, 1.7], [0.7, 0.62, 1.25]], high: [[0.5, 0.7, 1.7], [0.6, 0.7, 1.5]] },
+    maps: [{ x0: -52, z0: 286, x1: 92, z1: 640, w: 400, h: 984 }],
+    grid: { lo: [-46, 1.2, 292], hi: [86, 57, 636], cell: [7, 7, 7] },
+  },
+  // the alley at night: the moon over the roofs, blue in the gap between the houses; every lantern and lit window a warm island down on the wet stones
+  alley: {
+    perTri: /^(alSmall|alFoliage|alCloth|alKerb|alCable|alTarp|alSign)$/, bounce: 1.1, key: 2, leaf: 0.4, knee: 2.0,
+    void: [0.05, 0.075, 0.2],
+    sun: { d: [-0.22, 0.62, 0.75], c: [0.9, 1.25, 2.9], a: 0.02, portal: 0 },
+    lamps: { lantern: { i: 1500, c: [1.0, 0.58, 0.27] }, pendant: { i: 1400, c: [1.0, 0.6, 0.3], cone: 0.2 }, door: { i: 900, c: [1.0, 0.55, 0.25] }, window: { i: 520, c: [1.0, 0.62, 0.3] }, work: { i: 1500, c: [1.0, 0.78, 0.52] }, bulb: { i: 60, c: [1.0, 0.62, 0.3] } },
+    windows: {},
+    maps: [{ x0: 1362, z0: -205, x1: 1437, z1: 322, w: 190, h: 1320 }],
+    grid: { lo: [1364, 1.2, -94], hi: [1500, 162, 266], cell: [9, 9, 9] },
+  },
 };

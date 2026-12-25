@@ -43,7 +43,7 @@ export class App {
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
-    const lit = P.has('oven') ? null : loadLight(new URL('light/kitchen.bin', document.baseURI).href).catch((e) => console.warn(e.message));
+    const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL('light/' + n + '.bin', document.baseURI).href).catch((e) => console.warn(e.message))));
     this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
@@ -141,7 +141,11 @@ export class App {
       if (ids.some(([id]) => id === nh.id) && !nh._botSkipped) { this._skip = nh; return; }
       if (this.params.has('botlate') && (nh.sHit - nh.zone[0] * 0.66 - c.s) / c.speed > (nh.kind === 'lane' ? 0.2 : 0.13)) return;
     }
-    if (c.lastHint && c.lastHint.length && !skip.includes(c.lastHint[0])) g.player.input(c.lastHint[0]);
+    if (!c.lastHint || !c.lastHint.length || skip.includes(c.lastHint[0])) return;
+    // (a leap is done the moment it is asked for: the autopilot waits for the moment, as a player has to)
+    if (c.lastHint[0] === 'up' && nh && nh.kind === 'low' && nh.coilAt && (nh.sHit + (nh.zone[1] - nh.zone[0]) * 0.33 - c.s) / c.speed > 0.31) return;
+    if (c.lastHint[0] === 'up' && g.player.air) return;
+    g.player.input(c.lastHint[0]);
   }
 
   async start() {

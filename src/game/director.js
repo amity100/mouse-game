@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
 const _m = new THREE.Matrix4();
-const CLOSER = 0.8, D2R = Math.PI / 180;
+export const CLOSER = 0.8; const D2R = Math.PI / 180;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {

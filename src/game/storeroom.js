@@ -589,8 +589,6 @@ export function buildStoreroom(game, X) {
     B3D.k = clamp(B3D.k + dt * (pl.sliding && tti > -0.3 && tti < 1.5 ? 6 : tti > 0.4 || tti < -0.4 ? -3 : 0), 0, 1);
     // (v43: up early - on the wind-up - is a longer bound that comes down past it, or a crouch that springs when a bound can carry
     // him over: as for the low things - player.js)
-    if (tti > 0.3 && tti < B3.tele + 0.05 && (!pl.coilBy || pl.coilBy === B3)) { pl.coilOk = true; pl.coilBy = B3; pl.coilTti = tti; if (pl.coil && tti <= 0.7) pl.release(tti); }
-    else if (pl.coil && pl.coilBy === B3 && tti <= 0.3 && tti > -0.2) pl.release(tti);
   };
   // (v43, the owner: the hand that swings it is low - a jump over it gets past as well as the slide under it. The arrow still says
   // down, the surer way; up, he has to be clearly off the floor as it goes under him)
@@ -646,13 +644,13 @@ export function buildStoreroom(game, X) {
       // (the rule: is he where this blow can hit him at all? Where it says no, only a blow that goes well INTO him still lands - a
       // jump left too late, the forearm through his flank - so nothing is seen to pass through him and leave him running)
       const ok = (hz.rule || Hazard.prototype.hits).call(hz, pl, g.forgive), m = ok ? 0 : hz.rule && y > 1.2 ? 0.35 : CT.deep;      // (B3 has its own rule: over it too, v43 - and a jump over it may brush it with his feet)
-      const rb = body(c, s, x, y, pl.sliding || pl.coil); weapon(i, ok);
+      const rb = body(c, s, x, y, pl.sliding); weapon(i, ok);
       for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) if (p.distanceTo(q) < r + rb - m) return i; }
     }
     return -1;
   };
   /** any blow being struck now? (its window, with a frame's grace either side) */
-  if (typeof window !== 'undefined') window.__sr = { PR_, S_STORE, S_END, SR, CT, hazards, landedDbg: (g, c, i = 2) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding || pl.coil); let md = 99, wy = 0; weapon(i); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[i] - RZ) / SP, done: CT.done[i], locked: hazards[i].locked, off: hazards[i].off, win: CT.win[i], ok: (hazards[i].rule || Hazard.prototype.hits).call(hazards[i], pl, g.forgive) }; } };      // (the tests' window on the blows)
+  if (typeof window !== 'undefined') window.__sr = { PR_, S_STORE, S_END, SR, CT, hazards, landedDbg: (g, c, i = 2) => { const pl = g.player, rb = body(c, c.s, pl.x, pl.y, pl.sliding); let md = 99, wy = 0; weapon(i); for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) { const d = p.distanceTo(q) - r - rb; if (d < md) { md = d; wy = p.y; } } } return { md, wy, by: CT.bs[0].y, rb, t: (SR.B[i] - RZ) / SP, done: CT.done[i], locked: hazards[i].locked, off: hazards[i].off, win: CT.win[i], ok: (hazards[i].rule || Hazard.prototype.hits).call(hazards[i], pl, g.forgive) }; } };      // (the tests' window on the blows)
   const striking = (rz) => SR.B.some((zb, i) => { const t = (zb - rz) / SP; return !CT.done[i] && !hazards[i].off && t < CT.win[i][0] + 0.06 && t > CT.win[i][1] - 0.06; });
   const ctReset = (s) => { const rz = PR_.at(s, _g).z; SR.B.forEach((zb, i) => { CT.done[i] = zb < rz; }); CT.prz = null; };
 
