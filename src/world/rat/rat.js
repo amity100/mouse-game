@@ -18,9 +18,9 @@ import { Gait } from './gait.js';
 import { Tail } from './tail.js';
 import { Scarf } from './scarf.js';
 import { ratUniforms, makeRatMaterial } from './skin.js';
-import { STATES } from './acts.js';
+import { STATES } from './states.js';
 
-const NK = POSE_KEYS.length, CS = 0.27;          // CS: the wedge he carries, against the sculpted cheese
+const NK = POSE_KEYS.length, CS = 0.27, max = Math.max;          // CS: the wedge he carries, against the sculpted cheese
 const WRAP = ['rx', 'ry', 'rz', 'yaw', 'pitch', 'roll', 'headY'].map((k) => POSE_KEYS.indexOf(k));
 const NONE = Object.freeze({}), MID = new THREE.Vector3(0, 0.36, -0.06);          // the middle of his body: he rolls about it
 let EYE_GEO = null;
@@ -29,7 +29,7 @@ function eyeCap() { if (!EYE_GEO) { EYE_GEO = new THREE.SphereGeometry(1, 16, 7,
 
 export class Mouse {
   constructor(models, { tier = 'high', seed = 7 } = {}) {
-    void tier; const root = this.root = new THREE.Group(); root.name = 'mouse'; this.size = 1.55; const pivot = this.pivot = new THREE.Group(); root.add(pivot);
+    this.tier = tier; const root = this.root = new THREE.Group(); root.name = 'mouse'; this.size = 1.55; const pivot = this.pivot = new THREE.Group(); root.add(pivot);
     const N = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     // ---- skeleton and skin: two levels of detail on one skeleton. (Built at size 1, so that the rest pose is the pack's own)
     const hi = models.get('rat'), lo = models.get('rat.lo'), sk = hi.bones(), B = this.B = sk.byName, X = this.X = hi.meta.extra; pivot.add(sk.roots[0]); root.updateMatrixWorld(true); this.skeleton = new THREE.Skeleton(sk.list);
@@ -59,16 +59,19 @@ export class Mouse {
     this.pose = makePose(); this.target = makePose(); this.off = new Float64Array(NK); this.offV = new Float64Array(NK); this.last = new Float64Array(NK); this.pv = new Float64Array(NK); this.tl = new Float64Array(NK); this.hl = 0.05; this.zeta = 0.85; this.cutNow = false; this.corr = false;
     this.state = 'idle'; this.stateTime = 0; this.prevTime = 0; this.o = NONE; this.time = 0; this.rng = mulberry32(seed); this.seed = seed * 13.7;
     /** the inputs of this frame, in his own units (rat.js: read) */
-    this.I = { v: 0, vx: 0, w: 0, dz: 0, dx: 0, da: 0, acc: 0, ax: 0, k: 1, fear: 0, wet: 0, u: 0, vy: 0, slope: 0, slip: 0, stretch: 0, reach: 1, hold: false, rate: 0, bank: 0, steerX: 0, vyw: 0 };
+    this.I = { v: 0, vx: 0, w: 0, dz: 0, dx: 0, da: 0, acc: 0, ax: 0, k: 1, fear: 0, wet: 0, u: 0, vy: 0, slope: 0, slip: 0, stretch: 0, reach: 1, hold: false, rate: 0, bank: 0, steerX: 0, vyw: 0, duck: 0, airY: 0 };
     this.M = new THREE.Vector3(); this.hd = 0; this.first = true; this.vs = 0; this.vxs = 0; this.vxs1 = 0; this.lbI = -1;
     const sp = (k, d) => new Spring(k, d, 0);
     this.sq = sp(300, 15); this.nod = sp(150, 12); this.dip = sp(260, 17); this.chSp = sp(190, 10); this.bank = sp(190, 17); this.yawB = sp(620, 34); this.yawH = sp(210, 15); this.lookP = sp(170, 21); this.lookYw = sp(170, 21); this.scrab = 0; this.dartT = 9; this.dartD = 0; this.brk = 0;
     this.earP = [sp(430, 16), sp(410, 15)]; this.earT = [sp(270, 11), sp(255, 11)]; this.earR = [sp(330, 15), sp(350, 15)]; this.whisk = sp(260, 10); this.jig = sp(420, 13); this.bel = sp(300, 13);
     this.blinkT = 1.3; this.blink = 0; this.dartEye = 0.8; this.ex = 0; this.ey = 0; this.ex1 = 0; this.ey1 = 0; this.pup = 0; this.breathe = 0; this.twitch = [2.1, 3.4]; this.tw = [0, 0];
     this.hv = new THREE.Vector3(); this.hp = new THREE.Vector3(); this.ha = new THREE.Vector3();
-    this.override = null; this.lookBack = 0; this.lookK = 0; this.flinchK = 0; this.flinchDir = 0; this.squashExtra = 1; this.restPose = false; this.groundY = undefined; this.look = new THREE.Vector3(); this.lookW = 0; this.lookOn = 0; this.faceName = null; this.faceK = 0; this.faceTo = 0; this.faceHl = 0.05; this.wet = 0; this.tailHeld = null; this.scarfHeld = null; this.wind = new THREE.Vector3();
+    this.override = null; this.lookBack = 0; this.lookK = 0; this.flinchK = 0; this.flinchDir = 0; this.squashExtra = 1; this.restPose = false; this.groundY = undefined; this.look = new THREE.Vector3(); this.lookW = 0; this.lookOn = 0; this.faceName = null; this.faceK = 0; this.faceTo = 0; this.faceHl = 0.05; this.wet = 0; this.tailHeld = null; this.tailHi = 0; this.scarfHeld = null; this.wind = new THREE.Vector3();
+    /** how he looks: soaked, floured, splashed with sauce (0..1 each; colours: uni.uFlour, uni.uMess) */
+    /** on the tray: { lean, air, vy, duck, speed, fear } (acts.js: surf), written by the game every frame */
+    this.surf = null; this.sfL = this.sfD = this.sfA = 0; this.gust = 0; this.windS = new THREE.Vector3(); this.flour = 0; this.mess = 0; this.y0 = 0; this.fwd = 0; this.rise = 0; this.alt = 0; this.left = 9; this.vy1 = 0; this.a = 0; this.b = 0; this.spinT = 0; this.spin0 = 0; this.spinD = 0; this.swX = 0; this.swZ = 0; this.swVX = 0; this.swVZ = 0; this.mv = new THREE.Vector3(); this.lift = new THREE.Vector3();
     this.pins = new Float64Array(18); this.body = new Float64Array(20); this.back = new THREE.Vector3(); this.up = new THREE.Vector3(); this.side = new THREE.Vector3();
-    this.tO = { x: 0, y: 0, z: 0, back: this.back, up: this.up, side: this.side, S: 1, ground: 0, up0: 0, curl: 0, swing: 0, whip: 0, phase: 0, wag: 0, stiff: 1, speed: 0, time: 0, held: null }; this.sO = { back: this.back, up: this.up, side: this.side, S: 1, ground: 0, body: this.body, speed: 0, time: 0, wind: this.wind, held: null };
+    this.tO = { x: 0, y: 0, z: 0, back: this.back, up: this.up, side: this.side, S: 1, ground: 0, up0: 0, curl: 0, swing: 0, whip: 0, phase: 0, wag: 0, stiff: 1, speed: 0, time: 0, held: null }; this.sO = { back: this.back, up: this.up, side: this.side, S: 1, ground: 0, body: this.body, speed: 0, time: 0, wind: this.windS, held: null };
     // ---- THE GHOST: where something stands between him and the lens he is drawn THROUGH it, pale - the player never loses him. Twins of body and scarf with
     // the depth test turned round, drawn after the set and before his own meshes, a little towards the lens. Off (0) unless a scene asks for it.
     this._ghost = 0; this.ghosts = []; const gm = this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfe4f6, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -90,8 +93,15 @@ export class Mouse {
   get phase() { return (this.gait.u + 0.4) % 1 * TAU; }
   set phase(a) { const u = a / TAU + 0.6; this.gait.u = u - Math.floor(u); }
   addTo(scene) { scene.add(this.root); scene.add(this.tail); }
-  /** close-ups get the dense mesh; the chase uses the light one */
-  setDetail(hi) { this.detail = hi; this.lodHi.visible = hi; this.lodLo.visible = !hi; }
+  /** close-ups get the dense mesh. In the chase he has it too (3,000 triangles among 400,000, and his face is on screen for seconds), except on weak phones; small extras always get the light one */
+  setDetail(hi) { hi = hi || (this.tier !== 'low' && this.root.scale.x > 1.3); if (hi === this.detail) return; this.detail = hi; this.lodHi.visible = hi; this.lodLo.visible = !hi; }
+  /** as new: the same calls after this give the same film again, frame by frame */
+  renew(seed) {
+    if (seed !== undefined) this.seed = seed * 13.7; this.rng = mulberry32(Math.round(this.seed / 13.7)); this.time = 0; this.first = true; this.vs = this.vxs = this.vxs1 = 0; this.lbI = -1; this.lookK = this.flinchK = this.flinchDir = 0; this.lookW = this.lookOn = 0; this.scrab = this.brk = 0; this.dartT = 9; this.dartD = 0; this.blinkT = 1.3; this.blink = 0; this.dartEye = 0.8; this.ex = this.ey = this.ex1 = this.ey1 = this.pup = this.breathe = 0; this.twitch[0] = 2.1; this.twitch[1] = 3.4; this.tw[0] = this.tw[1] = 0; this.left = 9; this.vy1 = 0; this.off.fill(0); this.offV.fill(0); this.pv.fill(0); this.cutNow = this.corr = false;
+    for (const s of [this.sq, this.nod, this.dip, this.chSp, this.bank, this.yawB, this.yawH, this.lookP, this.lookYw, this.whisk, this.jig, this.bel, ...this.earP, ...this.earT, ...this.earR]) s.snap(0); const I = this.I; for (const k in I) I[k] = 0; I.k = I.reach = 1; this.gait.renew(); this.state = 'idle'; this.stateTime = this.prevTime = 0; this.o = NONE; this.a = this.b = 0; this.sfL = this.sfD = this.sfA = 0; this.surf = null; this.settle(); this.resetTail();
+  }
+  /** at rest, at once: nothing of the old movement is left */
+  settle() { STATES[this.state](this.target, this, this.stateTime, 0, this.o); copyPose(this.pose, this.target); for (let i = 0; i < NK; i++) { this.last[i] = this.tl[i] = this.pose[POSE_KEYS[i]]; this.off[i] = this.offV[i] = this.pv[i] = 0; } this.cutNow = this.corr = false; }
   resetTail() { this.first = true; this.chain.reset(); this.scarf.reset(); }
 
   /**
@@ -100,8 +110,10 @@ export class Mouse {
    */
   setState(name, dur = 0.11, opts = NONE) {
     if (name === this.state && !opts.again) { if (opts !== NONE) this.o = opts; return; }
-    if (!STATES[name]) name = 'idle'; const old = this.state; this.state = name; this.o = opts; this.stateTime = opts.t || 0; this.prevTime = this.stateTime - 1e-6; this.cut(Math.max(0.004, dur * 0.42)); STATES[name].enter?.(this, old, opts);
+    if (!STATES[name]) name = 'idle'; const old = this.state; this.state = name; this.o = opts; this.stateTime = opts.t || 0; this.prevTime = this.stateTime - 1e-6; this.y0 = this.M.y; this.fwd = 0; this.rise = 0; this.a = this.b = 0; this.spinT = 0; this.cut(Math.max(0.004, dur * 0.42)); STATES[name].enter?.(this, old, opts);
   }
+  /** does he know this state? */
+  has(name) { return !!STATES[name]; }
   /** start the next movement from where the body is now, with the speed it has. hl: half-life of what is left of the old one; zeta < 1: it swings past */
   cut(hl = 0.05, zeta = 0.85) { this.hl = hl; this.zeta = zeta; this.cutNow = true; }
   /** true in the one frame in which the state passes this moment */
@@ -118,7 +130,7 @@ export class Mouse {
   // ================================================================================================ one frame
   update(dt, params = NONE) {
     this.time += dt; this.prevTime = this.stateTime; this.stateTime += dt; this.sense(dt, params);
-    const t = this.target, I = this.I; STATES[this.state](t, this, this.stateTime, dt, this.o);
+    const t = this.target, I = this.I; this.gust = 0; STATES[this.state](t, this, this.stateTime, dt, this.o);
     if (this.override) { this.bake(t); this.override(t, dt, this.time); }
     this.layers(t, dt); this.inert(t, dt); void I; this.apply(dt);
   }
@@ -130,11 +142,14 @@ export class Mouse {
       if (dx * dx + dy * dy + dz * dz > (1.7 * S) ** 2 || Math.abs(da) > 1.2) { this.carry(M.x, M.y, M.z, this.hd, x, y, z, hd); dx = dy = dz = da = 0; this.hp.y = 1e9; }          // a cut: tail and scarf come along as they are
     } else this.hp.y = 1e9;
     this.first = false; M.set(x, y, z); this.hd = hd; const c = Math.cos(hd), s = Math.sin(hd), fz = (dx * s + dz * c) / S, fx = (dx * c - dz * s) / S, i = dt > 1e-6 ? 1 / dt : 0;
-    let v = fz * i, vx = fx * i, w = da * i; I.dz = fz; I.dx = fx; I.da = da; I.vyw = dy * i / S;
+    let v = fz * i, vx = fx * i, w = da * i; I.dz = fz; I.dx = fx; I.da = da; I.vyw = dy * i / S; this.fwd += fz; this.rise = (y - this.y0) / S; this.alt = this.groundY !== undefined && this.groundY > -1e8 ? Math.max(0, (y - this.groundY) / S) : 0; this.mv.set(dx * i / S, dy * i / S, dz * i / S);
     if (P.speed !== undefined) { v = P.speed / S; I.dz = v * dt; if (P.steerV === undefined) vx = 0; } else if ((P.runRate || 0) > 8 && this.state === 'run' && v < P.runRate * 0.12) { v = P.runRate * 0.24; I.dz = v * dt; }          // (running on the spot)
     if (P.steerV !== undefined) { vx = P.steerV / S; I.dx = vx * dt; } if (P.turn !== undefined) w = P.turn;
     I.acc = lerp(I.acc, clamp((v - this.vs) * i, -60, 60), 1 - Math.exp(-22 * dt)); I.ax = clamp((vx - this.vxs) * i, -220, 220); this.vs = v; this.vxs = vx; I.v = v; I.vx = vx; I.w = w;
-    I.k = P.intensity ?? 1; I.fear = P.fear ?? 0; I.wet = P.wet ?? 0; I.u = P.airU ?? P.u ?? 0; I.vy = P.vy ?? (P.airU !== undefined ? 1 - 2 * P.airU : 0); I.slope = P.slopePitch ?? 0; I.stretch = P.stretch ?? 0; I.reach = P.k ?? 1; I.bank = P.bank ?? 0; I.steerX = (P.steerX ?? 0) / S; I.rate = P.runRate || 0; if (P.groundY !== undefined) this.groundY = P.groundY;
+    I.k = P.intensity ?? 1; I.fear = P.fear ?? 0; I.wet = P.wet ?? 0; I.u = P.airU ?? P.u ?? 0; I.vy = P.vy ?? (P.airU !== undefined ? 1 - 2 * P.airU : 0); I.slope = P.slopePitch ?? 0; I.stretch = P.stretch ?? 0; I.reach = P.k ?? 1; I.bank = P.bank ?? 0; I.steerX = (P.steerX ?? 0) / S; I.rate = P.runRate || 0; I.duck = P.duck ?? 0; I.airY = (P.airY ?? 0) / S; if (P.groundY !== undefined) this.groundY = P.groundY;
+    // how long he will still be in the air, going by how fast he loses height
+    if (dt > 1e-5) { const r = (this.vy1 - I.vy) / dt; this.left = r > 0.4 ? (I.vy + 1) / r : 9; this.vy1 = I.vy; }
+    this.uni.uWetK.value = this.wet; this.uni.uFlour.value.w = this.flour; this.uni.uMess.value.w = this.mess;
     if (P.look !== undefined) { if (P.look) this.lookAt(P.look); else this.lookOn = 0; }
     // a dart: from standing (sideways) to quick within a frame or two. Both hind feet push off, the nose goes first
     const q = Math.abs(vx), was = Math.abs(this.vxs1 || 0); if (q > 2 && (was < 1.1 || vx * this.vxs1 < 0)) { this.dartT = 0; this.dartD = Math.sign(vx); this.scrab = I.wet; if (v > 1.2 && this.state === 'run') this.push(); } this.vxs1 = lerp(this.vxs1 || 0, vx, 1 - Math.exp(-30 * dt)); this.dartT += dt; this.scrab = Math.max(0, this.scrab - dt * 4.2);
@@ -147,7 +162,7 @@ export class Mouse {
 
   /** what lies over every state: glances back, fright, flinching, the face a scene asks for */
   layers(t, dt) {
-    const I = this.I, st = this.state, run = st === 'run' || st === 'air' || st === 'carry';
+    const I = this.I, st = this.state, run = st === 'run' || st === 'air' || st === 'carry' || st === 'surf';
     let lb = this.lookBack; if (I.fear > 0.55 && run && !lb && !this.lookOn) { const c = this.time * 0.42 + this.seed, i = Math.floor(c), f = c - i; if (f < 0.2 && i !== this.lbI) lb = noise1(i * 7.3) > 0 ? 1 : -1; }          // (flat out, he cannot help looking back)
     this.lookK += (lb - this.lookK) * (1 - Math.exp(-(lb ? 14 : 9) * dt));
     if (Math.abs(this.lookK) > 0.003 && run) { const k = this.lookK, a = Math.abs(k); t.twist = t.twist * (1 - 0.5 * a) + k * 0.6; t.headY = lerp(t.headY, k * lerp(1.35, 1.95, t.hs), a); t.headP -= 0.06 * a; t.headR += k * 0.22; t.lookX += k * 0.8; t.lookY += 0.1 * a; t.eye += 0.25 * a; t.brow -= 0.4 * a; t.earB -= 0.2 * a; }
@@ -174,10 +189,13 @@ export class Mouse {
     const p = this.pose, B = this.B, I = this.I, S = this.size, R = this.rest;
     if (this.restPose) { for (const n in B) { B[n].position.copy(R[n].p); B[n].quaternion.copy(R[n].q); } B.tail0.position.add(this.HIP); this.pivot.position.set(0, 0, 0); this.pivot.rotation.set(0, 0, 0); this.pivot.scale.set(1, 1, 1); this.root.updateMatrixWorld(true); this.hang(dt); return; }
     // ---- steering: the nose goes first, the hind end drifts out and comes after, he leans into it - and against it when he stops
-    const steer = this.state === 'run' || this.state === 'air' || this.state === 'slide' || this.state === 'carry' ? 1 : 0.35, go = clamp(I.v / 2.5), want = Math.atan2(I.vx, Math.max(Math.abs(I.v), 3.2)) * 0.62 * steer;
+    const steer = STEER[this.state] ?? 0.35, go = clamp(I.v / 2.5), want = Math.atan2(I.vx, Math.max(Math.abs(I.v), 3.2)) * 0.62 * steer;
     this.yawB.target = want + clamp(I.w * 0.05, -0.35, 0.35) * go; this.yawB.step(dt); this.yawH.target = want; this.yawH.step(dt); this.bank.target = clamp(I.vx * 0.048 + I.ax * 0.0016 + I.w * I.v * 0.022 + I.bank, -0.55, 0.55) * steer; this.bank.step(dt); const scr = this.scrab * Math.sin(this.time * 38) * 0.12, drift = clamp((this.yawB.x - this.yawH.x) * 1.05, -0.6, 0.6) + scr, bank = this.bank.x;
     this.sq.step(dt); this.nod.step(dt); this.dip.step(dt); this.chSp.step(dt); this.jig.step(dt); this.bel.step(dt);
-    const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv)); this.pivot.scale.set(inv, sqv, inv * p.long * (1 + I.stretch * R0(this.gait.u))); this.pivot.rotation.set(p.pitch - I.slope, p.yaw, p.roll, 'YXZ'); this.pivot.position.set(0, 0, 0);
+    const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv)); this.pivot.scale.set(inv, sqv, inv * p.long * (1 + I.stretch * R0(this.gait.u))); this.pivot.scale.x *= p.wide; this.pivot.rotation.set(p.pitch - I.slope, p.yaw, p.roll, 'YXZ');
+    { const a = p.pitch - Math.round(p.pitch / TAU) * TAU, big = this.state === 'climb' || this.state === 'wall' ? 0 : ss(0.75, 1.7, Math.abs(a)); if (big > 0) { _w.copy(MID).multiply(this.pivot.scale); this.pivot.position.copy(_w).sub(_v.copy(_w).applyQuaternion(this.pivot.quaternion)).multiplyScalar(big); } else this.pivot.position.set(0, 0, 0); }
+    // (lying flat, the ribs give, the skull does not: the head keeps more of its shape)
+    { const k = ss(0.22, 0.36, sqv) * (1 - ss(0.62, 0.9, sqv)), c = this.pivot.scale; if (k > 0.001) B.head.scale.set(lerp(1, 0.98 / c.x, k), lerp(1, Math.max(sqv, 0.6) / c.y, k), lerp(1, 0.98 / c.z, k)); else B.head.scale.set(1, 1, 1); }
     // ---- the trunk
     const tw = p.twist + drift, sw = p.sway, dip = clamp(this.dip.x, -0.14, 0.08); _e.set(p.rx, p.ry + this.yawB.x - drift * 0.35, p.rz - bank, 'YXZ'); QS.setFromEuler(_e);
     _v.set(p.hipX, this.HIP.y * (p.hipY / 0.5) + dip * 0.6, this.HIP.z + p.hipZ).sub(MID).applyQuaternion(QS).add(MID); _v.y += p.up; PH.copy(_v); B.hips.position.copy(_v);
@@ -193,20 +211,26 @@ export class Mouse {
     q1.setFromEuler(_e.set(hP * 0.45 + nod * 0.4, hY * 0.45, p.headR * 0.4, 'YXZ')); q2.setFromEuler(_e.set(hP * 0.55 + nod * 0.6, hY * 0.55, p.headR * 0.6, 'YXZ'));
     if (hs > 0.001) { const led = this.yawB.x * 0.35; QW.setFromEuler(_e.set(hP + nod, hY + led, p.headR - bank * 0.3, 'YXZ')); q3.copy(QC).invert().multiply(QW); q4.identity().slerp(q3, 0.48); q3.premultiply(q5.copy(q4).invert()); q1.slerp(q4, hs); q2.slerp(q3, hs); }
     if (p.nk) { q3.setFromAxisAngle(AX, -p.nk); q1.multiply(q3); q2.premultiply(q3.conjugate()); }
-    B.neck.quaternion.copy(q1); B.head.quaternion.copy(q2); QN.copy(QC).multiply(q1); PD.copy(PN).add(_v.copy(R.head.p).applyQuaternion(QN)); QD.copy(QN).multiply(q2);
+    B.neck.quaternion.copy(q1); B.head.quaternion.copy(q2); QN.copy(QC).multiply(q1); PD.copy(PN).add(_v.copy(R.head.p).applyQuaternion(QN)); QD.copy(QN).multiply(q2); this.lift.set(0, 0, 0); if (this.groundY !== undefined && this.groundY > -1e8) this.above(sqv);
     // ---- the wedge
     this.cheese.visible = this.cheeseVisible; const hold = this.cheeseVisible ? Math.max(p.hL, p.hR) : 0, cb = clamp(this.chSp.x, -0.03, 0.08) * (0.15 + 0.85 * hold), mk = 0.4 + 0.6 * p.bite; this.chSp.target = 0;
     this.cheese.position.set(p.chX + this.mouthOff.x, p.chY + cb + this.mouthOff.y * mk, p.chZ + this.mouthOff.z * mk); this.cheese.rotation.set(p.chRx + cb * 1.5, p.chRy, p.chRz, 'YXZ');
     for (let i = 0; i < 2; i++) { this.fore(i ? 'R' : 'L', i ? -1 : 1, p); this.hind(i ? 'R' : 'L', i ? -1 : 1, p); }
     this.follow(dt, p); this.features(dt, p, eyeX, eyeY, lw, hold);
-    B.tail0.position.copy(TAILAT.fromArray(this.X.tail.root).applyQuaternion(QH).add(PH)).multiply(this.pivot.scale).applyQuaternion(this.pivot.quaternion);
+    B.tail0.position.copy(TAILAT.fromArray(this.X.tail.root).applyQuaternion(QH).add(PH)).multiply(this.pivot.scale).applyQuaternion(this.pivot.quaternion).add(this.pivot.position);
     this.root.updateMatrixWorld(true); this.hang(dt); void S;
+  }
+  /** nothing of the trunk or the head goes through the floor: whatever the pose says, he lies ON it. (Balls along his back, flattened as he is) */
+  above(sq) {
+    const r = this.root.matrixWorld.elements, P = this.pivot, S = this.size, low = (at, q, x, y, z, rad) => { _w.set(x, y, z).applyQuaternion(q).add(at).multiply(P.scale).applyQuaternion(P.quaternion).add(P.position); return (r[1] * _w.x + r[5] * _w.y + r[9] * _w.z + r[13] - this.groundY) / S - rad * sq; };
+    const y = Math.min(low(PH, QH, 0.1, -0.05, 0.03, 0.2), low(PH, QH, -0.1, -0.05, 0.03, 0.2), low(PC, QC, 0, -0.02, 0.0, 0.235), low(PD, QD, 0, 0.05, 0.02, 0.15), low(PD, QD, 0, 0.0, 0.2, 0.09)) - 0.012; if (y >= 0) return;
+    _w.set(r[1], r[5], r[9]).multiplyScalar(-y / S); _w.applyQuaternion(_q.copy(P.quaternion).invert()).divide(P.scale); this.lift.copy(_w); PH.add(_w); PC.add(_w); PN.add(_w); PD.add(_w); this.B.hips.position.add(_w);
   }
   /** one foreleg: by its angles, by where the paw stands, or by where it holds the cheese. The shoulder blade slides with it */
   fore(L, s, p) {
-    const B = this.B, R = this.rest, A = this.arm, l = s > 0, sh = B['sh' + L], el = B['el' + L], hand = B['hand' + L], grip = B['grip' + L], gt = B['gripT' + L], sc = B['scap' + L], g = l ? p.gripL : p.gripR, hold = this.cheeseVisible ? (l ? p.hL : p.hR) : 0, k = clamp(p.ika) * (1 - hold);
+    const B = this.B, R = this.rest, A = this.arm, l = s > 0, sh = B['sh' + L], el = B['el' + L], hand = B['hand' + L], grip = B['grip' + L], gt = B['gripT' + L], sc = B['scap' + L], g = l ? p.gripL : p.gripR, own = clamp(l ? p.mL : p.mR), hold = max(own, this.cheeseVisible ? (l ? p.hL : p.hR) : 0), k = clamp(p.ika) * (1 - hold);
     const px = l ? p.pLx : p.pRx, py = l ? p.pLy : p.pRy, pz = l ? p.pLz : p.pRz, pw = l ? p.pLw : p.pRw, pp = l ? p.pLp : p.pRp;
-    _t.set(s * Math.abs(A.home.x) + px, A.y + py, A.home.z + pz); QF.setFromEuler(_e.set(pp, s * (0.1 + pw), 0, 'YXZ')); if (p.fs > 0.001) { q3.identity().slerp(QS, p.fs); _t.sub(MID).applyQuaternion(q3).add(MID); _t.y += p.up * p.fs; QF.premultiply(q3); }
+    _t.set(s * Math.abs(A.home.x) + px, A.y + py, A.home.z + pz); QF.setFromEuler(_e.set(pp, s * (0.1 + pw), 0, 'YXZ')); if (p.fs > 0.001) { q3.identity().slerp(QS, p.fs); _t.sub(MID).applyQuaternion(q3).add(MID); _t.y += p.up * p.fs; _t.addScaledVector(this.lift, p.fs); QF.premultiply(q3); }
     // the shoulder blade
     const rs = R['scap' + L].p, rj = R['sh' + L].p; _v.set(rs.x + rj.x, rs.y + rj.y, rs.z + rj.z).applyQuaternion(QC).add(PC); const dz = _t.z - _v.z, th = clamp(-(dz - 0.02) * 0.95, -0.42, 0.42) * k, load = k * clamp(1 - py / 0.03) * clamp(1 - Math.abs(dz) / 0.22);
     sc.quaternion.setFromEuler(_e.set(th, 0, 0)); sc.position.copy(rs); sc.position.y += 0.014 * load - 0.004; QA.copy(QC).multiply(sc.quaternion); _j.copy(rj).applyQuaternion(sc.quaternion).add(sc.position).applyQuaternion(QC).add(PC);
@@ -216,7 +240,7 @@ export class Mouse {
       q3.copy(QU).multiply(q4.setFromAxisAngle(AX, b)).invert().multiply(QF); q5.slerp(q3, k); const on = clamp(1 - py / 0.045); gx = lerp(gx, pp > 0 ? -pp * 0.85 * on + 0.5 * pp * (1 - on) : 0, k); tx = lerp(tx, 0.4 * (1 - on), k);
     }
     if (hold > 0.001) {
-      this.cheese.updateMatrix(); _w.set(l ? p.gLx : p.gRx, l ? p.gLy : p.gRy, l ? p.gLz : p.gRz).applyMatrix4(this.cheese.matrix).applyQuaternion(QD).add(PD);
+      _w.set(l ? p.gLx : p.gRx, l ? p.gLy : p.gRy, l ? p.gLz : p.gRz); if (own < 0.5) { this.cheese.updateMatrix(); _w.applyMatrix4(this.cheese.matrix); } _w.applyQuaternion(QD).add(PD);
       const b = -limb(_j, _w, A.a, A.b, s * 0.9, -0.35, -0.5, true); q2.copy(QA).invert().multiply(QU); q1.slerp(q2, hold); be = lerp(be, b, hold);
     }
     sh.quaternion.copy(q1); el.quaternion.setFromAxisAngle(AX, be); hand.quaternion.copy(q5); grip.quaternion.setFromAxisAngle(AX, gx); gt.quaternion.setFromAxisAngle(AX, tx);
@@ -227,7 +251,7 @@ export class Mouse {
     q1.setFromEuler(_e.set(-(l ? p.lLp : p.lRp), s * 0.16, s * 0.1, 'XYZ')); let be = l ? p.lLk : p.lRk; q5.setFromEuler(_e.set(-(l ? p.lLa : p.lRa), 0, 0, 'XYZ')); let tx = 0;
     if (k > 0.001) {
       const fx = l ? p.fLx : p.fRx, fy = l ? p.fLy : p.fRy, fz = l ? p.fLz : p.fRz, fw = l ? p.fLw : p.fRw, fp = l ? p.fLp : p.fRp;
-      _t.set(s * Math.abs(G.home.x) + fx, G.y + fy, G.home.z + fz); QF.setFromEuler(_e.set(fp, s * (0.08 + fw), 0, 'YXZ')); if (p.fs > 0.001) { q3.identity().slerp(QS, p.fs); _t.sub(MID).applyQuaternion(q3).add(MID); _t.y += p.up * p.fs; QF.premultiply(q3); }
+      _t.set(s * Math.abs(G.home.x) + fx, G.y + fy, G.home.z + fz); QF.setFromEuler(_e.set(fp, s * (0.08 + fw), 0, 'YXZ')); if (p.fs > 0.001) { q3.identity().slerp(QS, p.fs); _t.sub(MID).applyQuaternion(q3).add(MID); _t.y += p.up * p.fs; _t.addScaledVector(this.lift, p.fs); QF.premultiply(q3); }
       _j.copy(R['hip' + L].p).applyQuaternion(QH).add(PH); _w.copy(_t).sub(_v.copy(G.foot).applyQuaternion(QF));
       // the hock never climbs past the hip: the knee would flip over his back
       q3.copy(QH).invert(); _v.copy(_w).sub(_j).applyQuaternion(q3); if (_v.y > -0.05) { _v.y = -0.05; _w.copy(_v.applyQuaternion(QH)).add(_j); }
@@ -239,7 +263,7 @@ export class Mouse {
   }
   /** what hangs on the head and trails: driven by how the head is really thrown about */
   follow(dt, p) {
-    const I = this.I, B = this.B, R = this.rest; _v.copy(PD).multiply(this.pivot.scale).applyQuaternion(this.pivot.quaternion).applyMatrix4(this.root.matrixWorld);
+    const I = this.I, B = this.B, R = this.rest; _v.copy(PD).multiply(this.pivot.scale).applyQuaternion(this.pivot.quaternion).add(this.pivot.position).applyMatrix4(this.root.matrixWorld);
     if (dt > 1e-5) {
       if (this.hp.y > 1e8) { this.hp.copy(_v); this.hv.set(0, 0, 0); this.ha.set(0, 0, 0); } const i = 1 / (dt * this.size); _t.copy(_v).sub(this.hp).multiplyScalar(i); _w.copy(_t).sub(this.hv).multiplyScalar(1 / dt); const l = _w.length(); if (l > 260) _w.multiplyScalar(260 / l); this.ha.lerp(_w, 1 - Math.exp(-45 * dt)); this.hv.copy(_t); this.hp.copy(_v);
     }
@@ -281,13 +305,13 @@ export class Mouse {
   hang(dt) {
     const B = this.B, p = this.pose, I = this.I, S = this.size, w = this.root.matrixWorld, G = this.groundY ?? -1e9, sp = Math.hypot(I.v, I.vx);
     QR.setFromRotationMatrix(_m.extractRotation(w)); q1.copy(QR).multiply(this.pivot.quaternion); if (p.rx || p.rz || p.ry) q1.multiply(q2.setFromEuler(_e.set(p.rx, p.ry, p.rz, 'YXZ'))); this.back.set(0, 0, -1).applyQuaternion(q1); this.up.set(0, 1, 0).applyQuaternion(q1); this.side.set(1, 0, 0).applyQuaternion(q1);
-    const T = this.tO; _v.copy(B.tail0.position).applyMatrix4(w); T.x = _v.x; T.y = _v.y; T.z = _v.z; T.S = S; T.ground = G; T.up0 = p.tailUp + (this.restPose ? 0 : 0.16 * p.pelvis); T.curl = p.tailC; T.swing = p.tailS - clamp(I.vx * 0.05 + I.ax * 0.002 + I.w * 0.07, -0.9, 0.9); T.whip = p.tailW; T.phase = this.phase; T.wag = 0.05 + 0.1 * Math.abs(p.tailS); T.stiff = p.tailK * (this.restPose ? 9 : 1); T.speed = sp; T.time = this.time + this.seed; T.held = this.tailHeld; this.chain.step(dt, T);
+    const T = this.tO; _v.copy(B.tail0.position).applyMatrix4(w); T.x = _v.x; T.y = _v.y; T.z = _v.z; T.S = S; T.ground = G; T.up0 = p.tailUp + (this.restPose ? 0 : 0.16 * p.pelvis); T.curl = p.tailC; T.swing = p.tailS - clamp(I.vx * 0.05 + I.ax * 0.002 + I.w * 0.07, -0.9, 0.9); T.whip = p.tailW; T.phase = this.phase; T.wag = 0.05 + 0.1 * Math.abs(p.tailS); T.stiff = p.tailK * (this.restPose ? 9 : 1); T.speed = sp; T.time = this.time + this.seed; T.go = I.dz; T.held = this.tailHeld; T.hi = this.tailHi; this.chain.step(dt, T);
     // links -> bones, in the frame of the root; the rings do not wind up along the way
     const D = this.chain.d; q2.copy(QR).invert(); _x.set(1, 0, 0); q3.identity(); for (let i = 0; i < this.tb.length; i++) { const j = i * 3; _z.set(-D[j], -D[j + 1], -D[j + 2]).applyQuaternion(q2); _x.addScaledVector(_z, -_x.dot(_z)).normalize(); _y.crossVectors(_z, _x); QW.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); this.tb[i].quaternion.copy(q3.invert()).multiply(QW); q3.copy(QW); }
     // the scarf: where the knot lets go of it, and the back it lies on
     const K = B.knot.matrixWorld, P = this.pins, C = this.X.cloth.exit; for (let s = 0; s < 2; s++) for (let c = 0; c < 3; c++) { const o = (s * 3 + c) * 3; _v.set((s ? -1 : 1) * (C[0] + (s ? -1 : 1) * (c - 1) * C[3]), C[1], C[2]).applyMatrix4(K); P[o] = _v.x; P[o + 1] = _v.y; P[o + 2] = _v.z; }
     const Q = this.body, ball = (i, b, x, y, z, r) => { _v.set(x, y, z).applyMatrix4(b.matrixWorld); Q[i * 4] = _v.x; Q[i * 4 + 1] = _v.y; Q[i * 4 + 2] = _v.z; Q[i * 4 + 3] = r * S; }; ball(0, B.hips, 0, 0.02, -0.06, 0.305); ball(1, B.loin, 0, -0.03, 0.03, 0.29); ball(2, B.spine, 0, -0.03, 0.0, 0.265); ball(3, B.chest, 0, 0.025, 0.03, 0.225); ball(4, B.head, 0, 0.05, 0.0, 0.17);
-    const O = this.sO; O.S = S; O.ground = G; O.speed = sp + 0.4 * Math.abs(I.vyw || 0); O.time = this.time + this.seed; O.held = this.scarfHeld; this.scarf.step(dt, P, O); this.scarf.mesh.visible = this.root.visible;
+    const O = this.sO; O.S = S; O.ground = G; O.speed = sp + 0.4 * Math.abs(I.vyw || 0); O.time = this.time + this.seed; O.held = this.scarfHeld; this.windS.copy(this.wind); this.windS.y += this.gust * S; this.scarf.step(dt, P, O); this.scarf.mesh.visible = this.root.visible;
   }
   /** a point of him in the world: 'head', 'nose', 'mouth', 'handL', 'tail' (its tip), ... or any bone */
   point(name, out = new THREE.Vector3()) { if (name === 'tail') { const X = this.chain.x, n = X.length; return out.set(X[n - 3], X[n - 2], X[n - 1]); } if (name === 'mouth') return this.cheese.getWorldPosition(out); return (this.B[name] || this.B.head).getWorldPosition(out); }
@@ -301,7 +325,9 @@ function limb(J, W, a, b, px, py, pz, back) {
   return Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
 }
 const R0 = (u) => 0.5 + 0.5 * Math.cos(TAU * (u - 0.48));          // (longest in the long flight of each bound)
+/** how much the common steering layer (nose first, hind end after, the lean) does in a state */
+const STEER = { run: 1, air: 1, carry: 1, slide: 1, squeeze: 0.6, surf: 0.25, caught: 0, thrown: 0, hang: 0, climb: 0, roll: 0, tumble: 0, flat: 0 };
 const SIDES = [['L', 1], ['R', -1]], AX = new THREE.Vector3(1, 0, 0);
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
-const _v = V(), _t = V(), _w = V(), _j = V(), _x = V(), _y = V(), _z = V(), PH = V(), PC = V(), PN = V(), PD = V(), TAILAT = V(), QS = Q(), QH = Q(), QC = Q(), QN = Q(), QD = Q(), QA = Q(), QF = Q(), QU = Q(), QW = Q(), QR = Q(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), q5 = Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _v = V(), _t = V(), _w = V(), _j = V(), _x = V(), _y = V(), _z = V(), PH = V(), PC = V(), PN = V(), PD = V(), TAILAT = V(), QS = Q(), QH = Q(), QC = Q(), QN = Q(), QD = Q(), QA = Q(), QF = Q(), QU = Q(), QW = Q(), QR = Q(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), q5 = Q(), _q = Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 void ss; void FACE_KEYS; void FACES; void copyPose; void stand;

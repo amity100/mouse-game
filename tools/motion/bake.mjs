@@ -20,9 +20,9 @@ const unwrap = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + ang
 /** heading of the whole person: pelvis and chest together (a pelvis alone swings with every step) */
 export function headings(m) { const r = []; for (let f = 0; f < m.n; f++) { const { Q } = m.fk(f), a = qyaw(Q[0]), b = qyaw(Q[2]); r.push(a + angleDiff(a, b) * 0.4); } return unwrap(r); }
 
-/** puts the start of the motion at the origin, facing +Z (turned by o.yaw degrees more) */
+/** puts the start of the motion at the origin, facing +Z (turned by o.yaw degrees more). o.heading: which way he faces now, for somebody bent so low that it cannot be measured */
 export function toOrigin(m, o = {}) {
-  const f0 = o.at !== undefined ? m.frame(o.at) : 0, h = headings(m), n = Math.min(m.n, f0 + Math.max(1, Math.round((o.avg ?? 0.1) * FPS))); let x = 0, z = 0, y = 0;
+  const f0 = o.at !== undefined ? m.frame(o.at) : 0, h = o.heading !== undefined ? new Array(m.n).fill(o.heading * Math.PI / 180) : headings(m), n = Math.min(m.n, f0 + Math.max(1, Math.round((o.avg ?? 0.1) * FPS))); let x = 0, z = 0, y = 0;
   for (let f = f0; f < n; f++) { const p = m.getP(f); x += p[0]; z += p[2]; y += h[f]; } x /= n - f0; z /= n - f0; y /= n - f0;
   const a = -y + (o.yaw || 0) * Math.PI / 180, r = qrot(qy(a), [x, 0, z]); return m.place(-r[0], -r[2], a);
 }
