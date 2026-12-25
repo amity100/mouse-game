@@ -173,10 +173,12 @@ export class RunClip {
   }
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
-    this.s += this.speed * dt;
+    this.s += this.speed * dt * (1 + (g.flowK || 0));      // (flowK: he is on a roll - Game.flow)
     const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
-    if (locked && !pl.locked) { if (pl.lane !== 0) { pl.lane = 0; pl.fromX = pl.x; pl.laneT = 0; } pl.locked = true; }
+    if (locked && !pl.locked) { pl.lane = 0; pl.locked = true; }
     else if (!locked && pl.locked) pl.locked = false;
+    // what is under him: the top of a crate, a sack, a step - he can land on anything he can get up to, and runs off its far edge
+    { let fl = 0; for (const h of this.hazards) if (h.top && h.active && !h.off && h.under(pl, this.s)) fl = Math.max(fl, h.top); pl.floor = fl; }
     pl.update(dt);
     const f = path.at(this.s, this.frame);
     g.placeMouse(f);
@@ -188,10 +190,9 @@ export class RunClip {
       if (this.wasHop) { this.wasHop = false; m.land(0.8); g.fx.dust(m.root.position.x, f.y, m.root.position.z, 4, 2.5); g.audio?.sfx('land', 0.6); }
       if (pl.air) { m.setState('air', 0.06); g.mparams.u = pl.jumpU; g.mparams.vy = pl.vyN; }
       else if (pl.sliding) { m.setState('slide', 0.05); g.mparams.u = pl.slideU; }
-      else if (pl.coil) { m.setState('slide', 0.08); g.mparams.u = 0.05; }      // crouched, gathering himself for the jump
       else m.setState('run', 0.09);
     }
-    g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE;
+    g.mparams.lateral = -pl.vx; g.mparams.runRate = RUN_RATE * (1 + 0.6 * (g.flowK || 0));
     while (this.ei < this.events.length && this.events[this.ei].s <= this.s) this.events[this.ei++].fn(g, this);
     // hazards: gather what is about to land, so slow-motion and the swipe hint consider everything at once
     let slow = 1, need = null, needT = 1e9, needH = null; const blocked = this._blocked || (this._blocked = new Set()), hot = this._hot || (this._hot = new Set()), blockT = this._blockT || (this._blockT = new Map()); blocked.clear(); hot.clear(); blockT.clear();
@@ -240,7 +241,7 @@ export class RunClip {
     // look says it, and the breath of slow motion (UD) gives the time to read it. ?arrows=1: the tools' switch)
     if (!g.arrowsOn) g.ui.arrowOff?.();
     else if (this.name !== 'tutorial' && !this.noArrow) {
-      if ((need === 'up' || need === 'down') && g.state === 'play' && !(need === 'up' && pl.coil)) g.ui.arrow?.(need, clamp(1 - needT / (needH?.arrowT || 1.3)));
+      if ((need === 'up' || need === 'down') && g.state === 'play') g.ui.arrow?.(need, clamp(1 - needT / (needH?.arrowT || 1.3)));
       else if (need === 'lane' && needH?.sideArrow && hint?.length === 1 && g.state === 'play') g.ui.arrow?.(hint[0], clamp(1 - needT / 1.3));      // (the plates: the one free lane)
       else g.ui.arrowOff?.();
     } else if (this.noArrow) g.ui.arrowOff?.();      // (v43, the owner: none at all in the uproar - the falling things themselves say where to go)
@@ -291,6 +292,7 @@ export class Game {
     this.lives = this.maxLives; this.oneHit = this.maxLives <= 1;      // (oneHit: set at each hit - this one sends him back to the start)
     this.forgive = !app.params?.has('oldgame');      // the forgiving hit test (hazards.js): a near miss is a dodge
     this.burst = 0; this.close = 0; this.kickT = 0; this.bobK = 0;
+    this.flow = 0; this.flowT = 0; this.flowK = 0;      // ON A ROLL: every clean dodge feeds it, a hit empties it. It is felt, not counted: he runs faster, stretches longer, the lens opens
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0;
     this.flash = 0;
     this.rampT = 0; this.rampScale = 1; this.dofWant = 0; this.tension = 0;
@@ -310,12 +312,13 @@ export class Game {
       const p = m.root.position, gy = this.groundY;
       if (type === 'jump') { this.fx.dust(p.x, gy, p.z, 4, 2.2); this.audio?.sfx('jump'); }
       else if (type === 'land') { m.land(a); this.fx.dust(p.x, gy, p.z, 5, 3); this.fx.ring(p.x, gy, p.z, 2.2); this.audio?.sfx('land', a); this.director.punch(2.4); this.burst = Math.max(this.burst, 0.6); }
+      else if (type === 'drop') { this.audio?.sfx('swish', 0.4); }
       else if (type === 'lane') { this.audio?.sfx('swish'); const f = this.clip.frame; this.fx.dust(p.x - f.rx * a * 0.4, gy, p.z - f.rz * a * 0.4, 3, 3, 0.6); this.director.punch(0.9); }
       else if (type === 'bump') { m.bump(1); this.audio?.sfx('bump'); }
       else if (type === 'slide') { this.audio?.sfx('slide'); this.fx.dust(p.x, gy, p.z, 4, 3); this.director.punch(1.6); this.burst = Math.max(this.burst, 0.5); }
       else if (type === 'dive') this.audio?.sfx('swish');
     });
-    app.input.on((type) => this.onInput(type));
+    app.input.on((type, a, b) => this.onInput(type, a, b));
     // pause: the button in the corner, Esc / P, or leaving the tab (he waits on the pause card when you come back)
     this.paused = false;
     this.ui.bindPause({ toggle: () => this.setPause(!this.paused), resume: () => this.setPause(false), restart: () => { this.setPause(false); this.startRun(true); }, mute: () => this.audio?.toggleMute() ?? false });
@@ -399,14 +402,25 @@ export class Game {
     else close = h.lanes.length > 0;
     if (!close || this.state !== 'play') return;
     const f = clip.frame, facing = this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1;
-    this.close++; this.burst = 1; this.director.punch(3);
+    this.close++; this.burst = 1; this.flow = Math.min(1, this.flow + 0.2); this.flowT = 1.6; this.director.punch(3);
     this.ui.nearMiss?.(this.close, side * facing); this.audio?.sfx('whoosh', 0.8);
     const L = this.app.gfx.look, sd = side * facing; if (sd <= 0) L.edgeL = 1; if (sd >= 0) L.edgeR = 1;      // (the light at the edge it passed: drawn by the grade, on the game's clock)
   }
 
-  onInput(type) {
+  /** -1 when the lens looks back at him (his right is then the screen's left) */
+  get mirror() { const f = this.clip?.frame; return f && this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1; }
+  onInput(type, a, b) {
+    const pl = this.player;
+    if (type === 'upEnd') { pl.upHeld = false; return; }
+    if (type === 'downEnd') { pl.downHeld = false; return; }
+    if (type === 'release') { pl.letGo(a * this.mirror); return; }
     if (type === 'pause') { this.setPause(!this.paused); return; }
     if (this.paused) return;
+    if (type === 'steer') {
+      if (this.state === 'play' && this.clip.type === 'run') { const m = this.mirror; if (m !== this._mir) { this._mir = m; pl.grip = null; } pl.steer(a * m, b); }
+      else if (Math.abs(a) >= 1 && this.state === 'fail') this.pend = { type: a < 0 ? 'left' : 'right', t: this.clockT, open: this.rewound };
+      return;
+    }
     if (this.state === 'title') { if (type === 'tap' || type === 'up') { this.audio?.unlock(); this.startRun(false); } return; }
     // a swipe while he cannot act (the iris after a hit, the last instant of a cut) is kept for a moment: if the run picks up
     // within IN_BUF it is done then (a swipe a beat early is never lost)
@@ -416,12 +430,9 @@ export class Game {
     if (type === 'tap') return;
     if (this.clip.type !== 'run') return;
     let dir = type;
-    if (type === 'left' || type === 'right') {
-      // swipes are screen-relative: if the camera is looking back at the hero, mirror them
-      const f = this.clip.frame, d = this.director.right.x * f.rx + this.director.right.z * f.rz;
-      if (d < 0) dir = type === 'left' ? 'right' : 'left';
-    }
-    this.player.input(dir);
+    if ((type === 'left' || type === 'right') && this.mirror < 0) dir = type === 'left' ? 'right' : 'left';      // (moves are screen-relative)
+    if (type === 'up') pl.upHeld = true; else if (type === 'down') pl.downHeld = true;
+    pl.input(dir);
   }
 
   placeMouse(f) {
@@ -429,7 +440,7 @@ export class Game {
     r.position.set(f.x + f.rx * pl.x, f.y + pl.y + bk, f.z + f.rz * pl.x);
     r.rotation.set(-(f.pitch || 0), f.heading, 0, 'YXZ');
     this.onWall = Math.abs(f.pitch || 0) > 0.75;
-    this.groundY = f.y + bk;
+    this.groundY = f.y + bk + (pl.floor || 0);
   }
   /** called by checkpoints inside a run */
   setCheckpoint(clip, s) { this.cp = { ci: this.clips.indexOf(clip), s }; this.cheeseAtCp = this.cheese; }
@@ -443,7 +454,7 @@ export class Game {
     this.failS = this.clip?.s;
     if (info.noLife) this.oneHit = false;      // (the lap: the chef caught him - no heart, back to the check-point)
     else { this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true); }
-    this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0;
+    this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.hitstop = 0.11; this.rampT = 0; this.flow = 0; this.flowT = 0; this.player.upHeld = this.player.downHeld = false;
     this.ui.hideHint(); this.ui.fingerOff?.(); this.ui.arrowOff?.();      // (a hand showing the move goes with the hit: it comes back on the retry)
     this.director.impact(0.75, 0, 0.5); this.director.punch(5); this.mouse.lookBack = 0;
     this.flash = 0.5;
@@ -566,8 +577,9 @@ export class Game {
     // SPEED: thin streaks at the screen's edges (stronger in a burst), dust kicked up behind his feet, a gallop bob in the lens
     {
       const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run' && !this.onWall;
-      this.burst = Math.max(0, this.burst - dtReal * 1.4);
-      const want = run ? 0.55 + 0.45 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
+      this.burst = Math.max(0, this.burst - dtReal * 1.4); this.flowT -= dtReal; if (this.flowT < 0) this.flow = Math.max(0, this.flow - dtReal * 0.22);
+      this.flowK = damp(this.flowK, run ? 0.06 * this.flow + 0.08 * this.burst : 0, 8, dtReal);
+      const want = run ? 0.4 + 0.25 * this.flow + 0.35 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
       look.speed = damp(look.speed ?? 0, want, 5, dtReal);
       look.edgeL = Math.max(0, (look.edgeL ?? 0) - dtReal * 3.5); look.edgeR = Math.max(0, (look.edgeR ?? 0) - dtReal * 3.5);
       if (grounded && dt > 0) {

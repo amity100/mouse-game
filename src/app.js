@@ -141,7 +141,11 @@ export class App {
       if (ids.some(([id]) => id === nh.id) && !nh._botSkipped) { this._skip = nh; return; }
       if (this.params.has('botlate') && (nh.sHit - nh.zone[0] * 0.66 - c.s) / c.speed > (nh.kind === 'lane' ? 0.2 : 0.13)) return;
     }
-    if (c.lastHint && c.lastHint.length && !skip.includes(c.lastHint[0])) g.player.input(c.lastHint[0]);
+    if (!c.lastHint || !c.lastHint.length || skip.includes(c.lastHint[0])) return;
+    // (a leap is done the moment it is asked for: the autopilot waits for the moment, as a player has to)
+    if (c.lastHint[0] === 'up' && nh && nh.kind === 'low' && nh.coilAt && (nh.sHit + (nh.zone[1] - nh.zone[0]) * 0.33 - c.s) / c.speed > 0.31) return;
+    if (c.lastHint[0] === 'up' && g.player.air) return;
+    g.player.input(c.lastHint[0]);
   }
 
   async start() {
