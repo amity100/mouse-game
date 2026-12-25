@@ -14,9 +14,9 @@ export class Quality {
     this.dpr = dpr;
     this.forced = !!forced;
     const T = {
-      high: { maxPR: Math.min(dpr, touch ? 2.0 : 2.0), minPR: 1.0, samples: 4, bloom: true, shadow: 2048, particles: 1 },
-      med: { maxPR: Math.min(dpr, 1.6), minPR: 0.9, samples: 4, bloom: true, shadow: 1536, particles: 0.8 },
-      low: { maxPR: Math.min(dpr, 1.25), minPR: 0.75, samples: 2, bloom: true, shadow: 1024, particles: 0.55 },
+      high: { maxPR: Math.min(dpr, touch ? 2.0 : 2.0), minPR: 1.0, samples: 4, bloom: true, shadow: 2048, particles: 1, mirror: 0.42 },
+      med: { maxPR: Math.min(dpr, 1.6), minPR: 0.9, samples: 4, bloom: true, shadow: 1536, particles: 0.8, mirror: 0.36 },
+      low: { maxPR: Math.min(dpr, 1.25), minPR: 0.75, samples: 2, bloom: true, shadow: 1024, particles: 0.55, mirror: 0.28 },
     };
     this.s = { ...T[tier] };
     this.pr = this.s.maxPR;
@@ -25,6 +25,8 @@ export class Quality {
     this.onChange = null;
     gfx.configure({ samples: this.s.samples, bloom: this.s.bloom });
   }
+  /** how sharp the floor's mirror is (0: no mirror, the painted room is reflected instead) */
+  mirror() { const m = this.gfx.mirror; if (!m) return; m.on = this.s.mirror > 0; if (m.on) { m.scale = this.s.mirror; if (this.gfx.w) m.setSize(this.gfx.w, this.gfx.h); } }
   get shadowSize() { return this.s.shadow; }
   get particleScale() { return this.s.particles; }
   resize() {
@@ -52,6 +54,8 @@ export class Quality {
       this.gfx.configure({ samples: this.s.samples });
     } else if (this.s.shadow > 1024) {
       this.s.shadow = 1024; this.onChange?.('shadow');
+    } else if (this.s.mirror > 0) {
+      this.s.mirror = this.s.mirror > 0.25 ? 0.22 : 0; this.mirror();
     } else if (this.s.minPR > 0.6) {
       this.s.minPR = 0.6; this.pr = Math.max(0.6, this.pr * f);
     } else if (this.s.bloom) {

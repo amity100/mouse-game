@@ -75,6 +75,11 @@ void main(){
     vec2 k = d * dot(d, d) * ca;
     col = vec3(texture(tScene, uv + k).r, texture(tScene, uv).g, texture(tScene, uv - k).b);
   } else col = texture(tScene, uv).rgb;
+  // SPEED: the edges of the frame smear away from the point he runs to, as they do in a real lens (never the middle, where he and the threats are)
+  if (speed > 0.01) {
+    vec2 fo = uv - vec2(0.5, 0.62); float k = speed * smoothstep(0.24, 0.66, length(fo * vec2(asp * 1.35, 1.0))) * 0.085;
+    if (k > 0.002) { vec3 acc = safe(col); float j = hash(uv * res) * 0.2; for (int i = 1; i < 6; i++) acc += min(safe(texture(tScene, uv - fo * k * (float(i) * 0.2 + j)).rgb), vec3(12.0)); col = acc / 6.0; }
+  }
   if (!okv(col)) {            // a broken pixel: take what its finite neighbours show instead
     vec2 t = 2.0 / res; vec3 acc = vec3(0.0); float n = 0.0, k;
     vec3 a = texture(tScene, uv + vec2(t.x, 0.0)).rgb; k = okv(a) ? 1.0 : 0.0; acc += safe(a) * k; n += k;
@@ -103,16 +108,6 @@ void main(){
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
-  // SPEED: thin radial streaks racing out past the edges of the frame (never over the middle, where he and the threats are)
-  if (speed > 0.01) {
-    vec2 sd = d * vec2(asp, 1.0); float sr = length(sd), ang = atan(sd.y, sd.x) * 0.15915 + 0.5;
-    float seg = ang * 220.0, id = floor(seg), hs = hash(vec2(id, 3.7)), ln = 1.0 - smoothstep(0.02, 0.07, abs(fract(seg) - 0.5));
-    float cyc = time * (1.4 + 1.6 * hs) + hs * 7.31, ph = fract(cyc), h2 = hash(vec2(id, floor(cyc)));      // (each streak flies out once, then another angle takes over)
-    float r0 = mix(0.28, 0.85, ph), len = 0.06 + 0.1 * speed;
-    float dash = smoothstep(r0 - len, r0, sr) * (1.0 - smoothstep(r0, r0 + 0.01, sr));
-    float on = step(0.8 - 0.3 * speed, h2) * smoothstep(0.28, 0.44, sr);
-    col += vec3(1.0, 0.97, 0.9) * ln * dash * on * speed * 0.8;
-  }
   col += vec3(1.0, 0.95, 0.82) * (edge.x * smoothstep(0.1, 0.0, uv.x) + edge.y * smoothstep(0.9, 1.0, uv.x)) * 0.3;
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
@@ -218,7 +213,7 @@ export class Gfx {
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h;
     this.renderer.setSize(w, h, false);
-    this._alloc();
+    this._alloc(); this.mirror?.setSize(w, h);
   }
 
   _alloc() {
@@ -273,6 +268,7 @@ export class Gfx {
     const r = this.renderer;
     this.time += dt;
     r.info.reset();
+    this.mirror?.render(scene, camera);          // (the floors' mirror: src/look/floor.js)
     r.setRenderTarget(this.rtScene);
     r.render(scene, camera);
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };

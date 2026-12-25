@@ -11,9 +11,9 @@ import { Mouse } from './world/mouse.js';
 import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
+import { loadLight, useProbes } from './engine/lightfield.js';
+import { Mirror, MIRROR_LAYER } from './look/floor.js';
 import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
-import { SHADE } from './engine/pbr.js';
-import { SET } from './look/facet.js';
 import { makeCast } from './world/cast.js';
 import { HP } from './world/human.js';
 import { Game } from './game/game.js';
@@ -43,7 +43,8 @@ export class App {
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
-    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href);
+    const lit = P.has('oven') ? null : loadLight(new URL('light/kitchen.bin', document.baseURI).href).catch((e) => console.warn(e.message));
+    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -64,14 +65,14 @@ export class App {
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.4, 420);
     this.progress(0.3); await nextFrame();
 
-    this.lights = new LightRig(scene, this.quality.shadowSize);
-    this.quality.onChange = (what) => { if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize); };
+    this.lights = new LightRig(scene, this.quality.shadowSize); this.gfx.mirror = new Mirror(this.gfx.renderer, this.gfx.floatOK); this.quality.mirror(); this.gfx.mirror.setSize(this.gfx.w, this.gfx.h);
+    this.lights.camera = this.camera; this.quality.onChange = (what) => { if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize); };
     this.kitchen = buildKitchen();
     scene.add(this.kitchen.root);
     const M = this.kitchen.mood;
     if (M) {            // the new look: the set brings its mood (sun, fill, haze, grade, how the characters' facets are painted)
       scene.background.set(M.bg); scene.fog.color.set(M.fog[0]); scene.fog.density = M.fog[1]; scene.environmentIntensity = M.envK;
-      SHADE.envDiffuse.value = M.envDiffuse; SET.key.value = M.setKey; this.lights.setMood(M);
+      this.lights.setMood(M);
       for (const k in M.facet) FACET_LOOK[k].value = M.facet[k];
       Object.assign(this.gfx.look, M.grade);
       if (this.debug) console.log('SET ' + JSON.stringify(this.kitchen.stats));
@@ -87,6 +88,8 @@ export class App {
     this.focus = new THREE.Vector3(0, 0, -40);
     this.progress(0.8); await nextFrame();
     if (!P.has('nogame')) this.game = new Game(this);
+    // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
+    scene.traverse((o) => { if (o.isMesh && !o.userData.set && !o.userData.floor && o.material?.isMeshStandardMaterial && !o.material.transparent) o.layers.enable(MIRROR_LAYER); });
     this.progress(0.95); await nextFrame();
 
     window.addEventListener('resize', () => this.resize());
@@ -115,9 +118,8 @@ export class App {
     if (this.game) dt = this.game.update(dtReal) ?? 0;
     if (!this.studio) this.ambient.update(dt, this.camera.position);
     this.particles.update(dt);
-    this.lights.update(this.focus, dt);
-    this.camera.updateMatrixWorld();
-    updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, this.lights.key.intensity * 0.45, this.gfx.time);
+    this.camera.updateMatrixWorld(); this.lights.update(this.focus, dt, this.camera);
+    updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, 0.6, this.gfx.time);
     this.gfx.render(this.scene, this.camera, this.game?.paused ? 0 : dtReal);      // (paused: nothing moves, not even the rain in the grade)
   }
 
@@ -255,7 +257,7 @@ export class App {
       if (camOnly) { this.game = null; this.frame(1 / 60); this.frame(1 / 60); }
       else {
         if (P.has('camo')) { const c = P.get('camo').split(',').map(Number); this.camera.position.set(c[0], c[1], c[2]); this.camera.lookAt(c[3], c[4], c[5]); this.camera.fov = c[6] || 60; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); this.gfx.look.dof = 0; for (const h of g.people) h.skin.visible = true; }
-        this.lights.update(this.focus, 0); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60);
+        this.camera.updateMatrixWorld(); this.lights.update(this.focus, 0, this.camera); this.gfx.render(this.scene, this.camera, 1 / 60); this.gfx.render(this.scene, this.camera, 1 / 60);
       }
       window.__info = { ...this.gfx.stats, state: g?.state, s: g?.clip?.s && +g.clip.s.toFixed(1) }; window.__ready = true;
       return;
