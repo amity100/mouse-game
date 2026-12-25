@@ -63,6 +63,8 @@ export class Actor {
   tip(side, p = [0, 0, 0]) { const H = this.hand[side], bone = this.h.B[side === 'L' ? 'handL' : 'handR']; H.mesh.updateWorldMatrix(true, false); bone.updateWorldMatrix(true, false); return bone.worldToLocal(_a.set(...p).applyMatrix4(H.mesh.matrixWorld)).toArray(); }
   /** the first of these movements that there is (families too) */
   has(...names) { const L = this.m.lib; for (const n of names) if (L.has(n) || L.pick(n, this.seed)) return n; return this.rest; }
+  /** plays the first of these movements that there is (a mark it does not have is left out) */
+  play(names, o = {}) { const n = this.has(...[].concat(names)), L = this.m.lib, c = L.clips[L.has(n) ? n : L.pick(n, this.seed)]; if (o.marker && c?.marks[o.marker] === undefined) { o = { ...o }; delete o.marker; delete o.by; } return this.m.play(n, o); }
   /** nothing in it any more */
   empty(side) { const H = this.hand[side]; if (H) H.g.visible = false; this.m.shape(side, null); }
   /** it leaves his hand and is a body of its own: with the hand's own speed (o.k: how much of it), or with o.v. name: its kind (debris.js). Returns the body */

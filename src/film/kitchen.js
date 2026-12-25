@@ -114,7 +114,7 @@ export function buildKitchenFilm(game, X) {
     // the waiter: his eyes on the plates - then on what is coming
     const seen = tti < 1.25; m1.lookAt(seen ? rat : null, 1);
     if (seen && !PLS.seen) { PLS.seen = true; plateMan.say('ODDIO, UN TOPO!', { key: 'pl', life: 0.9 }); m1.flinch(rat, 1); }
-    if (tti < 0.75 && !PLS.stride) { PLS.stride = true; m1.play(plateMan.has('stride_over', 'startle_a'), { fade: 0.16, ...(m1.lib.has('stride_over') ? { marker: 'over', by: 0.7 } : {}) }); }
+    if (tti < 0.75 && !PLS.stride) { PLS.stride = true; plateMan.play(['stride_over', 'startle_a'], { fade: 0.16, marker: 'over', by: 0.7 }); }
     if (!PLS.gone) {
       const wob = PLS.stride ? smooth((0.75 - tti) / 0.4) : 0, y = 12.4 + 1.2 * wob, z = 4.6 + 0.8 * wob; m1.toWorld(1.35, y, z, plHand.L); m1.toWorld(-1.35, y, z, plHand.R); m1.handTo('L', plHand.L, { rate: 16 }); m1.handTo('R', plHand.R, { rate: 16 });
       const hl = m1.handPos('L', _v), hr = m1.handPos('R', _w); platesG.position.set((hl.x + hr.x) / 2, (hl.y + hr.y) / 2 + 0.55, (hl.z + hr.z) / 2); platesG.rotation.set(0.05 * Math.sin(t * 7), m1.yaw, 0.04 * Math.sin(t * 5.3) + wob * 0.35 * Math.sin(tti * 16));
@@ -124,12 +124,12 @@ export function buildKitchenFilm(game, X) {
       }
     }
     // the cook at the pasta counter jumps - his elbow, the stock pot
-    const tp = (pot.sHit - s) / SV; if (tp < POT.fall + 0.32 && !PLS.pot) { PLS.pot = true; potMan.m.play(potMan.has('startle_back', 'startle_a'), { fade: 0.12 }); potMan.say('MADONNA!', { key: 'pm' }); } potMan.look(tp < POT.fall + 0.5 ? rat : null);
+    const tp = (pot.sHit - s) / SV; if (tp < POT.fall + 0.32 && !PLS.pot) { PLS.pot = true; potMan.play(['startle_back', 'startle_a'], { fade: 0.12 }); potMan.say('MADONNA!', { key: 'pm' }); } potMan.look(tp < POT.fall + 0.5 ? rat : null);
     // the two with the tuna: it hangs in their hands, and it is slipping
     const tt = (tuna.sHit - s) / SV, y = tt > 0 ? tunaY(tt) : 3.75, held = tt > -0.12; tunaN.look(tt < 2.2 ? rat : tunaS.pos); tunaS.look(tt < 2 ? rat : tunaN.pos);
-    if (tt < 1.75 && !PLS.tuna) { PLS.tuna = true; tunaS.say('ATTENZIONE!', { key: 'tu', role: 'waiter' }); for (const a of [tunaN, tunaS]) if (a.m.lib.has('heave_slip')) a.m.play('heave_slip', { marker: 'low', by: tt, fade: 0.25 }); }
+    if (tt < 1.75 && !PLS.tuna) { PLS.tuna = true; tunaS.say('ATTENZIONE!', { key: 'tu', role: 'waiter' }); for (const a of [tunaN, tunaS]) if (a.m.lib.has('heave_slip')) a.play('heave_slip', { marker: 'low', by: tt, fade: 0.25 }); }
     if (held) { for (const [a, d, k] of [[tunaN, -1, 'N'], [tunaS, 1, 'S']]) { const z = AS + d * 8.3; tuG[k].set(TUNA_X - 1.5, y - 0.9, z); tuG[k + '2'].set(TUNA_X + 1.5, y - 0.9, z); a.m.handTo(d < 0 ? 'R' : 'L', tuG[k], { rate: 14 }); a.m.handTo(d < 0 ? 'L' : 'R', tuG[k + '2'], { rate: 14 }); a.m.lean(0, y < 8 ? 0.5 : 0.15); } }
-    else if (!PLS.tunaOff) { PLS.tunaOff = true; for (const a of [tunaN, tunaS]) { a.m.handTo('L', null); a.m.handTo('R', null); a.m.play(a.has('startle_back', 'startle_a'), { fade: 0.15 }); } }
+    else if (!PLS.tunaOff) { PLS.tunaOff = true; for (const a of [tunaN, tunaS]) { a.m.handTo('L', null); a.m.handTo('R', null); a.play(['startle_back', 'startle_a'], { fade: 0.15 }); } }
   };
   const rideReset = () => { for (const k of ['seen', 'stride', 'pot', 'tuna', 'tunaOff']) PLS[k] = false; PLS.gone = false; platesG.visible = false; };
 
@@ -178,8 +178,8 @@ export function buildKitchenFilm(game, X) {
         // --- the lens right down with him, his eyes the only thing that is not white. Then there is somebody else in the picture
         r.position.set(gx, 0, gz); r.rotation.set(0, lerp(H2 * 0.75, H2, smooth((t - 1.4) / 0.4)), 0); mouse.setState(t < 0.9 ? 'dazed' : 'freeze', 0.1);
         const shut = t < 0.95 ? 1 : win(t, 1.12, 1.24, 0.05, 0.06), aw = smooth((t - 2.05) / 0.08); mouse.override = (p) => { p.eye = lerp(1.5, 0, shut); p.brow = -0.7; p.mouth = Math.max(win(t, 1.35, 1.6, 0.05, 0.1) * 0.9, aw); };
-        if (once('peer', t > 0.35)) m.play(baker.has('peer_down', 'idle_hips'), { marker: m.lib.has('peer_down') ? 'low' : undefined, by: 1.35, fade: 0.3 }); baker.look(rat); m.face.eye = 1.1; m.face.brow = lerp(0.4, -1, aw); m.face.mouth = aw ? 1 : 0.1;
-        if (once('scream', t > 2.05)) { baker.say('MAMMA MIA!', { key: 'gh', power: 1.8 }); au()?.sfx('squeak', 1.2); au()?.sfx('sting', 0.7); dir.impact(0.3, 1, 0.1); } if (once('sit', t > 2.22)) { m.play(baker.has('recoil_sit', 'startle_back', 'startle_a'), { fade: 0.12 }); m.lookAt(null); }
+        if (once('peer', t > 0.35)) baker.play(['peer_down', 'idle_hips'], { marker: 'low', by: 1.35, fade: 0.3 }); baker.look(rat); m.face.eye = 1.1; m.face.brow = lerp(0.4, -1, aw); m.face.mouth = aw ? 1 : 0.1;
+        if (once('scream', t > 2.05)) { baker.say('MAMMA MIA!', { key: 'gh', power: 1.8 }); au()?.sfx('squeak', 1.2); au()?.sfx('sting', 0.7); dir.impact(0.3, 1, 0.1); } if (once('sit', t > 2.22)) { baker.play(['recoil_sit', 'startle_back', 'startle_a'], { fade: 0.12 }); m.lookAt(null); }
         const a = 0.28 - 0.1 * t, k = ease.inOutCubic(clamp((t - 1.32) / 0.5)), d = 4.6;
         dir.free(lerp(gx + Math.cos(a) * d, gx + 4.0, k), lerp(1.6, 2.7, k), lerp(gz + Math.sin(a) * d, gz + 11.5, k), lerp(gx - 0.4, gx + 3.6, k), lerp(1.35, 4.2, k), lerp(gz, gz - 0.4, k), lerp(40, 45, k), 0.03, 90); if (t < 0.12) dir.cut();
         g.focusAt(gx, 1.3, gz);
@@ -230,10 +230,10 @@ export function buildKitchenFilm(game, X) {
   const near = (x, z) => hands.find((w) => Math.abs(w.h.root.position.x - x) < 2.5 && Math.abs(w.h.root.position.z - z) < 2.2), beside = [near(-12, -55.3), near(-19.4, -64.5), near(17.2, -64.5), near(27, -55.3)].filter(Boolean).map((w, i) => { const a = new Actor(game, w.h, { worker: w, voice: 'cook', seed: 40 + i * 3 }); folk.push(a); return a; });
   const BES = { x: [-38.5, -31, 17.2, 27], out: [] };
   const runCast = (g, c, dt) => {
-    if (c === ghost) { beside.forEach((a, i) => { if (!a.put) { a.put = true; a.m.place(BES.x[i], a.pos.z, a.pos.z < AN ? Math.PI : 0, 0); a.m.play(a.has(i % 2 ? 'stir' : 'chop', 'idle_a'), { fade: 0 }); } }); return; }
+    if (c === ghost) { beside.forEach((a, i) => { if (!a.put) { a.put = true; a.m.place(BES.x[i], a.pos.z, a.pos.z < AN ? Math.PI : 0, 0); a.play([i % 2 ? 'stir' : 'chop', 'idle_a'], { fade: 0 }); } }); return; }
     const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
     if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { base: sp, style: chef.m.lib.has('chase_low') ? 'chase_low' : 'walk_hurry', max: 38, rest: 0.26 }); else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
-    beside.forEach((a, i) => { const d = cx(BES.x[i]) - s, m = a.m; a.look(d < 26 && d > -40 ? (d > 4 ? rat : chef.on ? chef.pos : rat) : null); if (d < 13 && !a.jumped) { a.jumped = true; m.play(a.has(i > 1 ? 'cover_head' : 'startle_back', 'startle_a'), { fade: 0.12 }); if (i < 3) a.say(['MADONNA!', 'UN TOPO!', 'AIUTO!'][i], { key: 'jump' }); } });
+    beside.forEach((a, i) => { const d = cx(BES.x[i]) - s, m = a.m; a.look(d < 26 && d > -40 ? (d > 4 ? rat : chef.on ? chef.pos : rat) : null); if (d < 13 && !a.jumped) { a.jumped = true; a.play([i > 1 ? 'cover_head' : 'startle_back', 'startle_back', 'startle_a'], { fade: 0.12 }); if (i < 3) a.say(['MADONNA!', 'UN TOPO!', 'AIUTO!'][i], { key: 'jump' }); } });
   };
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
@@ -287,7 +287,7 @@ export function buildKitchenFilm(game, X) {
     /** the end of the bowl's throw (chaos.js): the tray, let go by the dish man, comes down spinning just in time. t: seconds till he lands in it */
     pre(g, t) {
       if (t < 0.5 && !chef.on) { this.chefIn(g); trayMan.enter(75.6, -37.5, -H2 - 0.5, 'idle_a'); }
-      if (t < 0.45 && !this.fright) { this.fright = true; trayMan.m.play(trayMan.has('startle_back', 'startle_a'), { fade: 0.1 }); trayMan.say('IL MIO VASSOIO!', { key: 'tray' }); } if (trayMan.on) trayMan.look(rat);
+      if (t < 0.45 && !this.fright) { this.fright = true; trayMan.play(['startle_back', 'startle_a'], { fade: 0.1 }); trayMan.say('IL MIO VASSOIO!', { key: 'tray' }); } if (trayMan.on) trayMan.look(rat);
       const T = 0.62, L0 = this.land; if (t > T) { sled.root.visible = false; this.fright = false; return; }
       const u = clamp(1 - t / T), drop = u < 0.55 ? 1 - (u / 0.55) ** 2 : 0, ring = u >= 0.55 ? (1 - u) / 0.45 : 1;
       sled.root.visible = true; sled.yaw = 3 + u * 11; sled.mesh.rotation.y = sled.yaw; sled.root.position.set(lerp(L0.x + 4.5, L0.x, smooth(u / 0.6)), 7.5 * drop + (u >= 0.55 ? 0.25 * ring : 0), lerp(L0.z + 6, L0.z, smooth(u / 0.6))); sled.root.rotation.set(0.5 * drop + 0.2 * ring * Math.sin(u * 40), 0, 0.4 * drop + 0.2 * ring * Math.cos(u * 40));
