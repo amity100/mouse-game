@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Mover } from '../world/motion.js';
 import { V, Blow } from './stage.js';
 import { clamp } from '../engine/util.js';
+import { L } from '../world/layout.js';
 
 const _sc = {}, _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
@@ -78,7 +79,7 @@ export class Actor {
   /** a line, shouted from where he is. o: power, size, life, key (said only once per scene under that key), role (another voice), quiet: only heard, no bubble */
   say(text, o = {}) {
     const k = o.key || text; if (this.said[k]) return; this.said[k] = true; const p = this.m.headPos(_a), g = this.game;
-    if (!o.quiet) { const q = g.screen(p.x, p.y + 3.2, p.z, _sc); if (q.behind || q.off || q.y > 0.46) { q.x = clamp(q.behind ? 1 - q.x : q.x, 0.3, 0.7); q.y = 0.17; } g.ui.clearBubbles(); g.ui.bubble(text, q.x, Math.min(q.y, 0.4), { life: 1.0, size: 0.9, kind: 'shout', ...o }); } g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
+    if (!o.quiet) { const q = g.screen(p.x, p.y + 3.2, p.z, _sc); if (q.behind || q.off || q.y > 0.46) { q.x = clamp(q.behind ? 1 - q.x : q.x, 0.3, 0.7); q.y = 0.17; } else if (g.app.camera.position.distanceTo(p) < 40) { q.x = clamp(q.x + (q.x < 0.5 ? 0.3 : -0.3), 0.28, 0.72); q.y += 0.04; } g.ui.clearBubbles(); g.ui.bubble(text, q.x, Math.min(q.y, 0.4), { life: 1.0, size: 0.9, kind: 'shout', ...o }); } g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
   }
   look(point, w = 1, o) { this.m.lookAt(point, w, o); }
 
@@ -99,7 +100,7 @@ export class Actor {
    *   from / until: the seconds round the contact in which it hurts, onWind(game), onHit(game, clip), when(tti): may he begin? }
    */
   blow(path, o) {
-    const A = this, T = V(), f = {}, lw = path.lw || 1.75, mine = o.aim === 'player'; let b = null, begun = false, sd = 1, lat = o.lat ?? 0;
+    const A = this, T = V(), f = {}, lw = path.lw || L.lane, mine = o.aim === 'player'; let b = null, begun = false, sd = 1, lat = o.lat ?? 0;
     // (in the middle: it takes the middle and one side. At the edge: the edge only)
     const pick = (l) => { lat = l ? l * (lw + (o.over ?? 0.7)) : sd * (o.off ?? 0.85); return l ? [l] : [0, sd]; };
     const place = (lat) => { path.at(o.s + (o.ahead || 0), f); T.set(f.x + f.rx * lat, f.y + (o.y ?? 0.35), f.z + f.rz * lat); };
