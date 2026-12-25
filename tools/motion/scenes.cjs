@@ -11,3 +11,11 @@ module.exports = {
   /** turns on the spot to o.deg */
   turn: (M, o) => { const m = M.spawn(o.body || 'cookA', 0, 0, 0, { rest: 'idle_a', seed: 3 }); m.play('idle_a', { fade: 0, at: 1 }); let on = false; Object.assign(M.cam, { x: 0, z: 0, yaw: 30, pitch: 14, dist: 62 }); return { dur: 1.9, update(t) { if (!on && t > 0.3) { on = true; m.turnTo((o.to2 ?? 120) * Math.PI / 180); } } }; },
 };
+Object.assign(module.exports, {
+  /** a blow at a point: o.clip, target o.tx, o.ty, o.tz (moving by o.vx, o.vz per second), in o.time seconds */
+  hit: (M, o) => {
+    const m = M.spawn(o.body || 'cookA', 0, 0, 0, { rest: o.rest || 'idle_a', seed: 3 }), T = M.prop(0.45, 0xffcc22, o.tx ?? 1, o.ty ?? 0.5, o.tz ?? 7).position; m.play(o.rest || 'idle_a', { fade: 0, at: 1 }); let b = null; const time = o.time ?? 1; Object.assign(M.cam, { x: 0, z: 3, yaw: 60, pitch: 10, dist: 66 });
+    if (o.stick) { const s = M.prop([0.5, o.stick, 0.5], 0x9a6a3a); M.scene?.remove(s); s.parent.remove(s); s.position.set(0, -1.2, 0.9); s.rotation.x = -Math.PI / 2; const g = new M.THREE.Group(); g.add(s); s.position.set(0, -1.3, o.stick * 0.42); m.h.B[o.left ? 'handL' : 'handR'].add(g); m.shape(o.left ? 'L' : 'R', 'grip'); }
+    return { dur: time + 1.9, update(t, dt) { if (!b && t > 0.4) b = m.hit(o.clip || 'smash_a', { target: T, time, tool: o.stick ? { tip: [0, -1.3, o.stick * 0.92] } : undefined, side: o.left ? 'L' : undefined }); T.x += (o.vx || 0) * dt; T.z += (o.vz || 0) * dt; } };
+  },
+});

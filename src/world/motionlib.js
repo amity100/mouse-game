@@ -84,6 +84,6 @@ export class MotionLibrary {
   has(name) { return !!this.clips[name]; }
   get(name) { const c = this.clips[name]; if (!c) throw new Error('no clip ' + name); return c.q ? c : c.open(); }
   names(tag) { return Object.keys(this.clips).filter((k) => !tag || this.clips[k].tags.includes(tag)); }
-  /** one of the clips with this tag, the same one for the same number (a person's seed), so neighbours differ */
-  pick(tag, seed = 0) { const l = this.names(tag); if (!l.length) throw new Error('no clip tagged ' + tag); return l[(((seed * 2654435761) >>> 0) + seed) % l.length]; }
+  /** one of the clips with this tag, the same one for the same number (a person's seed), so neighbours differ (null: there is none) */
+  pick(tag, seed = 0) { const l = this.names(tag); if (!l.length) return null; return l[(((seed * 2654435761) >>> 0) + seed) % l.length]; }
 }

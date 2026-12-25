@@ -102,7 +102,7 @@ export function retarget(id, o = {}) {
     const F = foot[s], sg = s ? -1 : 1, a = P(F.S + 'Foot', f); a[1] += rig.ankle - F.a0; const side = [Math.cos(yawS[f]) * sg * st, 0, -Math.sin(yawS[f]) * sg * st];
     m.setFp(f, s, add(a, side)); m.setFq(f, s, qmul(Q(F.S + 'Foot', f), F.n));
     const h = P(F.S + 'UpLeg', f), kn = P(F.S + 'Leg', f), an = P(F.S + 'Foot', f), ax = norm(sub(an, h)), off = mad(sub(kn, h), ax, -dot(sub(kn, h), ax)), z = qrot(Q(F.S + 'UpLeg', f), [0, 0, 1]), zz = mad(z, ax, -dot(z, ax));
-    m.setKn(f, s, norm(add(mul(norm(off), ss(0.1, 0.6, len(off))), mul(norm(zz), 1.001 - ss(0.1, 0.6, len(off))))));
+    const w = ss(0.1, 0.6, dot(off, norm(zz))); m.setKn(f, s, norm(add(mul(norm(off), w), mul(norm(zz), 1.001 - w))));      // (a knee read as bent the wrong way is a straight knee: it points where the thigh faces)
   }
   if (o.floor !== false) {
     const c = o.feet ? given(o.feet, n) : contacts(m, T, foot, k, o); m.on = c; m.meta.contactsBy = o.feet ? 'hand' : 'data';
