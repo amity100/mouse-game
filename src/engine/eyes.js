@@ -11,7 +11,7 @@ export function eyeGeometry() { if (!GEO) GEO = new THREE.SphereGeometry(1, 32, 
  * o: { iris (colour), iris2 (colour near the pupil), irisR (angular radius of the iris, radians), pupil (0..1 of the iris),
  *      sclera (colour), veins (0..1), balance (0..1: how far the white stays white in coloured light), catchSize (1 = a small window; 3 = a big storybook catch-light), catchGain }
  * returns a material with .userData.look (Vector3, unit, in the eyeball's own space) and .userData.lid (Vector3: normal of
- * the upper lid's edge plane) to be updated every frame.
+ * the upper lid's edge plane) to be updated every frame. pair: for the two eyes of a person in one mesh (eyePair): .userData.looks / .lids, see aimEyes().
  */
 export function makeEyeMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0, envMapIntensity: o.env ?? 1.25 });       // (storybook eyes: env about 0.3, so the painted catch-light reads instead of a mirror of the room)
@@ -22,6 +22,7 @@ export function makeEyeMaterial(o = {}) {
     uIris: { value: c(o.iris, 0x6b4a1e) }, uIris2: { value: c(o.iris2 ?? o.iris, 0x9a6a22) }, uSclera: { value: c(o.sclera, 0xf1ece4) }, uVeins: { value: o.veins ?? 0.5 }, uBal: { value: o.balance ?? 0 },
   };
   m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
+  if (o.pair) { uni.uLooks = { value: [look, look.clone()] }; uni.uLids = { value: [lid, lid.clone()] }; m.userData.looks = uni.uLooks.value; m.userData.lids = uni.uLids.value; delete uni.uLook; delete uni.uLid; }
   m.onBeforeCompile = (sh) => {
     probeLit(sh, { gloss: '1.8', fill: '1.6', paint: 'E = mix(E, vec3(1.0, 0.98, 1.0) * dot(E, vec3(0.3, 0.59, 0.11)), uBal); E += vec3(0.05);' });
     Object.assign(sh.uniforms, uni);
@@ -67,8 +68,12 @@ float eyeGloss = 0.0;
   float open = 1.0 - smoothstep(-0.25, 0.0, dot(normalize(vEyeN), uLid));
   totalEmissiveRadiance += (vec3(1.0, 0.97, 0.9) * min(c1 * uCatch.y, 8.0) + vec3(0.8, 0.9, 1.0) * c2 * 0.35) * open;
 }`);
+    if (o.pair) {
+      sh.vertexShader = sh.vertexShader.replace('varying vec3 vEyeN;', 'varying vec3 vEyeN; attribute vec4 aEye; varying float vSide;').replace('vEyeN = position;', 'vEyeN = aEye.xyz; vSide = aEye.w;');
+      sh.fragmentShader = sh.fragmentShader.replace('uniform vec3 uLook; uniform vec3 uLid;', 'varying float vSide; uniform vec3 uLooks[2]; uniform vec3 uLids[2];\n#define uLook mix(uLooks[0], uLooks[1], step(0.5, vSide))\n#define uLid mix(uLids[0], uLids[1], step(0.5, vSide))\n');
+    }
   };
-  m.customProgramCacheKey = () => 'eye';
+  m.customProgramCacheKey = () => (o.pair ? 'eyes2' : 'eye');
   return m;
 }
 
@@ -79,3 +84,15 @@ export function aimEye(mat, yaw, pitch, lidAngle) {
   mat.userData.look.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
   mat.userData.lid.set(0, Math.cos(lidAngle), -Math.sin(lidAngle));
 }
+
+/** the two eyes of a person as one mesh in the head's space: caps that face forward. eyes: [{ pos, r, yaw }] (left, right) */
+export function eyePair(eyes, seg = 18, rings = 6) {
+  const P = [], N = [], E = [], I = []; const n = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  eyes.forEach((e, k) => {
+    const b = P.length / 3; for (let i = 0; i <= rings; i++) { const th = 1.7 * (i / rings) ** 0.85; for (let j = 0; j <= seg; j++) { const a = (j / seg) * Math.PI * 2; n.set(Math.sin(th) * Math.cos(a), Math.sin(th) * Math.sin(a), Math.cos(th)); E.push(n.x, n.y, n.z, k); q.copy(n).applyAxisAngle(up, e.yaw || 0); N.push(q.x, q.y, q.z); P.push(e.pos[0] + q.x * e.r, e.pos[1] + q.y * e.r, e.pos[2] + q.z * e.r); } }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = b + i * (seg + 1) + j, c = a + seg + 1; if (i) I.push(a, c, a + 1); I.push(c, c + 1, a + 1); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aEye', new THREE.Float32BufferAttribute(E, 4)); g.setIndex(I); return g;
+}
+/** aimEye() for one eye (0 left, 1 right) of a pair */
+export function aimEyes(mat, i, yaw, pitch, lidAngle) { const cp = Math.cos(pitch); mat.userData.looks[i].set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp); mat.userData.lids[i].set(0, Math.cos(lidAngle), -Math.sin(lidAngle)); }

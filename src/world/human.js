@@ -1,14 +1,16 @@
-// The giants: the people of the restaurant. Each one is assembled from sculpted, skinned parts (tools/sculpt):
-// a body, a head and two hands that share one skeleton - plus eyes, lids and buttons added here.
-// Poses are plain numbers applied to the bones; arms can also be driven by two-bone IK so a hand lands exactly where the script needs it.
+// The people of the restaurant. Each one = a body and a head from public/cast.pack (tools/people) on one skeleton, drawn as ONE skinned mesh of flat
+// facets plus one small mesh for the two eyes, in three levels of detail that choose themselves by how large the person stands in the picture.
+// Poses are plain numbers applied to the bones; arms and legs can also be driven by two-bone IK so that a hand lands exactly where the script needs it;
+// the face is alive: named expressions that blend (feel), single muscles (face), speech, blinking, small darts of the eyes.
 import * as THREE from 'three';
-import { Builder, G, VPBR, patchEnv } from '../engine/pbr.js';
-import { makeCharMaterial, makeFacetMaterial, facetAttr, isFaceted } from '../engine/charmat.js';
-import { makeEyeMaterial, eyeGeometry, aimEye } from '../engine/eyes.js';
+import { makeFacetMaterial } from '../engine/charmat.js';
+import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
+import { assemble, pose as poseHead, SHAPES } from '../engine/people.js';
+import { MIRROR_LAYER } from '../look/floor.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
-const _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _m1 = new THREE.Matrix4();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export const H_KEYS = [
@@ -20,129 +22,103 @@ export function hPose(o = {}) { const p = {}; for (const k of H_KEYS) p[k] = 0; 
 export function hMix(out, a, b, t) { for (const k of H_KEYS) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 export function hCopy(a, b) { for (const k of H_KEYS) a[k] = b[k]; return a; }
 
-// shared materials: cloth has a woven grain, skin has pores
-// THE FACETED LOOK: flat painted polygons, no hair shells (the materials are shared by everybody)
-let FMAT = null;
-function facetMats() {
-  if (!FMAT) FMAT = { body: makeFacetMaterial({ person: true, gloss: 0.3 }), skin: makeFacetMaterial({ person: true, gloss: 0.35 }), cloth: makeFacetMaterial({ person: true, gloss: 0.25, side: THREE.DoubleSide }), hair: [] };
-  return FMAT;
-}
-let MAT = null;
-function mats() {
-  if (!MAT) {
-    MAT = { body: makeCharMaterial({ person: true, detail: 0.16, detailScale: 58 }), skin: makeCharMaterial({ person: true, detail: 0.2, detailScale: 64 }), cloth: makeCharMaterial({ person: true, detail: 0.3, detailScale: 58, side: THREE.DoubleSide }), hair: [] };
-    // hair, brows and moustaches get a few shells of real strands over the sculpted mass
-    const comb = { value: new THREE.Vector3(0, -0.04, 0) };
-    for (let i = 1; i <= HAIR_SHELLS; i++) MAT.hair.push(makeCharMaterial({ fur: { shell: i / HAIR_SHELLS, len: 0.13, density: 28, lean: 1.5, comb } }));
+// ------------------------------------------------------------------ the face
+const NS = SHAPES.length, IX = Object.fromEntries(SHAPES.map((n, i) => [n, i]));
+/** the named expressions: weights of the head's shapes (…L / …R: one side only) */
+export const EXPRESSIONS = {
+  calm: {},
+  smile: { smile: 0.75, squint: 0.12 },
+  delight: { smile: 1.1, open: 0.32, upper: 0.2, browUp: 0.7, wide: 0.25 },
+  laugh: { smile: 1, open: 0.66, upper: 0.35, squint: 0.4, browUp: 0.4 },
+  talk: { browUp: 0.12 },
+  surprise: { open: 0.62, oo: 0.55, browUp: 1, wide: 1 },
+  fear: { open: 0.42, ee: 0.6, frown: 0.45, lower: 0.35, browSad: 1, browUp: 0.35, wide: 1 },
+  rage: { open: 0.5, ee: 0.6, lower: 0.3, upper: 0.5, sneer: 0.8, browDown: 1.1, squint: 0.3 },
+  anger: { press: 0.7, frown: 0.45, sneer: 0.35, browDown: 1, squint: 0.35 },
+  disgust: { sneer: 1, upper: 0.55, frown: 0.6, squint: 0.55, browDown: 0.55, browSadR: 0.3 },
+  sad: { frown: 0.8, browSad: 1, half: 0.35 },
+  sleepy: { half: 0.72, browUp: 0.25, open: 0.06, frown: 0.1 },
+  chew: { press: 0.35, squint: 0.1 },
+  sly: { smileL: 0.9, squint: 0.4, browDownR: 0.45, browUpL: 0.5 },
+  curious: { browUpL: 0.95, browUpR: 0.35, oo: 0.25, wide: 0.15 },
+  scream: { open: 1.05, ee: 0.35, lower: 0.45, upper: 0.4, browUp: 0.7, browSad: 0.5, wide: 1.1 },
+  puff: { puff: 1, press: 0.5, browDown: 0.2 },
+};
+const PHON = [{ open: 0.42 }, { open: 0.2, ee: 0.5 }, { open: 0.24, oo: 0.75 }, { press: 0.5 }, { open: 0.55, upper: 0.15 }, { open: 0.12, lower: 0.4, ee: 0.2 }, { oo: 0.45, open: 0.08 }];
+function addShapes(w, o, k) {
+  for (const n in o) {
+    const x = o[n] * k; let i = IX[n];
+    if (i !== undefined) { w[i] += x; w[i + NS] += x; continue; }
+    i = IX[n.slice(0, -1)]; if (i !== undefined) w[n.endsWith('L') ? i : i + NS] += x;
   }
-  return MAT;
 }
-const HAIR_SHELLS = 3;
-// Proportions of a grown man rather than a doll: the sculpted head and hands are scaled down where they join the body.
+
+// ------------------------------------------------------------------ levels of detail
+/** how large somebody has to stand in the picture for the next finer model: distance x tan(half the lens). k: a slow phone may turn it down; most: so many fine models at once */
+export const LENS = { x: 0, y: 6, z: 0, tan: 0.6, hi: 15, mid: 42, k: 1, most: 5, tight: 1, count: 0, frame: 0, building: -1, any: false };
+function sawLens(renderer, scene, camera) {                    // every person's mesh tells where the lens is when it is drawn
+  if (!(camera.layers.mask & 1) || !camera.isPerspectiveCamera) return;
+  const e = camera.matrixWorld.elements, f = renderer.info.render.frame; LENS.x = e[12]; LENS.y = e[13]; LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true;
+  if (f !== LENS.frame) { LENS.frame = f; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; }
+}
+const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(12), 4)); EMPTY.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+const ONLY_VIEW = 1, ONLY_MIRROR = 1 << MIRROR_LAYER;
+
+let MAT = null;
+function material() { return MAT || (MAT = makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide })); }
 const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
-const HAIR_GEO = new WeakMap();
-function hairOnly(g) {            // the shells only need the hairy triangles (sculpted hair; the painted eyebrows never reach 1 and stay a soft shadow)
-  let c = HAIR_GEO.get(g); if (c !== undefined) return c;
-  const f = g.attributes.aMisc, ix = g.index.array, out = [];
-  for (let i = 0; i < ix.length; i += 3) if (f.getZ(ix[i]) > 0.97 || f.getZ(ix[i + 1]) > 0.97 || f.getZ(ix[i + 2]) > 0.97) out.push(ix[i], ix[i + 1], ix[i + 2]);
-  c = null;
-  if (out.length && g.attributes.aFlow) { c = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) c.setAttribute(k, a); c.setIndex(out); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; }
-  HAIR_GEO.set(g, c); return c;
-}
-const _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
 
+// the old wardrobe's names, for the scenes that dress somebody themselves
+const ALIAS = { jacket: ['jacket', 'shirt', 'collar', 'cuff', 'cardigan'], trim: ['vest', 'bow', 'tie'], apron: ['apron', 'string'], hat: ['cap', 'hat', 'band'], hair: ['hair', 'hair2', 'beard', 'brow'], dress: ['dress', 'ruffle'], skirt: ['skirt'], leg: ['stocking'], shoe: ['shoe', 'clog'] };
+// parts by names that are not in the pack (yet)
+const STAND_IN = { 'body.cookSlim': 'body.cookB', 'body.cookStout': 'body.cookA', 'body.suit': 'body.gent', 'body.cookD': 'body.rosa' };
+function find(models, kind, name) {
+  for (const n of [`${kind}.${name}`, STAND_IN[`${kind}.${name}`], `${kind}.waiter`]) if (n && models.has(n) && models.get(n).part) return models.get(n);
+  throw new Error('no ' + kind + ' for ' + name);
+}
+let SEED = 1;
+
 /**
- * o: { body: 'chef'|'cookSlim'|'cookStout'|'waiter', head: 'chef'|'cookA'|..., scale, skin (colour), iris,
- *      palette: { jacket, trousers, apron, shoe, trim, hair, hat, ... } (colours by material name), buttons (colour or null) }
+ * o: { body, head (names in the pack), scale, skin, iris (colours), palette: { material: colour | { color, rough, metal } }, hide: [materials left out],
+ *      headScale, handScale, cloth: false (no apron) }
  */
 export class Human {
   constructor(models, o = {}) {
-    const opt = this.opt = Object.assign({ body: 'cookSlim', head: 'cookA', scale: 1, skin: 0xf0c3a2, iris: 0x4a2d16, palette: {}, buttons: 0xd8d2c6, headScale: 1, handScale: HAND_SCALE }, o);
+    const opt = this.opt = Object.assign({ body: 'waiter', head: o.body || 'waiter', palette: {}, headScale: 1, handScale: HAND_SCALE }, o);
+    const body = this.bodyPart = find(models, 'body', opt.body), head = this.headPart = find(models, 'head', opt.head); opt.scale ??= body.meta.scale ?? 1;
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);
     const skinGroup = this.skin = new THREE.Group(); root.add(skinGroup);      // every skinned mesh lives here so the whole person can be culled in one go
-    const faceted = this.faceted = isFaceted(models.get('body.' + opt.body));
-    const M = faceted ? facetMats() : mats(), sk = new THREE.Color(opt.skin);
-    const geo = (model, geoOpts) => { const g = model.geometry(pal, geoOpts); return isFaceted(model) ? facetAttr(g, model) : g; };
-    const tone = (k, mix, to) => { const c = sk.clone().multiplyScalar(k); if (mix) c.lerp(new THREE.Color(to), mix); return c.getHex(); };
-    const pal = Object.assign({
-      skin: { color: opt.skin }, lip: { color: tone(0.95, 0.26, 0xa8564c) }, socket: { color: faceted ? tone(0.92, 0.1, 0x8a5f58) : tone(0.84, 0.16, 0x77595c) }, blush: { color: tone(1.0, 0.2, 0xd46a58), rough: 0.6 },
-      stubble: { color: tone(0.96, 0.4, 0x7d8189) }, pale: { color: tone(1.04, 0.12, 0xffe9c8), rough: 0.6 }, nail: { color: tone(1.04, 0.3, 0xf2c4b8) },
-    }, Object.fromEntries(Object.entries(opt.palette).map(([k, v]) => [k, typeof v === 'object' ? v : { color: v }])));
+    this.faceted = true; this.seed = o.seed ?? SEED++; const rnd = (k) => { const x = Math.sin(this.seed * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-    // ---- body skeleton
-    const body = models.get('body.' + opt.body), rig = body.bones(), B = this.B = rig.byName;
-    rig.roots[0].updateMatrixWorld(true);
-    const bodySkel = new THREE.Skeleton(rig.list);
-    root.add(rig.roots[0]);
-    this.HIP = body.bonesDef[0].pos[1]; this.UP = Math.abs(body.bonesDef.find((b) => b.name === 'elL').pos[1]); this.FORE = Math.abs(body.bonesDef.find((b) => b.name === 'handL').pos[1]);
-    const skin = (model, material, bones, inverses, geoOpts) => {
-      const m = new THREE.SkinnedMesh(geo(model, geoOpts), material);
-      m.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
-      m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; skinGroup.add(m); return m;
-    };
-    // a part sculpted in its own little space (head, hand) shares some bones with the body (by name) and hangs the rest under them
-    const attach = (model, shared, mirror = false) => {
-      const tmp = model.bones((n) => n, { mirror }); tmp.roots[0].updateMatrixWorld(true);
-      const inv = tmp.list.map((b) => b.matrixWorld.clone().invert());
-      const bones = [], byName = {};
-      for (const d of model.bonesDef) {
-        let b = shared[d.name];
-        if (!b) {
-          b = new THREE.Bone(); b.name = d.name;
-          b.position.set(mirror ? -d.pos[0] : d.pos[0], d.pos[1], d.pos[2]); b.rotation.set(d.rot[0], mirror ? -d.rot[1] : d.rot[1], mirror ? -d.rot[2] : d.rot[2]);
-          b.userData.restPos = b.position.clone(); b.userData.rest = b.quaternion.clone();
-          byName[d.parent].add(b);
-        }
-        byName[d.name] = b; bones.push(b);
-      }
-      return { bones, inv, byName };
-    };
-    this.meshes = { hi: [], lo: [] };
-    const bm = new THREE.SkinnedMesh(geo(body), M.body); bm.bind(bodySkel, new THREE.Matrix4()); bm.frustumCulled = false; bm.castShadow = true; bm.receiveShadow = true; skinGroup.add(bm); this.meshes.hi.push(bm);
-    if (models.has('body.' + opt.body + '.lo')) { const lo = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.lo')), M.body); lo.bind(bodySkel, new THREE.Matrix4()); lo.frustumCulled = false; lo.castShadow = true; lo.receiveShadow = true; lo.visible = false; skinGroup.add(lo); this.meshes.lo.push(lo); }
-    // ---- head
-    const hm = models.get('head.' + opt.head), ha = attach(hm, { neck: B.neck, head: B.head });
-    const headMesh = skin(hm, M.skin, ha.bones, ha.inv); this.meshes.hi.push(headMesh);
-    if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale);
-    const hg = faceted ? null : hairOnly(headMesh.geometry);
-    if (hg && opt.hairShells !== 0) for (let i = 0; i < M.hair.length; i++) {
-      const m = new THREE.SkinnedMesh(hg, M.hair[i]); m.bind(headMesh.skeleton, new THREE.Matrix4());
-      m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 1 + i; skinGroup.add(m); this.meshes.hi.push(m);
-    }
-    if (models.has('head.' + opt.head + '.lo')) { const lo = skin(models.get('head.' + opt.head + '.lo'), M.skin, ha.bones, ha.inv); lo.visible = false; this.meshes.lo.push(lo); }
-    for (const n of ['jaw', 'browL', 'browR', 'lidUL', 'lidUR', 'lidDL', 'lidDR']) B[n] = ha.byName[n];
-    // ---- hands (one sculpt, mirrored)
-    const hd = models.get('hand');
-    const hl = attach(hd, { hand: B.handL }, false), hr = attach(hd, { hand: B.handR }, true);
-    const handL = skin(hd, M.skin, hl.bones, hl.inv), handR = skin(hd, M.skin, hr.bones, hr.inv, { mirror: true });
-    this.hands = [handL, handR]; this.meshes.hi.push(handL, handR);
-    B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
-    this.bodyMeshes = skinGroup.children.filter((m) => m.geometry === bm.geometry || (this.meshes.lo[0] && m === this.meshes.lo[0]));
-    for (const m of skinGroup.children) if (!this.bodyMeshes.includes(m)) m.castShadow = false;
-    this.fingers = [hl.byName, hr.byName];
-    // ---- the apron: real cloth, drawn two-sided
-    if (opt.cloth !== false && models.has('body.' + opt.body + '.cloth')) { const cm = new THREE.SkinnedMesh(geo(models.get('body.' + opt.body + '.cloth')), M.cloth); cm.bind(bodySkel, new THREE.Matrix4()); cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; skinGroup.add(cm); this.cloth = cm; }
+    // ---- colours
+    const pal = this.palette = {}; for (const [k, v] of Object.entries(opt.palette)) for (const n of ALIAS[k] || [k]) if (pal[n] === undefined || n === k) pal[n] = v;
+    if (opt.skin !== undefined) { pal.skin = opt.skin; pal.lip ??= new THREE.Color(opt.skin).lerp(new THREE.Color(0xa83e3c), 0.42).getHex(); } else opt.skin = parseInt((head.mats.find((m) => m[0] === 'skin') || [0, 'deb296'])[1], 16);
+    this.hide = new Set([...(opt.hide || []), ...(opt.cloth === false ? ['apron', 'string'] : [])]);
 
-    // ---- eyes: fixed glossy spheres; the shader paints iris and pupil where he is looking. The lids are part of the sculpted head.
-    this.eyes = [];
-    for (const e of hm.meta.extra.eyes) {
-      const mat = makeEyeMaterial({ iris: opt.iris, iris2: new THREE.Color(opt.iris).lerp(new THREE.Color(0xd8a860), 0.35).getHex(), irisR: 0.55, pupil: 0.37, sclera: 0xeee8e0, veins: faceted ? 0.15 : 0.6, ...(faceted ? { env: 0.2, clearcoat: 0.5, catchSize: 1.5, catchGain: 1.2 } : {}) });
-      const eye = new THREE.Mesh(eyeGeometry(), mat); eye.position.fromArray(e.pos); eye.rotation.set(e.rot[0], e.rot[1], e.rot[2]); eye.scale.setScalar(e.r); eye.castShadow = false;
-      B.head.add(eye); this.eyes.push({ mat, s: e.s });
+    // ---- the skeleton. Bound with the arms out (the clothes are cut in that pose); at rest every limb hangs straight down
+    const B = this.B = {}, list = [], index = {}, hk = HAND_SCALE;
+    for (const [name, parent, pos, rot] of body.bones) {
+      const b = new THREE.Bone(), inHand = parent && /^hand/.test(parent), deep = /^(i2|f2|thumb2)/.test(name); b.name = name; b.position.fromArray(name === 'hairB' && head.meta.hair ? head.meta.hair : pos); if (inHand || deep) b.position.multiplyScalar(1 / hk);
+      b.rotation.set(rot[0], rot[1], rot[2]); if (/^hand/.test(name)) b.scale.setScalar(hk); b.userData.restPos = b.position.clone(); b.userData.rest = new THREE.Quaternion(); index[name] = list.length; list.push(b); B[name] = b; if (parent) B[parent].add(b);
     }
-    // ---- buttons, placed on the jacket by the sculpt
-    const btn = body.meta.extra && body.meta.extra.buttons;
-    if (btn && btn.length && opt.buttons !== null) {
-      const per = {};
-      for (const [x, y, z, bone] of btn) (per[bone] = per[bone] || []).push([x, y, z]);
-      for (const [bone, list] of Object.entries(per)) {
-        const bw = new THREE.Vector3(); B[bone].updateWorldMatrix(true, false); const inv = B[bone].matrixWorld.clone().invert(), rs = root.matrixWorld;
-        const b = new Builder();
-        for (const [x, y, z] of list) { bw.set(x, y, z).applyMatrix4(rs).applyMatrix4(inv); b.add(faceted ? G.sphere(0.3, 6, 4) : G.sphere(0.27, 10, 7), { pos: [bw.x, bw.y, bw.z + 0.02], scale: [1, 1, 0.55], color: opt.buttons, rough: 0.35 }); }
-        const m = b.mesh(VPBR); m.castShadow = false; B[bone].add(m);
-      }
-    }
+    B.hips.updateMatrixWorld(true); const inverses = list.map((b) => b.matrixWorld.clone().invert()); this.headAt = new THREE.Vector3().setFromMatrixPosition(B.head.matrixWorld).toArray(); this.index = index;
+    for (const b of list) b.rotation.set(0, 0, 0);
+    root.add(B.hips); const skeleton = this.skeleton = new THREE.Skeleton(list, inverses);
+    this.HIP = body.bones[0][2][1]; this.UP = Math.abs(B.elL.position.y); this.FORE = Math.abs(B.handL.position.y);
+    if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
+    this.fingers = ['L', 'R'].map((S) => ({ hand: B['hand' + S], i1: B['i1' + S], i2: B['i2' + S], f1: B['f1' + S], f2: B['f2' + S], thumb: B['thumb' + S], thumb2: B['thumb2' + S] }));
+    for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
+
+    // ---- one mesh per level, filled when it is first wanted
+    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material()); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.onBeforeRender = sawLens; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
+    const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
+    this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
+
+    // ---- the eyes: glossy caps; the shader paints iris and pupil where the person is looking
+    const ex = head.meta, ir = ex.iris || {}, iris = opt.iris ?? ir.iris ?? 0x4a2d16; this.eyeMat = makeEyeMaterial({ pair: true, iris, iris2: new THREE.Color(iris).lerp(new THREE.Color(0xb8763c), 0.16).getHex(), irisR: ir.irisR ?? 0.68, pupil: ir.pupil ?? 0.46, sclera: ir.sclera ?? 0xf4eee6, veins: 0.1, env: 0.2, catchSize: 2.8, catchGain: 1.4 });
+    this.eyeMesh = new THREE.Mesh(eyePair(ex.eyes), this.eyeMat); this.eyeMesh.castShadow = false; this.eyeMesh.name = 'eyes'; B.head.add(this.eyeMesh); this.eyes = [{ mat: this.eyeMat, s: 1 }, { mat: this.eyeMat, s: -1 }];
+
     // ---- compatibility handles used by the actors
     this.j = {
       hips: B.hips, spine: B.spine, chest: B.chest, head: B.head,
@@ -151,20 +127,39 @@ export class Human {
     };
     for (const a of this.j.arms) a.sh.rotation.order = 'YZX';
     for (const l of this.j.legs) l.hip.rotation.order = 'YZX';
-    this.pose = hPose(); this.ikOn = [false, false]; this.lod = false; this.blinkT = 1 + Math.random() * 3; this.blink = 0;
+    this.pose = hPose(); this.ikOn = [false, false]; this.blinkT = 1 + rnd(1) * 3; this.blink = 0;
     this.dartT = 0.5; this.dart = new THREE.Vector2(); this.dartTo = new THREE.Vector2();
+    /** hands beyond the grip numbers, [left, right]: grip, index, thumb (null: as the pose says), spread 0..1, turn (forearm, null: by itself), wrist */
+    this.hand = [0, 1].map(() => ({ grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0 }));
+    // ---- the face
+    /** single muscles on top of everything else, by name (SHAPES, …L / …R for one side): human.face.smile = 0.5 */
+    this.face = {}; this.moods = []; this.w = new Float32Array(NS * 2); this.t = rnd(2) * 50; this.talk = 0; this.talkT = 0; this.phon = PHON[0]; this.phonW = new Float32Array(NS * 2); this.mien = head.meta.mien || {}; this.quirk = { browUpL: 0.16 * rnd(3), browDownR: 0.1 * rnd(4), smileL: 0.1 * rnd(5), smileR: 0.07 * rnd(6) };
     // things that trail behind the acting: the belly, each half of the apron
     this.bellySp = new Spring(70, 7, 0); this.apronSp = [new Spring(55, 7, 0), new Spring(55, 7, 0)]; this.lastY = 0;
-    this.apply();
+    const um = root.updateMatrixWorld; root.updateMatrixWorld = (f) => { this._follow(); this._level(); um.call(root, f); };      // (the small bones follow whoever drives the big ones: poses, IK or recorded motion)
+    this._build(1); this.apply(0);
   }
 
-  /** far away: swap to the light meshes and drop the hands */
-  setLod(lo) {
-    if (lo === this.lod || !this.meshes.lo.length) return; this.lod = lo;
-    for (const m of this.meshes.hi) m.visible = !lo; for (const m of this.meshes.lo) m.visible = lo;
+  // ------------------------------------------------------------------ levels of detail
+  _build(k) {
+    const L = this.levels[k]; if (L.head) return L; const r = assemble(this.bodyPart, this.headPart, k, this.index, this.headAt, this.palette, { own: k < 2, hide: this.hide }); L.mesh.geometry = r.geometry; L.head = r.head; L.w = new Float32Array(NS * 2).fill(-9); if (k < 2) this._morph(L); return L;
   }
-  // only the bodies cast shadows: heads and hands are a lot of triangles for very little shadow
-  setShadows(on) { if (on === this.shadows) return; this.shadows = on; for (const m of this.bodyMeshes) m.castShadow = on; }
+  /** true: far away (never the finest model); false: as near as it looks; 'hi' | 'mid' | 'lo': this one, always */
+  setLod(lo) { if (typeof lo === 'string') this.force = { hi: 0, mid: 1, lo: 2 }[lo] ?? null; else { this.lod = !!lo; if (lo && !LENS.any) this._build(2); } }
+  setShadows(on) { if (on === this.shadows) return; this.shadows = on; for (const l of this.levels) l.mesh.castShadow = on; }
+  _level() {
+    let k = this.force; const e = this.root.matrixWorld.elements, s = this.opt.scale, show = this.skin.visible;
+    if (k === null) {
+      const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k, h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * (this.now === 1 || this.now === 0 ? 1.08 : 1);
+      k = LENS.any === false ? 1 : size < h0 && !this.lod ? 0 : size < m0 ? 1 : 2;
+      if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && LENS.building !== LENS.frame) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
+      if (k === 0 && !this.levels[0].head) k = 1; if (k === 0 && show) LENS.count++;
+    }
+    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); }
+    // the floor's mirror gets the next coarser model
+    for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
+    this.eyeMesh.visible = show && k < 2; this.eyeMesh.layers.mask = ONLY_VIEW | (k === 0 ? ONLY_MIRROR : 0);
+  }
 
   /** attach a prop to a hand; pos/rot are in the hand's own space (palm faces +z, fingers point -y) */
   hold(side, obj, pos = [0, -1.9, 0.8], rot = [0, 0, 0]) {
@@ -176,7 +171,7 @@ export class Human {
   }
 
   apply(dt = 0.016) {
-    const p = this.pose, j = this.j, B = this.B;
+    const p = this.pose, j = this.j, B = this.B; this.t += dt;
     j.hips.position.y = this.HIP + p.y;
     j.hips.rotation.set(p.lean, p.turn, p.tilt, 'YXZ');
     B.spine.rotation.set(p.bend * 0.5, p.twist * 0.45, p.side * 0.5, 'YXZ');
@@ -184,46 +179,94 @@ export class Human {
     B.neck.rotation.set(p.headP * 0.35, p.headY * 0.4, p.headR * 0.4, 'YXZ');
     B.head.rotation.set(p.headP * 0.65, p.headY * 0.6, p.headR * 0.6, 'YXZ');
     for (const a of j.arms) {
-      const L = a.s > 0, i = L ? 0 : 1;
-      if (!this.ikOn[i]) { a.sh.rotation.set(-(L ? p.aLp : p.aRp), L ? p.aLt : p.aRt, a.s * (L ? p.aLa : p.aRa)); a.el.rotation.set(-(L ? p.aLe : p.aRe), 0, 0); }
+      const L = a.s > 0, i = L ? 0 : 1, pitch = L ? p.aLp : p.aRp, bent = L ? p.aLe : p.aRe;
+      if (!this.ikOn[i]) { a.sh.rotation.set(-pitch, L ? p.aLt : p.aRt, a.s * (L ? p.aLa : p.aRa)); a.el.rotation.set(-bent, 0, 0); }
       this.finishArm(i);
-      const grip = Math.max(L ? p.gripL : p.gripR, this.gripHold ? this.gripHold[L ? 'gripL' : 'gripR'] || 0 : 0), F = this.fingers[i];
-      F.f1.rotation.x = -(0.16 + grip * 1.15); F.f2.rotation.x = -(0.22 + grip * 1.45);
-      F.thumb.rotation.set(-0.3 - grip * 0.35, 0, a.s * (-0.55 + grip * 0.3)); F.thumb2.rotation.x = -(0.2 + grip * 0.7);
+      const H = this.hand[i], held = this.gripHold ? this.gripHold[L ? 'gripL' : 'gripR'] || 0 : 0, grip = H.grip ?? Math.max(L ? p.gripL : p.gripR, held);
+      this.fingersTo(i, grip, H.index ?? grip, H.thumb ?? grip, H.spread);
+      // a hand that hangs idle turns its palm to the thigh; an arm that holds something or reaches keeps it as the scene has it
+      const turn = H.turn ?? (held || this.ikOn[i] ? 0 : (0.75 + 0.45 * clamp(1.4 - Math.abs(pitch) * 1.3) * clamp(1.7 - bent * 1.1)) * (1 - 0.35 * grip));
+      a.hand.rotation.set(-H.wrist, -a.s * turn, 0, 'YXZ');
     }
     for (const l of j.legs) {
       const L = l.s > 0, S = L ? 'L' : 'R', i = L ? 0 : 1, pitch = L ? p.lLp : p.lRp;
       l.hip.rotation.set(-pitch, 0, l.s * (L ? p.lLs : p.lRs));
       l.knee.rotation.x = L ? p.lLk : p.lRk; l.ankle.rotation.x = -(L ? p.lLa : p.lRa);
-      half(B['hipH' + S], l.hip); half(B['kneeH' + S], l.knee);
       // the apron is pushed forward by the thigh and swings on after it
       const sp = this.apronSp[i]; sp.target = Math.max(0, pitch) * 0.62 + Math.min(0, pitch) * 0.12; sp.step(Math.min(dt, 0.05));
       B['apron' + S].rotation.x = -clamp(sp.x, -0.3, 1.5);
+      // up on the ball of the foot: the toes stay on the floor
+      const lift = (L ? p.lLa : p.lRa) + (L ? p.lLk : p.lRk) - pitch - p.lean; B['toe' + S].rotation.x = -clamp(lift, 0, 0.8) * 0.8 * (pitch < 0.4 ? 1 : 0);
     }
     // the belly keeps going for a moment when the body stops
     const vy = dt > 1e-4 ? (p.y - this.lastY) / dt : 0; this.lastY = p.y;
     this.bellySp.target = clamp(-vy * 0.02, -0.5, 0.5); this.bellySp.step(Math.min(dt, 0.05));
     B.belly.position.copy(B.belly.userData.restPos); B.belly.position.y += clamp(this.bellySp.x, -0.5, 0.5);
-    // face
-    const m = clamp(p.mouth, 0, 1.3);
-    B.jaw.rotation.x = m * 0.4 - 0.034 * (1 - clamp(m * 5));       // at rest the lips are pressed together a little more than they are sculpted                               // (the sculpt's rest pose is the mouth shut)
-    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.5 + Math.random() * 4; this.blink = p.eye > 1.25 ? 0 : 1; }
+    this._face(dt);
+  }
+  /** curls the fingers of a hand (0 left, 1 right): others = middle, ring and little finger. All 0 (open) .. 1 (fist); spread 0..1 */
+  fingersTo(i, others, index = others, thumb = others, spread = 0) {
+    const F = this.fingers[i], k = i ? -1 : 1;
+    F.f1.rotation.set(-(0.2 + others * 1.15) + 0.12 * spread, 0, -k * 0.13 * spread); F.f2.rotation.x = -(0.26 + others * 1.45) + 0.16 * spread;
+    F.i1.rotation.set(-(0.16 + index * 1.15) + 0.1 * spread, 0, k * 0.17 * spread); F.i2.rotation.x = -(0.22 + index * 1.45) + 0.14 * spread;
+    F.thumb.rotation.set(-0.3 - thumb * 0.5, k * -0.35 * thumb, k * (0.62 - thumb * 0.62 + 0.3 * spread)); F.thumb2.rotation.x = -(0.18 + thumb * 0.7) + 0.12 * spread;
+  }
+
+  // ------------------------------------------------------------------ the face
+  /** the mood of the face: a name of EXPRESSIONS or a blend { smile: 0.5, surprise: 0.4 }; it comes in over `time` seconds and stays. feel() = calm */
+  feel(what = 'calm', k = 1, time = 0.22) {
+    const want = typeof what === 'string' ? { [what]: k } : what || {};
+    for (const m of this.moods) m.to = 0;
+    for (const n in want) { let m = this.moods.find((x) => x.name === n); if (!m) this.moods.push(m = { name: n, k: 0, to: 0 }); m.to = want[n]; }
+    for (const m of this.moods) m.rate = time > 0 ? Math.max(0.05, Math.abs(m.to - m.k)) / time : 1e9;
+    return this;
+  }
+  _face(dt) {
+    const p = this.pose, w = this.w, t = this.t; w.fill(0);
+    // the old numbers: mouth 0..1.3, brow (1 angry, -1 frightened), eye (1 open, 0 shut, over 1 wide)
+    const m = clamp(p.mouth, 0, 1.3), up = clamp(p.brow, 0, 1.4), dn = clamp(-p.brow, 0, 1.4), wd = clamp((p.eye - 1) / 0.6, 0, 1.2), A = this._add || (this._add = {});
+    A.open = m * 0.7; A.ee = 0.5 * m * up; A.upper = 0.12 * m + 0.35 * m * up; A.lower = 0.28 * m * up; A.oo = 0.4 * m * wd * (1 - clamp(up)); A.sneer = up * (0.12 + 0.5 * m); A.browDown = up; A.squint = 0.22 * up * (1 - 0.6 * clamp(wd)); A.browUp = 0.7 * dn + 0.4 * wd * (1 - clamp(up)); A.browSad = 0.4 * dn; A.frown = 0.25 * dn * m + 0.12 * up * (1 - m); A.wide = wd; addShapes(w, A, 1);
+    let talk = this.talk, calm = 1, pupil = 1 - 0.3 * wd * dn;
+    for (let i = this.moods.length - 1; i >= 0; i--) {
+      const q = this.moods[i], d = q.to - q.k; q.k += clamp(d, -q.rate * dt, q.rate * dt); if (q.to === 0 && q.k < 1e-3) { this.moods.splice(i, 1); continue; }
+      const k = q.k, n = q.name; addShapes(w, EXPRESSIONS[n] || EXPRESSIONS.calm, k); calm -= n === 'calm' ? 0 : k; if (n === 'fear' || n === 'scream' || n === 'surprise') pupil -= 0.38 * k; else if (n === 'delight') pupil += 0.16 * k;
+      if (n === 'talk') talk = Math.max(talk, k); else if (n === 'laugh') { const o = 0.13 * k * Math.sin(t * 31); w[IX.open] += o; w[IX.open + NS] += o; } else if (n === 'scream' || n === 'rage') { const o = 0.05 * k * Math.sin(t * 57); w[IX.open] += o; w[IX.open + NS] += o; }
+      else if (n === 'chew') { const c = Math.sin(t * 7.5), o = Math.max(0, c) * 0.16 * k, s = Math.sin(t * 1.9) > 0 ? 0 : NS; w[IX.open] += o; w[IX.open + NS] += o; w[IX.puff + s] += 0.55 * k; }
+    }
+    if (talk > 0.01) {                                             // speech: from sound to sound, the brows with the stress
+      this.talkT -= dt; if (this.talkT < 0) { this.talkT = 0.07 + Math.random() * 0.11; this.phon = Math.random() < 0.12 ? PHON[3] : PHON[(Math.random() * PHON.length) | 0]; this.phonK = 0.6 + Math.random() * 0.6; }
+      const f = this.phonW, r = 1 - Math.exp(-dt * 22); for (let i = 0; i < f.length; i++) f[i] -= f[i] * r; addShapes(f, this.phon, r * this.phonK * talk); for (let i = 0; i < f.length; i++) w[i] += f[i]; const s = 0.35 * talk * Math.max(0, noise1(t * 1.7 + this.seed * 9) - 0.45); w[IX.browUp] += s; w[IX.browUp + NS] += s;
+    }
+    addShapes(w, this.face, 1); calm -= clamp(up + dn + 0.8 * m + 0.5 * wd); if (calm > 0) { addShapes(w, this.quirk, calm); addShapes(w, this.mien, calm); }      // (at rest everybody has a face of their own)
+
+    // lids: blinking, the gaze
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.5 + Math.random() * 4; this.blink = p.eye > 1.25 || w[IX.wide] > 0.6 ? 0 : 1; }
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt * 7);
     const bk = this.blink, blinkK = bk > 0.62 ? smooth((1 - bk) / 0.38) : smooth(bk / 0.62);
     this.dartT -= dt; if (this.dartT < 0) { this.dartT = 0.3 + Math.random() * 1.2; this.dartTo.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08); }
     this.dart.lerp(this.dartTo, 1 - Math.exp(-35 * Math.min(dt, 0.05)));
-    const open = clamp(p.eye * (1 - blinkK), 0, 1.5), lookX = p.lookX + this.dart.x, lookY = p.lookY + this.dart.y;
+    const lookX = p.lookX + this.dart.x, lookY = p.lookY + this.dart.y, hb = IX.half, bb = IX.blink, wb = IX.wide, qb = IX.squint;
     for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? 1 : -1, S = i === 0 ? 'L' : 'R', br = B['brow' + S];
-      br.position.copy(br.userData.restPos); br.position.y += (p.eye - 1) * 0.5 - Math.max(0, p.brow) * 0.32 + Math.max(0, -p.brow) * 0.2; br.position.x -= s * Math.max(0, p.brow) * 0.12;
-      br.rotation.set(0, 0, s * p.brow * 0.42);
-      // lids: the rest pose is half shut; they follow the gaze up and down, and an angry brow presses the upper one
-      const up = lerp(0.62, -0.15, clamp(open)) - Math.max(0, open - 1) * 0.7 + Math.max(0, p.brow) * 0.14 - lookY * 0.16 * clamp(open);
-      const dn = lerp(-0.26, -0.07, clamp(open)) + Math.max(0, open - 1) * 0.2 - Math.max(0, p.brow) * 0.1;
-      const lu = B['lidU' + S], ld = B['lidD' + S];
-      lu.quaternion.copy(lu.userData.rest).multiply(_q2.setFromEuler(_e.set(up, 0, s * Math.max(0, p.brow) * 0.22)));
-      ld.quaternion.copy(ld.userData.rest).multiply(_q2.setFromEuler(_e.set(dn, 0, 0)));
-      aimEye(this.eyes[i].mat, lookX * 0.6 - s * 0.1, lookY * 0.5, 0.24 - up);
+      const o = i * NS, s = i ? -1 : 1, shut = clamp(Math.max(1 - clamp(p.eye), blinkK, w[bb + o] + w[hb + o] * 0.5) + Math.max(0, -lookY) * 0.16), wide = clamp(w[wb + o] + Math.max(0, lookY) * 0.25, 0, 1.25) * (1 - shut);
+      w[hb + o] = shut < 0.5 ? shut * 2 : 2 - shut * 2; w[bb + o] = shut < 0.5 ? 0 : shut * 2 - 1; w[wb + o] = wide; w[qb + o] = clamp(w[qb + o], 0, 1.1) * (1 - shut) * (1 - 0.5 * clamp(wide));
+      aimEyes(this.eyeMat, i, lookX * 0.6 - s * 0.1, lookY * 0.5, lerp(0.45 + 0.28 * wide - 0.1 * w[qb + o], -0.35, shut));
+    }
+    for (let i = 0; i < w.length; i++) w[i] = clamp(w[i], -0.2, 1.25);
+    const U = this.eyeMat.userData.uniforms.uPupil, P0 = this.pupil0 ?? (this.pupil0 = U.value); U.value = P0 * clamp(pupil, 0.5, 1.3);
+    if (this.skin.visible && this.now < 2) for (let k = 0; k < 2; k++) { const L = this.levels[k]; if (L.head && (k === this.now || k === this.now + 1 || this.now < 0)) this._morph(L); }
+  }
+  _morph(L) { const w = this.w, o = L.w; let d = 0; for (let i = 0; i < w.length; i++) { const x = Math.abs(w[i] - o[i]); if (x > d) d = x; } if (d < 0.004) return; o.set(w); poseHead(L.mesh.geometry, L.head, w); }
+
+  // ------------------------------------------------------------------ the small bones
+  _follow() {
+    const B = this.B;
+    for (let i = 0; i < 2; i++) {
+      const S = i ? 'R' : 'L', s = i ? -1 : 1, a = this.j.arms[i], l = this.j.legs[i]; half(B['shH' + S], a.sh); half(B['elH' + S], a.el); half(B['hipH' + S], l.hip); half(B['kneeH' + S], l.knee);
+      // the forearm turns with the hand, more and more towards the wrist
+      const q = a.hand.quaternion, mid = -s * 1.35; let tw = 2 * Math.atan2(q.y, q.w); while (tw < mid - Math.PI) tw += Math.PI * 2; while (tw > mid + Math.PI) tw -= Math.PI * 2; B['foA' + S].rotation.y = tw / 3; B['foB' + S].rotation.y = tw * 2 / 3;
+      // the apron lies on the thigh when this comes up, and falls again from the knee; how far it swings is up to whoever moves it
+      const d = _v5.set(0, -1, 0).applyQuaternion(l.hip.quaternion), th = Math.atan2(d.z, Math.max(-d.y, -0.6)), base = -clamp(Math.max(0, th) * 0.62 + Math.min(0, th) * 0.12, -0.3, 1.5), swing = clamp(B['apron' + S].rotation.x - base, -0.35, th > 0.15 ? 0.05 : 0.3), [A, K] = this.ap[i];
+      const x = Math.max(0, th); A.rotation.set(-(x * (0.8 + 0.2 * smooth((x - 0.4) / 0.6)) + Math.min(0, th) * 0.3) + swing * 0.7, 0, Math.asin(clamp(d.x, -1, 1)) * 0.55); K.rotation.x = x * smooth((x - 0.5) / 0.7) - swing * 0.4;
     }
   }
   /** after a shoulder / elbow has been posed (by angles or by IK): collar bone and the volume-keeping helpers */
@@ -233,7 +276,6 @@ export class Human {
     const d = _v5.set(0, -1, 0).applyQuaternion(a.sh.quaternion);
     const lift = clamp((d.y + 0.35) / 1.35, 0, 1), fwd = clamp(d.z, -1, 1);
     B['clav' + S].rotation.set(0, a.s * fwd * -0.28, a.s * lift * 0.5);
-    half(B['shH' + S], a.sh); half(B['elH' + S], a.el);
   }
 
   /**
@@ -262,7 +304,6 @@ export class Human {
     const f = _v5.copy(t).addScaledVector(u, -A).normalize();
     f.applyQuaternion(_q1.copy(a.sh.quaternion).invert());
     a.el.quaternion.setFromUnitVectors(DOWN, f);
-    const S = i === 0 ? 'L' : 'R'; half(this.B['shH' + S], a.sh); half(this.B['elH' + S], a.el);
   }
   /**
    * The same for a leg: put an ankle at a world position (a boot on a rung, a pipe, a wall). side: +1 left / -1 right. pole: a
@@ -270,7 +311,7 @@ export class Human {
    * sole is the other way. Call after apply(), every frame it is wanted (apply() poses the leg by angles again).
    */
   step(side, target, pole = null, toe = null, up = null, ease = 0) {
-    const i = side > 0 ? 0 : 1, l = this.j.legs[i], S = i === 0 ? 'L' : 'R', parent = l.hip.parent; parent.updateWorldMatrix(true, false);
+    const i = side > 0 ? 0 : 1, l = this.j.legs[i], parent = l.hip.parent; parent.updateWorldMatrix(true, false);
     const inv = _m1.copy(parent.matrixWorld).invert(), t = _v1.copy(target).applyMatrix4(inv).sub(l.hip.position);
     const A = l.knee.position.length(), Bn = l.ankle.position.length();
     let d = t.length(), dn = clamp(d, Math.abs(A - Bn) + 0.05, A + Bn - 0.02);
@@ -283,7 +324,6 @@ export class Human {
     l.hip.quaternion.setFromUnitVectors(DOWN, u);
     const f = _v5.copy(t).addScaledVector(u, -A).normalize().applyQuaternion(_q1.copy(l.hip.quaternion).invert());
     l.knee.quaternion.setFromUnitVectors(DOWN, f);
-    half(this.B['hipH' + S], l.hip); half(this.B['kneeH' + S], l.knee);
     if (toe) {      // the foot: its toes (+z) along toe, its top (+y) as near up as that allows
       l.ankle.parent.updateWorldMatrix(true, false); const z = _v1.copy(toe).normalize(), x = _v2.crossVectors(up || _v3.set(0, 1, 0), z).normalize(), y = _v3.crossVectors(z, x);
       l.ankle.quaternion.setFromRotationMatrix(_m1.makeBasis(x, y, z)).premultiply(l.ankle.parent.getWorldQuaternion(_q1).invert());
