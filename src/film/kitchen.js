@@ -12,6 +12,7 @@ import * as PR from '../world/props.js';
 import * as K from '../game/lapkit.js';
 import { V, TAU, H2, GRAV, mesh, propMesh, win, Solid, Falling, Blow, Stack } from './stage.js';
 import * as FP from './props.js';
+import { Actor, HOLD, discBody, legsBody, handsBody } from './actor.js';
 import { clamp, lerp, smooth, damp, ease } from '../engine/util.js';
 
 const _f = {}, _g = {}, _v = V(), _w = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -56,16 +57,17 @@ export function buildKitchenFilm(game, X) {
   // From the table's east end, where the dish man has let the tray fall, round its corner and straight down the aisle to the flour at the west wall: that
   // is in the picture from the first straight yard
   const SV = 25, PS = new Path([{ x: 71, z: -47 }, { x: 69.5, z: AS, r: 15 }, { x: -103, z: AS }]), sx = (x) => PS.nearest(x, AS), S_END = sx(-92.5);
+  PS.lw = 3.1; PS.half = 1.15;      // (he has the whole aisle to carve in: the lines are nearly twice as far apart - and there is a tray under him)
   const R1 = { hz: [] }, solid = (o) => { const h = new Solid(game, PS, o); R1.hz.push(h); hazards.push(h); return h; };
   // --- the ramp: somebody has leaned the pasta board on a crate. Up it, and over everything behind it - or past it on the left
-  const RAMP = { s: sx(4), w: 3.5, len: 8.6, rise: 2.7 }; let run = 0;
-  const rampM = mesh((b) => { run = FP.board(b, { w: RAMP.w, len: RAMP.len, rise: RAMP.rise }); K.crate(b, 0, 0, Math.sqrt(RAMP.len ** 2 - RAMP.rise ** 2) + 1.2, { w: 4.6, h: 2.9, d: 3.6, ry: 0.07, kind: null, mark: 'tomato', seed: 5 }); });
-  const ramp = solid({ s: RAMP.s, id: 'ramp', lat: 0.3, mesh: rampM, boxes: [{ x0: -RAMP.w / 2, x1: RAMP.w / 2, y0: 0, y1: RAMP.rise, z0: 0, z1: run, ramp: [0.1, RAMP.rise], launch: 1.0 }], lanes: [], noClose: true });
+  const RAMP = { s: sx(4), w: 5.0, len: 9.4, rise: 3.0 }; let run = 0;
+  const rampM = mesh((b) => { run = FP.board(b, { w: RAMP.w, len: RAMP.len, rise: RAMP.rise }); K.crate(b, 0, 0, Math.sqrt(RAMP.len ** 2 - RAMP.rise ** 2) + 1.2, { w: 5.4, h: 3.1, d: 3.6, ry: 0.07, kind: null, mark: 'tomato', seed: 5 }); });
+  const ramp = solid({ s: RAMP.s, id: 'ramp', lat: 0.2, mesh: rampM, boxes: [{ x0: -RAMP.w / 2, x1: RAMP.w / 2, y0: 0, y1: RAMP.rise, z0: 0, z1: run, ramp: [0.1, RAMP.rise], launch: 1.0 }], lanes: [], noClose: true });
   // --- behind it: the vegetables' crates it was all standing on, across the middle and the right
-  const crates = solid({ s: RAMP.s + run + 7.5, id: 'crates', lat: 1.0, mesh: mesh((b) => { K.crate(b, 0.6, 0, 0, { ry: 0.12, kind: 'tomato', seed: 3 }); K.crate(b, -3.9, 0, 0.7, { ry: -0.2, w: 5, kind: 'pepper', seed: 6 }); }), boxes: [{ x0: -5.4, x1: 2.7, y0: 0, y1: 4.2, z0: -2.2, z1: 2.8 }] });
+  const crates = solid({ s: RAMP.s + run + 8.5, id: 'crates', lat: 2.2, mesh: mesh((b) => { K.crate(b, 0.6, 0, 0, { ry: 0.12, kind: 'tomato', seed: 3 }); K.crate(b, -4.6, 0, 0.7, { ry: -0.2, w: 5, kind: 'pepper', seed: 6 }); }), boxes: [{ x0: -6.6, x1: 3.2, y0: 0, y1: 4.2, z0: -2.2, z1: 2.8 }] });
   // --- the stock pot: knocked off the pasta counter as he flies by, it comes down on the floor and rolls across
   const POT = { s: sx(-35), r: 1.8, half: 1.7, y: L.B.top + 1.7, fall: 1.72 }, potM = propMesh('stockpot'), potG = new THREE.Group(); potG.add(potM);
-  const potLat = (tti) => -1.3 - 7.2 * tti, POT_T = Math.sqrt((2 * (POT.y - POT.r)) / GRAV);
+  const potLat = (tti) => -1.5 - 7.6 * tti, POT_T = Math.sqrt((2 * (POT.y - POT.r)) / GRAV);
   const potY = (tti) => { const t = POT.fall - tti; if (t < 0) return POT.y; if (t < POT_T) return POT.y - 0.5 * GRAV * t * t; const b = t - POT_T, T1 = 0.24; return POT.r + (b < T1 ? 0.5 * GRAV * b * (T1 - b) : 0); };
   const pot = solid({ s: POT.s, id: 'stockpot', still: false, mesh: potG, how: 'spin', boxes: (tti) => { const x = -potLat(tti), y = potY(tti); return [{ x0: x - POT.r * 0.85, x1: x + POT.r * 0.85, y0: y - POT.r, y1: y + POT.r * 0.8, z0: -POT.half, z1: POT.half }]; },
     move(tti) { const t = POT.fall - tti, x = -potLat(Math.min(tti, POT.fall)), y = potY(tti); potG.position.set(x, y, 0); potM.rotation.set(H2, 0, 0); potG.rotation.set(0, 0, t < 0 ? -H2 * 0 : (x / POT.r) * 1.0 * smooth(t / 0.3)); if (t < 0) { potM.rotation.set(0, 0, 0); potG.position.y = POT.y; } else potM.rotation.set(H2 * smooth(t / 0.2), 0, 0);
@@ -76,16 +78,60 @@ export function buildKitchenFilm(game, X) {
   const tuna = solid({ s: sx(TUNA_X), id: 'tuna', lat: 0, mesh: tunaM, how: 'bonk', still: false, boxes: (tti) => { const y = tti > -0.1 ? tunaY(Math.max(0, tti)) : 3.75; return [{ x0: -9.6, x1: 7.6, y0: y - 2.5, y1: y + 2.6, z0: -1.6, z1: 1.6 }]; },
     move(tti) { const t = -tti, y = tti > 0 ? tunaY(tti) : Math.max(1.9, 3.75 - 42 * tti * tti); tunaM.position.set(0, y, 0); tunaM.rotation.set(0.05 * Math.sin(tti * 7), 0.05 * Math.sin(tti * 3.1), tti > 0 ? 0.06 * Math.sin(tti * 5) : 0.12 * Math.exp(-6 * t) * Math.sin(t * 24)); if (t > 0.22 && !this.fell) { this.fell = true; au()?.sfx('splat', 1.2); au()?.sfx('thud', 1); } }, restore() { this.fell = false; } });
   // --- a pyramid of tinned tomatoes by the wall: straight through it, if he likes
-  const CANS = { s: sx(-73), lat: -1.75 }, canAt = PS.at(CANS.s, {}), pile = [];
-  for (let r = 0, n = 5; n > 0; r++, n--) for (let i = 0; i < n; i++) pile.push({ name: 'can', p: V(canAt.x, 0.86 + r * 1.72, canAt.z + canAt.rz * CANS.lat + (i - (n - 1) / 2) * 1.72), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), i * 1.7 + r), tint: (i + r) % 3 === 1 ? 0xffd9a0 : undefined });
+  const CANS = { s: sx(-73), lat: -3.4 }, canAt = PS.at(CANS.s, {}), pile = [];
+  for (let r = 0, n = 4; n > 0; r++, n--) for (let i = 0; i < n; i++) pile.push({ name: 'can', p: V(canAt.x, 0.86 + r * 1.72, canAt.z + canAt.rz * CANS.lat + (i - (n - 1) / 2) * 1.72), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), i * 1.7 + r), tint: (i + r) % 3 === 1 ? 0xffd9a0 : undefined });
   const canStack = new Stack(game, pile); canStack.visible = false;
-  const cans = solid({ s: CANS.s, id: 'cans', lat: CANS.lat, soft: true, boxes: [{ x0: -4.2, x1: 4.2, y0: 0, y1: 3.2, z0: -0.9, z1: 0.9 }], lanes: [], noClose: true,
+  const cans = solid({ s: CANS.s, id: 'cans', lat: CANS.lat, soft: true, boxes: [{ x0: -3.3, x1: 3.3, y0: 0, y1: 3.2, z0: -0.9, z1: 0.9 }], lanes: [], noClose: true,
     smash(g, c) { const p = mouse.root.position; canStack.burst(V(p.x, 0.8, p.z), V(c.frame.fx * 30, 0, c.frame.fz * 30), 1.15); au()?.sfx('clang', 1); au()?.sfx('crash', 0.9); g.stop(0.05); dir.impact(0.45, 0, 0.2); g.burst = 1; navigator.vibrate?.(30); g.fx.sparks(p.x, 1.2, p.z, 10); } });
   cans.onShow = () => { canStack.visible = true; }; cans.onHide = () => { canStack.visible = false; }; cans.restore = () => canStack.reset();
   // --- the flour of the week, against the far wall: the end of the ride
   const FLX = -99.5, sacks = [];
   { let i = 0; for (const [y, xs, zs] of [[0, [0], [-9.2, -4.6, 0, 4.6, 9.2]], [2.2, [-0.5], [-6.9, -2.3, 2.3, 6.9]], [4.35, [-0.8], [-4.6, 0, 4.6]], [6.5, [-1.0], [-2.3, 2.3]]]) for (const x of xs) for (const z of zs) { sacks.push({ name: 'flourSack', p: V(FLX + x + 0.25 * Math.sin(i * 2.3), y + 1.12, AS + z), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), H2 + 0.12 * Math.sin(i * 1.7) + (i % 2 ? Math.PI : 0)), tint: [0xffffff, 0xf4ead4, 0xfff6e2][i % 3], mid: Math.abs(z) < 4.7 }); i++; } }
   const pileMid = new Stack(game, sacks.filter((s) => s.mid)), pileSide = new Stack(game, sacks.filter((s) => !s.mid)); pileMid.visible = pileSide.visible = false;
+
+  // ------------------------------------------------------------------ the people of the ride
+  const cast = game.cast, rat = mouse.root.position, chef = new Actor(game, X.chef.h, { voice: 'chef', seed: 3, standing: true, power: 1.3, rest: 'idle_a' });
+  const trayMan = new Actor(game, cast.waiterA(), { voice: 'waiter', seed: 5 }), plateMan = new Actor(game, cast.waiterK(), { voice: 'waiter', seed: 8 }), potMan = new Actor(game, cast.cookE(), { voice: 'cook', seed: 12 });
+  const tunaN = new Actor(game, cast.handC(), { voice: 'handB', seed: 21 }), tunaS = new Actor(game, cast.handA(), { voice: 'handA', seed: 34 });
+  const folk = [chef, trayMan, plateMan, potMan, tunaN, tunaS];
+  // --- THE CHEF has turned from the table with his iron pan: he sees what comes round the corner, and brings it down
+  const PAN = { r: 2.15, m: mesh((b) => PR.fryingPan(b, 0, -0.2, 0, { r: 2.15, color: 0x3a3a44, metal: 0.85, rough: 0.34 })) }, panIn = () => chef.hold('R', PAN.m, HOLD.pan(PAN.r + 2.1));
+  PAN.tool = { tip: () => chef.tip('R', [0, -0.3, 0]), body: discBody(PAN.m, PAN.r) };
+  const slammed = (g, x, z, k = 1) => { au()?.sfx('pan', 1.2 * k); au()?.sfx('clang', 1.1 * k); au()?.sfx('thud', k); dir.impact(0.7 * k, 0, 0.5 * k); g.stop(0.035); navigator.vibrate?.(35); g.fx.dust(x, 0, z, 14, 9, 0.9); g.fx.sparks(x, 0.4, z, 16); D.blast(V(x, 0, z), 13, 20 * k); };
+  const slam1 = chef.blow(PS, { s: sx(41), id: 'slam1', lat: 1.75, lanes: [0, 1], clip: 'smash_a', time: 1.25, step: 9, y: 0.3, tool: PAN.tool, until: 0.5, onWind: () => chef.say('FERMATI!', { key: 'slam1' }), onHit(g) { const p = chef.blowAt; slammed(g, slam1.T.x, slam1.T.z); } }); R1.hz.push(slam1); hazards.push(slam1);
+  // --- THE WAITER with half the dining room's plates in his arms: he stops dead, one foot either side of whatever that was - and lets go
+  const PLN = 11, platesM = mesh((b) => { for (let i = 0; i < PLN; i++) { b.push([0.1 * Math.sin(i * 2.1), i * 0.34, 0.1 * Math.cos(i * 1.7)]); PR.plate(b, 0, 0, 0, { r: 1.6 }); b.pop(); } }), platesG = new THREE.Group(); platesG.add(platesM); platesG.visible = false; scene.add(platesG);
+  const PLS = { s: sx(16), x: 16, tip: 0, gone: false }, plHand = { L: V(), R: V() };
+  const legs = new Blow(game, PS, { s: PLS.s, id: 'legs', lanes: [-1, 1], kind: 'lane', how: 'spin', lead: 60, tele: 1.1, zone: [1.6, 1.6], body: legsBody(plateMan, 1.0), restore() { PLS.gone = false; PLS.t = 0; } }); R1.hz.push(legs); hazards.push(legs);
+  const tuG = { N: V(), S: V(), N2: V(), S2: V() };
+  const rideCast = (g, c, dt) => {
+    const s = c.s, t = PLS.t = (PLS.t || 0) + dt, m1 = plateMan.m, tti = (PLS.s - s) / SV;
+    // (they are all where they are before he comes round the corner: nobody arrives on a mark)
+    if (!plateMan.on) { plateMan.enter(PLS.x - 9.5, AS + 1.2, H2, 'walk_a'); m1.walkTo(PLS.x, AS, { speed: 9, face: H2 }); platesG.visible = true; PLS.gone = false; }
+    if (!potMan.on) { potMan.enter(-34.5, L.B.z1 - 1 + 4.0, Math.PI, 'idle_hips'); }
+    if (!tunaN.on) { tunaN.enter(TUNA_X, AS - 12.4, 0, 'idle_a'); tunaS.enter(TUNA_X, AS + 11.6, Math.PI, 'idle_a'); }
+    chef.look(rat); if (slam1.passed && !chef.after && s > slam1.sHit + 14) { chef.after = true; chef.m.walkAlong([[4, AS - 5], [-40, AS - 1], [-66, AS + 1]], { style: 'run_a', speed: 30 }); }
+    // the waiter: his eyes on the plates - then on what is coming
+    const seen = tti < 1.25; m1.lookAt(seen ? rat : null, 1);
+    if (seen && !PLS.seen) { PLS.seen = true; plateMan.say('ODDIO, UN TOPO!', { key: 'pl', life: 0.9 }); m1.flinch(rat, 1); }
+    if (tti < 0.75 && !PLS.stride) { PLS.stride = true; m1.play(plateMan.has('stride_over', 'startle_a'), { fade: 0.16, ...(m1.lib.has('stride_over') ? { marker: 'over', by: 0.7 } : {}) }); }
+    if (!PLS.gone) {
+      const wob = PLS.stride ? smooth((0.75 - tti) / 0.4) : 0, y = 12.4 + 1.2 * wob, z = 4.6 + 0.8 * wob; m1.toWorld(1.35, y, z, plHand.L); m1.toWorld(-1.35, y, z, plHand.R); m1.handTo('L', plHand.L, { rate: 16 }); m1.handTo('R', plHand.R, { rate: 16 });
+      const hl = m1.handPos('L', _v), hr = m1.handPos('R', _w); platesG.position.set((hl.x + hr.x) / 2, (hl.y + hr.y) / 2 + 0.55, (hl.z + hr.z) / 2); platesG.rotation.set(0.05 * Math.sin(t * 7), m1.yaw, 0.04 * Math.sin(t * 5.3) + wob * 0.35 * Math.sin(tti * 16));
+      if (tti < 0.28) {      // --- he lets go
+        PLS.gone = true; platesG.visible = false; m1.handTo('L', null); m1.handTo('R', null); m1.shape('L', 'open'); m1.shape('R', 'open'); au()?.sfx('plates', 1.1); plateMan.say('I PIATTI!', { key: 'pl2', quiet: true });
+        for (let i = 0; i < PLN; i++) { const sd = i % 2 ? 1 : -1, k = i / PLN; D.spawn('plate', V(platesG.position.x + 0.2 * i, platesG.position.y + i * 0.34, platesG.position.z + 0.12 * sd), V(3 + 13 * D.rnd(), 3 + 10 * k, sd * (5 + 12 * D.rnd())), V((D.rnd() - 0.5) * 14, (D.rnd() - 0.5) * 10, (D.rnd() - 0.5) * 14), {}); }
+      }
+    }
+    // the cook at the pasta counter jumps - his elbow, the stock pot
+    const tp = (pot.sHit - s) / SV; if (tp < POT.fall + 0.32 && !PLS.pot) { PLS.pot = true; potMan.m.play(potMan.has('startle_back', 'startle_a'), { fade: 0.12 }); potMan.say('MADONNA!', { key: 'pm' }); } potMan.look(tp < POT.fall + 0.5 ? rat : null);
+    // the two with the tuna: it hangs in their hands, and it is slipping
+    const tt = (tuna.sHit - s) / SV, y = tt > 0 ? tunaY(tt) : 3.75, held = tt > -0.12; tunaN.look(tt < 2.2 ? rat : tunaS.pos); tunaS.look(tt < 2 ? rat : tunaN.pos);
+    if (tt < 1.75 && !PLS.tuna) { PLS.tuna = true; tunaS.say('ATTENZIONE!', { key: 'tu', role: 'waiter' }); for (const a of [tunaN, tunaS]) if (a.m.lib.has('heave_slip')) a.m.play('heave_slip', { marker: 'low', by: tt, fade: 0.25 }); }
+    if (held) { for (const [a, d, k] of [[tunaN, -1, 'N'], [tunaS, 1, 'S']]) { const z = AS + d * 8.3; tuG[k].set(TUNA_X - 1.5, y - 0.9, z); tuG[k + '2'].set(TUNA_X + 1.5, y - 0.9, z); a.m.handTo(d < 0 ? 'R' : 'L', tuG[k], { rate: 14 }); a.m.handTo(d < 0 ? 'L' : 'R', tuG[k + '2'], { rate: 14 }); a.m.lean(0, y < 8 ? 0.5 : 0.15); } }
+    else if (!PLS.tunaOff) { PLS.tunaOff = true; for (const a of [tunaN, tunaS]) { a.m.handTo('L', null); a.m.handTo('R', null); a.m.play(a.has('startle_back', 'startle_a'), { fade: 0.15 }); } }
+  };
+  const rideReset = () => { for (const k of ['seen', 'stride', 'pot', 'tuna', 'tunaOff']) PLS[k] = false; PLS.gone = false; chef.after = false; platesG.visible = false; };
 
   const SCAM = { ...CAM, dist: 13.5, height: 9.4, ahead: 24, lookY: 2.6, fovH: 46, follow: 0.7, followY: 0.45, lag: 8, vmax: 92 };
   const SCAM0 = { ...SCAM, dist: 11, height: 8.2, fovH: 50, lookY: 1.6, ahead: 16 };
@@ -106,7 +152,7 @@ export function buildKitchenFilm(game, X) {
     onLaunch(g, c) { const p = mouse.root.position; au()?.sfx('whoosh', 1.1); g.burst = 1; dir.punch(7); g.fx.streaks(p.x, p.y, p.z, c.frame.fx, c.frame.fz, 6); sled.spin = 9; },
     leave() { pl.soft = 1; sled.spinHim = 0; },
   });
-  ride.hazards.push(ramp, crates, pot, tuna, cans);
+  ride.hazards.push(slam1, legs, ramp, crates, pot, tuna, cans);
 
   // ================================================================== II. THE GHOST
   // Into the sacks: everything is white. Two eyes open in it.
@@ -182,15 +228,23 @@ export function buildKitchenFilm(game, X) {
   const clips = [ride, ghost, chase];
   return {
     clips, hazards, sled, path: PS, ride, ghost, chase, cam0: SCAM0, land: V(71, 0, -46.5), wine: { x: wine.position.x, z: wine.position.z, across: 2.95, along: 3.6 },
+    /** the chef has turned round from the table, the pan in his hand: he stands in the aisle and sees it come */
+    chefIn(g) { X.CH.mode = 'hunt'; X.chef.show?.(null); chef.enter(29.5, AS - 4.2, H2 - 0.1, 'idle_hips'); panIn(); },
     /** the end of the bowl's throw (chaos.js): the tray, let go by the dish man, comes down spinning just in time. t: seconds till he lands in it */
     pre(g, t) {
-      const T = 0.62, L0 = this.land; if (t > T) { sled.root.visible = false; return; }
+      if (t < 0.5 && !chef.on) { this.chefIn(g); trayMan.enter(75.6, -37.5, -H2 - 0.5, 'idle_a'); }
+      if (t < 0.45 && !this.fright) { this.fright = true; trayMan.m.play(trayMan.has('startle_back', 'startle_a'), { fade: 0.1 }); trayMan.say('IL MIO VASSOIO!', { key: 'tray' }); } if (trayMan.on) trayMan.look(rat);
+      const T = 0.62, L0 = this.land; if (t > T) { sled.root.visible = false; this.fright = false; return; }
       const u = clamp(1 - t / T), drop = u < 0.55 ? 1 - (u / 0.55) ** 2 : 0, ring = u >= 0.55 ? (1 - u) / 0.45 : 1;
       sled.root.visible = true; sled.yaw = 3 + u * 11; sled.mesh.rotation.y = sled.yaw; sled.root.position.set(lerp(L0.x + 4.5, L0.x, smooth(u / 0.6)), 7.5 * drop + (u >= 0.55 ? 0.25 * ring : 0), lerp(L0.z + 6, L0.z, smooth(u / 0.6))); sled.root.rotation.set(0.5 * drop + 0.2 * ring * Math.sin(u * 40), 0, 0.4 * drop + 0.2 * ring * Math.cos(u * 40));
       if (u >= 0.55 && !this.rang) { this.rang = true; au()?.sfx('trayDrop', 1); } if (u < 0.5) this.rang = false;
     },
-    update(g, dt) { const c = g.clip; if (on && !clips.includes(c) && c?.name !== 'bowl' && c?.name !== 'traffic') staging(false); rackMove(dt); if (!clips.includes(c) && c?.name !== 'traffic') mouse.flour = 0; if (c !== ride && c !== ghost && c?.name !== 'bowl') sled.root.visible = false; },
-    reset() { for (const h of hazards) h.reset(-999, game); sled.reset(); canStack.reset(); canStack.visible = false; pileMid.reset(); pileSide.reset(); on = true; staging(false); for (const R of RK.list) { R.t = -1; R.chL.visible = true; } mouse.flour = 0; game.app.gfx.look.flash = 0; },
+    folk,
+    update(g, dt) {
+      const c = g.clip; if (c === ride) { if (!chef.on) this.chefIn(g); rideCast(g, ride, dt); } else if (c?.name === 'bowl' && chef.on) chef.look(rat);
+      for (const a of folk) a.update(dt);
+      if (on && !clips.includes(c) && c?.name !== 'bowl') { for (const a of folk) a.leave(); platesG.visible = false; } if (on && !clips.includes(c) && c?.name !== 'bowl' && c?.name !== 'traffic') staging(false); rackMove(dt); if (!clips.includes(c) && c?.name !== 'traffic') mouse.flour = 0; if (c !== ride && c !== ghost && c?.name !== 'bowl') sled.root.visible = false; },
+    reset() { for (const a of folk) a.leave(); rideReset(); this.fright = false; for (const h of hazards) h.reset(-999, game); sled.reset(); canStack.reset(); canStack.visible = false; pileMid.reset(); pileSide.reset(); on = true; staging(false); for (const R of RK.list) { R.t = -1; R.chL.visible = true; } mouse.flour = 0; game.app.gfx.look.flash = 0; },
     restart() { this.reset(); }, reroll() {},
   };
 }
