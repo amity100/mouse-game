@@ -36,7 +36,7 @@ export function encode(M, def) {
   const m = { n, fps: +rate.toFixed(4), ...(loop ? { loop: 1 } : {}), ...(M.meta.travel ? { v: +M.meta.travel.toFixed(3) } : {}), ...(moves ? { moves: 1 } : {}), ...(M.rig.name !== 'adult' ? { rig: M.rig.name } : {}), up: UP, uq: UQ, on };
   if (Object.keys(M.marks).length) m.marks = Object.fromEntries(Object.entries(M.marks).map(([k, t]) => [k, +(tk && k === key ? Math.round(tk * rate) / rate : t).toFixed(3)]));
   if (M.meta.travel && loop) m.mid = [0, 1].map((s) => passing(M, s));
-  for (const k of ['tags', 'desc', 'grip', 'face', 'seat', 'tip', 'hands', 'dir', 'then', 'high', 'info']) { const v = def[k] ?? M.meta[k]; if (v !== undefined) m[k] = v; }
+  for (const k of ['aka', 'tags', 'desc', 'grip', 'face', 'seat', 'tip', 'hands', 'dir', 'then', 'high', 'low', 'info']) { const v = def[k] ?? M.meta[k]; if (v !== undefined) m[k] = v; }
   return { m, bytes: Uint8Array.from(bytes) };
 }
 export async function buildAll({ only = null, log = console.log } = {}) {

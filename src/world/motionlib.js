@@ -75,14 +75,14 @@ export class Clip {
 }
 
 export class MotionLibrary {
-  constructor() { this.clips = {}; }
+  constructor() { this.clips = {}; this.aka = {}; }
   static async load(url = 'motion.pack') { const r = await fetch(url); if (!r.ok) throw new Error('could not load ' + url); let b; if (url.split('?')[0].endsWith('.txt')) { const s = atob((await r.text()).trim()); b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); } else b = new Uint8Array(await r.arrayBuffer()); return new MotionLibrary().parse(b); }
   parse(b) {
     if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); const jl = b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24), J = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl)));
-    for (const [k, m] of Object.entries(J.clips)) this.clips[k] = new Clip(k, m, b, 4 + jl); return this;
+    for (const [k, m] of Object.entries(J.clips)) { const c = this.clips[k] = new Clip(k, m, b, 4 + jl); for (const a of m.aka || []) this.aka[a] = c; } return this;
   }
-  has(name) { return !!this.clips[name]; }
-  get(name) { const c = this.clips[name]; if (!c) throw new Error('no clip ' + name); return c.q ? c : c.open(); }
+  has(name) { return !!(this.clips[name] || this.aka[name]); }
+  get(name) { const c = this.clips[name] || this.aka[name]; if (!c) throw new Error('no clip ' + name); return c.q ? c : c.open(); }
   names(tag) { return Object.keys(this.clips).filter((k) => !tag || this.clips[k].tags.includes(tag)); }
   /** one of the clips with this tag, the same one for the same number (a person's seed), so neighbours differ (null: there is none) */
   pick(tag, seed = 0) { const l = this.names(tag); if (!l.length) return null; return l[(((seed * 2654435761) >>> 0) + seed) % l.length]; }

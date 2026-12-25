@@ -8,7 +8,7 @@ import { Take } from './bvh.mjs';
 import { fileOf } from './fetch.mjs';
 import { Motion, FPS } from './motion.mjs';
 import { RIGS, LEG, fk, BI } from './rig.mjs';
-import { solveArm, pushOut, clavOf } from './ik.mjs';
+import { solveArm, pushOut, clavOf, flatHand } from './ik.mjs';
 import { lockFeet, contacts } from './feet.mjs';
 import { add, sub, mul, mad, dot, cross, len, norm, dist, clamp, lerp, ss, vlerp, qmul, qconj, qrot, qnorm, qy, qz, qyaw, qeuler, qfromEuler, qbasis, qdot, qslerp, qlog } from './mathq.mjs';
 
@@ -130,6 +130,7 @@ export function retarget(id, o = {}) {
       { const v = sub(ps, b.srcPalm), d = len(v); pull(vlerp(p, add(palm(b), v), 0.5 + 0.5 * it), near(d, 0.8, 1.5)); }                       // the other hand
       { const v = sub(ps, b.srcE), d = len(v); pull(add(b.E, mul(norm(v), d + 0.35)), near(d, 0.8, 1.1) * 0.8); }                            // the other elbow (folded arms)
       { const v = sub(ps, hd), d = len(v); pull(add(HC, mul(norm(v), d + (rig.head.r - 1.25))), near(d, 1.7, 1.3)); }                      // the face
+      if (o.floor !== false) { const h = ps[1] - y0; pull([ps[0], Math.max(0.42, h), ps[2]], near(h, 0.7, 0.9)); }                          // the floor
       for (let l = 0; l < 2; l++) {                                                                                                         // a thigh
         const LS = l ? 'Right' : 'Left', h = P(LS + 'UpLeg', f), kn = P(LS + 'Leg', f), ax = sub(kn, h), t = clamp(dot(sub(ps, h), ax) / dot(ax, ax), 0.25, 1), c = mad(h, ax, t), v = sub(ps, c), d = len(v);
         const oh = add(m.getP(f), qrot(R[0], rig.off[l ? 16 : 13])), ok = kneeOf(rig, oh, m.getFp(f, l), m.getKn(f, l)), oc = vlerp(oh, ok, t); pull(add(oc, mul(norm(v), d + (rig.thighR - 0.9))), near(d, 1.2, 0.8));
@@ -138,6 +139,7 @@ export function retarget(id, o = {}) {
       a.W = pushOut(rig, W, R, a.W, rig.foreR * 0.9); a.E = pushOut(rig, W, R, a.E, rig.armR * 0.75);
     }
     for (const a of arm) {
+      if (o.floor !== false && a.W[1] < 3.2) { a.W[1] = Math.max(a.W[1], 0.6); a.hq = flatHand(a.W, a.hq); }
       const x = solveArm(rig, a.shP, a.CQ, a.W, a.E, a.zr, a.hq, a.sg), L = a.s ? 'R' : 'L';
       m.setQ(f, 'clav' + L, a.cl); m.setQ(f, 'sh' + L, x.sh); m.setQ(f, 'el' + L, x.el); m.setQ(f, 'hand' + L, x.hand);
     }
