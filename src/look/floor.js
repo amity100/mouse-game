@@ -35,7 +35,7 @@ export class Mirror {
     this.mat.uniforms.tSrc.value = this.rt.texture; this.mat.uniforms.px.value.set(1 / ww, 1 / hh); FLOOR.uMir.value = this.out.texture; FLOOR.uMirLod.value = Math.log2(hh / 512);
   }
   render(scene, camera) {
-    const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
+    const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05 && camera.matrixWorld.elements[13] < this.y + 60; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
     const c = this.cam, e = camera.matrixWorld.elements, m = this._m.elements, Y = this.y * 2, r = this.r;
     // the camera under the floor: x axis turned round, so that it stays a proper camera (the picture comes out mirrored left to right: the shader reads it so)
     m[0] = -e[0]; m[1] = e[1]; m[2] = -e[2]; m[3] = 0; m[4] = e[4]; m[5] = -e[5]; m[6] = e[6]; m[7] = 0; m[8] = e[8]; m[9] = -e[9]; m[10] = e[10]; m[11] = 0; m[12] = e[12]; m[13] = Y - e[13]; m[14] = e[14]; m[15] = 1;
@@ -68,7 +68,7 @@ export function makeFloor(o) {
   const uni = m.userData.uniforms = {
     uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain,
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uMirG: { value: o.mirror ?? 1 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
@@ -77,7 +77,7 @@ export function makeFloor(o) {
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${GLSL_DEC}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
-uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod;
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod;
 vec3 fN; float fGl; float fWet;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
@@ -115,10 +115,10 @@ vec3 fN; float fGl; float fWet;`)
   float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normal - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
   if (uMirOn > 0.5) {
-    vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; uv += vec2(-dn.x, dn.y) * 0.62; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
+    vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
     float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
-    reflectedLight.indirectSpecular += a * F * uMirK * (1.0 - 0.3 * (1.0 - sh));
+    reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
   }
   #if defined( USE_ENVMAP )
   else reflectedLight.indirectSpecular += getIBLRadiance(vd, normal, 0.3) * F * clamp(dot(E, vec3(0.33)) * 1.6, 0.05, 1.2);

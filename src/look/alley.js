@@ -16,7 +16,9 @@
 //         C (z 320) and D (z 400) rows climbing the hill behind | the sky: moon, stars, the castle on its hill (painted, at infinity)
 //   the scaffold: x 12..34 along L2; three steel stair flights (switchbacks, rise 45 over 72) from the alley to the roof's level
 import * as THREE from 'three';
-import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven } from './facet.js';
+import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, OVEN as BAKE } from './facet.js';
+import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { useProbes, LIGHT } from '../engine/lightfield.js';
 import { blocks, backing, tiles, bougainvillea, vine, leaf, IRON } from './room.js';
 import { Rays } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
@@ -62,7 +64,7 @@ export const NIGHT = {
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.12, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.22, leafGlow: 0.08,
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { exposure: 1.02, bloom: 0.42, threshold: 1.45, vig: 0.85, contrast: 1.18, grain: 0.02, satK: 1.16, shadowTint: [0.82, 0.9, 1.28], highTint: [1.12, 1.0, 0.84], lift: [0.012, 0.008, 0.04] },
+  grade: { ...MOOD.grade, exposure: 1.36, bloom: 0.38, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
@@ -840,22 +842,8 @@ export function buildAlleySet(game) {
   }
 
   // ================================================================== the paving: big wet basalt setts (each its own tone and tilt; bevelled near his way), a gutter down the middle
-  { const T0 = new THREE.Color(), rdF = rng(909), X0 = -38, X1 = 37, near = (x, z) => z > -70 && z < 225;
-    fl.quad([X0, -0.2, -205], [X1, -0.2, -205], [X1, -0.2, 325], [X0, -0.2, 325], { c: 0x14121a, r: 0.5, tone: 0, face: [0, 100, 0] });
-    for (let z = -205; z < 322;) {
-      const dz = 2.6 + rdF() * 0.9; let x = X0 - rdF() * 3;
-      while (x < X1) {
-        const dx = 2.8 + rdF() * 1.8, xa = Math.max(X0, x) + 0.12, xb = Math.min(X1, x + dx) - 0.12, za = z + 0.12, zb = Math.min(322, z + dz) - 0.12; x += dx;
-        if (xb - xa < 0.4 || (z > 219 && z < 262 && (xa < AR.uc - AR.hw || xb > AR.uc + AR.hw))) continue;
-        T0.set(BASALT[(rdF() * BASALT.length) | 0]).multiplyScalar(0.78 + 0.32 * rdF()); if (rdF() < 0.08) T0.lerp(new THREE.Color(0x6a5a50), 0.4);
-        const h = () => (rdF() - 0.5) * 0.12, o = { c: T0.clone(), r: rdF() < 0.75 ? 0.06 + 0.08 * rdF() : 0.25 + 0.25 * rdF(), tone: 0.18, split: 0.05, face: [xa, 1e4, za] }, gx = Math.abs((xa + xb) / 2 + 1) < 3 ? -0.25 : 0;
-        if (!near(xa, za)) { fl.quad([xa, h() + gx, za], [xa, h() + gx, zb], [xb, h() + gx, zb], [xb, h() + gx, za], o); continue; }
-        const hb = 0.1 + 0.06 * rdF() + gx, bv = Math.min(0.55, (xb - xa) * 0.18, (zb - za) * 0.18), e0 = 0.01 + gx;
-        const i1 = [xa + bv, hb + h(), za + bv], i2 = [xa + bv, hb + h(), zb - bv], i3 = [xb - bv, hb + h(), zb - bv], i4 = [xb - bv, hb + h(), za + bv], o1 = [xa, e0, za], o2 = [xa, e0, zb], o3 = [xb, e0, zb], o4 = [xb, e0, za];
-        fl.quad(i1, i2, i3, i4, o); fl.quad(o1, o2, i2, i1, o); fl.quad(o2, o3, i3, i2, o); fl.quad(o3, o4, i4, i3, o); fl.quad(o4, o1, i1, i4, o);
-      }
-      z += dz;
-    }
+  const FT = { rects: [[OX - 38, OZ - 205, OX + 37, OZ + 322]], y: OY, place: 'alley', map: 0, kind: 'sett', sett: [3.7, 3.0], pal: [0x4a4650, 0x3a3742, 0x57525a, 0x423e48], joint: 0x17151c, vary: 0.42, tilt: 0.9, polish: 0.96, wet: 0.95, mirror: 1.35, name: 'alFloor' };
+  {
     // kerb-like stones along the walls' feet
     for (const [x, z0, z1] of [[35.2, -200, 205], [-35.4, -200, 219]]) fl.add(GEO.cbox(2.6, 0.8, z1 - z0, 0.2), { pos: [x + (x > 0 ? -1.2 : 1.2), 0.3, (z0 + z1) / 2], c: 0x5a5458, r: 0.4, tone: 0.1 });
   }
@@ -885,23 +873,24 @@ export function buildAlleySet(game) {
 
   // ================================================================== bake + assemble
   const shade = makeShade(bake, M);
-  const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matFloor = makeFacetMaterial({ wet: true });
-  matFloor.envMapIntensity = M.floorEnv;
+  const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), S1 = 'alley';
   const root = new THREE.Group(); root.name = 'alleySet'; root.visible = false;
   const meshes = {
-    floor: fl.mesh(matFloor, shade, { cast: false, name: 'alFloor' }), shell: sh.mesh(mat, shade, { cast: false, name: 'alShell' }), small: sm.mesh(mat, shade, { cast: false, name: 'alSmall' }),
-    ds: ds.mesh(matDS, shade, { cast: false, name: 'alCloth' }), foliage: fo.mesh(matDS, shade, { cast: false, name: 'alFoliage' }), far: far.mesh(mat, shade, { cast: false, name: 'alFar' }), cable: cb.mesh(mat, shade, { cast: false, name: 'alCable' }),
+    kerb: fl.mesh(mat, shade, { name: 'alKerb', set: S1 }), shell: sh.mesh(mat, shade, { name: 'alShell', set: S1 }), small: sm.mesh(mat, shade, { name: 'alSmall', set: S1 }),
+    ds: ds.mesh(matDS, shade, { name: 'alCloth', set: S1 }), foliage: fo.mesh(matDS, shade, { name: 'alFoliage', set: S1, kind: 'leaf' }), far: far.mesh(mat, shade, { name: 'alFar', set: S1 }), cable: cb.mesh(mat, shade, { name: 'alCable', set: S1 }),
   };
   const sMat = makeFacetMaterial({ map: signTex() }), tMat = makeFacetMaterial({ map: tarpTex(), side: THREE.DoubleSide });
-  meshes.sign = signs[0].mesh(sMat, shade, { cast: false, name: 'alSign' }); meshes.tarp = tarps[0].mesh(tMat, shade, { cast: false, name: 'alTarp' });
+  meshes.sign = signs[0].mesh(sMat, shade, { name: 'alSign', set: S1 }); meshes.tarp = tarps[0].mesh(tMat, shade, { name: 'alTarp', set: S1 });
   for (const m of Object.values(meshes)) { m.geometry.translate(OX, OY, OZ); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); root.add(m); }
+  root.add(makeFloor(FT)); if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
+  for (const k of ['shell', 'small', 'ds', 'sign']) mirrored(meshes[k]);
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
   // glows (world coordinates: the Rays shader ignores the mesh's matrix)
   const rays = new Rays(glows.length + 8); for (const [p, s, c, k] of glows) rays.glow(W(p), s, c, k); rays.mesh.name = 'alRays'; root.add(rays.mesh);
   // the sky: a dome that rides with the lens (the moon, the stars, the castle on its hill are at infinity)
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(), fog: false, toneMapped: false, side: THREE.BackSide, depthWrite: false });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 16, 0, TAU, 0, 105 * PI / 180), skyMat); sky.name = 'alSky'; sky.renderOrder = -10; sky.frustumCulled = false; root.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 16, 0, TAU, 0, 105 * PI / 180), skyMat); sky.name = 'alSky'; sky.renderOrder = -10; sky.frustumCulled = false; root.add(mirrored(sky));
   sky.onBeforeRender = (r, sc, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
   // smoke from the chimneys: a few soft cards that rise, drift and fade
   const smoke = makeSmoke(smokes.map(W)); root.add(smoke.mesh);
@@ -914,7 +903,7 @@ export function buildAlleySet(game) {
     const pm = new THREE.PMREMGenerator(app.gfx.renderer);
     env = pm.fromScene(tmp, 0.02, 0.5, 900, { position: new THREE.Vector3(OX, 16, OZ + 40), size: 128 }).texture; pm.dispose();
     rays.mesh.visible = true; smoke.mesh.visible = true; scene.add(root); root.visible = false;
-    for (const m of [mat, matDS, matFloor, sMat, tMat]) m.envMap = env;
+    for (const m of [mat, matDS, sMat, tMat]) m.envMap = env;
   }
 
   // ------------------------------------------------------------------ in and out (as dining2.js)
@@ -925,7 +914,7 @@ export function buildAlleySet(game) {
     saved = { mood: L?.mood, amood: Am?.mood, fogA: Am?.fogA, fogB: Am?.fogB, bg: scene.background?.clone?.(), env: scene.environment, envI: scene.environmentIntensity, envD: SHADE.envDiffuse.value, setKey: SET.key.value, wg: WET.gain.value, wa: WET.amb.value,
       facet: Object.fromEntries(Object.keys(M.facet).map((k) => [k, FACET_LOOK[k].value])), look: g ? Object.fromEntries(Object.keys(M.grade).map((k) => [k, g.look[k]])) : null, fog: scene.fog ? [scene.fog.color.clone(), scene.fog.density] : null,
       wet: kfx?.wet, prac: L ? L.practicals.slice() : null, far: cam?.far };
-    root.visible = true;
+    root.visible = true; saved.probes = LIGHT.now; useProbes('alley');
     if (L?.setMood) L.setMood(M);
     if (L) { L.practicals.length = 0; L.practicals.push(...rigPracticals); }
     if (kfx) { kfx.wet = wet; if (Am) Am.wetT = 0; }
@@ -940,7 +929,7 @@ export function buildAlleySet(game) {
   };
   const leave = () => {
     if (!saved) return; const Sv = saved, L = app.lights, Am = app.ambient, g = app.gfx, kfx = app.kitchen?.fx, cam = app.camera; saved = null;
-    root.visible = false;
+    root.visible = false; useProbes(Sv.probes || 'kitchen');
     if (L?.setMood && Sv.mood) L.setMood(Sv.mood);
     if (L && Sv.prac) { L.practicals.length = 0; L.practicals.push(...Sv.prac); }
     if (kfx && Sv.wet) { kfx.wet = Sv.wet; if (Am) Am.wetT = 0; }
