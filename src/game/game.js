@@ -16,6 +16,7 @@ import { buildLevel } from './level1.js';
 import { buildStory } from './story.js';
 import { Markers } from './hazards.js';
 import { Debris } from './debris.js';
+import { hurtPose, HURT } from './hurt.js';
 import { makeCast } from '../world/cast.js';
 import { T as STR } from '../ui/ui.js';
 
@@ -174,7 +175,7 @@ export class RunClip {
   }
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
-    this.s += this.speed * dt * (1 + (g.flowK || 0));      // (flowK: he is on a roll - Game.flow)
+    this.s += this.speed * dt * (1 + (g.flowK || 0)) * g.hurtSpeed();      // (flowK: he is on a roll - Game.flow; hurtSpeed: he has just been hit)
     const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
     if (locked && !pl.locked) { pl.lane = 0; pl.locked = true; }
     else if (!locked && pl.locked) pl.locked = false;
@@ -344,7 +345,7 @@ export class Game {
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.seen = {}; this.sceneCi = undefined; this.cheeseAtScene = 0;
     this.pickups.restoreAll(); this.pickups.clearDyn();
-    this.close = 0; this.burst = 0; this.ui.setClose?.(0);
+    this.close = 0; this.burst = 0; this.ui.setClose?.(0); this.hurtSt = null; this.safeT = 0; this.debris.clear();
     this.level.reroll?.(this);
     this.ui.showTitle(false); this.ui.hideResults(); this.ui.clearBubbles();
     this.app.gfx.iris.r = 9; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1; this.rewound = false;
@@ -452,6 +453,10 @@ export class Game {
     if (this.state !== 'play') return;
     // debug (?immortal=1): the threat lands on him and he runs on - for filming every threat un-dodged
     if (this.app.params?.has('immortal')) { const h = info.hazard; if (h && !h._imm) { h._imm = true; this.flash = 0.5; this.director.impact(0.5, 0, 0.3); this.fx.stars(this.mouse.root.position.x, this.mouse.root.position.y + 1, this.mouse.root.position.z, 8); } return; }
+    // THE FILM NEVER STOPS FOR A HIT: it costs a heart, he is knocked about - and he is up and running again in the same breath, the giants
+    // right behind him. Only the last heart ends the attempt (the iris, and back to the start of the scene).
+    if (this.safeT > 0 && !info.noLife) { if (info.hazard) { info.hazard.passed = true; info.hazard.impacted = true; } return; }
+    if (!info.noLife && this.lives > 1 && this.clip?.type === 'run' && !this.clip.hardHits && !info.hazard?.hard) { this.hurt(kind, info); return; }
     this.state = 'fail'; this.failT = 0; this.failKind = kind; this.failInfo = info; this.fails++; this.pend = null;
     this.failS = this.clip?.s;
     if (info.noLife) this.oneHit = false;      // (the lap: the chef caught him - no heart, back to the check-point)
@@ -465,6 +470,38 @@ export class Game {
     this.audio?.sfx('hit', kind); this.audio?.duck(1.2);
     navigator.vibrate?.(60);
     this.level.failAnim(this, kind, info);
+  }
+  /** hit, but not out: a heart goes, he is thrown / flattened / sent spinning for a moment (hurt.js) and runs on */
+  hurt(kind, info) {
+    const h = info.hazard, pl = this.player, p = this.mouse.root.position, f = this.clip.frame;
+    const how = info.how || h?.how || (kind === 'flat' || kind === 'squash' ? 'flat' : h?.kind === 'low' ? 'trip' : h?.kind === 'high' ? 'bonk' : 'spin'), H = HURT[how];
+    if (h) { h.passed = true; h.impacted = true; h.hurtBy = true; }
+    this.failKind = kind; this.failInfo = info; this.fails++; this.lives--; this.oneHit = this.lives <= 0; this.ui.setLives?.(Math.max(0, this.lives), this.maxLives, true);
+    this.safeT = H.dur + 0.9; this.flow = 0; this.flowT = 0; this.burst = 0; this.hitstop = Math.max(this.hitstop, 0.09); this.flash = 0.42;
+    pl.upHeld = pl.downHeld = false; pl.buffer = null;
+    // off to a line that is free, if he ran into something that stands in his own
+    let side = 0;
+    if (how === 'spin' || how === 'flat') {
+      const taken = new Set(h?.lanes ?? []); for (const o of this.clip.hazards) if (o !== h && !o.off && !o.passed && o.kind === 'lane' && o.locked && o.sHit > this.clip.s - 2 && o.sHit < this.clip.s + 16) for (const l of o.lanes) taken.add(l);
+      const free = [-1, 0, 1].filter((l) => !(h?.lanes ?? []).includes(l)); free.sort((a, b) => (taken.has(a) - taken.has(b)) * 9 + Math.abs(a - pl.lane) - Math.abs(b - pl.lane));
+      if (how === 'spin' && free.length) { side = Math.sign(free[0] - pl.lane) || 1; pl.lane = free[0]; }
+    }
+    if (how === 'trip' && !pl.air) { pl._jump(0.44); } else if (how === 'bonk') pl._slide();
+    const prev = this.mouse.override && !this.mouse.override.hurt ? this.mouse.override : this.mouse.override?.prev ?? null;
+    const st = this.hurtSt = { t: 0, how, H, side }, ov = (t, dt, time) => { prev?.(t, dt, time); hurtPose(t, st, time); }; ov.hurt = true; ov.prev = prev; this.mouse.override = ov;
+    this.mouse.setState('run', 0.05);
+    const facing = this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1;
+    this.director.impact(0.6, -side * facing || 0, 0.4); this.director.punch(5);
+    this.fx.stars(p.x, p.y + 1, p.z, 9); this.fx.dust(p.x, this.groundY, p.z, 6, 4, 0.6);
+    this.audio?.sfx('hit', kind); this.audio?.duck(0.5); navigator.vibrate?.(55);
+    this.clip.onHurt?.(this, this.clip, how, h); this.level.onHurt?.(this, how, h);
+  }
+  /** how fast he gets on, just after a hit (1: as ever; below 0: thrown back) */
+  hurtSpeed() { const st = this.hurtSt; return st ? st.H.speed(st.t) : 1; }
+  _hurtUpdate(dt) {
+    this.safeT = Math.max(0, (this.safeT || 0) - dt); const st = this.hurtSt; if (!st) return;
+    st.t += dt; this.mouse.squashExtra = st.H.squash ? st.H.squash(st.t) : 1;
+    if (st.t >= st.H.dur) { this.hurtSt = null; this.mouse.squashExtra = 1; if (this.mouse.override?.hurt) this.mouse.override = this.mouse.override.prev; }
   }
   updateFail(dt, dtReal) {
     this.failT += dtReal;
@@ -517,7 +554,7 @@ export class Game {
     const atScene = this.sceneCi !== undefined && this.sceneCi > c0;      // (v61: back to the start of the scene he is in, not the top of the film)
     const ci = atScene ? this.sceneCi : c0, clip = this.clips[ci], R = atScene ? { clip: clip.name, s: clip.type === 'run' ? clip.s0 : undefined } : R0, keep = atScene ? this.cheeseAtScene || 0 : 0;
     this.cheese = keep; this.cheeseAtCp = keep; this.ui.setCheese(keep, false); this.close = 0; this.burst = 0; this.ui.setClose?.(0);
-    this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1;
+    this.hurtSt = null; this.safeT = 0; this.debris.clear(); this.pickups.restoreAll(); this.pickups.clearDyn(); this.seen = {}; this.slowTarget = 1; this.udTarget = 1; this.timeScale = 1;
     this.retryS = R.s; this.ci = ci; this.clip = clip; this.cp = { ci, s: R.s };
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);      // (back at the start: all his lives again)
     this.app.particles.clear(); this.ui.clearBubbles();
@@ -551,6 +588,7 @@ export class Game {
     this.flash = Math.max(0, this.flash - dtReal * 3.2); look.flash = this.flash * 0.6;
 
     this.markers.begin(dtReal);
+    this._hurtUpdate(dt);
     if (this.state === 'play') {
       this.playTime += dtReal;
       this.clip.update(dt, dtReal);

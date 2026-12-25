@@ -854,7 +854,9 @@ export function buildStory(game) {
     // THE BLOW: the mop head on him while he still stands on that step
     if (MM.ph === 'strike' && play && CL.hold === MM.sk && !MM.hit && MM.head.distanceTo(_m2.set(mouse.root.position.x, mouse.root.position.y + 1.0, mouse.root.position.z)) < MW.reach) {
       MM.hit = true; const dx = mouse.root.position.x - M.x, dz = mouse.root.position.z - M.z, d = Math.hypot(dx, dz) || 1;
-      CL.HZ.failCount++; g.fail('bonk', { hazard: CL.HZ, swat: { x: dx / d, z: dz / d } });
+      CL.HZ.failCount++;
+      if (g.lives > 1 && !(g.safeT > 0)) { CL.given[CL.hold] = true; g.fail('bonk', { hazard: CL.HZ, how: 'fling' }); }      // (a heart - and the mop itself sends him flying up onto the next step)
+      else g.fail('bonk', { hazard: CL.HZ, swat: { x: dx / d, z: dz / d } });
     }
   };
   // THE CHAOS (chaos.js) takes over from the table: it replaces the old shock / hunt / bowl / door / exit, which are still
