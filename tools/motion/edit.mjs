@@ -2,7 +2,7 @@
 // (loop and cycle return a new one). Times are seconds of the motion, angles degrees, lengths units (7 cm).
 import { Motion, FPS, curve } from './motion.mjs';
 import { BI, NB, UPPER, ARMS, ARM_L, ARM_R, fk, PARENT } from './rig.mjs';
-import { solveArm, clavOf, pushOut, flatHand } from './ik.mjs';
+import { solveArm, solveLeg, clavOf, pushOut, flatHand } from './ik.mjs';
 import { gauss, fixSigns } from './retarget.mjs';
 import { intervals } from './feet.mjs';
 import { headings, rootTrack, takeRoot, toOrigin } from './bake.mjs';
@@ -19,10 +19,43 @@ export function amp(m, bones, gain, slow = 0.5) {
 export function ampHips(m, gain, slow = 0.5) { for (let c = 0; c < 3; c++) { const a = new Float64Array(m.n); for (let f = 0; f < m.n; f++) a[f] = m.p[f * 3 + c]; const b = gauss(a, slow * FPS), g = fn(gain[c]); for (let f = 0; f < m.n; f++) m.p[f * 3 + c] = b[f] + (a[f] - b[f]) * g(f / FPS); } return m; }
 /** extra turn of a bone, keys [[t, [pitch, yaw, roll]], ...] in degrees, in the frame of the bone before it (hips: in the person's own frame) */
 export function turn(m, bone, keys) { const c = curve(keys.map(([t, v]) => [t, v])); for (let f = 0; f < m.n; f++) { const e = c(f / FPS), q = m.getQ(f, bone), E = qfromEuler(e[0] * RAD, e[1] * RAD, e[2] * RAD); if (bone === 'hips') { const Y = qy(qyaw(q)); m.setQ(f, bone, qmul(qmul(qmul(Y, E), qconj(Y)), q)); } else m.setQ(f, bone, qmul(E, q)); } return m; }
+/**
+ * The trunk's line by hand: how far each bone leans forward in the world (degrees from upright, in the plane he faces), keys { hips: [[t, deg], ...], spine, chest, neck, head }.
+ * The sideways bend and turn stay as recorded (flat: how much of them is taken out, number or keys); w: weight (number or keys).
+ */
+export function pitchTo(m, K, w = 1, flat = 0) {
+  const g = fn(w), fl = fn(flat), list = ['hips', 'spine', 'chest', 'neck', 'head'].filter((b) => K[b]).map((b) => [b, BI[b], curve(K[b])]);
+  for (let f = 0; f < m.n; f++) { const t = f / FPS, k = g(t); if (k < 1e-4) continue; for (const [b, i, c] of list) { const X = m.fk(f), y = qy(qyaw(X.Q[0])), u = qrot(qconj(y), qrot(X.Q[i], [0, 1, 0])), a = Math.atan2(u[2], u[1]), d = angleDiff(a, c(t) * RAD) * k, R = qmul(qmul(y, qexp([d, 0, 0])), qconj(y)), q = qslerp(qmul(R, X.Q[i]), qmul(y, qexp([c(t) * RAD, 0, 0])), k * fl(t)); m.setQ(f, b, i === 0 ? q : qmul(qconj(X.Q[PARENT[i]]), q)); } }
+  return m;
+}
+/** a hand's turn in the world from where its fingers point and where its palm looks */
+export function handQ(fingers, palm) { const Y = norm(mul(fingers, -1)), Z = norm(mad(palm, Y, -dot(palm, Y))); return qbasis(cross(Y, Z), Y, Z); }
 /** extra shift of the hips, keys [[t, [side, up, along]], ...] */
 export function shift(m, keys) { const c = curve(keys); for (let f = 0; f < m.n; f++) { const e = c(f / FPS); for (let k = 0; k < 3; k++) m.p[f * 3 + k] += e[k]; } return m; }
 /** extra shift of a foot (side 0 left, 1 right), keys as above; only sensible while it is in the air, or for the whole clip */
 export function shiftFoot(m, side, keys) { const c = curve(keys); for (let f = 0; f < m.n; f++) { const e = c(f / FPS), p = m.getFp(f, side); m.setFp(f, side, add(p, e)); } return m; }
+/** a foot turned out (degrees, both sides: + = outwards), keys [[t, deg], ...]; only while it is in the air, or for the whole clip */
+export function turnFoot(m, side, keys) { const c = curve(keys), sg = side ? -1 : 1; for (let f = 0; f < m.n; f++) { const a = c(f / FPS); if (a) m.setFq(f, side, qmul(qy(sg * a * RAD), m.getFq(f, side))); } return m; }
+/** where a knee points, turned out by keys [[t, deg], ...] (both sides: + = outwards) */
+export function knees(m, keys, sides = [0, 1]) { const c = curve(keys); for (const s of sides) for (let f = 0; f < m.n; f++) { const a = c(f / FPS); if (a) m.setKn(f, s, qrot(qy((s ? -1 : 1) * a * RAD), m.getKn(f, s))); } return m; }
+/** the way of a foot by hand: keys [[t, x, y, z, pitch, yaw], ...] (the ankle; pitch: heel up +, toes up -; yaw: outwards +), w: weight (number or keys) */
+export function footTo(m, side, keys, w = 1) {
+  const c = curve(keys.map(([t, ...v]) => [t, [v[0], v[1], v[2], v[3] || 0, v[4] || 0]])), g = fn(w), sg = side ? -1 : 1;
+  for (let f = 0; f < m.n; f++) { const t = f / FPS, k = g(t); if (k < 1e-4) continue; const v = c(t); m.setFp(f, side, vlerp(m.getFp(f, side), [v[0], v[1], v[2]], k)); m.setFq(f, side, qslerp(m.getFq(f, side), qmul(qy(sg * v[4] * RAD), qexp([v[3] * RAD, 0, 0])), k)); } return m;
+}
+/** the way of a palm by hand: keys [[t, x, y, z], ...], q: its turn in the world or a function of t, out: where the elbow is pushed (or a function of t), w: weight. from: the bone the places are measured from (its place only), else the world */
+export function palmTo(m, side, keys, { q = null, out = null, w = 1, from = null } = {}) { const c = curve(keys.map(([t, ...v]) => [t, v])), i = from ? BI[from] : -1; return hand(m, side, (t, X) => { const p = c(t); return { p: i < 0 ? p : add(X.P[i], p), q: typeof q === 'function' ? q(t, X) : q, out: typeof out === 'function' ? out(t, X) : out }; }, w); }
+/** a motion that begins with the pose of m at second t and goes on for `dur` seconds without moving: a base for keyed work */
+export function frozen(m, t, dur) { const n = Math.round(dur * FPS) + 1, r = new Motion(n, m.rig, m.fps), f0 = m.frame(t); for (let f = 0; f < n; f++) m.copyTo(f0, r, f); r.meta = structuredClone(m.meta); return r; }
+/** where the knee is in frame f (the legs are solved for it as they will be at the end) */
+export function kneeAt(m, f, s) { return solveLeg(m.rig, add(m.getP(f), qrot(m.getQ(f, 0), m.rig.off[s ? 16 : 13])), m.getQ(f, 0), m.getFp(f, s), m.getKn(f, s), m.getFq(f, s)).k; }
+/** holds the pose m has at second t for as long as `src` runs, alive: what src does around its own mean is laid over it (gain; legs: how much of the way of the hips). A looped src gives a loop. */
+export function living(m, t, src, { gain = 1, hips = 1, bones = null } = {}) {
+  const f0 = m.frame(t), r = new Motion(src.n, m.rig, m.fps), mean = [0, 0, 0]; for (let f = 0; f < src.n; f++) for (let c = 0; c < 3; c++) mean[c] += src.p[f * 3 + c] / src.n; const g = fn(gain);
+  const M = []; for (let b = 0; b < NB; b++) { const q0 = src.getQ(0, b), a = [0, 0, 0]; for (let f = 0; f < src.n; f++) { const v = qlog(qmul(qconj(q0), src.getQ(f, b))); for (let c = 0; c < 3; c++) a[c] += v[c] / src.n; } M.push(qmul(q0, qexp(a))); }
+  for (let f = 0; f < r.n; f++) { const k = g(f / FPS); m.copyTo(f0, r, f); r.setP(f, add(m.getP(f0), mul(sub(src.getP(f), mean), k * hips))); for (let b = 0; b < 13; b++) if (!bones || bones.includes(b)) r.setQ(f, b, qmul(m.getQ(f0, b), qexp(mul(qlog(qmul(qconj(M[b]), src.getQ(f, b))), k)))); r.on[0][f] = m.on[0][f0]; r.on[1][f] = m.on[1][f0]; }
+  r.marks = {}; r.meta = { ...structuredClone(m.meta), loop: !!src.meta.loop, src: `${m.meta.src} held (${src.meta.src})` }; fixSigns(r); return r;
+}
 /** everything (hips and feet) let down by keys [[t, units], ...]: a jump off a ledge becomes a jump from the floor (the hips follow a little rounder than the feet) */
 export function sink(m, keys, round = 0.035) { const c = curve(keys), a = new Float64Array(m.n); for (let f = 0; f < m.n; f++) a[f] = c(f / FPS); const g = gauss(a, round * FPS); for (let f = 0; f < m.n; f++) { m.p[f * 3 + 1] -= g[f]; m.fp[f * 6 + 1] -= a[f]; m.fp[f * 6 + 4] -= a[f]; } return m; }
 /** goes further (or less far) while he is in the air, from second a to b: hips and feet by (x, z) more, evenly, as nobody can change his speed up there */
@@ -176,7 +209,7 @@ export function pole(m, { up = 0, gap = 8, len: reach = 0, lift = 0, w = 1 } = {
   for (let f = 0; f < n; f++) { const X = m.fk(f), u = add(palmOf(m, X, up), [0, lift, 0]), b = palmOf(m, X, lo); let d = norm(sub(u, b)); if (reach) { const h = Math.hypot(d[0], d[2]) || 1, s = clamp((u[1] - 0.3) / reach, 0.15, 0.97), c = Math.sqrt(1 - s * s); d = [d[0] / h * c, s, d[2] / h * c]; } for (let k = 0; k < 3; k++) D[k][f] = d[k]; U.push(u); B.push(b); sgn.push(dot(qrot(X.Q[up ? 12 : 8], [up ? -1 : 1, 0, 0]), d)); }
   const g = D.map((x) => gauss(x, 0.05 * m.fps)), sg = sgn.reduce((a, x) => a + x, 0) < 0 ? -1 : 1, dir = (f) => norm([g[0][f], g[1][f], g[2][f]]), fore = (X, s) => norm(sub(X.P[s ? 12 : 8], X.P[s ? 11 : 7]));
   for (let i = 0; i < 2; i++) { hand(m, up, (t, X, f) => ({ p: reach ? U[f] : add(B[f], mul(dir(f), gap)), q: fist(up, mul(dir(f), sg), fore(X, up)) }), w); hand(m, lo, (t, X, f) => ({ p: reach ? sub(U[f], mul(dir(f), gap)) : B[f], q: fist(lo, dir(f), fore(X, lo)) }), w); }
-  m.meta.stick = [lo ? 'R' : 'L', gap]; return m;
+  m.meta.stick = [lo ? 'R' : 'L', gap, reach || 17]; return m;
 }
 /** wrist and forearm turned by hand: keys [[t, [bend, twist, side]], ...] degrees added to the hand (bend > 0: towards the palm... the fingers come up in front) */
 export function turnHand(m, side, keys, mode = 'add') { const c = curve(keys), b = side ? 'handR' : 'handL', sg = side ? -1 : 1; for (let f = 0; f < m.n; f++) { const e = c(f / FPS), q = m.getQ(f, b), E = qmul(qmul(qy(sg * e[1] * RAD), qexp([-e[0] * RAD, 0, 0])), qexp([0, 0, sg * e[2] * RAD])); m.setQ(f, b, mode === 'set' ? E : qmul(q, E)); } return m; }
