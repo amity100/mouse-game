@@ -152,6 +152,24 @@ export function loop(m, t0, t1, blend = 0.5) {
   r.copyTo(0, r, D);
   r.marks = Object.fromEntries(Object.entries(m.marks).filter(([, t]) => t >= t0 && t < t1).map(([k, t]) => [k, t - t0])); r.meta = { ...structuredClone(m.meta), loop: true, seam: +unlike(src.fk(f0), src.fk(f1)).toFixed(2), wander: +len(sub(p1, p0)).toFixed(1) }; fixSigns(r); return r;
 }
+/**
+ * Two people recorded together who walk round each other: their common way and the turning of the line between them are taken out, so that they quarrel on the spot, A at the origin and B on
+ * +Z before him. (What remains is how near they come to each other; the feet are planted anew when the clips are finished.) Gives back [A, B], both in A's world.
+ */
+export function pairUp(A, B, { sig = 0.45, keep = 0, near = 0 } = {}) {
+  const n = Math.min(A.n, B.n), a = new Float64Array(n), x = new Float64Array(n), z = new Float64Array(n); let last = 0;
+  for (let f = 0; f < n; f++) { const p = A.getP(f), q = B.getP(f), y = Math.atan2(q[0] - p[0], q[2] - p[2]); a[f] = last = f ? last + angleDiff(last, y) : y; x[f] = (p[0] + q[0]) / 2; z[f] = (p[2] + q[2]) / 2; }
+  const ga = gauss(a, sig * FPS), gx = gauss(x, sig * FPS), gz = gauss(z, sig * FPS), p0 = A.getP(0), q0 = B.getP(0), d0 = Math.hypot(q0[0] - p0[0], q0[2] - p0[2]);
+  // near: they never come closer than this (hips to hips; two stout men need more room than the two who were recorded)
+  const push = new Float64Array(n); if (near) { for (let f = 0; f < n; f++) { const p = A.getP(f), q = B.getP(f), d = Math.hypot(q[0] - p[0], q[2] - p[2]), u = near + 2 - d; push[f] = u <= 0 ? 0 : u < 4 ? u * u / 8 : u - 2; } push.set(gauss(push, 0.12 * FPS)); }
+  return [A, B].map((m, i) => { const r = m.cut(0, (n - 1) / FPS); for (let f = 0; f < n; f++) { const th = -(ga[f] - keep * (ga[f] - ga[0])), Y = qy(th), k = (v) => { const u = qrot(Y, [v[0] - gx[f], v[1], v[2] - gz[f]]); return [u[0], u[1], u[2] + d0 / 2 + (i ? 0.5 : -0.5) * push[f]]; }; r.setP(f, k(m.getP(f))); r.setQ(f, 0, qmul(Y, m.getQ(f, 0))); for (let s = 0; s < 2; s++) { r.setFp(f, s, k(m.getFp(f, s))); r.setFq(f, s, qmul(Y, m.getFq(f, s))); r.setKn(f, s, qrot(Y, m.getKn(f, s))); } } return r; });
+}
+/** the two moments between which both of them can be looped at once */
+export function pairLoop(A, B, { from = 0, to = A.dur, min = 5, max = 9, blend = 0.5, step = 0.1 } = {}) {
+  const S = []; for (let t = from; t <= to - blend; t += step) S.push({ t, X: [A, B].map((m) => { const f = m.frame(t), X = m.fk(f); return { P: X.P.map((p) => p.slice()), F: [m.getFp(f, 0), m.getFp(f, 1)], y: qyaw(X.Q[2]), on: m.on[0][f] + m.on[1][f] }; }) }); let best = [1e9, 0, 0];
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const d = S[j].t - S[i].t; if (d < min || d > max) continue; let c = 0; for (let k = 0; k < 2; k++) { const a = S[i].X[k], b = S[j].X[k]; c += unlike(a, b) + dist(a.P[0], b.P[0]) * 1.5 + (dist(a.F[0], b.F[0]) + dist(a.F[1], b.F[1])) * 0.7 + Math.abs(angleDiff(a.y, b.y)) * 6 + (4 - a.on - b.on) * 1.5; } if (c < best[0]) best = [c, S[i].t, S[j].t]; }
+  return { t0: best[1], t1: best[2], d: best[0] };
+}
 /** steps of walking or running into an endless cycle that travels straight along +Z. foot: the one that carries at the seam; steps: how many of its steps to keep (1 = one stride) */
 export function cycle(m, o = {}) {
   const s = o.foot ?? 0, iv = intervals(m.on[s]).filter(([a, b]) => b - a > 3), N = o.strides ?? 2, W = o.blend ?? 0.2; let best = null;
