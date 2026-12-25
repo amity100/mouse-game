@@ -192,16 +192,22 @@ function block(S, M, c, hw, y0, y1, z0, z1, taper, paint, w) {
   const q = (x, y, z) => ({ p: mPoint(M, [x, y, z]), w, ...paint }), k = taper, A = [q(c - hw, y0, z0), q(c + hw, y0, z0), q(c + hw, y0, z1), q(c - hw, y0, z1)], B = [q(c - hw * k, y1, z0), q(c + hw * k, y1, z0), q(c + hw * k, y1, z1), q(c - hw * k, y1, z1)], up = y1 > y0;
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, f = [A[i], A[j], B[j], B[i]]; S.poly(up ? f.slice().reverse() : f, { tone: 0.5 }); } S.poly(up ? B.slice().reverse() : B, { tone: 0.5 });
 }
-export function mouth(S, P) {
+export function mouth(S, P, skin = null) {
   const H = S.rig.world('head'), J = S.rig.world('jaw'), sc = (v) => v * HS;
+  // the bag of the mouth: dark skin from the roof's edge round the throat to the rim of the jaw (one never looks through him), and at its corners the skin of the cheek, which stretches when it opens
+  const hp = (x, y, z, jaw, o) => ({ p: mPoint(H, [sc(x), sc(y), sc(z)]), w: { head: 1 - jaw, jaw }, ...o }), bag = (path, y0, y1, o, flip) => { for (let i = 0; i + 1 < path.length; i++) { const [a, b] = [path[i], path[i + 1]], end = (q) => q[2] === 0, T = (q) => (end(q) ? hp(q[0], (y0 + y1) / 2, q[1], 0.5, o) : hp(q[0], y0, q[1], 0, o)), B = (q) => (end(q) ? hp(q[0], (y0 + y1) / 2, q[1], 0.5, o) : hp(q[0], y1, q[1], 1, o)), q = [T(a), T(b), B(b), B(a)]; quad(S, flip ? q.reverse() : q, 0.4 + 0.1 * (i % 3)); } };
+  bag([[0.05, 0.168, 0], [0.056, 0.135], [0.05, 0.1], [0, 0.082], [-0.05, 0.1], [-0.056, 0.135], [-0.05, 0.168, 0]], -0.0635, -0.0715, P.gum);
+  for (const s of [1, -1]) { const top = [[0.0395, 0.203], [0.056, 0.15], [0.068, 0.115], [0.08, 0.07]], low = [[0.0345, 0.203], [0.053, 0.15], [0.067, 0.11], [0.079, 0.05]], T = (i) => hp(s * top[i][0], -0.066, top[i][1], 0, P.lip), B = (i) => hp(s * low[i][0], -0.08, low[i][1], 1, P.lip), C = hp(s * 0.052, -0.073, 0.143, 0.5, P.lip), out = (q, t) => quad(S, s > 0 ? q.reverse() : q, t); out([T(0), T(1), C], 0.6); out([C, B(1), B(0)], 0.3); out([T(1), T(2), C], 0.5); out([C, T(2), B(2)], 0.42); out([C, B(2), B(1)], 0.35); out([T(2), T(3), B(3), B(2)], 0.5); }
+  // the nostrils: two small dark commas on the leather. skin(x, y, z): how far a point is outside of the clay (world)
+  if (skin) for (const s of [1, -1]) { const q = [[0.0205, 0.0035, 0.341], [0.0275, 0.0005, 0.331], [0.0285, -0.0055, 0.322], [0.0225, -0.006, 0.333], [0.0185, -0.0015, 0.341]].map(([x, y, z]) => { const n = norm3([s * 0.75, -0.15, 0.6]), p = mPoint(H, [sc(s * x), sc(y), sc(z)]); for (let i = 0; i < 12; i++) { const d = skin(...p) - 0.0022; p[0] -= n[0] * d; p[1] -= n[1] * d; p[2] -= n[2] * d; } return { p, w: { nose: 1 }, ...P.gum }; }); S.poly(s > 0 ? q : q.reverse(), { tone: 0.5 }); }
   for (const s of [1, -1]) {
     block(S, H, sc(s * 0.0088), sc(0.0078), sc(-0.063), sc(-0.081), sc(0.276), sc(0.287), 0.88, P.tooth, { head: 1 });
     const b = jl(0, -0.076, 0.226), t = jl(0, -0.06, 0.236); block(S, J, sc(s * 0.0072), sc(0.0064), sc(b[1]), sc(t[1]), sc(b[2]), sc(b[2] + 0.009), 0.86, P.tooth, { jaw: 1 });
   }
   // the tongue: a flat leaf with a groove
   const T = (x, y, z, w) => { const l = jl(x, y, z); return { p: mPoint(J, [sc(l[0]), sc(l[1]), sc(l[2])]), w, ...P.tongue(x) }; }, w0 = { jaw: 0.8, tongue: 0.2 }, w1 = { tongue: 1 };
-  const rows = [[0.11, 0.018, w0], [0.155, 0.023, { jaw: 0.3, tongue: 0.7 }], [0.192, 0.02, w1], [0.215, 0.013, w1]].map(([z, w, wt]) => [T(-w, -0.074, z, wt), T(0, -0.0715, z, wt), T(w, -0.074, z, wt)]);
+  const rows = [[0.11, 0.018, w0], [0.155, 0.023, { jaw: 0.3, tongue: 0.7 }], [0.192, 0.02, w1], [0.215, 0.013, w1]].map(([z, w, wt]) => [T(-w, -0.0655, z, wt), T(0, -0.063, z, wt), T(w, -0.0655, z, wt)]);
   for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 2; k++) quad(S, [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]], 0.5);
-  const tip = T(0, -0.075, 0.224, w1), l = rows[rows.length - 1]; S.poly([l[0], tip, l[1]], { tone: 0.5 }); S.poly([l[1], tip, l[2]], { tone: 0.5 });
+  const tip = T(0, -0.0665, 0.224, w1), l = rows[rows.length - 1]; S.poly([l[0], tip, l[1]], { tone: 0.5 }); S.poly([l[1], tip, l[2]], { tone: 0.5 });
   const un = rows.map((r) => [{ ...r[0], p: add(r[0].p, [0, -0.008, 0]) }, { ...r[2], p: add(r[2].p, [0, -0.008, 0]) }]); for (let i = 0; i + 1 < un.length; i++) { quad(S, [un[i][0], un[i][1], un[i + 1][1], un[i + 1][0]], 0.4); }
 }

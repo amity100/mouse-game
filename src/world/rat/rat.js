@@ -43,7 +43,7 @@ export class Mouse {
     this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo';
     // the tail hangs from the root, not from the squashed and stretched body: its links are moved by the chain, in his size
     this.tailRoot = N(root); this.tailRoot.add(B.tail0); this.tb = []; for (let i = 0; i < X.tail.n; i++) this.tb.push(B['tail' + i]);
-    this.chain = new Tail(X.tail.n, X.tail.len, X.tail.r0, X.tail.r1); this.scarf = new Scarf(makeRatMaterial(uni, { side: THREE.DoubleSide }), X.cloth);
+    this.chain = new Tail(X.tail.n, X.tail.len, X.tail.r0, X.tail.r1); this.scarf = new Scarf(makeRatMaterial(uni, { side: THREE.DoubleSide, cloth: true }), X.cloth);
     /** what hangs in the scene itself (world space): the scarf's ends. (`material` only for scenes written for the old tail) */
     this.tail = new THREE.Group(); this.tail.name = 'mouse.cloth'; this.tail.add(this.scarf.mesh); this.tail.material = { userData: { uniforms: { uTint: { value: new THREE.Color(1, 1, 1) } } } };
     this.setDetail(false);
@@ -205,7 +205,7 @@ export class Mouse {
     PC.add(_v.copy(R.chest.p).applyQuaternion(QC)); q1.setFromEuler(_e.set(p.lean * 0.36 + p.ch, tw * 0.5, sw * 0.5, 'YXZ')); B.chest.quaternion.copy(q1); QC.multiply(q1);
     // ---- neck and head: steady over the working body; the eyes find a thing first, the head follows
     const nod = clamp(this.nod.x, -0.5, 0.5); PN.copy(PC).add(_v.copy(R.neck.p).setZ(R.neck.p.z + p.nz).applyQuaternion(QC)); B.neck.position.copy(R.neck.p); B.neck.position.z += p.nz;
-    let hP = p.headP, hY = p.headY, eyeX = p.lookX, eyeY = p.lookY; this.lookW += (this.lookOn - this.lookW) * (1 - Math.exp(-12 * dt)); const lw = clamp(this.lookW), hs = Math.max(p.hs, lw);
+    let hP = p.headP - 0.2 * max(0, p.mouth - 0.12), hY = p.headY, eyeX = p.lookX, eyeY = p.lookY; this.lookW += (this.lookOn - this.lookW) * (1 - Math.exp(-12 * dt)); const lw = clamp(this.lookW), hs = Math.max(p.hs, lw);
     if (lw > 0.01) { _m.copy(this.root.matrixWorld).multiply(_m2.compose(this.pivot.position, this.pivot.quaternion, this.pivot.scale)).invert(); _v.copy(this.look).applyMatrix4(_m).sub(PN); _v.y -= 0.06; const y = Math.atan2(_v.x, _v.z), q = -Math.atan2(_v.y, Math.hypot(_v.x, _v.z)), y2 = clamp(y, -1.75, 1.75), q2 = clamp(q, -0.95, 0.75); this.lookYw.target = y2 * 0.86; this.lookP.target = q2 * 0.86; this.lookYw.step(dt); this.lookP.step(dt); hY = lerp(hY, this.lookYw.x, lw); hP = lerp(hP, this.lookP.x, lw); eyeX = lerp(eyeX, clamp((y - this.lookYw.x) * 1.7, -1.1, 1.1), lw); eyeY = lerp(eyeY, clamp((this.lookP.x - q) * 1.9, -1, 1), lw); }
     else { this.lookYw.snap(p.headY); this.lookP.snap(p.headP); }
     q1.setFromEuler(_e.set(hP * 0.45 + nod * 0.4, hY * 0.45, p.headR * 0.4, 'YXZ')); q2.setFromEuler(_e.set(hP * 0.55 + nod * 0.6, hY * 0.55, p.headR * 0.6, 'YXZ'));
@@ -294,11 +294,12 @@ export class Mouse {
       // where the rims of the two lids are (radians above straight ahead). The upper one follows the gaze, as real lids do
       const up = (open < 1 ? lerp(-0.3, 0.68, open) : lerp(0.68, LD.up, (open - 1) / 0.5)) + pitch * 0.4 * clamp(open) - 0.2 * ang * clamp(open), dn = (open < 1 ? lerp(-0.3, -0.58, open) : lerp(-0.58, -LD.down, (open - 1) / 0.5)) + 0.3 * p.squint * clamp(open) + 0.12 * Math.max(0, p.smile) * clamp(open);
       B['lidU' + L].quaternion.copy(R['lidU' + L].q).multiply(q1.setFromEuler(_e.set(LD.up - Math.min(LD.up, up), 0, s * (0.24 * ang - 0.2 * sad), 'ZXY'))); B['lidD' + L].quaternion.copy(R['lidD' + L].q).multiply(q1.setFromEuler(_e.set(-(dn + LD.down), 0, s * -0.1 * p.smile, 'ZXY')));
-      aimEye(e.mat, lerp(-s * yaw0 * 0.3 + lx * 0.42, clamp(lx * 0.55 - s * yaw0 * 0.7, -0.75, 0.75), lw), pitch, up); e.u.uPupil.value = clamp(0.62 + 0.2 * this.pup, 0.3, 0.86);
+      aimEye(e.mat, lerp(-s * yaw0 * 0.3 + lx * 0.42, clamp(lx * 0.55 - s * yaw0 * 0.7, -0.75, 0.75), lw), pitch, up); e.u.uPupil.value = clamp(0.62 + (this.pup > 0 ? 0.2 : 0.09) * this.pup, 0.3, 0.86);
       const br = B['brow' + L], rb = R['brow' + L].p; br.position.set(rb.x - s * 0.004 * ang, rb.y + 0.02 * p.browA + 0.006 * Math.max(0, open - 1) - 0.01 * ang + 0.004 * sad, rb.z + 0.004 * ang); br.quaternion.setFromEuler(_e.set(0.12 * ang, 0, s * (0.3 * ang - 0.32 * sad), 'XYZ'));
       const pd = B['pad' + L], rp = R['pad' + L].p, sn = Math.sin(this.time * 41 + i) * 0.0022 * p.nose; pd.position.set(rp.x + s * 0.006 * Math.max(0, p.smile), rp.y + (0.014 * p.pad + 0.008 * p.smile) * HS + sn, rp.z - 0.006 * p.pad);
     }
-    B.jaw.quaternion.setFromEuler(_e.set(p.mouth * 0.62 + (this.cheeseVisible ? p.bite * (1 - hold) * 0.3 : 0) + 0.05 * p.pant * (1 + Math.sin(this.breathe)) * (this.cheeseVisible && p.bite > 0.5 ? 0 : 1), 0, 0, 'XYZ')); const nw = Math.sin(this.time * 36) * p.nose + 0.4 * Math.sin(this.time * 23) * p.nose; B.nose.position.set(R.nose.p.x, R.nose.p.y + 0.004 * nw + 0.004 * p.pad, R.nose.p.z); B.nose.quaternion.setFromEuler(_e.set(-0.12 * nw - 0.2 * p.pad, 0.1 * Math.sin(this.time * 17) * p.nose, 0, 'XYZ'));
+    { const o = clamp(p.mouth, 0, 1.3); B.jaw.position.copy(R.jaw.p); B.jaw.position.z += 0.022 * o; B.jaw.position.y -= 0.004 * o; }          // (it drops and slides forward a little)
+    B.jaw.quaternion.setFromEuler(_e.set(p.mouth * 0.52 + (this.cheeseVisible ? p.bite * (1 - hold) * 0.3 : 0) + 0.05 * p.pant * (1 + Math.sin(this.breathe)) * (this.cheeseVisible && p.bite > 0.5 ? 0 : 1), 0, 0, 'XYZ')); const nw = Math.sin(this.time * 36) * p.nose + 0.4 * Math.sin(this.time * 23) * p.nose; B.nose.position.set(R.nose.p.x, R.nose.p.y + 0.004 * nw + 0.004 * p.pad, R.nose.p.z); B.nose.quaternion.setFromEuler(_e.set(-0.12 * nw - 0.2 * p.pad, 0.1 * Math.sin(this.time * 17) * p.nose, 0, 'XYZ'));
     const tg = clamp(p.tongue, 0, 1.4); B.tongue.position.set(R.tongue.p.x, R.tongue.p.y + 0.012 * tg, R.tongue.p.z + 0.085 * tg); B.tongue.quaternion.setFromEuler(_e.set(0.35 * tg + 0.05 * Math.sin(this.breathe) * p.pant, 0, 0, 'XYZ'));
   }
   /** tail and scarf: they live in the world */
