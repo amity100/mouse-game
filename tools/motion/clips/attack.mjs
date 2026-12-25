@@ -1,10 +1,41 @@
 // Blows at the rat, throws, falls. Every recipe marks when it hits (hit) or lets go (release) and the top of the wind-up (hold).
-import { book, retarget, best, amp, ampHips, turn, when, mark } from './kit.mjs';
-const clip = book('attack.mjs');
-clip('smash_a', { tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'both hands high over the head, down to the floor' }, () => { const m = retarget('79_01', { from: 1.7, to: 3.8 }); return mark(m, { hold: when(m, 0.3, 1.0, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.0, 1.4, (X) => -X.P[12][1] - X.P[8][1]) }); });
-clip('sweep_a', { tags: ['sweep', 'attack', 'two-hands', 'low'], root: 'path', desc: 'a long low swing across the floor, round behind him and through' }, () => {
+import { book, retarget, best, amp, ampHips, turn, when, mark, hand, palmOf, fist, shift, shiftFoot, join, layer, face, carry, scaleTurn, curve, mq, FPS } from './kit.mjs';
+const clip = book('attack.mjs'), { lerp, ss, add, sub, mul, qmul, qfromEuler } = mq, RAD = Math.PI / 180;
+const speedOf = (b) => (X, f, m) => { const A = m.fk(Math.max(0, f - 1)), B = m.fk(Math.min(m.n - 1, f + 1)); return Math.hypot(...B.P[b].map((x, i) => x - A.P[b][i])); }, fast = speedOf(12);
+const rage = { mouth: [[0, 0.3], [0.5, 0.7], [1.3, 1.1], [1.9, 0.5]], brow: [[0, 0.9], [2, 0.8]], eye: [[0, 1.2], [1.2, 1.35], [2, 1.15]] };
+
+// ---------------------------------------------------------------------------------------------------------------- blows
+clip('smash_a', { tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'both hands high over the head, down to the floor', face: rage }, () => { const m = retarget('79_01', { from: 1.7, to: 3.8 }); return mark(m, { hold: when(m, 0.3, 1.0, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.0, 1.4, (X) => -X.P[12][1] - X.P[8][1]) }); });
+clip('smash_b', { local: true, tags: ['smash', 'attack', 'two-hands'], root: 'path', desc: 'heaves it up behind his head and slams it down, the whole back goes with it, deep into the knees', face: rage }, () => {
+  // (80_71 chops wood on a block at hip height; ours hits the floor: hips, knees and back go down the rest of the way)
+  const m = face(retarget('80_71', { from: 5.5, to: 6.62 })), up = when(m, 0.2, 0.62, (X) => X.P[12][1] + X.P[8][1]), hit = up + 0.27, g = m.warp([[0, 0], [up, up], [up + 0.07, up + 0.1], [up + 0.13, up + 0.18], [0.74, hit], [1.0, hit + 0.42], [1.12, hit + 0.62]]), e = hit + 0.12, end = g.dur;
+  shift(g, [[0, [0, -0.6, 0]], [up - 0.05, [0, 0.35, 0.9]], [up + 0.05, [0, 0.3, 0.8]], [hit, [0, -4.4, -2.2]], [e, [0, -4.7, -2.3]], [e + 0.3, [0, -2.6, -1.2]], [end, [0, -0.2, 0]]]);
+  turn(g, 'hips', [[0, [0, 0, 0]], [up, [-9, 0, 0]], [hit, [34, 0, 0]], [e, [36, 0, 0]], [e + 0.35, [16, 0, 0]], [end, [2, 0, 0]]]); turn(g, 'spine', [[0, [0, 0, 0]], [up, [-9, 0, 0]], [hit, [16, 0, 0]], [e + 0.3, [8, 0, 0]], [end, [0, 0, 0]]]); turn(g, 'chest', [[0, [0, 0, 0]], [up, [-8, 0, 0]], [hit, [14, 0, 0]], [e + 0.3, [6, 0, 0]], [end, [0, 0, 0]]]); turn(g, 'head', [[0, [0, 0, 0]], [up, [12, 0, 0]], [hit, [-30, 0, 0]], [e + 0.3, [-14, 0, 0]], [end, [0, 0, 0]]]);
+  for (const s of [0, 1]) hand(g, s, () => ({ p: [s ? -0.35 : 0.5, s ? 2.1 : 2.9, 8.8], out: [s ? -0.8 : 0.8, 0.6, 0] }), [[up + 0.06, 0], [hit, 1], [e, 1], [e + 0.3, 0]]);
+  return mark(g, { hold: up, hit });
+});
+clip('sweep_a', { tags: ['sweep', 'attack', 'two-hands', 'low'], root: 'path', desc: 'a long low swing across the floor, round behind him and through', face: rage }, () => {
   const m = retarget('64_01', { from: 1.2, to: 4.2 }), low = (X) => -X.P[12][1] - X.P[8][1]; return mark(m, { hold: when(m, 0.3, 1.2, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.2, 1.9, low) });
 });
-clip('throw_a', { tags: ['throw', 'attack', 'overarm'], root: 'path', desc: 'winds up and throws overarm, stepping into it' }, () => {
-  const m = retarget('124_01', { from: 2.2, to: 4.6 }), v = (X, f, m) => { const A = m.fk(Math.max(0, f - 1)), B = m.fk(Math.min(m.n - 1, f + 1)); return Math.hypot(...B.P[12].map((x, i) => x - A.P[12][i])); }; return mark(m, { release: when(m, 0.9, 1.6, v), hold: when(m, 0.3, 1.2, (X) => -X.P[12][2] + X.P[0][2]) });
+clip('sweep_floor', { local: true, tags: ['sweep', 'attack', 'one-hand', 'low'], root: 'path', desc: 'bends deep, winds up round his left hip and sweeps the pan backhand across the floor, the other arm flies out', hands: 'R', face: rage }, () => {
+  const m = face(retarget('79_92', { from: 0.92, to: 2.25 })), hold = 0.56, hit = 0.68, end = m.dur;
+  shift(m, [[0, [0, 0, 0]], [0.4, [0.4, -2.6, -1]], [hold, [0.7, -4.2, -1.8]], [hit, [0, -4.6, -1.8]], [0.86, [-0.8, -3.4, -1.2]], [end, [0, 0, 0]]]);
+  turn(m, 'hips', [[0, [0, 0, 0]], [hold, [22, 6, 0]], [hit, [26, 0, 0]], [0.86, [20, -6, 0]], [end, [0, 0, 0]]]); turn(m, 'spine', [[0, [0, 0, 0]], [hold, [8, 6, 0]], [hit, [12, 0, 0]], [0.86, [10, -8, 0]], [end, [0, 0, 0]]]); turn(m, 'chest', [[0, [0, 0, 0]], [hold, [6, 6, 0]], [hit, [12, 0, 0]], [0.9, [6, -8, 0]], [end, [0, 0, 0]]]); turn(m, 'head', [[0, [0, 0, 0]], [hold, [-22, -10, 0]], [hit, [-34, 0, 0]], [0.9, [-18, 10, 0]], [end, [0, 0, 0]]]);
+  // the hand skims the floor in one long arc from outside his left foot to far out on the right
+  const arc = curve([[0.42, [5.6, 5.6, 4.5]], [hold, [5.4, 3.0, 6.4]], [hit, [0, 2.0, 9.6]], [0.76, [-5.5, 2.2, 8.4]], [0.86, [-9.8, 4.2, 3.6]]]), way = curve([[0.42, [0.75, 0.1, -0.6]], [hold, [1, 0, -0.1]], [hit, [0.42, -0.04, 0.9]], [0.76, [-0.5, 0, 0.86]], [0.86, [-0.95, 0.15, 0.3]], [0.96, [-0.8, 0.5, 0.1]]]);
+  hand(m, 1, (t) => ({ p: arc(t), q: fist(1, way(t), [arc(t)[0] * 0.05, -1, 0.35]), out: [-0.8, 1.2, 0] }), [[0.3, 0], [0.48, 1], [0.8, 1], [0.96, 0]]); return mark(m, { hold, hit });
+});
+
+// ---------------------------------------------------------------------------------------------------------------- throws
+clip('throw_a', { aka: ['throw_over_a'], tags: ['throw', 'throw_over', 'attack', 'overarm'], root: 'path', desc: 'winds up and throws overarm, stepping into it', face: rage }, () => {
+  const m = retarget('124_01', { from: 2.2, to: 4.6 }); return mark(m, { release: when(m, 0.9, 1.6, fast), hold: when(m, 0.3, 1.2, (X) => -X.P[12][2] + X.P[0][2]) });
+});
+clip('throw_b', { aka: ['throw_over_b'], tags: ['throw', 'throw_over', 'attack', 'overarm'], root: 'path', desc: 'kicks his leg up, a huge wind-up, throws with his whole weight and stumbles after it', face: rage }, () => {
+  const m = retarget('124_02', { from: 2.1, to: 4.6 }); return mark(m, { release: when(m, 0.7, 1.6, fast), hold: when(m, 0.3, 1.15, (X) => -X.P[12][2] + X.P[0][2]) });
+});
+clip('throw_under', { tags: ['throw', 'attack', 'underarm'], root: 'path', desc: 'a full circle of the arm, a long lunge, lets go low in front of him', face: rage }, () => {
+  const m = retarget('124_13', { from: 1.35, to: 3.5 }); return mark(m, { release: when(m, 0.6, 1.2, fast), hold: when(m, 0.3, 0.8, (X) => X.P[12][1]) });
+});
+clip('toss_under', { tags: ['throw', 'underarm'], root: 'path', desc: 'swings his arm back and tosses it underarm', hands: 'R' }, () => {
+  const m = retarget('124_12', { from: 0.75, to: 2.3 }); return mark(m, { release: when(m, 0.4, 0.8, fast), hold: when(m, 0.1, 0.5, (X) => -X.P[12][2] + X.P[0][2]) });
 });
