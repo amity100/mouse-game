@@ -12,7 +12,7 @@ import { Mover } from '../world/motion.js';
 import { V, Blow } from './stage.js';
 import { clamp } from '../engine/util.js';
 
-const _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _sc = {}, _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 /** how a thing lies in a hand: pos / rot of its origin in the hand's own frame (fingers -y, palm +z, thumb: +x on the left hand, -x on the right). Made for the right hand */
 export const HOLD = {
@@ -31,7 +31,7 @@ export class Actor {
   get pos() { return this.h.root.position; }
   /** on stage, put there at once */
   enter(x, z, heading, clip = this.rest, o = {}) {
-    const m = this.m; this.on = true; this.h._film = true; this.h._lensHid = false; this.h.root.visible = true; this.h.root.rotation.set(0, heading, 0); this.fresh = true;
+    const m = this.m; this.on = true; this.h._film = true; this.h._lensHid = false; this.h.root.visible = true; this.h.root.rotation.set(0, heading, 0); this.fresh = true; this.ps = undefined; this.run = null;
     m.lookAt(null); m.lean(0, 0); m.sway(0); m.handTo('L', null); m.handTo('R', null); m.bothHands(null); m.keepLevel('L', 0); m.keepLevel('R', 0); m.hush(null, 0); m.face.mouth = m.face.brow = m.face.eye = null;
     m.place(x, z, heading, o.y ?? 0); m.play(clip, { fade: 0, ...o }); m.update(0); return this;
   }
@@ -42,7 +42,7 @@ export class Actor {
   }
   /** off again: hidden (one of the cast) or given back to his work (one of the crowd) */
   leave() {
-    if (!this.on) return; this.on = false; this.h._film = false; this.said = {}; const m = this.m; m.shape('L', null); m.shape('R', null);
+    if (!this.on) return; this.on = false; this.h._film = false; this.said = {}; this.ps = undefined; this.run = null; const m = this.m; m.shape('L', null); m.shape('R', null);
     if (this.worker) { this.h.root.position.set(this.home.x, 0, this.home.z); this.h.root.rotation.set(0, this.home.yaw, 0); } else this.h.root.visible = false;
     for (const s of ['L', 'R']) if (this.hand[s]) this.hand[s].g.visible = !!this.hand[s].stay;
   }
@@ -76,34 +76,46 @@ export class Actor {
   /** a line, shouted from where he is. o: power, size, life, key (said only once per scene under that key), role (another voice), quiet: only heard, no bubble */
   say(text, o = {}) {
     const k = o.key || text; if (this.said[k]) return; this.said[k] = true; const p = this.m.headPos(_a), g = this.game;
-    if (!o.quiet) g.say(text, p.x, p.y + 3.2, p.z, { life: 1.0, size: 0.9, kind: 'shout', lead: true, ...o }); g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
+    if (!o.quiet) { const q = g.screen(p.x, p.y + 3.2, p.z, _sc); if (q.behind || q.off || q.y > 0.46) { q.x = clamp(q.behind ? 1 - q.x : q.x, 0.3, 0.7); q.y = 0.17; } g.ui.clearBubbles(); g.ui.bubble(text, q.x, Math.min(q.y, 0.4), { life: 1.0, size: 0.9, kind: 'shout', ...o }); } g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
   }
   look(point, w = 1, o) { this.m.lookAt(point, w, o); }
 
+  // ------------------------------------------------------------------ after him
+  /** he follows the route, `gap` units behind the place s, at whatever speed that takes (o: lat, style, base: the runner's speed, max, rest: how long he needs after a blow, from: where on the route he is now). Not while a blow is under way */
+  pursue(path, s, gap, dt, o = {}) {
+    const m = this.m, p = this.pos, f = this._pf || (this._pf = {}); if (this.ps === undefined || this.pp !== path) { this.ps = o.from ?? path.nearest(p.x, p.z); this.pp = path; this.run = null; }
+    path.at(this.ps, f); this.ps += (p.x - f.x) * f.fx + (p.z - f.z) * f.fz;      // (where he is along it: he never moves far in a frame)
+    const b = m.blow; if (b) { this.since = b.hit ? (this.since || 0) + dt : 0; this.run = null; if (!b.hit || this.since < (o.rest ?? 0.3)) return; }
+    if (!this.run || m.way !== this.run) { const pts = [], lat = o.lat || 0; for (let k = this.ps + 8; k < Math.min(path.length, this.ps + 90); k += 8) { path.at(k, f); pts.push([f.x + f.rx * lat, f.z + f.rz * lat]); } if (!pts.length) return; this.run = m.walkAlong(pts, { style: o.style, speed: o.base ?? 17, stop: false, round: 6, fade: 0.22 }); }
+    this.run.speed = clamp((o.base ?? 17) + (s - gap - this.ps) * 2.8, 5, o.max ?? 42);
+  }
+
   // ------------------------------------------------------------------ what of him is dangerous
   /**
-   * A blow of his as a threat on the way. o: { s, lat (where it comes down, + the rat's right) | aim: 'player' (on the line he is on when it is locked), lanes, kind ('lane' | 'low' | 'high'), clip,
+   * A blow of his as a threat on the way. o: { s, lat (where it comes down, + the rat's right) | aim: 'player' (on the line he is on when it is locked, lockAt seconds before: there is always one free line right beside him), lanes, kind ('lane' | 'low' | 'high'), clip,
    *   time: how long before the contact he begins, tool: { tip: [x, y, z] in the hand's frame, body(): capsules in the world }, side, step (how far he may go for it), y (height of the contact),
    *   from / until: the seconds round the contact in which it hurts, onWind(game), onHit(game, clip), when(tti): may he begin? }
    */
   blow(path, o) {
-    const A = this, T = V(), f = {}, lw = path.lw || 1.75; let b = null, begun = false;
+    const A = this, T = V(), f = {}, lw = path.lw || 1.75, mine = o.aim === 'player'; let b = null, begun = false, sd = 1, lat = o.lat ?? 0;
+    // (in the middle: it takes the middle and one side. At the edge: the edge only)
+    const pick = (l) => { lat = l ? l * (lw + (o.over ?? 0.7)) : sd * (o.off ?? 0.85); return l ? [l] : [0, sd]; };
     const place = (lat) => { path.at(o.s + (o.ahead || 0), f); T.set(f.x + f.rx * lat, f.y + (o.y ?? 0.35), f.z + f.rz * lat); };
     const h = new Blow(this.game, path, {
-      tele: 1.05, how: 'flat', ...o, lanes: o.lanes || [0],
+      tele: 1.05, how: 'flat', ...(mine ? { lockAt: 0.95 } : {}), ...o, lanes: o.lanes || [0],
       perform(tti, dt, game, clip) {
         if (tti <= o.time && !begun && (o.when ? o.when(tti, game) : true)) {
-          begun = true; if (tti < 0.25 || !A.on) return; place(o.aim === 'player' ? game.player.lane * lw : o.lat ?? 0); this.T = T;
+          begun = true; if (tti < 0.25 || !A.on) return; if (mine) { sd = game.rng() < 0.5 ? -1 : 1; if (!this.locked) pick(game.player.lane); } place(lat); this.T = T;
           const tool = o.tool && { ...o.tool, tip: typeof o.tool.tip === 'function' ? o.tool.tip() : o.tool.tip };
           b = A.m.hit(o.clip, { target: T, time: tti, tool, side: o.side, step: o.step ?? 14, fade: o.fade ?? 0.25, reach: o.reach, onHit: () => o.onHit?.(game, clip, h) }); this.b = b; o.onWind?.(game, clip, h);
         }
-        if (b && !b.hit) { b.time = Math.max(0.001, tti); if (o.aim === 'player') place((this.locked ? this.lanes[0] : game.player.lane) * lw + (o.off || 0)); }
+        if (b && !b.hit) { b.time = Math.max(0.001, tti); if (mine) { if (!this.locked) pick(game.player.lane); place(lat); } }
         o.during?.(tti, dt, game, clip, h);
       },
       body(tti) { return b && tti < (o.from ?? 0.12) && tti > -(o.until ?? 0.3) ? (o.tool?.body || o.body)?.(A) : null; },
       restore() { b = null; begun = false; this.b = null; o.restore?.(); },
     });
-    h.actor = this; return h;
+    if (mine) h.pickLanes = (l) => pick(l); h.actor = this; return h;
   }
 }
 

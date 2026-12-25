@@ -31,7 +31,7 @@ export function tray(b, r = TRAY.r) {
 /** a big pasta board, one end down on the floor (z 0), the other up on whatever it leans on (z len, y rise): floury, with a batten under it */
 export function board(b, { w = 3.6, len = 8.6, rise = 2.6, seed = 1 } = {}) {
   const a = Math.asin(rise / len), run = len * Math.cos(a); b.push([0, 0, 0], [-a, 0, 0]);
-  const n = 4, pw = w / n; for (let i = 0; i < n; i++) b.fadd(F.tbox(pw - 0.05, 0.34, len, 0.02), { pos: [-w / 2 + pw * (i + 0.5), 0.02, len / 2], color: [0xa67c4e, 0x98703f, 0xb08859, 0x9d7646][(i + seed) % 4], color2: 0xc7a679, rough: 0.9, tone: 0.16, jit: 0.03 });
+  const n = 4, pw = w / n; for (let i = 0; i < n; i++) b.fadd(F.tbox(pw - 0.05, 0.34, len, 0.02), { pos: [-w / 2 + pw * (i + 0.5), 0.02, len / 2], color: [0x7d5733, 0x6f4b2a, 0x87603a, 0x765130][(i + seed) % 4], color2: 0x9a7348, rough: 0.9, tone: 0.16, jit: 0.03 });
   for (const z of [len * 0.18, len * 0.8]) b.fadd(F.box(w * 0.96, 0.3, 0.7), { pos: [0, -0.28, z], color: 0x8a5e30, rough: 0.9, tone: 0.1 });
   for (const [x, z, s, r] of [[-0.6, len * 0.35, 1, 0.4], [0.9, len * 0.62, 0.8, 1.9], [-1.0, len * 0.78, 0.55, 2.8]]) b.fadd(F.rock(1, 1, z, 0.3), { pos: [x, 0.2, z], rot: [0, r, 0], scale: [s, 0.05, s * 1.35], color: 0xe6dfcf, color2: C.flour, rough: 1, tone: 0.05, pair: false });
   b.pop(); return run;
