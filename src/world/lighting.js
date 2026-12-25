@@ -1,5 +1,6 @@
 // Image-based lighting (painted, no HDRI download) + the movable light rig.
 import * as THREE from 'three';
+import { LF, probeAt } from '../engine/lightfield.js';
 
 // A tiny "studio kitchen" that only exists to be reflected in steel, copper, glass and wet tiles.
 export function buildEnvironment(renderer, golden = false) {
@@ -52,96 +53,42 @@ export function buildEnvironment(renderer, golden = false) {
   return rt.texture;
 }
 
-const _v = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3();
+const _v = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3();
+const PR = { l: [0, 0, 0], d: [0, 1, 0], k: 0 };
 
+/** Nothing in the picture is lit by a three.js light any more: the light of a place is baked (src/engine/lightfield.js). What is left for this rig:
+ *   * THE SHADOW of whoever moves: one light that only throws shadows. It stands where the light at the rat's place comes from, so his shadow and theirs
+ *     swing round as he runs from lamp to lamp
+ *   * THE FLARE: one light that moves (a pan that bursts into flame, the oven door that opens): rig.flare(x, y, z, colour, strength, seconds)
+ *   * the list of the places' fires (practicals), whose flare-ups the ambience plays */
 export class LightRig {
   constructor(scene, shadowSize = 2048) {
-    this.scene = scene;
-    this.hemi = new THREE.HemisphereLight(0xf1e9de, 0x5e4a3a, 0.5);      // soft, almost neutral room fill: whites stay white
-    scene.add(this.hemi);
-
-    const key = this.key = new THREE.DirectionalLight(0xfff0dc, 1.6);      // low golden light raking across the room (warm white, not orange)
-    this.dir = new THREE.Vector3(-0.52, 0.86, 0.4).normalize();
-    key.castShadow = true;
-    key.shadow.mapSize.set(shadowSize, shadowSize);
-    this.extent = 58;
-    const c = key.shadow.camera;
-    c.left = -this.extent; c.right = this.extent; c.top = this.extent; c.bottom = -this.extent; c.near = 10; c.far = 260; c.updateProjectionMatrix();
-    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.12; key.shadow.radius = 2.2;
-    scene.add(key, key.target);
-
-    const rim = this.rim = new THREE.DirectionalLight(0xccdcf2, 1.0);      // cool-neutral daylight from the windows
-    scene.add(rim, rim.target);
-
-    // a few "roaming" warm practicals that hop to whichever fires / lamps are nearest to the action
-    this.points = [];
-    for (let i = 0; i < 3; i++) {
-      const p = new THREE.PointLight(0xff9a45, 0, 90, 1.8);
-      p.userData = { cur: null, fade: 0 };
-      scene.add(p); this.points.push(p);
-    }
-    this.practicals = [];   // {x,y,z,color,intensity,flicker}
-    this.lastF = new THREE.Vector3(1e9, 0, 0);
-    this.time = 0;
-    this.rimDir = new THREE.Vector3(0.5, 0.55, -0.7).normalize();
+    this.scene = scene; this.dir = new THREE.Vector3(-0.52, 0.86, 0.4).normalize(); this.goal = this.dir.clone();
+    const key = this.key = new THREE.DirectionalLight(0xffffff, 1);
+    key.castShadow = true; key.shadow.mapSize.set(shadowSize, shadowSize); this.extent = 44; key.layers.enable(3);          // (3: the floor's mirror needs the same lights as the picture, or every shader is compiled twice)
+    const c = key.shadow.camera; c.left = -this.extent; c.right = this.extent; c.top = this.extent; c.bottom = -this.extent; c.near = 10; c.far = 240; c.updateProjectionMatrix();
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.16; key.shadow.radius = 2.6; scene.add(key, key.target);
+    this.practicals = []; this.lastF = new THREE.Vector3(1e9, 0, 0); this.time = 0; this.k = 0.6; this.points = []; this.camera = null; this.fl = { t: 9, dur: 1, k: 0, p: new THREE.Vector3(0, -999, 0), c: new THREE.Color(1, 0.5, 0.2), r: 9 }; this.sun = null;
   }
-  /** the mood of the new look (src/look/set.js MOOD): the low sun as key, a violet sky fill from the other side, and a second, dim and cool
-   *  state for the corridor (blended in by where the action is). Without a mood the rig stays as it always was. */
-  setMood(M) {
-    this.mood = M; this.dir.fromArray(M.sun).normalize(); this.rimDir.fromArray(M.fillDir).normalize();
-    this.kA = new THREE.Color(M.keyCol); this.kB = new THREE.Color(M.keyCorr[0]); this.hA = new THREE.Color(M.hemi[0]); this.hB = new THREE.Color(M.hemiCorr[0]); this.gA = new THREE.Color(M.hemi[1]); this.gB = new THREE.Color(M.hemiCorr[1]);
-    this.rim.color.set(M.fill[0]); this.key.shadow.normalBias = 0.2; this.key.shadow.radius = 3;
-    this.blend(0);
-  }
-  blend(c) {
-    const M = this.mood; this.corr = c;
-    this.key.color.lerpColors(this.kA, this.kB, c); this.key.intensity = M.keyK + (M.keyCorr[1] - M.keyK) * c;
-    this.hemi.color.lerpColors(this.hA, this.hB, c); this.hemi.groundColor.lerpColors(this.gA, this.gB, c); this.hemi.intensity = M.hemi[2] + (M.hemiCorr[2] - M.hemi[2]) * c;
-    this.rim.intensity = M.fill[1] * (1 - 0.4 * c);
-  }
-  setShadowSize(s) {
-    this.key.shadow.mapSize.set(s, s);
-    this.key.shadow.map?.dispose(); this.key.shadow.map = null;
-  }
-  addPractical(x, y, z, color = 0xff9a45, intensity = 500, flicker = 0.25) {
-    this.practicals.push({ x, y, z, color: new THREE.Color(color), intensity, flicker, seed: Math.random() * 100 });
-  }
-  update(focus, dt) {
-    this.time += dt;
-    if (this.mood) { const c = Math.min(1, Math.max(0, (focus.z - 30) / 26)), k = c * c * (3 - 2 * c); if (Math.abs(k - this.corr) > 0.002) this.blend(k); }
-    // keep the shadow frustum on the action, snapped to shadow texels so shadows never shimmer
-    _f.copy(this.dir).negate();
-    _r.crossVectors(_v.set(0, 1, 0), _f).normalize();
-    _u.crossVectors(_f, _r).normalize();
-    const texel = (this.extent * 2) / this.key.shadow.mapSize.x;
-    const fx = Math.round(focus.dot(_r) / texel) * texel, fy = Math.round(focus.dot(_u) / texel) * texel, fz = focus.dot(_f);
-    _v.set(0, 0, 0).addScaledVector(_r, fx).addScaledVector(_u, fy).addScaledVector(_f, fz);
-    this.key.target.position.copy(_v);
-    this.key.position.copy(_v).addScaledVector(this.dir, 130);
-    this.key.target.updateMatrixWorld();
-    this.rim.target.position.copy(focus);
-    this.rim.position.copy(focus).addScaledVector(this.rimDir, 60);
-    this.rim.target.updateMatrixWorld();
-
-    // nearest practicals -> point lights (with smooth hand-over)
-    const P = this.practicals;
-    if (P.length) {
-      for (const p of P) p.d = (p.x - focus.x) ** 2 + (p.y - focus.y) ** 2 * 0.3 + (p.z - focus.z) ** 2;
-      const near = [...P].sort((a, b) => a.d - b.d).slice(0, this.points.length);
-      // a cut to another part of the set (the action jumps): the lights are there at once, no hand-over fade (a cutaway is over before a fade would be)
-      const jump = this.mood && (focus.x - this.lastF.x) ** 2 + (focus.z - this.lastF.z) ** 2 > 900; this.lastF.copy(focus);
-      for (const L of this.points) {
-        const u = L.userData;
-        if (u.cur && !near.includes(u.cur)) { u.fade -= dt * 3; if (u.fade <= 0 || jump) { u.cur = null; u.fade = 0; } }
-        if (!u.cur) {
-          const cand = near.find((n) => !this.points.some((q) => q.userData.cur === n));
-          if (cand) { u.cur = cand; u.fade = jump ? 1 : 0; L.position.set(cand.x, cand.y, cand.z); L.color.copy(cand.color); }
-        } else if (near.includes(u.cur)) u.fade = Math.min(1, u.fade + dt * 3);
-        if (u.cur) {
-          const fl = 1 + u.cur.flicker * (Math.sin(this.time * 17 + u.cur.seed) * 0.5 + Math.sin(this.time * 31.7 + u.cur.seed * 2) * 0.3 + Math.sin(this.time * 7.3 + u.cur.seed) * 0.2);
-          L.intensity = u.cur.intensity * u.fade * fl;
-        } else L.intensity = 0;
-      }
-    }
+  setMood(M) { this.mood = M; }
+  blend() {}
+  setShadowSize(s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; }
+  addPractical(x, y, z, color = 0xff9a45, intensity = 500, flicker = 0.25) { this.practicals.push({ x, y, z, color: new THREE.Color(color), intensity, flicker, seed: Math.random() * 100 }); }
+  /** a burst of light: colour (hex), strength at one unit's distance (1 = a lamp's pool), seconds, reach */
+  flare(x, y, z, color = 0xff8a30, k = 6, dur = 0.5, r = 9) { const f = this.fl; f.p.set(x, y, z); f.c.set(color); f.k = k; f.dur = dur; f.t = 0; f.r = r; }
+  update(focus, dt, camera = this.camera) {
+    this.time += dt; const jump = (focus.x - this.lastF.x) ** 2 + (focus.z - this.lastF.z) ** 2 + (focus.y - this.lastF.y) ** 2 > 400; this.lastF.copy(focus);
+    // the shadow light: where the light round the rat comes from. Never flatter than 30 degrees (a shadow as long as the room says nothing), quick but not jumpy; after a cut it is simply there
+    const p = probeAt(focus.x, focus.y + 2.2, focus.z, PR); _d.set(p.d[0], p.d[1], p.d[2]); const h = Math.hypot(_d.x, _d.z) || 1e-4, y = Math.max(_d.y, 0.62 * h, 0.35); _d.y = y; this.goal.copy(_d.normalize());
+    const e = jump ? 1 : 1 - Math.exp(-dt * 5); this.dir.lerp(this.goal, e).normalize(); this.k += (p.k - this.k) * e;
+    LF.uShK.value = Math.min(0.9, 0.42 + 0.62 * this.k); LF.uKeyW.value.copy(this.dir);
+    // the shadow camera sits on the action, a little ahead of it in the picture; snapped to shadow texels so shadows never shimmer
+    if (camera) { camera.getWorldDirection(_u); _u.y = 0; const l = _u.length(); _v.copy(focus); if (l > 0.05) _v.addScaledVector(_u, this.extent * 0.42 / l); } else _v.copy(focus); const ax = _v.x, ay = _v.y, az = _v.z;
+    _f.copy(this.dir).negate(); _r.crossVectors(_v.set(0, 1, 0), _f); if (_r.lengthSq() < 1e-4) _r.set(1, 0, 0); _r.normalize(); _u.crossVectors(_f, _r).normalize(); _d.set(ax, ay, az);
+    const texel = (this.extent * 2) / this.key.shadow.mapSize.x, fx = Math.round(_d.dot(_r) / texel) * texel, fy = Math.round(_d.dot(_u) / texel) * texel, fz = _d.dot(_f);
+    _v.set(0, 0, 0).addScaledVector(_r, fx).addScaledVector(_u, fy).addScaledVector(_f, fz); this.key.target.position.copy(_v); this.key.position.copy(_v).addScaledVector(this.dir, 120); this.key.target.updateMatrixWorld();
+    // the flare
+    const f = this.fl; f.t += dt; const on = f.t < f.dur; if (on) { const q = f.t / f.dur, a = Math.min(1, q * 9) * (1 - q) ** 1.6 * f.k * (0.85 + 0.15 * Math.sin(this.time * 47)); LF.uFlC.value.set(f.c.r * a, f.c.g * a, f.c.b * a); } else LF.uFlC.value.set(0, 0, 0);
+    if (camera) { _v.copy(f.p).applyMatrix4(camera.matrixWorldInverse); LF.uFlP.value.set(_v.x, _v.y, _v.z, 1 / (f.r * f.r * 0.25)); }
   }
 }

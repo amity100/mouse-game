@@ -572,7 +572,7 @@ export class Game {
       look.edgeL = Math.max(0, (look.edgeL ?? 0) - dtReal * 3.5); look.edgeR = Math.max(0, (look.edgeR ?? 0) - dtReal * 3.5);
       if (grounded && dt > 0) {
         this.kickT -= dt;
-        if (this.kickT <= 0) { this.kickT = 0.045; const r = m.root, h = r.rotation.y, bx = -Math.sin(h), bz = -Math.cos(h); this.fx.kick(mp.x + bx * 1.5, this.groundY, mp.z + bz * 1.5, bx, bz); }
+        if (this.kickT <= 0) { this.kickT = 0.11; const r = m.root, h = r.rotation.y, bx = -Math.sin(h), bz = -Math.cos(h); this.fx.kick(mp.x + bx * 1.5, this.groundY, mp.z + bz * 1.5, bx, bz); }
       }
       this.bobK = damp(this.bobK, grounded ? 1 : 0, 6, dtReal);
       if (this.bobK > 0.01) { const cam = this.app.camera, ph = m.phase; cam.position.y += this.bobK * (0.09 * Math.sin(ph) + 0.03 * Math.sin(ph * 2 + 1)); cam.position.x += this.bobK * 0.04 * Math.sin(ph * 0.5); cam.updateMatrixWorld(); }

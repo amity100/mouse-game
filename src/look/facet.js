@@ -3,7 +3,8 @@
 // (dozens of lamps and fires cost nothing at run time: they are painted into the vertices once, per mood).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { SHADE, xform } from '../engine/pbr.js';
+import { xform } from '../engine/pbr.js';
+import { LF, LIGHT, enc, GLSL_DEC, GLSL_FRAG_PARS, probeLit, noSceneLights } from '../engine/lightfield.js';
 
 const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
 export const hash = (x, y = 0, z = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -21,49 +22,59 @@ export const GEO = {
   torus: (R, r, rs = 5, ts = 10, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, rs, ts, arc),
 };
 
-// The wet floor mirrors every lamp, fire and window as a soft pool of light. Those are far too many for real lights, so the
-// floor material carries its own list: for each source, how close does the mirrored view ray pass to it? (a fat specular lobe).
-// Every tile is a facet with its own slight tilt, so the pools break up tile by tile, like the painted references.
-export const WET = { n: 24, pos: { value: [] }, col: { value: [] }, gain: { value: 1 }, amb: { value: 1 } };      // amb: how much of the sky / ambient light the wet floor takes (a dark wet floor at night lives on its reflections)
+// (the old wet floor's list of lamps: the floors are src/look/floor.js now; the sets still fill it, the dust and the glows read it)
+export const WET = { n: 24, pos: { value: [] }, col: { value: [] }, gain: { value: 1 }, amb: { value: 1 } };
 for (let i = 0; i < WET.n; i++) { WET.pos.value.push(new THREE.Vector4(0, -999, 0, 1)); WET.col.value.push(new THREE.Vector3()); }
-/** how much of the REAL lights the static set takes (its lamps and fires are baked): 1 = as the characters; the game mood may lower it */
 export const SET = { key: { value: 1 } };
-export function setWetLights(list) {           // [{ p: [x,y,z], r: radius, c: [r,g,b] linear }]
-  for (let i = 0; i < WET.n; i++) { const l = list[i]; if (l) { WET.pos.value[i].set(l.p[0], l.p[1], l.p[2], l.r); WET.col.value[i].set(l.c[0], l.c[1], l.c[2]); } else { WET.pos.value[i].set(0, -999, 0, 1); WET.col.value[i].set(0, 0, 0); } }
-}
+export function setWetLights() {}
 
-/** vertex-coloured PBR + per-vertex roughness / metalness / glow (aPbr) + baked light (aBake, added on top of the real lights). opts.wet: the mirror pools above */
+/** the material of everything built with FB. The colour, roughness, metal and glow are painted per vertex (aCol, aMg); the light is either the
+ *  light of its place, computed offline and kept per vertex (aLit: rgb + how much of it comes from ONE side, which a moving shadow can take away),
+ *  or - lit: 'probe', for the pieces of a set that move - read from the probes of the room, like the people. */
 export function makeFacetMaterial(opts = {}) {
-  const wet = !!opts.wet; delete opts.wet;
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
-  const tex = !!opts.map;
+  const probe = opts.lit === 'probe'; opts = { ...opts }; delete opts.wet; delete opts.lit;
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...opts }), tex = !!opts.map;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uEnvDiffuse = SHADE.envDiffuse; sh.uniforms.uSetKey = SET.key;
-    if (wet) { sh.uniforms.uWetPos = WET.pos; sh.uniforms.uWetCol = WET.col; sh.uniforms.uWetGain = WET.gain; sh.uniforms.uWetAmb = WET.amb; }
+    Object.assign(sh.uniforms, LF);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec3 aBake; varying vec3 vPbr; varying vec3 vBake;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vBake = aBake;');
+      .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMg; varying vec4 vCol; varying vec2 vMg;${probe ? '' : ` attribute vec4 aLit; varying vec4 vLit; uniform vec3 uSetGain; ${GLSL_DEC}`}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCol = vec4(aCol.rgb * aCol.rgb, aCol.a); vMg = vec2(aMg.x, aMg.y * aMg.y * 16.0);${probe ? '' : ' vLit = vec4(lfDec(aLit.rgb) * uSetGain, aLit.a);'}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uEnvDiffuse; uniform float uSetKey; varying vec3 vPbr; varying vec3 vBake;' + (wet ? `\nuniform vec4 uWetPos[${WET.n}]; uniform vec3 uWetCol[${WET.n}]; uniform float uWetGain; uniform float uWetAmb;` : ''))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vPbr.z + vBake * (1.0 - 0.45 * metalnessFactor));' + (wet ? `
-{ vec3 pv = -vViewPosition, vd = normalize(pv), rv = reflect(vd, normal); float fr = 0.05 + 0.95 * pow(1.0 - max(dot(normal, -vd), 0.0), 3.0), gl = 1.0 - roughnessFactor;
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < ${WET.n}; i++) { vec3 tl = (viewMatrix * vec4(uWetPos[i].xyz, 1.0)).xyz - pv; float t = max(dot(tl, rv), 0.0); vec3 c = tl - rv * t; c.y *= 0.2; float s = uWetPos[i].w + t * (0.016 + 0.22 * roughnessFactor); acc += uWetCol[i] * exp(-dot(c, c) / (s * s)) * (uWetPos[i].w * uWetPos[i].w) / (s * s); }
-  acc /= 1.0 + 0.4 * max(acc.r, max(acc.g, acc.b));                      // soft clip: a pool glows, it never becomes a second bulb
-  totalEmissiveRadiance += acc * fr * gl * gl * uWetGain; }` : ''))
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\niblIrradiance *= uEnvDiffuse;\n#endif')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= uSetKey; reflectedLight.directSpecular *= uSetKey;');
-    // the wet floor: the real lamps make a broad sheen, not a pin-point glare (its mirror pools are the list above)
-    if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = max(material.roughness, 0.34);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.4; reflectedLight.indirectDiffuse *= uWetAmb;');
+      .replace('#include <common>', `#include <common>\nvarying vec4 vCol; varying vec2 vMg;${probe ? '' : ' varying vec4 vLit;'}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCol.rgb;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vCol.a, 0.06, 1.0);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMg.x;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMg.y;');
+    if (probe) return probeLit(sh);
+    sh.fragmentShader = noSceneLights(sh.fragmentShader).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
+      .replace('#include <aomap_fragment>', `{
+  vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;
+  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - lfShadow())) + uAmb + lfFlare(-vViewPosition, normal);
+  reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
+  // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
+  vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);
+  #if defined( USE_ENVMAP )
+    env = getIBLRadiance(vd, normal, roughnessFactor);
+  #endif
+  reflectedLight.indirectSpecular += env * F * clamp(dot(E, vec3(0.3, 0.59, 0.11)) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;
+}`);
   };
-  m.customProgramCacheKey = () => 'facet' + (tex ? 't' : '') + (wet ? 'w' : '') + m.side;
+  m.customProgramCacheKey = () => 'facetL' + (tex ? 't' : '') + (probe ? 'p' : 'b') + m.side;
   return m;
 }
 
+/** THE OVEN (tools/light): the lamps, fires and windows as REAL light sources, collected while a set is built; the light itself is computed offline and comes back
+ *  as docs/light/<place>.bin (src/engine/lightfield.js).
+ *  a light: { set, k: 'lamp' | 'lantern' | 'fire' | 'candle' | ..., p: [x, y, z], i: strength (1 = a usual one of its kind), r: size, d: direction + cone (a spot) } */
+export const OVEN = { raw: typeof window !== 'undefined' && /[?&]oven=/.test(window.location.search), lights: [], meshes: [], portals: [], bakes: { kitchen: ['kitchen', 'corridor', 'storeroom'], dining: ['dining'], alley: ['alley'] } };
+if (OVEN.raw) window.__oven = OVEN;
+const PLACE = {}; for (const [k, l] of Object.entries(OVEN.bakes)) for (const q of l) PLACE[q] = k;
+export const oven = (set, k, p, i = 1, o = {}) => { OVEN.lights.push({ set, k, p, i, ...o }); };
+/** a window: the box between two corner points (what comes in through it is the oven's business) */
+export const ovenWin = (set, k, a, b) => { OVEN.portals.push({ set, k, lo: a.map((v, i) => Math.min(v, b[i])), hi: a.map((v, i) => Math.max(v, b[i])) }); };
+
 export class FB {
-  constructor(seed = 1) { this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
+  constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
   get top() { return this.stack[this.stack.length - 1]; }
   push(pos, rot, scale) { this.stack.push(this.top.clone().multiply(xform(pos, rot, scale))); return this; }
   pop() { this.stack.pop(); return this; }
@@ -90,7 +101,7 @@ export class FB {
         }
         this.pos.push(_v.x, _v.y, _v.z);
         let cr = _c.r, cg = _c.g, cb = _c.b; if (grad) { cr += (_c2.r - cr) * ty; cg += (_c2.g - cg) * ty; cb += (_c2.b - cb) * ty; }
-        this.col.push(cr * k * (1 + w), cg * k, cb * k * (1 - w)); this.pbr.push(r, m, e); this.uv.push(0, 0);
+        this.col.push(cr * k * (1 + w), cg * k, cb * k * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) this.uv.push(0, 0);
       }
     }
     this.tris += n; if (g !== geo) g.dispose(); geo.dispose();
@@ -114,7 +125,7 @@ export class FB {
     const k = 1 + tone * (hash(0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(1.3, sd + 3.1) * 2 - 1);
     for (let i = 1; i < W.length - 1; i++) {
       const k2 = k * (1 + (o.split ?? 0.035) * (i % 2 ? 1 : -1));                // the two halves of a quad differ a touch: the triangulation shows, as in a paper model
-      for (const j of [0, i, i + 1]) { this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(_c.r * k2 * (1 + w), _c.g * k2, _c.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); }
+      for (const j of [0, i, i + 1]) { this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(_c.r * k2 * (1 + w), _c.g * k2, _c.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
       this.tris++;
     }
     return this;
@@ -122,27 +133,41 @@ export class FB {
   quad(a, b, c, d, o) { return this.poly([a, b, c, d], o); }
   tri(a, b, c, o) { return this.poly([a, b, c], o); }
 
-  /** shade(P, N, C, B, R, i): called for every vertex (i = offset of its x): may repaint the colour C and writes the baked light B */
-  build(shade) {
-    const n = this.pos.length / 3, P = new Float32Array(this.pos), C = new Float32Array(this.col), R = new Float32Array(this.pbr), N = new Float32Array(n * 3), B = new Float32Array(n * 3);
-    for (let i = 0; i < P.length; i += 9) {
+  /** the finished geometry. key 'set:name': its light is looked up in the place's file; without one (a new piece, not baked yet) shade(P, N, C, B, R, i)
+   *  is called for every vertex (i = offset of its x): it may repaint the colour C and writes the light B. Compact: 28 bytes a vertex. */
+  build(shade, key = null) {
+    const n = this.pos.length / 3, P = new Float32Array(this.pos), C = this.col, R = this.pbr, N = new Int8Array(n * 4), Nf = shade || OVEN.raw ? new Float32Array(n * 3) : null;
+    for (let i = 0, q = 0; i < P.length; i += 9, q += 12) {
       const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       if (R[i + 1] > 0.5) {                       // metal: tilt the SHADING normal of every facet a little (hammered copper: each facet mirrors another piece of the room)
         const f = i / 9 + this.seed * 91.3, d = this.dent; nx += (hash(f, 1.7) - 0.5) * 2 * d; ny += (hash(f, 5.3) - 0.5) * 2 * d; nz += (hash(f, 9.1) - 0.5) * 2 * d;
         const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2;
       }
-      for (let k = 0; k < 9; k += 3) { N[i + k] = nx; N[i + k + 1] = ny; N[i + k + 2] = nz; }
+      for (let k = 0; k < 12; k += 4) { N[q + k] = Math.round(nx * 127); N[q + k + 1] = Math.round(ny * 127); N[q + k + 2] = Math.round(nz * 127); }
+      if (Nf) for (let k = 0; k < 9; k += 3) { Nf[i + k] = nx; Nf[i + k + 1] = ny; Nf[i + k + 2] = nz; }
     }
-    if (shade) for (let i = 0; i < P.length; i += 3) shade(P, N, C, B, R, i);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    g.setAttribute('aPbr', new THREE.BufferAttribute(R, 3)); g.setAttribute('aBake', new THREE.BufferAttribute(B, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    const g = new THREE.BufferGeometry(), set = key ? key.split(':')[0] : '', bk = key ? LIGHT.places[PLACE[set]]?.meshes[key] : null, L = new Uint8Array(n * 4);
+    if (OVEN.raw) { g.userData.raw = new Float32Array(C); g.userData.pbr = new Float32Array(R); }
+    if (bk && bk.n === n) { const d = bk.data; if (bk.tri) for (let i = 0; i < n; i++) { const t = ((i / 3) | 0) * 4; L[i * 4] = d[t]; L[i * 4 + 1] = d[t + 1]; L[i * 4 + 2] = d[t + 2]; L[i * 4 + 3] = d[t + 3]; } else L.set(d); }
+    else {
+      if (key && !OVEN.raw && LIGHT.places[PLACE[set]]) console.warn('no baked light for ' + key + ' (' + n + ' / ' + bk?.n + ')');
+      if (shade) { const Cf = new Float32Array(C), Rf = new Float32Array(R), B = new Float32Array(n * 3); for (let i = 0; i < P.length; i += 3) shade(P, Nf, Cf, B, Rf, i); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { C[i * 3 + c] = Cf[i * 3 + c]; L[i * 4 + c] = enc(B[i * 3 + c] + 0.1); } L[i * 4 + 3] = 128; } }
+      else L.fill(150);
+    }
+    const Cb = new Uint8Array(n * 4), Mg = new Uint8Array(n * 4), b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
+    for (let i = 0; i < n; i++) { const a = i * 3, o = i * 4; Cb[o] = b8(Math.sqrt(C[a])); Cb[o + 1] = b8(Math.sqrt(C[a + 1])); Cb[o + 2] = b8(Math.sqrt(C[a + 2])); Cb[o + 3] = b8(R[a]); Mg[o] = b8(R[a + 1]); Mg[o + 1] = b8(Math.sqrt(R[a + 2] / 16)); }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
+    g.setAttribute('aCol', new THREE.BufferAttribute(Cb, 4, true)); g.setAttribute('aMg', new THREE.BufferAttribute(Mg, 4, true)); g.setAttribute('aLit', new THREE.BufferAttribute(L, 4, true));
+    if (this.uv.length) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
     g.computeBoundingSphere(); g.computeBoundingBox();
     this.pos = this.col = this.pbr = this.uv = null;
     return g;
   }
-  mesh(material, shade, { cast = true, receive = true, name } = {}) {
-    const m = new THREE.Mesh(this.build(shade), material); m.castShadow = cast; m.receiveShadow = receive; if (name) m.name = name; return m;
+  /** o.set: which place it belongs to (its light is baked under 'set:name'); o.kind: 'leaf' lets some light through */
+  mesh(material, shade, { cast = false, receive = true, name, set, kind } = {}) {
+    const m = new THREE.Mesh(this.build(shade, set ? set + ':' + name : null), material); m.castShadow = cast; m.receiveShadow = receive; if (name) m.name = name;
+    if (OVEN.raw && set) OVEN.meshes.push({ mesh: m, set, kind });
+    return m;
   }
 }

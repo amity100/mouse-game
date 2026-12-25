@@ -12,9 +12,11 @@
 //   the walls    shelves 5 deep, barrels / sacks / crates only against the walls (outside the strip a view down the corridor
 //                from the kitchen shows: those are in `walls`, switched on once the lens is through the kitchen door)
 import * as THREE from 'three';
-import { FB, GEO, rng, sstep, makeFacetMaterial } from './facet.js';
+import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, tiles, pan, MASON, STONE, PLASTER, FLOOR_T, WOOD, WOOD_D, WOOD_L, IRON, COPPER, JARC } from './room.js';
 import { Rays } from './fx.js';
+import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { OVEN, ovenWin } from './facet.js';
 import { MOOD } from './set.js';
 
 /** the room's plan, shared with the game script (src/game/storeroom.js) and the layout tool */
@@ -53,15 +55,13 @@ function makeShade(bake, M) {
 
 export function buildStoreroomSet(M = MOOD) {
   const rd = rng(77), bake = [], wet = [], practicals = [];
-  const sh = new FB(11), nf = new FB(12), fl = new FB(13), wf = new FB(14);          // shell (no shadow), the middle's things (cast), floor (wet), the walls' dressing (cast)
+  const sh = new FB(11), nf = new FB(12), wf = new FB(14);          // shell (no shadow), the middle's things (cast), floor (wet), the walls' dressing (cast)
   nf.dent = wf.dent = sh.dent = M.dent;
   const rays = new Rays(40), warm = lin(0xffb868), gold = lin(0xffc070), sunC = lin(0xffc27a), X0 = ST.x0, X1 = ST.x1, Z0 = ST.z0, Z1 = ST.z1, H = ST.h, D = ST.door, G = ST.gap;
 
   // ------------------------------------------------------------------ floor: big worn terracotta flags (the kitchen's own tint)
-  const tint = new THREE.Color().fromArray(M.floorTint), FT = { pal: FLOOR_T, vary: 0.13 };
-  const near = (x) => Math.abs(x - ST.cx) < 30;
-  tiles(fl, D.x0 - 3, D.x1 + 3, 140, Z1, 0, 6.5, rd, tint, near, null, FT);            // (the corridor's own flags run to z = 140 under the doorway)
-  tiles(fl, X0, D.x0 - 3, Z0, Z1, 0, 6.5, rd, tint, near, null, FT); tiles(fl, D.x1 + 3, X1, Z0, Z1, 0, 6.5, rd, tint, near, null, FT);
+  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 4.75, org: [ST.cx - 2.375, 140], pal: [0x8a5e48, 0x745040, 0x987052, 0x66483a], joint: 0x30201a, vary: 0.36, tilt: 1.15, polish: 0.66, wet: 0.35, name: 'storeFloor' };
+  { const n = (a, b) => { let k = 0; for (let x = a; x < b - 0.05; x += 6.5) k++; return k; }; for (let i = 9 * (n(D.x0 - 3, D.x1 + 3) * n(140, Z1) + (n(X0, D.x0 - 3) + n(D.x1 + 3, X1)) * n(Z0, Z1)); i > 0; i--) rd(); }     // (the dressing keeps its random numbers)
 
   // ------------------------------------------------------------------ walls: a stone base course, warm plaster above (the kitchen's palette)
   const C = [ST.cx, 10, (Z0 + Z1) / 2];
@@ -165,16 +165,17 @@ export function buildStoreroomSet(M = MOOD) {
   for (const x of [X0 + 7, X1 - 7]) wf.add(GEO.box(0.4, 0.4, Z1 - Z0 - 12), { pos: [x, H - 3.2, (Z0 + Z1) / 2], ...IRON });
 
   // ------------------------------------------------------------------ the light: three warm pendant lamps, the low sun through the window
-  for (const [x, y, z] of ST.lamps) {
+  for (const [li, [x, y, z]] of ST.lamps.entries()) {
     nf.add(GEO.lathe([[0.4, 3.0], [1.0, 2.4], [3.2, 0.35], [3.5, 0]], 10), { pos: [x, y - 0.7, z], c: 0x8a4424, c2: 0xc87a44, m: 1, r: 0.4, tone: 0.3, pair: false, jit: 0.07 });
     nf.add(GEO.lathe([[3.4, 0.02], [0.95, 2.3], [0.2, 2.8]], 10), { pos: [x, y - 0.7, z], c: 0xc06a2c, c2: 0xe0904a, e: 1.4, r: 0.8, tone: 0.25, pair: false });
     nf.add(GEO.ico(0.55, 0), { pos: [x, y, z], c: 0xffd9a0, e: 10, tone: 0.05 });
     nf.add(GEO.box(0.16, H - y - 2.3, 0.16), { pos: [x, (H + y + 2.3) / 2, z], c: 0x1c1a20, tone: 0 });
     bake.push({ p: [x, y - 1, z], c: warm, k: 1.3, rad: 18 }, { p: [x, y - 14, z], c: warm, k: 0.55, rad: 24 });
-    wet.push({ p: [x, y, z], r: 1.5, c: lin(0xffa040, 2.8) });
+    wet.push({ p: [x, y, z], r: 1.5, c: lin(0xffa040, 2.8) }); oven('storeroom', 'lamp', [x, y - 0.1, z], [0.7, 1.25, 0.6, 0.55][li], { r: 0.9 });
     rays.glow([x, y - 0.4, z], 9, lin(0xffa860), 0.2); rays.ray([x, y - 0.6, z], [0, -(y - 1), 0], 5.5, 19, lin(0xffa860), 0.3);
     practicals.push({ x, y: y - 4, z, color: 0xffc080, intensity: 520, flicker: 0.04, keep: true, group: 'store' });
   }
+  ovenWin('storeroom', 'store', [X0 - 6, Wn.y0, Wn.z - Wn.hw], [X0 - 3.2, Wn.y1, Wn.z + Wn.hw]);
   { // the sun through the window: two shafts of dusty gold slanting down across the room, and the pool where they land
     const S = M.sun, sl = Math.hypot(S[0], S[1], S[2]), T = [-S[0] / sl, -S[1] / sl, -S[2] / sl];
     for (let j = 0; j < 2; j++) { const y0 = Wn.y0 + 3 + j * 4, len = y0 / -T[1] * 0.97; rays.ray([X0 + 0.5, y0, Wn.z + (j ? 1.8 : -1.8)], T.map((c) => c * len), 4.0, 8.5 + 2 * j, lin(0xffc880), 0.55 - 0.15 * j, true); }
@@ -185,22 +186,23 @@ export function buildStoreroomSet(M = MOOD) {
   // wall lanterns between the shelving (a glow and a pool on the plaster)
   for (const [x, z, dx] of [[X0 + 0.2, 172, 1], [X1 - 0.2, 220, -1], [X0 + 0.2, 252, 1], [X1 - 0.2, 168, -1]]) {
     const px = x + dx * 1.7; nf.add(GEO.box(2.2, 0.3, 0.3), { pos: [x + dx * 0.9, 24.4, z], ...IRON }); nf.add(GEO.cyl(0.9, 1.25, 2.6, 5, true), { pos: [px, 22, z], c: 0xffb060, e: 2.2, r: 0.6, tone: 0.3, pair: false });
-    nf.add(GEO.cone(1.7, 1.3, 5), { pos: [px, 23.95, z], ...IRON }); bake.push({ p: [px + dx * 1.2, 21.5, z], c: gold, k: 1.2, rad: 10 }); rays.glow([px, 22, z], 7, lin(0xffa24a), 0.16);
+    nf.add(GEO.cone(1.7, 1.3, 5), { pos: [px, 23.95, z], ...IRON }); bake.push({ p: [px + dx * 1.2, 21.5, z], c: gold, k: 1.2, rad: 10 }); oven('storeroom', 'lantern', [px, 22, z], 1, { r: 1 }); rays.glow([px, 22, z], 7, lin(0xffa24a), 0.16);
   }
   bake.push({ p: [ST.cx, 18, Z0 + 4], c: warm, k: 0.35, rad: 14 });            // the corridor's light spilling in through the door
   { // a lantern on the far wall, west of the middle: the old boards by the floor are just readable in its light (nothing more)
     const x = G.x - 10, z = Z1 - 0.2; nf.add(GEO.box(0.3, 0.3, 2.2), { pos: [x, 24.4, z - 0.9], ...IRON }); nf.add(GEO.cyl(0.9, 1.25, 2.6, 5, true), { pos: [x, 22, z - 1.7], c: 0xffb060, e: 2.2, r: 0.6, tone: 0.3, pair: false });
-    nf.add(GEO.cone(1.7, 1.3, 5), { pos: [x, 23.95, z - 1.7], ...IRON }); bake.push({ p: [x, 20, z - 3], c: gold, k: 1.0, rad: 13 }); rays.glow([x, 22, z - 1.7], 7, lin(0xffa24a), 0.16);
+    nf.add(GEO.cone(1.7, 1.3, 5), { pos: [x, 23.95, z - 1.7], ...IRON }); bake.push({ p: [x, 20, z - 3], c: gold, k: 1.0, rad: 13 }); oven('storeroom', 'lantern', [x, 22, z - 1.7], 0.8, { r: 1 }); rays.glow([x, 22, z - 1.7], 7, lin(0xffa24a), 0.16);
   }
 
   // ------------------------------------------------------------------ assemble
   const shade = makeShade(bake, M);
-  const mat = makeFacetMaterial(), matFloor = makeFacetMaterial({ wet: true }); matFloor.envMapIntensity = M.floorEnv * 0.4;      // (less of the cool sky in the flags: at the low lens by the far wall it went violet)
+  const mat = makeFacetMaterial(), S = 'storeroom';
   const root = new THREE.Group(); root.name = 'storeroom';
-  const walls = wf.mesh(mat, shade, { name: 'storeWalls' });
-  const stats = { shell: sh.tris, middle: nf.tris, walls: wf.tris, floor: fl.tris }; stats.total = stats.shell + stats.middle + stats.walls + stats.floor;
+  const walls = wf.mesh(mat, shade, { name: 'storeWalls', set: S }), shell = sh.mesh(mat, shade, { name: 'storeShell', set: S }), middle = nf.mesh(mat, shade, { name: 'storeMiddle', set: S }), floor = makeFloor(FT);
+  const stats = { shell: sh.tris, middle: nf.tris, walls: wf.tris }; stats.total = stats.shell + stats.middle + stats.walls; for (const m of [walls, shell, middle]) mirrored(m);
+  if (OVEN.raw) { const fb = new FB(13); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // a breath of light from inside the gap (shown only once he is through it): a soft glow, its gain faded in by the scene
   const draught = new Rays(2); draught.glow([G.x, G.h * 0.4, Z1 + 1.2], 4.5, lin(0xffb870), 0.35); draught.mat.uniforms.gain.value = 0; draught.mesh.renderOrder = 6;
-  root.add(fl.mesh(matFloor, shade, { cast: false, name: 'storeFloor' }), sh.mesh(mat, shade, { cast: false, name: 'storeShell' }), nf.mesh(mat, shade, { name: 'storeMiddle' }), walls, rays.mesh, draught.mesh);
+  root.add(floor, shell, middle, walls, rays.mesh, draught.mesh);
   return { root, walls, rays, draught, wet, practicals, stats };
 }

@@ -26,7 +26,7 @@
 // cards for glows, shafts and flames. INERT until enter(): built invisible, its lights / floor mirrors / reflections are only
 // handed to the game's systems by enter(), and taken back by leave().
 import * as THREE from 'three';
-import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET } from './facet.js';
+import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven } from './facet.js';
 import { blocks, backing, inArch, tiles, bougainvillea, vine, leaf, cheeseWedge, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D, WOOD_L } from './room.js';
 import { Rays, Flames, Blobs, backdrops } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
@@ -407,7 +407,7 @@ export function buildDiningSet(game, X = {}) {
       flames.push({ x: px, y: y + 2.4, z: pz, s: 0.46, h: 2.2 });
     }
     bake.push({ p: [x, y + 1, z], c: warm, k: 1.6, rad: 18 }, { p: [x, y - 22, z], c: warm, k: 0.55, rad: 34 }, { p: [x, CEIL - 6, z], c: warm, k: 0.8, rad: 14 }, { p: [x, CEIL - 14, z], c: warm, k: 0.45, rad: 34 });
-    wet.push({ p: [x, y + 2.5, z], r: r * 0.85, c: lin(0xffa040, 2.6) });
+    wet.push({ p: [x, y + 2.5, z], r: r * 0.85, c: lin(0xffa040, 2.6) }); for (let i = 0; i < 6; i++) oven('dining', 'chandelier', [x + Math.cos(i * 1.047) * r, y + 3, z + Math.sin(i * 1.047) * r], r / 10, { r: 1.4 });
     rays.glow([x, y + 2.4, z], r * 3.4, wc, 0.24); rays.glow([x, y + 2, z], r * 1.5, lin(0xffc070), 0.38);
     practicals.push({ x, y: y - 5, z, color: 0xffb877, intensity: 700, flicker: 0.05, keep: true, group: 'dining' });
   }
@@ -418,7 +418,7 @@ export function buildDiningSet(game, X = {}) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; sm.add(GEO.box(0.16, 3.1, 0.16), { pos: [px + Math.cos(a) * 1.25, y, pz + Math.sin(a) * 1.25], ...IRON }); }
     sm.add(GEO.cone(1.9, 1.6, 6), { pos: [px, y + 2.3, pz], ...IRON }); sm.add(GEO.cyl(1.5, 1.1, 0.4, 6), { pos: [px, y - 1.7, pz], ...IRON }); sm.add(GEO.ico(0.35, 0), { pos: [px, y + 3.3, pz], ...IRON });
     bake.push({ p: [px + dx * 1.5, y - 0.5, pz + dz * 1.5], c: warm, k: 1.6, rad: 11 }, { p: [px + dx * 5, 4, pz + dz * 5], c: warm, k: 0.4, rad: 14 });
-    wet.push({ p: [px, y, pz], r: 1.7, c: lin(0xffa040, 2.4) }); rays.glow([px, y, pz], 10, wc, 0.22); rays.glow([px, y, pz], 3.4, lin(0xffd090), 0.42);
+    wet.push({ p: [px, y, pz], r: 1.7, c: lin(0xffa040, 2.4) }); oven('dining', 'lantern', [px, y, pz], 1, { r: 1.1 }); rays.glow([px, y, pz], 10, wc, 0.22); rays.glow([px, y, pz], 3.4, lin(0xffd090), 0.42);
     practicals.push({ x: px + dx * 2, y: y - 1, z: pz + dz * 2, color: 0xffc890, intensity: 180, flicker: 0.1, keep: true, group: 'dining' });
   }
 
@@ -483,7 +483,7 @@ export function buildDiningSet(game, X = {}) {
       candleAt(x + 0.8, top + 0.2, z - 0.6, t.a.length > 3 ? 3 : 1, sm); flowers(sm, x - 1.2, top + 0.2, z + 0.9, 0.9);
       bottleAt(sm, x + 1.6, top + 0.2, z + 1.8, (x + z) | 0);
     }
-    bake.push({ p: [x + 0.8, top + 4.5, z - 0.6], c: candle, k: 0.8, rad: 7 });
+    bake.push({ p: [x + 0.8, top + 4.5, z - 0.6], c: candle, k: 0.8, rad: 7 }); if (!t.dyn) oven('dining', 'candle', [x + 0.8, top + 4.6, z - 0.6], t.a.length > 3 ? 1.4 : 0.8, { r: 0.8 });
     tables.push(tt);
   }
   // the long banquet table by the west wall (a family party): trestles, a white cloth hanging half way down its long sides (open
@@ -507,7 +507,7 @@ export function buildDiningSet(game, X = {}) {
       plateAt(sm, x + s * (hw - 2.2), top + 0.16, cz, i + (s > 0 ? 2 : 0)); glass(sm, x + s * (hw - 1.5), top + 0.16, cz + 2.2, (i + (s > 0 ? 1 : 0)) % 3 !== 0);
       tt.seats.push({ id: `L.${tt.seats.length + 1}`, x: cx, z: +cz.toFixed(2), a: s > 0 ? PI / 2 : -PI / 2, heading: h, seatY: T.SEAT_TOP, who, actor: isActor(who), role: isActor(who) ? who.slice(2) : '', side: s });
     }
-    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); }
+    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); oven('dining', 'candle', [x, top + 4.6, z], 1.4, { r: 0.8 }); }
     for (let z = z0 + 4; z < z1; z += 9) OCC.push([x, z, hw + 1.5]);
     for (let z = z0 + 3; z < z1; z += 9) bake.push({ p: [x, 2.6, z], c: candle, k: 0.8, rad: 12 });      // (v36) the floor's warm bounce under the cloth: the rat and the baby are READ in there
     blobs.push({ x, y: 0, z: zc, rx: hw + 2.6, rz: len / 2 + 2.5, k: 0.6 });
