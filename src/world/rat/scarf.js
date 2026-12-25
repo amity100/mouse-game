@@ -26,7 +26,7 @@ export class Scarf {
   }
   reset() { this.ready = false; }
   shift(dx, dy, dz) { const X = this.x, Q = this.pin; for (let i = 0; i < X.length; i += 3) { X[i] += dx; X[i + 1] += dy; X[i + 2] += dz; } for (let i = 0; i < Q.length; i += 3) { Q[i] += dx; Q[i + 1] += dy; Q[i + 2] += dz; } }
-  /** pins: where the 2 x 3 points at the knot are now (world). o: { back, up, side, S, ground, body: Float64Array of spheres [x, y, z, r] x 5 along his back and head, speed, time, wind: extra air (Vector3), held: null | [x, y, z] } */
+  /** pins: where the 2 x 3 points at the knot are now (world). o: { back, up, side, S, ground, body: Float64Array of spheres [x, y, z, r] x 5 along his back and head, speed, time, wind: extra air (Vector3), held: null | [x, y, z] (somebody holds both ends) } */
   step(dt, pins, o) {
     const X = this.x, P = this.p, V = this.v, S = o.S, Q = this.pin, Q0 = this.pin0, n = this.n, N = COLS * 2;
     if (!this.ready) { Q.set(pins); for (let s = 0; s < 2; s++) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = (s * PER + r * COLS + c) * 3, a = (s * COLS + c) * 3, l = LEN[s] / (ROWS - 1) * r * S, sp = (s ? -1 : 1) * 0.3 * l + (c - 1) * (WIDE[r] - WIDE[0]) * S; X[i] = pins[a] + o.back.x * l + o.side.x * sp; X[i + 1] = pins[a + 1] + o.back.y * l * 0.2; X[i + 2] = pins[a + 2] + o.back.z * l + o.side.z * sp; } V.fill(0); this.ready = true; }
@@ -49,7 +49,7 @@ export class Scarf {
         for (let e = 0; e < M; e++) { const a = A[e] * 3, b = B[e] * 3, dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, pa = (A[e] % PER) < COLS ? 0 : 1, k = K[e] * (l - L[e] * S) / l * (pa ? 0.5 : 1); if (pa) { X[a] += dx * k; X[a + 1] += dy * k; X[a + 2] += dz * k; } X[b] -= dx * k; X[b + 1] -= dy * k; X[b + 2] -= dz * k; }
         if (it & 1) this.collide(o, S);
       }
-      if (o.held) { const i = (PER - 2) * 3; X[i] = o.held[0]; X[i + 1] = o.held[1]; X[i + 2] = o.held[2]; }
+      if (o.held) for (let s = 0; s < 2; s++) for (let c = 0; c < COLS; c++) { const i = ((s + 1) * PER - COLS + c) * 3, q = (c - 1) * 0.02 * S; X[i] = o.held[0] + o.side.x * q; X[i + 1] = o.held[1]; X[i + 2] = o.held[2] + o.side.z * q; }
       const air = Math.exp(-0.6 * h); for (let i = 0; i < n * 3; i++) V[i] = (X[i] - P[i]) / h * air;
     }
     // no thread is ever drawn long: from the knot outwards

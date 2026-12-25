@@ -1,16 +1,17 @@
 // PREVIEW ONLY: the hero on a stage. app.js imports it only when the URL has ?rat=... (use with &nogame=1).
-//   ?rat=run | dart | jump | ... | all     a scene from SCENES below (or the bare name of a state)
+//   ?rat=run | dart | jump | ... | all     a scene from scenes.js (or the bare name of a state)
 //   &stage=golden | night | grey | kitchen   the light: three stages with the light of the owner's paintings, or the real kitchen (its baked light)
 //   &pose=earY:-0.4,nk:0.2   (added to every pose: for trying things)
 //   &view=game | zoom | low | back | ref | side | front | face | top     &speed=17   &lo=1 (the far model)   &cam=x,y,z,tx,ty,tz,fov (seen from him, his heading = +z)
 // In a browser it plays; space = pause, arrow keys = next scene / next view. For the tools: window.__rat (tools/rat/film.cjs)
 import * as THREE from 'three';
 import { Mouse } from './rat.js';
-import { STATES } from './acts.js';
+import { STATES } from './states.js';
+import { SCENES, Props, Play } from './scenes.js';
 import { LF, LIGHT, enc, useProbes } from '../../engine/lightfield.js';
 import { updateCharUniforms } from '../../engine/charmat.js';
 import { makeFloor, mirrored } from '../../look/floor.js';
-import { clamp, lerp } from '../../engine/util.js';
+import { lerp } from '../../engine/util.js';
 
 // ------------------------------------------------------------------------------------------------ light: average light per channel, and where most of each channel comes from
 const STAGES = {
@@ -27,38 +28,13 @@ function setStage(app, name) {
   const f = mirrored(makeFloor({ rects: [[-400, -400, 400, 400]], y: 0, tile: 4.6, pal: s.pal, joint: 0x1a1012, vary: 0.3, polish: name === 'grey' ? 0.25 : 0.85 }), false); sc.add(f); return f;
 }
 
-// ------------------------------------------------------------------------------------------------ scenes: what he is told, and when. { t, s: state, d: blend, o: options, ...inputs }
-const RUN = 17, G = 66;
-export const SCENES = {
-  idle: { len: 6, cues: [{ t: 0, s: 'idle', speed: 0 }] },
-  creep: { len: 3, cues: [{ t: 0, s: 'run', speed: 1.8 }] }, trot: { len: 2, cues: [{ t: 0, s: 'run', speed: 5 }] }, run: { len: 1.6, cues: [{ t: 0, s: 'run', speed: RUN }] },
-  panic: { len: 3, cues: [{ t: 0, s: 'run', speed: 24, fear: 1 }] },
-  speeds: { len: 8, cues: [{ t: 0, s: 'idle', speed: 0 }, { t: 0.7, s: 'run', speed: 1.5, ramp: 0.2 }, { t: 2.4, speed: 5, ramp: 0.4 }, { t: 3.8, speed: RUN, ramp: 0.4 }, { t: 5.6, speed: 24, ramp: 0.4 }, { t: 7, s: 'run', speed: 0, ramp: 0.35 }] },
-  start: { len: 1.4, cues: [{ t: 0, s: 'idle', speed: 0 }, { t: 0.4, s: 'run', d: 0.06, speed: RUN, ramp: 0.12 }] },
-  dart: { len: 2.4, cues: [{ t: 0, s: 'run', speed: RUN }, { t: 0.5, dart: 3 }, { t: 1.0, dart: -3 }, { t: 1.5, dart: -3 }, { t: 1.95, dart: 6 }] },
-  look: { len: 2.4, cues: [{ t: 0, s: 'run', speed: RUN }, { t: 0.6, back: 1 }, { t: 1.3, back: 0 }, { t: 1.6, back: -1 }, { t: 2.1, back: 0 }] },
-};
-
 export async function ratViewer(app) {
   const P = app.params, scene = app.scene, boot = document.getElementById('boot'); if (boot) boot.style.display = 'none'; const ui = document.getElementById('ui'); if (ui) ui.style.display = 'none';
   const stage = P.get('stage') || 'golden'; let floor = null; if (STAGES[stage]) floor = setStage(app, stage);
   const m = new Mouse(app.models, { tier: app.quality.tier }); m.addTo(scene); m.size = 2.64; m.root.scale.setScalar(m.size); m.setDetail(!P.has('lo')); m.cheeseVisible = P.has('cheese'); m.groundY = 0; for (const o of [m.root, m.tail]) mirrored(o);
-  const cam = app.camera, R = m.root, at = P.has('at') ? P.get('at').split(',').map(Number) : [0, 0, 0, 0], S = { name: '', t: 0, i: 0, speed: 0, to: 0, ramp: 0, steer: 0, dart: null, y: 0, vy: 0, air: null, in: {}, scene: null };
+  const cam = app.camera, R = m.root, at = P.has('at') ? P.get('at').split(',').map(Number) : [0, 0, 0, 0];
   const tw = P.has('pose') ? P.get('pose').split(',').map((e) => e.split(':')) : null, tweak = tw ? (p) => { for (const [k, v] of tw) p[k] += +v; } : null;
-  const reset = (name) => { S.name = name; S.scene = SCENES[name] || { len: 3, cues: [{ t: 0, s: name, speed: 0 }] }; S.t = 0; S.i = 0; S.speed = 0; S.to = 0; S.ramp = 0; S.steer = 0; S.dart = null; S.y = 0; S.air = null; S.in = {}; R.position.set(at[0], at[1], at[2]); R.rotation.set(0, at[3] || 0, 0); m.lookBack = 0; m.lookAt(null); m.face(null); m.faceK = 0; m.override = tweak; m.wet = 0; m.uni.uWetK.value = 0; m.uni.uMess.value.w = 0; m.tailHeld = m.scarfHeld = null; m.cheeseVisible = P.has('cheese') || !!S.scene.cheese; const c = S.scene.cues[0]; m.setState('idle', 0.001); cue(c, true); m.resetTail(); m.time = 0; for (let i = 0; i < (S.scene.warm ?? 30); i++) tick(1 / 60, true); S.t = 0; };
-  const cue = (c, now) => {
-    if (c.speed !== undefined) { S.to = c.speed; S.ramp = now ? 0 : c.ramp ?? 0; S.from = S.speed; S.rt = 0; if (!S.ramp) S.speed = S.to; }
-    if (c.dart) S.dart = { t: 0, T: Math.abs(c.dart) > 4 ? 0.2 : 0.15, d: c.dart }; if (c.jump) S.air = { t: 0, T: c.jump.T ?? 0.6, H: c.jump.H ?? 3, y0: S.y, y1: c.jump.to ?? 0 }; if (c.back !== undefined) m.lookBack = c.back; if (c.face !== undefined) m.face(c.face); if (c.look !== undefined) { if (c.look) m.lookAt(R.position.x + c.look[0], c.look[1], R.position.z + c.look[2]); else m.lookAt(null); }
-    if (c.land !== undefined) m.land(c.land); if (c.flinch) m.flinch(1, c.flinch); if (c.y !== undefined) S.y = c.y; if (c.cheese !== undefined) m.cheeseVisible = c.cheese; if (c.do) c.do(m, S);
-    for (const k of ['fear', 'wet', 'turn', 'slopePitch', 'airU', 'vy', 'u']) if (c[k] !== undefined) S.in[k] = c[k]; if (c.s) m.setState(c.s, c.d ?? 0.08, c.o || (c.again ? { again: true } : undefined));
-  };
-  const tick = (dt, warm = false) => {
-    const Q = S.scene.cues; S.t += dt; if (!warm) while (S.i + 1 < Q.length && Q[S.i + 1].t <= S.t) cue(Q[++S.i]);
-    if (S.ramp) { S.rt += dt; const k = clamp(S.rt / S.ramp); S.speed = lerp(S.from, S.to, k); if (k >= 1) S.ramp = 0; } S.steer = 0; const r = R.rotation.y; let gy = m.groundY;
-    if (S.dart) { const D = S.dart, e = (q) => 1 - (1 - q) ** 2.2, a = e(clamp(D.t / D.T)); D.t += dt; const b = e(clamp(D.t / D.T)); S.steer = -D.d * (b - a) / dt; if (D.t >= D.T) S.dart = null; }
-    const I = S.in; I.speed = S.speed; I.steerV = S.steer; if (S.air) { const A = S.air; A.t += dt; const u = clamp(A.t / A.T); S.y = lerp(A.y0, A.y1, u) + 4 * A.H * u * (1 - u); I.u = I.airU = u; I.vy = 1 - 2 * u; if (u >= 1) { S.air = null; S.y = A.y1; } }
-    R.position.x += (Math.sin(r) * S.speed + Math.cos(r) * S.steer) * dt; R.position.z += (Math.cos(r) * S.speed - Math.sin(r) * S.steer) * dt; R.position.y = at[1] + S.y; if (I.turn) R.rotation.y += I.turn * dt; m.groundY = at[1] + (S.scene.ground?.(S, R) ?? 0); void gy; S.scene.run?.(m, S, dt, R); m.update(dt, I);
-  };
+  const S = new Play(m, { at, props: new Props(scene), override: tweak, cheese: P.has('cheese') }), reset = (name) => S.reset(name), tick = (dt) => S.tick(dt);
   // ---- the lens, seen from him (heading +z, his left +x), in world units at his size in the game
   const VIEWS = { game: [0, 9, -15, 0, 1.6, 11, 0, 35], zoom: [0, 9, -15, 0, 1.0, 0.2, 21], low: [1.2, 3.4, -10, 0, 1.15, 0, 25], back: [0, 2.6, -10, 0, 1.15, 0, 25], ref: [-7.4, 1.9, -6.2, 0, 1.25, 0.2, 26], side: [10.5, 1.7, 0.2, 0, 1.1, 0.0, 26], sideR: [-10.5, 1.7, 0.2, 0, 1.1, 0.0, 26], front: [4.2, 2.3, 9, 0, 1.2, 0.4, 24], face: [2.2, 2.4, 5.2, 0, 1.75, 1.6, 22], top: [0, 13, -0.4, 0, 0, 0, 22], rump: [1.4, 3.0, -5.6, 0, 1.0, -1.0, 28], nape: [-0.9, 4.2, -3.6, 0, 1.75, 0.3, 30], paws: [3.4, 0.9, 3.4, 0.2, 0.35, 0.3, 26], heel: [2.6, 1.0, -4.2, 0, 0.5, -0.7, 28], bust: [2.6, 2.1, 4.4, 0, 1.55, 1.0, 26], eyeL: [3.4, 2.1, 3.0, 0.3, 1.65, 1.35, 15] };
   let view = P.get('view') || 'zoom', custom = P.has('cam') ? P.get('cam').split(',').map(Number) : null; const v = new THREE.Vector3(), tg = new THREE.Vector3(), hold = { x: 0, y: 0 };

@@ -6,7 +6,7 @@ import { clamp, lerp, noise1 } from '../../engine/util.js';
 export class Tail {
   constructor(n, len, r0, r1) { this.n = n; this.len = len; this.r0 = r0; this.r1 = r1; this.x = new Float64Array((n + 1) * 3); this.v = new Float64Array((n + 1) * 3); this.p = new Float64Array((n + 1) * 3); this.d = new Float64Array(n * 3); this.ready = false; this.bx = 0; this.by = 0; this.bz = 0; this.e = new Float64Array(n); this.a = new Float64Array(n); }
   reset() { this.ready = false; }
-  /** o: { x, y, z: root; back, up, side: his axes (THREE.Vector3, world); S, ground, up0 (raised), curl, swing (to his left), whip, phase, wag, stiff, speed, time, held: null | [x, y, z] (somebody holds the tip) } */
+  /** o: { x, y, z: root; back, up, side: his axes (THREE.Vector3, world); S, ground, up0 (raised), curl, swing (to his left), whip, phase, wag, stiff, speed, time, held: null | [x, y, z] (somebody holds it), hi: at which link (n = the tip) } */
   step(dt, o) {
     const n = this.n, X = this.x, V = this.v, P = this.p, S = o.S, seg = this.len * S / n, B = o.back, U = o.up, D = o.side, run = clamp(o.speed / 4);
     // the shape he wants: elevation and sideways angle of every link
@@ -27,9 +27,9 @@ export class Tail {
       }
       // it bends, it never breaks: every joint is pulled a little towards the straight line between its neighbours
       for (let i = 1; i < n; i++) { const j = i * 3, q = 0.16 + 0.2 * (1 - i / n); X[j] += ((X[j - 3] + X[j + 3]) * 0.5 - X[j]) * q; X[j + 1] += ((X[j - 2] + X[j + 4]) * 0.5 - X[j + 1]) * q; X[j + 2] += ((X[j - 1] + X[j + 5]) * 0.5 - X[j + 2]) * q; }
-      if (o.held) { const j = n * 3; X[j] = o.held[0]; X[j + 1] = o.held[1]; X[j + 2] = o.held[2]; }
+      const hi = o.held ? Math.min(n, o.hi || n) : -1; if (o.held) { const j = hi * 3; X[j] = o.held[0]; X[j + 1] = o.held[1]; X[j + 2] = o.held[2]; }
       for (let it = 0; it < 3; it++) for (let i = 1; i <= n; i++) {
-        const j = i * 3, ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1], l = Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6, wa = i === 1 ? 0 : 0.42, wb = o.held && i === n ? 0 : i === 1 ? 1 : 0.58, c = (l - seg) / l;
+        const j = i * 3, ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1], l = Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6, wa = i === 1 ? 0 : i - 1 === hi ? 0 : i === hi ? 1 : 0.42, wb = i === hi ? 0 : i === 1 || i - 1 === hi ? 1 : 0.58, c = (l - seg) / l;
         X[j - 3] += ax * c * wa; X[j - 2] += ay * c * wa; X[j - 1] += az * c * wa; X[j] -= ax * c * wb; X[j + 1] -= ay * c * wb; X[j + 2] -= az * c * wb;
       }
       for (let i = 1; i <= n; i++) {
@@ -39,7 +39,7 @@ export class Tail {
       }
     }
     // last: every link exactly as long as it is (from the root outwards)
-    for (let i = 1; i <= n; i++) { if (o.held && i > n - 2) break; const j = i * 3; let ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1]; const l = seg / (Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6); X[j] = X[j - 3] + ax * l; X[j + 1] = Math.max(o.ground + this.r(i) * S * 0.9, X[j - 2] + ay * l); X[j + 2] = X[j - 1] + az * l; }
+    for (let i = 1; i <= n; i++) { if (o.held) break; const j = i * 3; let ax = X[j] - X[j - 3], ay = X[j + 1] - X[j - 2], az = X[j + 2] - X[j - 1]; const l = seg / (Math.sqrt(ax * ax + ay * ay + az * az) || 1e-6); X[j] = X[j - 3] + ax * l; X[j + 1] = Math.max(o.ground + this.r(i) * S * 0.9, X[j - 2] + ay * l); X[j + 2] = X[j - 1] + az * l; }
     this.bx = o.x; this.by = o.y; this.bz = o.z; this.dirs(seg);
   }
   /** a jump of the whole rat (a cut): carry the chain along */

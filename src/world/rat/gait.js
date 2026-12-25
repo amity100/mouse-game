@@ -25,12 +25,13 @@ export class Gait {
     this.G = G;          // { fore: [x, z], hind: [x, z] }: where the feet stand at rest
     this.u = 0; this.f = 0; this.v = 0; this.R = 0; this.T = 0; this.walk = 1; this.brk = 0; this.moving = false; this.slip = 0;
     this.on = new Uint8Array(4).fill(1); this.x = new Float64Array(4); this.y = new Float64Array(4); this.z = new Float64Array(4); this.p = new Float64Array(4); this.w = new Float64Array(4);
-    this.lx = new Float64Array(4); this.lz = new Float64Array(4); this.l0 = new Float64Array(4); this.st = new Float64Array(4); this.down = new Float64Array(4); this.home();
+    this.lx = new Float64Array(4); this.lz = new Float64Array(4); this.l0 = new Float64Array(4); this.st = new Float64Array(4); this.down = new Float64Array(4); this.sh = new Float64Array(4).fill(-1); this.home();          // st: the angle a foot left the floor with; sh: how far a foot is on its way home (< 0: it is not)
   }
-  home() { for (let i = 0; i < 4; i++) { const h = this.h(i); this.x[i] = h[0]; this.z[i] = h[1]; this.y[i] = 0; this.p[i] = 0; this.on[i] = 1; this.st[i] = 0; this.w[i] = 0; } }
+  home() { for (let i = 0; i < 4; i++) { const h = this.h(i); this.x[i] = h[0]; this.z[i] = h[1]; this.y[i] = 0; this.p[i] = 0; this.on[i] = 1; this.st[i] = 0; this.w[i] = 0; this.sh[i] = -1; } }
+  renew() { this.u = 0; this.f = 0; this.v = 0; this.R = this.T = 0; this.walk = 1; this.moving = false; this.slip = 0; for (const a of [this.lx, this.lz, this.l0, this.down]) a.fill(0); this.home(); }
   h(i) { const a = i < 2 ? this.G.fore : this.G.hind; _h[0] = i & 1 ? -a[0] : a[0]; _h[1] = a[1]; return _h; }
   /** start the stride at this moment (0: the hind feet strike and push) */
-  at(u) { this.u = u; for (let i = 0; i < 4; i++) this.st[i] = 0; }
+  at(u) { this.u = u; }
   /**
    * o: { v, vx, w: his speed forwards, to his left, and the rate he turns; dz, dx, da: how far the floor moved under him in this frame;
    *      k: size of the movement; slip: 0..1 the feet race on a wet floor; hold: feet do not step }
@@ -49,16 +50,17 @@ export class Gait {
       // the floor carries a standing foot backwards
       if (this.on[i]) { this.down[i] += dt; const x = this.x[i] - o.dx * slide, z = this.z[i] - o.dz * slide; this.x[i] = x * ca - z * sa; this.z[i] = x * sa + z * ca; this.y[i] = 0; const ex = this.x[i] - hx, ez = this.z[i] - hz, d = Math.hypot(ex, ez), mx = reach * 1.45; if (d > mx) { this.x[i] = hx + ex * mx / d; this.z[i] = hz + ez * mx / d; } }
       if (!moving) {          // standing: a foot that is not in its place steps home, one after the other
-        if (this.on[i]) { const d = Math.hypot(this.x[i] - h[0], this.z[i] - h[1]); this.p[i] *= Math.exp(-18 * dt); this.w[i] *= Math.exp(-10 * dt); if (!o.hold && d > 0.04 && air < (d > 0.15 ? 2 : 1)) { this.on[i] = 0; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.st[i] = 1e-4; air++; } }
-        else { if (this.st[i] <= 0) { this.st[i] = 1e-4; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; } this.st[i] += dt / 0.12; const q = Math.min(1, this.st[i]), e = smooth(q); this.x[i] = lerp(this.lx[i], h[0], e); this.z[i] = lerp(this.lz[i], h[1], e); this.y[i] = Math.max(this.y[i] * (1 - q), 0.045 * Math.sin(Math.PI * q)); this.p[i] = lerp(this.p[i], 0, q) ; if (q >= 1) { this.on[i] = 1; this.y[i] = 0; this.st[i] = 0; this.down[i] = 0; } }
+        if (this.on[i]) { const d = Math.hypot(this.x[i] - h[0], this.z[i] - h[1]); this.p[i] *= Math.exp(-18 * dt); this.w[i] *= Math.exp(-10 * dt); if (!o.hold && d > 0.04 && air < (d > 0.15 ? 2 : 1)) { this.on[i] = 0; this.sh[i] = -1; air++; } }
+        else { if (this.sh[i] < 0) { this.sh[i] = 0; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.l0[i] = this.y[i]; this.st[i] = this.p[i]; } this.sh[i] += dt / 0.13; const q = Math.min(1, this.sh[i]), e = smooth(q); this.x[i] = lerp(this.lx[i], h[0], e); this.z[i] = lerp(this.lz[i], h[1], e); this.y[i] = this.l0[i] * (1 - q) * (1 - q) + 0.045 * Math.sin(Math.PI * q); this.p[i] = lerp(this.st[i], 0, e); if (q >= 1) { this.on[i] = 1; this.y[i] = 0; this.sh[i] = -1; this.down[i] = 0; } }
         continue;
       }
+      if (this.sh[i] >= 0) { this.sh[i] = -1; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.st[i] = this.p[i]; this.l0[i] = clamp(this.u - td - Math.floor(this.u - td), duty, 0.8); }          // (he starts again while this foot was on its way home)
       let r = this.u - td; r -= Math.floor(r);
       if (r < duty) {
-        if (!this.on[i]) { this.on[i] = 1; this.down[i] = 0; this.y[i] = 0; this.st[i] = 0; }
+        if (!this.on[i]) { this.on[i] = 1; this.down[i] = 0; this.y[i] = 0; }
         const s = r / duty, push = fore ? 0.95 : 1.2; this.p[i] = lerp(this.p[i], push * Math.pow(s, 2.4), 1 - Math.exp(-60 * dt)); this.w[i] = lerp(this.w[i], 0, 1 - Math.exp(-30 * dt));
       } else {
-        if (this.on[i]) { if (r > 0.86 && this.down[i] < 0.25) continue; this.on[i] = 0; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.l0[i] = r; this.st[i] = this.p[i]; }
+        if (this.on[i]) { if (r > 0.86) continue; this.on[i] = 0; this.lx[i] = this.x[i]; this.lz[i] = this.z[i]; this.l0[i] = r; this.st[i] = this.p[i]; }
         const q = clamp((r - this.l0[i]) / Math.max(0.05, 1 - this.l0[i])), Ts = (1 - duty) / this.f, m = clamp(Math.hypot(v, vx) * Ts, 0, 1.05) / Math.max(1e-3, Math.hypot(v, vx));
         // it leaves the floor still moving with the floor, trails, is whipped forward past its mark, and comes back onto it at the floor's speed
         const q2 = q * q, q3 = q2 * q, a = 2 * q3 - 3 * q2 + 1, b = q3 - 2 * q2 + q, c = 3 * q2 - 2 * q3, d = q3 - q2, k0 = -(fore ? 0.55 : 1.5) * m, k1 = -(fore ? 0.95 : 0.55) * m;

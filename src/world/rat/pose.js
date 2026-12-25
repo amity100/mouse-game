@@ -6,7 +6,7 @@ import { clamp, lerp, smooth, ease, TAU } from '../../engine/util.js';
 export const POSE_KEYS = [
   // ---- trunk
   'hipY', 'hipX', 'hipZ',                                   // the hips: height (0.5 = standing), shifted sideways / forward
-  'pitch', 'roll', 'yaw', 'squash', 'long',                 // everything, feet included, turned about the floor under him; squash < 1: flat and wide; long: stretched along his length
+  'pitch', 'roll', 'yaw', 'squash', 'long', 'wide',         // everything, feet included, turned about the floor under him; squash < 1: flat and wide; long: stretched along his length; wide < 1: thin (a gap)
   'rx', 'ry', 'rz', 'up',                                   // the body (not the planted feet) turned about its own middle, and lifted
   'pelvis', 'lean', 'lo', 'ch',                             // pitch of the pelvis (- = tucked under); the arch of the back (+ = a cat's back); extra bend at the loins / the chest
   'twist', 'sway',                                          // the back bent sideways (+ = head to his left); wrung along its length
@@ -21,13 +21,13 @@ export const POSE_KEYS = [
   'eye', 'squint', 'lidL', 'lidR', 'pupil', 'lookX', 'lookY',          // eye: 1 = open, 1.5 = as wide as they go, 0 = shut; lid: one eye shut on purpose; lookX: to his left
   'brow', 'browA', 'mouth', 'smile', 'pad', 'cheek', 'tongue', 'nose', 'whis', 'bite',          // brow: + angry, - worried / astonished; browA: raised; pad: snarl; cheek: puffed; nose: twitching; whis: whiskers forward
   // ---- the wedge of cheese in the space of his head, and the paws on it (h = 1)
-  'chRx', 'chRy', 'chRz', 'chX', 'chY', 'chZ', 'hL', 'hR', 'gLx', 'gLy', 'gLz', 'gRx', 'gRy', 'gRz', 'wristL', 'wristR',
+  'chRx', 'chRy', 'chRz', 'chX', 'chY', 'chZ', 'hL', 'hR', 'gLx', 'gLy', 'gLz', 'gRx', 'gRy', 'gRz', 'wristL', 'wristR', 'mL', 'mR',          // mL, mR = 1: the paw is on his own face, at gL / gR counted from the head's joint
   // ---- tail and breath
   'tailUp', 'tailW', 'tailC', 'tailS', 'tailK',             // tail: raised, whipping with the stride, curled, swung to his left, stiffness
   'breath', 'pant',                                         // how deep, how fast he breathes
 ];
 const N = POSE_KEYS.length, K = POSE_KEYS;
-const DEF = { squash: 1, long: 1, eye: 1, hipY: 0.5, ik: 1, ika: 1, breath: 1 };
+const DEF = { squash: 1, long: 1, wide: 1, eye: 1, hipY: 0.5, ik: 1, ika: 1, breath: 1 };
 export function makePose() { const p = {}; for (let i = 0; i < N; i++) p[K[i]] = DEF[K[i]] ?? 0; return p; }
 export function copyPose(a, b) { for (let i = 0; i < N; i++) a[K[i]] = b[K[i]]; return a; }
 export function mixPose(out, a, b, t) { for (let i = 0; i < N; i++) { const k = K[i]; out[k] = a[k] + (b[k] - a[k]) * t; } return out; }
@@ -36,14 +36,22 @@ export function mixPose(out, a, b, t) { for (let i = 0; i < N; i++) { const k = 
 /** all four on the floor, at ease: every pose starts from this (it resets everything) */
 export function stand(p) {
   for (let i = 0; i < N; i++) p[K[i]] = 0;
-  p.squash = 1; p.long = 1; p.eye = 1; p.hipY = 0.5; p.ik = 1; p.ika = 1; p.breath = 1; p.tailUp = 0.1; p.nk = 0.42; p.pupil = 0; p.tailK = 1; tuck(p, 0.3); return p;
+  p.squash = 1; p.long = 1; p.wide = 1; p.eye = 1; p.hipY = 0.5; p.ik = 1; p.ika = 1; p.breath = 1; p.tailUp = 0.1; p.nk = 0.42; p.pupil = 0; p.tailK = 1; tuck(p, 0.3); return p;
 }
 /** forelegs folded up against the chest (what they do when they are not on the floor and hold nothing) */
 export function tuck(p, k = 1) { p.aLp = 0.75 * k; p.aLa = 0.12; p.aLe = 1.75 * k; p.aLt = 0; p.aRp = 0.75 * k; p.aRa = 0.12; p.aRe = 1.75 * k; p.aRt = 0; }
+/** both forepaws at once. x: outwards, y: up, z: forwards of their place on the floor; a: wrist lifted, w: turned out */
+export function paws(p, x, y, z, a = 0, w = 0) { p.pLx = x; p.pRx = -x; p.pLy = p.pRy = y; p.pLz = p.pRz = z; p.pLp = p.pRp = a; p.pLw = p.pRw = w; }
+/** both hind feet at once, the same way */
+export function hinds(p, x, y, z, a = 0, w = 0) { p.fLx = x; p.fRx = -x; p.fLy = p.fRy = y; p.fLz = p.fRz = z; p.fLp = p.fRp = a; p.fLw = p.fRw = w; }
+/** standing on his hind legs, forepaws free (k: 0..1). h: how tall (1 = legs straight) */
+export function tall(p, k = 1, h = 0.8) {
+  p.hipY = lerp(p.hipY, 0.42 + 0.22 * h, k); p.hipZ = lerp(p.hipZ, 0.1, k); p.pelvis = lerp(p.pelvis, -1.26, k); p.lean = lerp(p.lean, 0.16, k); p.ch = lerp(p.ch, 0.1, k); p.nk = lerp(p.nk, 0.1, k); p.ika *= 1 - smooth(k * 1.6); tuck(p, k); p.tailUp = lerp(p.tailUp, -0.02, k);
+}
 /** the wedge gripped crosswise in his teeth: both ends stick out past his cheeks, so that the player behind him still sees the prize */
 export function carry(p, bounce = 0) {
-  p.chX = 0.008; p.chY = -0.088 + bounce * 0.003; p.chZ = 0.29; p.chRx = 0.1; p.chRy = 1.5; p.chRz = 0.03; p.bite = 1;
-  p.hL = 0; p.hR = 0; p.gLx = 0; p.gLy = 0; p.gLz = 0; p.gRx = 0; p.gRy = 0; p.gRz = 0; p.wristL = 0; p.wristR = 0; p.gripL = 0; p.gripR = 0;
+  p.chX = 0.008; p.chY = -0.086 + bounce * 0.003; p.chZ = 0.285; p.chRx = 0.1; p.chRy = 1.5; p.chRz = 0.03; p.bite = 1;
+  p.hL = 0; p.hR = 0; p.gLx = 0; p.gLy = 0; p.gLz = 0; p.gRx = 0; p.gRy = 0; p.gRz = 0; p.wristL = 0; p.wristR = 0;
 }
 /** sitting up, the wedge held under his chin in both forepaws */
 export function clutch(p, x = 0, y = -0.2, z = 0.27) {
