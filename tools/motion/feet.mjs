@@ -68,7 +68,7 @@ export function lockFeet(m, o = {}) {
     // on its way a foot clears the floor: the further it goes, the higher (a sole that skims along the floor reads as skating)
     if (o.floor !== false) for (const [a, b, ia, ib] of seg) {
       const A = out[a], B = out[b], way = ia !== null && ib !== null ? Math.hypot(B[0] - A[0], B[2] - A[2]) : 4, C = clamp(0.05 + 0.055 * way, 0.05, 0.42) * (m.rig.big ?? 1) * (o.clear ?? 1);
-      for (let f = a; f <= b; f++) { if (f === ia || f === ib) continue; const x = (f - a) / Math.max(1, b - a), w = (ia !== null ? smoother(x / 0.24) : 1) * (ib !== null ? smoother((1 - x) / 0.2) : 1), fl = -low(f), g = out[f][1] - fl, c = C * w, k = 0.012 + 0.06 * w; out[f][1] = fl + c + k * Math.log1p(Math.exp(Math.min(40, (g - c) / k))); }
+      for (let f = a; f <= b; f++) { if (f === ia || f === ib) continue; const x = (f - a) / Math.max(1, b - a), w = (ia !== null ? smoother(x / 0.24) : 1) * (ib !== null ? smoother((1 - x) / 0.2) : 1), fl = -low(f), g = out[f][1] - fl, c = C * w, k = 0.012 + 0.06 * w, x2 = (g - c) / k; out[f][1] = fl + c + (x2 > 30 ? g - c : k * Math.log1p(Math.exp(x2))); }
     }
     for (let f = 0; f < n; f++) { m.setFp(f, s, out[f]); m.setFq(f, s, rot[f]); }
   }

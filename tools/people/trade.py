@@ -133,12 +133,12 @@ def leg_ring(T, S, t, r, n=10):
 
 
 def sock(T, S, t0=1.62, t1=2.02, r=.66, name='sock', n=9):
-    rows = [leg_ring(T, S, t, q, n) for t, q in ((t0, r * 1.02), ((t0 + t1) / 2, r * .94), (t1, r * 1.06), (t1 + .06, r * 1.25))]; rows[1][:, 1] += np.random.RandomState(2).normal(0, .06, n); V, F = grid(np.array(rows), True); F = facing(V, F, np.array([0, V[:, 1].mean(), 0]) + T.W0['ankle' + S][:3, 3] * [1, 0, 1]); W = np.zeros((len(V), len(T.rig.names))); t = np.repeat([.0, .1, .6, .9], n); W[:, T.rig.idx['knee' + S]] = 1 - t; W[:, T.rig.idx['ankle' + S]] = t; return Mesh(V, F, mat(name), W=W)
+    rows = [leg_ring(T, S, t, q, n) for t, q in ((t0, r * 1.02), ((t0 + t1) / 2, r * .94), (t1, r * 1.0), (t1 + .06, r * .80))]; rows[1][:, 1] += np.random.RandomState(2).normal(0, .06, n); V, F = grid(np.array(rows), True); F = facing(V, F, np.array([0, V[:, 1].mean(), 0]) + T.W0['ankle' + S][:3, 3] * [1, 0, 1]); W = np.zeros((len(V), len(T.rig.names))); t = np.repeat([.0, .1, .6, .9], n); W[:, T.rig.idx['knee' + S]] = 1 - t; W[:, T.rig.idx['ankle' + S]] = t; return Mesh(V, F, mat(name), W=W)
 
 
 def boot(T, S, top=1.22, r=1.0, name='boot', sole='sole', band_='bootband', n=11):
     """a rubber boot up to the calf"""
-    sh = T.shoe(S, upper=name, sole=sole, lace=None, W=1.3, L=1.14, heel=.34, h=1.12, toe=1.25); rows = [leg_ring(T, S, t, q, n) for t, q in ((top, r * .92), (top, r * 1.12), (top + .05, r * 1.13), (top + .06, r * 1.04), (1.5, r * 1.0), (1.72, r * .88), (1.9, r * .84), (2.02, r * .9), (2.12, r * .8))]; rows[-1][:, 2] += .1; j = np.random.RandomState(3).normal(0, .045, (len(rows), n)); 
+    sh = T.shoe(S, upper=name, sole=sole, lace=None, W=1.3, L=1.14, heel=.34, h=1.12, toe=1.25); rows = [leg_ring(T, S, t, q, n) for t, q in ((top, r * .92), (top, r * 1.12), (top + .05, r * 1.13), (top + .06, r * 1.04), (1.5, r * 1.0), (1.72, r * .88), (1.88, r * .82), (1.98, r * .66), (2.06, r * .42))]; rows[-1][:, 2] += .1; j = np.random.RandomState(3).normal(0, .045, (len(rows), n)); 
     for i in range(4, 8): rows[i][:, [0, 2]] += j[i][:, None] * nrm(rows[i] - rows[i].mean(0))[:, [0, 2]]
     V, F = grid(np.array(rows), True); F = facing(V, F, V.mean(0) * [1, 0, 1] + [0, 0, 0] + np.array([0, 1, 0]) * V[:, 1].mean()); M = np.full(len(F), mat(name)); M[:n * 6] = mat(band_); W = np.zeros((len(V), len(T.rig.names))); t = np.repeat([0, 0, 0, 0, 0, .15, .45, .8, 1], n); W[:, T.rig.idx['knee' + S]] = 1 - t; W[:, T.rig.idx['ankle' + S]] = t; m = Mesh(V, F, M, W=W); m.add(sh); return m
 
@@ -227,6 +227,11 @@ def fore(p, el=44, n=4, span=(-34, 30), w=.24, t=.14, l=12, name='hair', seed=8,
     s = p.sc; R = np.random.RandomState(seed); L = []
     for i in range(n): a = span[0] + (span[1] - span[0]) * i / max(1, n - 1); j = R.rand(3) - .5; L.append(s.lock([(a, el + 8, .02), (a + side * 5, el, .10), (a + side * (11 + 6 * j[0]), el - l * (.7 + .5 * j[1]), .10), (a + side * (20 + 8 * j[2]), el - l * 1.1, .05)], w, t, 6, base=.8, tip=.15))
     return [(v, f, name, 'head') for v, f in L]
+
+
+def fringe(p, name='hair'):
+    """an unruly fringe pushed to one side by a hat that is too big"""
+    s = p.sc; return [(v, f, name, 'head') for v, f in (s.lock([(-24, 50, .02), (-16, 42, .14), (-4, 34, .16), (10, 30, .08)], .30, .17, 7, base=.8, tip=.1), s.lock([(-6, 50, .02), (4, 43, .16), (17, 36, .18), (32, 33, .10)], .32, .18, 7, base=.8, tip=.1), s.lock([(16, 50, .02), (26, 42, .12), (37, 34, .12), (48, 28, .06)], .26, .15, 6, base=.8, tip=.1), s.lock([(-38, 48, .02), (-34, 38, .10), (-26, 29, .10), (-19, 25, .04)], .24, .14, 6, base=.8, tip=.1), s.lock([(-50, 44, .02), (-50, 32, .10), (-46, 20, .08)], .24, .14, 6, base=.8, tip=.1))]
 
 
 def freckles(p, name='freckle', seed=1, n=9, r=.045):

@@ -1,6 +1,6 @@
 // Two-bone limbs, collar bones, and keeping arms out of the trunk (plain maths on arrays; the runtime has its own allocation-free copy).
 import { BI } from './rig.mjs';
-import { add, sub, mul, mad, dot, cross, len, norm, clamp, ss, lerp, vlerp, qmul, qconj, qrot, qx, qy, qz, qbasis, qtwist, qslerp, qlog, qexp } from './mathq.mjs';
+import { add, sub, mul, mad, dot, cross, len, norm, clamp, ss, lerp, vlerp, qmul, qconj, qrot, qx, qy, qz, qbasis, qtwist, qslerp, qlog, qexp, qfromto } from './mathq.mjs';
 
 /** the collar bone lifts and swings with the arm (d: the upper arm's direction in the chest's frame) - as Human.finishArm does it */
 export function clavOf(d, sg, k = 1) { const lift = clamp((d[1] + 0.35) / 1.35), fwd = clamp(d[2], -1, 1); return qmul(qy(sg * fwd * -0.28 * k), qz(sg * lift * 0.5 * k)); }
@@ -29,6 +29,12 @@ export function forearm(F0, phi, hq, sg, share = 0.62) {
   return { el: qmul(qx(-phi), qy(t1)), hand: qmul(qy(-t1), H) };
 }
 export const clampSoft = (x, a, b) => { const k = 0.25; if (x > b - k) return b - k * Math.exp(-(x - b + k) / k); if (x < a + k) return a + k * Math.exp((x - a - k) / k); return x; };
+
+/** a hand that comes to the floor lies down on it: the fingers do not go into it, the wrist bends back. W: the wrist, q: the hand's turn in the world; returns the turn */
+export function flatHand(W, q, len = 2.5, h = 0.3) {
+  const d = qrot(q, [0, -1, 0]), lim = clamp((h - W[1]) / len, -1, 0.35); if (d[1] >= lim) return q; const z = qrot(q, [0, 0, -1]), up = ss(-0.6, -1, d[1]); let x = d[0] + z[0] * up, y = d[2] + z[2] * up; const l = Math.hypot(x, y) || 1, k = Math.sqrt(1 - lim * lim) / l;
+  return qmul(qfromto(d, [x * k, lim, y * k]), q);
+}
 
 /** keep a point (a wrist, an elbow: radius r) out of the trunk. P, R: hips, spine, chest in the world. Soft: it starts to give way a little before it touches */
 export function pushOut(rig, P, R, X, r, grow = 0) {
