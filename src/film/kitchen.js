@@ -1,0 +1,196 @@
+// THE KITCHEN, SECOND HALF: what happens to him after the bowl.
+//   THE SLED   he comes down in the silver tray a frightened dish man has just dropped: down the whole south aisle with him on it - carve, hop, lie flat, take the ramp
+//   THE GHOST  into the flour at the far wall: he comes up white - and a pastry cook bends down to look
+//   THE CHASE  back along the stoves, filmed from the front: the chef right behind him
+//   THE RACKS  the pan he throws after him brings the hanging racks down, one after another, over the way
+//   then the corner and the traffic's first frame, as before (chaos.js: PX).
+import * as THREE from 'three';
+import { RunClip, CineClip } from '../game/game.js';
+import { Path } from '../game/path.js';
+import { L } from '../world/layout.js';
+import * as PR from '../world/props.js';
+import * as K from '../game/lapkit.js';
+import { V, TAU, H2, GRAV, mesh, propMesh, win, Solid, Falling, Blow, Stack } from './stage.js';
+import * as FP from './props.js';
+import { clamp, lerp, smooth, damp, ease } from '../engine/util.js';
+
+const _f = {}, _g = {}, _v = V(), _w = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
+const C = PR.C;
+
+/** the sled: the tray under him, how it carries him, what it throws up. One for the film */
+export class Sled {
+  constructor(game) {
+    this.game = game; this.root = new THREE.Group(); this.root.visible = false; game.scene.add(this.root);
+    this.mesh = mesh((b) => FP.tray(b)); this.root.add(this.mesh); this.reset();
+  }
+  reset() { this.yaw = 0; this.spin = 0; this.tilt = this.roll = this.slew = 0; this.sp = 0; this.duck = 0; this.spinHim = 0; this.root.visible = false; this.fear = 0.4; }
+  /** every frame of the ride: after he has been put on the route. Turns him too: the tray slews, he leans into it */
+  ride(g, c, dt) {
+    const pl = g.player, m = g.mouse, r = m.root, f = c.frame, vx = pl.vx, air = pl.air;
+    const bend = (f.heading - (this.h0 ?? f.heading)); this.h0 = f.heading; this.turn = damp(this.turn || 0, dt > 1e-4 ? clamp(Math.atan2(Math.sin(bend), Math.cos(bend)) / dt / 1.6, -1, 1) : 0, 8, dt);      // (the way itself bends: it leans into that as well)
+    const lean = clamp(vx / 13 - this.turn, -1, 1); this.roll = damp(this.roll, lean, 14, dt); this.tilt = damp(this.tilt, air ? clamp(pl.vyN, -0.7, 1) * 0.42 : 0, air ? 16 : 9, dt);
+    this.spin = damp(this.spin, 0, 1.6, dt); this.yaw += (this.spin + 0.9 + vx * 0.16) * dt; this.slew = damp(this.slew, -lean * 0.5, 9, dt);
+    this.duck = damp(this.duck, pl.sliding ? 1 : 0, 16, dt);
+    const x = f.x + f.rx * pl.x, z = f.z + f.rz * pl.x, y = f.y + pl.y;
+    this.root.visible = true; this.root.position.set(x, y + (air ? 0.05 : 0), z);
+    // (level with the way, rolled into the turn, its nose up as it leaves the floor - and turning all the time under him)
+    _q.setFromEuler(_e.set(-this.tilt, f.heading, -this.roll * 0.13, 'YXZ')); this.root.quaternion.copy(_q); this.mesh.rotation.y = this.yaw;
+    r.position.y = y + FP.TRAY.y; r.rotation.set(-this.tilt * 0.8, f.heading + this.slew + this.spinHim, -this.roll * 0.3, 'YXZ');
+    g.groundY = y + FP.TRAY.y;
+    m.surf = { lean: this.roll, air: air ? 1 : 0, duck: this.duck, vy: pl.vyN, speed: 1, fear: this.fear };
+    // the rim on the tiles: a spray of sparks from the side it digs in on
+    if (!air && c.s < c.s1 - 0.5) {
+      this.sp -= dt; const hard = Math.abs(this.roll);
+      if (this.sp <= 0) { this.sp = hard > 0.35 ? 0.02 : 0.05; const sd = hard > 0.12 ? Math.sign(this.roll) : (g.rng() < 0.5 ? -1 : 1), R = FP.TRAY.r * 0.92; g.fx.sparks(x - f.fx * 0.9 + f.rx * sd * R, y + 0.12, z - f.fz * 0.9 + f.rz * sd * R, hard > 0.35 ? 4 : 1, -f.fx * 1.4 + f.rx * sd * hard, -f.fz * 1.4 + f.rz * sd * hard); }
+    }
+  }
+}
+
+export function buildKitchenFilm(game, X) {
+  const { PX, SP, CAM } = X, mouse = game.mouse, dir = game.director, scene = game.scene, pl = game.player, D = game.debris, au = () => game.audio;
+  const AS = L.aisleS + 0.5, AN = L.aisleN, hazards = [], things = [], sled = new Sled(game);
+  const show = (o, v) => { if (o.visible !== v) o.visible = v; };
+  D.warm(['can', 'tomato', 'crate', 'box', 'silver', 'plate', 'shard', 'saucepan', 'pan', 'pot', 'potS', 'lid', 'ladle', 'colander', 'chip', 'flourSack', 'stockpot', 'pepper']);
+
+  // ================================================================== I. THE SLED
+  // From the table's east end, where the dish man has let the tray fall, round its corner and straight down the aisle to the flour at the west wall: that
+  // is in the picture from the first straight yard
+  const SV = 25, PS = new Path([{ x: 71, z: -47 }, { x: 69.5, z: AS, r: 15 }, { x: -103, z: AS }]), sx = (x) => PS.nearest(x, AS), S_END = sx(-92.5);
+  const R1 = { hz: [] }, solid = (o) => { const h = new Solid(game, PS, o); R1.hz.push(h); hazards.push(h); return h; };
+  // --- the ramp: somebody has leaned the pasta board on a crate. Up it, and over everything behind it - or past it on the left
+  const RAMP = { s: sx(4), w: 3.5, len: 8.6, rise: 2.7 }; let run = 0;
+  const rampM = mesh((b) => { run = FP.board(b, { w: RAMP.w, len: RAMP.len, rise: RAMP.rise }); K.crate(b, 0, 0, Math.sqrt(RAMP.len ** 2 - RAMP.rise ** 2) + 1.2, { w: 4.6, h: 2.9, d: 3.6, ry: 0.07, kind: null, mark: 'tomato', seed: 5 }); });
+  const ramp = solid({ s: RAMP.s, id: 'ramp', lat: 0.3, mesh: rampM, boxes: [{ x0: -RAMP.w / 2, x1: RAMP.w / 2, y0: 0, y1: RAMP.rise, z0: 0, z1: run, ramp: [0.1, RAMP.rise], launch: 1.0 }], lanes: [], noClose: true });
+  // --- behind it: the vegetables' crates it was all standing on, across the middle and the right
+  const crates = solid({ s: RAMP.s + run + 7.5, id: 'crates', lat: 1.0, mesh: mesh((b) => { K.crate(b, 0.6, 0, 0, { ry: 0.12, kind: 'tomato', seed: 3 }); K.crate(b, -3.9, 0, 0.7, { ry: -0.2, w: 5, kind: 'pepper', seed: 6 }); }), boxes: [{ x0: -5.4, x1: 2.7, y0: 0, y1: 4.2, z0: -2.2, z1: 2.8 }] });
+  // --- the stock pot: knocked off the pasta counter as he flies by, it comes down on the floor and rolls across
+  const POT = { s: sx(-35), r: 1.8, half: 1.7, y: L.B.top + 1.7, fall: 1.72 }, potM = propMesh('stockpot'), potG = new THREE.Group(); potG.add(potM);
+  const potLat = (tti) => -1.3 - 7.2 * tti, POT_T = Math.sqrt((2 * (POT.y - POT.r)) / GRAV);
+  const potY = (tti) => { const t = POT.fall - tti; if (t < 0) return POT.y; if (t < POT_T) return POT.y - 0.5 * GRAV * t * t; const b = t - POT_T, T1 = 0.24; return POT.r + (b < T1 ? 0.5 * GRAV * b * (T1 - b) : 0); };
+  const pot = solid({ s: POT.s, id: 'stockpot', still: false, mesh: potG, how: 'spin', boxes: (tti) => { const x = -potLat(tti), y = potY(tti); return [{ x0: x - POT.r * 0.85, x1: x + POT.r * 0.85, y0: y - POT.r, y1: y + POT.r * 0.8, z0: -POT.half, z1: POT.half }]; },
+    move(tti) { const t = POT.fall - tti, x = -potLat(Math.min(tti, POT.fall)), y = potY(tti); potG.position.set(x, y, 0); potM.rotation.set(H2, 0, 0); potG.rotation.set(0, 0, t < 0 ? -H2 * 0 : (x / POT.r) * 1.0 * smooth(t / 0.3)); if (t < 0) { potM.rotation.set(0, 0, 0); potG.position.y = POT.y; } else potM.rotation.set(H2 * smooth(t / 0.2), 0, 0);
+      if (t > POT_T && !this.rang) { this.rang = true; au()?.sfx('pot', 1); game.fx.dust(this.root.position.x, 0, this.root.position.z + 1, 5, 3); } }, restore() { this.rang = false; } });
+  // --- THE TUNA: two of them are bringing it in, right across the way, and it is slipping
+  const tunaM = mesh((b) => FP.tuna(b)), TUNA_X = -60;
+  const tunaY = (tti) => lerp(10.4, 3.75, smooth((1.75 - tti) / 1.1)) + 0.3 * Math.sin(tti * 9) * win(tti, 0.7, 2.2, 0.3, 0.4);
+  const tuna = solid({ s: sx(TUNA_X), id: 'tuna', lat: 0, mesh: tunaM, how: 'bonk', still: false, boxes: (tti) => { const y = tti > -0.1 ? tunaY(Math.max(0, tti)) : 3.75; return [{ x0: -9.6, x1: 7.6, y0: y - 2.5, y1: y + 2.6, z0: -1.6, z1: 1.6 }]; },
+    move(tti) { const t = -tti, y = tti > 0 ? tunaY(tti) : Math.max(1.9, 3.75 - 42 * tti * tti); tunaM.position.set(0, y, 0); tunaM.rotation.set(0.05 * Math.sin(tti * 7), 0.05 * Math.sin(tti * 3.1), tti > 0 ? 0.06 * Math.sin(tti * 5) : 0.12 * Math.exp(-6 * t) * Math.sin(t * 24)); if (t > 0.22 && !this.fell) { this.fell = true; au()?.sfx('splat', 1.2); au()?.sfx('thud', 1); } }, restore() { this.fell = false; } });
+  // --- a pyramid of tinned tomatoes by the wall: straight through it, if he likes
+  const CANS = { s: sx(-73), lat: -1.75 }, canAt = PS.at(CANS.s, {}), pile = [];
+  for (let r = 0, n = 5; n > 0; r++, n--) for (let i = 0; i < n; i++) pile.push({ name: 'can', p: V(canAt.x, 0.86 + r * 1.72, canAt.z + canAt.rz * CANS.lat + (i - (n - 1) / 2) * 1.72), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), i * 1.7 + r), tint: (i + r) % 3 === 1 ? 0xffd9a0 : undefined });
+  const canStack = new Stack(game, pile); canStack.visible = false;
+  const cans = solid({ s: CANS.s, id: 'cans', lat: CANS.lat, soft: true, boxes: [{ x0: -4.2, x1: 4.2, y0: 0, y1: 3.2, z0: -0.9, z1: 0.9 }], lanes: [], noClose: true,
+    smash(g, c) { const p = mouse.root.position; canStack.burst(V(p.x, 0.8, p.z), V(c.frame.fx * 30, 0, c.frame.fz * 30), 1.15); au()?.sfx('clang', 1); au()?.sfx('crash', 0.9); g.stop(0.05); dir.impact(0.45, 0, 0.2); g.burst = 1; navigator.vibrate?.(30); g.fx.sparks(p.x, 1.2, p.z, 10); } });
+  cans.onShow = () => { canStack.visible = true; }; cans.onHide = () => { canStack.visible = false; }; cans.restore = () => canStack.reset();
+  // --- the flour of the week, against the far wall: the end of the ride
+  const FLX = -99.5, sacks = [];
+  { let i = 0; for (const [y, xs, zs] of [[0, [0], [-9.2, -4.6, 0, 4.6, 9.2]], [2.2, [-0.5], [-6.9, -2.3, 2.3, 6.9]], [4.35, [-0.8], [-4.6, 0, 4.6]], [6.5, [-1.0], [-2.3, 2.3]]]) for (const x of xs) for (const z of zs) { sacks.push({ name: 'flourSack', p: V(FLX + x + 0.25 * Math.sin(i * 2.3), y + 1.12, AS + z), q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), H2 + 0.12 * Math.sin(i * 1.7) + (i % 2 ? Math.PI : 0)), tint: [0xffffff, 0xf4ead4, 0xfff6e2][i % 3], mid: Math.abs(z) < 4.7 }); i++; } }
+  const pileMid = new Stack(game, sacks.filter((s) => s.mid)), pileSide = new Stack(game, sacks.filter((s) => !s.mid)); pileMid.visible = pileSide.visible = false;
+
+  const SCAM = { ...CAM, dist: 13.5, height: 9.4, ahead: 24, lookY: 2.6, fovH: 46, follow: 0.7, followY: 0.45, lag: 8, vmax: 92 };
+  const SCAM0 = { ...SCAM, dist: 11, height: 8.2, fovH: 50, lookY: 1.6, ahead: 16 };
+  const ride = new RunClip(game, {
+    name: 'sled', path: PS, speed: SV, s1: S_END, camKeys: [{ s: 0, ...SCAM0 }, { s: 34, ...SCAM }, { s: S_END - 26, ...SCAM }, { s: S_END, ...SCAM, dist: 10, height: 6.4, fovH: 54, lookY: 4 }],
+    pace: (s) => lerp(0.5, 1, smooth(s / 15)),
+    pose(g) { mouse.setState(mouse.has?.('surf') ? 'surf' : pl.air ? 'air' : pl.sliding ? 'slide' : 'freeze', 0.08); if (pl.air) { g.mparams.u = pl.jumpU; g.mparams.vy = pl.vyN; } return true; },
+    place(g, c, dt) { sled.ride(g, c, dt); },
+    onEnter(g, c) {
+      g.quiet = true; pl.soft = 0.46; const yaw = sled.yaw; sled.reset(); sled.yaw = yaw; sled.h0 = PS.at(c.s, _g).heading; staging(true); dir.blend(c.s < 1 ? 0.2 : 0.01);
+      if (c.s < 1) { sled.spin = 11; dir.heading = _g.heading; dir.headingInit = true; dir.latX = dir.latV = 0; }
+    },
+    onCam(g, c, cam) { cam.roll = -clamp(pl.vx * 0.0085, -0.12, 0.12) + sled.turn * 0.07; if (pl.air) cam.fovH += 4 * pl.jumpU; },
+    onUpdate(g, c, dt) {
+      // the last yards: it turns round under him - he comes in backwards, sees the whole kitchen after him, and then what is behind him
+      const u = smooth((c.s - (S_END - 20)) / 13); sled.spinHim = Math.PI * u; if (u > 0 && u < 1) sled.spin = 7; sled.fear = u > 0.1 ? 1 : 0.4;
+    },
+    onLaunch(g, c) { const p = mouse.root.position; au()?.sfx('whoosh', 1.1); g.burst = 1; dir.punch(7); g.fx.streaks(p.x, p.y, p.z, c.frame.fx, c.frame.fz, 6); sled.spin = 9; },
+    leave() { pl.soft = 1; sled.spinHim = 0; },
+  });
+  ride.hazards.push(ramp, crates, pot, tuna, cans);
+
+  // ================================================================== II. THE GHOST
+  // Into the sacks: everything is white. Two eyes open in it.
+  const GH = { dur: 3.3, x: -93.6, z: AS, ev: {} }, once = (k, on) => { if (on && !GH.ev[k]) { GH.ev[k] = true; return true; } return false; };
+  const cloud = (x, y, z, n, spread) => game.fx.flour(x, y, z, n, spread);
+  const ghost = new CineClip(game, {
+    name: 'ghost', dur: GH.dur, bars: false, skippable: true, dof: 0.35,
+    onEnter(g) {
+      GH.ev = {}; g.quiet = false; pl.reset(0); g.player.soft = 1; staging(true); mouse.override = null; dir.held(0.6);
+      this.p0 = mouse.root.position.clone(); this.c0 = { px: dir.pos.x, py: dir.pos.y, pz: dir.pos.z, tx: dir.tgt.x, ty: dir.tgt.y, tz: dir.tgt.z, f: dir.fovH };
+      // he goes in: the middle of the stack bursts, the tray goes on alone, up the wall
+      pileMid.burst(V(FLX + 3.5, 2.4, AS), V(-14, 0, 0), 1.25); sled.root.visible = false; D.spawn('silver', V(this.p0.x, 1.2, this.p0.z), V(-9, 26, 9), V(3, 9, -7), {});
+      g.stop(0.07); dir.impact(1.1, 1, 0.8); au()?.sfx('crash', 1.2); au()?.sfx('thud', 1.4); navigator.vibrate?.(60);
+      for (let i = 0; i < 7; i++) cloud(FLX + 3 + i * 0.9, 1 + (i % 3) * 2.2, AS + ((i * 2.6) % 9) - 4.5, 14, 9);
+    },
+    onUpdate(g, c, t, dt) {
+      const r = mouse.root, gx = GH.x, gz = GH.z;
+      g.app.gfx.look.flash = t < 0.5 ? 0.96 * smooth(t / 0.07) : 0.96 * (1 - smooth((t - 0.5) / 0.5));
+      r.position.set(gx, 0, gz); g.groundY = 0; r.rotation.set(0, H2 * 0.75, 0); mouse.setState(t < 0.9 ? 'dazed' : 'freeze', 0.1); mouse.flour = 1;
+      const shut = t < 0.95 ? 1 : win(t, 1.12, 1.24, 0.05, 0.06); mouse.override = (p) => { p.eye = lerp(1.5, 0, shut); p.brow = -0.7; p.mouth = win(t, 1.35, 1.6, 0.05, 0.1) * 0.9; };
+      if (once('ring', t > 0.55)) au()?.sfx('trayDrop', 0.8); if (once('cough', t > 1.35)) { cloud(gx + 1.2, 1.2, gz, 5, 2.4); au()?.sfx('squeak', 0.5); }
+      if (t > 0.3 && t < 1.6) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.09; cloud(gx - 3 + 6 * g.rng(), 2 + 4 * g.rng(), gz - 5 + 10 * g.rng(), 2, 2.2); } }
+      // the lens: right down with him, close, his eyes the only thing that is not white - and out again as somebody comes down to look
+      const a = 0.28 - 0.1 * t, k = ease.inOutCubic(clamp((t - 1.5) / 0.55)), d = lerp(4.6, 7.4, k), h = lerp(1.6, 2.4, k);
+      dir.free(gx + Math.cos(a) * d, h, gz + Math.sin(a) * d + 1.2 * k, gx - 0.4, lerp(1.35, 3.4, k), gz - 1.2 * k, lerp(40, 46, k), 0.03, 80); if (t < 0.12) dir.cut();
+      g.focusAt(gx, 1.3, gz);
+    },
+    onExit(g) { g.app.gfx.look.flash = 0; mouse.override = null; },
+  });
+
+  // ================================================================== III. THE CHASE, from the front: whatever comes, comes from behind him
+  const f0 = PX.at(0, {}), XNE = f0.x + (f0.fx / f0.fz) * (AN - f0.z), PC = new Path([{ x: -90.5, z: -27 }, { x: -85, z: AN, r: 13 }, { x: XNE, z: AN, r: 11 }, { x: f0.x + f0.fx * 30, z: f0.z + f0.fz * 30 }]);
+  const cx = (x) => PC.nearest(x, AN), C_END = PC.nearest(f0.x, f0.z), TURN = { a: cx(-24), b: cx(-9) };
+  const FRONT = { ...CAM, dist: 11.2, height: 5.4, ahead: 7.5, lookY: 4.6, fovH: 47, follow: 0.55, followY: 0.3, lag: 9, yaw: Math.PI, vmax: 92 }, BACK = { ...CAM, dist: 15.5, height: 11.4, lookY: 3.4, fovH: 42, vmax: 88 };
+  // ================================================================== IV. THE RACKS: over the range's front edge, all its length, with everything that hangs there. One after another they let go
+  const RK = { y: 27.5, z: -65.6, list: [] }, rackMat = [];
+  const RX = [[8, 1.0, 'pan', 1.0], [17.6, -1.0, 'potS', 1.05], [27.2, 1.0, 'pan', 1.05], [36.8, -1.0, 'pot', 0.95], [46.4, 0.9, 'saucepan', 1.15]];
+  const chase = new RunClip(game, {
+    name: 'chase', path: PC, speed: SP, s1: C_END,
+    camKeys: [{ s: 0, ...FRONT, dist: 8.5, height: 4.2 }, { s: 10, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
+    onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.blend(c.s < 1 ? 0.3 : 0.01); },
+    onUpdate(g, c, dt) { mouse.flour = clamp(1 - (c.s - 20) / 90, 0.12, 1); if (c.s < 60) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.07; const p = mouse.root.position; g.fx.flour(p.x, 0.8, p.z, 1, 1.4); } } },
+  });
+  RX.forEach(([x, lat, name, sc], i) => {
+    const s = cx(x), hx = x - 2.4, load = [['ladle', -3.4], ['garlic', -1.6], ['ladle', 3.5]].map(([k, lx]) => ({ x: lx, build: FP.hung[k]() }));
+    const G = new THREE.Group(), fr = mesh((b) => FP.rack(b, { load })), chL = mesh((b) => FP.chain(b, 4.2, 16)), chR = mesh((b) => FP.chain(b, 4.2, 16));
+    G.position.set(hx, RK.y, RK.z); chL.position.set(-4.3, 0, 0); chR.position.set(4.3, 0, 0); const piv = new THREE.Group(); piv.add(fr); G.add(piv, chL, chR); scene.add(G); things.push(G);
+    const R = { i, x: hx, G, piv, fr, chL, chR, t: -1 }; RK.list.push(R);
+    // (its big piece hangs in the middle of it, by its handle)
+    const K0 = { pan: 1.7, potS: 1.45, pot: 2.0, saucepan: 1.35 }[name] * sc, hangY = RK.y - 4.35 - K0 - 2.6;
+    const h = new Falling(game, PC, { s, lat, name, scale: sc, y: hangY, always: true, land: 0.42, drift: V((RK.z - AN) * PC.at(s, {}).rz - lat, 0, hx - x), q0: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, H2)), whole: true, id: 'rack' + i,
+      wind: (tti) => { const k = win(tti, 0.2, 1.7, 0.4, 0.2); return { x: 0.22 * k * Math.sin(tti * 11 + i), z: 0.16 * k * Math.sin(tti * 8.3) }; }, onGo: () => { R.t = 0; au()?.sfx('clang', 0.8); au()?.sfx('cratecreak', 0.6); } });
+    chase.hazards.push(h); hazards.push(h); R.h = h;
+  });
+  const rackMove = (dt) => { for (const R of RK.list) {
+    if (R.t < 0) { const h = R.h, tti = h.active ? (h.sHit - chase.s) / SP : 9, k = win(tti, 0.2, 1.7, 0.4, 0.2); R.piv.rotation.set(0.05 * k * Math.sin(tti * 9), 0, 0.03 * k * Math.sin(tti * 12)); R.piv.position.set(0, 0, 0); continue; }
+    // (its west chain has gone: it swings down on the other one, and hangs there)
+    R.t += dt; const a = 1.28 * (1 - Math.exp(-3.2 * R.t) * Math.cos(6.4 * R.t)); R.piv.position.set(4.3 - 4.3 * Math.cos(a) - 4.2 * Math.sin(a) * 0, -4.3 * Math.sin(a) * 0, 0); R.piv.position.x = 4.3 * (1 - Math.cos(a)); R.piv.position.y = -4.3 * Math.sin(a); R.piv.rotation.set(0.1 * Math.sin(R.t * 5) * Math.exp(-R.t), 0, a); show(R.chL, false);
+  } };
+
+  // --- the day's wine, brought up from the cellar and stood down by the west wall's corner: three demijohns in their straw. There from the start: the first run goes past them
+  const wine = mesh((b) => {
+    K.demijohn(b, 0.85, 0, -1.2, { r: 2.1, h: 6.3, ry: 0.4 }); K.demijohn(b, -1.3, 0, 2.0, { r: 1.7, h: 5.2, ry: 2.1, straw: 0xa07a3c }); K.demijohn(b, 1.65, 0, 2.6, { r: 1.3, h: 4.2, ry: 1.1, glass: 0x4f6f34, straw: 0xc09a58 });
+    K.scraps(b, [[-2.3, -0.9], [0.1, 0.9], [2.5, 0.5], [-0.5, 4.0], [-3.2, 3.1], [1.2, -3.6]], 0xc9a85e, 1.3);
+  }); wine.position.set(-77.5, 0, -43.06); wine.rotation.y = Math.PI; scene.add(wine);
+
+  // ------------------------------------------------------------------ the stage: what is there only for this, and what has to be out of the way
+  let on = false;
+  const staging = (v) => {
+    if (v === on) return; on = v; pileSide.visible = v; pileMid.visible = v; if (v) { pileSide.reset(); pileMid.reset(); }
+    for (const o of [X.climbCrate, X.k1Crates]) if (o) o.visible = !v; if (X.broom) X.broom.lapHide = v;
+  };
+  const clips = [ride, ghost, chase];
+  return {
+    clips, hazards, sled, path: PS, ride, ghost, chase, cam0: SCAM0, land: V(71, 0, -46.5), wine: { x: wine.position.x, z: wine.position.z, across: 2.95, along: 3.6 },
+    /** the end of the bowl's throw (chaos.js): the tray, let go by the dish man, comes down spinning just in time. t: seconds till he lands in it */
+    pre(g, t) {
+      const T = 0.62, L0 = this.land; if (t > T) { sled.root.visible = false; return; }
+      const u = clamp(1 - t / T), drop = u < 0.55 ? 1 - (u / 0.55) ** 2 : 0, ring = u >= 0.55 ? (1 - u) / 0.45 : 1;
+      sled.root.visible = true; sled.yaw = 3 + u * 11; sled.mesh.rotation.y = sled.yaw; sled.root.position.set(lerp(L0.x + 4.5, L0.x, smooth(u / 0.6)), 7.5 * drop + (u >= 0.55 ? 0.25 * ring : 0), lerp(L0.z + 6, L0.z, smooth(u / 0.6))); sled.root.rotation.set(0.5 * drop + 0.2 * ring * Math.sin(u * 40), 0, 0.4 * drop + 0.2 * ring * Math.cos(u * 40));
+      if (u >= 0.55 && !this.rang) { this.rang = true; au()?.sfx('trayDrop', 1); } if (u < 0.5) this.rang = false;
+    },
+    update(g, dt) { const c = g.clip; if (on && !clips.includes(c) && c?.name !== 'bowl' && c?.name !== 'traffic') staging(false); rackMove(dt); if (!clips.includes(c) && c?.name !== 'traffic') mouse.flour = 0; if (c !== ride && c !== ghost && c?.name !== 'bowl') sled.root.visible = false; },
+    reset() { for (const h of hazards) h.reset(-999, game); sled.reset(); canStack.reset(); canStack.visible = false; pileMid.reset(); pileSide.reset(); on = true; staging(false); for (const R of RK.list) { R.t = -1; R.chL.visible = true; } mouse.flour = 0; game.app.gfx.look.flash = 0; },
+    restart() { this.reset(); }, reroll() {},
+  };
+}

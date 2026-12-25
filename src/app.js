@@ -12,6 +12,7 @@ import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
 import { loadLight, useProbes } from './engine/lightfield.js';
+import { MotionLibrary } from './world/motion.js';
 import { Mirror, MIRROR_LAYER } from './look/floor.js';
 import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
 import { makeCast } from './world/cast.js';
@@ -44,7 +45,8 @@ export class App {
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
     const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL('light/' + n + '.bin', document.baseURI).href).catch((e) => console.warn(e.message))));
-    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; useProbes('kitchen');
+    const moves = MotionLibrary.load(new URL(window.__motionUrl || 'motion.pack', document.baseURI).href);      // (how people move: recorded, world/motion.js)
+    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; this.motion = await moves; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -152,6 +154,7 @@ export class App {
     await this.init();
     if (this.params.has('alley')) return (await import('./look/alleypreview.js')).alleyPreview(this);      // preview only (?alley=ref|door|roof&nogame=1): the alley set, src/look/alley.js
     if (this.params.has('dining')) return (await import('./look/diningpreview.js')).diningPreview(this);      // preview only (?dining=...&nogame=1): the new dining hall, src/look/dining2.js. Normal play never loads it.
+    if (this.params.has('motion')) return (await import('./world/motionview.js')).motionPreview(this);      // preview only (?motion=<clip|all>&body=chef&nogame=1): the recorded movements, src/world/motion.js
     if (this.lookdev) return this.lookdev.start();
     const P = this.params;
     if (P.has('cam')) {

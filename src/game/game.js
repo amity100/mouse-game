@@ -74,7 +74,7 @@ class Pickups {
   add(clip, s, lane, y = 0.95, big = false, dyn = false) {
     if (this.items.length >= this.max) return;
     const f = clip.path.at(s, this._f || (this._f = {}));
-    this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * L.lane, z: f.z + f.rz * lane * L.lane, big, taken: false, seed: this.items.length * 0.7, pop: 0, dyn });
+    this.items.push({ clip, s, lane, y: f.y + y, gy: f.y, x: f.x + f.rx * lane * (clip.path.lw || L.lane), z: f.z + f.rz * lane * (clip.path.lw || L.lane), big, taken: false, seed: this.items.length * 0.7, pop: 0, dyn });
   }
   /** forget the trails laid for a clip from sFrom on (all clips: null) - they are laid again as its threats come */
   clearDyn(clip = null, sFrom = -Infinity) { this.items = this.items.filter((i) => !i.dyn || (clip && (i.clip !== clip || i.s < sFrom))); }
@@ -89,7 +89,7 @@ class Pickups {
     for (const i of this.items) {
       if (i.taken || i.clip !== clip) continue;
       const ds = i.s - s; if (ds > 1.1 || ds < -1.1) continue;
-      if (Math.abs(i.lane * L.lane - px) > 0.66 * L.lane) continue;
+      const lw = clip.path.lw || L.lane; if (Math.abs(i.lane * lw - px) > 0.66 * lw) continue;
       const base = clip.frame.y;
       if (Math.abs(i.y - (base + py + 0.9)) > 1.7) continue;
       i.taken = true; i.pop = 1; got += i.big ? 5 : 1;
@@ -149,7 +149,7 @@ export class RunClip {
     this.ei = 0; while (this.ei < this.events.length && this.events[this.ei].s < this.s - 0.01) this.ei++; this.lastHint = null;      // (no hint left over from an attempt before)
     for (const h of this.hazards) h.reset(this.s, g);
     g.pickups.clearDyn(this, fromS ?? -Infinity); (this._trails || (this._trails = new Set())).clear();      // (a rewind keeps the trails laid before the restart: they were counted)
-    g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
+    g.player.lw = this.path.lw || L.lane; g.player.reset(prev?.type === 'run' && fromS === undefined ? g.player.lane : 0); g.mouse.setState('run', 0.08); g.mouse.override = null;      // (run straight on into the next run: he keeps his lane)
     this.onEnter?.(g, this);
     // (whatever is already under way as the run picks up is in its place in the very first picture - not switched off for a frame)
     for (const h of this.hazards) if (!h.off && !h.active && this.s >= h.sHit - h.lead && this.s <= h.sHit + (h.linger ?? 60)) { h.active = true; h.onShow?.(g, this); h.anim?.((h.sHit - this.s) / this.speed, 0, g, this); }
@@ -175,19 +175,25 @@ export class RunClip {
   }
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
-    this.s += this.speed * dt * (1 + (g.flowK || 0)) * g.hurtSpeed();      // (flowK: he is on a roll - Game.flow; hurtSpeed: he has just been hit)
+    this.s += this.speed * dt * (1 + (g.flowK || 0)) * g.hurtSpeed() * (this.pace ? this.pace(this.s) : 1);      // (flowK: he is on a roll - Game.flow; hurtSpeed: he has just been hit)
     const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
     if (locked && !pl.locked) { pl.lane = 0; pl.locked = true; }
     else if (!locked && pl.locked) pl.locked = false;
     // what is under him: the top of a crate, a sack, a step - he can land on anything he can get up to, and runs off its far edge
-    { let fl = 0; for (const h of this.hazards) if (h.top && h.active && !h.off && h.under(pl, this.s)) fl = Math.max(fl, h.top); pl.floor = fl; }
+    { let fl = 0, on = null; for (const h of this.hazards) if (h.active && !h.off) { if (h.floorAt) { const y = h.floorAt(pl, this.s); if (y !== null && y > fl) { fl = y; on = h; } } else if (h.top && h.under(pl, this.s) && h.top > fl) { fl = h.top; on = h; } }
+      // (off the end of a slope: it throws him on, the faster the higher)
+      if (this._ramp && !pl.air && on !== this._ramp.h) { const r = this._ramp; this._ramp = null; if (pl.y > r.y * 0.6) { pl._jump(r.launch); this.onLaunch?.(g, this); } }
+      if (on?.on?.ramp && on.on.launch && !pl.air) this._ramp = { h: on, launch: on.on.launch, y: on.on.ramp[1] }; else if (pl.air) this._ramp = null;
+      pl.floor = fl; }
     pl.update(dt);
     const f = path.at(this.s, this.frame);
     g.placeMouse(f);
     // animation state
     const hop = path.yFn?.air ? path.yFn.air(this.s) : null;
     const m = g.mouse;
-    if (hop) { m.setState('air', 0.07); g.mparams.u = hop.u; g.mparams.vy = hop.vy; this.wasHop = true; }
+    this.place?.(g, this, dt);      // (he is on something that carries him: film/kitchen.js Sled)
+    if (this.pose?.(g, this, dt)) { /* the clip has its own way of holding him */ }
+    else if (hop) { m.setState('air', 0.07); g.mparams.u = hop.u; g.mparams.vy = hop.vy; this.wasHop = true; }
     else {
       if (this.wasHop) { this.wasHop = false; m.land(0.8); g.fx.dust(m.root.position.x, f.y, m.root.position.z, 4, 2.5); g.audio?.sfx('land', 0.6); }
       if (pl.air) { m.setState('air', 0.06); g.mparams.u = pl.jumpU; g.mparams.vy = pl.vyN; }
@@ -364,7 +370,7 @@ export class Game {
     this.ui.arrowOff?.();
     this.ci++;
     if (this.ci >= this.clips.length) { this.finish(); return; }
-    const prev = this.clip; this.clip = this.clips[this.ci];
+    const prev = this.clip; prev?.leave?.(this, prev); this.clip = this.clips[this.ci];
     this.clip.enter(undefined, prev);
     if (this.clip.prime) this.clip.onUpdate?.(this, this.clip, 0, 0);      // (v56: a cut's first frame is already the new shot - its lens set before the director moves)
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
@@ -401,7 +407,8 @@ export class Game {
   passedThreat(h, clip) {
     if (h.noClose) return;      // (the lap: only a LATE dodge is a close shave there - lap.js)
     const pl = this.player; let side = 0, close = false;
-    if (h.kind === 'lane') { for (const l of h.lanes) if (Math.abs(l - pl.lane) === 1) { close = true; side = l - pl.lane; } }
+    if (h.closest !== undefined) { close = h.close; side = h.lat !== undefined && h.kind === 'lane' ? Math.sign(h.lat - pl.x) : 0; }      // (film/stage.js: a thing with a body - how much air there really was between them)
+    else if (h.kind === 'lane') { for (const l of h.lanes) if (Math.abs(l - pl.lane) === 1) { close = true; side = l - pl.lane; } }
     else close = h.lanes.length > 0;
     if (!close || this.state !== 'play') return;
     const f = clip.frame, facing = this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1;
