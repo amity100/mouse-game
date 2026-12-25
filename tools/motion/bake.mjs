@@ -38,6 +38,8 @@ export function rootTrack(m, mode, o = {}) {
     for (let f = 0; f < n; f++) r.push([sx[f], sz[f], o.turning === false ? 0 : h[f]]);
     // starts exactly at the origin (what the caller sees as "here"), the small difference runs out in the first third
     const d = r[0].slice(); for (let f = 0; f < n; f++) { const w = 1 - smoother(f / Math.max(1, n * 0.33)); r[f][0] -= d[0] * w; r[f][1] -= d[1] * w; r[f][2] -= d[2] * w; }
+    // home: and ends there too, facing the same way (one of a chain of takes that are played round one place)
+    if (o.home) { const e = r[n - 1].slice(); e[2] = angleDiff(0, e[2]); for (let f = 0; f < n; f++) { const w = smoother((f - n * 0.6) / (n * 0.4)); r[f][0] -= e[0] * w; r[f][1] -= e[1] * w; r[f][2] -= e[2] * w; } }
   } else if (mode === 'keys') { const K = o.keys; for (let f = 0; f < n; f++) { const t = f / FPS; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1] || a, u = b === a ? 0 : smoother((t - a[0]) / (b[0] - a[0])); r.push([lerp(a[1], b[1], u), lerp(a[2], b[2], u), lerp(a[3], b[3], u) * Math.PI / 180]); } }
   else for (let f = 0; f < n; f++) r.push([0, 0, 0]);
   return r;

@@ -85,5 +85,7 @@ export class MotionLibrary {
   get(name) { const c = this.clips[name] || this.aka[name]; if (!c) throw new Error('no clip ' + name); return c.q ? c : c.open(); }
   names(tag) { return Object.keys(this.clips).filter((k) => !tag || this.clips[k].tags.includes(tag)); }
   /** one of the clips with this tag, the same one for the same number (a person's seed), so neighbours differ (null: there is none) */
+  /** the clip with this tag whose blow lands as far from where he stands as the target is (between equals each person has his own) */
+  pickAt(tag, seed, dist) { const l = this.names(tag); let best = 1e9, n = null; for (let i = 0; i < l.length; i++) { const a = this.clips[l[i]].m.at, d = (a === undefined ? 4 : Math.abs(a - dist)) + 1.5 * ((((seed + i * 7) * 2654435761) >>> 0) / 4294967296); if (d < best) { best = d; n = l[i]; } } return n; }
   pick(tag, seed = 0) { const l = this.names(tag); if (!l.length) return null; return l[(((seed * 2654435761) >>> 0) + seed) % l.length]; }
 }

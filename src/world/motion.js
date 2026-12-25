@@ -122,7 +122,7 @@ export class Mover {
     this.blinkT = 0.6 + this.rand() * 3; this.dartT = this.rand(); this.face = { mouth: null, brow: null, eye: null }; this.faceNow = f64(3); this.faceNow[2] = 1;
     this.gripNow = [f64(7), f64(7)]; this.hands = { L: null, R: null }; for (let s = 0; s < 2; s++) this.gripNow[s].set(SH_A[0]);
     this.goal = [0, 1].map(() => ({ at: null, w: 0, want: 0, rate: 8, q: null, out: 0, wrist: false })); this.tool = null; this.level = [0, 0]; this.apron = f64(4); this.belly = f64(2); this.hair = f64(4); this.lastV = f64(6); this.hasV = false;
-    this.blow = null; this.strike = 0; this.strikeS = 1; this.wp = f64(3); this.tipT = f64(3); this.want = f64(4); this.kick = f64(3); this.kickS = -1; this.kickW = 0; this.kickT = null; this.sq = f64(4); this.way = null; this.turn = null; this.seat = f64(2); this.seatT = null; this.queue = []; this.free = false; this.placed = false; this.moved = false; this.acc = 0;
+    this.blow = null; this.strike = 0; this.strikeS = 1; this.wp = f64(3); this.wp2 = f64(3); this.sq2 = f64(4); this.tipT = f64(3); this.want = f64(4); this.kick = f64(3); this.kickS = -1; this.kickW = 0; this.kickT = null; this.sq = f64(4); this.way = null; this.turn = null; this.seat = f64(2); this.seatT = null; this.queue = []; this.free = false; this.placed = false; this.moved = false; this.acc = 0;
     this.crowd = false; this.ck = { on: false, t: 0, A: new Float32Array(NB * 4 + 6), B: new Float32Array(NB * 4 + 6) };
     const r = human.root; this.x = r.position.x; this.y = r.position.y; this.z = r.position.z; this.yaw = r.rotation.y; this._seen();
   }
@@ -158,9 +158,9 @@ export class Mover {
     const t = this._track(this._clip(name), o); if (o.mask && o.mask !== 'full') return this._layer(t, o);
     if (!o.keep) { this.way = this.turn = null; } if (!o.blow) this.blow = null; this._switch(t, o.fade ?? 0.3); return t;
   }
-  /** a clip by its name, or by the name of its family: then this person has his own one of it */
-  _clip(name) {
-    const L = this.lib, n = L.has(name) ? name : L.pick(name, this.seed); if (n) return L.get(n); if (!missing.has(name)) { missing.add(name); console.warn('motion.pack has no clip ' + name); }      // (never a reason to stop the film)
+  /** a clip by its name, or by the name of its family: then this person has his own one of it (a blow: the one that reaches as far as the target is) */
+  _clip(name, dist = -1) {
+    const L = this.lib, n = L.has(name) ? name : dist >= 0 ? L.pickAt(name, this.seed, dist) : L.pick(name, this.seed); if (n) return L.get(n); if (!missing.has(name)) { missing.add(name); console.warn('motion.pack has no clip ' + name); }      // (never a reason to stop the film)
     return L.get(L.has(this.rest) ? this.rest : L.has('idle_a') ? 'idle_a' : L.names()[0]);
   }
   _track(clip, o) {
@@ -239,13 +239,13 @@ export class Mover {
   /**
    * A blow (or a throw, a kick, a grab) whose mark falls on a moment and a place: the wind-up is stretched, the top of it held, the blow itself keeps its speed; he turns
    * and steps to where it will reach, the whole body goes towards the target, the arm only does the rest.
-   * o: marker ('hit' / 'release'), time (seconds from now; keep correcting handle.time as the rat comes), target (Vector3, read every frame, may be null), side ('R' / 'L' / 'footR' / 'footL'),
+   * o: marker ('hit' / 'release'), time (seconds from now; keep correcting handle.time as the rat comes), target (Vector3, read every frame, may be null), side ('R' / 'L' / 'both' / 'footR' / 'footL' / 'head'),
    *    tool: { tip: [x, y, z] } the striking point in the hand's frame, step (how far he may move to reach it, default 5 units), aim (false: does not turn), reach (0..1: how exactly it goes to the target), onHit
    */
   hit(name, o = {}) {
-    let clip = this._clip(name); if (missing.has(name) && this.lib.has('smash_a')) clip = this._clip('smash_a'); const mk = o.marker && !missing.has(name) ? o.marker : mainMark(clip), tm = clip.marks[mk]; if (tm === undefined) throw new Error(`clip ${name} has no mark ${mk}`);
+    let clip = this._clip(name, o.target ? Math.hypot(o.target.x - this.x, o.target.z - this.z) / (this.s * this.fit[this.kind].k) : -1); if (missing.has(name) && this.lib.has('smash_a')) clip = this._clip('smash_a'); const mk = o.marker && !missing.has(name) ? o.marker : mainMark(clip), tm = clip.marks[mk]; if (tm === undefined) throw new Error(`clip ${name} has no mark ${mk}`);
     const t = this.play(clip.name, { ...o, mask: null, marker: mk, by: o.time ?? o.by ?? tm, fade: o.fade ?? 0.28, blow: true }); let side = o.side || clip.m.hands || 'R'; if (!o.side && t.mirror) side = side.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L'));
-    const foot = side.startsWith('foot'), hs = foot ? 1 : this.handS, tl = o.tool?.tip || clip.m.tip || null, b = this.blow = { track: t, clip, tm, top: t.top, target: o.target || null, throw: mk === 'release', dir: (clip.m.dir || 0) * (t.mirror ? -1 : 1), foot, side: side.endsWith('L') ? 0 : 1, tip: tl ? [tl[0] * hs, tl[1] * hs, tl[2] * hs] : null, step: (o.step ?? 5) * this.s, aim: o.aim !== false, reach: o.reach ?? 1, look: o.look !== false, C: new Float64Array(3), e: new Float64Array(3), E: new Float64Array(4), yet: 0, ma: 0, mx: 0, mz: 0, go: false, gone: 0, set: false, fire: false, onHit: o.onHit || null,
+    const foot = side.startsWith('foot'), head = side === 'head', hs = foot || head ? 1 : this.handS, tl = o.tool?.tip || clip.m.tip || null, b = this.blow = { track: t, clip, tm, top: t.top, target: o.target || null, throw: mk === 'release', dir: (clip.m.dir || 0) * (t.mirror ? -1 : 1), foot, head, both: mk !== 'release' && !foot && !head && clip.has('two-hands'), side: side.endsWith('L') ? 0 : 1, tip: tl ? [tl[0] * hs, tl[1] * hs, tl[2] * hs] : null, step: (o.step ?? 5) * this.s, aim: o.aim !== false, reach: o.reach ?? 1, look: o.look !== false, C: new Float64Array(3), e: new Float64Array(3), E: new Float64Array(4), yet: 0, ma: 0, mx: 0, mz: 0, go: false, gone: 0, set: false, fire: false, onHit: o.onHit || null,
       get time() { return t.by; }, set time(v) { t.by = v; }, get hit() { return t.met; }, get phase() { return t.phase; }, get done() { return t.done; } };
     return b;
   }
@@ -331,7 +331,7 @@ export class Mover {
   _time(t, dt) {
     if (t.met) { t.by -= dt; t.rate = 1; t.phase = 'after'; t.wait = 0; return; } const left = t.by, tm = t.tm, strike = (tm - t.top) / t.speed, now = t.t, k = 1 / t.speed; let r;
     if (now < t.top - 1e-4) { const wind = (t.top - now) * k, free = left - strike; t.phase = 'wind'; r = free > dt ? clamp(wind / free, 0.5, 2.8) : 2.8; if (now + dt * r * t.speed > t.top) r = free > dt * 2 ? wind / dt : r; }
-    else if (left > strike * 1.05 + dt && now < t.top + 0.03) { t.phase = 'hold'; r = 0.02; }
+    else if (left > strike * 1.05 + dt && (now < t.top + 0.03 || t.phase === 'hold')) { t.phase = 'hold'; r = clamp((t.top + 0.03 - now) * k / (left - strike), 0, 0.02); }      // (it creeps on, however long he has to wait)
     else { t.phase = 'strike'; r = clamp((tm - now) * k / Math.max(left, 1e-4), 0.5, 3); }
     t.wait = t.phase === 'hold' ? t.wait + dt : 0; t.by = left - dt; if (t.by <= dt * 0.5 || now + dt * r * t.speed >= tm - 1e-5) { r = Math.max(0, tm - now) * k / dt; t.met = true; t.by = 0; } t.rate = r;
   }
@@ -400,7 +400,7 @@ export class Mover {
   }
   /** the striking point of a pose (own frame): the tip of the tool, the palm, the toe */
   _tip(b, pose, out) {
-    const P = this.P, Q = this.Q, v = this.v, T = b.tip; let a; if (b.foot) { this._fk(pose, 0, 1); this._fk(pose, 13, 19); a = ANK[b.side]; if (T) rot(v, 0, Q, a * 4, T[0], T[1], T[2]); else rot(v, 0, Q, a * 4, 0, -this.ankleH * 0.5, this.sole.tz * 0.85); } else { this._fk(pose, 0, 13); a = HAND[b.side]; const U = T || this.palm; rot(v, 0, Q, a * 4, U[0], U[1], U[2]); }
+    const P = this.P, Q = this.Q, v = this.v, T = b.tip; let a; if (b.head) { this._fk(pose, 0, 5); a = HEAD; rot(v, 0, Q, a * 4, 0, 2.35 * this.big, 0); v[2] += 2.35 * this.big; } else if (b.foot) { this._fk(pose, 0, 1); this._fk(pose, 13, 19); a = ANK[b.side]; if (T) rot(v, 0, Q, a * 4, T[0], T[1], T[2]); else rot(v, 0, Q, a * 4, 0, -this.ankleH * 0.5, this.sole.tz * 0.85); } else { this._fk(pose, 0, 13); a = HAND[b.side]; const U = T || this.palm; rot(v, 0, Q, a * 4, U[0], U[1], U[2]); }
     out[0] = P[a * 3] + v[0]; out[1] = P[a * 3 + 1] + v[1]; out[2] = P[a * 3 + 2] + v[2];
   }
   /** while he winds up he turns and steps to where the blow will reach the target (which may run) */
@@ -578,12 +578,13 @@ export class Mover {
   // -------------------------------------------------------------------------------------------------------------- the blow finds its place
   /** the striking point leaves the recorded path gradually and is at the target exactly at the mark; hips, knees and back bring the shoulder there, the arm does the rest */
   _blowBody(o) {
-    const b = this.blow; this.strike = 0; if (!b) return; const k = b.track; if (k !== this.base) { this.blow = null; return; } if (b.throw || !b.target) return;
+    const b = this.blow; this.strike = 0; if (!b) return; const k = b.track; if (k !== this.base) { this.blow = null; return; } if (b.throw || !b.target || b.head) return;
     const t = k.t, tm = b.tm, S = Math.max(0.16, (tm - b.top) * 0.95), w = (t <= tm ? smoother((t - tm + S) / S) : 1 - smoother((t - tm - 0.06) / 0.34)) * b.reach; if (w <= 0) return; const v = this.v, P = this.P, Q = this.Q, big = this.big, D = this.wp, N = this.rA, e = b.e;
     if (!b.set) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), wx = (b.target.x - this.x) / this.s, wz = (b.target.z - this.z) / this.s; e[0] = wx * c - wz * s - b.C[0]; e[1] = (b.target.y - this.y) / this.s - b.C[1]; e[2] = wx * s + wz * c - b.C[2]; const l = Math.hypot(e[0], e[1], e[2]), m = 10 * big; if (l > m) { e[0] *= m / l; e[1] *= m / l; e[2] *= m / l; } if (k.met) b.set = true; }
-    this._sample(k, t, this.tB); this._tip(b, this.tB, D); D[0] += e[0]; D[1] += e[1]; D[2] += e[2];
+    this._sample(k, t, this.tB); this._tip(b, this.tB, D); D[0] += e[0]; D[1] += e[1]; D[2] += e[2]; const D2 = this.wp2, q2 = this.sq2, h2 = HAND[1 - b.side]; if (b.both) { D2[0] = P[h2 * 3] + e[0]; D2[1] = P[h2 * 3 + 1] + e[1]; D2[2] = P[h2 * 3 + 2] + e[2]; }
     if (b.foot) { const f = this.feet[b.side]; this.kick[0] = D[0]; this.kick[1] = D[1]; this.kick[2] = D[2]; this.kickS = b.side; this.kickW = w; this.kickT = b.tip; o.p[0] += clamp(e[0] * 0.3 * w, -1.1 * big, 1.1 * big); o.p[2] += clamp(e[2] * 0.4 * w, -1.4 * big, 1.6 * big); f.up = 9; return; }
     this._tip(b, o, N); let mx = (D[0] - N[0]) * w, my = (D[1] - N[1]) * w, mz = (D[2] - N[2]) * w; const H = HAND[b.side] * 4, q = this.sq, T = b.tip || this.palm; q[0] = Q[H]; q[1] = Q[H + 1]; q[2] = Q[H + 2]; q[3] = Q[H + 3]; rot(v, 0, q, 0, T[0], T[1], T[2]); D[0] = N[0] + mx - v[0]; D[1] = N[1] + my - v[1]; D[2] = N[2] + mz - v[2];
+    if (b.both) { for (let c = 0; c < 3; c++) D2[c] = P[h2 * 3 + c] + (D2[c] - P[h2 * 3 + c]) * w; for (let c = 0; c < 4; c++) q2[c] = Q[h2 * 4 + c]; }      // (the other hand goes along)
     // hips and knees first, then the bend of the back; the head stays on the target
     const lev = 6.5 * big, B = o.q, low = Math.min(o.p[1], this.off[1] * 0.4); o.p[0] += clamp(mx * 0.28, -1.2 * big, 1.2 * big); o.p[1] = Math.max(low, o.p[1] + clamp(my * 0.4, -3.2 * big, 0.5 * big)); o.p[2] += clamp(mz * 0.32, -1.2 * big, 1.6 * big); this._bend(B, clamp((-my * 0.42 + mz * 0.2) / lev, -0.4, 0.55), clamp(-mx * 0.3 / lev, -0.3, 0.3));
     const L = (this.upper + this.fore) * 0.955, i = SH[b.side] * 3;
@@ -598,7 +599,7 @@ export class Mover {
     for (let s = 0; s < 2; s++) for (let c = 0; c < 3; c++) { W[s * 3 + c] = P[HAND[s] * 3 + c]; E[s * 3 + c] = P[EL[s] * 3 + c]; }
     if (this.lift > 0.02) for (let s = 0; s < 2; s++) { const y = W[s * 3 + 1] - this.lift, k = 1 - smooth((y / this.big - 1.6) / 2.4); if (k > 0) W[s * 3 + 1] -= Math.min(this.lift, Math.max(0, W[s * 3 + 1] - 0.55 * this.big)) * k; }
     if (this.odd) this._touch(o, W); for (let s = 0; s < 2; s++) { this._keepOut(W, s * 3, 0.62 * this.armR); this._keepOut(E, s * 3, 0.55 * this.armR); }
-    if (this.strike > 0) { const s = this.strikeS, h = HAND[s] * 4; for (let c = 0; c < 3; c++) W[s * 3 + c] = this.wp[c]; for (let c = 0; c < 4; c++) Q[h + c] = this.sq[c]; dirty |= 1 << s; exact |= 1 << s; }
+    if (this.strike > 0) { const s = this.strikeS, h = HAND[s] * 4; for (let c = 0; c < 3; c++) W[s * 3 + c] = this.wp[c]; for (let c = 0; c < 4; c++) Q[h + c] = this.sq[c]; dirty |= 1 << s; exact |= 1 << s; if (this.blow.both) { const o2 = 1 - s, h2 = HAND[o2] * 4; for (let c = 0; c < 3; c++) W[o2 * 3 + c] = this.wp2[c]; for (let c = 0; c < 4; c++) Q[h2 + c] = this.sq2[c]; dirty |= 1 << o2; } }
     for (let s = 0; s < 2; s++) {
       const g = this.goal[s], h = HAND[s] * 4; g.w += clamp(g.want - g.w, -g.rate * dt * 0.8, g.rate * dt);
       if (g.w > 0 && g.at) {
