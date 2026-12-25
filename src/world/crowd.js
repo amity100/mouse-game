@@ -336,7 +336,7 @@ export function buildCrowd(game) {
       dt = Math.min(dt, 0.05); shoutCool = Math.max(0, shoutCool - dt);
       cp.copy(g.app.camera.position);
       for (let i = 0; i < list.length; i++) {
-        const w = list[i], r = w.h.root.position;
+        const w = list[i], r = w.h.root.position; if (w.h._film) continue;      // (a scene has taken him over: film/actor.js)
         w.t += dt;
         const cd = Math.hypot(r.x - cp.x, r.z - cp.z), far = cd > 150; w.h.farLod = cd > 27;
         // off-screen people keep walking their rounds but skip the expensive acting every other frame

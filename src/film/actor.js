@@ -1,0 +1,123 @@
+// A PERSON IN THE FILM: one of the cast, moved by recorded human motion (world/motion.js) - with what is in his hands, what he says, what he looks at,
+// and what of him is dangerous. Nobody here waits for the rat on a mark: they are at work, they see him, they lose their heads.
+//
+//   const chef = new Actor(game, X.chef.h, { voice: 'chef', seed: 3 });
+//   chef.enter(38, -30, Math.PI, 'idle_a');            a cut: only while nobody is looking there
+//   chef.take();                                        ... or he is taken over where he stands (one of the crowd, who has been working there all along)
+//   chef.hold('R', panMesh, HOLD.pan);                  something in his hand; chef.letGo('R', 'pan', { v }) - it flies, falls, rings (debris.js)
+//   chef.say('FERMATI!');  chef.look(point);  chef.m    the Mover: play, walkTo, hit, lookAt, handTo ...
+//   hazards.push(chef.blow(path, { s, lat, lanes, clip: 'smash_a', time: 1.1, tool: PAN }))      a blow of his, where his hand really is
+import * as THREE from 'three';
+import { Mover } from '../world/motion.js';
+import { V, Blow } from './stage.js';
+import { clamp } from '../engine/util.js';
+
+const _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+
+/** how a thing lies in a hand: pos / rot of its origin in the hand's own frame (fingers -y, palm +z, thumb: +x on the left hand, -x on the right). Made for the right hand */
+export const HOLD = {
+  // (a pan, a saucepan, a ladle: built with the handle along +x from its middle: turned round, so that the pan is on the thumb's side - as one holds a hammer)
+  pan: (reach) => ({ pos: [-reach, -1.6, 0.5], rot: [0, 0, 0] }),
+};
+
+export class Actor {
+  constructor(game, h, o = {}) {
+    this.game = game; this.h = h; this.voice = o.voice || 'cook'; this.power = o.power ?? 1; this.seed = o.seed ?? 1; this.rest = o.rest || 'idle_a'; this.worker = o.worker || null;
+    this.on = false; this.hand = { L: null, R: null }; this.vel = { L: V(), R: V() }; this.at = { L: V(), R: V() }; this.fresh = true; this.said = {};
+    if (!h.root.parent) game.scene.add(h.root); if (!o.worker && !o.standing) h.root.visible = false; { const r = h.root; this.home = { x: r.position.x, z: r.position.z, yaw: r.rotation.y }; }
+  }
+  /** what moves him */
+  get m() { return this._m || (this._m = new Mover(this.h, this.game.app.motion, { seed: this.seed, rest: this.rest })); }
+  get pos() { return this.h.root.position; }
+  /** on stage, put there at once */
+  enter(x, z, heading, clip = this.rest, o = {}) {
+    const m = this.m; this.on = true; this.h._film = true; this.h._lensHid = false; this.h.root.visible = true; this.h.root.rotation.set(0, heading, 0); this.fresh = true;
+    m.lookAt(null); m.lean(0, 0); m.sway(0); m.handTo('L', null); m.handTo('R', null); m.bothHands(null); m.keepLevel('L', 0); m.keepLevel('R', 0); m.hush(null, 0); m.face.mouth = m.face.brow = m.face.eye = null;
+    m.place(x, z, heading, o.y ?? 0); m.play(clip, { fade: 0, ...o }); m.update(0); return this;
+  }
+  /** taken over where he stands (from his own work: the crowd's, a chapter's before) */
+  take(clip = this.rest, o = {}) {
+    if (this.on) return this; const m = this.m, r = this.h.root; this.on = true; this.h._film = true; this.fresh = true; this.h.ikOff?.(1); this.h.ikOff?.(-1);
+    m.x = r.position.x; m.z = r.position.z; m.y = r.position.y; m.yaw = r.rotation.y; m._seen(); m.play(clip, { fade: 0.25, ...o }); return this;
+  }
+  /** off again: hidden (one of the cast) or given back to his work (one of the crowd) */
+  leave() {
+    if (!this.on) return; this.on = false; this.h._film = false; this.said = {}; const m = this.m; m.shape('L', null); m.shape('R', null);
+    if (this.worker) { this.h.root.position.set(this.home.x, 0, this.home.z); this.h.root.rotation.set(0, this.home.yaw, 0); } else this.h.root.visible = false;
+    for (const s of ['L', 'R']) if (this.hand[s]) this.hand[s].g.visible = !!this.hand[s].stay;
+  }
+  /** once a frame, after the scene has told him what to do */
+  update(dt) {
+    if (!this.on) return; const m = this.m, c = this.game.app.camera.position, r = this.h.root.position, d = Math.hypot(r.x - c.x, r.z - c.z); m.distance(d); this.h.farLod = d > 34; m.update(dt);
+    for (const s of ['L', 'R']) if (this.hand[s] && dt > 0) { const p = m.handPos(s, _a); if (!this.fresh) this.vel[s].copy(p).sub(this.at[s]).divideScalar(dt); this.at[s].copy(p); }
+    if (dt > 0) this.fresh = false;
+  }
+
+  // ------------------------------------------------------------------ what he has in his hands
+  /** puts a thing into his hand ('L' | 'R'). how: { pos, rot } (see HOLD); o.shape: how the fingers lie round it; o.stay: it stays there when he goes off */
+  hold(side, mesh, how, o = {}) {
+    let H = this.hand[side]; if (H && H.mesh === mesh) { H.g.visible = mesh.visible = true; this.m.shape(side, o.shape || H.shape); return mesh; }
+    if (H) H.g.visible = false; const g = this.h.hold(side === 'L' ? 1 : -1, mesh, how.pos, how.rot || [0, 0, 0]); this.hand[side] = { g, mesh, shape: o.shape || 'grip', stay: o.stay }; this.m.shape(side, o.shape || 'grip'); return mesh;
+  }
+  /** a point of the thing in his hand, in the hand's own frame (what m.hit wants to know: tool.tip). p: in the thing's frame */
+  tip(side, p = [0, 0, 0]) { const H = this.hand[side], bone = this.h.B[side === 'L' ? 'handL' : 'handR']; H.mesh.updateWorldMatrix(true, false); bone.updateWorldMatrix(true, false); return bone.worldToLocal(_a.set(...p).applyMatrix4(H.mesh.matrixWorld)).toArray(); }
+  /** the first of these movements that there is (families too) */
+  has(...names) { const L = this.m.lib; for (const n of names) if (L.has(n) || L.pick(n, this.seed)) return n; return this.rest; }
+  /** nothing in it any more */
+  empty(side) { const H = this.hand[side]; if (H) H.g.visible = false; this.m.shape(side, null); }
+  /** it leaves his hand and is a body of its own: with the hand's own speed (o.k: how much of it), or with o.v. name: its kind (debris.js). Returns the body */
+  letGo(side, name, o = {}) {
+    const H = this.hand[side]; if (!H || !H.g.visible) return null; H.mesh.updateWorldMatrix(true, false); H.mesh.matrixWorld.decompose(_a, _q, _s);
+    const v = o.v ? _b.copy(o.v) : _b.copy(this.vel[side]).multiplyScalar(o.k ?? 1).clampLength(0, o.max ?? 60), D = this.game.debris; this.empty(side);
+    return D.spawn(name, _a.clone(), v.clone(), o.w || V((D.rnd() - 0.5) * 12, (D.rnd() - 0.5) * 8, (D.rnd() - 0.5) * 12), { q: _q.clone(), scale: o.scale ?? 1, ...o });
+  }
+
+  // ------------------------------------------------------------------ what he says, what he looks at
+  /** a line, shouted from where he is. o: power, size, life, key (said only once per scene under that key), role (another voice), quiet: only heard, no bubble */
+  say(text, o = {}) {
+    const k = o.key || text; if (this.said[k]) return; this.said[k] = true; const p = this.m.headPos(_a), g = this.game;
+    if (!o.quiet) g.say(text, p.x, p.y + 3.2, p.z, { life: 1.0, size: 0.9, kind: 'shout', lead: true, ...o }); g.audio?.voice(o.role || this.voice, text, o.power ?? this.power, this.pos);
+  }
+  look(point, w = 1, o) { this.m.lookAt(point, w, o); }
+
+  // ------------------------------------------------------------------ what of him is dangerous
+  /**
+   * A blow of his as a threat on the way. o: { s, lat (where it comes down, + the rat's right) | aim: 'player' (on the line he is on when it is locked), lanes, kind ('lane' | 'low' | 'high'), clip,
+   *   time: how long before the contact he begins, tool: { tip: [x, y, z] in the hand's frame, body(): capsules in the world }, side, step (how far he may go for it), y (height of the contact),
+   *   from / until: the seconds round the contact in which it hurts, onWind(game), onHit(game, clip), when(tti): may he begin? }
+   */
+  blow(path, o) {
+    const A = this, T = V(), f = {}, lw = path.lw || 1.75; let b = null, begun = false;
+    const place = (lat) => { path.at(o.s + (o.ahead || 0), f); T.set(f.x + f.rx * lat, f.y + (o.y ?? 0.35), f.z + f.rz * lat); };
+    const h = new Blow(this.game, path, {
+      tele: 1.05, how: 'flat', ...o, lanes: o.lanes || [0],
+      perform(tti, dt, game, clip) {
+        if (tti <= o.time && !begun && (o.when ? o.when(tti, game) : true)) {
+          begun = true; if (tti < 0.25 || !A.on) return; place(o.aim === 'player' ? game.player.lane * lw : o.lat ?? 0); this.T = T;
+          const tool = o.tool && { ...o.tool, tip: typeof o.tool.tip === 'function' ? o.tool.tip() : o.tool.tip };
+          b = A.m.hit(o.clip, { target: T, time: tti, tool, side: o.side, step: o.step ?? 14, fade: o.fade ?? 0.25, reach: o.reach, onHit: () => o.onHit?.(game, clip, h) }); this.b = b; o.onWind?.(game, clip, h);
+        }
+        if (b && !b.hit) { b.time = Math.max(0.001, tti); if (o.aim === 'player') place((this.locked ? this.lanes[0] : game.player.lane) * lw + (o.off || 0)); }
+        o.during?.(tti, dt, game, clip, h);
+      },
+      body(tti) { return b && tti < (o.from ?? 0.12) && tti > -(o.until ?? 0.3) ? (o.tool?.body || o.body)?.(A) : null; },
+      restore() { b = null; begun = false; this.b = null; o.restore?.(); },
+    });
+    h.actor = this; return h;
+  }
+}
+
+/** the parts of a flat round thing that hurt (a pan, a lid, a tray): three bars across it, where it is just now. obj: its mesh, lying flat round its own y axis */
+export function discBody(obj, r, thick = 0.3, at = [0, 0, 0]) {
+  const out = [0, 1, 2].map(() => ({ a: V(), b: V(), r: thick }));
+  return () => { obj.updateWorldMatrix(true, false); for (let i = 0; i < 3; i++) { const c = Math.cos(i * 1.0472) * r * 0.9, s = Math.sin(i * 1.0472) * r * 0.9; out[i].a.set(at[0] + c, at[1], at[2] + s).applyMatrix4(obj.matrixWorld); out[i].b.set(at[0] - c, at[1], at[2] - s).applyMatrix4(obj.matrixWorld); } return out; };
+}
+/** a stick (a rolling pin, a broom, a bar): from p to q in the mesh's own frame */
+export function barBody(obj, p, q, r) { const out = [{ a: V(), b: V(), r }]; return () => { obj.updateWorldMatrix(true, false); out[0].a.set(...p).applyMatrix4(obj.matrixWorld); out[0].b.set(...q).applyMatrix4(obj.matrixWorld); return out; }; }
+/** his feet and shins, where they stand */
+export function legsBody(A, r = 1.0) {
+  const out = [0, 1].map(() => ({ a: V(), b: V(), r })), B = A.h.B;
+  return () => { ['L', 'R'].forEach((s, i) => { const F = B['ankle' + s], K = B['knee' + s]; F.updateWorldMatrix(true, false); out[i].a.setFromMatrixPosition(F.matrixWorld); out[i].b.setFromMatrixPosition(K.matrixWorld); }); return out; };
+}
+/** his two hands */
+export function handsBody(A, r = 0.9) { const out = [0, 1].map(() => ({ a: V(), b: V(), r })); return () => { ['L', 'R'].forEach((s, i) => { A.m.handPos(s, out[i].a); out[i].b.copy(out[i].a); }); return out; }; }
