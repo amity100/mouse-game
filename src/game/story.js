@@ -1231,6 +1231,7 @@ export function buildStory(game) {
     // ... and nobody standing beside the route may fill the side of the frame as the low lens passes: hidden for those frames
     const run = play && c.type === 'run'; game.app.camera.getWorldDirection(camF); camF.y = 0; camF.normalize();
     for (const h of lensPeople) {
+      if (h._film) continue;      // (in a scene of the film: he is where he is, the lens keeps clear of him - film/actor.js)
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
       const hide = run && ((al > -6 && al < (h._lensAl || 22) && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
@@ -1250,7 +1251,7 @@ export function buildStory(game) {
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     retry: RETRY,
-    scenes: ['lap', 'traffic', 'storeroom', 'feet', 'climb'],      // (v61: where a scene starts - all hearts back, and where the last one sends him)
+    scenes: ['sled', 'chase', 'traffic', 'storeroom', 'feet', 'climb'],      // (v61: where a scene starts - all hearts back, and where the last one sends him)
     /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
     retryPreroll() {},      // (the retry point is on an empty stretch - nothing needs to be on its way yet: the broom goes ~2 s later)
     /** a restart: every clip's threats and people back to the start, nothing of the attempt left about */

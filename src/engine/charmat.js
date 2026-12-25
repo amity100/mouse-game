@@ -173,7 +173,9 @@ diffuseColor.rgb *= uTint;
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, uSoft)); }`);
     probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)',
-      paint: 'E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);',          // the lit side: warm and saturated
+      fill: 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
+      // skin: the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
+      paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.12, 0.97, 0.90), 0.4 * vMisc.w); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);',
       after: `{ float skin = vMisc.w;
   // light through thin flesh: an ear held against the light glows
   float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * keyC * back * 0.42;
