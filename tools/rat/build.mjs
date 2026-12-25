@@ -45,7 +45,7 @@ const solids = {};
 function model(name, o) {
   const S = new Soup(rig), R = rng(77), luck2 = () => [R(), R()];
   // ---------------------------------------------------------------- trunk
-  const mb = clay('body', clayBody, cageBody, 0.0165), cb = chisel(mb, { planes: o.body, compact: 0.035, minEdge: o.weld, move: 0.04, log: name + ' body', weight: (x, y, z) => (Math.abs(x) < 0.1 && y < 0.2 ? 0.6 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders)
+  const mb = clay('body', clayBody, cageBody, 0.0165), cb = chisel(mb, { planes: o.body, cls: (a, b, c, x) => (x >= 0 ? 1 : 0), compact: 0.03, minEdge: o.weld, move: 0.04, log: name + ' body', weight: (x, y, z) => (Math.abs(x) < 0.1 && y < 0.2 ? 0.6 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders; none crosses the middle line: the spine is an edge)
   S.name('body');
   for (const p of cb.polys) { const r = luck2(), cc = coat(p.c, p.n, r); S.poly(p.loop.map((v) => { const q = cb.pos.get(v); return { p: q, n: [mb.normal[v * 3], mb.normal[v * 3 + 1], mb.normal[v * 3 + 2]], w: wOf(mb, v), c: mix(cc, coat(q, p.n, r), 0.3), ao: mb.misc[v * 4] / 255, rough: 0.9, fur: 0.5 }; }), { n: p.n, tone: R() }); }
   // ---------------------------------------------------------------- head (half, mirrored) and jaw
@@ -73,13 +73,13 @@ function model(name, o) {
   return S;
 }
 
-const near = model('rat', { body: 165, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
-const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 105, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
+const near = model('rat', { body: 196, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
+const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 116, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }
 else {
   // what the game has to know besides the bones (src/world/rat/rat.js)
-  const extra = { HS, tail: TAIL, eye: { r: EYE.r * HS, yaw: EYE.yaw }, lid: LID, mouth: [0, -0.004, 0.035], cloth: { red: C.scarf, lit: C.scarfLit, fold: C.scarfFold, exit: [0.036, 0.018, -0.072, 0.028] } };
+  const extra = { HS, tail: TAIL, eye: { r: EYE.r * HS, yaw: EYE.yaw }, lid: LID, mouth: [0, -0.002, 0.0], cloth: { red: C.scarf, lit: C.scarfLit, fold: C.scarfFold, exit: [0.036, 0.018, -0.072, 0.028] } };
   const packs = { rat: packSoup(near, extra), 'rat.lo': packSoup(far, extra) }, p = writePack(packs), out = arg('out', path.join(here, '../../public/rat.pack')); fs.writeFileSync(out, p.gz);
   lap(`${out}: ${(p.raw / 1e3).toFixed(0)} kB raw, ${(p.gz.length / 1e3).toFixed(0)} kB packed; near ${packs.rat.nv} corners, ${packs.rat.mats.length} paints; far ${packs['rat.lo'].nv} corners`);
 }

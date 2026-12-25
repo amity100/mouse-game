@@ -184,7 +184,7 @@ export function whiskers(S, P, { n = 7, segs = 3 } = {}) {
       for (let k = 0; k <= segs; k++) { const u = k / segs, q = add(o, d, u * l / HS); q[1] -= u * u * 0.05; q[2] -= u * u * 0.05; pts.push(mPoint(H, [q[0] * HS, q[1] * HS, q[2] * HS])); }
       hair(S, pts, 0.0026, P.whisker, { ['whisk' + L]: 1 });
     }
-    for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.128, z], pts = [0, 0.3, 0.65, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.1 - u * u * 0.015) * HS, (o[2] - 0.02 * u - u * u * 0.055) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
+    for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.136, z], pts = [0, 0.3, 0.65, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.1 - u * u * 0.015) * HS, (o[2] - 0.02 * u - u * u * 0.055) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
   }
 }
 /** a little block with a taper: teeth */
@@ -195,13 +195,13 @@ function block(S, M, c, hw, y0, y1, z0, z1, taper, paint, w) {
 export function mouth(S, P) {
   const H = S.rig.world('head'), J = S.rig.world('jaw'), sc = (v) => v * HS;
   for (const s of [1, -1]) {
-    block(S, H, sc(s * 0.0088), sc(0.0078), sc(-0.066), sc(-0.0835), sc(0.302), sc(0.313), 0.88, P.tooth, { head: 1 });
-    const b = jl(0, -0.078, 0.268), t = jl(0, -0.063, 0.278); block(S, J, sc(s * 0.0072), sc(0.0064), sc(b[1]), sc(t[1]), sc(b[2]), sc(b[2] + 0.009), 0.86, P.tooth, { jaw: 1 });
+    block(S, H, sc(s * 0.0088), sc(0.0078), sc(-0.063), sc(-0.081), sc(0.276), sc(0.287), 0.88, P.tooth, { head: 1 });
+    const b = jl(0, -0.076, 0.226), t = jl(0, -0.06, 0.236); block(S, J, sc(s * 0.0072), sc(0.0064), sc(b[1]), sc(t[1]), sc(b[2]), sc(b[2] + 0.009), 0.86, P.tooth, { jaw: 1 });
   }
   // the tongue: a flat leaf with a groove
   const T = (x, y, z, w) => { const l = jl(x, y, z); return { p: mPoint(J, [sc(l[0]), sc(l[1]), sc(l[2])]), w, ...P.tongue(x) }; }, w0 = { jaw: 0.8, tongue: 0.2 }, w1 = { tongue: 1 };
-  const rows = [[0.12, 0.02, w0], [0.17, 0.026, { jaw: 0.3, tongue: 0.7 }], [0.22, 0.025, w1], [0.252, 0.016, w1]].map(([z, w, wt]) => [T(-w, -0.074, z, wt), T(0, -0.0715, z, wt), T(w, -0.074, z, wt)]);
+  const rows = [[0.11, 0.018, w0], [0.155, 0.023, { jaw: 0.3, tongue: 0.7 }], [0.192, 0.02, w1], [0.215, 0.013, w1]].map(([z, w, wt]) => [T(-w, -0.074, z, wt), T(0, -0.0715, z, wt), T(w, -0.074, z, wt)]);
   for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 2; k++) quad(S, [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]], 0.5);
-  const tip = T(0, -0.075, 0.264, w1), l = rows[rows.length - 1]; S.poly([l[0], tip, l[1]], { tone: 0.5 }); S.poly([l[1], tip, l[2]], { tone: 0.5 });
+  const tip = T(0, -0.075, 0.224, w1), l = rows[rows.length - 1]; S.poly([l[0], tip, l[1]], { tone: 0.5 }); S.poly([l[1], tip, l[2]], { tone: 0.5 });
   const un = rows.map((r) => [{ ...r[0], p: add(r[0].p, [0, -0.008, 0]) }, { ...r[2], p: add(r[2].p, [0, -0.008, 0]) }]); for (let i = 0; i + 1 < un.length; i++) { quad(S, [un[i][0], un[i][1], un[i + 1][1], un[i + 1][0]], 0.4); }
 }

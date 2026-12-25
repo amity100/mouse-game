@@ -10,12 +10,12 @@ import { Rig } from '../sculpt/sdf.mjs';
 export const HS = 1.22;                                  // the head is sculpted in its own units
 export const TAIL = { n: 16, len: 1.66, r0: 0.057, r1: 0.01, root: [0, -0.008, -0.232] };        // (root: seen from the hips)
 export const ARM = { up: 0.162, fore: 0.16 }, LEG = { thigh: 0.235, shin: 0.262, foot: 0.165 };
-export const EYE = { x: 0.09, y: 0.05, z: 0.137, r: 0.047, yaw: 0.68, pitch: 0.0 };
+export const EYE = { x: 0.087, y: 0.05, z: 0.128, r: 0.052, yaw: 0.66, pitch: 0.02 };
 export const HINGE = [0, -0.034, 0.045];                   // the jaw's hinge, head units
 export const h3 = (x, y, z) => [x * HS, y * HS, z * HS];
 export const jl = (x, y, z) => [x - HINGE[0], y - HINGE[1], z - HINGE[2]];      // head units -> the jaw bone's own
 export const EAR = { at: [0.1, 0.104, -0.018], rot: [-0.24, 0.62, -0.62] };        // (left ear; the dish faces its own +z)
-export const PAD = [0.035, -0.045, 0.285], NOSE = [0, -0.004, 0.352];
+export const PAD = [0.034, -0.043, 0.262], NOSE = [0, 0.004, 0.324];
 
 export function ratRig() {
   const b = [
@@ -34,7 +34,7 @@ export function ratRig() {
   for (const [S, s] of [['L', 1], ['R', -1]]) {
     b.push({ name: 'ear' + S, parent: 'head', pos: h3(s * EAR.at[0], EAR.at[1], EAR.at[2]), rot: [EAR.rot[0], s * EAR.rot[1], s * EAR.rot[2]] });
     b.push({ name: 'earT' + S, parent: 'ear' + S, pos: [0, 0.15, 0] });      // the upper half of the shell: it flops after the lower
-    b.push({ name: 'brow' + S, parent: 'head', pos: h3(s * 0.066, 0.118, 0.14) });
+    b.push({ name: 'brow' + S, parent: 'head', pos: h3(s * 0.066, 0.124, 0.13) });
     b.push({ name: 'lidU' + S, parent: 'head', pos: h3(s * EYE.x, EYE.y, EYE.z), rot: [EYE.pitch, s * EYE.yaw, 0] });
     b.push({ name: 'lidD' + S, parent: 'head', pos: h3(s * EYE.x, EYE.y, EYE.z), rot: [EYE.pitch, s * EYE.yaw, 0] });
     b.push({ name: 'pad' + S, parent: 'head', pos: h3(s * PAD[0], PAD[1], PAD[2]) });          // whisker pad: sniffing, snarling, smiling

@@ -43,11 +43,11 @@ varying vec3 vPbr; varying vec4 vMisc; varying vec3 vSmoothN;`)
       after: `{ float skin = vMisc.w, thin = vMisc.y * (1.0 - vPbr.y), hair = smoothstep(0.8, 0.95, vMisc.z);
   // light through thin things: what the far side receives comes out here
   if (thin > 0.01) {
-    vec3 Eb = lfE(-wn) + keyC * clamp(-ndl, 0.0, 1.0) * 0.45; float want = smoothstep(0.0, 1.0, dot(Eb, vec3(0.3, 0.59, 0.11)) / max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4) * 0.6);
-    vec3 thr = mix(alb * vec3(1.0, 0.94, 0.82) * mix(0.7, 1.0, hair), vec3(1.0, 0.36, 0.17) * (0.35 + 0.65 * alb), skin);
+    vec3 Eb = lfE(-wn) + keyC * clamp(-ndl, 0.0, 1.0) * 0.45; Eb = mix(Eb, vec3(dot(Eb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 0.98, 0.94), 0.45); float want = smoothstep(0.0, 1.0, dot(Eb, vec3(0.3, 0.59, 0.11)) / max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4) * 0.6);
+    vec3 thr = mix(alb * vec3(1.0, 0.94, 0.82) * mix(0.7, 1.0, hair), vec3(1.0, 0.31, 0.2) * (0.35 + 0.65 * alb), skin);
     reflectedLight.directDiffuse += thr * Eb * thin * mix(0.5, 1.0, want) * mix(0.4, 0.95, skin) * uGlow; }
   // a warm rim on the side of the light; fur takes more of it than skin
-  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh) * mix(1.0, 1.5, hair);
+  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh) * mix(1.0, 1.2, hair);
 }` });
   };
   m.customProgramCacheKey = () => 'rat1' + side + gloss;

@@ -31,12 +31,12 @@ export class Scarf {
     const X = this.x, P = this.p, V = this.v, S = o.S, Q = this.pin, Q0 = this.pin0, n = this.n, N = COLS * 2;
     if (!this.ready) { Q.set(pins); for (let s = 0; s < 2; s++) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = (s * PER + r * COLS + c) * 3, a = (s * COLS + c) * 3, l = LEN[s] / (ROWS - 1) * r * S, sp = (s ? -1 : 1) * 0.3 * l + (c - 1) * (WIDE[r] - WIDE[0]) * S; X[i] = pins[a] + o.back.x * l + o.side.x * sp; X[i + 1] = pins[a + 1] + o.back.y * l * 0.2; X[i + 2] = pins[a + 2] + o.back.z * l + o.side.z * sp; } V.fill(0); this.ready = true; }
     Q0.set(Q); Q.set(pins); if (dt <= 0) return this.draw();
-    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.24 * sp, up = 0.34 * sp;          // (up: his back throws the air upwards; the ends ride on it)
+    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.26 * sp, up = 0.19 * sp;          // (up: his back throws the air upwards; the ends ride on it)
     for (let q = 1; q <= m; q++) {
       const f = q / m, t = o.time - dt * (1 - f);
       for (let s = 0; s < 2; s++) for (let c = 0; c < COLS; c++) { const a = (s * COLS + c) * 3, i = (s * PER + c) * 3; for (let k = 0; k < 3; k++) { X[i + k] = Q0[a + k] + (Q[a + k] - Q0[a + k]) * f; P[i + k] = X[i + k]; } }
       for (let s = 0; s < 2; s++) for (let r = 1; r < ROWS; r++) {
-        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), w3 = w2 + up * (1 - 0.35 * r / ROWS), w4 = w1 + (s ? -1 : 1) * 0.2 * sp, wx = o.side.x * w4 + o.up.x * w3 + o.wind.x, wy = o.up.y * w3 + o.wind.y, wz = o.side.z * w4 + o.up.z * w3 + o.wind.z;
+        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), w3 = w2 + up * (1 - 0.35 * r / ROWS), w4 = w1 + (s ? -1 : 1) * 0.3 * sp, wx = o.side.x * w4 + o.up.x * w3 + o.wind.x, wy = o.up.y * w3 + o.wind.y, wz = o.side.z * w4 + o.up.z * w3 + o.wind.z;
         for (let c = 0; c < COLS; c++) {
           const i = (s * PER + r * COLS + c) * 3, ua = i - COLS * 3, ub = r + 1 < ROWS ? i + COLS * 3 : i, ca = c ? i - 3 : i, cb = c < 2 ? i + 3 : i;
           const ax = X[ub] - X[ua], ay = X[ub + 1] - X[ua + 1], az = X[ub + 2] - X[ua + 2], bx = X[cb] - X[ca], by = X[cb + 1] - X[ca + 1], bz = X[cb + 2] - X[ca + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9); nx *= l; ny *= l; nz *= l;

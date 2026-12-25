@@ -79,8 +79,8 @@ export class Gait {
     p.twist = go * (0.13 * W * s1 + 0.1 * T * s1) + 0.09 * A * Math.sin(TAU * (q - 0.2)); p.sway = go * (0.07 * W * c1 + 0.05 * T * c1) + 0.1 * A * Math.sin(TAU * q); p.hipX = go * (0.012 * W * s1); p.rz = go * -0.03 * W * c1;
     p.headP = lerp(0.05, -0.02, R) + A * cyc(RUN.nod, q) + 0.1 * creep; p.headY = 0; p.headR = -0.04 * A * Math.sin(TAU * q); p.nz = 0.02 * fast - 0.03 * A * Math.cos(TAU * (q - 0.35)); p.nk = lerp(0.5, 0.42, R) - 0.12 * fast;
     for (let i = 0; i < 4; i++) this.put(p, i);
-    p.earB = 0.02 + 0.03 * R + 0.12 * fast; p.earS = 0.08 * R + 0.1 * fast;          // (seen from behind the big ears must stay UP: folded flat they would be two thin lines. Air and bounds make them flap)
-    p.eye = 1.05 + 0.12 * R; p.brow = 0.1 * R; p.lookY = 0.03; p.tailUp = 0.12 + 0.04 * R; p.tailW = R; p.whis = -0.25 * fast; p.breath = 1; p.pant = 0.3 * fast; p.squint = 0.12 * fast;
+    p.earB = -0.08 * R + 0.08 * fast; p.earS = 0.06 * R + 0.08 * fast; p.earY = -0.34 * R;          // (seen from behind the big ears must stay UP: folded flat they would be two thin lines. Air and bounds make them flap)
+    p.eye = 1.05 + 0.12 * R; p.brow = 0.1 * R; p.lookY = 0.03; p.tailUp = 0.05; p.tailW = R; p.whis = -0.25 * fast; p.breath = 1; p.pant = 0.3 * fast; p.squint = 0.12 * fast;
     return p;
   }
   put(p, i) {
