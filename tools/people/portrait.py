@@ -1,0 +1,131 @@
+"""A whole head as one skinned mesh with expressions: skin (lips, dark mouth, blush, stubble), teeth, tongue, grown hair and beard, brows,
+lashes, moustache, locks. Lives in the bind pose of a body (rig.py), stored relative to the head bone.
+
+Expressions are morph shapes: every vertex carries A['S'] (shapes, 3), its way from the calm face to each full expression."""
+import numpy as np
+import mh, hair as H, tool
+from face import Skin, brow, lashes, mirrored
+from head import NB, LM, topo, smooth, nrm
+from mesh import Mesh, normals, join
+from garments import mat
+
+U = 'expression/units/caucasian/'
+both = lambda n, k=1.0: {U + n.replace('*', 'left'): k, U + n.replace('*', 'right'): k}
+SHAPES = {  # name: (MakeHuman's units, state of the lids, weight in the reducer)
+    'smile': ({U + 'mouth-corner-puller': 1.0}, dict(squint=.3), .45), 'frown': ({U + 'mouth-depression': 1.0}, {}, .25), 'open': ({U + 'mouth-open': 1.0}, {}, .55), 'ee': ({U + 'mouth-retraction': 1.0, U + 'mouth-parling': 1.0}, {}, .3),
+    'oo': (None, {}, .3), 'press': ({U + 'mouth-compression': 1.0}, {}, .1), 'upper': ({U + 'mouth-elevation': 1.0}, {}, .15), 'lower': ({U + 'mouth-depression-retraction': 1.0}, {}, .15), 'puff': (None, {}, .2),
+    'sneer': ({**both('nose-*-elevation')}, dict(squint=.2), .2), 'squint': ({}, dict(squint=1.0), .2), 'half': ({}, dict(blink=.5), .2), 'blink': ({}, dict(blink=1.0), .4), 'wide': ({}, dict(wide=1.0), .15),
+    'browUp': (None, {}, .2), 'browDown': (None, {}, .2), 'browSad': (None, {}, .2)}
+NAMES = list(SHAPES)
+LIDS = ('squint', 'half', 'blink', 'wide')                    # these leave the brow alone
+
+
+class Portrait:
+    """spec: lipk, hairline (None: bald), scalp{...}, beard{mask{}, thick..}, stubble 0..1, brow{}, browB (another path), lash{}, mous{}, locks(p) -> [(v, f[, material])], paint [(channel, at, radii, k)], bound: more pieces fixed to the skin [(v, f, material)]"""
+    def __init__(s, h, spec, bm, cut=.45):
+        """h: Head; bm: the BodyMap of the body it was made with; cut: how far above the neck bone the head's mesh ends"""
+        s.h, s.spec, s.bm = h, spec, bm; sk = s.sk = Skin(h); s.v0 = sk.v; s.hb = bm.rig.world()['head'][:3, 3]; M = H.masks(); s.G = np.clip(bm.G['head'], 0, 1)
+        s.P = bm(h.raw, lambda v: h.to_head(h.neutral) + s.hb) - s.hb                       # all vertices, relative to the head bone
+        s.shapes = np.stack([s.shape(n) for n in NAMES], 1); s.shapes *= s.G[:, None, None]; W = bm.weights(s.P + s.hb); I = bm.rig.idx; s.W = np.zeros((len(W), len(bm.rig.names))); s.W[:, I['head']], s.W[:, I['neck']] = W[:, I['head']], W[:, I['neck']]; s.W[:, I['chest']] = np.clip(1 - s.W.sum(1), 0, 1)
+        # ---- the skin and what grows on it
+        v0, n0 = sk.v, sk.n; D = np.zeros((NB, 3)); s.hairF = np.full(NB, -99.0); s.beardF = np.full(NB, -99.0)
+        if spec.get('scalp') is not None: s.hairF, d = H.grow_scalp(v0, n0, **spec['scalp']); D += d
+        if spec.get('beard') is not None: b = dict(spec['beard']); s.beardF = H.beard_mask(**b.pop('mask', {})); D += H.grow_beard(v0, n0, s.beardF, **b)
+        T = topo(); q = mh.group('body'); sock = np.zeros(NB, bool); sock[T['socket']] = True; keep = ~sock[q].any(1); keep &= s.P[q][:, :, 1].max(1) > -(s.hb[1] - bm.rig.world()['neck'][1, 3]) + cut - .8; cav = np.concatenate([M['cavity'][keep]] * 2); f = mh.tris(q[keep]); s.D = D
+        blush, stub = s.paint(); m = Mesh(s.P[:NB] + D, f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut], 1), id=np.arange(NB * 1.0)[:, None]); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
+        m.keep(m.split(m.A['fld'][:, 3]))
+        for k, name in ((2, 'lip'), (0, 'hair'), (1, 'beard')):
+            if (m.A['fld'][:, k] > 0).any(): side = m.split(m.A['fld'][:, k], .2); m.M[side & (m.M != mat('mouth'))] = mat(name)
+        hairy = np.zeros(len(m.V), bool); hairy[np.unique(m.F[np.isin(m.M, [mat('hair'), mat('beard')])])] = True; m.A['blush'][hairy] *= .0; s.skin = m
+        # ---- teeth and tongue
+        s.inner = [s.teeth('helper-upper-teeth', 1, dy=-.05), s.teeth('helper-lower-teeth', -1, dy=-.13), Mesh(s.P, mh.tris(mh.group('helper-tongue')), mat('tongue'), W=np.tile(s.one('head'), (len(s.P), 1)), S=s.shapes.reshape(len(s.P), -1), blush=np.zeros((len(s.P), 1)), stub=np.zeros((len(s.P), 1))).used()]
+        # ---- brows, lashes, moustache, locks
+        s.lids = {}; s.parts = []; bw = brow(sk, **spec['brow']); bw = mirrored(*bw); s.bound(*bw, 'brow', still=LIDS, ring=spec['brow'].get('sides', 5))
+        if spec.get('lash') is not None: s.lash(spec['lash'])
+        if spec.get('mous'): s.bound(*mirrored(*H.moustache(sk, **spec['mous'])), 'beard')
+        for b in spec.get('bound', ()): s.bound(*b)
+        from mathutils.bvhtree import BVHTree
+        s.sc = H.Scalp(BVHTree.FromPolygons((v0 + D).tolist(), sk.f.tolist())); s.locks = []
+        if spec.get('locks'):
+            for l in spec['locks'](s): s.locks.append(s.rigid(l[0], l[1], l[2] if len(l) > 2 else 'hair', l[3] if len(l) > 3 else 'head'))
+
+    def teeth(s, g, up, n=9, dy=0.0):
+        """a row of teeth as one clean curved band with a cutting edge"""
+        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .97; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); a = np.linspace(-1, 1, n) * np.radians(74); X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1) if up > 0 else (y1, y0); inn = np.stack([X * .72, np.zeros(n), Z - .22 * (zf - zb) - .05], 1); rows = [np.stack([X, np.full(n, root), Z], 1), np.stack([X, cut + (root - cut) * .12 + .012 * (np.arange(n) % 2), Z + .005], 1), np.stack([X * .97, np.full(n, cut), Z - .05], 1), inn + [0, cut + (root - cut) * .2, 0]]
+        from mesh import grid
+        V, F = grid(np.array(rows), False, flip=up > 0); d = s.shapes[i].mean(0); k = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); S = s.shapes[i[k]]; return Mesh(V, F, mat('teeth'), W=np.tile(s.one('head'), (len(V), 1)), S=S.reshape(len(V), -1), blush=np.zeros((len(V), 1)), stub=np.zeros((len(V), 1)))
+
+    def one(s, b): r = np.zeros(len(s.bm.rig.names)); r[s.bm.rig.idx[b]] = 1; return r
+
+    def rigid(s, v, f, name, bone='head'):
+        w = s.one(bone) if isinstance(bone, str) else sum(s.one(b) * k for b, k in bone.items()); n = len(v); return Mesh(v, f, mat(name), W=np.tile(w, (n, 1)), S=np.zeros((n, len(NAMES) * 3)), blush=np.zeros((n, 1)), stub=np.zeros((n, 1)))
+
+    def bound(s, v, f, name, still=(), ring=0):
+        """a piece that rides on the skin; ring: that many vertices in a row move as one (a brow is stiff across)"""
+        I, B = s.sk.bind(v); S = (s.shapes[I] * B[:, :, None, None]).sum(1); g = (s.G[I] * B).sum(1)
+        if ring: q = S.reshape(-1, ring, *S.shape[1:]); i = np.abs(q).sum(-1).argmax(1); S = np.repeat(np.take_along_axis(q, i[:, None, :, None], 1), ring, 1).reshape(S.shape)
+        for n in still: S[:, NAMES.index(n)] = 0
+        off = ((s.P[I] - s.v0[I]) * B[:, :, None]).sum(1); m = Mesh(np.asarray(v) + off, f, mat(name), W=(s.W[I] * B[:, :, None]).sum(1), S=S.reshape(len(v), -1), blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1))); s.parts.append(m); return m
+
+    def lash(s, k):
+        """lashes are built anew for each state of the lids; for the rest they ride along"""
+        h = s.h; v, f = mirrored(*lashes(h, skin=s.sk, **k)); S = np.zeros((len(v), len(NAMES), 3))
+        for i, n in enumerate(NAMES):
+            st = SHAPES[n][1]
+            if st: S[:, i] = mirrored(*lashes(h, dict(st), skin=Skin(h, h.neutral + h.morph(None, **st)), **k))[0] - v
+        s.parts.append(Mesh(v, f, mat('lash'), W=np.tile(s.one('head'), (len(v), 1)), S=S.reshape(len(v), -1), blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1))))
+
+    # ---- the shapes
+    def shape(s, n):
+        """the way of every vertex to a full expression, head space"""
+        h = s.h; spec, st, _ = SHAPES[n]; v = h.to_head(h.neutral)
+        if spec is not None: return h.morph({**spec, **s.spec.get('more', {}).get(n, {})}, **st) * h.S * s.spec.get('amp', {}).get(n, 1.0)
+        d = np.zeros_like(v); L = {k: v[i] for k, i in LM.items()}; mo = (L['stomU'] + L['stomL']) / 2; x, y, z = v.T
+        if n == 'oo':
+            w = np.exp(-(np.abs(x) / .80) ** 3 - (np.abs(y - mo[1]) / .62) ** 3) * smooth(mo[2] - 1.3, mo[2] - .35, z); li = np.exp(-(np.abs(x) / .5) ** 4) * w; d[:, 0] = -x * .46 * w; d[:, 2] = .30 * w; up = smooth(-.03, .03, y - mo[1]); d[:, 1] = li * (.10 * up - .15 * (1 - up)); t = np.unique(np.concatenate([mh.group(g).ravel() for g in ('helper-upper-teeth', 'helper-lower-teeth', 'helper-tongue')])); d[t] = 0; lo = np.unique(mh.group('helper-lower-teeth')); d[lo, 1] = -.05; return d
+        if n == 'puff':
+            for k in (1, -1): c = np.array([.92 * k, mo[1] + .10, mo[2] - .55]); w = np.exp(-(((v - c) / [.62, .52, .75]) ** 2).sum(1)); out = nrm(v - np.array([0, mo[1] + .1, mo[2] - 1.35])); d += out * (.34 * w)[:, None]
+            w = np.exp(-(np.abs(x) / .5) ** 3 - (np.abs(y - mo[1]) / .25) ** 3) * (z > mo[2] - .5); d[:, 2] += .05 * w; d[NB:] = 0; return d
+        # brows: (inner, middle, outer) up, and the inner end to the middle
+        (a, b, c), pinch, out_ = {'browUp': ((.32, .38, .30), 0.0, 0.0), 'browDown': ((-.46, -.24, .16), -.12, .08), 'browSad': ((.40, .06, -.20), -.05, .0)}[n]; k = s.spec.get('browk', 1.0); E = h.eyes[0]['pos']; r = h.eyes[0]['r']; yb = s.sk.v[LM['brow']][1]
+        ax = np.abs(x); f = np.interp(ax, [0.0, .28, .72, 1.25, 1.7], [a * .8, a, b, c, 0]); lid = E[1] + r * .80; w = smooth(lid, lid + .30, y) * smooth(yb + 1.15, yb + .25, y) * smooth(E[2] - .9, E[2] - .2, z); w[NB:] = 0; dy = f * w * k; dx = -np.sign(x) * np.where(ax < .9, -pinch, 0) * np.exp(-((ax - .28) / .34) ** 2) * w * k * -1; dx = np.sign(x) * pinch * np.exp(-((ax - .30) / .36) ** 2) * w * k
+        ids = np.where(np.abs(dy) + np.abs(dx) > 1e-4)[0]
+        for i in ids:                                                       # the skin slides over the skull
+            p0 = s.sk.ray([x[i], y[i], 6], [0, 0, -1], 12); p1 = s.sk.ray([x[i] + dx[i], y[i] + dy[i], 6], [0, 0, -1], 12); d[i] = (dx[i], dy[i], (p1[0][2] - p0[0][2]) * .9 + out_ * w[i] if p0 and p1 else 0)
+        return d
+
+    def paint(s):
+        v = s.v0; M = H.masks(); b = np.zeros(NB); st = np.zeros(NB); lm = {k: v[i] for k, i in LM.items()}; mo = lm['stomU']; pal = s.spec.get('blushk', 1.0)
+        for at, r, k in s.spec.get('blush', (((1.08, mo[1] + .52, .95), (.52, .40, .85), .60), ((0, lm['nosetip'][1], lm['nosetip'][2]), (.30, .26, .42), .55))):
+            for sg in (1, -1): b = np.maximum(b, k * np.exp(-(((v - np.array(at) * [sg, 1, 1]) / np.array(r)) ** 2).sum(1)))
+        b = np.maximum(b, .45 * M['ear']) * pal; stb = s.spec.get('stubble', 0)
+        if stb: st = stb * smooth(-.06, .16, H.beard_mask(under=.34)) * smooth(1.15, .7, M['lipv'])
+        return np.clip(b, 0, 1), st
+
+    # ---- to planes
+    def importance(s):
+        """what the reducer must keep: eyes, lips, nose; the skull may go"""
+        T = topo(); v = s.v0; w = np.full(NB, .5); L = T['loops']; mir = T['mir']; lm = {k: v[i] for k, i in LM.items()}; mo = (lm['uplip'] + lm['lolip']) / 2; near = lambda c, r: np.exp(-(((np.abs(v[:, 0]) - c[0]) / r[0]) ** 2 + ((v[:, 1] - c[1]) / r[1]) ** 2 + ((v[:, 2] - c[2]) / r[2]) ** 2)); w += 2.2 * near(s.h.eyes[0]['pos'], (.75, .6, .8)) + 2.4 * near(mo, (.62, .34, .5)) + 1.6 * near(lm['nosetip'], (.42, .5, .6)) + .8 * near((1.0, mo[1] + .4, .9), (.6, .8, .8)); w[H.masks()['ear']] = .55; w[v[:, 1] < -.55] = .25; w[v[:, 2] < -.2] *= .5
+        for r, k in ((10, 4.0), (9, 2.0), (11, 1.0), (5, 1.6)): w[L[r]] = np.maximum(w[L[r]], k); w[mir[L[r]]] = np.maximum(w[mir[L[r]]], k)
+        w[(s.hairF > 3)] = .16; w[(s.beardF > .06)] = .5; return w
+
+    def reduced(s, faces=(2400, 900, 340), locks=(1.0, .45, .16), small=(1.0, .5, 0.0)):
+        """-> one Mesh per level of detail"""
+        m = s.skin; ns = len(NAMES); imp = np.interp(np.arange(1), [0], [1]); w = s.importance(); wi = w[np.clip(m.A['id'][:, 0].round().astype(int), 0, NB - 1)]; S = m.A['S'].reshape(-1, ns, 3); used = [i for i in range(ns) if SHAPES[NAMES[i]][2] > 0]; at = np.concatenate([m.A['W'][:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]], m.A['blush'], m.A['stub']], 1)
+        R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
+        for l, r in enumerate(R):
+            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); ps = [o]
+            if l < 2: ps += [thin(p, [60, 26][l] if k < 2 else [70, 24][l]) for k, p in enumerate(s.inner)]
+            for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
+            if s.locks: a = join([x for x in s.locks]); ps.append(a if locks[l] == 1 else thin(a, int(len(a.F) * locks[l])))
+            out.append(join(ps))
+        return out
+
+
+def thin(m, n, lenw=1e-3):
+    """any piece to n faces, everything it carries interpolated"""
+    if len(m.F) <= n: return m
+    ks = [k for k in m.A if k != 'id']; at = np.concatenate([m.A[k].reshape(len(m.V), -1) for k in ks], 1); r = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw)[0]; o = Mesh(r['P'], r['F'], r['mat']); i = 0
+    for k in ks: d = m.A[k].reshape(len(m.V), -1).shape[1]; o.A[k] = r['attr'][:, i:i + d].reshape((len(r['P']),) + m.A[k].shape[1:]); i += d
+    if 'W' in o.A: o.A['W'] = np.maximum(o.A['W'], 0)
+    return o
