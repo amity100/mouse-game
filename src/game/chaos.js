@@ -539,7 +539,7 @@ export function buildChaos(game, X) {
   const chefPerform = (g, dt) => {
     const h = chef.h, p = h.pose, r = h.root, mp = mouse.root.position; CH.t += dt; const t = CH.t;
     chef.mode = 'cine'; chef.script = null;
-    if (CH.mode === 'hunt') { if (g.clip === fling1) bowlAt(CH.tf); else if (bowl.position.y > T + 0.01) bowlAt(9); return; }      // (the lap: the chef is its own - the pan up, and then on his tail. lap.js)
+    if (CH.mode === 'hunt' || h._film) { if (g.clip === fling1) bowlAt(CH.tf); else if (bowl.position.y > T + 0.01) bowlAt(9); return; }      // (the lap: the chef is its own - the pan up, and then on his tail. lap.js)
     const xr = CH.mode === 'work' || CH.mode === 'table' ? (mp.y > T - 1 && mp.x > X_LAND - 6 ? mp.x : -999) : CH.xr;
     if (CH.mode === 'work' || CH.mode === 'table') CH.xr = xr;
     const u = (xr - X_LAND) / SP;            // seconds since he landed on the table

@@ -97,14 +97,15 @@ class Tailor:
                 for path, w, h, l in (([(ah, 66 * sg, .5), (ah - 1.6, 48 * sg, 1), (belt + 1.1, 26 * sg, .2)], .66, .20, .3), ([(ah - .3, 80 * sg, .5), (ah - 2.2, 76 * sg, 1), (belt + .5, 62 * sg, .4)], .5, .15, 0), ([(ah, 112 * sg, .5), (ah - 1.7, 130 * sg, 1), (belt + .9, 150 * sg, .3)], .66, .20, -.3), ([(ah - .4, 98 * sg, .4), (ah - 2.4, 106 * sg, 1), (belt + .4, 118 * sg, .5)], .5, .14, 0)): H = np.maximum(H, T(path, w, h * folds, l * sg) * tr)
             rng = np.random.RandomState(seed)
             for i in range(9): a = -170 + 40 * i + rng.rand() * 14; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + .8 + q * .5, a + 9 * (q - .5), 1), (belt + 1.9 + q, a + 18 * (q - .5), 0)], .52, .20 * folds) * tr)
-        V = s.out(V, H); top = s.W0['neck'][1, 3] + .30; keep = [np.where(S.arm > .5, 1.0, S.y - (belt - .5)), np.where(S.arm > .4, 1.0, top - S.y - .10 * np.abs(S.az) / 180), np.where(S.arm > .5, end - np.where(S.a['L'] > S.a['R'], S.at['L'], S.at['R']), 1.0)]
+        V = s.out(V, H); q = smooth(belt + .30, belt - .10, S.y) * tr; V = V * (1 - q[:, None]) + (s.soft(6) + S.N * .03) * q[:, None]              # tucked in: inside the trousers from the belt down
+        top = s.W0['neck'][1, 3] + .30; keep = [np.where(S.arm > .5, 1.0, S.y - (belt - .5)), np.where(S.arm > .4, 1.0, top - S.y - .10 * np.abs(S.az) / 180), np.where(S.arm > .5, end - np.where(S.a['L'] > S.a['R'], S.at['L'], S.at['R']), 1.0)]
         if open_: keep.append(np.where((np.abs(S.az) < 90) & (S.y > top - 6), np.abs(V[:, 0]) - np.clip((S.y - (top - open_)) * .42, -1, 9), 1.0))
         if not body: keep.append(S.arm - .02)
         m = s.cloth(V, name, keep); s.last = V; return m
 
     def cuff(s, S, t0=1.88, t1=2.06, r=.60, name='cuff', n=10, flare=.07, link='gold', oval=.86):
         """a stiff double cuff with a link"""
-        M = s.W0['el' + S]; f = s.rig.p['fore']; k = 1 if S == 'L' else -1; rows = [(t0 - .01, r - .10), (t0, r + .02), (t0 + .01, r + .06), (t1, r + flare + .05), (t1 + .005, r + flare - .02), (t1 - .05, r - .06)]; a = np.linspace(0, 2 * np.pi, n, endpoint=False) + .3; P = np.array([[(np.cos(x) * q * oval * k, -(t - 1) * f, np.sin(x) * q) for x in a] for t, q in rows]); V, F = grid(P, True, flip=k > 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); t = np.repeat([x[0] for x in rows], n); W = np.zeros((len(V), len(s.rig.names))); I = s.rig.idx; h = smooth(1.8, 2.1, t); W[:, I['hand' + S]] = .55 + .3 * h; W[:, I['foB' + S]] = .45 - .3 * h; m.A['W'] = W
+        M = s.W0['el' + S]; f = s.rig.p['fore']; k = 1 if S == 'L' else -1; rows = [(t0 - .01, r - .10), (t0, r + .02), (t0 + .01, r + .06), (t1, r + flare + .05), (t1 + .005, r + flare - .02), (t1 - .05, r - .06)]; a = np.linspace(0, 2 * np.pi, n, endpoint=False) + .3; P = np.array([[(np.cos(x) * q * oval * k, -(t - 1) * f, np.sin(x) * q) for x in a] for t, q in rows]); V, F = grid(P, True, flip=k < 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); t = np.repeat([x[0] for x in rows], n); W = np.zeros((len(V), len(s.rig.names))); I = s.rig.idx; h = smooth(1.8, 2.1, t); W[:, I['hand' + S]] = .55 + .3 * h; W[:, I['foB' + S]] = .45 - .3 * h; m.A['W'] = W
         if link: q = np.array([-.02 * k, -((t0 + t1) / 2 - 1) * f, -(r + .12)]); b = s.disc(q, [0, 0, -1], .085, .06, 6, link); b.V = b.V @ M[:3, :3].T + M[:3, 3]; b.A['W'] = np.tile(W[n * 2], (len(b.V), 1)); m.add(b)
         return m
 
@@ -191,7 +192,7 @@ class Tailor:
         for l in range(layers):
             rng = np.random.RandomState(seed + l * 7 + (S == 'R') * 3); e = t1 - l * .15; rows = [(t0 + .02 * l, r - .10, 0), (t0 - .015 * l, r + .04 + .06 * l, 0), (t0 + (e - t0) * .45, r + out * .55 + .06 * l, .10), (e, r + out + .05 * l, .20)]; m2 = n * 2; a = np.linspace(0, 2 * np.pi, m2, endpoint=False); J = rng.normal(0, .05, (len(rows), m2)); P = []
             for i, (tt, q, z) in enumerate(rows): zz = np.where(np.arange(m2) % 2, 1, -1) * z; P.append([(np.cos(x) * (q + zz[j] + J[i, j] * (z > 0)) * k, -(tt + .10 * np.cos(x) * (1 if i else .6) + (J[i, j] * .4 if i == 3 else 0)) * L, np.sin(x) * (q + zz[j] + J[i, j] * (z > 0))) for j, x in enumerate(a)])
-            V, F = grid(np.array(P), True, flip=k > 0); W = np.zeros((len(V), len(s.rig.names))); W[:, I['sh' + S]] = .75; W[:, I['shH' + S]] = .25; ms.append(Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name), W=W))
+            V, F = grid(np.array(P), True, flip=k < 0); W = np.zeros((len(V), len(s.rig.names))); W[:, I['sh' + S]] = .75; W[:, I['shH' + S]] = .25; ms.append(Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name), W=W))
         return join(ms)
 
     def necklace(s, name='gold', drop=.55, r=.045, n=22, pend=.13):
@@ -275,7 +276,7 @@ class Tailor:
         for i, fl in ((0, 1), (r - 1, 0)):
             ct = len(V); V = np.concatenate([V, P[i].mean(0)[None] + [0, 0, -.06 if fl else .05]])
             for j in range(c): a, b = i * c + j, i * c + (j + 1) % c; F.append((b, a, ct) if fl else (a, b, ct)); M.append(ss if j in (0, 1, c - 1, c - 2, c - 3) else su)
-        V[:, 0] *= k; F = np.array(F); F = F if k > 0 else F[:, ::-1]; m = Mesh(V, F, np.array(M))
+        V[:, 0] *= k; F = np.array(F); F = F[:, ::-1] if k > 0 else F; m = Mesh(V, F, np.array(M))
         # the edge of the heel block
         if lace:
             for q in range(3): zz = .95 + .42 * q; t = np.interp(zz * L, z, top) - an + .05; w = .30; v = np.array([(-w, -.08, 0), (w, -.08, .12), (w, -.08, .24), (-w, -.08, .12), (0, .05, .06), (0, .05, .18)]) + [0, t, zz * L]; f = np.array([(0, 4, 1), (1, 4, 5), (1, 5, 2), (3, 5, 4), (3, 4, 0), (3, 2, 5)]); v[:, 0] *= k; m.add(Mesh(v, f[:, ::-1] if k > 0 else f, mat(lace)))
