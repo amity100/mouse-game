@@ -1,6 +1,7 @@
 // Loads the sculpted character pack (public/models.pack) and turns its entries into skinned geometry + skeletons.
 import * as THREE from 'three';
 import { gunzipSync } from 'fflate';
+import { Part } from './people.js';
 
 const _c = new THREE.Color();
 
@@ -71,6 +72,7 @@ class Model {
 
 export class Models {
   constructor() { this.models = {}; }
+  /** adds the models of a pack to the ones that are here already */
   async load(url) {
     const res = await fetch(url);
     if (!res.ok) throw new Error('could not load ' + url);
@@ -83,7 +85,8 @@ export class Models {
     const jl = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
     const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + jl)));
     const base = 4 + jl + ((4 - ((4 + jl) % 4)) % 4);
-    for (const [name, m] of Object.entries(meta.models)) this.models[name] = new Model(name, m, bytes, base);
+    for (const [name, m] of Object.entries(meta.models || {})) if (!this.models[name]?.part) this.models[name] = new Model(name, m, bytes, base);
+    for (const [name, m] of Object.entries(meta.parts || {})) this.models[name] = new Part(name, m, bytes, base);      // (the people: public/cast.pack. Packs may be loaded in any order)
     return this;
   }
   get(name) { const m = this.models[name]; if (!m) throw new Error('no model ' + name); return m; }

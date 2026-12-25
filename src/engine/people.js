@@ -1,0 +1,103 @@
+// The people's part of the pack (public/cast.pack, written by tools/people/pack.py): bodies and heads with their levels of detail and the head's
+// expressions. A Part keeps shared vertices with one material per face; assemble() joins a body and a head into ONE flat-shaded skinned geometry, and
+// Face moves the head's vertices of that geometry when the face changes (on the CPU, and only then: a face at rest costs nothing).
+import * as THREE from 'three';
+
+const _c = new THREE.Color(), _d = new THREE.Color();
+
+export class Part {
+  constructor(name, meta, bytes, base) { this.name = name; this.meta = meta; this.bones = meta.bones; this.mats = meta.mats; this.shapes = meta.shapes; this.bytes = bytes; this.base = base; this.levels = []; this.part = true; }
+  /** the decoded level k (0 near .. 2 far): nv, nf, P positions, F faces, M material of each face, I/W four bones, ao, blush, stub, N smooth normals, X the shapes */
+  level(k) {
+    if (this.levels[k]) return this.levels[k];
+    const m = this.meta.lods[k], { nv, nf } = m, B = this.bytes, at = (o) => B.byteOffset + this.base + o, u8 = (o, n) => new Uint8Array(B.buffer, at(o), n);
+    const u16 = (a, o, n, i) => a[o + i] | (a[o + n + i] << 8);
+    const P = new Float32Array(nv * 3), p = u8(m.p, nv * 6);
+    for (let c = 0; c < 3; c++) { let q = 0; for (let v = 0; v < nv; v++) { const z = u16(p, c * nv * 2, nv, v); q += z & 1 ? -((z + 1) >> 1) : z >> 1; P[v * 3 + c] = m.lo[c] + q * m.st; } }
+    const F = new Uint16Array(nf * 3), f = u8(m.f, nf * 6); let hi = 0;
+    for (let t = 0; t < nf; t++) for (let c = 0; c < 3; c++) { const z = u16(f, c * nf * 2, nf, t), v = hi - z; F[t * 3 + c] = v; if (z === 0) hi++; }
+    const I = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), i8 = u8(m.i, nv * 4), w8 = u8(m.w, nv * 4);
+    for (let v = 0; v < nv; v++) for (let c = 0; c < 4; c++) { I[v * 4 + c] = i8[c * nv + v]; W[v * 4 + c] = w8[c * nv + v]; }
+    const X = (m.x || []).map((s) => {
+      if (!s) return null; const [n, mx, o] = s, a = u8(o, n * 5), u = new Uint16Array(n), d = new Float32Array(n * 3), k1 = mx / 127; let q = 0;
+      for (let i = 0; i < n; i++) { q += u16(a, 0, n, i); u[i] = q; for (let c = 0; c < 3; c++) { const b = a[n * (2 + c) + i]; d[i * 3 + c] = (b > 127 ? b - 256 : b) * k1; } }
+      return { u, d };
+    });
+    return (this.levels[k] = { nv, nf, P, F, M: u8(m.m, nf), I, W, ao: m.a !== undefined ? u8(m.a, nv) : null, blush: m.b !== undefined ? u8(m.b, nv) : null, stub: m.s !== undefined ? u8(m.s, nv) : null, N: normals(P, F, nv, nf), X });
+  }
+}
+
+function normals(P, F, nv, nf) {
+  const N = new Float32Array(nv * 3);
+  for (let t = 0; t < nf; t++) {
+    const a = F[t * 3] * 3, b = F[t * 3 + 1] * 3, c = F[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    N[a] += x; N[a + 1] += y; N[a + 2] += z; N[b] += x; N[b + 1] += y; N[b + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z;
+  }
+  const o = new Int8Array(nv * 3); for (let v = 0; v < nv; v++) { const l = 127 / (Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1); for (let c = 0; c < 3; c++) o[v * 3 + c] = N[v * 3 + c] * l; }
+  return o;
+}
+
+const SKIN = 1, HAIR = 2;
+/** a part's materials with the colours this person wears: palette { material: 0xrrggbb | { color, rough, metal } } */
+function dress(part, palette) {
+  return part.mats.map(([name, hex, rough, metal, kind]) => { const o = palette[name], c = o === undefined ? parseInt(hex, 16) : typeof o === 'object' ? o.color ?? parseInt(hex, 16) : o; _c.set(c); return { name, r: _c.r, g: _c.g, b: _c.b, rough: (typeof o === 'object' && o.rough) || rough, metal: (typeof o === 'object' && o.metal) ?? metal, kind }; });
+}
+
+function without(l, gone) { const k = []; for (let t = 0; t < l.nf; t++) if (!gone[l.M[t]]) k.push(t); const F = new Uint16Array(k.length * 3), M = new Uint8Array(k.length); k.forEach((t, i) => { M[i] = l.M[t]; F[i * 3] = l.F[t * 3]; F[i * 3 + 1] = l.F[t * 3 + 1]; F[i * 3 + 2] = l.F[t * 3 + 2]; }); return { ...l, nf: k.length, F, M }; }
+const cache = new Map();           // what does not depend on the colours or the face is shared by everybody with the same body and head
+/**
+ * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
+ * bind pose [x, y, z]; palette: colours by material name; own: this person needs their own positions (their face moves); hide: a Set of materials left out.
+ */
+export function assemble(body, head, lod, bones, at, palette, { own = true, hide = null } = {}) {
+  const bl = body.level(lod), h = head.level(lod), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
+  if (!S) {
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567;
+    for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
+      const map = p.bones.map((q) => bones[q[0]] ?? 0);
+      for (let t = 0; t < l.nf; t++) {
+        const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; let tone = seed >>> 24; if (kind === SKIN) tone = 128 + ((tone - 128) >> 2);      // (skin is calmer than cloth)
+        for (let c = 0; c < 3; c++, o++) {
+          const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = l.N[v * 3 + k]; }
+          for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }
+          const a = l.ao ? l.ao[v] / 63 : 1; misc[o * 4] = 255 * (kind === HAIR || m[0] === 'mouth' ? 0.55 + 0.45 * a : 0.72 + 0.28 * a); misc[o * 4 + 2] = kind === HAIR ? 204 : 0; misc[o * 4 + 3] = kind === SKIN ? 255 : 0; fac[o] = tone;
+        }
+      }
+    }
+    S = { pos: new THREE.BufferAttribute(pos, 3), nor: new THREE.BufferAttribute(nor, 4, true), si: new THREE.BufferAttribute(si, 4), sw: new THREE.BufferAttribute(sw, 4, true), misc: new THREE.BufferAttribute(misc, 4, true), fac: new THREE.BufferAttribute(fac, 1, true) }; cache.set(key, S);
+  }
+  // colours: one per face, blush and stubble painted into the skin
+  const col = new Uint16Array(nv * 4), pbr = new Uint8Array(nv * 4), put = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535))); let o = 0;
+  for (const [p, l] of [[body, b], [head, h]]) {
+    const ms = dress(p, palette), sk = ms.find((m) => m.name === 'skin'); let br = 0, bg = 0, bb = 0, sr = 0, sg = 0, sb = 0;
+    if (sk) { _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(0xd2564e), 0.55); br = _c.r; bg = _c.g; bb = _c.b; _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(palette.stubble?.color ?? palette.stubble ?? 0x4c4040), 0.6); sr = _c.r; sg = _c.g; sb = _c.b; }
+    for (let t = 0; t < l.nf; t++) {
+      const m = ms[l.M[t]];
+      for (let c = 0; c < 3; c++, o++) {
+        let r = m.r, g = m.g, u = m.b;
+        if (m === sk) { const v = l.F[t * 3 + c], x = l.blush ? l.blush[v] / 31 : 0, y = l.stub ? l.stub[v] / 31 : 0; r += (br - r) * x; g += (bg - g) * x; u += (bb - u) * x; r += (sr - r) * y; g += (sg - g) * y; u += (sb - u) * y; }
+        col[o * 4] = put(r); col[o * 4 + 1] = put(g); col[o * 4 + 2] = put(u); col[o * 4 + 3] = 65535; pbr[o * 4] = m.rough * 255; pbr[o * 4 + 1] = m.metal * 255;
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', own ? S.pos.clone() : S.pos); g.setAttribute('normal', S.nor); g.setAttribute('skinIndex', S.si); g.setAttribute('skinWeight', S.sw); g.setAttribute('aMisc', S.misc); g.setAttribute('aFacet', S.fac);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 4, true));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 13, 0), 40); g.boundingBox = new THREE.Box3(new THREE.Vector3(-14, -2, -10), new THREE.Vector3(14, 32, 10));
+  return { geometry: g, head: { start: b.nf * 3, level: h, at } };
+}
+
+/** the names of the expressions a head carries; ...L / ...R: only that side of the face */
+export const SHAPES = ['smile', 'frown', 'open', 'ee', 'oo', 'press', 'upper', 'lower', 'puff', 'sneer', 'squint', 'half', 'blink', 'wide', 'browUp', 'browDown', 'browSad'];
+/** moves the head in a geometry made by assemble() to the weights w (Float32Array: left side, then right side, in the order of SHAPES) */
+export function pose(geo, head, w) {
+  const { level: l, start, at } = head, n = SHAPES.length; let C = head.cur; if (!C) { C = head.cur = new Float32Array(l.nv * 3); head.side = new Float32Array(l.nv); for (let v = 0; v < l.nv; v++) { const t = Math.max(0, Math.min(1, l.P[v * 3] / 0.5 + 0.5)); head.side[v] = t * t * (3 - 2 * t); } }
+  C.set(l.P); const sd = head.side;
+  for (let s = 0; s < n; s++) {
+    const a = w[s], b = w[s + n], x = l.X[s]; if (!x || (Math.abs(a) < 1e-3 && Math.abs(b) < 1e-3)) continue; const { u, d } = x;
+    if (Math.abs(a - b) < 1e-3) for (let i = 0; i < u.length; i++) { const v = u[i] * 3, j = i * 3; C[v] += d[j] * a; C[v + 1] += d[j + 1] * a; C[v + 2] += d[j + 2] * a; }
+    else for (let i = 0; i < u.length; i++) { const v = u[i] * 3, j = i * 3, k = b + (a - b) * sd[u[i]]; C[v] += d[j] * k; C[v + 1] += d[j + 1] * k; C[v + 2] += d[j + 2] * k; }
+  }
+  const A = geo.attributes.position, p = A.array, F = l.F, N = l.nf * 3; let o = start * 3; const [ax, ay, az] = at;
+  for (let i = 0; i < N; i++) { const v = F[i] * 3; p[o++] = C[v] + ax; p[o++] = C[v + 1] + ay; p[o++] = C[v + 2] + az; }
+  A.clearUpdateRanges(); A.addUpdateRange(start * 3, N * 3); A.needsUpdate = true;
+}
