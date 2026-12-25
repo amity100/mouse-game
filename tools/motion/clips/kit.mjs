@@ -47,6 +47,7 @@ export function finish(m, def) {
     const loop = !!m.meta.loop; toOrigin(m, { avg: loop ? m.dur : def.avg ?? 0.1, yaw: def.yaw || 0, heading: def.heading }); const r = def.root || 'still';
     takeRoot(m, typeof r === 'object' ? rootTrack(m, 'keys', r) : rootTrack(m, r, def.rootOpt || {}));
   }
+  if (def.calm !== false) edit.calm(m, def.calm);
   if (def.low) { groundBody(m, { keep: (m, f, s, X, W, q) => edit.armTo(m, f, s, X, W, q) }); edit.handsDown(m); }
   if (def.feet !== false) replant(m, def.feet || {}); bakeLegs(m, { low: def.low, ...(def.legs || {}) }); if (def.marks) Object.assign(m.marks, def.marks);
   if (m.marks.release !== undefined && def.dir === undefined) m.meta.dir = +throwDir(m, m.marks.release, def.hands || 'R').toFixed(3); return m;

@@ -28,6 +28,12 @@ export function pitchTo(m, K, w = 1, flat = 0) {
   for (let f = 0; f < m.n; f++) { const t = f / FPS, k = g(t); if (k < 1e-4) continue; for (const [b, i, c] of list) { const X = m.fk(f), y = qy(qyaw(X.Q[0])), u = qrot(qconj(y), qrot(X.Q[i], [0, 1, 0])), a = Math.atan2(u[2], u[1]), d = angleDiff(a, c(t) * RAD) * k, R = qmul(qmul(y, qexp([d, 0, 0])), qconj(y)), q = qslerp(qmul(R, X.Q[i]), qmul(y, qexp([c(t) * RAD, 0, 0])), k * fl(t)); m.setQ(f, b, i === 0 ? q : qmul(qconj(X.Q[PARENT[i]]), q)); } }
   return m;
 }
+/** somebody who looks about while his work stays in front of him: hips, chest and head keep only so much of their turn to the side (1 = all of it, 0 = none), about +Z or about `yaw` (degrees) */
+export function straight(m, { hips = 0.2, chest = 0.3, head = 0.6, yaw = 0 } = {}) {
+  const y0 = yaw * RAD, un = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + angleDiff(a[i - 1], a[i]); return a; }, Y = [0, 2, 4].map(() => []);
+  for (let f = 0; f < m.n; f++) { const X = m.fk(f); [0, 2, 4].forEach((b, i) => Y[i].push(angleDiff(y0, qyaw(X.Q[b])))); } Y.forEach(un); const keep = [hips, chest, head];
+  for (let f = 0; f < m.n; f++) [0, 2, 4].forEach((b, i) => { const X = m.fk(f), now = angleDiff(y0, qyaw(X.Q[b])), want = Y[i][f] * keep[i], q = qmul(qy(angleDiff(now, want)), X.Q[b]); m.setQ(f, b, b === 0 ? q : qmul(qconj(X.Q[PARENT[b]]), q)); }); return m;
+}
 /** a hand's turn in the world from where its fingers point and where its palm looks */
 export function handQ(fingers, palm) { const Y = norm(mul(fingers, -1)), Z = norm(mad(palm, Y, -dot(palm, Y))); return qbasis(cross(Y, Z), Y, Z); }
 /** extra shift of the hips, keys [[t, [side, up, along]], ...] */
@@ -66,6 +72,8 @@ export function carry(m, to, feet = 1) { const g = fn(feet); for (let f = 0; f <
 export function face(m, o) { return toOrigin(m, o); }
 /** when each foot stands, given by hand: { L: [[a, b], ...], R: ... } seconds */
 export function plant(m, feet) { ['L', 'R'].forEach((S, s) => { if (!feet[S]) return; m.on[s].fill(0); for (const [x, y] of feet[S]) for (let f = Math.max(0, Math.round(x * FPS)); f <= Math.min(m.n - 1, Math.round(y * FPS)); f++) m.on[s][f] = 1; }); return m; }
+/** both feet (or one) are off the floor from second a to b */
+export function free(m, a, b, sides = [0, 1]) { for (const s of sides) for (let f = m.frame(a); f <= m.frame(b); f++) m.on[s][f] = 0; return m; }
 /** scales the turn of bones towards nothing (0) or beyond (> 1), about their own mean or about `about` */
 export function scaleTurn(m, bones, k) { const g = fn(k); for (const b of [].concat(bones)) for (let f = 0; f < m.n; f++) m.setQ(f, b, qexp(mul(qlog(m.getQ(f, b)), g(f / FPS)))); return m; }
 
@@ -213,6 +221,18 @@ export function pole(m, { up = 0, gap = 8, len: reach = 0, lift = 0, w = 1 } = {
 }
 /** wrist and forearm turned by hand: keys [[t, [bend, twist, side]], ...] degrees added to the hand (bend > 0: towards the palm... the fingers come up in front) */
 export function turnHand(m, side, keys, mode = 'add') { const c = curve(keys), b = side ? 'handR' : 'handL', sg = side ? -1 : 1; for (let f = 0; f < m.n; f++) { const e = c(f / FPS), q = m.getQ(f, b), E = qmul(qmul(qy(sg * e[1] * RAD), qexp([-e[0] * RAD, 0, 0])), qexp([0, 0, sg * e[2] * RAD])); m.setQ(f, b, mode === 'set' ? E : qmul(q, E)); } return m; }
+
+/** no arm bone turns faster than a real one can (degrees a second): where a led hand is taken over or let go, or a forearm turns the long way round, the turn is spread over more frames */
+export function calm(m, limit = 3000, bones = ARMS) {
+  const n = m.n, loop = !!m.meta.loop, D = n - 1, wrap = (f) => (loop ? ((f % D) + D) % D : clamp(f, 0, n - 1)), lim = limit * RAD / FPS; let worst = 0;
+  for (let it = 0; it < 10; it++) {
+    const bad = new Float64Array(n); let any = false;
+    for (const b of bones) for (let f = 0; f < D; f++) { const a = qangle(m.getQ(f, b), m.getQ(f + 1, b)); if (it === 0) worst = Math.max(worst, a); if (a > lim) { any = true; for (let j = -5; j <= 6; j++) { const i = wrap(f + j); bad[i] = Math.max(bad[i], 1 - Math.abs(j - 0.5) / 6.5); } } }
+    if (!any) break; m.meta.calmed = Math.round(worst / RAD * FPS);
+    for (const b of bones) { const q = []; for (let f = 0; f < n; f++) q.push(m.getQ(f, b)); for (let f = 0; f < n; f++) { const w = ss(0, 0.6, bad[f]); if (w <= 0) continue; const s = [0, 0, 0, 0], q0 = q[f]; for (let j = -3; j <= 3; j++) { const p = q[wrap(f + j)], k = Math.exp(-0.5 * (j / 1.6) ** 2) * (p[0] * q0[0] + p[1] * q0[1] + p[2] * q0[2] + p[3] * q0[3] < 0 ? -1 : 1); for (let c = 0; c < 4; c++) s[c] += p[c] * k; } m.setQ(f, b, qslerp(q0, qnorm(s), w)); } if (loop) m.setQ(D, b, m.getQ(0, b)); }
+  }
+  return m;
+}
 
 /** marks */
 export function mark(m, o) { Object.assign(m.marks, o); return m; }

@@ -47,7 +47,7 @@ export async function buildAll({ only = null, log = console.log } = {}) {
     if (fs.existsSync(f)) { const j = JSON.parse(text(f)); all[c.name] = { m: j.m, bytes: Uint8Array.from(Buffer.from(j.b, 'base64')) }; continue; }
     if (only && !only.includes(c.name)) { const old = fs.readdirSync(dir).filter((x) => x.startsWith(c.name + '.')).pop(); if (old) { const j = JSON.parse(text(path.join(dir, old))); all[c.name] = { m: j.m, bytes: Uint8Array.from(Buffer.from(j.b, 'base64')) }; } continue; }
     const M = buildClip(c.name), e = encode(M, c); built++; for (const x of fs.readdirSync(dir)) if (x.startsWith(c.name + '.')) fs.rmSync(path.join(dir, x)); fs.writeFileSync(f, JSON.stringify({ m: e.m, b: Buffer.from(e.bytes).toString('base64') })); all[c.name] = e;
-    log(`  ${c.name.padEnd(20)} ${M.dur.toFixed(2)}s ${e.bytes.length} bytes  ${M.meta.src || ''} ${M.meta.seam !== undefined ? 'seam ' + M.meta.seam : ''} ${M.meta.drop ? 'drop ' + M.meta.drop : ''} ${M.meta.short > 0.15 ? 'SHORT ' + M.meta.short : ''} ${(M.meta.warn || []).join('; ')}`);
+    log(`  ${c.name.padEnd(20)} ${M.dur.toFixed(2)}s ${e.bytes.length} bytes  ${M.meta.src || ''} ${M.meta.seam !== undefined ? 'seam ' + M.meta.seam : ''} ${M.meta.drop ? 'drop ' + M.meta.drop : ''} ${M.meta.calmed ? 'arms calmed from ' + M.meta.calmed + ' deg/s' : ''} ${M.meta.short > 0.15 ? 'SHORT ' + M.meta.short : ''} ${(M.meta.warn || []).join('; ')}`);
   }
   return { all, built, ms: Date.now() - t0 };
 }

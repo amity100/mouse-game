@@ -1,5 +1,5 @@
 // Fright: first the body, then the head. Everybody jumps differently.
-import { book, retarget, best, amp, ampHips, turn, turnFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, pitchTo, handQ, footTo, palmTo, frozen, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
+import { book, retarget, best, amp, ampHips, turn, turnFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, straight, pitchTo, handQ, footTo, palmTo, frozen, free, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
 import { ARMS, UPPER } from '../rig.mjs';
 const clip = book('fright.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qrot, qfromEuler, qslerp, norm, cross, dot, mad } = mq, RAD = Math.PI / 180;
 const wide = { mouth: [[0, 0.1], [0.12, 0.85], [0.5, 0.6], [1.1, 0.35]], brow: [[0, -0.2], [0.1, -1], [1.2, -0.7]], eye: [[0, 1], [0.08, 1.6], [1.3, 1.4]] }, open = { L: [[0, 'open'], [0.9, 'claw']], R: [[0, 'open'], [1.0, 'claw']] };
@@ -8,11 +8,13 @@ clip('startle_a', { tags: ['startle'], root: 'path', desc: 'jumps out of his ski
 clip('startle_back_a', { tags: ['startle_back', 'startle', 'jump'], root: 'path', rootOpt: { turn: 0.4 }, desc: 'jumps a stride backwards off both feet, arms up in front of him, lands deep and stays on his guard', face: wide, grip: open }, () => {
   // (recorded off a ledge three units high: the drop is taken out while he flies; the long wind-up of somebody who means to jump is cut to a flinch)
   const m = face(sink(retarget('81_13', { from: 0.62, to: 2.06, feet: { L: [[0, 0.3], [0.75, 1.36]], R: [[0, 0.3], [0.75, 1.44]] } }), [[0.33, 3.3], [0.74, 0]])), g = m.warp([[0, 0], [0.3, 0.17], [0.75, 0.6], [1.0, 0.86], [1.44, 1.42]]);
+  free(g, 0.11, 0.56); shift(g, [[0, [0, -1.1, -0.2]], [0.08, [0, -1.0, -0.2]], [0.2, [0, -0.35, 0]], [0.3, [0, 0, 0]]]);
   turn(g, 'spine', [[0, [4, 0, 0]], [0.16, [-6, 0, 0]], [0.4, [-10, 0, 0]], [0.62, [2, 0, 0]], [1.0, [-4, 0, 0]]]); turn(g, 'head', [[0, [0, 0, 0]], [0.12, [-14, 0, 0]], [0.4, [10, 0, 0]], [1.0, [6, 0, 0]]]);
   return mark(g, { peak: 0.38, land: 0.6 });
 });
 clip('startle_back_b', { tags: ['startle_back', 'startle', 'jump'], root: 'path', rootOpt: { turn: 0.4 }, desc: 'both arms fly up over his head, a high hop back, sits deep into the landing', face: wide, grip: open }, () => {
   const m = face(sink(retarget('81_12', { from: 0.84, to: 2.3, feet: { L: [[0, 0.28], [0.84, 1.24]], R: [[0, 0.28], [0.84, 1.46]] } }), [[0.31, 3.3], [0.84, 0]])), g = m.warp([[0, 0], [0.28, 0.16], [0.84, 0.62], [1.46, 1.36]]);
+  free(g, 0.1, 0.57); shift(g, [[0, [0, -1.3, -0.3]], [0.07, [0, -1.2, -0.3]], [0.2, [0, -0.5, 0]], [0.3, [0, 0, 0]]]);
   turn(g, 'head', [[0, [0, 0, 0]], [0.14, [-12, 0, 0]], [0.45, [8, 0, 0]], [1.2, [4, 0, 0]]]);
   return mark(g, { peak: 0.4, land: 0.62 });
 });
@@ -69,4 +71,27 @@ clip('recoil_sit', { local: true, tags: ['startle', 'fall', 'fall_sit'], heading
   knees(m, [[0, 0], [0.4, -20], [0.7, -26], [1.1, -14]]); plant(m, { L: [[0, 0.18], [1.06, 1.9]], R: [[0, 0.15]] });
   for (const s of [0, 1]) { const g = s ? -1 : 1, d = s ? -0.03 : 0, B = [g * 5.3, 0.4, h0[2] - 6.4 - 7.2 + (s ? 0.8 : 0)]; palmTo(m, s, [[0, ...H[s]], [0.09, H[s][0], H[s][1] + 0.2, H[s][2]], [0.2 + d, g * 6.6, 7.6, 3.4], [0.31 + d, g * 7.6, 14.2, 0.6], [0.4 + d, g * 8.6, 12.6, -5.4], [0.48 + d, g * 7.6, 6.4, -11.2], [0.56 + d, B[0], 0.7, B[2] + 0.4], [0.62, ...B], [1.9, ...B]], { q: (t) => qslerp(handQ([-g * 0.3, -0.1, 0.95], [0, -1, 0]), qslerp(handQ([g * 0.35, 0.9, 0.2], [0, -0.2, 1]), handQ([g * 0.75, -0.05, -0.65], [0, -1, 0]), ss(0.34, 0.54, t)), ss(0.08, 0.3, t)), out: (t) => [g * 1.5, 0.2 - 0.5 * ss(0.3, 0.6, t), -1.2 * ss(0.2, 0.5, t)] }); }
   return mark(m, { land: L });
+});
+
+// ---------------------------------------------------------------------------------------------------------------- it rains pans
+/** both forearms over the head, hands on top and behind it, elbows in front of the face; lift(t): how far the hands have come off it */
+const roof = (m, w, lift = () => 0) => { for (const s of [0, 1]) { const g = s ? -1 : 1; hand(m, s, (t, X) => { const H = X.Q[4], u = lift(t); return { p: add(X.P[4], qrot(H, [g * (1.5 + 2.6 * u), (s ? 5.0 : 4.6) + 1.2 * u, (s ? -0.7 : 0.5) + 2.8 * u])), q: qmul(H, handQ([-g * (0.85 - 0.6 * u), 0.15 + 0.8 * u, -0.5 + 0.4 * u], [-g * 0.15, -1 + 0.6 * u, -0.1 - 0.9 * u])), out: qrot(H, [g * 0.9, -0.6, 2.2]) }; }, w); } return m; };
+/** a man on his feet who ducks: k(t) 0 = upright .. 1 = deep in his knees, bent, head drawn in; jolt(t): a wince */
+const duck = (m, k, jolt = () => 0) => {
+  const d = m.dur, K = (f) => keysOf(d, f, 1 / 30); shift(m, K((t) => [0.3 * k(t), -4.7 * k(t) - 0.55 * jolt(t), -1.5 * k(t)])); knees(m, K((t) => 16 * k(t)));
+  const P = (a, b, lag, j) => K((t) => lerp(a, b, k(t - lag)) + j * jolt(t - lag)); return pitchTo(m, { hips: P(0, 34, 0, 2), spine: P(4, 52, 0.02, 4), chest: P(4, 60, 0.03, 6), neck: P(12, 74, 0.02, 6), head: P(4, 84, 0, 8) }, K((t) => ss(0, 0.15, k(t + 0.03))));
+};
+const scared = { mouth: [[0, 0.1], [0.12, 0.8], [0.5, 0.45]], brow: [[0, -0.3], [0.1, -1]], eye: [[0, 1.2], [0.12, 0.25], [0.5, 0.3]] }, calmMan = (from, to) => straight(face(retarget('137_41', { from, to }), { avg: 9 }), { hips: 0.3, chest: 0.3, head: 0.4 }), roofGrip = { L: [[0, 'flat']], R: [[0, 'flat']] };
+const winces = (T) => (t) => { let v = 0; for (const [a, h] of T) { const u = t - a; if (u > 0 && u < 0.5) v = Math.max(v, h * (u < 0.07 ? ss(0, 0.07, u) : 1 - ss(0.07, 0.5, u))); } return v; };
+clip('cover_head', { local: true, tags: ['startle', 'cover', 'crouch'], then: 'cover_loop', face: scared, grip: roofGrip, desc: 'ducks and throws both arms over his head', src: ['137_41'] }, () => {
+  const m = calmMan(0.4, 1.3), k = curve([[0, 0], [0.05, 0.03], [0.16, 0.42], [0.3, 0.98], [0.37, 1.07], [0.52, 0.97], [0.9, 1]]); duck(m, k); shiftFoot(m, 0, [[0, [0, 0, 0]], [0.12, [0.1, 0, 0.1]], [0.32, [0.9, 0, 0.7]], [0.9, [0.9, 0, 0.7]]]); shiftFoot(m, 1, [[0, [0, 0, 0]], [0.06, [0, 0, 0]], [0.24, [-0.7, 0, -1.1]], [0.9, [-0.7, 0, -1.1]]]); plant(m, { L: [[0, 0.1], [0.33, 0.9]], R: [[0, 0.05], [0.25, 0.9]] });
+  roof(m, [[0, 0], [0.04, 0], [0.26, 1]], (t) => 1 - ss(0.12, 0.33, t)); return mark(m, { over: 0.33 });
+});
+clip('cover_loop', { local: true, tags: ['cover', 'crouch', 'hold'], face: { mouth: [[0, 0.35]], brow: [[0, -1]], eye: [[0, 0.3]] }, grip: roofGrip, desc: 'stays crouched, arms over his head, winces at every crash', src: ['137_41'] }, () => {
+  const m = calmMan(0.6, 8.2); duck(m, () => 1, winces([[0.5, 0.8], [1.15, 1], [1.9, 0.5], [3.0, 1], [3.45, 0.7], [4.6, 0.9]])); shiftFoot(m, 0, [[0, [0.9, 0, 0.7]]]); shiftFoot(m, 1, [[0, [-0.7, 0, -1.1]]]); amp(m, ['hips', 'spine', 'chest'], 0.8, 2); roof(m, 1); return best(m, { from: 0, to: 6.8, min: 4.5, max: 6.4, blend: 0.5 });
+});
+clip('cover_out', { local: true, tags: ['cover', 'up'], face: { mouth: [[0, 0.35], [0.8, 0.2], [1.8, 0.1]], brow: [[0, -1], [1.8, -0.5]], eye: [[0, 0.3], [0.45, 1.5], [1.8, 1.2]] }, grip: { L: [[0, 'flat'], [0.7, 'open']], R: [[0, 'flat'], [0.9, 'open']] }, desc: 'is it over? lifts his head under his arms, looks up left and right, comes up slowly', src: ['137_41'] }, () => {
+  const m = calmMan(0.6, 3.0), k = curve([[0, 1], [0.35, 0.9], [0.8, 0.8], [1.3, 0.5], [2.0, 0.06], [2.4, 0]]); duck(m, k); shiftFoot(m, 0, [[0, [0.9, 0, 0.7]]]); shiftFoot(m, 1, [[0, [-0.7, 0, -1.1]]]);
+  turn(m, 'neck', [[0, [0, 0, 0]], [0.4, [-22, 0, 0]], [0.9, [-24, 14, 0]], [1.4, [-16, -14, 0]], [2.0, [-4, 0, 0]], [2.4, [0, 0, 0]]]); turn(m, 'head', [[0, [0, 0, 0]], [0.45, [-34, 6, 4]], [0.9, [-40, 26, 4]], [1.1, [-40, 24, 4]], [1.5, [-28, -26, -4]], [1.8, [-20, -26, -2]], [2.4, [0, 0, 0]]]);
+  roof(m, [[0, 1], [0.7, 1], [1.8, 0]], (t) => ss(0.15, 1.1, t)); return m;
 });
