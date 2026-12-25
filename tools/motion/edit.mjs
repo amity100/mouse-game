@@ -1,0 +1,154 @@
+// The animator's table: what is done to a recording to make it a performance. All functions change the Motion they are given and return it
+// (loop and cycle return a new one). Times are seconds of the motion, angles degrees, lengths units (7 cm).
+import { Motion, FPS, curve } from './motion.mjs';
+import { BI, NB, UPPER, ARMS, ARM_L, ARM_R, fk, PARENT } from './rig.mjs';
+import { solveArm, clavOf, pushOut } from './ik.mjs';
+import { gauss, fixSigns } from './retarget.mjs';
+import { intervals } from './feet.mjs';
+import { headings, rootTrack, takeRoot } from './bake.mjs';
+import { add, sub, mul, mad, dot, cross, len, dist, norm, lerp, vlerp, clamp, ss, smoother, smooth, qmul, qconj, qrot, qslerp, qlog, qexp, qy, qyaw, qfromEuler, qangle, qnorm, qbasis, angleDiff } from './mathq.mjs';
+
+const RAD = Math.PI / 180, val = (g, t) => (typeof g === 'function' ? g(t) : Array.isArray(g) ? curve(g)(t) : g), fn = (g) => (typeof g === 'function' ? g : Array.isArray(g) ? curve(g) : () => g);
+const smoothQ = (m, b, sig) => { const n = m.n, R = Math.ceil(sig * 2.5), out = []; for (let f = 0; f < n; f++) { const s = [0, 0, 0, 0], q0 = m.getQ(f, b); for (let j = Math.max(0, f - R); j <= Math.min(n - 1, f + R); j++) { const q = m.getQ(j, b), w = Math.exp(-0.5 * ((j - f) / sig) ** 2) * (q[0] * q0[0] + q[1] * q0[1] + q[2] * q0[2] + q[3] * q0[3] < 0 ? -1 : 1); for (let c = 0; c < 4; c++) s[c] += q[c] * w; } out.push(qnorm(s)); } return out; };
+
+/** makes a movement bigger (gain > 1) or smaller around its own slow middle. gain: a number or keys [[t, gain], ...]; slow: seconds of that middle */
+export function amp(m, bones, gain, slow = 0.5) {
+  const g = fn(gain); for (const b of [].concat(bones)) { const base = smoothQ(m, b, slow * FPS); for (let f = 0; f < m.n; f++) { const k = g(f / FPS); if (Math.abs(k - 1) < 1e-3) continue; const d = qlog(qmul(qconj(base[f]), m.getQ(f, b))); m.setQ(f, b, qmul(base[f], qexp(mul(d, k)))); } } return m;
+}
+/** the same for the way the hips travel: gain [side, up, along] */
+export function ampHips(m, gain, slow = 0.5) { for (let c = 0; c < 3; c++) { const a = new Float64Array(m.n); for (let f = 0; f < m.n; f++) a[f] = m.p[f * 3 + c]; const b = gauss(a, slow * FPS), g = fn(gain[c]); for (let f = 0; f < m.n; f++) m.p[f * 3 + c] = b[f] + (a[f] - b[f]) * g(f / FPS); } return m; }
+/** extra turn of a bone, keys [[t, [pitch, yaw, roll]], ...] in degrees, in the frame of the bone before it (hips: in the person's own frame) */
+export function turn(m, bone, keys) { const c = curve(keys.map(([t, v]) => [t, v])); for (let f = 0; f < m.n; f++) { const e = c(f / FPS), q = m.getQ(f, bone), E = qfromEuler(e[0] * RAD, e[1] * RAD, e[2] * RAD); if (bone === 'hips') { const Y = qy(qyaw(q)); m.setQ(f, bone, qmul(qmul(qmul(Y, E), qconj(Y)), q)); } else m.setQ(f, bone, qmul(E, q)); } return m; }
+/** extra shift of the hips, keys [[t, [side, up, along]], ...] */
+export function shift(m, keys) { const c = curve(keys); for (let f = 0; f < m.n; f++) { const e = c(f / FPS); for (let k = 0; k < 3; k++) m.p[f * 3 + k] += e[k]; } return m; }
+/** extra shift of a foot (side 0 left, 1 right), keys as above; only sensible while it is in the air, or for the whole clip */
+export function shiftFoot(m, side, keys) { const c = curve(keys); for (let f = 0; f < m.n; f++) { const e = c(f / FPS), p = m.getFp(f, side); m.setFp(f, side, add(p, e)); } return m; }
+/** scales the turn of bones towards nothing (0) or beyond (> 1), about their own mean or about `about` */
+export function scaleTurn(m, bones, k) { const g = fn(k); for (const b of [].concat(bones)) for (let f = 0; f < m.n; f++) m.setQ(f, b, qexp(mul(qlog(m.getQ(f, b)), g(f / FPS)))); return m; }
+
+/** b's bones over a, weight w (number or keys on a's clock). at: where b starts on a's clock. world: keep the chest's turn in the world (arms and head as b held them) */
+export function layer(a, b, bones, w = 1, { at = 0, world = false } = {}) {
+  const g = fn(w), tmp = new Motion(1, a.rig, a.fps); const list = [].concat(bones);
+  for (let f = 0; f < a.n; f++) {
+    const k = g(f / FPS); if (k < 1e-4) continue; b.sampleTo((f / FPS - at) * FPS, tmp, 0);
+    if (world && list.includes('chest')) {
+      const A = a.fk(f), B = tmp.fk(0), wantC = B.Q[2], wantS = B.Q[1], sp = qmul(qconj(A.Q[0]), wantS), ch = qmul(qconj(wantS), wantC);
+      a.setQ(f, 'spine', qslerp(a.getQ(f, 'spine'), sp, k)); const S2 = qmul(A.Q[0], a.getQ(f, 'spine')); a.setQ(f, 'chest', qslerp(a.getQ(f, 'chest'), qmul(qconj(S2), wantC), k)); void ch;
+      for (const n of list) if (n !== 'chest' && n !== 'spine') a.setQ(f, n, qslerp(a.getQ(f, n), tmp.getQ(0, n), k));
+    } else for (const n of list) a.setQ(f, n, qslerp(a.getQ(f, n), tmp.getQ(0, n), k));
+  }
+  return a;
+}
+/** one motion into the next: b starts at second `at` of a's clock and takes over during `fade` seconds. Feet: b's, moved so that the foot `foot` (0 / 1 / null = both) stays where a had it */
+export function join(a, b, at, fade = 0.3, o = {}) {
+  const fa = Math.round(at * FPS), n = fa + b.n, m = new Motion(n, a.rig, a.fps), pa = [a.getFp(Math.min(fa, a.n - 1), 0), a.getFp(Math.min(fa, a.n - 1), 1)], b2 = b.clone();
+  if (o.align !== false) {      // put b's start onto a's body: heading of the hips, then the standing feet (or the hips)
+    const F = Math.min(fa, a.n - 1), ya = headings(a)[F], yb = headings(b)[0]; b2.place(0, 0, ya - yb); const q = o.foot === 0 || o.foot === 1 ? [o.foot] : o.hips ? [] : [0, 1]; let d = [0, 0, 0];
+    if (q.length) { for (const s of q) d = add(d, mul(sub(pa[s], b2.getFp(0, s)), 1 / q.length)); } else d = sub(a.getP(F), b2.getP(0)); b2.place(d[0], d[2], 0);
+  }
+  const ta = new Motion(1, a.rig, a.fps), tb = new Motion(1, a.rig, a.fps);
+  for (let f = 0; f < n; f++) {
+    if (f < fa) { a.copyTo(Math.min(f, a.n - 1), m, f); continue; } const w = smoother((f - fa) / Math.max(1, fade * FPS)); b2.copyTo(f - fa, m, f); if (w >= 1) continue;
+    a.sampleTo(Math.min(f, a.n - 1), ta, 0); void tb; mixInto(m, f, ta, 0, 1 - w);
+  }
+  m.marks = { ...a.marks, ...Object.fromEntries(Object.entries(b.marks).map(([k, t]) => [k, t + at])) }; m.meta = { ...a.meta, ...b.meta, src: `${a.meta.src} > ${b.meta.src}` }; fixSigns(m); return m;
+}
+/** frame g of m moves towards frame f of o by w */
+function mixInto(m, g, o, f, w) {
+  m.setP(g, vlerp(m.getP(g), o.getP(f), w)); for (let b = 0; b < NB; b++) m.setQ(g, b, qslerp(m.getQ(g, b), o.getQ(f, b), w));
+  for (let s = 0; s < 2; s++) { m.setFp(g, s, vlerp(m.getFp(g, s), o.getFp(f, s), w)); m.setFq(g, s, qslerp(m.getFq(g, s), o.getFq(f, s), w)); m.setKn(g, s, norm(vlerp(m.getKn(g, s), o.getKn(f, s), w))); if (w > 0.5) m.on[s][g] = o.on[s][f]; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------- loops
+/** how unlike two poses are (hips-relative joint places, plus the feet) */
+export function unlike(A, B) { let d = 0; for (const b of [2, 4, 7, 8, 11, 12]) d += dist(sub(A.P[b], A.P[0]), sub(B.P[b], B.P[0])) * (b === 8 || b === 12 ? 1.4 : 1); return d + Math.abs(A.P[0][1] - B.P[0][1]) * 2; }
+/** finds the two moments where a loop shows least: [t0, t1] with t0 >= from, t1 <= to, min <= t1 - t0 <= max */
+export function findLoop(m, { from = 0, to = m.dur, min = 2, max = 60, step = 0.05 } = {}) {
+  const S = []; for (let t = from; t <= to + 1e-6; t += step) { const f = m.frame(t), g = Math.min(m.n - 1, f + 4), a = m.fk(f), v = m.fk(g); S.push({ t, a, v, fp: [m.getFp(f, 0), m.getFp(f, 1)] }); }
+  let best = [1e9, from, to]; const loc = (x) => { const H = qconj(qy(qyaw(x.a.Q[0]))); return (P) => P.map((p) => qrot(H, sub(p, [x.a.P[0][0], 0, x.a.P[0][2]]))); };
+  const L = S.map((x) => { const g = loc(x); return { P: g(x.a.P), V: g(x.v.P), F: g(x.fp), y: qyaw(x.a.Q[0]) }; });
+  for (let i = 0; i < S.length; i++) for (let j = i + Math.ceil(min / step); j < S.length && S[j].t - S[i].t <= max; j++) {
+    const A = L[i], B = L[j]; let d = unlike({ P: A.P }, { P: B.P }) + 1.5 * unlike({ P: A.V.map((p, k) => add(A.P[0], mul(sub(p, A.P[k]), 4))) }, { P: B.V.map((p, k) => add(B.P[0], mul(sub(p, B.P[k]), 4))) }) + 2.5 * (dist(A.F[0], B.F[0]) + dist(A.F[1], B.F[1])) + dist(S[i].a.P[0], S[j].a.P[0]) * 0.5 + Math.abs(angleDiff(A.y, B.y)) * 6;
+    if (d < best[0]) best = [d, S[i].t, S[j].t];
+  }
+  return { t0: best[1], t1: best[2], d: best[0] };
+}
+/** an endless loop on the spot from [t0, t1]; needs `blend` seconds of recording after t1. Whoever wandered off meanwhile is brought back
+ *  while he steps anyway: a standing foot is never dragged, a standing body never pushed over its feet. */
+export function loop(m, t0, t1, blend = 0.5) {
+  const f0 = Math.round(t0 * FPS), f1 = Math.round(t1 * FPS), D = f1 - f0, W = Math.min(Math.round(blend * FPS), m.n - 1 - f1, D - 1), r = new Motion(D + 1, m.rig, m.fps), src = m.clone();
+  const y0 = headings(m), dy = y0[f1] - y0[f0], p0 = m.getP(f0), p1 = m.getP(f1);
+  // how much of the way back is done by frame f: grows while a foot is in the air
+  const act = new Float64Array(m.n), step = gauss(m.on[0].map((v, f) => (v < 0.5 ? 1 : 0) + (m.on[1][f] < 0.5 ? 1 : 0)), 0.12 * FPS); let sum = 0; for (let f = f0 + 1; f <= f1; f++) { sum += step[f] > 0.05 ? step[f] : 0; act[f] = sum; }
+  const lazy = sum < 6, w = (f) => (f <= f0 ? 0 : f >= f1 ? 1 : lazy ? smoother((f - f0) / D) : act[f] / sum);
+  const T = (k, x) => { const v = qrot(qy(-dy * k), sub(x, [p1[0], 0, p1[2]])); return [v[0] + p1[0] + (p0[0] - p1[0]) * k, x[1], v[2] + p1[2] + (p0[2] - p1[2]) * k]; };
+  for (let f = f0; f < src.n; f++) { const k = w(f); src.setP(f, T(k, m.getP(f))); src.setQ(f, 0, qmul(qy(-dy * k), m.getQ(f, 0))); for (let s = 0; s < 2; s++) src.setKn(f, s, qrot(qy(-dy * k), m.getKn(f, s))); }
+  for (let s = 0; s < 2; s++) {
+    const iv = intervals(m.on[s]).filter(([a, b]) => b >= f0), K = new Float64Array(src.n), same = iv.find(([a, b]) => a <= f0 && b >= f1);
+    if (same) { for (let f = f0; f < src.n; f++) K[f] = w(f); } else {
+      const seg = iv.map(([a, b]) => ({ a, b, k: a <= f0 ? 0 : b >= f1 ? 1 : w((a + b) >> 1) })); for (const g of seg) if (g.a > f1) g.k = 1;
+      for (let f = f0; f < src.n; f++) { const g = seg.find((x) => f >= x.a && f <= x.b); if (g) { K[f] = g.k; continue; } const pr = seg.filter((x) => x.b < f).pop(), nx = seg.find((x) => x.a > f), ka = pr ? pr.k : 0, kb = nx ? nx.k : 1, a = pr ? pr.b : f0, b = nx ? nx.a : f1; K[f] = lerp(ka, kb, smoother((f - a) / Math.max(1, b - a))); }
+    }
+    for (let f = f0; f < src.n; f++) { src.setFp(f, s, T(K[f], m.getFp(f, s))); src.setFq(f, s, qmul(qy(-dy * K[f]), m.getFq(f, s))); }
+    // the little that is left between the footprints at both ends of the loop (the hips are matched, the feet only nearly): during the last step before the seam
+    const e = sub(src.getFp(f1, s), src.getFp(f0, s)), last = iv.find(([a, b]) => a <= f1 && b >= f1), a1 = same ? f1 : last ? last[0] : f1, prev = iv.filter(([, b]) => b < a1).pop(), a0 = same ? f0 : Math.max(f0, prev ? prev[1] : a1 - 20), ey = angleDiff(qyaw(src.getFq(f0, s)), qyaw(src.getFq(f1, s)));
+    for (let f = f0; f < src.n; f++) { const u = f <= a0 ? 0 : f >= a1 ? 1 : smoother((f - a0) / Math.max(1, a1 - a0)), p = src.getFp(f, s); src.setFp(f, s, [p[0] - e[0] * u, p[1], p[2] - e[2] * u]); src.setFq(f, s, qmul(qy(-ey * u), src.getFq(f, s))); }
+  }
+  for (let i = 0; i <= D; i++) { src.copyTo(f0 + i, r, i); if (i < W) mixInto(r, i, src, f1 + i, 1 - smoother(i / W)); }
+  r.copyTo(0, r, D);
+  r.marks = Object.fromEntries(Object.entries(m.marks).filter(([, t]) => t >= t0 && t < t1).map(([k, t]) => [k, t - t0])); r.meta = { ...structuredClone(m.meta), loop: true, seam: +unlike(src.fk(f0), src.fk(f1)).toFixed(2), wander: +len(sub(p1, p0)).toFixed(1) }; fixSigns(r); return r;
+}
+/** steps of walking or running into an endless cycle that travels straight along +Z. foot: the one that carries at the seam; steps: how many of its steps to keep (1 = one stride) */
+export function cycle(m, o = {}) {
+  const s = o.foot ?? 0, iv = intervals(m.on[s]).filter(([a, b]) => b - a > 3), N = o.strides ?? 2, W = o.blend ?? 0.2; let best = null;
+  // the seam: two moments in the middle of the same foot's stance (the other one is in the air), N strides apart, where the body is most alike
+  const mids = iv.map(([a, b]) => { const r = [], x0 = a + (b - a) * 0.22, x1 = a + (b - a) * 0.78, st = Math.max(1, Math.round((x1 - x0) / 8)); for (let f = Math.ceil(x0); f <= x1; f += st) r.push(f); return r; });
+  const cache = new Map(), look = (f) => { let x = cache.get(f); if (!x) { const g = Math.min(m.n - 1, f + 3), A = m.fk(f), B = m.fk(g), v = (X, P0) => X.P.map((p) => sub(p, P0)); cache.set(f, (x = { P: v(A, A.P[0]), V: v(B, A.P[0]), y: A.P[0][1], h: qyaw(A.Q[0]), F: sub(m.getFp(f, 1 - s), A.P[0]), S: sub(m.getFp(f, s), A.P[0]) })); } return x; };
+  for (let i = 0; i + N < iv.length; i++) for (const a of mids[i]) for (const b of mids[i + N]) {
+    if (b + W * FPS > m.n - 1) continue; if (o.from !== undefined && a / FPS < o.from) continue; if (o.to !== undefined && b / FPS > o.to) continue;
+    const A = look(a), B = look(b), dd = sub(m.getFp(b, s), m.getFp(a, s)); let d = Math.abs(A.y - B.y) * 2 + Math.abs(angleDiff(A.h, B.h)) * 8 + dist(A.F, B.F) * 1.2 + dist(A.S, B.S) * 1.5;
+    for (const k of [2, 4, 7, 8, 11, 12]) d += dist(A.P[k], B.P[k]) + dist(A.V[k], B.V[k]); void dd;
+    if (!best || d < best.d) best = { d, a, b };
+  }
+  if (!best) throw new Error('cycle: no ' + N + ' strides found in ' + (m.meta.src || ''));
+  const { a, b } = best, dd = sub(m.getFp(b, s), m.getFp(a, s)), yaw = Math.atan2(dd[0], dd[2]), src = m.clone(); src.place(0, 0, -yaw);
+  const D = b - a, L = Math.hypot(dd[0], dd[2]), v = L / (D / FPS), W2 = Math.round(W * FPS), base = src.getFp(a, s), r = new Motion(D + 1, m.rig, m.fps);
+  // the hips' path across the way: its slow drift is taken out, the sway stays
+  let cx = 0; for (let f = a; f < b; f++) cx += src.getP(f)[0]; cx /= D; let cz = 0; for (let f = a; f < b; f++) cz += src.getP(f)[2] - v * (f - a) / FPS; cz /= D; void base;
+  const root = []; for (let f = 0; f < src.n; f++) root.push([cx, cz + v * (f - a) / FPS, 0]); takeRoot(src, root);
+  const other = 1 - s, e = sub(src.getFp(b, other), src.getFp(a, other)); void e;
+  for (let i = 0; i <= D; i++) { src.copyTo(a + i, r, i); if (i < W2) mixInto(r, i, src, b + i, 1 - smoother(i / W2)); }
+  r.copyTo(0, r, D); for (let f = 0; f <= D; f++) r.root.set([0, v * f / FPS, 0], f * 3);
+  r.meta = { ...structuredClone(m.meta), loop: true, travel: v, seam: +best.d.toFixed(2), rooted: true }; r.marks = {}; fixSigns(r); return r;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------- hands
+/** where the palm is, world */
+export const palmOf = (m, X, s) => add(X.P[s ? 12 : 8], qrot(X.Q[s ? 12 : 8], m.rig.palm));
+/**
+ * Brings a hand somewhere: to(t, X, f) -> { p: the palm's place in the world, q?: the hand's turn in the world, out?: which way the elbow goes }, w: weight (number or keys).
+ * The rest of the arm follows; X = the bones as they are { P, Q }.
+ */
+export function hand(m, side, to, w = 1) {
+  const g = fn(w), L = side ? 'R' : 'L', sg = side ? -1 : 1, iS = side ? 10 : 6, rig = m.rig, k = rig.palm;
+  for (let f = 0; f < m.n; f++) {
+    const wt = g(f / FPS); if (wt < 1e-3) continue; const X = m.fk(f), T = to(f / FPS, X, f); if (!T) continue; const q0 = X.Q[side ? 12 : 8], q = T.q ? qslerp(q0, T.q, wt) : q0, p0 = X.P[side ? 12 : 8], pt = sub(T.p, qrot(q, k)), W = vlerp(p0, pt, wt);
+    armTo(m, f, side, X, W, q, T.out ? mul(T.out, wt) : null);
+  }
+  return m;
+}
+/** re-solves an arm in frame f for a wrist place and a hand turn; push: moves the elbow that way */
+export function armTo(m, f, side, X, W, q, push = null) {
+  const L = side ? 'R' : 'L', sg = side ? -1 : 1, iS = side ? 10 : 6, rig = m.rig, C = X.Q[2], Cp = X.P[2]; let E = X.P[iS + 1]; if (push) E = add(E, push);
+  const zr = qrot(X.Q[iS], [0, 0, 1]); let sh = X.P[iS], CQ = X.Q[iS - 1], r;
+  for (let it = 0; it < 2; it++) { r = solveArm(rig, sh, CQ, W, E, zr, q, sg); const u = norm(sub(r.e, sh)), cl = clavOf(qrot(qconj(C), u), sg, m.meta.shrug ?? 1); CQ = qmul(C, cl); sh = add(add(Cp, qrot(C, rig.off[side ? 9 : 5])), qrot(CQ, rig.off[side ? 10 : 6])); E = r.e; if (it) { m.setQ(f, 'clav' + L, cl); r = solveArm(rig, sh, CQ, W, E, zr, q, sg); } }
+  m.setQ(f, 'sh' + L, r.sh); m.setQ(f, 'el' + L, r.el); m.setQ(f, 'hand' + L, r.hand);
+}
+/** wrist and forearm turned by hand: keys [[t, [bend, twist, side]], ...] degrees added to the hand (bend > 0: towards the palm... the fingers come up in front) */
+export function turnHand(m, side, keys, mode = 'add') { const c = curve(keys), b = side ? 'handR' : 'handL', sg = side ? -1 : 1; for (let f = 0; f < m.n; f++) { const e = c(f / FPS), q = m.getQ(f, b), E = qmul(qmul(qy(sg * e[1] * RAD), qexp([-e[0] * RAD, 0, 0])), qexp([0, 0, sg * e[2] * RAD])); m.setQ(f, b, mode === 'set' ? E : qmul(q, E)); } return m; }
+
+/** marks */
+export function mark(m, o) { Object.assign(m.marks, o); return m; }
+/** the moment (seconds) where a measure is greatest between a and b; measure(X, f, m) */
+export function when(m, a, b, measure) { let best = -1e9, t = a; for (let f = m.frame(a); f <= m.frame(b); f++) { const v = measure(m.fk(f), f, m); if (v > best) { best = v; t = f / FPS; } } return t; }
+export { rootTrack, takeRoot };
