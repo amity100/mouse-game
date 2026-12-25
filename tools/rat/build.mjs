@@ -17,7 +17,8 @@ import { Soup, packSoup, writePack } from './soup.mjs';
 import { ears, hands, feet, tail, band, lids, whiskers, mouth, rng } from './parts.mjs';
 import { BOX, C, coat, coatHead, coatNeck, luck, mix } from './paint.mjs';
 import { tufts } from './fur.mjs';
-import { mirrorBone } from './rig.mjs';
+import { mirrorBone, EYE, TAIL } from './rig.mjs';
+import { LID } from './parts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => (process.argv.find((a) => a.startsWith('--' + n + '=')) || '').slice(n.length + 3) || d;
 const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}`);
@@ -76,6 +77,8 @@ const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.l
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }
 else {
-  const packs = { rat: packSoup(near), 'rat.lo': packSoup(far) }, p = writePack(packs), out = arg('out', path.join(here, '../../public/rat.pack')); fs.writeFileSync(out, p.gz);
+  // what the game has to know besides the bones (src/world/rat/rat.js)
+  const extra = { HS, tail: TAIL, eye: { r: EYE.r * HS, yaw: EYE.yaw }, lid: LID, mouth: [0, -0.004, 0.035], cloth: { red: C.scarf, lit: C.scarfLit, fold: C.scarfFold, exit: [0.038, 0.013, -0.066, 0.02] } };
+  const packs = { rat: packSoup(near, extra), 'rat.lo': packSoup(far, extra) }, p = writePack(packs), out = arg('out', path.join(here, '../../public/rat.pack')); fs.writeFileSync(out, p.gz);
   lap(`${out}: ${(p.raw / 1e3).toFixed(0)} kB raw, ${(p.gz.length / 1e3).toFixed(0)} kB packed; near ${packs.rat.nv} corners, ${packs.rat.mats.length} paints; far ${packs['rat.lo'].nv} corners`);
 }

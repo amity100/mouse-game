@@ -8,7 +8,7 @@
 import { Rig } from '../sculpt/sdf.mjs';
 
 export const HS = 1.22;                                  // the head is sculpted in its own units
-export const TAIL = { n: 16, len: 1.62, r0: 0.06, r1: 0.011, root: [0, -0.012, -0.25] };        // (root: seen from the hips)
+export const TAIL = { n: 16, len: 1.66, r0: 0.063, r1: 0.011, root: [0, -0.008, -0.232] };        // (root: seen from the hips)
 export const ARM = { up: 0.162, fore: 0.16 }, LEG = { thigh: 0.235, shin: 0.262, foot: 0.165 };
 export const EYE = { x: 0.09, y: 0.05, z: 0.137, r: 0.047, yaw: 0.68, pitch: 0.0 };
 export const HINGE = [0, -0.034, 0.045];                   // the jaw's hinge, head units

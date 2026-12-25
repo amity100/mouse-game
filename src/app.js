@@ -44,7 +44,7 @@ export class App {
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
     const lit = P.has('oven') ? null : loadLight(new URL('light/kitchen.bin', document.baseURI).href).catch((e) => console.warn(e.message));
-    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await lit; useProbes('kitchen');
+    this.models = await new Models().load(new URL(window.__modelsUrl || 'models.pack', document.baseURI).href); await this.models.load(new URL(window.__ratUrl || 'rat.pack', document.baseURI).href); await lit; useProbes('kitchen');          // (rat.pack: the hero, tools/rat)
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -146,6 +146,7 @@ export class App {
 
   async start() {
     await this.init();
+    if (this.params.has('rat')) return (await import('./world/rat/viewer.js')).ratViewer(this);      // preview only (?rat=<state|all>&nogame=1): the hero, src/world/rat. Normal play never loads it.
     if (this.params.has('alley')) return (await import('./look/alleypreview.js')).alleyPreview(this);      // preview only (?alley=ref|door|roof&nogame=1): the alley set, src/look/alley.js
     if (this.params.has('dining')) return (await import('./look/diningpreview.js')).diningPreview(this);      // preview only (?dining=...&nogame=1): the new dining hall, src/look/dining2.js. Normal play never loads it.
     if (this.lookdev) return this.lookdev.start();

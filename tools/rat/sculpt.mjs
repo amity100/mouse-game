@@ -16,33 +16,34 @@ const barrel = (S, rows, o) => S.loft(rows.map(([z, top, bot, w, n = 2, nb = 2])
 export function clayBody() {
   const S = new Sculpt(ratRig(), CLAY);
   S.with({ grp: 'body', bone: null, mat: 'fur', k: 0.05 });
-  // the trunk: one great egg of a rump that takes the thighs in, a flat-topped back, a waist, a smaller chest
-  S.ellipsoid(0.232, 0.292, 0.235, { at: [0, 0.392, -0.395] });
+  // the trunk: a round rump, a flat-topped back, a waist, a smaller chest. Narrower than the thighs: seen from behind and above there are
+  // two haunches with the ridge of the back between them, then the waist, then the shoulders
+  S.ellipsoid(0.205, 0.285, 0.225, { at: [0, 0.4, -0.4] });
   barrel(S, [
-    [-0.42, 0.68, 0.106, 0.232, 2.25, 2.4],
-    [-0.34, 0.706, 0.1, 0.242, 2.3, 2.4],
-    [-0.21, 0.713, 0.098, 0.232, 2.3, 2.4],
-    [-0.08, 0.7, 0.108, 0.202, 2.25, 2.3],
-    [0.05, 0.676, 0.132, 0.18, 2.2, 2.2],
-    [0.16, 0.655, 0.165, 0.165, 2.1, 2.1],
-    [0.26, 0.655, 0.225, 0.142, 2, 2],
-    [0.34, 0.676, 0.3, 0.118, 2, 2],
+    [-0.42, 0.682, 0.112, 0.2, 2.1, 2.4],
+    [-0.34, 0.708, 0.104, 0.21, 2.1, 2.4],
+    [-0.21, 0.71, 0.1, 0.2, 2.15, 2.4],
+    [-0.08, 0.694, 0.108, 0.18, 2.2, 2.3],
+    [0.05, 0.676, 0.132, 0.168, 2.2, 2.2],
+    [0.16, 0.66, 0.165, 0.16, 2.1, 2.1],
+    [0.26, 0.662, 0.225, 0.142, 2, 2],
+    [0.34, 0.68, 0.3, 0.12, 2, 2],
   ], { cap0: 0.1, cap1: 0.03, k: 0.07 });
   // the coat runs out a little onto the root of the tail
-  S.cone([0, 0.405, -0.5], [0, 0.388, -0.645], 0.135, 0.078, { k: 0.05 });
+  S.cone([0, 0.408, -0.5], [0, 0.39, -0.66], 0.128, 0.084, { k: 0.05 });
   // the breast between the arms
   S.ellipsoid(0.095, 0.125, 0.08, { at: [0, 0.315, 0.285], k: 0.06 });
   for (const s of [1, -1]) {
     const m = (pts) => pts.map(([x, y, z]) => [s * x, y, z]);
     // ---- the haunch: cut out of the egg like a big stone. Its outer face is the dark diamond of the paintings; its front edge
     // stands proud of the flank and runs from the small of the back down to the knee
-    S.hull(m([[0.272, 0.45, -0.33], [0.292, 0.31, -0.17], [0.272, 0.15, -0.25], [0.286, 0.29, -0.43],          // the diamond
-      [0.2, 0.6, -0.3], [0.21, 0.52, -0.14], [0.236, 0.39, -0.055], [0.232, 0.25, -0.02], [0.2, 0.135, -0.07], [0.2, 0.082, -0.2], [0.2, 0.08, -0.38], [0.21, 0.17, -0.52], [0.215, 0.36, -0.55], [0.2, 0.52, -0.47],
-      [0.06, 0.52, -0.33], [0.1, 0.3, -0.06], [0.08, 0.12, -0.25], [0.08, 0.3, -0.5]]), { round: 0.012, k: 0.05 });
+    S.hull(m([[0.272, 0.46, -0.33], [0.298, 0.32, -0.18], [0.278, 0.15, -0.25], [0.292, 0.3, -0.43],          // the diamond
+      [0.196, 0.592, -0.32], [0.2, 0.52, -0.15], [0.238, 0.39, -0.06], [0.236, 0.25, -0.025], [0.205, 0.135, -0.07], [0.205, 0.08, -0.2], [0.205, 0.078, -0.38], [0.215, 0.17, -0.535], [0.222, 0.36, -0.575], [0.196, 0.515, -0.5],
+      [0.07, 0.5, -0.33], [0.1, 0.3, -0.06], [0.08, 0.12, -0.25], [0.09, 0.3, -0.52]]), { round: 0.014, k: 0.034 });
     // the hollow of the flank in front of it
-    S.ellipsoid(0.05, 0.2, 0.045, { at: [s * 0.256, 0.34, 0.02], rot: [0.16, 0, s * 0.1], k: 0.03 }).cut();
+    S.ellipsoid(0.052, 0.21, 0.05, { at: [s * 0.243, 0.36, 0.018], rot: [0.16, 0, s * 0.12], k: 0.035 }).cut();
     // the hollow under the hip, between thigh and tail
-    S.ellipsoid(0.03, 0.12, 0.05, { at: [s * 0.13, 0.2, -0.63], rot: [-0.3, s * 0.7, 0], k: 0.04 }).cut();
+    S.ellipsoid(0.034, 0.17, 0.055, { at: [s * 0.125, 0.27, -0.665], rot: [-0.25, s * 0.7, 0], k: 0.04 }).cut();
     // ---- shin, to just above the hock
     S.with({ bone: 'knee' + (s > 0 ? 'L' : 'R') });
     S.loft([{ at: [0, -0.03, 0.01], w: 0.07, f: 0.075, b: 0.09 }, { at: [0, -0.12, 0.004], w: 0.055, f: 0.052, b: 0.072 }, { at: [0, -0.19, 0.004], w: 0.042, f: 0.039, b: 0.05 }, { at: [0, -0.232, 0.006], w: 0.034, f: 0.032, b: 0.037 }], { ...DN, k: 0.035, cap0: 0.04, cap1: 0.012 });

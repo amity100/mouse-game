@@ -65,7 +65,7 @@ export const BOX = {
     if (r > 0.88) c = mix(c, C.earRim, r > 0.98 ? 1 : 0.35); return { c, rough: 0.7, skin: 1, thin: side === 'in' ? lerp(0.35, 1, ss(0.2, 0.5, r)) : lerp(0.3, 1, ss(0.08, 0.3, y)), ao: side === 'in' ? lerp(0.45, 1, ss(0.1, 0.6, r)) : lerp(0.6, 1, ss(0.02, 0.2, y)) };
   },
   vein: (side) => ({ c: side === 'in' ? C.vein : mix(C.vein, C.earOut, 0.25), rough: 0.7, skin: 1, thin: 0.55, ao: 1 }),
-  tail: (u, up, band) => ({ c: mul(band ? mix(C.tailBand, C.tailLow, 0.55 * ss(0.1, -0.9, up)) : mix(C.tail, C.tailLow, ss(0.35, -0.8, up) * 0.85), 1 - 0.1 * ss(0.12, 0, u)), rough: 0.62, skin: 1, thin: 0.15 + 0.35 * u, ao: up < -0.3 ? 0.8 : 1 }),
+  tail: (u, up, band, lk = 0.5) => ({ c: mix(mul(mix(mix(C.tail, C.skinRed, 0.5 * lk), C.tailLow, ss(0.35, -0.8, up) * 0.8), (0.93 + 0.12 * lk) * (1 - 0.1 * ss(0.12, 0, u))), C.tailBand, band * (0.35 + 0.65 * ss(-0.6, 0.4, up))), rough: 0.62, skin: 1, thin: 0.15 + 0.35 * u, ao: up < -0.3 ? 0.8 : 1 }),
   scarf: (v, lift, j) => ({ c: j === 9 ? C.scarfFold : mix(C.scarfFold, mix(C.scarf, C.scarfLit, ss(0.026, 0.045, lift)), ss(0.0, 0.022, lift)), rough: 0.8, skin: 0, thin: 0.3, ao: lerp(0.6, 1, ss(0, 0.025, lift)) }),
   lid: (up, j) => ({ c: j === 0 ? (up > 0 ? C.lash : [0.3, 0.2, 0.22]) : up > 0 ? mix(C.ash, C.sand, 0.3) : mix(C.ash, C.sand, 0.5), rough: 0.85, ao: j === 0 ? 0.7 : 1 }),
   whisker: (t) => ({ c: mix(C.cream, C.white, t), rough: 0.6, skin: 0, thin: 1, fur: 1 }),
