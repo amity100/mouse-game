@@ -89,6 +89,8 @@ export class LightRig {
     _v.set(0, 0, 0).addScaledVector(_r, fx).addScaledVector(_u, fy).addScaledVector(_f, fz); this.key.target.position.copy(_v); this.key.position.copy(_v).addScaledVector(this.dir, 120); this.key.target.updateMatrixWorld();
     // the flare
     const f = this.fl; f.t += dt; const on = f.t < f.dur; if (on) { const q = f.t / f.dur, a = Math.min(1, q * 9) * (1 - q) ** 1.6 * f.k * (0.85 + 0.15 * Math.sin(this.time * 47)); LF.uFlC.value.set(f.c.r * a, f.c.g * a, f.c.b * a); } else LF.uFlC.value.set(0, 0, 0);
-    if (camera) { _v.copy(f.p).applyMatrix4(camera.matrixWorldInverse); LF.uFlP.value.set(_v.x, _v.y, _v.z, 1 / (f.r * f.r * 0.25)); }
+    // (or a lamp a scene holds up: { x, y, z, r, c: [r, g, b] } - the light under the long table)
+    const lm = this.lamp; if (lm && !on) LF.uFlC.value.set(...lm.c);
+    if (camera) { const h = lm && !on ? lm : f; _v.set(...(h === lm ? [lm.x, lm.y, lm.z] : [f.p.x, f.p.y, f.p.z])).applyMatrix4(camera.matrixWorldInverse); LF.uFlP.value.set(_v.x, _v.y, _v.z, 1 / (h.r * h.r * 0.25)); }
   }
 }

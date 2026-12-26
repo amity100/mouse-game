@@ -71,7 +71,7 @@ export function buildDining(game, X = {}) {
     stepL: add('stepL', dress(0x2a4a8a, 0x243f76, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
     push1: add('push1', suit('waiter', 0x5a3a26, 0x2b2622, 0x15100d, 0xcc9773, 0.98), { seat: push[0], vis: [40, 260], full: [95, 195] }),
     push2: add('push2', suit('cookC', 0x4a4e58, 0x2b2d35, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
-    baby: add('baby', C.baby(), { baby: true, vis: [100, 1e9], full: [100, 1e9] }),
+    baby: add('baby', Object.assign(C.baby(), { near: 2.4 }), { baby: true, vis: [100, 1e9], full: [100, 1e9] }),
     mother: add('mother', dress(0xd8a030, 0xc89028, 0x1d1310, 0xedc2a2, 0.94), { seat: seatsBy('mother')[0], vis: [150, 1e9], full: [S_T1 - 12, 1e9] }),
     father: add('father', suit('gent', 0x2a2c34, 0x1b1d24, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
     stA: add('stA', suit('handA', 0x3a4a3a, 0x2a2622, 0x1b1310, 0xcf9a78, 1.06, { headScale: 1.12 }), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
@@ -95,6 +95,7 @@ export function buildDining(game, X = {}) {
   // (v71) the crockery of the crash: three volleys, each two plates on the two lanes it takes and a glass that bursts just off the way
   const flyers = [['plate', 0], ['plate', 2], ['glass', 1], ['plate', 1], ['plate', 3], ['glass', 0], ['plate', 2], ['plate', 0], ['glass', 1]].map(([kind, k], i) => ({ kind, i, w: (i / 3) | 0, j: i % 3, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : SET.dyn.glass(BX + i, 0, BZ, !!k), p0: V(), p1: V(), pa: V(), dt: 0, done: false, had: false, off: V() }));
   // a little light under the long table (the baby is seen in there)
+  const LAMP = { x: 0, y: 0, z: 0, r: 15, c: [1.9, 1.35, 0.92] };
   const underL = { x: LT.x, y: 6, z: (LT.z0 + LT.z1) / 2, color: new THREE.Color(0xffc890), intensity: 0, base: 0, flicker: 0.04, seed: 3, next: 99, keep: true, group: 'dining' };
 
   // ================================================================== the dice (their own stream: nobody else's rolls move)
@@ -525,9 +526,9 @@ export function buildDining(game, X = {}) {
     game.markers.fadeNear = c === baby ? NEARF : null;      // (v73: under the table the lens runs ahead of him - her next spot is lit as it comes into the picture, never as a glare right under the lens)
     time += dt; const run = c.type === 'run', S = run ? c.s : c === emerge ? Math.min(S_OUT, c.t * 4) : S_END + 1, rat = mouse.root.position, tier = app.quality?.tier || 'high';
     lookRat.set(rat.x, 0.8, rat.z);
-    underL.intensity = underL.base = S > S_T0 - 30 && S < S_T1 + 10 ? 72 : 0;
+    underL.intensity = 0; if (app.lights) app.lights.lamp = c === baby || (c === chairs && S > S_T0 - 30) ? LAMP : null;
     { const mp = mouse.root.position, zz = clamp(mp.z + (c === baby ? 5.5 : 2), LT.z0 + 3, LT.z1 - 3); underL.x = LT.x; underL.y = 6.4; underL.z = zz;      // (it goes along with him, between him and the lens: his face and hers are lit, never a hot spot to run through)
-      for (const L of app.lights?.points ?? []) if (L.userData.cur === underL) L.position.set(underL.x, underL.y, underL.z); }
+      if (c === baby) { LAMP.x = LT.x - 1.5; LAMP.y = 7.5; LAMP.z = mp.z + 9; } else { LAMP.x = LT.x; LAMP.y = 7; LAMP.z = LT.z0 + 4; } }
     SET.update(dt, app.camera);
     { const under = c === baby && S < S_T1 - 17; for (const m of overhead) if (m.visible === under) m.visible = !under;      // (v36: under the long table the lens sees shoes and floor - not the bougainvillea, not the street)
       const near = S > S_T1 - 30; for (const m of tableItems) if (!m.userData.broke && m.visible !== near) m.visible = near; }

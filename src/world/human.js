@@ -144,13 +144,14 @@ export class Human {
   _build(k) {
     const L = this.levels[k]; if (L.head) return L; const r = assemble(this.bodyPart, this.headPart, k, this.index, this.headAt, this.palette, { own: k < 2, hide: this.hide }); L.mesh.geometry = r.geometry; L.head = r.head; L.w = new Float32Array(NS * 2).fill(-9); if (k < 2) this._morph(L); return L;
   }
+  /** (near: how much further away than the others he keeps the finer models - somebody the picture is about) */
   /** true: far away (never the finest model); false: as near as it looks; 'hi' | 'mid' | 'lo': this one, always */
   setLod(lo) { if (typeof lo === 'string') this.force = { hi: 0, mid: 1, lo: 2 }[lo] ?? null; else { this.lod = !!lo; if (lo && !LENS.any) this._build(2); } }
   setShadows(on) { if (on === this.shadows) return; this.shadows = on; for (const l of this.levels) l.mesh.castShadow = on; }
   _level() {
     let k = this.force; const e = this.root.matrixWorld.elements, s = this.opt.scale, show = this.skin.visible;
     if (k === null) {
-      const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k, h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * (this.now === 1 || this.now === 0 ? 1.08 : 1);
+      const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k / (this.near || 1), h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * (this.now === 1 || this.now === 0 ? 1.08 : 1);
       k = LENS.any === false ? 1 : size < h0 && !this.lod ? 0 : size < m0 ? 1 : 2;
       if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && LENS.building !== LENS.frame) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
       if (k === 0 && !this.levels[0].head) k = 1; if (k === 0 && show) LENS.count++;
