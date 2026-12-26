@@ -136,7 +136,7 @@ person('waiterT', head=dict(base=man(muscle=.65, weight=.45), soft=4, size=4.35,
 # ------------------------------------------------------------------------------------------------------------------ the waitress
 def pump(T, S, L=1.10, W_=.90, heel=.62, h=1.0, upper='shoe', sole='sole', welt='welt', strap=True, st=.10, turn=7):
     """a lady's shoe: cut low over the instep, a strap with a button, a waisted heel"""
-    k = 1 if S == 'L' else -1; an = T.rig.p['ankle']; Z = np.array([-.98, -.86, -.45, .12, .66, 1.12, 1.55, 2.05, 2.55, 2.90, 3.08]); hw = np.array([.28, .50, .60, .50, .56, .72, .82, .80, .62, .38, .12]) * W_; off = np.array([0, 0, 0, .02, .05, .09, .11, .09, .02, -.03, -.05]); top = np.array([.98, 1.06, .86, .60, .52, .56, .64, .62, .50, .38, .24]) * h; cr = np.array([.5, .5, .5, .56, .60, .56, .40, .34, .34, .36, .4])
+    k = 1 if S == 'L' else -1; an = T.rig.p['ankle']; Z = np.array([-.98, -.86, -.45, .12, .66, 1.12, 1.55, 2.05, 2.55, 2.90, 3.08]); hw = np.array([.28, .50, .60, .50, .56, .72, .82, .80, .62, .38, .12]) * W_; off = np.array([0, 0, 0, .02, .05, .09, .11, .09, .02, -.03, -.05]); top = np.array([.62, .72, .70, .56, .52, .56, .64, .62, .50, .38, .24]) * h; cr = np.array([.5, .5, .5, .56, .60, .56, .40, .34, .34, .36, .4])
     yb = np.interp(Z, [-1.1, -.10, .40, 1.15, 2.0, 2.6, 3.08], [heel, heel * .97, heel * .74, .06, .0, .05, .18])
     def ring(w, o, b, t, c): g = b + st; r = [(w * .92, b), (w * 1.07, b + .03), (w * 1.07, g), (w * 1.0, g + .02), (w * 1.02, g + t * .45), (w * (c + .40), g + t * .90), (w * c * .6, g + t * (1.0 if c < .5 else .72))]; return [(-x + o, y) for x, y in r] + [(x + o, y) for x, y in r[::-1]]
     P = np.array([[(x, y - an, z * L) for x, y in ring(*q)] for z, q in zip(Z, zip(hw, off, yb, top, cr))]); n, c = P.shape[:2]; V = P.reshape(-1, 3); F, M = [], []; su, ss, sw = mat(upper), mat(sole), mat(welt)
@@ -198,7 +198,7 @@ def wear_waitress(T, O, p):
     at = T.armt(); y = T.P[:, 1]; ank = T.W0['ankleL'][1, 3]; sh = T.shirt('rolled', blouse=.10, heavy=True, end=.80, folds=1.1, seed=41, arm=((0, 0), (.08, .62), (.24, 1.16), (.46, 1.24), (.66, 1.10), (.84, .92), (2.2, .86))); V = T.last; ve = T.waistcoat(over=V, points=False, vneck=3.1); vV = T.lastV; one = T.onecloth(sh, T.vestF, 'vest'); sh = T.under(sh, T.vestF)
     legs = T.skin([T.HIP - 1.0 - y]); hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)]); sk = T.hang([hips, ve], 'skirt', T.belt + .05, ank + 1.35, 0, 360, cols=54, rows=26, wrap=True, folds=[(a, .75 + .35 * (i % 2)) for i, a in enumerate(range(12, 360, 40))], depth=1.15, width=1.25, flare=1.55, cen=(0, 0), seed=17, gap=.16, belly=.0)
     ap = T.hang([sk, ve], 'apron', T.belt + .10, T.HIP - 8.0, -64, 64, cols=26, rows=20, folds=((-38, 1), (6, .8), (44, 1)), depth=.45, width=1.1, flare=.10, corner=-.7, seed=8, gap=.21, leg='hip'); sa = T.sash([ve, sk, ap], 'string', T.belt - .02, .85); shoes = [pump(T, S) for S in 'LR']
-    f = np.minimum(np.radians(62) - np.abs((sk.A['uv'][:, 1] + np.pi) % (2 * np.pi) - np.pi), (sk.V[:, 1] - (T.HIP - 8.0)) * .3); far_ = T.painted(sk, f, 'apron', .10); n_ = np.minimum(f, (sk.V[:, 1] - (T.HIP - 7.8)) * .3); sk.V = sk.V - sk.N * (np.clip(n_ / .10, 0, 1) * .16)[:, None]; sk.keep(~sk.split(np.minimum(f - .06, (sk.V[:, 1] - (T.HIP - 7.55)) * .3)))          # (no skirt where the apron hides it, and what is left at its edges dives under: nothing can come through)
+    f = np.minimum(np.radians(62) - np.abs((sk.A['uv'][:, 1] + np.pi) % (2 * np.pi) - np.pi), (sk.V[:, 1] - (T.HIP - 8.0)) * .3); far_ = T.painted(sk, f, 'apron', .10); n_ = np.minimum(f, (sk.V[:, 1] - (T.HIP - 7.8)) * .3); sk.V = sk.V - sk.N * (np.clip(n_ / .05, 0, 1) * .34)[:, None]; sk.keep(~sk.split(np.minimum(f - .045, (sk.V[:, 1] - (T.HIP - 7.55)) * .3)))          # (no skirt where the apron hides it, and what is left at its edges dives under: nothing can come through)
     O.add('shirt', sh, 700, 300, 130, far=one, least=150); O.add('rolls', both(lambda S: CH.cuffs(T, S, t0=.62, t1=1.0, R=.95, name='shirt')), None, 140, 44); O.add('vest', ve, 400, 160, 0); O.add('collar', T.collar(points=.55, spread=.42, h=.5), None, 40, 22, on=('shirt', 'vest'), gap=.01); O.small('bow', T.bowtie('ribbon', k=.95), 14); O.small('buttons', T.buttons(vV, [T.belt + .45 + .62 * i for i in range(4)], r=.10), on=('vest',), gap=0, whole=True)
     O.add('skirt', sk, 900, 420, 180, far=far_); O.add('apron', ap, 300, 130, 0, on=('skirt', 'vest'), gap=.05); O.add('sash', sa, None, 66, 28, on=('skirt', 'vest', 'apron')); O.add('bow at the back', CH.bigbow(T, [sh, ve, sk, sa], y=T.belt, k=1.12, tails=(6.4, 5.5)), None, 90, 34)
     O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + 4.6, shoes), 260, 90, 26); O.add('arms', T.skin([np.where(at > .78, at - .96, -1)]), 1150, 400, 150)
@@ -336,11 +336,13 @@ def chignon(p, part=24, vol=1.0, bun=(179, -7, .82), r=1.10, curly=24, seed=5, d
     return out
 
 
-def neckline(T, name='ruffle', r=.08, n=84):
-    """a rolled edge that runs exactly along the upper hem of the bodice (T.lastB, T.bodF)"""
-    m = T.cloth(T.lastB, name, T.bodF, rim=0); to = {int(a): int(b) for a, b in m.borders()}; v = max(to, key=lambda q: m.V[q, 1]); L = [v]
+def neckline(T, bo, name='ruffle', r=.08, n=84):
+    """a rolled edge that runs exactly along the upper hem of the bodice bo; the hem itself is pulled onto the same smooth line"""
+    m = bo; to = {int(a): int(b) for a, b in m.borders()}; v = max(to, key=lambda q: m.V[q, 1]); L = [v]
     while (v := to.get(v)) is not None and v != L[0] and len(L) < 4000: L.append(v)
-    P, N = m.V[L], m.N[L]; P, N = np.concatenate([P, P[:1]]), np.concatenate([N, N[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, s[-1], n + 1); X, M = [np.stack([np.interp(u, s, q[:, k]) for k in range(3)], 1) for q in (P, N)]; v, f = tube(X + M * r * .2 + [0, .03, 0], M, np.full(n + 1, r), np.full(n + 1, r), 5, close=False); return Mesh(v, f, mat(name), W=T.near(v, ('chest', 'spine', 'clavL', 'clavR')))
+    P, N = m.V[L], m.N[L]; P, N = np.concatenate([P, P[:1]]), np.concatenate([N, N[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, s[-1], n + 1); X, M = [np.stack([np.interp(u, s, q[:, k]) for k in range(3)], 1)[:-1] for q in (P, N)]
+    for _ in range(3): X, M = [(np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4 for q in (X, M)]                    # (no kinks where the hem has a stray corner)
+    X, M = [np.concatenate([q, q[:1]]) for q in (X, M)]; m.V[L] = np.stack([np.interp(s[:-1], u, X[:, k]) for k in range(3)], 1); v, f = tube(X + M * r * .2 + [0, .03, 0], M, np.full(n + 1, r), np.full(n + 1, r), 5, close=False); return Mesh(v, f, mat(name), W=T.near(v, ('chest', 'spine', 'clavL', 'clavR')))
 
 
 def frill(T, S, name='ruffle', t0=.17, t1=.58, r=.80, out=.40, waves_=6, seed=0):
@@ -348,7 +350,7 @@ def frill(T, S, name='ruffle', t0=.17, t1=.58, r=.80, out=.40, waves_=6, seed=0)
     M = T.W0['sh' + S]; L = T.rig.p['up']; k = 1 if S == 'L' else -1; I = T.rig.idx; ms = []; n = waves_ * 4 + 2
     for l, (e, o, g0) in enumerate(((t1, out, 0), (t0 + (t1 - t0) * .62, out * .92, .10))):
         g = np.random.RandomState(seed + l * 5 + (S == 'R') * 3); a = np.linspace(0, 2 * np.pi, n, endpoint=False); w = np.sin(a * waves_ + g.normal(0, .25, n) + l * 1.9); amp = 1 + .35 * np.sin(a * 2 + l); P = []
-        for t, q, z in ((t0 + .03, r - .14 + g0, 0), (t0 - .035, r + .02 + g0, .02), (t0 + .01, r + .14 + g0, .05), (t0 + (e - t0) * .5, r + o * .62 + g0, .13), (e, r + o + g0, .15)): u = (t - t0) / (e - t0); P.append([(np.cos(x) * (q + w[j] * z * amp[j]) * k, -(t + .07 * np.cos(x) * max(0, u) + .010 * w[j] * max(0, u)) * L, np.sin(x) * (q + w[j] * z * amp[j])) for j, x in enumerate(a)])
+        for t, q, z in ((t0 + .03, r - .14 + g0, 0), (t0 - .035, r + .02 + g0, .02), (t0 + .01, r + .14 + g0, .05), (t0 + (e - t0) * .5, r + o * .62 + g0, .13), (e, r + o + g0, .15)): u = (t - t0) / (e - t0); ins = lambda x: 1 - .34 * max(0, -np.cos(x)) ** 1.5 * (1 - .5 * max(0, u)); P.append([(np.cos(x) * (q + w[j] * z * amp[j]) * k * ins(x), -(t + .07 * np.cos(x) * max(0, u) + .010 * w[j] * max(0, u)) * L, np.sin(x) * (q + w[j] * z * amp[j]) * ins(x)) for j, x in enumerate(a)])          # (ins: on the side of the body it lies close, or it would come out of her chest)
         V, F = grid(np.array(P), True, flip=k < 0); W_ = np.zeros((len(V), len(T.rig.names))); W_[:, I['sh' + S]] = .75; W_[:, I['shH' + S]] = .25; ms.append(Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name), W=W_))
     return join(ms)
 
@@ -357,8 +359,8 @@ def wear_gown(T, O, p, long=2.5):
     """a gown off the shoulders: a heart-shaped bodice with a rolled edge, frills round the arms, a sash, a long skirt that falls in deep folds; strapped shoes, a fine chain"""
     y = T.P[:, 1]; nk = T.W0['neck'][1, 3]; at = T.armt(); ank = T.W0['ankleL'][1, 3]; bo = T.bodice(low=T.belt - .35); hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)])
     sk = T.hang([hips], 'dress', T.belt + .05, ank + long, 0, 360, cols=54, rows=24, wrap=True, folds=[(a, .72 + .38 * (i % 2)) for i, a in enumerate(range(14, 360, 40))], depth=1.0, width=1.2, flare=1.25, cen=(0, 0), seed=23, gap=.12); shoes = [pump(T, S) for S in 'LR']; legs = stockings(T, ank + long + 2.0, shoes, 'skin')
-    O.add('bodice', bo, 620, 210, 64); O.add('neckline', neckline(T), None, 60, 0); O.add('skirt', sk, 820, 380, 130); O.add('sash', T.sash([bo, sk], 'ruffle', T.belt + .02, .80, gap=.10), None, 60, 24, on=('bodice', 'skirt')); O.add('frill', [frill(T, S) for S in 'LR'], None, 180, 56); O.small('chain', T.necklace()); O.add('shoes', shoes, None, 170, 56)
-    O.add('skin', T.hide(T.skin([nk + .45 - y, np.where(at > .3, 1.0, y - (T.W0['shL'][1, 3] - 2.6))]), [bo], .45, rings=2), 1700, 520, 170); O.add('legs', legs, 260, 100, 30)
+    ne = neckline(T, bo); O.add('bodice', bo, 620, 210, 64); O.add('neckline', ne, None, 60, 0); O.add('skirt', sk, 820, 380, 130); O.add('sash', T.sash([bo, sk], 'ruffle', T.belt + .02, .80, gap=.10), None, 60, 24, on=('bodice', 'skirt')); O.add('frill', [frill(T, S) for S in 'LR'], None, 180, 56); O.small('chain', T.necklace()); O.add('shoes', shoes, None, 170, 56)
+    O.add('skin', T.hide(T.skin([nk + .45 - y, np.where(at > .3, 1.0, y - (T.W0['shL'][1, 3] - 2.6))]), [bo], .45, tuck=.15, rings=2), 1700, 520, 170); O.add('legs', legs, 260, 100, 30)
 
 
 GOWN = dict(rig=dict(shx=2.35, up=3.95, fore=3.7, hipx=1.45, thigh=5.75, shin=5.55, hand=.88), look=dict(torso=((-.25, .96, .98), (0, .95, .97), (.42, .78, .85), (.75, .95, 1), (1, .95, .95))), wear=wear_gown)

@@ -116,12 +116,12 @@ class Portrait:
         only: these vertices of t (the walls of the mouth, which are part of the skin itself)"""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); F = skin.F[skin.M != mat('mouth')]; I = np.arange(len(t.V)) if only is None else only; c = t.V[I, 2].min() - .25; V0 = t.V.copy()
+        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); I = np.arange(len(t.V)) if only is None else only; F = skin.F[(skin.M != mat('mouth')) & (True if only is None else ~np.isin(skin.F, I).any(1))]; c = t.V[I, 2].min() - .25; V0 = t.V.copy(); low = V0[:, 1] < min(s.v0[LM['stomU'], 1], s.v0[LM['stomL'], 1])          # (only what lies under the line of the mouth can come out through the chin)
         def fix(P, V):
             b = BVHTree.FromPolygons(V.tolist(), F.tolist()); o = np.zeros_like(P)
             for i in I:
                 p = P[i]
-                for d in (nrm(np.array([p[0] * 1.1, 0, p[2] - c])), np.array([0, -1.0, 0]))[:1 if only is None else 2]:            # out through the cheek, and down through the chin
+                for d in (nrm(np.array([p[0] * 1.1, 0, p[2] - c])), np.array([0, -1.0, 0]))[:1 if only is None or not low[i] else 2]:            # out through the cheek, and down through the chin
                     q, n, _, k = b.ray_cast(Vector(p + d * 1.2), Vector(-d), 2.4)
                     if q is not None and np.array(n) @ d > .05:
                         g = (np.array(q) - p) @ d
@@ -133,6 +133,13 @@ class Portrait:
         for mix in MIXED + MIXED[:2]:
             w = np.array([mix.get(n, 0) for n in NAMES]); S[:, NAMES.index('open')] += fix(t.V + np.tensordot(S, w, (1, 0)), skin.V + np.tensordot(K, w, (1, 0))) / max(.5, mix['open'])
         t.A['S'] = S.reshape(len(t.V), -1); return t
+
+    def folded(s, o):
+        """the vertices of the lips' inner side: of no other colour, and in the calm face nobody can see them"""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        I = np.setdiff1d(np.unique(o.F[o.M == mat('lip')]), np.unique(o.F[~np.isin(o.M, (mat('lip'), mat('mouth')))])); b = BVHTree.FromPolygons(o.V.tolist(), o.F.tolist()); D = [Vector(nrm(np.array(d, float))) for d in ((0, 0, 1), (.7, 0, .7), (-.7, 0, .7), (0, .6, .8), (0, -.6, .8), (.5, .4, .8), (-.5, .4, .8), (.5, -.4, .8), (-.5, -.4, .8))]
+        return np.array([i for i in I if all(b.ray_cast(Vector(o.V[i]) + d * .012, d, 4)[0] is not None for d in D)], int)
 
     def narrow(s, o, walls, k=.28):
         """the walls of the mouth drawn in behind the lips: a hollow that widens there comes through the corners of a shouting mouth"""
@@ -209,7 +216,7 @@ class Portrait:
         cut = lambda m, at, wi, S, n: tool.decimate(m.V, m.F, n, m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); R = cut(m, at, wi, S, list(faces[:2])); out = []
         m2 = m.copy(); m2.mir = m.mir.copy(); m2.keep(m.M != mat('mouth')); u = m2.last; m2.M[m2.M == mat('lip')] = mat('skin'); q = (m2.V - s.v0[LM['nosetip']] * [0, 1, 1] - [0, .10, -.12]) / [.55, .50, .62]; R += cut(m2, at[u], wi[u] * (1 + 4 * np.exp(-(q ** 2).sum(1))), S[u], [faces[2]])          # (far away nobody opens his mouth: no hollow behind the lips)
         for l, r in enumerate(R):
-            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(s.narrow(o, walls), o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
+            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(s.narrow(o, walls), o, .10, np.union1d(walls, s.folded(o))) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o, (.045, .14)[i], np.arange(len(q.V)) if 'milk' in s.spec or i else None) for i, q in enumerate(s.inner[:2])] + [s.behind(q, o, .07, np.arange(len(q.V))) for q in s.inner[2:]]
             if l == 2: far.refit(o, m, 3, .12); s.neckend(o); ps += [far.slip(p, o, r) for p, r in s.slips] + ([s.flat(far.lidline(s.h, o, s.spec['lash'], s.one('head')), 'lash')] if s.spec.get('lash') is not None else []) + [s.flat(far.mouth(m, o, (s.v0[LM['stomU']] + s.v0[LM['stomL']]) / 2, mat('lip'), mat('mouth'), s.one('head'), .95 if s.spec.get('lipk', 1) > 1.05 else .66))] + [far.refit(thin(p, n), p, 3, .08) for p, n in s.bits]          # (far away the neck ends at the collar)
             else: ps += [p if small[l] == 1 else thin(p, max(8, int(len(p.F) * small[l]))) for p in s.parts]
@@ -233,7 +240,7 @@ class Portrait:
             elif x.A['W'][:, kb].min() > .9: pile.append(x)
             elif 4 <= m <= 8 and n % m == 0 and len(x.F) == 2 * n - 4: tubes.append((x, x.V.reshape(-1, m, 3)))
             else: lumps.append(x)
-        if len(pile) > 6: out.append(far.heap(pile, 96))
+        if len(pile) > 6 and not getattr(s, 'palm', 0): out.append(far.heap(pile, 96))
         else: lumps += pile
         fl = sorted((pet[i:i + 15] for i in range(0, len(pet) - 14, 15)), key=lambda q: -np.ptp(np.concatenate([x.V for x in q]), 0).max()); out += [far.bloom(q) if i < 3 else far.blossom(q) for i, q in enumerate(fl)]
         out += [thin(join(v), max(10, min(44, int(.4 * sum(len(x.F) for x in v))))) for v in bits.values()] + [thin(x, max(12, int(.3 * len(x.F)))) for x in lumps]; left -= sum(len(x.F) for x in out); T = []
@@ -264,7 +271,7 @@ class Portrait:
             if m is None: continue
             if k != 'hat': d = np.linalg.norm(m.V[:, None] - join(g).V[None], axis=2).argmin(1); m.A = {a: x[d] for a, x in join(g).A.items()}
             ms[k] = m
-        o += [far.heap(own, 30)] if len(own) > 6 else [thin(x, max(8, min(24, len(x.F) // 5))) for x in own]
+        o += [far.heap(own, 30)] if len(own) > 6 and not getattr(s, 'palm', 0) else [thin(x, max(8, min(24, len(x.F) // 5))) for x in own]
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
         for l in s.farhat or (): B.pop(mat(l[2]), None)                                    # (spectacles have a far model of their own)
