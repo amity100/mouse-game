@@ -284,7 +284,7 @@ export function buildKitchenFilm(game, X) {
     if (v === on) return; on = v; pileSide.visible = v; pileMid.visible = v; if (v) { pileSide.reset(); pileMid.reset(); }
     for (const o of [X.climbCrate, X.k1Crates]) if (o) o.visible = !v; if (X.broom) X.broom.lapHide = v;
   };
-  const clips = [ride, ghost, chase];
+  const clips = [ride, ghost, chase], TAIL = ['traffic', 'cake', 'escape'];
   const film = {
     actors: { chef, trayMan, plateMan, potMan, tunaN, tunaS, baker, rosa, beppe, longCook, redCook },
     clips, hazards, sled, path: PS, ride, ghost, chase, cam0: SCAM0, land: V(71, 0, -46.5), wine: { x: wine.position.x, z: wine.position.z, across: 2.95, along: 3.6 },
@@ -303,7 +303,8 @@ export function buildKitchenFilm(game, X) {
     update(g, dt) {
       const c = g.clip; if (c === ride) { if (!chef.on && c.s < slam1.sHit) this.chefIn(g); rideCast(g, ride, dt); } else if (c === ghost || c === chase) runCast(g, c, dt); else if (c?.name === 'bowl' && chef.on) chef.look(rat);
       for (const a of folk) a.update(dt);
-      if (on && !clips.includes(c) && c?.name !== 'bowl') { for (const a of folk) a.leave(); platesG.visible = false; } if (on && !clips.includes(c) && c?.name !== 'bowl' && c?.name !== 'traffic') staging(false); rackMove(dt); if (!clips.includes(c) && c?.name !== 'traffic') mouse.flour = 0; if (c !== ride && c !== ghost && c?.name !== 'bowl') sled.root.visible = false; },
+      const over = on && !clips.includes(c) && c?.name !== 'bowl', tail = over && TAIL.includes(c?.name); if (over) { for (const a of folk) if (!(tail && a.lent)) a.leave(); platesG.visible = false; if (!tail) staging(false); }      // (TAIL: the finale, film/cake.js - its own people stay)
+      rackMove(dt); if (!clips.includes(c) && c?.name !== 'traffic') mouse.flour = 0; if (c !== ride && c !== ghost && c?.name !== 'bowl') sled.root.visible = false; },
     reset() { for (const a of folk) a.leave(); for (const a of beside) a.jumped = a.ducked = false; TH4.b = null; slam0.b = null; PAN2.t = 9; PAN2.m.visible = false; rideReset(); this.fright = false; for (const h of hazards) h.reset(-999, game); sled.reset(); canStack.reset(); canStack.visible = false; pileMid.reset(); pileSide.reset(); on = true; staging(false); for (const R of RK.list) { R.t = -1; R.chL.visible = true; } mouse.flour = 0; game.app.gfx.look.flash = 0; },
     restart() { this.reset(); }, reroll() {},
   };
