@@ -37,8 +37,6 @@ class Shell:
             up = s.bone(['hipH', 'hip'], S); lo = s.bone(['kneeH', 'knee', 'ankle', 'toe'], S); s.l[S] = np.clip(up + lo, 0, 1); h, kn = W0['hip' + S][:3, 3], W0['knee' + S][:3, 3]; y = V[:, 1]; s.lt[S] = np.where(y > kn[1], (h[1] - y) / r.p['thigh'], 1 + (kn[1] - y) / r.p['shin']); d = V - h; s.la[S] = np.degrees(np.arctan2(d[:, 2], d[:, 0] * k)); s.lr[S] = np.hypot(d[:, 0], d[:, 2])
         s.arm = s.a['L'] + s.a['R']; s.leg = s.l['L'] + s.l['R']; s.y = V[:, 1]; s.az = np.degrees(np.arctan2(V[:, 0], V[:, 2]))
 
-    def piece(s, **extra): m = Mesh(s.V, s.F, W=s.W, id=np.arange(len(s.V))[:, None], **extra); return m
-
 
 # ---- folds
 def ridge(u, v, path, w, h, lean=0.0, wrap=None):

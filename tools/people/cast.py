@@ -102,21 +102,6 @@ person('handB', head=dict(base=man(muscle=.35, weight=.25, age=(('young', .85), 
 OLD = lambda k: (('young', 1 - k), ('old', k))
 UNDER = ((0, 45), (18, 47), (34, 44), (46, 33), (54, 20), (62, 4), (72, -8), (82, -6), (88, 8), (98, 12), (108, 0), (118, -20), (150, -31), (180, -33))
 
-def curled(p, half=((.02, .98, .30, .26), (.42, .97, .38, .32), (.92, .76, .40, .33), (1.42, .50, .33, .27), (1.88, .44, .24, .20), (2.26, .70, .155, .13), (2.42, 1.08, .085, .08), (2.28, 1.34, .02, .02)), n=10):
-    """the chef's moustache: out from under the nose, down past the corners of the mouth, and up into points (x, y, half width, thickness)"""
-    from face import curve, tube
-    c = curve(np.array(half), n); P, N = [], []
-    for x, y, *_ in c:
-        q = p.sk.ray([min(x, 1.28), y, 6], [0, 0, -1], 12); z = q[0][2] if q else .9; z = min(z, 1.9) - max(0, x - 1.28) * .62; P.append([x, y, z + .05]); N.append(H.nrm(np.array([.55 * x, .15, 1.0])))
-    P, N = np.array(P), np.array(N); P[1:-1, 2] = P[1:-1, 2] * .5 + (P[:-2, 2] + P[2:, 2]) * .25; v, f = tube(P, N, c[:, 2], c[:, 3], 5); from face import mirrored; return (*mirrored(v, f), 'beard')
-
-def do_chef(p):
-    s = p.sc; L = W.toque(p, 49, 24, h=1.12, shape=((1.02, .02), (1.30, .20), (1.62, .74), (1.60, 1.26), (1.22, 1.68), (.58, 1.86)), top=1.82, pleats=13, amp=.10, lean=(.10, -.35), sag=(.10, 0, .10), seed=3, jit=.05, gap=.05, flare=.0)
-    for k in (1, -1):      # sideburns, wings of hair over the ears, wisps at the nape
-        L += ST.tag([s.lock([(k * 62, 34, .02), (k * 66, 20, .10), (k * 69, 6, .10), (k * 66, -8, .05)], .30, .18, 6, base=.8, tip=.15), s.lock([(k * 78, 34, .02), (k * 88, 27, .22), (k * 100, 22, .40), (k * 108, 25, .74)], .34, .24, 7, tip=.06), s.lock([(k * 92, 30, .02), (k * 106, 18, .22), (k * 118, 8, .36), (k * 126, 6, .74)], .38, .26, 7, tip=.06),
-                     s.lock([(k * 112, 30, .02), (k * 124, 10, .18), (k * 132, -6, .30), (k * 138, -12, .66)], .42, .28, 7, tip=.06), s.lock([(k * 136, 30, .02), (k * 146, 6, .16), (k * 152, -14, .24), (k * 156, -24, .50)], .46, .28, 7, tip=.06), s.lock([(k * 162, 30, .02), (k * 168, 4, .16), (k * 170, -16, .22), (k * 170, -28, .42)], .48, .28, 7, tip=.06)], 'hair')
-    return L
-
 person('chef', head=dict(base=man(muscle=1.0, weight=.80), soft=4, size=4.5, chin=-.24, faces=dict(faces=(2900, 1000, 246), total=(4900, 1760, 480)),
         feat={'head/head-square': 1.0, 'head/head-scale-horiz-incr': 1.0, 'head/head-fat-incr': .35, 'nose/nose-volume-incr': 1.0, 'nose/nose-scale-horiz-incr': 1.0, 'nose/nose-point-width-incr': 1.0, 'nose/nose-scale-depth-incr': 1.3, 'nose/nose-scale-vert-incr': .6, 'nose/nose-hump-incr': 1.0, 'nose/nose-width2-incr': .8, 'nose/nose-width3-incr': .8, 'nose/nose-flaring-incr': .8, 'chin/chin-width-incr': 1.4, 'chin/chin-bones-incr': 1.4, 'chin/chin-prominent-incr': .7, 'cheek/cheek-bones-incr': 1.2, 'cheek/cheek-volume-incr': .2, 'mouth/mouth-scale-horiz-incr': 1.0, 'mouth/mouth-lowerlip-volume-incr': .5, 'ears/ear-scale-incr': 1.1, 'ears/ear-wing-incr': .6, 'neck/neck-scale-horiz-incr': 1.2, 'eyes/eye-bag-incr': .3},
         eye=eye(1.30, dx=.045, up=23, lo=16, tilt=4, bag=.8, inn=47, out=53), ops=[level('brow', 'crown', .97, .98), CH.shelf(), CH.beak(), CH.jaw(), CH.throat(), grow((0, 'menton', .7), (.9, .75, .9), (1.12, 1.0, 1.0))],

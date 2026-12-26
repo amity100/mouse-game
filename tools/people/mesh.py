@@ -65,19 +65,6 @@ class Mesh:
         """directed open edges (a, b), the way their face runs"""
         E = np.concatenate([s.F[:, [0, 1]], s.F[:, [1, 2]], s.F[:, [2, 0]]]); k = np.sort(E, 1); u, inv, c = np.unique(k, axis=0, return_inverse=True, return_counts=True); return E[c[inv.ravel()] == 1]
 
-    def loops(s):
-        """the open borders as ordered vertex loops"""
-        E = s.borders(); nx = {}; [nx.setdefault(int(a), []).append(int(b)) for a, b in E]; out = []
-        while nx:
-            a = next(iter(nx)); l = [a]
-            while True:
-                b = nx[l[-1]].pop()
-                if not nx[l[-1]]: del nx[l[-1]]
-                if b == a or b not in nx: break
-                l.append(b)
-            out.append(np.array(l))
-        return out
-
     def rim(s, d, which=None, mat=None, n=None, back=0.0):
         """turns the cloth in at its open borders: a strip of width d inwards (against the normal), so that an edge has a thickness. which(loop points) -> bool"""
         n = s.N if n is None else n; E = s.borders()
