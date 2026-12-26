@@ -6,6 +6,9 @@ import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engin
 
 const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3();
 export const CLOSER = 0.8; const D2R = Math.PI / 180;
+/** the chase on a computer's screen: how much farther back, how low (a share of the phone's height, between min and max over his floor), and how far down the picture he runs */
+export const WIDE = { back: 0.32, k: 0.74, min: 3.2, max: 4.8, foot: 0.7 };
+{ const w = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wide'); if (w) { const [b, k, mn, mx, f] = w.split(',').map(Number); Object.assign(WIDE, { back: b, k, min: mn, max: mx, foot: f }); } }
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
 export class Director {
@@ -65,7 +68,7 @@ export class Director {
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.38, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
-    this.handWant = 1.25; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
+    this.lift = k.lift || 0; k.lift = 0; this.handWant = 1.25; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
   }
   update(dt, realDt = dt) {
     this.time += realDt;
@@ -117,7 +120,7 @@ export class Director {
     const hx = noise1(t * 0.7) * 0.05 * hk + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 * hk + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 0.5 + 60) * 0.04 * hk + noise1(t * 29 + 40) * sh * 0.35;
     // A WIDE SCREEN (a computer): the chase is shot lower and from a little farther back, and the lens looks ahead instead of down, so that the whole room stands over him: arches, lamps, people
     { const w = c.aspect > 1 ? smooth((c.aspect - 1) / 0.45) * (this.chase ? 1 : 0) : 0; this.wideK = this.cutFrame || this.wideK === undefined ? w : damp(this.wideK, w, 5, realDt);
-      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, b = 0.2 * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + Math.max(2.6, (py - fy) * 0.86), q); } }
+      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); } }      // (lift: where the scene takes the lens over something, it goes over it here too)
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);
@@ -133,7 +136,7 @@ export class Director {
       { const hd = this.app.game?.mouse?.B?.head;      // (nor above: a close shot of him never cuts his head off)
         if (hd && h.visible) { hd.getWorldPosition(_hp); _hp.y += 0.62; _hp.applyMatrix4(_iv.copy(c.matrixWorld).invert()); const T = Math.tan(c.fov * 0.5 * D2R); if (_hp.z < -1 && _hp.z > -9 && Math.abs(_hp.x) < -_hp.z * T * c.aspect) { const y = _hp.y / -_hp.z, lim = 0.84 * T; if (y > lim && y < 1.4) want = Math.atan(lim) - Math.atan(y); } } }
       if (this.wideK > 0.01 && this.foot) {      // (look up as far as his place on the floor stays well inside the picture)
-        _hp.set(this.foot.x, this.foot.y + 0.9, this.foot.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, a = Math.atan(-0.6 * T) - Math.atan(y); want = lerp(want, clamp(a, -0.45, 0.6), this.wideK); } }
+        _hp.set(this.foot.x, this.foot.y + 0.9, this.foot.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, a = Math.atan(-WIDE.foot * T) - Math.atan(y); want = lerp(want, clamp(a, -0.45, 0.6), this.wideK); } }
       this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (Math.abs(this.tip) > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }
     } else this.tip = 0;
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);

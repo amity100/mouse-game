@@ -260,7 +260,7 @@ export function buildDining(game, X = {}) {
   // once the load before it is down - never two loads' marks at once; the crumbs run along the free lane.
   // (No arrows here, the owner: the light on the floor is the reading.)
   const VGAP = 18, sV0 = S_T1 + 33.4, VFLY = [1.2, 1.25, 1.25], VHY = [7.5, 8, 8], VTA = 0.3, VAH = 7;      // (v76: no mark on the floor - each load is up and OVER ITS OWN LANES by a third of its flight, well ahead of him, and comes down the lane toward him with its shadow under it)
-  const VTH = [null, { w: 1, a: A.stC, hand: V(), line: 'ECCOLO LÌ!', role: 'handAB', at: [12, -12.5] }, { w: 2, a: A.stB, hand: V(), line: null, role: 'cook', at: [11, 10] }];      // who throws each load (the first is the table's)
+  const VTH = [null, { w: 1, a: A.stC, hand: V(), line: 'ECCOLO LÌ!', role: 'handAB', at: [12, -12.5] }, { w: 2, a: A.stB, hand: V(), line: null, role: 'cook', at: [11, 12.8] }];      // who throws each load (the first is the table's)
   const VFREE = () => (RUN.vm ? [1, 0, -1] : [-1, 0, 1]);      // the free lane of each volley
   const _tt = V();
   /** where a thing leaves the table: a point on its top as it is NOW (going over), off its middle by `off` */
