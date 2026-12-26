@@ -18,6 +18,7 @@ import { ROOM, pan, crate, sack, barrel, bottle, braid, chilli, lantern, shade a
 import './kit.js';
 import { Rays } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { thrifty } from './proxy.js';
 import { OVEN, ovenWin } from './facet.js';
 import { MOOD } from './set.js';
 
@@ -188,7 +189,7 @@ export function buildStoreroomSet(M = MOOD) {
   const mat = makeFacetMaterial(), S = 'storeroom';
   const root = new THREE.Group(); root.name = 'storeroom';
   const walls = wf.mesh(mat, shade, { name: 'storeWalls', set: S }), shell = sh.mesh(mat, shade, { name: 'storeShell', set: S }), middle = nf.mesh(mat, shade, { name: 'storeMiddle', set: S }), floor = makeFloor(FT);
-  const stats = { shell: sh.tris, middle: nf.tris, walls: wf.tris }; stats.total = stats.shell + stats.middle + stats.walls; for (const m of [walls, shell, middle]) mirrored(m);
+  const stats = { shell: sh.tris, middle: nf.tris, walls: wf.tris }; stats.total = stats.shell + stats.middle + stats.walls; if (!OVEN.raw) for (const m of [walls, shell, middle]) thrifty(m, { cell: 2.2 });
   if (OVEN.raw) { const fb = new FB(13); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // a breath of light from inside the gap (shown only once he is through it): a soft glow, its gain faded in by the scene
   const draught = new Rays(2); draught.glow([G.x, G.h * 0.4, Z1 + 1.2], 4.5, lin(0xffb870), 0.35); draught.mat.uniforms.gain.value = 0; draught.mesh.renderOrder = 6;

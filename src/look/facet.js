@@ -210,7 +210,7 @@ export class FB {
   }
   /** o.set: which place it belongs to (its light is baked under 'set:name'); o.kind: 'leaf' lets some light through */
   mesh(material, shade, { cast = false, receive = true, name, set, kind } = {}) {
-    const m = new THREE.Mesh(this.build(shade, set ? set + ':' + name : null), material); m.castShadow = cast; m.receiveShadow = receive; if (name) m.name = name;
+    const m = new THREE.Mesh(this.build(shade, set ? set + ':' + name : null), material); m.castShadow = cast; m.receiveShadow = receive; if (name) m.name = name; if (set) m.userData.set = set;
     if (OVEN.raw && set) OVEN.meshes.push({ mesh: m, set, kind });
     return m;
   }

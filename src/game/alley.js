@@ -560,16 +560,18 @@ export function buildAlley(game, X = {}) {
   // ================================================================== the rats on B's terrace (the real rat, many times over)
   const rats = [];
   for (let i = 0; i < 9; i++) {
-    const r = new Mouse(app.models, { tier: app.quality.tier }); r.addTo(scene); r.setDetail(false); r.root.visible = false; r.tail.visible = false;
+    const r = new Mouse(app.models, { tier: app.quality.tier }); r.addTo(scene); r.root.visible = false; r.tail.visible = false;
     // (a ring about where he stops, open on the slot's side - where the lens is - with the moon and the hill town behind them)
     const a = (-120 + i * 30) * PI / 180, rr = [4, 4.8, 4.2, 4.6, 4, 4.6, 4.2, 4.8, 4][i];
     r.home = new THREE.Vector3(OX + R.rx + Math.sin(a) * rr, OY + YB, OZ + RING + Math.cos(a) * rr); r.root.position.copy(r.home);
-    r.root.scale.setScalar(0.82 + 0.08 * ((i * 5) % 4)); r.ph = i * 1.37; r.groundY = OY + YB; r.cheeseVisible = false; r.setState(i % 3 ? 'idle' : 'grab', 0.01); rats.push(r);
+    r.root.scale.setScalar(0.82 + 0.08 * ((i * 5) % 4)); r.setDetail(false); r.ph = i * 1.37; r.groundY = OY + YB; r.cheeseVisible = false; r.setState(i % 3 ? 'idle' : 'grab', 0.01); rats.push(r);
   }
   // three of them come to the parapet and look down at him on his line
   const peek = (v) => { for (let i = 0; i < 3; i++) { const r = rats[i * 3 + 1]; r.peek = v; if (v) { r.root.position.set(OX + R.line.x - 4 + i * 3.6, OY + YB + 1.1, OZ + A.gap.z1 + 1.3); r.root.rotation.set(0, PI + 0.3 * (i - 1), 0); r.setState('reach', 0.2); } } };
-  const showRats = (v) => { for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
+  // (they are there once the lens has come far enough up the roofs to see them)
+  const showRats = (v) => { v = v && app.camera.position.z > OZ + 104; for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
   const cheerRats = (dt, k, t) => {
+    showRats(on); if (!rats[0].root.visible) return;
     const mp = mouse.root.position;
     for (const r of rats) {
       const j = Math.max(0, Math.sin(t * 6.5 + r.ph)) * 2.2 * k; if (!r.peek) r.root.position.set(r.home.x, OY + YB + j, r.home.z);

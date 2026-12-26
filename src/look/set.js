@@ -12,6 +12,7 @@ import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { thrifty } from './proxy.js';
 import { OVEN as BAKE, ovenWin } from './facet.js';
 import { L } from '../world/layout.js';
 
@@ -445,7 +446,8 @@ export function buildSet(M = MOOD) {
   const CUT = [-62, -14, 34], smalls = sm.split(0, CUT).map((f, i) => f.mesh(mat, shade, { name: 'small' + i, set: S })), leaves = fo.split(0, CUT).map((f, i) => f.mesh(matDS, shade, { name: 'foliage' + i, set: S, kind: 'leaf' })), cloth = cl.mesh(matCloth, shade, { name: 'cloth', set: S }), lamps = lp.mesh(mat, shade, { name: 'lamps', set: S });
   const corr = co.mesh(mat, shade, { name: 'corridor', set: Sc }), corrBig = cb.mesh(mat, shade, { name: 'corridorBig', set: Sc }), shell = sh.mesh(mat, shade, { name: 'shell', set: S }), bigM = big.mesh(mat, shade, { name: 'big', set: S });
   const floor = makeFloor(FT); floor.name = 'floor';
-  root.add(floor, shell, bigM, ...smalls, lamps, ...leaves, cloth, corr, corrBig); for (const m of [shell, bigM, lamps, corr, corrBig]) mirrored(m);
+  root.add(floor, shell, bigM, ...smalls, lamps, ...leaves, cloth, corr, corrBig);
+  if (!BAKE.raw) { for (const m of smalls) thrifty(m, { cuts: { z: [-34, 2] }, cell: 1.8 }); for (const m of leaves) thrifty(m, { cell: 0 }); thrifty(shell, { cuts: { x: [-40, 22], z: [-30] }, cell: 3 }); thrifty(bigM, { cuts: { x: [-40, 22] }, cell: 2.4 }); thrifty(lamps, { cuts: { x: [-40, 22] }, cell: 1.5 }); thrifty(corr, { cell: 2 }); thrifty(corrBig, { cell: 2.4 }); }
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
   root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: 6, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: 6, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));

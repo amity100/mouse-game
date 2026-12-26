@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, OVEN as BAKE } from './facet.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { thrifty } from './proxy.js';
 import { useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
@@ -700,7 +701,7 @@ export function buildAlleySet(game) {
   meshes.sign = signs[0].mesh(sMat, shade, { name: 'alSign', set: S1 }); meshes.tarp = tarps[0].mesh(tMat, shade, { name: 'alTarp', set: S1 });
   for (const m of Object.values(meshes)) { m.geometry.translate(OX, OY, OZ); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); root.add(m); }
   root.add(makeFloor(FT)); if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
-  for (const k of ['shell', 'small', 'ds', 'sign']) mirrored(meshes[k]); root.add(lampCards(cards));
+  root.add(lampCards(cards)); if (!BAKE.raw) { const z = [-60, 18, 66, 112, 219].map((v) => v + OZ), y = [OY + 62, OY + 118]; for (const [k, cell, c] of [['shell', 3, { z, y }], ['small', 2.2, { z, y }], ['foliage', 0, { z, y }], ['ds', 3, null], ['far', 0, { z: [OZ + 60, OZ + 219] }], ['sign', 1, null]]) thrifty(meshes[k], { cuts: c, cell }); }
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
   // glows (world coordinates: the Rays shader ignores the mesh's matrix)
