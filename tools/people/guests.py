@@ -125,7 +125,7 @@ def wear_tray(T, O, p, apron=(-120, 120), long=6.6, bowtie=True, press=.30):
     O.add('arms', T.skin([np.where(at > .76, at - .94, -1)]), 1250, 420, 150)
 
 
-person('waiterT', head=dict(base=man(muscle=.65, weight=.45), soft=4, size=4.35, faces=dict(faces=(2300, 720, 250), total=(4100, 1180, 400)),
+person('waiterT', head=dict(base=man(muscle=.65, weight=.45), soft=4, size=4.35, faces=dict(faces=(2300, 720, 250), total=(4100, 1260, 400)),
         feat={'head/head-rectangular': .5, 'head/head-scale-horiz-decr': .3, 'eyebrows/eyebrows-trans-up': .7, 'nose/nose-hump-incr': .5, 'nose/nose-scale-depth-incr': .9, 'nose/nose-scale-vert-incr': .3, 'nose/nose-width1-decr': .4, 'nose/nose-point-width-incr': .2, 'chin/chin-prominent-incr': .6, 'chin/chin-width-incr': .5, 'chin/chin-bones-incr': .7, 'chin/chin-cleft-incr': .5, 'cheek/cheek-bones-incr': .9, 'cheek/cheek-volume-decr': .3, 'mouth/mouth-scale-horiz-incr': .3, 'eyes/eye-bag-decr': .8, 'ears/ear-scale-incr': .2},
         eye=eye(1.40, dx=.045, up=29, lo=18, tilt=4, bag=.3), ops=[level('brow', 'crown', 1.02, 1.03), squash('menton', 'sulcus', 1.10)],
         spec=dict(scalp=dict(pts=((0, 47), (16, 49), (32, 47), (46, 37), (55, 22), (62, 4), (72, -7), (82, -5), (88, 8), (98, 12), (108, 0), (118, -22), (150, -33), (180, -35)), vol=.16, edge=11, groove=.15), brow=brow([(-38, 40, 1.05, .95), (-14, 48, 1.2, 1.1), (17, 55, 1.1, 1.0), (45, 55, .75, .7), (70, 43, .2, .25)], .19, .15), lash=dict(size=.55, wing=.0, thick=.7), locks=waves, bound=[tache(x=.74, k=.92, up=.22)], stubble=.42, blushk=.8, amp=dict(smile=1.45)), mien=dict(browUpL=.3, smile=.22, half=.06)),
@@ -203,7 +203,7 @@ def wear_waitress(T, O, p):
     O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + 4.6, shoes), 260, 90, 26); O.add('arms', T.skin([np.where(at > .78, at - .96, -1)]), 1150, 400, 150)
 
 
-person('waitress', head=dict(base=woman(), soft=7, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.70, .30, .12), total=(4300, 1300, 420)),
+person('waitress', head=dict(base=woman(), soft=7, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.70, .30, .12), total=(4300, 1540, 420)),
         feat={'head/head-oval': .5, 'head/head-invertedtriangular': .3, 'eyebrows/eyebrows-trans-up': 1.4, 'eyes/eye-bag-decr': 1, 'nose/nose-scale-vert-decr': .3, 'nose/nose-point-up': .5, 'nose/nose-hump-incr': .2, 'nose/nose-scale-depth-incr': .2, 'nose/nose-point-width-incr': .8, 'nose/nose-flaring-decr': .4, 'cheek/cheek-volume-incr': .4, 'cheek/cheek-bones-incr': .5, 'chin/chin-width-decr': .5, 'chin/chin-prominent-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .5, 'mouth/mouth-upperlip-volume-incr': .3, 'mouth/mouth-angles-up': .7, 'mouth/mouth-scale-horiz-incr': .7, 'ears/ear-scale-decr': .3},
         eye=dict(bag=0, k=1.55, dx=.055, dy=-.01, dz=.03, up=34, lo=22, inn=44, out=50, tilt=4, apexU=.1), ops=[level('brow', 'crown', 1.05, 1.04), squash('subnasale', 'nasion', .90), grow('nosetip', (.2, .16, .25), (1.2, 1.15, 1.0))],
         spec=dict(scalp=dict(pts=((0, 47), (25, 45), (42, 37), (54, 23), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.18, edge=10, groove=.2), brow=brow([(-34, 43, .9, .9), (-13, 51, 1.05, 1.0), (15, 57.5, 1.0, .95), (43, 56, .75, .7), (69, 44, .18, .2)], .115, .085), lash=LASH_W, blushk=1.3, amp=dict(smile=1.45, ee=1.1), locks=lambda p: updo(p, bun=(180, 46, .60), r=1.02, tie='ribbon', flowers=((54, 52, .60), (70, 42, .46), (126, 50, .50), (-128, 46, .44)))), mien=dict(smile=.35, browUpR=.12)),
@@ -284,7 +284,7 @@ SUITED = dict(rig=dict(shx=2.95, hipx=1.42, thigh=5.95, shin=5.75, spine=1.38, c
 SUIT_COL = dict(jacket=0x40436a, lapel=0x4e527c, linen=0xece5da, tie=0x4a2440, trousers=0x3c3c54, sock=0x3a2430, button=0x1c1c26, **LEATHER)
 
 
-person('gent', head=dict(base=man(muscle=.5, weight=.42), soft=4, size=4.35, faces=dict(faces=(2300, 720, 250), total=(4200, 1180, 400)),
+person('gent', head=dict(base=man(muscle=.5, weight=.42), soft=4, size=4.35, faces=dict(faces=(2300, 720, 250), total=(4200, 1330, 400)),
         feat={'head/head-rectangular': .35, 'head/head-scale-horiz-decr': .4, 'eyebrows/eyebrows-trans-up': .6, 'nose/nose-scale-vert-incr': .5, 'nose/nose-scale-depth-incr': 1.25, 'nose/nose-hump-incr': .2, 'nose/nose-width1-decr': .5, 'nose/nose-width3-decr': .2, 'nose/nose-point-width-decr': .2, 'chin/chin-prominent-incr': .9, 'chin/chin-width-incr': .4, 'chin/chin-bones-incr': .6, 'chin/chin-height-incr': .3, 'cheek/cheek-bones-incr': .9, 'cheek/cheek-volume-decr': .6, 'mouth/mouth-scale-horiz-incr': .2, 'eyes/eye-bag-decr': .7},
         eye=eye(1.36, dx=.045, up=27, lo=17, tilt=5, bag=.25), ops=[level('brow', 'crown', 1.02, 1.02)],
         spec=dict(scalp=dict(pts=((0, 46), (16, 48), (32, 46), (46, 36), (55, 20), (62, 0), (72, -14), (82, -11), (88, 8), (98, 12), (108, 0), (118, -22), (150, -33), (180, -35)), vol=.18, edge=11, groove=.18), brow=brow([(-38, 41, 1.0, .95), (-14, 48, 1.15, 1.05), (17, 54, 1.0, 1.0), (45, 53, .7, .7), (70, 41, .2, .25)], .17, .13), lash=dict(size=.55, wing=.0, thick=.7), locks=lambda p: waves(p, part=-20, vol=1.18, seed=11, nape=1.25), bound=[tache(x=.52, k=.36, up=.02)], stubble=1.0, blushk=.8, amp=dict(smile=1.4)), mien=dict(browUpR=.35, smileL=.30, smileR=.12, half=.14)),
@@ -297,13 +297,13 @@ def silver(p):
     return waves(p, part=26, vol=.86, seed=21, loose=False, nape=1.05)
 
 
-person('elder', share='gent', head=dict(base=man(muscle=.5, weight=.55, age=OLD(.62)), soft=4, size=4.35, faces=dict(faces=(2300, 740, 250), total=(4200, 1200, 400)),
+person('elder', share='gent', head=dict(base=man(muscle=.5, weight=.55, age=OLD(.62)), soft=4, size=4.35, faces=dict(faces=(2300, 740, 250), total=(4200, 1330, 400)),
         feat={'head/head-rectangular': .3, 'head/head-square': .3, 'eyebrows/eyebrows-trans-up': .3, 'nose/nose-scale-vert-incr': .2, 'nose/nose-scale-depth-incr': .9, 'nose/nose-hump-incr': .7, 'nose/nose-point-width-incr': .7, 'nose/nose-volume-incr': .3, 'chin/chin-prominent-incr': .4, 'chin/chin-width-incr': .4, 'cheek/cheek-bones-incr': .7, 'cheek/cheek-volume-incr': .3, 'eyes/eye-bag-incr': .3, 'ears/ear-scale-incr': .7},
         eye=eye(1.32, dx=.045, up=25, lo=16, tilt=-3, bag=.7), ops=[level('brow', 'crown', 1.02, 1.0)],
         spec=dict(scalp=dict(pts=((0, 58), (14, 60), (28, 55), (42, 42), (54, 24), (62, 6), (72, -8), (82, -6), (88, 8), (98, 12), (108, 0), (118, -20), (150, -31), (180, -33)), vol=.16, edge=11, groove=.18), brow=brow([(-40, 38, 1.0, 1.1), (-15, 46, 1.25, 1.35), (16, 52, 1.2, 1.3), (45, 51, .95, 1.0), (72, 38, .35, .4)], .22, .20), lash=LASH_M, locks=silver, beard=full(), bound=[tache(x=.80, k=1.12, up=.02, y=-.02)], blushk=1.35, amp=dict(smile=1.4)), mien=dict(smile=.40, squint=.12, browUp=.12)),
     **SUITED, col=dict(skin=0xdba88a, lip=0xb4685a, hair=0xd6d0ca, hair2=0xa9a19e, beard=0xdedad4, brow=0x5c5452, **{**SUIT_COL, 'jacket': 0x3a3644, 'lapel': 0x48434f, 'tie': 0xa02434, 'trousers': 0x3a3640}), iris=dict(iris=0x4a3a28))
 
-person('manHat', share='gent', head=dict(base=man(muscle=.45, weight=.40, age=OLD(.28)), soft=4, size=4.35, faces=dict(faces=(2200, 700, 240), total=(4100, 1200, 400)),
+person('manHat', share='gent', head=dict(base=man(muscle=.45, weight=.40, age=OLD(.28)), soft=4, size=4.35, faces=dict(faces=(2200, 700, 240), total=(4100, 1270, 400)),
         feat={'head/head-oval': .5, 'head/head-scale-horiz-decr': .5, 'eyebrows/eyebrows-trans-up': .5, 'nose/nose-scale-vert-incr': .8, 'nose/nose-scale-depth-incr': 1.1, 'nose/nose-hump-incr': 1.1, 'nose/nose-point-down': .5, 'nose/nose-width1-decr': .3, 'chin/chin-prominent-decr': .1, 'chin/chin-width-decr': .5, 'chin/chin-height-incr': .3, 'cheek/cheek-bones-incr': .8, 'cheek/cheek-volume-decr': .8, 'ears/ear-scale-incr': .7},
         eye=eye(1.34, dx=.04, up=24, lo=18, tilt=0, bag=.7), ops=[level('brow', 'crown', 1.0, .98)],
         spec=dict(scalp=dict(pts=UNDER, vol=.14, edge=10, groove=.12), brow=brow([(-38, 41, 1.0, 1.0), (-14, 50, 1.2, 1.1), (17, 55, 1.05, 1.0), (45, 51, .8, .8), (70, 38, .25, .3)], .18, .15), lash=LASH_M, locks=lambda p: W.below(p, top=22, bottom=-14, n=6, w=.40, t=.26, lift=.20, flick=.22, seed=4) + W.fore(p, el=40, n=3, span=(-34, 24), w=.26, l=10) + fedora(p), bound=[CHEVRON], stubble=.8, blushk=.9, amp=dict(smile=1.4)), mien=dict(smile=.20, browUpL=.35)),
@@ -363,7 +363,7 @@ def wear_gown(T, O, p, long=2.5):
 GOWN = dict(rig=dict(shx=2.35, up=3.95, fore=3.7, hipx=1.45, thigh=5.75, shin=5.55, hand=.88), look=dict(torso=((-.25, .96, .98), (0, .95, .97), (.42, .78, .85), (.75, .95, 1), (1, .95, .95))), wear=wear_gown)
 GOWN_COL = dict(dress=0x7c1c34, ruffle=0x8e2442, shoe=(0x6e1a28, .34, 0, 'hard'), sole=(0x2a2020, .55, 0, 'hard'), welt=(0x4a1620, .5, 0, 'hard'))
 
-person('lady', head=dict(base=woman(), soft=8, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.72, .30, .12), total=(4300, 1300, 420)),
+person('lady', head=dict(base=woman(), soft=8, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.72, .30, .12), total=(4300, 1720, 420)),
         feat={'head/head-invertedtriangular': .5, 'head/head-oval': .3, 'eyebrows/eyebrows-trans-up': 1.6, 'eyes/eye-bag-decr': 1, 'nose/nose-scale-vert-decr': .5, 'nose/nose-point-up': .4, 'nose/nose-base-up': .1, 'nose/nose-scale-horiz-decr': .1, 'nose/nose-point-width-incr': .9, 'nose/nose-scale-depth-decr': .5, 'nose/nose-curve-concave': .3, 'nose/nose-flaring-decr': .5, 'cheek/cheek-volume-incr': .8, 'cheek/cheek-trans-up': .3, 'chin/chin-width-decr': .8, 'chin/chin-height-decr': .5, 'mouth/mouth-lowerlip-volume-incr': .5, 'mouth/mouth-upperlip-volume-incr': .4, 'mouth/mouth-angles-up': 1.0, 'mouth/mouth-scale-horiz-incr': .5, 'ears/ear-scale-decr': .4},
         eye=dict(bag=0, k=1.58, dx=.055, dy=-.01, dz=.03, up=35, lo=23, inn=44, out=50, tilt=5, apexU=.1), ops=[level('brow', 'crown', 1.08, 1.05), squash('subnasale', 'nasion', .84), grow('nosetip', (.2, .16, .25), (1.2, 1.15, 1.0))],
         spec=dict(scalp=dict(pts=((0, 43), (25, 41), (42, 34), (54, 22), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.2, edge=10, groove=.2), brow=brow([(-33, 44, .85, .85), (-13, 52, 1.0, 1.0), (15, 58.5, 1.0, .95), (43, 57, .7, .7), (69, 44, .18, .2)], .15, .11), lash=LASH_W, locks=chignon, blushk=2.1, amp=dict(smile=1.45, ee=1.15)), mien=dict(smile=.4, browUpL=.15)),
@@ -389,11 +389,11 @@ def bob(p, part=-18, seed=8, vol=1.0, dark=.35):
     return ST.tag(L, 'hair') + ST.tag(D, 'hair2')
 
 
-person('ladyHat', share='lady', head=dict(base=woman(age=OLD(.22)), soft=7, size=4.35, faces=dict(faces=(2000, 660, 232), locks=(.70, .32, .12), total=(4200, 1280, 410)),
+person('ladyHat', share='lady', head=dict(base=woman(age=OLD(.22)), soft=7, size=4.35, faces=dict(faces=(2000, 660, 232), locks=(.70, .32, .12), total=(4200, 1700, 410)),
         feat={'head/head-oval': .6, 'head/head-scale-horiz-decr': .3, 'eyebrows/eyebrows-trans-up': 1.8, 'eyes/eye-bag-decr': .6, 'nose/nose-scale-vert-incr': .3, 'nose/nose-point-up': .3, 'nose/nose-hump-incr': .4, 'nose/nose-scale-depth-incr': .5, 'nose/nose-width1-decr': .4, 'nose/nose-flaring-decr': .4, 'cheek/cheek-bones-incr': 1.0, 'cheek/cheek-volume-decr': .3, 'chin/chin-width-decr': .7, 'chin/chin-prominent-incr': .3, 'chin/chin-height-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .4, 'mouth/mouth-upperlip-volume-incr': .2, 'mouth/mouth-angles-up': .6, 'ears/ear-scale-decr': .3},
         eye=dict(bag=0, k=1.48, dx=.055, dy=-.01, dz=.03, up=32, lo=20, inn=44, out=52, tilt=7, apexU=.1), ops=[level('brow', 'crown', 1.05, 1.02), squash('subnasale', 'nasion', .94), grow('nosetip', (.2, .16, .25), (1.1, 1.1, 1.0))],
         spec=dict(scalp=dict(pts=((0, 47), (25, 45), (42, 37), (54, 23), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.18, edge=10, groove=.2), brow=brow([(-33, 44, .7, .7), (-13, 54, .85, .85), (15, 61, .8, .8), (43, 57, .55, .55), (69, 42, .15, .18)], .11, .08), lash=LASH_W, blushk=1.6, amp=dict(smile=1.4, ee=1.1), locks=lambda p: bob(p) + straw(p) + [x for k in (1, -1) for x in ST.earring(p, k, 'pearl', 'stud', 1.5)]), mien=dict(smile=.30, browUp=.15, half=.12)),
-    **GOWN, col=dict(skin=0xe2b69c, lip=0xb8424a, hair=0x6a3322, hair2=0x8a4a30, brow=0x5a2c20, hat=(0xd8b878, .9, 0, 'cloth'), ribbon=0xb85a72, petal=0xc8647e, **{**GOWN_COL, 'dress': 0xcfba98, 'ruffle': 0xdccba8, 'shoe': (0x7a4a34, .4, 0, 'hard')}), iris=dict(iris=0x3c5a3a))
+    **GOWN, col=dict(skin=0xe2b69c, lip=0xb8424a, hair=0x6a3322, hair2=0x8a4a30, brow=0x5a2c20, hat=(0xd8b878, .9, 0, 'cloth'), ribbon=0xb85a72, petal=0xc8647e, **{**GOWN_COL, 'dress': 0xd0cdcc, 'ruffle': 0xdedad8, 'shoe': (0x7a4a34, .4, 0, 'hard')}), iris=dict(iris=0x3c5a3a))
 
 
 # ------------------------------------------------------------------------------------------------------------------ the young man: the tray man's clothes without the apron
@@ -406,7 +406,7 @@ def quiff(p):
     D.append(s.lock([(14, hl(14), .06), (8, 44, .36), (-2, 36, .30), (-6, 30, .16)], .14, .11, 8, 5, base=.7, tip=.05)); return ST.tag(L, 'hair') + ST.tag(D, 'hair2')
 
 
-person('youth', share='waiterT', off=('apron', 'string', 'bow'), head=dict(base=man(muscle=.4, weight=.32, age=(('young', .92), ('child', .08))), soft=4, size=4.35, faces=dict(faces=(2200, 700, 250), total=(4100, 1200, 410)),
+person('youth', share='waiterT', off=('apron', 'string', 'bow'), head=dict(base=man(muscle=.4, weight=.32, age=(('young', .92), ('child', .08))), soft=4, size=4.35, faces=dict(faces=(2200, 700, 250), total=(4100, 1330, 410)),
         feat={'head/head-oval': .4, 'head/head-scale-horiz-decr': .2, 'eyebrows/eyebrows-trans-up': .8, 'nose/nose-scale-depth-incr': .6, 'nose/nose-hump-incr': .2, 'nose/nose-point-up': .3, 'nose/nose-point-width-incr': .4, 'mouth/mouth-scale-horiz-incr': .6, 'mouth/mouth-lowerlip-volume-incr': .4, 'chin/chin-prominent-incr': .5, 'chin/chin-width-incr': .1, 'chin/chin-bones-incr': .3, 'cheek/cheek-bones-incr': .5, 'ears/ear-scale-incr': .4, 'ears/ear-wing-incr': .3, 'eyes/eye-bag-decr': 1},
         eye=eye(1.46, dx=.045, up=31, lo=20, tilt=3, bag=.1), ops=[level('brow', 'crown', 1.02, 1.0)],
         spec=dict(scalp=dict(pts=((0, 46), (16, 47), (32, 45), (46, 36), (55, 21), (62, 4), (72, -4), (82, -4), (88, 8), (98, 12), (108, 2), (118, -18), (150, -28), (180, -30)), vol=.18, edge=12, groove=.15), brow=brow([(-36, 41, 1.0, .95), (-13, 49, 1.15, 1.05), (16, 55, 1.05, 1.0), (45, 53, .75, .75), (69, 41, .2, .25)], .17, .13), lash=dict(size=.5, wing=.0, thick=.7), locks=quiff, blushk=1.2, stubble=.12, amp=dict(smile=1.5)), mien=dict(smile=.35, browUpL=.25)),
@@ -435,7 +435,7 @@ def wear_uncle(T, O, p):
     v, f = tube(np.array(X), np.array(N), np.full(9, .055), np.full(9, .05), 4); O.small('chain', Mesh(v, f, mat('gold'), W=T.near(v, ('spine', 'chest', 'hips'))), 24, on=('vest',), gap=.01, whole=True); O.add('arms', T.skin([np.where(at > .76, at - .94, -1)]), 1250, 420, 150)
 
 
-person('uncle', head=dict(base=man(muscle=.55, weight=1.0, age=OLD(.5)), soft=5, size=4.35, faces=dict(faces=(2200, 700, 250), total=(4000, 1200, 410)),
+person('uncle', head=dict(base=man(muscle=.55, weight=1.0, age=OLD(.5)), soft=5, size=4.35, faces=dict(faces=(2200, 700, 250), total=(4000, 1270, 410)),
         feat={'head/head-round': .5, 'head/head-square': .3, 'head/head-fat-incr': 1.0, 'stomach/stomach-pregnant-incr': .6, 'eyebrows/eyebrows-trans-up': .5, 'nose/nose-volume-incr': 1.2, 'nose/nose-scale-horiz-incr': .9, 'nose/nose-point-width-incr': 1.1, 'nose/nose-scale-depth-incr': .5, 'nose/nose-point-down': .2, 'cheek/cheek-volume-incr': 1.0, 'chin/chin-width-incr': .9, 'neck/neck-double-incr': 1.0, 'neck/neck-scale-horiz-incr': .8, 'eyes/eye-bag-incr': .5, 'ears/ear-scale-incr': .8},
         eye=eye(1.26, dx=.05, up=23, lo=17, tilt=-4, bag=.8), ops=[level('brow', 'crown', .98, .98), grow('nosetip', (.34, .28, .38), (1.35, 1.25, 1.12), (0, 0, .03))],
         spec=dict(scalp=dict(pts=UNDER, vol=.13, edge=12, groove=.15), brow=brow([(-38, 39, 1.0, 1.0), (-15, 46.5, 1.25, 1.2), (16, 52, 1.2, 1.2), (45, 49, .9, .9), (71, 36, .3, .35)], .22, .19), lash=LASH_M, bound=[tache(x=.92, k=1.35, up=-.06)], blushk=2.2, stubble=.45, amp=dict(smile=1.4), locks=lambda p: W.flatcap(p, 46, 12) + W.below(p, 24, -10, n=5, w=.36, t=.24, lift=.16, seed=9)), mien=dict(smile=.40, squint=.15, browUpR=.25)),
@@ -444,9 +444,9 @@ person('uncle', head=dict(base=man(muscle=.55, weight=1.0, age=OLD(.5)), soft=5,
 
 
 # ------------------------------------------------------------------------------------------------------------------ the grandmother
-def spectacles(p, name='steel', k=1.16, far=False):
+def spectacles(p, name='steel', k=1.16, far=False, n=8):
     """round spectacles: two rings, a bridge over the nose, temples to the ears"""
-    from rig import Ry as ry; out = []; C_ = []; n = 8 if far else 12
+    from rig import Ry as ry; out = []; C_ = []; n = n if far else 12
     for e in p.h.eyes:
         r = e['r'] * k; sg = np.sign(e['pos'][0]); c = np.asarray(e['pos'], float) + [.05 * sg, -.05, e['r'] * 1.22]; B = ry(e['yaw'] * .55); a = np.linspace(0, 2 * np.pi, n + 1); d = np.stack([np.cos(a), np.sin(a), 0 * a], 1) @ B.T; C_.append((c, r, sg))
         if far: V = np.concatenate([c + d[:-1] * r, c + d[:-1] * (r - .11)]); F = [t for i in range(n) for t in ((i, (i + 1) % n, n + (i + 1) % n), (i, n + (i + 1) % n, n + i))]; out.append((V, np.array(F), name))
@@ -455,7 +455,7 @@ def spectacles(p, name='steel', k=1.16, far=False):
 
 
 def silverbun(p):
-    p.farhat = spectacles(p, far=True); return updo(p, bun=(180, 50, .46), r=.80, vol=.82, flowers=(), curly=15, strands=.75, seed=12, dark=.45) + spectacles(p) + [x for k in (1, -1) for x in ST.earring(p, k, 'pearl', 'stud', 1.4)]
+    p.farhat = spectacles(p, far=True); p.midbits = {'steel': spectacles(p, far=True, n=11)}; return updo(p, bun=(180, 50, .46), r=.80, vol=.82, flowers=(), curly=15, strands=.75, seed=12, dark=.45) + spectacles(p) + [x for k in (1, -1) for x in ST.earring(p, k, 'pearl', 'stud', 1.4)]
 
 
 def drape(P, ground, gap=.14, slack=.30, it=26, pull=.35, hold=(), closed=False):
@@ -494,7 +494,7 @@ def wear_nonna(T, O, p, long=2.2):
     q, n = T.front(V, T.W0['neck'][1, 3] - .10, 0); d = T.disc(q + n * .16, n, .20, .10, 7, 'gold'); d.A['W'] = np.tile(T.w(chest=.6, neck=.4), (len(d.V), 1)); O.small('brooch', d, 8, on=('dress', 'collar'), gap=.02, whole=True); O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + long + 2.0, shoes), 260, 100, 28); hands(T, O)
 
 
-person('nonna', head=dict(base=woman(age=OLD(.80), weight=.8), soft=6, size=4.3, faces=dict(faces=(2200, 700, 250), locks=(.70, .34, .14), total=(4200, 1300, 420)),
+person('nonna', head=dict(base=woman(age=OLD(.80), weight=.8), soft=6, size=4.3, faces=dict(faces=(2200, 700, 250), locks=(.70, .34, .14), total=(4200, 1720, 420)),
         feat={'head/head-round': .6, 'head/head-fat-incr': .4, 'eyebrows/eyebrows-trans-up': 1.2, 'eyes/eye-bag-incr': .3, 'nose/nose-scale-vert-decr': .2, 'nose/nose-volume-incr': .5, 'nose/nose-point-width-incr': 1.0, 'nose/nose-point-down': .2, 'nose/nose-scale-depth-incr': .3, 'cheek/cheek-volume-incr': .9, 'cheek/cheek-bones-incr': .4, 'chin/chin-prominent-incr': .5, 'chin/chin-height-decr': .2, 'mouth/mouth-angles-up': .9, 'neck/neck-double-incr': .5, 'ears/ear-scale-incr': .4},
         eye=dict(bag=.5, k=1.34, dx=.05, dy=-.01, dz=.03, up=27, lo=18, inn=44, out=50, tilt=-3, apexU=.05), ops=[level('brow', 'crown', 1.02, 1.0), grow('nosetip', (.24, .20, .28), (1.2, 1.15, 1.05))],
         spec=dict(scalp=dict(pts=((0, 48), (25, 46), (42, 38), (54, 24), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.16, edge=10, groove=.2), brow=brow([(-34, 43, .8, .85), (-13, 51, 1.0, 1.0), (15, 57, .95, .95), (43, 54, .7, .7), (68, 42, .2, .22)], .13, .11), lash=dict(size=.6, wing=.4), blushk=1.7, amp=dict(smile=1.4), locks=silverbun), mien=dict(smile=.50, squint=.12, browUp=.15)),

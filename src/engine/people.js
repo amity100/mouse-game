@@ -85,7 +85,7 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
   const g = new THREE.BufferGeometry(); g.setAttribute('position', own ? S.pos.clone() : S.pos); g.setAttribute('normal', S.nor); g.setAttribute('skinIndex', S.si); g.setAttribute('skinWeight', S.sw); g.setAttribute('aMisc', S.misc); g.setAttribute('aFacet', S.fac);
   g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 4, true));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 13, 0), 40); g.boundingBox = new THREE.Box3(new THREE.Vector3(-14, -2, -10), new THREE.Vector3(14, 32, 10));
-  return { geometry: g, head: { start: b.nf * 3, level: h, at } };
+  return { geometry: g, head: { start: b.nf * 3, level: h, at }, parts: [[body, b], [head, h]] };      // (parts: the shared vertices and faces behind the geometry, for whoever bakes a posed person: src/look/diners2.js)
 }
 
 /** the names of the expressions a head carries; ...L / ...R: only that side of the face */

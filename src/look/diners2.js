@@ -1,206 +1,285 @@
-// The people of the dining hall, as PLACEHOLDERS for composition (the character agent's new diners, the baby and the red-vest
-// waiters replace them; everything they need is in anchors.tables[].seats[] and anchors.lanes):
-//  - the crowd: every seated diner (and two waiters standing at tables) is posed once, then baked to static geometry from the
-//    existing cast's light meshes. The hall is in three bands along z (dining2.js band()); each band is baked twice: NEAR (the
-//    light body + the light head + mitten hands, ~1,700 triangles a person) and FAR (the light body + a faceted egg of a head and a
-//    cap of hair, ~750). Per frame each band shows one of the two, by its distance from the lens: three draw calls for fifty
-//    people, no skinning, no shadows, frozen poses (the hall's life is in the principals and the candle flames).
-//  - the principals: live Humans of the existing cast: the couple by the first window, the old man with his glass, the waiter
-//    crossing the rat's way with a silver cloche. They breathe, talk, look; the waiter walks his lane. Full meshes near the lens,
-//    the light ones further off.
-// What this reaches into (the cast agent's surface, src/world/human.js): Human(models, opt), h.pose / HP.stand / HP.walk, h.apply(),
-// h.setLod(), h.setShadows(), h.meshes.lo (skinned: body, head), h.B.head / handL / handR, h.opt.scale / skin, h.HIP.
+// The guests at the tables of the dining hall: people of the cast (public/cast.pack) in clothes of their own, each sat down on their own chair once, doing
+// something - leaning in, talking, laughing, lifting a glass, chin on hand, eating, looking round - and baked there to static triangles: no bones, no
+// shadows, one material. ONE mesh holds everybody in the far model (about 1,000 triangles a person); ONE more has room for the few who are near the lens
+// (the middle model, about 3,300, with eyes and an expression): whoever comes near is written into a free place of it and leaves the far one.
+// The principals of the scenes are live people of the game's (src/game/dining.js); their seats are left empty here.
 import * as THREE from 'three';
-import { Human, HP } from '../world/human.js';
-import { clothOf } from '../world/cast.js';
-import { makeFacetMaterial as makeCharFacet } from '../engine/charmat.js';
+import { Human, HP, hPose } from '../world/human.js';
+import { makeFacetMaterial } from '../engine/charmat.js';
 import { hash } from './facet.js';
 
-const SKINS = [0xf0c9b0, 0xe6b494, 0xcc9773, 0xf5d0b6, 0xb9805c, 0xedc2a2], HAIRS = [0x15100d, 0x4a2c16, 0x8a8782, 0x6b3a1a, 0x23150e, 0xb08a4a, 0x2a1a12];
-// dress for an evening out: [jacket / dress, trousers]
-const SUITS = [[0x7a1f24, 0x1c1c20], [0x23324f, 0x1b1d24], [0x3f5a45, 0x2a2622], [0xd9d2c4, 0x3a3f4a], [0x5a2f52, 0x1c1a20], [0x8a5a2e, 0x2b2622], [0x1f4f5a, 0x1b1d24], [0xb8a27a, 0x4a3a2c], [0x2a2a30, 0x2a2a30], [0x9a6a8a, 0x9a6a8a]];
-// (dining18: the hall's guests are the new cast's people - the lady's, the old lady's and the suit's bodies, the gentleman's and the old
-// man's heads - in other colours, so the room is not full of cooks) body, head, scale, extra options, [dress / jacket, skirt / trousers]
-const VARIANTS = [
-  ['lady', 'lady', 0.93, { headScale: 1.1, handScale: 0.7 }, [0x1f5a4a, 0x1a4c3e]], ['suit', 'elder', 0.99, { headScale: 1.1 }, [0x33363f, 0x2b2d35]], ['lady', 'lady', 0.9, { headScale: 1.1, handScale: 0.7 }, [0x2a3a6a, 0x23315a]],
-  ['waiter', 'gent', 1.0, { cloth: false }, [0xf4f1ea, 0x1c1d24]], ['nonna', 'nonna', 0.88, { headScale: 1.12, handScale: 0.72 }, [0x4a2a4e, 0x432548]], ['suit', 'gent', 1.02, {}, [0x3a2a22, 0x2a201c]],
-  ['lady', 'lady', 0.95, { headScale: 1.1, handScale: 0.7 }, [0xd8c8a8, 0xc8b898]], ['suit', 'waiter', 0.97, {}, [0x23324f, 0x1b1d24]], ['nonna', 'nonna', 0.9, { headScale: 1.12, handScale: 0.72 }, [0x2f4a44, 0x28403a]], ['suit', 'cookC', 0.95, {}, [0x5a2f52, 0x1c1a20]],
-];
-const W = 0xf4f1ea, RED = 0x9a1422;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-/** the sitting pose: hips on the seat, thighs forward, shins down, forearms on the table, idle talk */
-export function sitPose(h, t, seatTop) {
-  const p = h.pose, s = h.seat, sc = h.opt.scale, tt = t + s.t0;
-  HP.stand(p, tt, 0);
-  p.y = (seatTop + 2.0) / sc - h.HIP; p.lean = -0.04; p.bend = 0.14 + 0.03 * Math.sin(tt * 0.7);
-  p.lLp = 1.47; p.lRp = 1.47; p.lLk = s.k; p.lRk = s.k + 0.08; p.lLa = s.k - 1.47; p.lRa = s.k - 1.39; p.lLs = 0.1; p.lRs = 0.1;
-  const g = Math.max(0, Math.sin(tt * 0.9)) * Math.max(0, Math.sin(tt * 0.23 + s.mood)) * s.gest;
-  p.aLp = 0.72; p.aLe = 1.28; p.aLa = 0.12; p.aRp = 0.72 + 0.5 * g; p.aRe = 1.28 + 0.5 * g; p.aRa = 0.12 + 0.2 * g; p.gripR = 0.5; p.gripL = 0.3;
-  p.headY = s.headY + 0.22 * Math.sin(tt * 0.5) * s.gest; p.headP = 0.08 + 0.05 * Math.sin(tt * 0.8 + 1); p.headR = 0.05 * Math.sin(tt * 0.6);
-  p.mouth = s.talk * Math.max(0, Math.sin(tt * 7.3)) * Math.max(0, Math.sin(tt * 0.8)) * 0.8 + 0.05; p.brow = -0.15 + 0.2 * Math.sin(tt * 0.4); p.twist = 0.1 * Math.sin(tt * 0.33);
-  return p;
+// ------------------------------------------------------------------------------------------------ who
+const SKIN = [0xe2b89f, 0xdcab8d, 0xd2a081, 0xc28d6b, 0xe4bfa8];
+const HAIR = { black: [0x211a1b, 0x382b2c], dark: [0x2f1f1c, 0x523329], brown: [0x3d2820, 0x5f3e2f], red: [0x6a3322, 0x8a4a30], fair: [0x80602f, 0xa07c46], grey: [0x86807c, 0x6b6462], white: [0xc9c3bd, 0xa39c98] };
+const gown = (dress, ruffle, o = {}) => ({ dress, ruffle, shoe: 0x4a2028, ...o }), suit = (jacket, lapel, trousers, tie, o = {}) => ({ jacket, lapel, trousers, tie, linen: 0xece5da, ...o });
+/** b body, h head (names in the pack), k scale, s skin, hair, w what they wear, hide: what they leave at home, does: what they like to do at a table */
+const WOMEN = [
+  { b: 'lady', h: 'lady', k: 0.99, s: 1, hair: 'dark', w: gown(0x1d5246, 0x2a6a58, { petal: 0xe8dccb }), does: ['chin', 'glass', 'laugh'] },
+  { b: 'lady', h: 'waitress', k: 0.97, s: 2, hair: 'black', w: gown(0x7c1c34, 0x8e2442, { petal: 0xb41c30, ribbon: 0xb41c30 }), does: ['laugh', 'talk', 'lean'] },
+  { b: 'nonna', h: 'nonna', k: 1, s: 0, w: {}, does: ['listen', 'eat', 'laugh'] },
+  { b: 'lady', h: 'ladyHat', k: 1, s: 4, hair: 'red', w: gown(0xd0cdcc, 0xdedad8), does: ['glass', 'chin', 'talk'] },
+  { b: 'lady', h: 'lady', k: 1.01, s: 4, hair: 'red', w: gown(0x2c3a68, 0x3a4a7c, { petal: 0xd88a9a }), does: ['talk', 'lean', 'drink'] },
+  { b: 'lady', h: 'waitress', k: 1, s: 0, hair: 'fair', w: gown(0xa85a68, 0xb86e7a, { petal: 0xe8dccb, ribbon: 0x8a3a4a }), does: ['chin', 'listen', 'glass'] },
+  { b: 'nonna', h: 'nonna', k: 0.98, s: 2, hair: 'grey', w: { dress: 0x2f4438, shawl: 0x7e2f40 }, does: ['talk', 'lean', 'eat'] },
+  { b: 'lady', h: 'ladyHat', k: 0.98, s: 1, hair: 'dark', w: gown(0x2b626a, 0x3a767c, { hat: 0xb4727e, ribbon: 0x6a2c44, petal: 0xeadfd0 }), does: ['laugh', 'glass', 'look'] },
+  { b: 'lady', h: 'lady', k: 0.98, s: 3, hair: 'black', w: gown(0x5a2a50, 0x6e3a62, { petal: 0xd8a040 }), does: ['drink', 'laugh', 'chin'] },
+];
+const VEST = ['apron', 'string', 'bow'];
+const MEN = [
+  { b: 'gent', h: 'gent', k: 1, s: 1, w: {}, does: ['glass', 'talk', 'laugh'] },
+  { b: 'waiterT', h: 'youth', k: 0.99, s: 1, hair: 'brown', w: { vest: 0x434a62, trousers: 0x47424e, shirt: 0xe8e1d6 }, hide: VEST, does: ['lean', 'laugh', 'eat'] },
+  { b: 'gent', h: 'elder', k: 0.99, s: 0, w: suit(0x3a3644, 0x4a4658, 0x34323e, 0xa02434), does: ['listen', 'drink', 'talk'] },
+  { b: 'uncle', h: 'uncle', k: 1, s: 1, w: {}, does: ['laugh', 'eat', 'glass'] },
+  { b: 'gent', h: 'waiterT', k: 1.01, s: 2, hair: 'black', w: suit(0x573a2e, 0x6a4a3a, 0x3c302e, 0x35523e), does: ['talk', 'glass', 'lean'] },
+  { b: 'gent', h: 'manHat', k: 1.01, s: 3, w: suit(0x5a657e, 0x6c7892, 0x44485a, 0xb0803a), does: ['eat', 'lean', 'look'] },
+  { b: 'gent', h: 'waiterK', k: 1, s: 4, hair: 'dark', w: suit(0x33333e, 0x454552, 0x2f2f3a, 0x7a1c30), does: ['lean', 'listen', 'laugh'] },
+  { b: 'waiterT', h: 'handB', k: 1, s: 2, hair: 'dark', w: { vest: 0x55502f, trousers: 0x4a3c34, shirt: 0xd9cdb8 }, hide: VEST, does: ['laugh', 'talk', 'eat'] },
+  { b: 'uncle', h: 'uncle', k: 0.98, s: 2, w: { vest: 0x3f4f63, trousers: 0x3d3a44, shirt: 0xe6ded0, hat: 0x3a4152, hair: 0x4a3a34, beard: 0x5a443a, brow: 0x3a2c28 }, does: ['glass', 'listen', 'laugh'] },
+  { b: 'gent', h: 'youth', k: 0.98, s: 4, hair: 'fair', w: suit(0x8e7a5c, 0xa08c6c, 0x6a5a48, 0x2f4a6a), does: ['chin', 'talk', 'glass'] },
+  { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x35493e, 0x45594c, 0x343a36, 0xb08a3a), does: ['listen', 'drink', 'look'] },
+  { b: 'gent', h: 'manHat', k: 0.99, s: 1, w: suit(0x6a3038, 0x7c3e46, 0x3e3034, 0x35425a, { hat: 0x34343f, band: 0x7a2434 }), does: ['drink', 'laugh', 'listen'] },
+];
+const SIT = { gent: [1.22, 1.75], waiterT: [1.22, 1.6], uncle: [1.42, 2.05], lady: [1.12, 1.55], nonna: [1.3, 1.95] };      // from the hip joint down to the seat, and back to the chair's back
+function dressed(models, c) {
+  const pal = { ...c.w }, H = c.hair && HAIR[c.hair]; if (H) { pal.hair = H[0]; pal.hair2 = H[1]; pal.brow = new THREE.Color(H[0]).multiplyScalar(0.72).getHex(); if (c.hair !== 'white') pal.beard = H[0]; }
+  if (c.b === 'waiterT') Object.assign(pal, { collar: pal.shirt }); const h = new Human(models, { body: c.b, head: c.h, scale: c.k, skin: SKIN[c.s], palette: pal, hide: c.hide }); return ready(h);
+}
+function ready(h) { h.setShadows(false); h.setLod('mid'); h.blinkT = h.dartT = 1e9; h.dart.set(0, 0); h.dartTo.set(0, 0); h.root.updateMatrixWorld(true); h.apply(0.02); return h; }
+
+/** where the mouth and the point of the chin are, in the space of the head bone */
+function faceOf(h) {
+  if (h._mug) return h._mug; const p = h.headPart, l = p.level(1), lip = p.mats.findIndex((m) => m[0] === 'lip'), skin = p.mats.findIndex((m) => m[0] === 'skin'), m = V(); let n = 0, y = 9; const at = (v) => [l.P[v * 3], l.P[v * 3 + 1], l.P[v * 3 + 2]];
+  for (let t = 0; t < l.nf; t++) if (l.M[t] === lip) for (let c = 0; c < 3; c++) { const [a, b, d] = at(l.F[t * 3 + c]); m.x += a; m.y += b; m.z = Math.max(m.z, d); n++; } m.x /= n || 1; m.y /= n || 1;
+  for (let t = 0; t < l.nf; t++) if (l.M[t] === skin) for (let c = 0; c < 3; c++) { const [a, b, d] = at(l.F[t * 3 + c]); if (Math.abs(a) < 0.3 && d > m.z - 0.75 && b < m.y && b < y) y = b; }
+  return (h._mug = { mouth: m, chin: V(0, y, m.z - 0.45) });
 }
 
-// ------------------------------------------------------------------------------------------------ baking a posed person to static triangles
-const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color();
-class Bake {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.pbr = []; this.misc = []; this.fac = []; this.idx = []; }
-  get count() { return this.pos.length / 3; }
-  /** a skinned mesh in its current pose (world space); box: if given, only the bounding box of the posed mesh is gathered (nothing is added) */
-  skinned(mesh, box) {
-    const g = mesh.geometry, sk = mesh.skeleton, A = g.attributes, P = A.position, N = A.normal, C = A.color, R = A.aPbr, Ms = A.aMisc, F = A.aFacet, SI = A.skinIndex, SW = A.skinWeight;
-    const mats = sk.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]));
-    const base = this.count, e = _m.elements;
-    for (let i = 0; i < P.count; i++) {
-      e.fill(0);
-      const ws = [SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)], is = [SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)];
-      for (let k = 0; k < 4; k++) { const w = ws[k]; if (!w) continue; const be = mats[is[k]].elements; for (let q = 0; q < 16; q++) e[q] += w * be[q]; }
-      _v.fromBufferAttribute(P, i).applyMatrix4(_m);
-      if (box) { box.expandByPoint(_v); continue; }
-      _n.fromBufferAttribute(N, i).applyMatrix3(_n3.setFromMatrix4(_m)).normalize();
-      this.pos.push(_v.x, _v.y, _v.z); this.nor.push(_n.x, _n.y, _n.z);
-      this.col.push(C.getX(i), C.getY(i), C.getZ(i)); this.pbr.push(R.getX(i), R.getY(i), R.getZ(i)); this.misc.push(Ms.getX(i), Ms.getY(i), Ms.getZ(i), Ms.getW(i)); this.fac.push(F ? F.getX(i) : 0.5);
-    }
-    if (box) return;
-    const I = g.index; if (I) for (let i = 0; i < I.count; i++) this.idx.push(base + I.getX(i)); else for (let i = 0; i < P.count; i++) this.idx.push(base + i);
+// ------------------------------------------------------------------------------------------------ sitting down
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V(), DOWN = V(0, -1, 0);
+/** somebody (h) at a place s: { x, z, heading, edge: from the middle of the chair to the edge of the table }. Everything below is in the place's own space: x to their left, z to the table */
+class Place {
+  constructor(h, s, D) { this.h = h; this.s = s; this.k = h.opt.scale; this.sn = Math.sin(s.heading); this.cs = Math.cos(s.heading); this.top = D.TABLE_H + 0.16; this.seat = D.SEAT_TOP; this.e = s.edge; this.stuff = []; }
+  w(x, y, z, o = V()) { return o.set(this.s.x + x * this.cs + z * this.sn, y, this.s.z - x * this.sn + z * this.cs); }
+  d(x, y, z) { return V(x * this.cs + z * this.sn, y, -x * this.sn + z * this.cs).normalize(); }
+  /** back into the place's space */
+  l(p) { const x = p.x - this.s.x, z = p.z - this.s.z; return V(x * this.cs - z * this.sn, p.y, x * this.sn + z * this.cs); }
+  bone(b) { b.updateWorldMatrix(true, false); return V().setFromMatrixPosition(b.matrixWorld); }
+  /** the trunk: lean from the hips, bend of the back, turned, to one side; fwd: how far from the chair's back they sit */
+  trunk({ lean = 0, bend = 0, twist = 0, side = 0, fwd = 0, tilt = 0 }) {
+    const { h, k } = this, [down, back] = SIT[h.opt.body] || [1.25, 1.7], p = Object.assign(h.pose, hPose()), z = -2.55 + back * k + fwd;
+    this.w(0, 0, z, h.root.position); h.root.rotation.y = this.s.heading; Object.assign(p, { lean, bend, twist, side, tilt }); p.y = (this.seat + down * k) / k - h.HIP - h.B.hipL.position.y;
+    h.ikOn[0] = h.ikOn[1] = false; for (const q of h.hand) Object.assign(q, { grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0 }); h.apply(0.02); h.root.updateMatrixWorld(true); this.hipZ = z; return this;
   }
-  /** a little solid (three.js geometry) under a world matrix: one colour */
-  solid(geo, mat, color, pbr, misc) {
-    const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, base = this.count; _c.set(color);
-    for (let t = 0; t < P.count; t += 3) {
-      const a = _v.fromBufferAttribute(P, t).applyMatrix4(mat).clone(), b = new THREE.Vector3().fromBufferAttribute(P, t + 1).applyMatrix4(mat), c = new THREE.Vector3().fromBufferAttribute(P, t + 2).applyMatrix4(mat);
-      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize(), f = hash(t, base);
-      for (const p of [a, b, c]) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(_c.r, _c.g, _c.b); this.pbr.push(...pbr); this.misc.push(...misc); this.fac.push(f); }
-      this.idx.push(base + t, base + t + 1, base + t + 2);
-    }
-    if (g !== geo) g.dispose(); geo.dispose();
+  /** the head turns to a point of the room; the eyes go the rest of the way. down, roll: added */
+  look(at, { down = 0, roll = 0, most = 1.05 } = {}) {
+    const { h } = this, p = h.pose, H = this.bone(h.B.head); H.y += 1.6 * this.k; _a.copy(at).sub(H).normalize().applyQuaternion(h.B.chest.getWorldQuaternion(_q).invert());
+    const yaw = Math.atan2(_a.x, _a.z), pit = -Math.asin(clamp(_a.y, -1, 1)); p.headY = clamp(yaw * 0.86, -most, most); p.headP = clamp(pit * 0.8 + down, -0.55, 0.62); p.headR = roll; p.lookX = clamp((yaw - p.headY) * 1.4, -0.75, 0.75); p.lookY = clamp((p.headP - down - pit) * 1.2, -0.6, 0.6); return this;
   }
-  /** the whole person as they stand (or sit) now. far: the light body, an egg of a head and a cap of hair (no face: they are specks); else the light body and head, eyes, mitten hands */
-  human(h, far = false) {
-    h.root.updateMatrixWorld(true);
-    const [body, head] = h.meshes.lo, skin = h.opt.skin, sm = head?.geometry.attributes.aMisc, skMisc = sm ? [sm.getX(0), sm.getY(0), 0, 1] : [1, 0, 0, 1];
-    this.skinned(body);
-    if (far && head) {
-      const bb = new THREE.Box3(); this.skinned(head, bb);
-      const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), hd = h.root.rotation.y, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), hd);
-      const r = Math.min(sz.x, sz.z) * 0.42, ry = sz.y * 0.42, fw = new THREE.Vector3(Math.sin(hd), 0, Math.cos(hd));
-      this.solid(new THREE.IcosahedronGeometry(1, 1), new THREE.Matrix4().compose(c.clone().addScaledVector(fw, r * 0.12), q, new THREE.Vector3(r, ry, r * 1.08)), skin, [0.6, 0, 0], skMisc);
-      this.solid(new THREE.IcosahedronGeometry(1, 1), new THREE.Matrix4().compose(c.clone().add(new THREE.Vector3(0, ry * 0.3, 0)).addScaledVector(fw, -r * 0.18), q, new THREE.Vector3(r * 1.06, ry * 0.82, r * 1.06)), h.opt.palette?.hair ?? 0x2a1a12, [0.7, 0, 0], [1, 0, 0, 0]);
-    } else if (head) {
-      this.skinned(head);
-      h.B.head.traverse((o) => {
-        if (!o.isMesh) return;
-        this.solid(new THREE.IcosahedronGeometry(1, 0), o.matrixWorld, 0xeee8e0, [0.4, 0, 0], [1, 0, 0, 0]);
-        const m = o.matrixWorld.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(0, 0, 0.62), new THREE.Quaternion(), new THREE.Vector3(0.55, 0.55, 0.55)));
-        this.solid(new THREE.IcosahedronGeometry(1, 0), m, 0x2a1a12, [0.3, 0, 0], [1, 0, 0, 0]);
-      });
-    }
-    for (const hb of [h.B.handL, h.B.handR]) {
-      const m = hb.matrixWorld.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(0, -1.1, 0.35), new THREE.Quaternion(), new THREE.Vector3(0.95, 1.35, 0.6)));
-      this.solid(new THREE.IcosahedronGeometry(1, 0), m, skin, [0.6, 0, 0], skMisc);
-    }
+  /** the face, and everything so far onto the bones */
+  mood(what) { this.h.moods.length = 0; this.h.face = {}; this.h.feel(typeof what === 'string' ? { [what]: 1 } : what, 1, 0); this.h.t = this.s.x * 0.37; this.h.apply(0.02); this.h.root.updateMatrixWorld(true); return this; }
+  /** a hand: the middle of the palm at p, the fingers along f, the palm facing n, the elbow towards pole; grip: [fingers, index, thumb, spread] */
+  hand(side, p, f, n, pole, grip = [0.12, 0.08, 0.15, 0.1]) {
+    const { h } = this, i = side > 0 ? 0 : 1, a = h.j.arms[i], hs = h.opt.handScale * this.k, P = this.w(...p), F = this.d(...f), N = this.d(...n); N.addScaledVector(F, -N.dot(F)).normalize();
+    const wrist = P.clone().addScaledVector(F, -1.6 * hs).addScaledVector(N, -0.5 * hs), T = wrist.clone().addScaledVector(F, 1.6 * hs), pl = this.w(...pole);
+    for (let q = 0; q < 6; q++) { h.reach(side, T, pl); T.add(wrist).sub(this.bone(a.hand)); }
+    _a.copy(F).negate(); _b.crossVectors(_a, N); _m.makeBasis(_b, _a, N); _q.setFromRotationMatrix(_m); a.hand.quaternion.copy(a.hand.parent.getWorldQuaternion(_q2).invert().multiply(_q));
+    h.finishArm.call({ j: h.j, B: { ...h.B, ['clav' + (i ? 'R' : 'L')]: { rotation: { set() {} } } } }, i); h.fingersTo(i, ...grip); return this;
   }
-  mesh(material, name) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aPbr', new THREE.Float32BufferAttribute(this.pbr, 3)); g.setAttribute('aMisc', new THREE.Float32BufferAttribute(this.misc, 4)); g.setAttribute('aFacet', new THREE.Float32BufferAttribute(this.fac, 1));
-    g.setIndex(this.idx); g.computeBoundingSphere(); g.computeBoundingBox();
-    const m = new THREE.Mesh(g, material); m.name = name; m.castShadow = false; m.receiveShadow = true; m.userData.tris = this.idx.length / 3;
-    this.pos = this.nor = this.col = this.pbr = this.misc = this.fac = this.idx = null;
-    return m;
+  /** flat on the table: x to their left, in: from the edge inwards, dir: the fingers' angle (0 straight ahead, + to their left) */
+  rest(side, x, inn, dir, lift = 0, grip) { return this.hand(side, [x, this.top + lift + 0.06, this.e + inn], [Math.sin(dir), 0, Math.cos(dir)], [0, -1, 0], [side * 5.5, this.top - 1.5, this.e - 3], grip); }
+  /** feet: under the table, or crossed under the chair */
+  legs(tuck, r) {
+    const { h, k } = this, L = h.j.legs, an = (h.HIP + h.B.hipL.position.y - L[0].knee.position.length() - L[0].ankle.position.length()) * k, w = /lady|nonna/.test(h.opt.body) ? 0.62 : 1.0;
+    for (const s of [1, -1]) {
+      if (tuck) h.step(s, this.w(s * (0.35 + 0.2 * w) * k, an + 0.95 * k, -0.2 + s * 0.35), this.w(s * 1.7 * w, 12, 9), this.d(s * 0.12, -0.62, 0.78), this.d(0, 0.78, 0.62));
+      else h.step(s, this.w(s * (0.75 + 0.75 * w) * k, an, this.hipZ + (4.7 + 0.5 * s * (r - 0.5)) * k), this.w(s * (1.6 * w + 0.2), 14, 9), this.d(s * 0.2, 0, 1), this.d(0, 1, 0));
+    }
+    return this;
   }
+  /** something in a hand (or anywhere): kind, where, which way is up */
+  prop(kind, at, up, fw = null) { this.stuff.push([kind, at.isVector3 ? at : this.w(...at), up.isVector3 ? up : this.d(...up), fw && this.d(...fw)]); return this; }
+}
+
+/** what they are doing. p: the place; to: the point they look at; r: 0..1, theirs; m: which hand they favour (-1 the right one) */
+const ACTS = {
+  lean(p, to, r) { p.trunk({ lean: 0.12, bend: 0.32, twist: 0.10 * (r - 0.5), fwd: 0.7 }).look(to, { roll: 0.10 * (r - 0.5) }).mood(r < 0.5 ? { smile: 0.8, talk: 0.2 } : { curious: 0.7, smile: 0.4 }); p.rest(1, 1.75, 1.35, -0.85).rest(-1, -1.65, 1.5, 0.8); },
+  listen(p, to, r) { p.trunk({ lean: 0.10, bend: 0.26, fwd: 0.5 }).look(to, { roll: 0.16 * (r < 0.5 ? 1 : -1) }).mood({ smile: 0.6 + 0.4 * r, curious: 0.25 }); p.rest(1, -0.75, 1.15, -1.42).rest(-1, 1.1, 0.95, 1.40, 0.95); },
+  talk(p, to, r, m) {
+    p.trunk({ lean: 0.03, bend: 0.12, twist: m * 0.14 }).look(to, { roll: 0.06 * m }).mood({ talk: 1, smile: 0.35, browUp: 0.3 }); p.h.face = { open: 0.42, ee: 0.3 * r, browUp: 0.5 * r }; p.h.apply(0.02);
+    p.rest(-m, -m * 2.1, 1.0, m * 0.45); if (r < 0.5) p.hand(m, [m * 3.1, p.top + 3.2, p.e - 0.2], [m * 0.35, 0.62, 0.7], [-m * 0.35, 0.65, -0.55], [m * 6, p.top, -1.5], [0.06, 0, 0, 0.7]); else p.hand(m, [m * 2.3, p.top + 3.6, p.e + 0.4], [-m * 0.1, 0.55, 0.83], [-m * 0.9, 0.1, -0.1], [m * 6, p.top - 1, -1], [0.55, 0.02, 0.35, 0]);
+  },
+  laugh(p, to, r, m) { p.trunk({ lean: -0.07, bend: -0.05, side: 0.05 * m, tilt: 0 }).look(to, { down: -0.24, roll: 0.12 * m }).mood('laugh'); p.rest(-m, -m * 2.2, 0.75, m * 0.35, 0, [0.2, 0.15, 0.2, 0.2]); p.hand(m, [m * 1.5, p.top + 3.0, 1.75], [-m * 0.62, 0.62, -0.1], [-m * 0.35, -0.1, -0.95], [m * 6, p.top - 1.5, 0.4], [0.18, 0.1, 0.1, 0.35]); },
+  glass(p, to, r, m) {
+    p.trunk({ lean: 0.02, bend: 0.10, twist: -m * 0.08 }).look(to).mood({ smile: 0.9, delight: 0.25 * r }); p.rest(-m, -m * 1.9, 1.2, m * 0.7);
+    const q = [m * (1.7 + 0.5 * r), p.top + 2.6 + 1.0 * r, p.e + 0.7]; p.hand(m, q, [-m * 0.1, 0.12, 1], [-m, 0, 0], [m * 5.5, p.top - 1.2, -1], [0.62, 0.55, 0.75, 0]).prop('wine', [q[0] - m * 0.30, q[1], q[2] + 0.12], [-m * 0.05, 1, 0.10]);
+  },
+  drink(p, to, r, m) {
+    p.trunk({ lean: -0.02, bend: 0.06 }).look(to, { down: -0.18, most: 0.5 }).mood({ sleepy: 0.55, press: 0 }); p.h.face = { oo: 0.4, open: 0.12 }; p.h.apply(0.02); p.h.root.updateMatrixWorld(true);
+    const lip = p.l(faceOf(p.h).mouth.clone().add(V(0, -0.05, 0.12)).applyMatrix4(p.h.B.head.matrixWorld)), dir = p.l(_c.set(0, 0, 1).transformDirection(p.h.B.head.matrixWorld).add(V(p.s.x, 0, p.s.z))), U = V(-dir.x * 0.62, 0.78, -dir.z * 0.62).normalize(), g = lip.clone().addScaledVector(U, -2.35);
+    p.rest(-m, -m * 2.0, 1.0, m * 0.5); p.hand(m, [g.x + m * 0.30, g.y, g.z - 0.1], [-m * 0.35, 0.3, 0.88], [-m, 0.05, 0.1], [m * 5.5, p.top - 0.5, -0.5], [0.62, 0.55, 0.75, 0]).prop('wine', [g.x, g.y, g.z], [U.x, U.y, U.z]);
+  },
+  chin(p, to, r, m) {
+    // the elbow on the table, the chin in the hand: find how far to lean for both to be true
+    const k = p.k, h = p.h, f = faceOf(h), i = m > 0 ? 0 : 1; let best = [1e9];
+    for (let q = 0; q < 12; q++) {
+      const c = q / 11; p.trunk({ lean: 0.02 + 0.24 * c, bend: 0.10 + 0.40 * c, fwd: 0.4 + 0.5 * c }).look(to, { roll: 0.13 * m, down: 0.02, most: 0.6 }); h.apply(0.02); const C = p.l(p.h.B.head.updateWorldMatrix(true, false) || f.chin.clone().applyMatrix4(h.B.head.matrixWorld)), Sh = p.l(p.bone(h.j.arms[i].sh));
+      for (let z = 0.3; z < 2.6; z += 0.15) for (const x of [0.9, 1.3, 1.7]) { const E = V(m * x, p.top + 0.45 * k, p.e + z), a = Sh.distanceTo(E) - h.UP * k, b = C.distanceTo(E) - (h.FORE + 1.05) * k, v = a * a + b * b + 0.01 * z; if (v < best[0]) best = [v, c, E.clone()]; }
+    }
+    const [, c, E] = best; p.trunk({ lean: 0.02 + 0.24 * c, bend: 0.10 + 0.40 * c, fwd: 0.4 + 0.5 * c }).look(to, { roll: 0.13 * m, down: 0.02, most: 0.6 }).mood({ smile: 0.7, delight: 0.3 * r }); const C = p.l(f.chin.clone().applyMatrix4(h.B.head.matrixWorld));
+    p.rest(-m, -m * 0.2, 1.0, m * 1.25); const u = C.clone().sub(E).normalize(); p.hand(m, [C.x + m * 0.12, C.y - 0.30 * k, C.z - 0.05], [u.x - m * 0.42, u.y, u.z - 0.12], [-m * 0.12, 0.35, -0.75], [E.x + m * 0.6, E.y - 2, E.z + 0.4], [0.72, 0.62, 0.3, 0]);
+  },
+  eat(p, to, r, m) {
+    const plate = p.w(0, p.top, p.e + 2.3); p.trunk({ lean: 0.10, bend: 0.26, fwd: 0.5 }).look(r < 0.6 ? plate : to, { down: r < 0.6 ? -0.12 : 0 }).mood({ chew: 1, smile: 0.25 }); p.rest(-m, -m * 2.35, 1.3, m * 0.35); const q = [m * 1.35, p.top + 1.35, p.e + 1.25];
+    p.hand(m, q, [-m * 0.55, -0.35, 0.75], [-m * 0.45, -0.85, -0.1], [m * 5.5, p.top - 0.2, -0.8], [0.62, 0.3, 0.6, 0]).prop('fork', [q[0] - m * 0.25, q[1] - 0.12, q[2] + 0.35], [m * 0.62, 0.62, -0.48]);
+  },
+  look(p, to, r, m) { p.trunk({ lean: 0.02, bend: 0.12, twist: 0.34 * (p.turn || m), side: 0.05 }).look(to).mood({ curious: 0.9, smile: 0.2 }); p.rest(1, 2.0, 0.7, -0.5).rest(-1, -2.1, 0.7, 0.5); },
+};
+
+// ------------------------------------------------------------------------------------------------ small things in their hands: rings round an axis -> triangles with a colour
+const lathe = (rows, n) => { const P = [], F = []; for (const [y, r] of rows) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; P.push(Math.sin(a) * r, y, Math.cos(a) * r); } for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; if (rows[j][1] > 0) F.push([a, b, b + n, j]); if (rows[j + 1][1] > 0) F.push([a, b + n, a + n, j]); } return { P, F }; };
+const GLASS = [0xc9d2d8, 0.12, 13], WINE = [0x6a1020, 0.12, 13], STEEL = [0xc4bdb2, 0.28, 0], GREEN = [0x23462c, 0.14, 13], PAPER = [0xe8e0cf, 0.85, 0];
+const THINGS = {
+  wine: [(n) => lathe([[-1.62, 0], [-1.58, 0.62], [-1.5, 0.08], [-0.05, 0.08], [0.28, 0.48], [0.8, 0.66], [0.82, 0], [0.8, 0.66], [1.55, 0.56], [0.86, 0.60]], n), (j) => (j === 4 || j === 5 || j === 6 ? WINE : GLASS)],
+  fork: [() => lathe([[1.5, 0], [1.45, 0.11], [-0.6, 0.06], [-0.9, 0.22], [-1.7, 0.18], [-1.72, 0]], 4), () => STEEL],
+  bottle: [(n) => lathe([[-1.9, 0], [-1.88, 0.62], [0.3, 0.64], [0.95, 0.24], [1.9, 0.22], [1.95, 0]], n), (j) => (j === 1 ? GREEN : j === 3 ? [0x7a1c2c, 0.5, 0] : GREEN)],
+  pad: [() => ({ P: [-0.55, 0, -0.75, 0.55, 0, -0.75, 0.55, 0, 0.75, -0.55, 0, 0.75, -0.55, 0.12, -0.75, 0.55, 0.12, -0.75, 0.55, 0.12, 0.75, -0.55, 0.12, 0.75], F: [[0, 1, 2, 0], [0, 2, 3, 0], [4, 6, 5, 0], [4, 7, 6, 0], [0, 4, 5, 0], [0, 5, 1, 0], [1, 5, 6, 0], [1, 6, 2, 0], [2, 6, 7, 0], [2, 7, 3, 0], [3, 7, 4, 0], [3, 4, 0, 0]] }), () => PAPER],
+};
+
+// ------------------------------------------------------------------------------------------------ from bones to triangles
+const FIELDS = [['position', Float32Array, 3, false], ['normal', Int8Array, 4, true], ['color', Uint16Array, 4, true], ['aPbr', Uint8Array, 4, true], ['aMisc', Uint8Array, 4, true], ['aFacet', Uint8Array, 1, true]];
+/** loose triangles in arrays of a fixed size: what a mesh needs, packed small */
+class Soup {
+  constructor(n) { this.n = 0; this.max = n; this.a = FIELDS.map(([, T, k]) => new T(n * k)); }
+  grow(n) { if (this.n + n <= this.max) return; this.max = Math.ceil((this.n + n) * 1.4); this.a = this.a.map((o, i) => { const q = new FIELDS[i][1](this.max * FIELDS[i][2]); q.set(o.subarray(0, this.n * FIELDS[i][2])); return q; }); }
+  /** one corner */
+  put(x, y, z, a, b, c, r, g, u, rough, metal, ao, kind, hair, skin, tone) {
+    const [P, N, C, R, M, T] = this.a, i = this.n++, j = i * 4; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[j] = a * 127; N[j + 1] = b * 127; N[j + 2] = c * 127; C[j] = r; C[j + 1] = g; C[j + 2] = u; C[j + 3] = 65535; R[j] = rough; R[j + 1] = metal; M[j] = ao; M[j + 1] = kind; M[j + 2] = hair; M[j + 3] = skin; T[i] = tone;
+  }
+  geometry(dynamic) { const g = new THREE.BufferGeometry(); FIELDS.forEach(([name, , k, norm], i) => { const a = new THREE.BufferAttribute(this.a[i].length === this.n * k ? this.a[i] : this.a[i].slice(0, (dynamic ? this.max : this.n) * k), k, norm); if (dynamic) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }); g.boundingSphere = new THREE.Sphere(V(20, 12, 430), 400); return g; }
+}
+const _col = new THREE.Color(), lin = new Map(), linear = (hex) => { let c = lin.get(hex); if (!c) { _col.set(hex); lin.set(hex, c = [_col.r * 65535, _col.g * 65535, _col.b * 65535]); } return c; };
+
+/** the shared vertices of somebody's level k where they are now: per part (body, head) positions and normals in the room */
+function posed(h, k) {
+  const L = h._build(k), sk = h.skeleton, M = sk.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]).elements), m = new Float32Array(12);
+  return L.parts.map(([part, l], which) => {
+    const src = which && L.head.cur ? L.head.cur : l.P, off = which ? h.headAt : [0, 0, 0], map = part.bones.map((q) => h.index[q[0]] ?? 0), P = new Float32Array(l.nv * 3), N = new Int8Array(l.nv * 3);
+    for (let v = 0; v < l.nv; v++) {
+      m.fill(0); let sum = 0; for (let c = 0; c < 4; c++) { const w = l.W[v * 4 + c]; if (!w) continue; sum += w; const e = M[map[l.I[v * 4 + c]]]; for (let q = 0; q < 4; q++) { m[q * 3] += e[q * 4] * w; m[q * 3 + 1] += e[q * 4 + 1] * w; m[q * 3 + 2] += e[q * 4 + 2] * w; } }
+      const s = 1 / (sum || 1), x = src[v * 3] + off[0], y = src[v * 3 + 1] + off[1], z = src[v * 3 + 2] + off[2], a = l.N[v * 3], b = l.N[v * 3 + 1], c = l.N[v * 3 + 2];
+      for (let q = 0; q < 3; q++) P[v * 3 + q] = (m[q] * x + m[3 + q] * y + m[6 + q] * z + m[9 + q]) * s;
+      const nx = m[0] * a + m[3] * b + m[6] * c, ny = m[1] * a + m[4] * b + m[7] * c, nz = m[2] * a + m[5] * b + m[8] * c, n = 127 / (Math.hypot(nx, ny, nz) || 1); N[v * 3] = nx * n; N[v * 3 + 1] = ny * n; N[v * 3 + 2] = nz * n;
+    }
+    return { P, N, F: l.F, nf: l.nf };
+  });
+}
+/** ... and written out as triangles, without those that nobody can see (gone: (x, y, z) -> hidden there) */
+function write(out, parts, geo, gone) {
+  const A = geo.attributes, C = A.color.array, R = A.aPbr.array, M = A.aMisc.array, T = A.aFacet.array; let from = 0;
+  for (const { P, N, F, nf } of parts) {
+    out.grow(nf * 3); const [oP, oN, oC, oR, oM, oT] = out.a;
+    for (let t = 0; t < nf; t++) {
+      if (gone) { let all = true; for (let c = 0; c < 3 && all; c++) { const v = F[t * 3 + c] * 3; all = gone(P[v], P[v + 1], P[v + 2]); } if (all) continue; }
+      for (let c = 0; c < 3; c++) { const v = F[t * 3 + c] * 3, i = out.n++, j = i * 4, s = (from + t * 3 + c) * 4; for (let q = 0; q < 3; q++) { oP[i * 3 + q] = P[v + q]; oN[j + q] = N[v + q]; oC[j + q] = C[s + q]; } oC[j + 3] = 65535; for (let q = 0; q < 4; q++) { oR[j + q] = R[s + q]; oM[j + q] = M[s + q]; } oT[i] = T[from + t * 3 + c]; }
+    }
+    from += nf * 3;
+  }
+}
+/** a thing: [kind, at, up] */
+function thing(out, [kind, at, up, fw], sides) {
+  const [make, look] = THINGS[kind], { P, F } = make(sides), q = new THREE.Quaternion().setFromUnitVectors(_a.set(0, 1, 0), up); if (fw) { const x = V().crossVectors(up, fw).normalize(), z = V().crossVectors(x, up); q.setFromRotationMatrix(_m.makeBasis(x, up, z)); }
+  const at_ = (i) => V(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyQuaternion(q).add(at); out.grow(F.length * 3);
+  for (const [a, b, c, j] of F) { const A = at_(a), B = at_(b), C = at_(c), n = V().subVectors(B, A).cross(V().subVectors(C, A)).normalize(), [hex, rough, k] = look(j), l = linear(hex); for (const p of [A, B, C]) out.put(p.x, p.y, p.z, n.x, n.y, n.z, l[0], l[1], l[2], rough * 255, k === 0 && rough < 0.4 ? 200 : 0, 255, k, 0, 0, 128); }
+}
+/** the eyes of the near model: a white cap, the iris with its dark rim, the pupil, a spark of light - looking where the person looks */
+const RINGS = [[0, 0], [0.30, 0], [0.31, 1], [0.52, 1], [0.70, 2], [0.72, 3], [1.15, 3], [1.75, 4]], SEG = 10;
+function eyes(out, h) {
+  const m = h.B.head.matrixWorld, iris = _col.set(h.opt.iris ?? h.headPart.meta.iris?.iris ?? 0x3a2416), I = [iris.r, iris.g, iris.b], tone = [[0.010, 0.007, 0.006], I.map((x) => Math.min(1, x * 2.1 + 0.02)), I.map((x) => x * 0.35), [0.86, 0.80, 0.74], [0.50, 0.36, 0.33]], sc = new THREE.Vector3().setFromMatrixScale(m).x;
+  h.headPart.meta.eyes.forEach((e, k) => {
+    const s = k ? -1 : 1, yaw = clamp(h.pose.lookX, -0.8, 0.8) * 0.6 - s * 0.1, pit = clamp(h.pose.lookY, -0.8, 0.8) * 0.5, up = V(0, 1, 0), f = V(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)).applyAxisAngle(up, e.yaw || 0), x = V().crossVectors(up, f).normalize(), y = V().crossVectors(f, x), c0 = V().fromArray(e.pos).applyMatrix4(m);
+    const at = (th, a) => { const n = V().addScaledVector(f, Math.cos(th)).addScaledVector(x, Math.sin(th) * Math.cos(a)).addScaledVector(y, Math.sin(th) * Math.sin(a)); return [n, n.clone().transformDirection(m)]; };
+    const put = ([n, w], c, lift = 1) => { const g = clamp(1.25 - 0.55 * Math.max(0, n.y - 0.05) * 1.6, 0.5, 1) * lift; out.put(c0.x + w.x * e.r * sc, c0.y + w.y * e.r * sc, c0.z + w.z * e.r * sc, w.x, w.y, w.z, c[0] * g * 65535, c[1] * g * 65535, c[2] * g * 65535, 46, 0, 255, 13, 0, 0, 128); };
+    out.grow((RINGS.length * SEG * 2 + 4) * 3);
+    for (let r = 0; r < RINGS.length - 1; r++) { const [t0, a] = RINGS[r], [t1, b] = RINGS[r + 1]; if (t1 - t0 < 0.05) continue; for (let i = 0; i < SEG; i++) { const u = (i / SEG) * Math.PI * 2, w = ((i + 1) / SEG) * Math.PI * 2, A = at(t0, u), B = at(t1, u), C = at(t1, w), D = at(t0, w); put(A, tone[a]); put(B, tone[b]); put(C, tone[b]); if (t0 > 0) { put(A, tone[a]); put(C, tone[b]); put(D, tone[a]); } } }
+    const q = [[-0.20, 0.44], [-0.44, 0.40], [-0.40, 0.18], [-0.18, 0.22]].map(([a, b]) => { const n = V().copy(f).addScaledVector(x, a).addScaledVector(y, b).normalize(); return [n, n.clone().transformDirection(m)]; }), er = e.r; for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) for (const g of [a, b, c]) { const [, w] = q[g], R = er * sc * 1.025; out.put(c0.x + w.x * R, c0.y + w.y * R, c0.z + w.z * R, w.x, w.y, w.z, 65535, 63000, 58000, 60, 0, 255, 15, 0, 0, 128); }
+  });
 }
 
 /**
  * buildDiners(game, anchors, { DINE, root, clocheTray, band, nb }) -> { group, principals, update(dt, time, cam, inView), reset(), setLodTier(t), holdWaiter(o), stats }
- * (band(z) -> 0..nb-1: the crowd is baked per band; inView(box3) culls a band by its own box)
- * anchors.tables[].seats[]: { id, x, z, heading, seatY, who } (who: 'd' a diner, '' empty, or a principal's name: 'woman', 'man', 'old')
+ * anchors.tables[].seats[]: { id, x, z, heading, seatY, who } (who: 'd' a diner, '' empty, or a principal's name: those are the game's)
  */
-export function buildDiners(game, anchors, { DINE, root, clocheTray, band, nb = 3 }) {
-  const models = game.app.models, group = new THREE.Group(); group.name = 'd2people'; root.add(group);
-  const T = DINE;
-  // ---- the crowd: a few people, posed and baked seat after seat, twice (near / far)
-  const vari = VARIANTS.map(([body, head, scale, extra, suit], i) => {
-    const hair = HAIRS[(i * 3) % HAIRS.length], skin = SKINS[i % SKINS.length], has = (n) => !models.has || models.has(n);
-    const ok = has('body.' + body) && has('head.' + head);
-    const h = new Human(models, { body: ok ? body : 'waiter', head: ok ? head : 'waiter', scale, cloth: false, skin, iris: [0x4a2d16, 0x3a5a36, 0x3d6f8f][i % 3], buttons: null, ...extra,
-      palette: { jacket: suit[0], trim: body === 'suit' ? 0x7a1826 : suit[0], apron: body === 'suit' ? 0xf4f1ea : suit[1], trousers: suit[1], dress: suit[0], skirt: suit[1], leg: body === 'nonna' ? 0x6a5850 : skin, shoe: 0x1a1416, sole: 0x0c0a0a, hair: head === 'elder' || head === 'nonna' ? 0xb9b6b0 : hair, hat: hair, lip: 0xb5343a, petal: 0xf2ece2, gold: 0xd9a84a, pearl: 0xf0ebe0 } });
-    h.setLod(true); return h;
+export function buildDiners(game, anchors, { DINE, root }) {
+  const t0 = performance.now(), models = game.app.models, group = new THREE.Group(); group.name = 'd2people'; root.add(group);
+  const made = new Map(), get = (list, i) => { const c = list[i]; if (!made.has(c)) made.set(c, dressed(models, c)); return [made.get(c), c]; };
+  const far = new Soup(200000), persons = [];
+  /** somebody, posed: the far model into the far mesh; the near one kept as points until they come near */
+  const put = (h, stuff, gone) => {
+    h.root.updateMatrixWorld(true); const f0 = far.n; write(far, posed(h, 2), h.levels[2].mesh.geometry, gone); for (const q of stuff) thing(far, q, 4);
+    const eye = new Soup(300); eyes(eye, h); for (const q of stuff) thing(eye, q, 7);
+    persons.push({ x: h.root.position.x, z: h.root.position.z, f0, fn: far.n - f0, near: posed(h, 1), geo: h._build(1).mesh.geometry, extra: eye, gone, st: 0, slot: -1, d: 0 });
+  };
+  // ---- who sits where: men and women by turns, everybody as far as possible from their double; one at each table has the word, the others look at them
+  let iw = 0, im = 0, crowd = 0; const taken = anchors.tables.flatMap((t) => t.seats.filter((s) => s.actor)), free = (s) => { if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 5.6)) return false; taken.push(s); return true; };      // (two chairs back to back that stand into each other: only one of them is sat on)
+  for (const t of anchors.tables) {
+    const seats = t.seats.filter((s) => s.who === 'd' && !s.actor && free(s)), first = hash(t.x, t.z) < 0.5, word = Math.floor(hash(t.z, t.x) * seats.length);
+    const gone = t.long ? null : (x, y, z) => y < 10.5 && Math.hypot(x - t.x, z - t.z) < 6.7 + 0.06 * (10.5 - y);      // (under a table with a cloth to the floor)
+    seats.forEach((s, i) => {
+      const [h, c] = (i % 2 === 0) === first ? get(WOMEN, iw++ % WOMEN.length) : get(MEN, im++ % MEN.length), r = hash(s.x * 1.7, s.z * 0.9), r2 = hash(s.z * 2.3, s.x), seat = { ...s, edge: t.long ? Math.abs(s.x - t.x) - t.r : Math.hypot(s.x - t.x, s.z - t.z) - t.r };
+      const others = t.seats.filter((o) => o !== s && (o.actor || seats.includes(o)) && (!t.long || Math.abs(o.z - s.z) < 14)), boss = seats[word], to = others.length ? (s !== boss && others.includes(boss) && r2 < 0.8 ? boss : others[Math.floor(r2 * 0.999 * others.length)]) : null, p = new Place(h, seat, DINE);
+      let act = c.does[Math.floor(r * 0.999 * c.does.length)]; if (s === boss && act !== 'laugh') act = 'talk'; if (!to) act = r < 0.4 ? 'eat' : r < 0.7 ? 'chin' : 'drink'; if (act === 'look' && !to) act = 'chin';
+      const face = act === 'look' ? p.w((r2 < 0.5 ? 1 : -1) * 16, 15, 4) : to ? V(to.x + Math.sin(to.heading) * 0.8, 18.6, to.z + Math.cos(to.heading) * 0.8) : p.w(3, 13, 14), q = p.l(face), glass = t.long ? (s.x > t.x ? 1 : -1) : -1; p.turn = Math.sign(q.x) || 1;
+      // (the hand with the glass: where their glass stands; the hand under the chin: on the side they look away from)
+      const m = act === 'chin' ? -p.turn : act === 'talk' ? (r2 < 0.5 ? 1 : -1) : glass; ACTS[act](p, face, r2, m); p.legs(!t.long && r < 0.55, r2); put(h, p.stuff, gone); Object.assign(persons[persons.length - 1], { id: s.id, act, name: c.h }); crowd++;
+    });
+  }
+  // ---- two of the staff at a table: he pours, she writes down what they want
+  const staff = (o, t, a, d, pose) => { const x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d, hd = a + Math.PI, h = ready(new Human(models, o)), p = new Place(h, { x, z, heading: hd, edge: 4 }, DINE); h.root.position.set(x, 0, z); h.root.rotation.y = hd; pose(h, p); put(h, p.stuff, null); crowd++; };
+  const at = (id) => anchors.tables.find((t) => t.id === id), M1 = at('M1'), W2 = at('W2');
+  if (M1) staff({ body: 'waiterK', head: 'waiterK', palette: { vest: 0x562a40, apron: 0xe2d3b8, string: 0xe2d3b8 } }, M1, 2.95, 12.4, (h, p) => {
+    HP.stand(h.pose, 2, 0); Object.assign(h.pose, { bend: 0.22, lean: 0.06 }); p.look(p.w(0, 11, 8)).mood({ smile: 0.6 }); p.hand(-1, [-0.9, 15.2, 5.2], [0.35, -0.1, 0.93], [0.4, -0.85, 0.2], [-6, 13, 0], [0.7, 0.6, 0.7, 0]).prop('bottle', [-0.65, 14.9, 5.6], [0.1, -0.28, -0.95]); p.hand(1, [0.9, 12.2, -2.2], [-0.8, 0, -0.5], [0.3, 0.1, -0.9], [6, 13, -3], [0.4, 0.4, 0.4, 0]);
   });
-  // (v36) ONE near and ONE far mesh for the whole room, and each person's own run of indices remembered: per frame the people who
-  // are in the lens's view are picked one by one - near ones from the near mesh, the rest from the far - and the two index buffers
-  // are rewritten when the pick changes. (Before: a whole bay of people switched together, by z alone, seen or not: up to 80k
-  // triangles of diners, most of them behind the lens or outside the frame.)
-  const bkN = new Bake(), bkF = new Bake(), persons = [];
-  const put = (h, z) => { const n0 = bkN.idx.length, f0 = bkF.idx.length; bkN.human(h); bkF.human(h, true); persons.push({ x: h.root.position.x, z: h.root.position.z, n0, nn: bkN.idx.length - n0, f0, fn: bkF.idx.length - f0, st: 0 }); };
-  const seatsByWho = {};
-  let nCrowd = 0;
-  for (const t of anchors.tables) for (const s of t.seats) {
-    if (s.actor) continue;      // (a live actor's seat: the game's, src/game/dining.js)
-    if (s.who && s.who !== 'd') { seatsByWho[s.who] = { ...s, table: t }; continue; }
-    if (s.who !== 'd') continue;
-    const k = Math.floor(hash(s.x * 0.37, s.z * 0.11) * VARIANTS.length), h = vari[k];
-    h.seat = { t0: hash(s.x, s.z) * 20, talk: 0.5, headY: (hash(s.z, s.x) - 0.5) * 0.9, k: 1.5, mood: k % 3, gest: 1 };
-    h.root.position.set(s.x - Math.sin(s.heading) * 0.4, 0, s.z - Math.cos(s.heading) * 0.4); h.root.rotation.y = s.heading;
-    sitPose(h, 0, T.SEAT_TOP); h.apply(0.016);
-    put(h, s.z); nCrowd++;
-  }
-  // two waiters standing at tables, taking an order / pouring (baked too)
-  const waiterOpt = (skin = 0xe6b494) => ({ body: 'waiter', head: 'waiter', scale: 1.0, skin, iris: 0x2e1c10, buttons: null, palette: { jacket: W, trim: 0x8f1722, apron: 0x9c1a26, trousers: 0x1b1b20, hair: 0x15100d, hat: 0x15100d, shoe: 0x141112 } });
-  {
-    const stand = (x, z, hd, pour) => {
-      const h = new Human(clothOf(models, 'redwaiter'), waiterOpt(0xd9a07c)); h.setLod(true); h.root.position.set(x, 0, z); h.root.rotation.y = hd;
-      HP.stand(h.pose, hash(x, z) * 10, 0); if (pour) { h.pose.aRp = 0.9; h.pose.aRe = 0.7; h.pose.aRa = 0.2; h.pose.headP = 0.25; h.pose.bend = 0.12; } else { h.pose.aLp = 0.5; h.pose.aLe = 1.4; h.pose.headP = 0.18; }
-      h.apply(0.016); put(h, z); nCrowd++;
-    };
-    const tB3 = anchors.tables.find((t) => t.id === 'M1'), tA5 = anchors.tables.find((t) => t.id === 'W2');
-    if (tB3) stand(tB3.x + 9.5, tB3.z - 9.5, Math.atan2(-9.5, 9.5), true);
-    if (tA5) stand(tA5.x - 6, tA5.z - 12, Math.atan2(6, 12), false);
-  }
-  const mat = makeCharFacet({ person: true, gloss: 0.3 });
-  const srcN = Uint32Array.from(bkN.idx), srcF = Uint32Array.from(bkF.idx);
-  const near = bkN.mesh(mat, 'd2crowd'), far = bkF.mesh(mat, 'd2crowdFar'); group.add(near, far);
-  for (const [m, src] of [[near, srcN], [far, srcF]]) { m.frustumCulled = false; m.userData.full = src.length / 3; const ia = new THREE.BufferAttribute(new Uint32Array(src.length), 1); ia.setUsage(THREE.DynamicDrawUsage); m.geometry.setIndex(ia); m.geometry.setDrawRange(0, 0); m.visible = false; }
-  const crowd = [{ near, far }];
-  // a few passers-by on the far pavement of the street outside (baked, the far kind: specks through the door)
+  if (W2) staff({ body: 'waitress', head: 'waitress' }, W2, 2.45, 12.6, (h, p) => {
+    HP.stand(h.pose, 5, 0); Object.assign(h.pose, { bend: 0.08, tilt: 0.04 }); p.look(p.w(1, 17, 12), { roll: 0.1 }).mood({ smile: 0.9 }); p.hand(1, [0.5, 14.6, 3.0], [-0.75, 0.25, 0.6], [-0.1, 0.9, -0.4], [5, 12, -1], [0.45, 0.4, 0.3, 0]).prop('pad', [0.4, 15.0, 3.05], [-0.05, 0.86, -0.5], [0, 0.5, 0.86]); p.hand(-1, [-0.7, 15.35, 3.1], [0.7, -0.3, 0.6], [0.3, -0.85, -0.3], [-5, 13, -1], [0.6, 0.45, 0.6, 0]);
+  });
+  // ---- a few passers-by on the far pavement of the street outside
+  let streetMesh = null; const mat = makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide });
   if (anchors.street?.people?.length) {
-    const sbk = new Bake();
-    anchors.street.people.forEach((q, i) => { const h = vari[(i * 3 + 1) % vari.length]; h.root.position.set(q.x, 0, q.z); h.root.rotation.y = q.h; HP.stand(h.pose, i * 3, 0); if (q.walk) HP.walk(h.pose, 1.2 + i, 0.9, 1); h.apply(0.016); sbk.human(h, true); });
-    group.add(sbk.mesh(mat, 'd2streetPeople'));
+    const st = new Soup(24000); anchors.street.people.forEach((q, i) => { const [h] = i % 2 ? get(MEN, (i * 5 + 4) % MEN.length) : get(WOMEN, (i * 2 + 3) % WOMEN.length); Object.assign(h.pose, hPose()); h.ikOn[0] = h.ikOn[1] = false; h.root.position.set(q.x, 0, q.z); h.root.rotation.y = q.h; HP.stand(h.pose, i * 3, 0); if (q.walk) HP.walk(h.pose, 1.2 + i, 0.9, 1); h.apply(0.02); h.root.updateMatrixWorld(true); write(st, posed(h, 2), h.levels[2].mesh.geometry, null); });
+    streetMesh = new THREE.Mesh(st.geometry(), mat); streetMesh.name = 'd2streetPeople'; streetMesh.receiveShadow = true; streetMesh.geometry.computeBoundingSphere(); streetMesh.userData.tris = st.n / 3; group.add(streetMesh);
   }
-  for (const h of vari) h.root.removeFromParent?.();
+  made.clear();
 
-  // ---- the principals: the game's own actors now (src/game/dining.js) - nobody live here
-  const principals = {}, live = [], tray = null;
+  // ---- the two meshes
+  const SLOTS = 12, SLOT = Math.max(...persons.map((q) => q.near.reduce((a, p) => a + p.nf * 3, 0) + q.extra.n)), near = new Soup(SLOTS * SLOT), mesh = (g, name) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.userData.tris = 0; group.add(m); return m; };
+  near.n = SLOTS * SLOT; const nearM = mesh(near.geometry(true), 'd2crowd'), farM = mesh(far.geometry(), 'd2crowdFar'), slots = new Array(SLOTS).fill(null), fullN = persons.reduce((a, q) => a + q.near.reduce((b, p) => b + p.nf, 0) + q.extra.n / 3, 0), fullF = far.n / 3;
+  far.a = null; const run = new THREE.BufferAttribute(new Uint32Array(farM.geometry.attributes.position.count), 1); run.setUsage(THREE.DynamicDrawUsage); farM.geometry.setIndex(run);
+  /** somebody takes a place among the near ones, or leaves it (the place is folded into a point) */
+  const enter = (q, i) => { slots[i] = q; q.slot = i; const s = near, from = i * SLOT, max = s.max; s.n = from; s.max = 1e9; write(s, q.near, q.geo, q.gone); FIELDS.forEach(([, , k], j) => s.a[j].set(q.extra.a[j].subarray(0, q.extra.n * k), s.n * k)); s.n += q.extra.n; q.nn = s.n - from; s.a[0].fill(0, s.n * 3, (from + SLOT) * 3); s.max = max; touch(from); };
+  const leave = (q) => { const from = q.slot * SLOT; near.a[0].fill(0, from * 3, (from + SLOT) * 3); slots[q.slot] = null; q.slot = -1; touch(from, true); };
+  const touch = (from, only) => FIELDS.forEach(([name, , k], j) => { if (only && j) return; const a = nearM.geometry.attributes[name]; a.addUpdateRange(from * k, SLOT * k); a.needsUpdate = true; });
+  near.a = FIELDS.map(([name]) => nearM.geometry.attributes[name].array);
 
   // ---- per frame
-  const _cam = new THREE.Vector3(), _fw = new THREE.Vector3();
-  let tier = 'high';
-  const NEAR = { high: 30, med: 17, low: 0 }, FARMAX = { high: 100, med: 78, low: 60 };
-  const update = (dt, t, cam, inView) => {
-    if (cam) _cam.copy(cam.position);
-    // each person: 0 not drawn (behind the lens, outside the frame, or a speck beyond FARMAX in the haze), 1 near, 2 far
-    let ch = false;
-    if (cam) {
-      cam.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl, th = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect + 0.12, pitch = Math.abs(_fw.y) > 0.75;
-      for (const q of persons) {
-        const dx = q.x - _cam.x, dz = q.z - _cam.z, al = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx), d = Math.hypot(dx, dz);
-        const st = (!pitch && (al < -9 || lat > Math.max(al, 0) * th + 11)) || d > FARMAX[tier] ? 0 : d < NEAR[tier] ? 1 : 2;
-        if (st !== q.st) { q.st = st; ch = true; }
-      }
-    } else for (const q of persons) if (q.st !== 2) { q.st = 2; ch = true; }
-    if (ch) {
-      const iN = near.geometry.index, iF = far.geometry.index; let n = 0, f = 0;
-      for (const q of persons) { if (q.st === 1) { iN.array.set(srcN.subarray(q.n0, q.n0 + q.nn), n); n += q.nn; } else if (q.st === 2) { iF.array.set(srcF.subarray(q.f0, q.f0 + q.fn), f); f += q.fn; } }
-      near.geometry.setDrawRange(0, n); far.geometry.setDrawRange(0, f); iN.needsUpdate = iF.needsUpdate = true; near.visible = n > 0; far.visible = f > 0; near.userData.tris = n / 3; far.userData.tris = f / 3;
-    }
+  const _cam = V(), _fw = V(); let tier = 'high', dirty = true;
+  const NEAR = { high: 34, med: 22, low: 12 }, MOST = { high: 12, med: 7, low: 3 }, FARMAX = { high: 100, med: 78, low: 60 };
+  const update = (dt, t, cam) => {
+    if (cam) {      // each person: 0 not drawn (behind the lens, outside the frame, or a speck in the haze), 1 near, 2 far
+      _cam.copy(cam.position); cam.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl, th = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect + 0.12, pitch = Math.abs(_fw.y) > 0.75; let n = 0, came = 0;
+      for (const q of persons) { const dx = q.x - _cam.x, dz = q.z - _cam.z, al = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); q.d = Math.hypot(dx, dz); q.want = (!pitch && (al < -9 || lat > Math.max(al, 0) * th + 11)) || q.d > FARMAX[tier] ? 0 : q.d < NEAR[tier] * (q.st === 1 ? 1.08 : 1) ? 1 : 2; if (q.want === 1) n++; }
+      if (n > MOST[tier]) { const l = persons.filter((q) => q.want === 1).sort((a, b) => a.d - b.d); for (let i = MOST[tier]; i < l.length; i++) l[i].want = 2; }
+      for (const q of persons) if (q.slot >= 0 && q.want !== 1) leave(q);
+      for (const q of persons) if (q.want === 1 && q.slot < 0) { const i = slots.indexOf(null); if (i < 0 || (came >= 2 && q.d > 16 && !cut)) { q.want = 2; continue; } enter(q, i); came++; }      // (two a frame at most, unless the picture has just changed)
+      cut = false; for (const q of persons) if (q.want !== q.st) { q.st = q.want; dirty = true; }
+    } else { for (const q of persons) { if (q.slot >= 0) leave(q); q.st = 2; } dirty = cut = true; }
+    if (!dirty) return; dirty = false; const I = run.array; let f = 0, n = 0, top = 0;
+    for (const q of persons) { if (q.st === 2) for (let i = q.f0, e = q.f0 + q.fn; i < e; i++) I[f++] = i; if (q.slot >= 0) { n += q.nn; top = Math.max(top, q.slot + 1); } }
+    run.clearUpdateRanges(); run.addUpdateRange(0, f); run.needsUpdate = true; farM.geometry.setDrawRange(0, f); nearM.geometry.setDrawRange(0, top * SLOT); farM.visible = f > 0; nearM.visible = top > 0; farM.userData.tris = f / 3; nearM.userData.tris = n / 3;
   };
-  const reset = () => { update(0, 0, null); };
-  /** stop the crossing waiter where his lane passes x, mid-stride, walking west (dir 1) or east (-1); or anywhere ({ x, z, heading }: a composed still, the preview's reference shot). null lets him walk again */
-  const holdWaiter = () => {};
-  const setLodTier = (t) => { tier = t; for (const h of live) h.setShadows(t === 'high'); };
+  let cut = true; const reset = () => { cut = true; update(0, 0, null); };
+  const setLodTier = (t) => { tier = t; dirty = true; };
   reset();
-  const tri = (ms) => ms.reduce((a, m) => a + m.userData.tris, 0);
-  return { group, principals, live, tray, update, reset, setLodTier, holdWaiter,
-    stats: { crowd: nCrowd, crowdNearTris: near.userData.full, crowdFarTris: far.userData.full, live: live.length } };
+  return { group, persons, principals: {}, live: [], tray: null, update, reset, setLodTier, holdWaiter: () => {}, stats: { crowd, crowdNearTris: Math.round(fullN), crowdFarTris: Math.round(fullF), live: 0, ms: Math.round(performance.now() - t0) } };
 }
