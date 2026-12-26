@@ -154,14 +154,14 @@ def onto(b, q, d, out, far=1.5):
 T3 = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
 
 
-def clear(V, F, b, d, out=.012, it=3):
-    """raises a slip along d until nothing of the surface b comes through it"""
+def clear(V, F, b, d, out=.012, it=3, far=.2):
+    """raises a slip along d until nothing of the surface b, as far as it lies close by, comes through it"""
     for _ in range(it):
         for f in F:
             f = list(f)
             for w in T3:
-                q = w @ V[f]; g = (onto(b, q, d, out, .6) - q) @ d
-                if .4 > g > 0: V[f] += d * (g * (w > .15))[:, None]
+                h, _, _, k = b.ray_cast(Vector(w @ V[f] + d * far), Vector(-d), far + .05)
+                if h is not None and far - k + out > 0: V[f] += d * ((far - k + out) * (w > .15))[:, None]
     return V
 
 
@@ -183,8 +183,8 @@ def mouth(m, skin, lm, lip, dark, one, high=1.0):
     """a closed mouth painted on the reduced skin: two lips and the line between them. m: the fine skin, lm: the middle of the mouth, high: how much of the lips' height shows (a man's look painted when they are shown in full)"""
     f = m.F[m.M == lip]; v = m.V[np.unique(f)]; v = v[v[:, 2] > lm[2] - .75]; hw = np.abs(v[:, 0]).max(); b = tree(skin); V, X = [], np.array([0, .34, .70, 1.0]); d = np.array([0, 0, 1.0]); c = v[np.abs(v[:, 0]) > hw * .9][:, 1].mean()
     for x in X:
-        q = v[np.abs(np.abs(v[:, 0]) - x * hw) < .12 * hw]; hi, lo = (q[:, 1].max(), q[:, 1].min()) if x < 1 else (c, c); y = lm[1] + (c - lm[1]) * x ** 2; hi, lo = y + (hi - y) * high, y + (lo - y) * high; z = q[:, 2].max()
-        for yy, o in ((hi, .015), (y, .03), (lo, .03)): V.append(onto(b, np.array([x * hw, yy, z]), d, o))
+        q = v[np.abs(np.abs(v[:, 0]) - x * hw) < .12 * hw]; hi, lo = (q[:, 1].max(), q[:, 1].min()) if x < 1 else (c, c); y = lm[1] + (c - lm[1]) * x ** 2; hi, lo = y + min((hi - y) * high, .20 if high < .9 else 1), y + (lo - y) * high; z = q[:, 2].max()
+        for yy, o in ((hi, .015), (y, .03), (lo, .03)): V.append(onto(b, np.array([x * hw, yy, z]), d, o, .22))      # (from close by: a big nose hangs over the lip)
     V = np.array(V); F, M = [], []
     for i in range(3):
         a, e = i * 3, i * 3 + 3; F += [(a, a + 1, e + 1), (a + 1, a + 2, e + 1)] + ([(a, e + 1, e), (a + 2, e + 2, e + 1)] if i < 2 else [])

@@ -74,7 +74,7 @@ def brows(p, far=False):
 def tash(p, far=False):
     """a thick moustache of a few clean curls: two great lobes from under the nose that end in hooks, a lock over them, a tuft at the corner of the mouth"""
     k = dict(reach=1.28, back=.60, zmax=2.05); y = p.sk.v[LM['uplip']][1]; q = lambda rows: [(a, y + b, l, w, t) for a, b, l, w, t in rows]
-    if far: v, f = lick(p.sk, q([(.0, .13, .08, .19, .14), (.75, .12, .12, .26, .20), (1.55, -.20, .10, .20, .17), (2.25, -.08, .06, .12, .10), (2.42, .48, .02, .02, .03)]), 6, 4, **k); return (*mirrored(v, f), 'beard', (), 0, True)
+    if far: v, f = lick(p.sk, q([(.0, .18, .10, .22, .18), (.75, .16, .18, .33, .28), (1.55, -.16, .14, .27, .24), (2.25, -.08, .06, .16, .14), (2.46, .50, .02, .02, .03)]), 6, 4, **k); return (*mirrored(v, f), 'beard', (), 0, True)
     S = [lick(p.sk, q([(.00, .20, .08, .15, .15), (.42, .22, .16, .24, .25), (.95, .10, .18, .28, .29), (1.48, -.18, .14, .25, .25), (1.98, -.26, .08, .19, .19), (2.40, .00, .04, .125, .12), (2.50, .40, .0, .07, .07), (2.26, .62, -.02, .015, .02)]), 13, 6, **k),
          lick(p.sk, q([(.05, .30, .16, .08, .08), (.46, .40, .29, .15, .15), (1.00, .25, .32, .17, .17), (1.52, .02, .25, .12, .13), (1.94, -.02, .16, .02, .03)]), 8, 5, **k),
          lick(p.sk, q([(.66, .02, .16, .10, .12), (1.02, -.12, .17, .14, .15), (1.34, -.38, .11, .10, .11), (1.50, -.66, .04, .02, .03)]), 7, 5, **k)]
@@ -82,18 +82,19 @@ def tash(p, far=False):
 
 
 # ------------------------------------------------------------------------------------------------------------------ the hat and the hair
-def mushroom(p, f=49, b=23, h=1.55, shape=((1.0, .0), (1.26, -.10), (1.60, .06), (1.82, .52), (1.72, 1.10), (1.26, 1.60), (.62, 1.84)), top=1.92, m=13, deep=(.02, .15, .10, .035, .03, .03, .03), lean=(.10, -.30), seed=3, gap=.05):
-    """a cook's hat as painters see it: a tall plain band, and a wide crown of clean pleats, deep where they leave the band, gone on the crown"""
-    R = W.Ring(p, f, b, gap, 0, m * 2); g = np.random.RandomState(seed); s = np.where(np.arange(R.n) % 2, 1, -1.0); big = 1 + g.normal(0, .035, m).repeat(2); B = W.Ring(p, f, b, gap, 0, 16)
-    out = [W.built(p, [B.row(1, .0, -.10), B.row(1, .0, .0), B.row(1.03, h, .0), B.row(1.03, h, -.12)], 'band')]; rows, ks = [], []; T = shape[-1][1]
+def mushroom(p, f=43, b=18, h=1.55, shape=((1.0, .0), (1.26, -.10), (1.60, .06), (1.82, .52), (1.74, 1.14), (1.34, 1.72), (.70, 2.02)), top=2.10, m=13, deep=(.02, .15, .10, .035, .03, .03, .03), lean=(.10, -.30), seed=3, gap=.05, far=False):
+    """a cook's hat as painters see it: a tall plain band, and a wide crown of clean pleats, deep where they leave the band, gone on the crown. far: the same in a hundred triangles"""
+    if far: m, shape, deep = 6, ((1.0, .0), (1.60, .02), (1.84, .62), (1.46, 1.58)), (.0, .12, .06, .05)
+    R = W.Ring(p, f, b, gap, 0, m * 2); g = np.random.RandomState(seed); s = np.where(np.arange(R.n) % 2, 1, -1.0); big = 1 + g.normal(0, .035, m).repeat(2); B = W.Ring(p, f, b, gap, 0, 8 if far else 16); bw = 1.06 if far else 1
+    out = [W.built(p, [B.row(bw, .0, .0), B.row(1.05 * bw, h, .0)] if far else [B.row(1, .0, -.10), B.row(1, .0, .0), B.row(1.03, h, .0), B.row(1.03, h, -.12)], 'band')]; rows, ks = [], []; T = shape[-1][1]
     for (k, y), a in zip(shape, deep):
-        u = max(0, y / T); q = R.row(1.03 * k * (1 + a * s) * (1 + (big - 1) * min(1, 2 * u)), h + y + .04 * s * (a > .05), 0, (lean[0] * u, lean[1] * u)); rows.append(q); ks.append(.15 + .85 * u)
+        u = max(0, y / T); q = R.row(1.03 * k * (1 + a * s) * (1 + (big - 1) * min(1, 2 * u)), h + y + .04 * s * (a > .05), 0, (lean[0] * u, lean[1] * u)); rows.append(q); ks.append(.10 + .55 * u)
     c = R.c + R.up * (h + top) + R.x * lean[0] + R.fw * lean[1]; out.append(W.built(p, rows, 'cap', np.array(ks), c)); p.hair_pivot = (R.c + R.up * h * .9).tolist(); return out
 
 
 def do(p):
     """what shows under the hat: sideburns, wings over the ears, curls at the nape"""
-    s = p.sc; L = mushroom(p); hair = []
+    s = p.sc; p.farhat = mushroom(p, far=True); L = mushroom(p); hair = []
     for k in (1, -1):
         hair += [s.lock([(k * 60, 38, .02), (k * 65, 22, .10), (k * 68, 6, .12), (k * 65, -10, .04)], .30, .17, 7, base=.8, tip=.1), s.lock([(k * 69, 34, .04), (k * 74, 20, .14), (k * 76, 8, .16), (k * 73, -2, .10)], .22, .14, 6, tip=.1),
                  s.lock([(k * 80, 36, .02), (k * 92, 28, .20), (k * 106, 18, .34), (k * 116, 12, .42), (k * 122, 18, .60)], .30, .20, 9, tip=.05), s.lock([(k * 100, 32, .02), (k * 114, 14, .24), (k * 124, 0, .36), (k * 134, -4, .52), (k * 140, 6, .70)], .32, .22, 9, tip=.05),
