@@ -89,7 +89,7 @@ class Portrait:
     def teeth(s, g, up, n=7, dy=0.0):
         """a row of teeth as one clean curved plane with a cutting edge and an underside"""
         from mesh import grid
-        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 38); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1 + .24) if up > 0 else (y1 - .08, y0 - .10); bow = .05 * (a / am) ** 2
+        i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 38); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1 + .24) if up > 0 else (y1 - .08, y0 + .12); bow = .05 * (a / am) ** 2
         rows = np.array([np.stack([X, np.full(n, root), Z], 1), np.stack([X, cut + bow, Z], 1), np.stack([X * .80, cut + bow + (root - cut) * .16, Z - .15], 1)]); V, F = grid(rows, False, flip=up > 0); d = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); return s.loose(V, F, 'teeth', s.shapes[i[d]])
 
     def milk(s, up=.0, lo=.0, w=.075, h=.17, gap=.012, tilt=.05, gum=.10):
