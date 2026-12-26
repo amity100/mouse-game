@@ -147,6 +147,14 @@ class Tailor:
         """takes away the cloth of m (cut from the dummy) that lies hidden under another garment: fields = that garment's keep fields on the dummy"""
         f = np.min(np.stack(fields, 1), 1); i = m.A['id'][:, 0].round().astype(int); g = f[np.clip(i, 0, len(f) - 1)]; hid = (g[m.F] > margin).all(1); return m.keep(~hid)
 
+    def painted(s, m, f, name, out=.09):
+        """for the far model: a garment painted on another where the field f (per vertex of m) is positive. Two thin layers in a hundred triangles would only cut through each other"""
+        o = m.copy(); side = o.split(np.asarray(f, float)); o.M = np.where(side, mat(name), o.M); on = np.zeros(len(o.V)); on[np.unique(o.F[side])] = 1; o.V = o.V + o.N * (on * out)[:, None]; return o
+
+    def onecloth(s, m, fields, name, out=.09):
+        """painted() for two garments cut from the dummy. fields: the keep fields of the upper one"""
+        f = np.min(np.stack(fields, 1), 1); return s.painted(m, f[np.clip(m.A['id'][:, 0].round().astype(int), 0, len(f) - 1)], name, out)
+
     def waistcoat(s, name='vest', vneck=3.6, ease=.24, y1=None, seed=3, front=.36, open_=0.0, back='vest', slack=.5, over=None, points=True):
         """over: the shirt's surface (s.last) - the vest is laid outside it"""
         S = s.S; V = s.soft(8); az, y = S.az, S.y; b = s.belt; H = np.zeros(len(V)); T = lambda path, w, h, lean=0: ridge(-y, az * .034, [(-a, c * .034, d) for a, c, d in path], w, h, lean, wrap=360 * .034); ah = s.W0['shL'][1, 3] - 1.7
@@ -218,8 +226,8 @@ class Tailor:
             if p is not None: best = max(best, np.linalg.norm((np.array(p) - q)[[0, 2]]))
         return best
 
-    def hang(s, over, name, top, bottom, a0=-110, a1=110, cols=34, rows=22, gap=.10, flare=.35, folds=((-70, .5), (-38, .7), (-8, .5), (24, .75), (55, .6), (88, .5)), depth=.42, width=.62, corner=0.0, seed=5, wrap=False, rim=.09, cen=(0, -.1), swing=0.0, smoothx=2):
-        """a sheet that hangs from the waist over what is worn below: apron, skirt. Falls straight from the widest point, opens in cone folds"""
+    def hang(s, over, name, top, bottom, a0=-110, a1=110, cols=34, rows=22, gap=.10, flare=.35, folds=((-70, .5), (-38, .7), (-8, .5), (24, .75), (55, .6), (88, .5)), depth=.42, width=.62, corner=0.0, seed=5, wrap=False, rim=.09, cen=(0, -.1), swing=0.0, smoothx=2, belly=0.0, leg=None):
+        """a sheet that hangs from the waist over what is worn below: apron, skirt. Falls straight from the widest point, opens in cone folds. belly: room in front for a thigh that comes up"""
         T = [BVHTree.FromPolygons(m.V.tolist(), m.F.tolist()) for m in over]; A = np.linspace(a0, a1, cols, endpoint=not wrap); rng = np.random.RandomState(seed); Y = top + (bottom - top) * np.linspace(0, 1, rows) ** 1.12; R = np.zeros((rows, cols))
         for i, y in enumerate(Y):
             for j, a in enumerate(A): R[i, j] = s.outer(T, y, np.radians(a), cen, 1.0) + gap
@@ -228,15 +236,15 @@ class Tailor:
         u = (top - Y) / (top - bottom); R = R + (flare * u ** 1.3)[:, None]; H = np.zeros_like(R)
         for a, k in folds:
             j = rng.rand(3) - .5; c = a + (j[0] * 14) * u; w = width * (.35 + .65 * u) * (1 + j[1] * .3); d = np.abs((A[None] - c[:, None] + 180) % 360 - 180) * np.pi / 180 * R; H = np.maximum(H, np.clip(1 - d / w[:, None], 0, 1) * (depth * k * (1 + j[2] * .4) * u ** .8)[:, None])
-        R = R + H - depth * .22 * u[:, None]; yy = np.repeat(Y[:, None], cols, 1)
+        R = R + H - depth * .22 * u[:, None]; R = R + belly * np.exp(-((u - .28) / .22) ** 2)[:, None] * np.exp(-((A - (a0 + a1) / 2) / 55) ** 2)[None] if belly else R; yy = np.repeat(Y[:, None], cols, 1)
         if corner: yy = yy + corner * (np.abs(A[None] - (a0 + a1) / 2) / ((a1 - a0) / 2)) ** 3 * u[:, None]
-        P = np.stack([cen[0] + np.sin(np.radians(A))[None] * R, yy, cen[1] + np.cos(np.radians(A))[None] * R], -1); V, F = grid(P, wrap, flip=True); m = Mesh(V, F, mat(name)); m.A['uv'] = np.stack([np.repeat(u, cols), np.tile(np.radians(A), rows)], 1); m.A['W'] = s.hangweights(V, m.A['uv'][:, 1], over); 
+        P = np.stack([cen[0] + np.sin(np.radians(A))[None] * R, yy, cen[1] + np.cos(np.radians(A))[None] * R], -1); V, F = grid(P, wrap, flip=True); m = Mesh(V, F, mat(name)); m.A['uv'] = np.stack([np.repeat(u, cols), np.tile(np.radians(A), rows)], 1); m.A['W'] = s.hangweights(V, m.A['uv'][:, 1], over, leg or ('side' if name == 'apron' else 'hip'))
         if rim: m.rim(rim)
         return m
 
-    def hangweights(s, V, az, over=()):
+    def hangweights(s, V, az, over=(), leg='hip'):
         """skin of a hanging sheet: the waist to the hips, the front to the apron bones (they lie down on the thighs when these come up), below the knee it falls again"""
-        I = s.rig.idx; n = len(s.rig.names); W = np.zeros((len(V), n)); hy = s.W0['hipL'][1, 3]; ky = s.W0['kneeL'][1, 3]; y = V[:, 1]; lr = smooth(-1.3, 1.3, V[:, 0]); fr = smooth(-.35, .45, np.cos(az)); lo = smooth(ky + 1.35, ky + .05, y); up = np.tile(s.w(hips=1), (len(V), 1)); m = None
+        I = s.rig.idx; n = len(s.rig.names); W = np.zeros((len(V), n)); hy = s.W0['hipL'][1, 3]; ky = s.W0['kneeL'][1, 3]; y = V[:, 1]; lr = smooth(-.85, .85, V[:, 0]); fr = smooth(-.35, .45, np.cos(az)); lo = smooth(ky + .45, ky - .75, y); up = np.tile(s.w(hips=1), (len(V), 1)); m = None
         for o in over:                                                                      # the leg of the trousers (or the leg itself) right under it
             if any((o.A['W'][:, I[b]] > .3).any() for b in ('hipL', 'hipR')): m = o
         if m is not None:
@@ -245,7 +253,7 @@ class Tailor:
                 h, nn, f, d = T.find_nearest(Vector(p)); t = m.F[f]; e = 1 / (np.linalg.norm(m.V[t] - np.array(h), axis=1) + .02); up[i] = (m.A['W'][t] * e[:, None]).sum(0) / e.sum()
             for S in 'LR': up[:, I['hip' + S]] += up[:, I['kneeH' + S]] + up[:, I['knee' + S]]; up[:, I['kneeH' + S]] = up[:, I['knee' + S]] = 0
             mid = np.exp(-(V[:, 0] / .75) ** 2)[:, None]; sw = up.copy(); l_, r_ = [[I[b + S] for b in ('hipH', 'hip')] for S in 'LR']; sw[:, l_], sw[:, r_] = (up[:, l_] + up[:, r_]) / 2, (up[:, l_] + up[:, r_]) / 2; up = up * (1 - mid) + sw * mid; up /= up.sum(1, keepdims=True)
-        for S, k in (('L', lr), ('R', 1 - lr)): W[:, I['apron' + S]] = k * fr * (1 - lo); W[:, I['apronK' + S]] = k * fr * lo; W[:, I['hip' + S]] = k * (1 - fr) * (1 - lo * .7); W[:, I['knee' + S]] = k * (1 - fr) * lo * .7
+        for S, k in (('L', lr), ('R', 1 - lr)): W[:, I['apron' + S]] = k * fr * (1 - lo); W[:, I['apronK' + S]] = k * fr * lo; W[:, I[leg + S]] = k * (1 - fr) * (1 - lo * .7); W[:, I['knee' + S]] = k * (1 - fr) * lo * .7
         dn = smooth(hy - .6, hy - 2.6, y)[:, None]; W = up * (1 - dn) + W * dn; return W / W.sum(1, keepdims=True)
 
     def sash(s, over, name, y, h=.9, gap=.12, n=22, cen=(0, -.1), thick=.12, sink=0.0, bones=None):

@@ -26,14 +26,15 @@ export function makeCast(models, people = []) {
     handC: (o) => H('porter', { palette: { shirt: 0x8c9a86, vest: 0x4a4038 }, ...o }),
     // ---- waiters
     waiterA: (o) => H('waiter', o), waiterK: (o) => H('waiterK', o),
-    waiterB: (o) => H('waiter', { head: 'waiterK', palette: { hair: 0x6b4327, brow: 0x5a3820 }, iris: 0x4f7a8f, ...o }), waiterC: (o) => H('waiter', { head: 'cookC', scale: 0.97, ...o }),      // (the pass: between kitchen and hall)
-    waiterR: (o) => H('waiter', { palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
-    waiterS: (o) => H('waiterK', { palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
-    waiterT: (o) => H('waiter', { head: 'cookC', palette: { vest: 0x8f1722, apron: 0x9c1a26, string: 0x9c1a26 }, ...o }),
+    waiterB: (o) => H('waiter', { head: 'waiterK', palette: { hair: 0x6b4327, brow: 0x5a3820 }, iris: 0x4f7a8f, ...o }), waiterC: (o) => H('waiterT', { palette: { apron: 0x7e2c46, string: 0x7e2c46 }, scale: 0.98, ...o }),      // (the pass: between kitchen and hall)
+    waiterR: (o) => H('waiter', { palette: { vest: 0x562a40, apron: 0x7e2c46, string: 0x7e2c46 }, ...o }),
+    waiterS: (o) => H('waiterK', { palette: { vest: 0x562a40, apron: 0xe2d3b8, string: 0xe2d3b8 }, ...o }),
+    waiterT: (o) => H('waiterT', o),        // the man with the tray: black waves, a moustache, a cream apron
+    waitress: (o) => H('waitress', o),      // aubergine waistcoat and long skirt, a cream apron with a great bow, curls pinned up with a red flower
     // ---- the hall
     lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', o),
     ladyHat: (o) => H('ladyHat', o), manHat: (o) => H('manHat', o), uncle: (o) => H('uncle', o), youth: (o) => H('youth', o),
   };
 }
 /** everybody with a name of their own, in the order of the contact sheets */
-export const EVERYBODY = ['chef', 'cookA', 'cookB', 'cookC', 'rosa', 'beppe', 'cookF', 'pastry', 'waiterA', 'waiterK', 'porter', 'cleaner', 'handA', 'handB', 'lady', 'gent', 'nonna', 'elder', 'youth', 'ladyHat', 'manHat', 'uncle', 'baby'];
+export const EVERYBODY = ['chef', 'cookA', 'cookB', 'cookC', 'rosa', 'beppe', 'cookF', 'pastry', 'waiterA', 'waiterK', 'waiterT', 'waitress', 'porter', 'cleaner', 'handA', 'handB', 'lady', 'gent', 'nonna', 'elder', 'youth', 'ladyHat', 'manHat', 'uncle', 'baby'];

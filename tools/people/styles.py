@@ -65,6 +65,12 @@ def tousled(p, seed=11, vol=1.0):
     return tag(L, 'hair')
 
 
+def comma(c, n, u, k, rad, th=.32, turn=265, start=-70, grow_=.35):
+    """one fat curl. c: its foot, n: away from the scalp, u: which way it rolls -> (v, f)"""
+    w = np.cross(n, u); a = np.radians(np.linspace(start, start + turn, 6)); q = np.linspace(0, 1, 6); R = rad * (1 - .45 * q); m = c + n * rad * .55 + u * rad * .25; P = m + np.cos(a)[:, None] * u * R[:, None] + np.sin(a)[:, None] * n * R[:, None] + w * (k * grow_ * (q - .5))[:, None]; N = H.nrm(P - m - w * (k * grow_ * (q - .5))[:, None] + 1e-6)
+    return tube(P, N, rad * np.interp(q, [0, .3, .75, 1], [.70, .92, .74, .30]), th * np.interp(q, [0, .3, .75, 1], [.7, 1, .85, .35]), 5)
+
+
 def curls(p, seed=5, r=1.0, front=True, rows=((86, 3, .62), (68, 8, .66), (48, 12, .62), (28, 13, .54), (8, 11, .46), (-12, 8, .36)), low=-26, second=.34):
     """a mop of fat curls: each one a thick comma that springs from the scalp and rolls back to it, every row lying over the next"""
     s = p.sc; g = np.random.RandomState(seed); pts = p.spec['scalp']['pts']; out = []; pick = lambda: 'hair2' if g.rand() < second else 'hair'

@@ -39,7 +39,7 @@ function normals(P, F, nv, nf) {
 
 const SKIN = 1, HAIR = 2;
 /** what the clothes are made of (src/engine/paint.js: KIND) */
-const STUFF = (name, kind, metal) => (kind === SKIN ? 12 : kind === HAIR ? 15 : metal > 0.5 ? 0 : /straw|basket/.test(name) ? 10 : /shoe|clog|sole|belt|button|petal|leaf|gold|pearl|mouth|tooth|teeth|tongue|lash|lip|glass|bow$/.test(name) ? 15 : 9);
+const STUFF = (name, kind, metal) => (kind === SKIN ? 12 : kind === HAIR ? 15 : metal > 0.5 || /shoe|sole|welt|boot|rubber/.test(name) ? 0 : /clog/.test(name) ? 3 : /straw|basket/.test(name) ? 10 : /belt|button|petal|leaf|gold|pearl|mouth|tooth|teeth|tongue|lash|lip|glass|bow$/.test(name) ? 15 : 9);
 /** a part's materials with the colours this person wears: palette { material: 0xrrggbb | { color, rough, metal } } */
 function dress(part, palette) {
   return part.mats.map(([name, hex, rough, metal, kind]) => { const o = palette[name], c = o === undefined ? parseInt(hex, 16) : typeof o === 'object' ? o.color ?? parseInt(hex, 16) : o; _c.set(c); return { name, r: _c.r, g: _c.g, b: _c.b, rough: (typeof o === 'object' && o.rough) || rough, metal: (typeof o === 'object' && o.metal) ?? metal, kind }; });

@@ -13,7 +13,7 @@ MAT = dict(
     skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), gum=(0xd07c78, .42, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
     hair=(0x3c2822, .5, 0, 'hair'), hair2=(0x5a3c2c, .5, 0, 'hair'), beard=(0x3c2822, .55, 0, 'hair'), brow=(0x32221e, .55, 0, 'hair'), lash=(0x221818, .6, 0, 'cloth'), white=(0xf4eee6, .3, 0, 'hard'), iris=(0x2a1810, .25, 0, 'hard'),
     shirt=(0xe6e0d6, .85, 0, 'cloth'), collar=(0xeee9e0, .85, 0, 'cloth'), cuff=(0xeee9e0, .85, 0, 'cloth'), jacket=(0xe6e0d6, .85, 0, 'cloth'), vest=(0x2a2a32, .8, 0, 'cloth'), trousers=(0x33333d, .85, 0, 'cloth'), apron=(0x8e1c2c, .85, 0, 'cloth'), string=(0x8e1c2c, .85, 0, 'cloth'),
-    dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
+    dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), ribbon=(0xa02438, .7, 0, 'cloth'), skirt=(0x5c3050, .85, 0, 'cloth'), stocking=(0x4a3440, .7, 0, 'cloth'), lapel=(0x2a2c38, .8, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
     shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), lace=(0x8c8074, .8, 0, 'cloth'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
@@ -45,19 +45,21 @@ def lift(m, under, gap=.03, whole=False, up=.8, soft=3):
 
 THIN = ('apron', 'bib', 'tail', 'straps', 'kerchief', 'towel', 'frill', 'frills', 'bow at the back', 'buttons')      # cloth with two sides: nothing to push out
 FAR = ('collar', 'chest', 'bow', 'straps', 'towel', 'neck')                    # small pieces the far model must not lose
-WEIGH = {'collar': 3, 'shoes': 3, 'clogs': 3, 'trousers': .35, 'trunk': 2, 'apron': 3, 'bib': 2, 'kerchief': 5, 'bow at the back': 4, 'skirt': 2, 'bodice': 2}
+WEIGH = {'collar': 3, 'shoes': 3, 'clogs': 3, 'trousers': .35, 'trunk': 2, 'apron': 3, 'bib': 2, 'kerchief': 5, 'bow at the back': 4, 'turnups': 2, 'skirt': 2, 'bodice': 2}
 OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls'), 'trousers': ('vest', 'apron'), 'vest': ('apron', 'sash')}                   # what lies on what, where nobody has said so
-LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 30, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
+LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 60, 'turnups': 32, 'rolls': 40, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
 
 
 class Outfit:
     """what somebody wears, piece by piece, each with its own number of triangles per level"""
-    def __init__(s, T): s.T, s.P, s.n, s.on = T, {}, {}, []
-    def add(s, name, m, hi=None, mid=None, lo=None, on=(), gap=.03, whole=False):
-        """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level. on: the pieces it lies on (it is lifted out of them at every level)"""
+    def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least = T, {}, {}, [], {}, {}
+    def add(s, name, m, hi=None, mid=None, lo=None, on=(), gap=.03, whole=False, far=None, least=None):
+        """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level. on: the pieces it lies on (it is lifted out of them at every level). far: another mesh for the far model; least: its triangles there, at least"""
         if isinstance(m, (list, tuple)): m = join(list(m))
         full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub')}; s.P[name] = m; s.n[name] = [min(hi, full), min(mid, full), min(lo, full)]
         if on: s.on.append((name, on, gap, whole))
+        if far is not None: far.A = {k: a for k, a in far.A.items() if k in ('W', 'blush', 'stub')}; s.far[name] = far
+        if least: s.least[name] = least
         return m
     def small(s, name, m, mid=0, **k): return s.add(name, m, None, mid, 0, **k)
     def body(s, budget=(None, None, None)):
@@ -83,12 +85,12 @@ class Outfit:
 
     def distant(s, budget):
         """the pieces of the far model: arms and hands from rings, every other piece as many triangles as its shape needs"""
-        P = {a: s.P[a].copy().plain(False) for a, c in s.n.items() if c[2] or a in FAR}; l = {}
+        P = {a: s.far.get(a, s.P[a]).copy().plain(False) for a, c in s.n.items() if c[2] or a in FAR}; l = {}
         for a in ('gloves', 'hands', 'arms', 'skin'):
             if a not in P or s.T.rig.size != 1 or (a == 'arms' and 'gloves' in P): continue
             m = P.pop(a); t = far.along(s.T, m); t0 = float(np.quantile(t[t > -.5], .02)) if a != 'skin' else .34; l[a] = far.arms(s.T, m, t0, fat=.05 if a == 'gloves' else 0)
             if a == 'skin': P['trunk'] = m.keep(~(t[m.F] > .46).all(1))
-        n = far.share(P, budget - sum(len(m.F) for m in l.values()), LEAST, weigh=WEIGH)
+        n = far.share(P, budget - sum(len(m.F) for m in l.values()), {**LEAST, **s.least}, weigh=WEIGH)
         for a, m in P.items(): l[a] = PT.thin(m, n[a], borderw=6); l[a] = l[a] if a in THIN else far.refit(l[a], m, 4, .25)
         for a in s.n: s.n[a][2] = len(l[a].F) if a in l else 0
         for a in l:

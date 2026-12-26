@@ -265,9 +265,11 @@ export class Human {
       const S = i ? 'R' : 'L', s = i ? -1 : 1, a = this.j.arms[i], l = this.j.legs[i]; half(B['shH' + S], a.sh); half(B['elH' + S], a.el); half(B['hipH' + S], l.hip); half(B['kneeH' + S], l.knee);
       // the forearm turns with the hand, more and more towards the wrist
       const q = a.hand.quaternion, mid = -s * 1.35; let tw = 2 * Math.atan2(q.y, q.w); while (tw < mid - Math.PI) tw += Math.PI * 2; while (tw > mid + Math.PI) tw -= Math.PI * 2; B['foA' + S].rotation.y = tw / 3; B['foB' + S].rotation.y = tw * 2 / 3;
-      // the apron lies on the thigh when this comes up, and falls again from the knee; how far it swings is up to whoever moves it
-      const d = _v5.set(0, -1, 0).applyQuaternion(l.hip.quaternion), th = Math.atan2(d.z, Math.max(-d.y, -0.6)), base = -clamp(Math.max(0, th) * 0.62 + Math.min(0, th) * 0.12, -0.3, 1.5), swing = clamp(B['apron' + S].rotation.x - base, -0.35, th > 0.15 ? 0.05 : 0.3), [A, K] = this.ap[i];
-      const x = Math.max(0, th); A.rotation.set(-(x * (0.8 + 0.2 * smooth((x - 0.4) / 0.6)) + Math.min(0, th) * 0.3) + swing * 0.7, 0, Math.asin(clamp(d.x, -1, 1)) * 0.55); K.rotation.x = x * smooth((x - 0.5) / 0.7) - swing * 0.4;
+      const sd = B['side' + S]; if (sd) { const f = _v5.set(0, -1, 0).applyQuaternion(l.hip.quaternion), back = smooth(-Math.atan2(f.z, Math.max(-f.y, -0.6)) / 0.25); sd.quaternion.identity().slerp(l.hip.quaternion, 1 - 0.7 * back); }      // (the sides of an apron: forward with the thigh, hardly back with it)
+      // the apron lies on the thigh when this comes up, and falls again from the knee; how far it swings is up to whoever moves it. It is one cloth: the leg that steps forward takes the other half along
+      const e = _v5.set(0, -1, 0).applyQuaternion(this.j.legs[1 - i].hip.quaternion), ahead = Math.atan2(e.z, Math.max(-e.y, -0.6)) * 0.66;
+      const d = _v5.set(0, -1, 0).applyQuaternion(l.hip.quaternion), own = Math.atan2(d.z, Math.max(-d.y, -0.6)), th = Math.max(own, Math.min(ahead, 0.62)), base = -clamp(Math.max(0, own) * 0.62 + Math.min(0, own) * 0.12, -0.3, 1.5), swing = clamp(B['apron' + S].rotation.x - base, -0.35, th > 0.15 ? 0.05 : 0.3), [A, K] = this.ap[i];
+      const x = Math.max(0, th); A.rotation.set(-(x * (0.88 + 0.12 * smooth((x - 0.2) / 0.5)) + Math.min(0, th) * 0.3) + swing * 0.7, 0, Math.asin(clamp(d.x, -1, 1)) * 0.55); K.rotation.x = x * smooth((x - 0.5) / 0.7) - swing * 0.4;
     }
   }
   /** after a shoulder / elbow has been posed (by angles or by IK): collar bone and the volume-keeping helpers */
