@@ -8,7 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ratRig, HS } from './rig.mjs';
-import { clayBody, cageBody, clayHead, cageHead, clayJaw, clayKnot } from './sculpt.mjs';
+import { clayBody, cageBody, clayArm, cageArm, clayHead, cageHead, clayJaw, clayKnot } from './sculpt.mjs';
 import { meshSculpt, smoothField } from '../sculpt/mesher.mjs';
 import { mPoint, mInv } from '../sculpt/sdf.mjs';
 import { leftHalf } from './half.mjs';
@@ -25,6 +25,7 @@ const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).to
 const hash = crypto.createHash('sha1'); for (const f of ['sculpt.mjs', 'rig.mjs', '../sculpt/sdf.mjs', '../sculpt/mesher.mjs']) hash.update(fs.readFileSync(path.join(here, f))); const key = hash.digest('hex').slice(0, 12);
 const cacheDir = path.join(os.tmpdir(), 'topo-rat-cache'); fs.mkdirSync(cacheDir, { recursive: true });
 
+const rig = ratRig(), iHead = mInv(rig.world('head')), toHead = (p) => mPoint(iHead, p).map((v) => v / HS);
 /** the dense mesh of a clay, with the bone weights of its cage (W: per vertex, all bones) */
 function clay(name, make, cage, cell, smooth = 5) {
   const file = path.join(cacheDir, `${name}-${key}-${cell}.json`);
@@ -36,21 +37,49 @@ function clay(name, make, cage, cell, smooth = 5) {
   fs.writeFileSync(file, JSON.stringify(o)); lap(`${name}: ${m.index.length / 3} triangles of clay`);
   return { ...m, W, nb };
 }
+/**
+ * The trunk's weights. The back: hips, loin, spine, chest, neck, each joint shared by its two neighbours. A leg (from the cage) moves only its own side, up to the
+ * top of the haunch; the shoulder blade is a plate on the ribs. And the underside hangs on bones of its own: below half its height, what a bone of the back moves
+ * goes over to the soft bone under it.
+ */
+const KEEL = [['hips', 'keelC'], ['loin', 'keelB'], ['spine', 'belly'], ['chest', 'keelA'], ['neck', 'neck']], JOINT = [-0.23, -0.07, 0.1];          // (the neck: as much as the scarf that lies there, parts.mjs)
+const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function trunkSkin(m) {
+  if (m.done) return m; m.done = true; const P = KEEL.map((q) => q.map((n) => rig.index(n))), leg = rig.bones.map((b) => (/^(hip|hipH|knee|kneeH)[LR]$/.test(b.name) ? (b.name.endsWith('L') ? 1 : -1) : 0)), nb = m.nb, w = new Float64Array(nb), iS = [rig.index('scapL'), rig.index('scapR')];
+  for (let v = 0; v < m.nv; v++) {
+    const x = m.position[v * 3], y = m.position[v * 3 + 1], z = m.position[v * 3 + 2]; w.fill(0); let rest = 1;
+    for (let b = 0; b < nb; b++) if (leg[b]) { w[b] = m.W[v * nb + b] * sst(0.055, 0.15, x * leg[b]) * (1 - sst(0.4, 0.56, y)); rest -= w[b]; }
+    for (const s of [1, -1]) { const r = Math.hypot((x * s - 0.13) / 0.1, (y - 0.54) / 0.2, (z - 0.09) / 0.17), k = rest * 0.85 * (1 - sst(0.75, 1.35, r)); w[iS[s > 0 ? 0 : 1]] = k; rest -= k; }
+    let up = 1; const k = 1 - sst(0.2, 0.47, y); for (let q = 0; q < 5; q++) { const next = q < 3 ? sst(JOINT[q] - 0.085, JOINT[q] + 0.085, z) : q === 3 ? sst(0.2, 0.34, z) * (0.1 + 0.42 * sst(0.64, 0.36, y)) : 0, here = rest * (up - next); up = next; w[P[q][0]] += here * (P[q][0] === P[q][1] ? 1 : 1 - k); if (P[q][0] !== P[q][1]) w[P[q][1]] += here * k; }
+    for (let b = 0; b < nb; b++) m.W[v * nb + b] = w[b];
+  } return m;
+}
+/** the neck: a tube from deep inside the chest to the skull. Its lower end stays with the chest, its upper end goes with the head, evenly in between: bent by a right angle (upright, looking ahead) the nape is one long curve */
+function nape(m) {
+  if (m.nape) return m; m.nape = true; const O = [0, 0.46, 0.25], A = [0, 0.7217, 0.6922], iC = rig.index('chest'), iN = rig.index('neck'), iH = rig.index('head');
+  for (let v = 0; v < m.nv; v++) {
+    const p = [m.position[v * 3], m.position[v * 3 + 1], m.position[v * 3 + 2]], h = toHead(p), k = sst(0.05, -0.03, h[2]); if (k <= 0) continue;
+    const d = [p[0], p[1] - O[1], p[2] - O[2]], s = d[1] * A[1] + d[2] * A[2], r = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - s * s)), head = Math.max(sst(0.08, 0.2, s), sst(0.145, 0.185, r) * sst(0, 0.08, s)), neck = sst(-0.03, 0.09, s) * (1 - head);
+    for (let b = 0; b < m.nb; b++) m.W[v * m.nb + b] *= 1 - k; m.W[v * m.nb + iH] += k * head; m.W[v * m.nb + iN] += k * neck; m.W[v * m.nb + iC] += k * (1 - head - neck);
+  } return m;
+}
 const wOf = (m, v) => { const o = []; for (let b = 0; b < m.nb; b++) { const w = m.W[v * m.nb + b]; if (w > 0.01) o.push([b, w]); } return o; };
 
-const rig = ratRig(), iHead = mInv(rig.world('head')), toHead = (p) => mPoint(iHead, p).map((v) => v / HS);
 const mirrorW = (w) => w.map(([b, x]) => [rig.index(mirrorBone(rig.bones[b].name)), x]);
 
 const solids = {};
 function model(name, o) {
   const S = new Soup(rig), R = rng(77), luck2 = () => [R(), R()];
   // ---------------------------------------------------------------- trunk
-  const mb = clay('body', clayBody, cageBody, 0.0165), cb = chisel(mb, { planes: o.body, cls: (a, b, c, x) => (x >= 0 ? 1 : 0), compact: 0.03, minEdge: o.weld, move: 0.04, log: name + ' body', weight: (x, y, z) => (Math.abs(x) < 0.1 && y < 0.2 ? 0.6 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders; none crosses the middle line: the spine is an edge)
+  const mb = trunkSkin(clay('body', clayBody, cageBody, 0.0165)), cb = chisel(mb, { planes: o.body, cls: (a, b, c, x) => (x >= 0 ? 1 : 0), compact: 0.03, minEdge: o.weld, move: 0.04, log: name + ' body', seeds: o.lo ? LOBELLY : BELLY, weight: (x, y, z) => (Math.abs(x) < 0.13 && y < 0.24 ? 1 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders; none crosses the middle line: the spine is an edge)
   S.name('body');
   for (const p of cb.polys) { const r = luck2(), cc = coat(p.c, p.n, r); S.poly(p.loop.map((v) => { const q = cb.pos.get(v); return { p: q, n: [mb.normal[v * 3], mb.normal[v * 3 + 1], mb.normal[v * 3 + 2]], w: wOf(mb, v), c: mix(cc, coat(q, p.n, r), 0.3), ao: mb.misc[v * 4] / 255, rough: 0.9, fur: 0.5 }; }), { n: p.n, tone: R() }); }
+  // ---------------------------------------------------------------- arms (the left one, mirrored)
+  const ma = clay('arm', clayArm, cageArm, 0.0125, 3), ca = chisel(ma, { planes: o.arm, compact: 0.04, minEdge: o.weld * 0.75, move: 0.03, log: name + ' arm', weight: (x, y, z) => (x < 0.1 ? 0.6 : 1) }); S.name('arms');
+  for (const p of ca.polys) for (const s of [1, -1]) { const r = luck2(), cc = coat(p.c, p.n, r), n = [s * p.n[0], p.n[1], p.n[2]], cs = p.loop.map((v) => { const q = ca.pos.get(v), w = wOf(ma, v); return { p: [s * q[0], q[1], q[2]], n: [s * ma.normal[v * 3], ma.normal[v * 3 + 1], ma.normal[v * 3 + 2]], w: s > 0 ? w : mirrorW(w), c: mix(cc, coat(q, p.n, r), 0.3), ao: ma.misc[v * 4] / 255, rough: 0.9, fur: 0.5 }; }); S.poly(s > 0 ? cs : cs.reverse(), { n, tone: R() }); }
   // ---------------------------------------------------------------- head (half, mirrored) and jaw
   for (const [part, make, cage, cell, K] of [['head', clayHead, cageHead, 0.0105, o.head], ['jaw', clayJaw, null, 0.0085, o.jaw]]) {
-    const m = leftHalf(clay(part, make, cage, cell, 3)), cut = chisel(m, { planes: K, cls: (a) => m.mat[a * 4], compact: 0.05, minEdge: cell * (o.lo ? 3 : 1.6), move: cell * 2.4, sym: true, log: name + ' ' + part, weight: (x, y, z) => { const h = toHead([x, y, z]); return part === 'jaw' ? 1 : h[2] < -0.02 ? 0.75 : 1 + 0.5 * Math.max(0, Math.min(1, (h[2] - 0.05) / 0.1)) + (h[2] > 0.23 && h[1] < 0.0 ? 0.7 : 0); } }); S.name(part);
+    const whole = clay(part, make, cage, cell, 3), m = leftHalf(part === 'head' ? nape(whole) : whole), cut = chisel(m, { planes: K, cls: (a) => m.mat[a * 4], compact: 0.05, minEdge: cell * (o.lo ? 3 : 1.6), move: cell * 2.4, sym: true, log: name + ' ' + part, weight: (x, y, z) => { const h = toHead([x, y, z]); return part === 'jaw' ? 1 : h[2] < -0.02 ? 0.75 : 1 + 0.5 * Math.max(0, Math.min(1, (h[2] - 0.05) / 0.1)) + (h[2] > 0.23 && h[1] < 0.0 ? 0.7 : 0); } }); S.name(part);
     for (const p of cut.polys) {
       const r = luck2(), h = toHead(p.c), kind = ['fur', 'nose', 'mouth', 'skin', 'socket', 'pad'][p.cls], tone = R(), neck = part === 'head' && h[2] < -0.02 && (h[1] < -0.02 || h[2] < -0.11); let n = p.n; if (Math.abs(n[0]) < 0.12 && p.loop.filter((v) => Math.abs(cut.pos.get(v)[0]) < 1e-5).length > 1) { const l = Math.hypot(n[1], n[2]); n = [0, n[1] / l, n[2] / l]; }
       const col = (q) => (kind === 'nose' ? luck(C.nose, r, 0.08, 0.2) : kind === 'mouth' ? C.mouth : kind === 'socket' ? mix(C.dusk, C.ash, 0.35) : kind === 'pad' ? luck(C.white, r, 0.05, 0.2) : part === 'jaw' ? luck(mix(C.cream, C.sand, 0.25), r, 0.08, 0.2) : neck ? coatNeck(q, p.n, r) : coatHead(toHead(q), p.n, r));
@@ -59,22 +88,28 @@ function model(name, o) {
     }
   }
   // ---------------------------------------------------------------- the rest
-  if (!solids.b) { solids.b = clayBody(); solids.h = clayHead(); }
-  const solid = (x, y, z) => Math.min(solids.b.dist(x, y, z), solids.h.dist(x, y, z));
+  if (!solids.b) { solids.b = clayBody(); solids.h = clayHead(); solids.a = clayArm(); }
+  const solid = (x, y, z) => Math.min(solids.b.dist(x, y, z), solids.h.dist(x, y, z), solids.a.dist(Math.abs(x), y, z));
   S.name('ears'); ears(S, BOX, o.ears);
   S.name('hands'); hands(S, BOX, o.digits); S.name('feet'); feet(S, BOX, o.digits);
   S.name('tail'); tail(S, BOX, o.tail);
   S.name('scarf'); const rows = band(S, BOX, solid, o.band);
   { const m = clay('knot', clayKnot, null, 0.0065, 2), cut = chisel(m, { planes: o.knot, compact: 0.05, minEdge: 0.011, move: 0.014, log: name + ' knot' }); S.name('knot'); for (const p of cut.polys) { const r = luck2(); S.poly(p.loop.map((v) => { const ao = m.misc[v * 4] / 255; return { p: cut.pos.get(v), n: [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], w: [[rig.index('knot'), 1]], c: luck(mix(C.scarfFold, mix(C.scarf, C.scarfLit, 0.35), Math.max(0, Math.min(1, (ao - 0.35) / 0.5))), r, 0.1, 0.2), ao, rough: 0.8, thin: 0.2, clean: 0.55 }; }), { n: p.n, tone: R() }); } }
   S.name('lids'); lids(S, BOX, o.lids); S.name('mouth'); mouth(S, BOX, (x, y, z) => solids.h.dist(x, y, z)); if (o.whiskers) { S.name('whiskers'); whiskers(S, BOX, o.whiskers); }
-  S.name('tufts'); tufts(S, { body: mb, head: clay('head', clayHead, cageHead, 0.0105, 3), wOf, toHead, solid, rows, lo: !!o.lo });
+  S.name('tufts'); tufts(S, { body: mb, arm: ma, mirrorW, head: nape(clay('head', clayHead, cageHead, 0.0105, 3)), wOf, toHead, solid, rows, lo: !!o.lo });
   { const b = {}; for (const [q, n] of insideOut(S)) { b[q] = b[q] || [0, 0]; b[q][0]++; b[q][1] += n; } for (const q in b) lap(`   INSIDE OUT? ${q}: ${b[q][0]} pieces, ${b[q][1]} triangles`); }
   S.tidy(); lap(`${name}: ${S.tris} triangles   ` + Object.entries(S.count).map(([k, v]) => k + ' ' + v).join(', '));
   return S;
 }
 
-const near = model('rat', { body: 196, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
-const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 116, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
+/** places that get a plane of their own, whatever the chisel thinks: the underside is almost flat on all fours, but upright it has to bend into a belly; the fold of the groin */
+const BELLY = [], LOBELLY = []; { const both = (l, x, y, z) => { l.push([x, y, z], [-x, y, z]); };
+  for (const [x, z] of [[0.045, 0.27], [0.11, 0.22], [0.05, 0.15], [0.115, 0.1], [0.045, 0.03], [0.105, -0.03], [0.05, -0.09], [0.1, -0.15], [0.045, -0.21], [0.1, -0.27], [0.05, -0.34]]) both(BELLY, x, 0.09, z);
+  for (const [x, y, z] of [[0.19, 0.34, -0.03], [0.19, 0.22, 0.02], [0.2, 0.52, -0.08], [0.17, 0.5, 0.06]]) both(BELLY, x, y, z);
+  for (const [x, z] of [[0.06, 0.24], [0.07, 0.08], [0.07, -0.08], [0.06, -0.24]]) both(LOBELLY, x, 0.09, z); }
+
+const near = model('rat', { body: 256, arm: 34, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
+const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 118, arm: 15, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }
 else {

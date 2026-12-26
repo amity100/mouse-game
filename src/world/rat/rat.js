@@ -241,7 +241,7 @@ export class Mouse {
     }
     if (hold > 0.001) {
       _w.set(l ? p.gLx : p.gRx, l ? p.gLy : p.gRy, l ? p.gLz : p.gRz); if (own < 0.5) { this.cheese.updateMatrix(); _w.applyMatrix4(this.cheese.matrix); } _w.applyQuaternion(QD).add(PD);
-      const b = -limb(_j, _w, A.a, A.b, s * 0.9, -0.35, -0.5, true); q2.copy(QA).invert().multiply(QU); q1.slerp(q2, hold); be = lerp(be, b, hold);
+      const b = -limb(_j, _w, A.a, A.b, s * 0.62, -0.85, -0.3, true); q2.copy(QA).invert().multiply(QU); q1.slerp(q2, hold); be = lerp(be, b, hold);
     }
     sh.quaternion.copy(q1); el.quaternion.setFromAxisAngle(AX, be); hand.quaternion.copy(q5); grip.quaternion.setFromAxisAngle(AX, gx); gt.quaternion.setFromAxisAngle(AX, tx);
     B['shH' + L].quaternion.copy(R['shH' + L].q).slerp(sh.quaternion, 0.5); B['elH' + L].quaternion.copy(R['elH' + L].q).slerp(el.quaternion, 0.5);
@@ -279,7 +279,12 @@ export class Mouse {
     this.whisk.target = clamp(-_t.y * 0.002, -0.3, 0.3); this.whisk.step(dt); this.jig.target = clamp(-_t.y * 0.002, -0.4, 0.4); const q = Math.sin(this.time * 34) * 0.05 * (0.25 + p.nose), j = clamp(this.jig.x, -0.6, 0.6);
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, L = i ? 'R' : 'L'; B['whisk' + L].quaternion.setFromEuler(_e.set(this.whisk.x * 0.8 + q, s * (0.42 * clamp(sp) - p.whis * 0.4 + q), s * this.whisk.x * 0.3, 'YXZ')); const c = B['cheek' + L], r = R['cheek' + L].p; c.position.set(r.x + s * 0.02 * p.cheek + s * 0.006 * Math.max(0, p.smile), r.y + 0.016 * j + 0.012 * p.smile - 0.004 * sp, r.z - 0.006 * sp); c.scale.setScalar(1 + 0.16 * p.cheek); }
     // the breath: the belly goes in and out, the ribs a little
-    this.breathe += dt * TAU * lerp(1.1, 4.6, clamp(p.pant)); this.bel.target = clamp(-I.acc * 0.0, -0.1, 0.1); const b = Math.sin(this.breathe) * (0.35 + 0.9 * p.pant) * p.breath; B.belly.position.copy(R.belly.p); B.belly.position.y += -0.011 * b + 0.05 * clamp(this.bel.x, -0.4, 0.4); B.belly.scale.setScalar(1 + 0.05 * b);
+    this.breathe += dt * TAU * lerp(1.1, 4.6, clamp(p.pant)); this.bel.target = clamp(-I.acc * 0.0, -0.1, 0.1); const b = Math.sin(this.breathe) * (0.35 + 0.9 * p.pant) * p.breath; this.sag(-0.011 * b);
+  }
+  /** the soft underside: it hangs where the weight of the world pulls it. On all fours: down. Upright the breast lies in and the belly is a pear; on his back or head down it slides the other way. (KEEL: how far each part goes towards the back when he stands up) */
+  sag(breath) {
+    const B = this.B, R = this.rest; q1.setFromRotationMatrix(_m.extractRotation(this.root.matrixWorld)).multiply(this.pivot.quaternion); q2.copy(q1).multiply(QH).invert(); _v.set(0, -1, 0).applyQuaternion(q2); q2.copy(q1).multiply(QC).invert(); _w.set(0, -1, 0).applyQuaternion(q2); const j = clamp(this.bel.x, -0.4, 0.4);
+    for (let i = 0; i < 4; i++) { const K = KEEL[i], b = B[K[0]], r = R[K[0]].p, f = i / 3, y = 1 + lerp(_v.y, _w.y, f), z = lerp(_v.z, _w.z, f), k = ss(0.1, 1.05, y) + 0.3 * ss(1.1, 2, y); b.position.set(r.x, r.y + K[1] * k + K[3] * max(0, z) * k + (breath + 0.05 * j) * K[4], r.z + (K[2] + 0.02 * z) * k); }
   }
   /** eyes, lids, brows, jaw, tongue, nose */
   features(dt, p, lookX, lookY, lw, hold) {
@@ -326,6 +331,8 @@ function limb(J, W, a, b, px, py, pz, back) {
   return Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
 }
 const R0 = (u) => 0.5 + 0.5 * Math.cos(TAU * (u - 0.48));          // (longest in the long flight of each bound)
+/** the soft underside, from the groin to the breast: bone, how far it lies in when he stands up, how far it slides, how much further when he hangs head down, its share of the breath */
+const KEEL = [['keelC', 0.12, 0.0, 0.05, 0.4], ['keelB', 0.0, 0.0, 0.06, 0.9], ['belly', 0.1, 0.0, -0.02, 1], ['keelA', 0.15, 0.0, -0.06, 0.6]];
 /** how much the common steering layer (nose first, hind end after, the lean) does in a state */
 const STEER = { run: 1, air: 1, carry: 1, slide: 1, squeeze: 0.6, surf: 0.25, caught: 0, thrown: 0, hang: 0, climb: 0, roll: 0, tumble: 0, flat: 0 };
 const SIDES = [['L', 1], ['R', -1]], AX = new THREE.Vector3(1, 0, 0);

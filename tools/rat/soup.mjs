@@ -3,6 +3,16 @@
 import zlib from 'node:zlib';
 import { earcut3, norm3, cross3 } from './planes.mjs';
 
+/** the same polygon cut into rounder triangles (edges turned until no angle opposite an edge is too wide): a plane bends when he moves, and long splinters would show */
+function plump(T, P) {
+  const cosAt = (a, b, c) => { const u = [0, 1, 2].map((k) => P[b][k] - P[a][k]), v = [0, 1, 2].map((k) => P[c][k] - P[a][k]); return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1); }, nrm = (a, b, c) => cross3([0, 1, 2].map((k) => P[b][k] - P[a][k]), [0, 1, 2].map((k) => P[c][k] - P[a][k])), dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  for (let pass = 0, again = true; again && pass < 20; pass++) { again = false;
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) for (let k = 0; k < 3; k++) {
+      const a = T[i][k], b = T[i][(k + 1) % 3], c = T[i][(k + 2) % 3], m = T[j].indexOf(b); if (m < 0 || T[j][(m + 1) % 3] !== a) continue; const d = T[j][(m + 2) % 3];
+      if (Math.acos(Math.max(-1, Math.min(1, cosAt(c, a, b)))) + Math.acos(Math.max(-1, Math.min(1, cosAt(d, a, b)))) <= Math.PI + 1e-4) continue;
+      const n0 = nrm(a, b, c), n1 = nrm(c, a, d), n2 = nrm(d, b, c); if (dot(n0, n1) <= 1e-12 || dot(n0, n2) <= 1e-12) continue; T[i] = [c, a, d]; T[j] = [d, b, c]; again = true; break; } }
+  return T;
+}
 /** a corner: { p: [x, y, z], n: smooth normal or null, c: [r, g, b] sRGB 0..1, w: [[bone, weight], ...], ao, thin, rough, skin, fur, clean: how little of flour and sauce sticks to it (1: nothing; kept in the pack's `metal`) } */
 export class Soup {
   constructor(rig) { this.rig = rig; this.v = []; this.tri = []; this.count = {}; this.part = '?'; this._m = new Map(); }
@@ -15,7 +25,7 @@ export class Soup {
     let nn = n; if (!nn) { let x = 0, y = 0, z = 0; for (let i = 0; i < cs.length; i++) { const a = cs[i].p, b = cs[(i + 1) % cs.length].p; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } nn = norm3([x, y, z]); }
     const base = this.v.length, t = Math.max(0, Math.min(255, Math.round(tone * 255)));
     for (const c of cs) this.v.push({ part: this.part, ao: 1, thin: 0, rough: 0.85, skin: 0, fur: 0, clean: 0, ...c, n: c.n || nn, tone: t });
-    const T = cs.length === 3 ? [[0, 1, 2]] : earcut3(cs.map((c) => c.p), nn);
+    const T = cs.length === 3 ? [[0, 1, 2]] : plump(earcut3(cs.map((c) => c.p), nn), cs.map((c) => c.p));
     for (const q of T) this.tri.push(base + q[0], base + q[1], base + q[2]);
     this.count[this.part] = (this.count[this.part] || 0) + T.length;
   }
