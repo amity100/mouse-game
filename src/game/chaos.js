@@ -24,7 +24,7 @@ import { Hazard, ThrowHazard, THROWN, TS } from './hazards.js';
 import { buildCart } from './hazards2.js';
 import { lookAt } from './actors.js';
 import { buildPanic, swatPose, shout } from './chef.js';
-import { buildStoreroom } from './storeroom.js';      // STOREROOM HOOK (1/5)
+import { buildStoreroomFilm } from '../film/storeroom.js';      // STOREROOM HOOK (1/5)
 import { buildDining } from './dining.js';      // DINING HOOK (1/5)
 import { buildAlley } from './alley.js';      // ALLEY HOOK (1/4)
 import { buildKitchenFilm } from '../film/kitchen.js';
@@ -581,7 +581,7 @@ export function buildChaos(game, X) {
   // ================================================================== per frame (called by the story after its clip)
   LAP = !game.app.params?.has('oldlap') ? null : buildLap(game, { PX, SP, CAM, traffic, FIRST, chef, crowd, CH, sideRng, inView, VEG, LESSON_PROPS: X.LESSON_PROPS, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // LAP HOOK (4/6) (?nolap=1: the film as it was, straight from the bowl to the traffic)
   if (!LAP) KF = buildKitchenFilm(game, { PX, SP, CAM, chef, crowd, CH, VEG, bowl, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // THE KITCHEN'S SECOND HALF (film/kitchen.js)
-  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, LESSON_PROPS: X.LESSON_PROPS, seen: [fling1, traffic, ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
+  const SR = buildStoreroomFilm(game, { SP, CAM, seen: [traffic] });      // STOREROOM HOOK (2/5): the section after the traffic (film/storeroom.js)
   const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
   const AL = buildAlley(game, { speed: SP, cam: CAM });      // ALLEY HOOK (2/4): out of the back door, up the scaffold, over the roofs
   const clips = [table, fling1, ...(KF ? KF.clips : []), ...(LAP ? [LAP.clip] : []), traffic, ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
