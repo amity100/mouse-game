@@ -389,7 +389,7 @@ def bob(p, part=-18, seed=8, vol=1.0, dark=.35):
     return ST.tag(L, 'hair') + ST.tag(D, 'hair2')
 
 
-person('ladyHat', share='lady', head=dict(base=woman(age=OLD(.22)), soft=7, size=4.35, faces=dict(faces=(2000, 660, 240), locks=(.70, .32, .12), total=(4200, 1280, 410)),
+person('ladyHat', share='lady', head=dict(base=woman(age=OLD(.22)), soft=7, size=4.35, faces=dict(faces=(2000, 660, 232), locks=(.70, .32, .12), total=(4200, 1280, 410)),
         feat={'head/head-oval': .6, 'head/head-scale-horiz-decr': .3, 'eyebrows/eyebrows-trans-up': 1.8, 'eyes/eye-bag-decr': .6, 'nose/nose-scale-vert-incr': .3, 'nose/nose-point-up': .3, 'nose/nose-hump-incr': .4, 'nose/nose-scale-depth-incr': .5, 'nose/nose-width1-decr': .4, 'nose/nose-flaring-decr': .4, 'cheek/cheek-bones-incr': 1.0, 'cheek/cheek-volume-decr': .3, 'chin/chin-width-decr': .7, 'chin/chin-prominent-incr': .3, 'chin/chin-height-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .4, 'mouth/mouth-upperlip-volume-incr': .2, 'mouth/mouth-angles-up': .6, 'ears/ear-scale-decr': .3},
         eye=dict(bag=0, k=1.48, dx=.055, dy=-.01, dz=.03, up=32, lo=20, inn=44, out=52, tilt=7, apexU=.1), ops=[level('brow', 'crown', 1.05, 1.02), squash('subnasale', 'nasion', .94), grow('nosetip', (.2, .16, .25), (1.1, 1.1, 1.0))],
         spec=dict(scalp=dict(pts=((0, 47), (25, 45), (42, 37), (54, 23), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.18, edge=10, groove=.2), brow=brow([(-33, 44, .7, .7), (-13, 54, .85, .85), (15, 61, .8, .8), (43, 57, .55, .55), (69, 42, .15, .18)], .11, .08), lash=LASH_W, blushk=1.6, amp=dict(smile=1.4, ee=1.1), locks=lambda p: bob(p) + straw(p) + [x for k in (1, -1) for x in ST.earring(p, k, 'pearl', 'stud', 1.5)]), mien=dict(smile=.30, browUp=.15, half=.12)),
@@ -458,25 +458,39 @@ def silverbun(p):
     p.farhat = spectacles(p, far=True); return updo(p, bun=(180, 50, .46), r=.80, vol=.82, flowers=(), curly=15, strands=.75, seed=12, dark=.45) + spectacles(p) + [x for k in (1, -1) for x in ST.earring(p, k, 'pearl', 'stud', 1.4)]
 
 
-def shawl(T, over, name='shawl', gap=.14, seed=5, n=19):
-    """a knitted shawl round the shoulders: a point in the back, its ends crossed on the breast, a zigzag edge"""
-    nk = T.W0['neck'][:3, 3]; G = W.Ground(list(over)); c = np.array([0, nk[1] - 1.9, nk[2] - .15]); ms = []; g = np.random.RandomState(seed)
-    a = curve(np.array([(0, .62, -1.30), (1.10, .56, -.85), (1.42, .22, .10), (1.10, -.72, 1.15), (.15, -1.75, 1.9)], float), n); b = curve(np.array([(0, -4.5, -2.2), (2.0, -3.3, -2.0), (3.7, -2.5, -.2), (2.9, -3.5, 1.7), (.95, -4.2, 2.3)], float), n)
-    for k in (1, -1):
-        D, R = [], []; T_ = (0, .22, .46, .72, 1)
-        for i, t in enumerate(T_):
-            q = a + (b - a) * t; q = q + (b - a) * (.035 * np.where(np.arange(n) % 2, 1, -1) * (i == 4))[:, None]; d = nrm(q + nk - c) * [k, 1, 1]; D.append(d); R.append([(np.linalg.norm(h[0] - c) if (h := G.ray(c + x * 9, -x, 9)) else np.nan) for x in d])
-        D, R = np.array(D), np.array(R); R = np.where(np.isnan(R), np.nanmean(R), R)
-        for _ in range(6): e = np.pad(R, 1, 'edge'); R = np.maximum(R, (e[1:-1, :-2] + e[1:-1, 2:] + e[:-2, 1:-1] + e[2:, 1:-1]) / 4 - .01)
-        w = np.array([0, .05, .10, .12, .10])[:, None] * np.sin(np.arange(n) * 1.25 + g.rand() * 6)[None]; P = c + D * (R + gap + np.array([.12, .10, .06, .04, .02])[:, None] + w + (.10 if k > 0 else 0) * smooth(n * .7, n, np.arange(n)))[..., None]; V, F = grid(np.concatenate([[P[0] - D[0] * .20], P])); F = W.facing(V, F, np.repeat(c[None], len(F), 0)); m = Mesh(V, F, mat(name)); m.rim(.08); ms.append(m)
-    m = join(ms); m.A['W'] = T.near(m.V, W.TRUNK + ('neck', 'shL', 'shR', 'shHL', 'shHR')); return m
+def drape(P, ground, gap=.14, slack=.30, it=26, pull=.35, hold=(), closed=False):
+    """a sheet of points (rows, columns) settles on what is worn under it: it evens itself out, stays outside, falls against it. hold: rows that keep their place"""
+    P = np.array(P, float); r, n = P.shape[:2]; P0 = P.copy()
+    for k in range(it):
+        e = np.pad(P, ((1, 1), (1, 1), (0, 0)), 'edge'); m = (e[1:-1, :-2] + e[1:-1, 2:] + e[:-2, 1:-1] + e[2:, 1:-1]) / 4; w = .45 if k < it - 4 else .15; edge = np.zeros((r, n), bool); edge[0] = edge[-1] = True; edge[:, 0] = edge[:, -1] = True; P = P + (m - P) * np.where(edge, w * .25, w)[..., None]
+        for q in hold: P[q] = P0[q] * .6 + P[q] * .4
+        for a in range(r):
+            for b in range(n):
+                q, o = ground.near(P[a, b]); d = (P[a, b] - q) @ o; P[a, b] += o * ((gap - d) if d < gap else -(d - gap - slack) * pull if d > gap + slack else 0)
+    return P
+
+
+def shawl(T, over, name='shawl', gap=.15, seed=5, n=17):
+    """a knitted shawl round the shoulders: a point in the back, over the arms, its ends crossed on the breast, a zigzag edge"""
+    nk = T.W0['neck'][:3, 3]; ground = W.Ground(list(over)); g = np.random.RandomState(seed); s = T.W0['shL'][:3, 3] - nk; e = T.W0['elL'][:3, 3] - nk; u = nrm(e - s); o = np.array([-u[1], u[0], 0]); arm = lambda t, up, z: s + (e - s) * t + o * up + [0, 0, z]
+    a = curve(np.array([(0, .60, -1.35), (1.15, .52, -.85), (1.45, .24, .10), (1.12, -.70, 1.20), (-.10, -2.10, 1.95)], float), n); b = curve(np.array([(0, -4.7, -2.3), (1.7, -3.7, -2.35), tuple(arm(.40, -.35, -1.2)), tuple(arm(.52, 1.02, 0)), tuple(arm(.40, -.35, 1.25)), (2.0, -3.6, 2.0), (-.55, -4.1, 2.45)], float), n)
+    X = []
+    for t in (0, .20, .42, .64, .84, 1):
+        h = a + (b - a) * t + [0, .55 * np.sin(np.pi * t), 0] * np.ones((n, 1)); X.append(np.concatenate([h[:0:-1] * [-1, 1, 1], h]))
+    P = drape(np.array(X) + nk, ground, gap, hold=()); m_ = 2 * n - 1; f = np.sin(np.arange(m_) * 1.35 + g.normal(0, .35, m_)); q = np.zeros_like(P)
+    for i in range(len(P)):
+        for c in range(m_): q[i, c] = ground.near(P[i, c])[1]
+    P = P + q * (np.array([.02, .05, .08, .10, .11, .10])[:, None] * (f + 1))[..., None]; over_ = smooth(n * .55, n - 1.0, np.arange(m_) - (n - 1.0)); P = P + q * (.13 * over_)[None, :, None]; P[-1] += (P[-1] - P[-2]) * (.16 * np.where(np.arange(m_) % 2, 1, -1))[:, None]      # folds, the end that lies on top, the zigzag
+    V, F = grid(np.concatenate([[P[0] - q[0] * .22 - [0, .04, 0]], P])); F = W.facing(V, F, np.repeat((nk - [0, 1.9, .15])[None], len(F), 0)); m = Mesh(V, F, mat(name)); G_ = T.near(V, W.TRUNK + ('neck', 'shL', 'shR', 'shHL', 'shHR')).reshape(len(P) + 1, m_, -1)
+    for _ in range(3): x = np.pad(G_, ((1, 1), (1, 1), (0, 0)), 'edge'); G_ = G_ * .5 + (x[1:-1, :-2] + x[1:-1, 2:] + x[:-2, 1:-1] + x[2:, 1:-1]) / 8
+    m.A['W'] = G_.reshape(len(V), -1); m.rim(.08); return m
 
 
 def wear_nonna(T, O, p, long=2.2):
     """a dark dress with long sleeves and a lace collar, a knitted shawl, a long skirt, thick stockings, stout shoes"""
     y = T.P[:, 1]; at = T.armt(); ank = T.W0['ankleL'][1, 3]; sh = T.shirt('long', blouse=.12, heavy=True, name='dress', folds=1.1, seed=51, length=T.belt - .1); V = T.last; hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)])
     sk = T.hang([hips, sh], 'dress', T.belt + .10, ank + long, 0, 360, cols=48, rows=20, wrap=True, folds=[(a, .7 + .4 * (i % 2)) for i, a in enumerate(range(10, 360, 45))], depth=.9, width=1.25, flare=.95, cen=(0, 0), seed=27, gap=.12); shoes = [pump(T, S, W_=1.04, heel=.34, strap=True) for S in 'LR']
-    O.add('dress', sh, 900, 380, 110); O.add('skirt', sk, 760, 340, 120); O.add('sash', T.sash([sh, sk], 'dress', T.belt + .05, .70, gap=.08), None, 50, 22, on=('dress', 'skirt')); O.add('shawl', shawl(T, [sh]), None, 200, 90, on=('dress',), gap=.05, least=80); O.add('collar', T.collar('linen', h=.42, points=.50, spread=.7), None, 40, 22, on=('dress', 'shawl'), gap=.02)
+    O.add('dress', sh, 900, 380, 110); O.add('skirt', sk, 760, 340, 120); O.add('sash', T.sash([sh, sk], 'dress', T.belt + .05, .70, gap=.08), None, 50, 22, on=('dress', 'skirt')); O.add('shawl', shawl(T, [sh, sk]), None, 220, 96, on=('dress',), gap=.05, least=86); O.add('collar', T.collar('linen', h=.42, points=.50, spread=.7), None, 40, 22, on=('dress', 'shawl'), gap=.02)
     q, n = T.front(V, T.W0['neck'][1, 3] - .10, 0); d = T.disc(q + n * .16, n, .20, .10, 7, 'gold'); d.A['W'] = np.tile(T.w(chest=.6, neck=.4), (len(d.V), 1)); O.small('brooch', d, 8, on=('dress', 'collar'), gap=.02, whole=True); O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + long + 2.0, shoes), 260, 100, 28); hands(T, O)
 
 
