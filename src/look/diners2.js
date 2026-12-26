@@ -48,12 +48,13 @@ function dressed(models, c) {
 }
 function ready(h) { h.setShadows(false); h.setLod('mid'); h.blinkT = h.dartT = 1e9; h.dart.set(0, 0); h.dartTo.set(0, 0); h.root.updateMatrixWorld(true); h.apply(0.02); return h; }
 
-/** where the mouth and the point of the chin are, in the space of the head bone */
+/** where the mouth, the point of the chin and the (left) cheek are, in the space of the head bone */
 function faceOf(h) {
   if (h._mug) return h._mug; const p = h.headPart, l = p.level(1), lip = p.mats.findIndex((m) => m[0] === 'lip'), skin = p.mats.findIndex((m) => m[0] === 'skin'), m = V(); let n = 0, y = 9; const at = (v) => [l.P[v * 3], l.P[v * 3 + 1], l.P[v * 3 + 2]];
   for (let t = 0; t < l.nf; t++) if (l.M[t] === lip) for (let c = 0; c < 3; c++) { const [a, b, d] = at(l.F[t * 3 + c]); m.x += a; m.y += b; m.z = Math.max(m.z, d); n++; } m.x /= n || 1; m.y /= n || 1;
   for (let t = 0; t < l.nf; t++) if (l.M[t] === skin) for (let c = 0; c < 3; c++) { const [a, b, d] = at(l.F[t * 3 + c]); if (Math.abs(a) < 0.3 && d > m.z - 0.75 && b < m.y && b < y) y = b; }
-  return (h._mug = { mouth: m, chin: V(0, y, m.z - 0.45) });
+  const c = V(1, m.y + 0.45, m.z - 1.15); for (let t = 0; t < l.nf; t++) if (l.M[t] === skin) for (let q = 0; q < 3; q++) { const [a, b, d] = at(l.F[t * 3 + q]); if (Math.abs(b - c.y) < 0.5 && Math.abs(d - c.z) < 0.6) c.x = Math.max(c.x, Math.abs(a)); }
+  return (h._mug = { mouth: m, chin: V(0, y, m.z - 0.45), cheek: c });
 }
 
 // ------------------------------------------------------------------------------------------------ sitting down
@@ -85,7 +86,7 @@ class Place {
     const wrist = P.clone().addScaledVector(F, -1.6 * hs).addScaledVector(N, -0.5 * hs), T = wrist.clone().addScaledVector(F, 1.6 * hs), pl = this.w(...pole);
     for (let q = 0; q < 6; q++) { h.reach(side, T, pl); T.add(wrist).sub(this.bone(a.hand)); }
     _a.copy(F).negate(); _b.crossVectors(_a, N); _m.makeBasis(_b, _a, N); _q.setFromRotationMatrix(_m); a.hand.quaternion.copy(a.hand.parent.getWorldQuaternion(_q2).invert().multiply(_q));
-    h.finishArm.call({ j: h.j, B: { ...h.B, ['clav' + (i ? 'R' : 'L')]: { rotation: { set() {} } } } }, i); h.fingersTo(i, ...grip); return this;
+    h.fingersTo(i, ...grip); return this;
   }
   /** flat on the table: x to their left, in: from the edge inwards, dir: the fingers' angle (0 straight ahead, + to their left) */
   rest(side, x, inn, dir, lift = 0, grip) { return this.hand(side, [x, this.top + lift + 0.06, this.e + inn], [Math.sin(dir), 0, Math.cos(dir)], [0, -1, 0], [side * 5.5, this.top - 1.5, this.e - 3], grip); }
@@ -136,6 +137,27 @@ const ACTS = {
   },
   look(p, to, r, m) { p.trunk({ lean: 0.02, bend: 0.12, twist: 0.34 * (p.turn || m), side: 0.05 }).look(to).mood({ curious: 0.9, smile: 0.2 }); p.rest(1, 2.0, 0.7, -0.5).rest(-1, -2.1, 0.7, 0.5); },
 };
+/** in the last part of the hall it has been seen. to: where it runs, on the floor */
+const ALARM = {
+  // away from it as far as the chair allows, the open hands between them
+  recoil(p, to, r, m) {
+    p.trunk({ lean: -0.10, bend: -0.04, twist: 0.22 * p.turn, side: -0.05 * p.turn }).look(to, { down: -0.06, roll: -0.08 * p.turn, most: 1.2 }).mood(r < 0.5 ? { fear: 1 } : { scream: 0.9 });
+    for (const s of [1, -1]) { const u = s === m ? 0.7 : -0.2; p.hand(s, [s * (2.9 + 0.3 * r), p.top + 5.2 + u, 1.9 + 0.5 * r], [s * 0.20, 0.93, 0.18], [-s * 0.18, -0.12, 1], [s * 6.5, p.top - 1, -1.5], [0.02, 0, 0, 0.95]); }
+  },
+  // both hands to the cheeks
+  cheeks(p, to, r, m) {
+    p.trunk({ lean: -0.06, bend: 0.04, twist: 0.16 * p.turn }).look(to, { down: -0.04, roll: 0.10 * m, most: 1.15 }).mood(r < 0.6 ? 'scream' : 'fear'); const f = faceOf(p.h), B = p.h.B.head.matrixWorld;
+    for (const s of [1, -1]) { const c = p.l(V(s * (f.cheek.x + 0.12), f.cheek.y, f.cheek.z).applyMatrix4(B)), up = p.l(V(s * 0.05, 1, -0.45).transformDirection(B).add(V(p.s.x, 0, p.s.z))), inn = p.l(V(-s, 0.05, -0.25).transformDirection(B).add(V(p.s.x, 0, p.s.z))); p.hand(s, [c.x, c.y, c.z], [up.x, up.y, up.z], [inn.x, inn.y, inn.z], [s * 2.6, p.top + 0.5, 9], [0.10, 0.06, 0.10, 0.45]); }
+  },
+  // half out of the chair, the hands on the table: where is it?
+  peer(p, to, r, m) { p.trunk({ lean: 0.16, bend: 0.30, twist: 0.30 * p.turn, side: -0.10 * p.turn, fwd: 1.0 }).look(to, { down: 0.02, roll: 0.10 * p.turn, most: 1.2 }).mood(r < 0.5 ? { surprise: 0.9 } : { curious: 0.8, wide: 0.6, surprise: 0.3 }); p.rest(1, 2.5, 0.8, -0.35, 0, [0.02, 0, 0, 0.6]).rest(-1, -2.5, 0.8, 0.35, 0, [0.02, 0, 0, 0.6]); },
+  // there it goes!
+  point(p, to, r) {
+    const m = p.turn, k = p.k, i = m > 0 ? 0 : 1; p.trunk({ lean: 0.05, bend: 0.12, twist: 0.30 * m, side: 0.04 * m, fwd: 0.4 }).look(to, { most: 1.2 }).mood(r < 0.6 ? 'rage' : { surprise: 1 }); p.rest(-m, -m * 2.0, 0.9, m * 0.4, 0, [0.05, 0, 0.1, 0.5]);
+    const S = p.l(p.bone(p.h.j.arms[i].sh)), a = p.l(to), yaw = clamp(Math.atan2(a.x - S.x, a.z - S.z) * m, 0.15, 1.75) * m, F = [Math.sin(yaw) * 0.98, 0.02, Math.cos(yaw) * 0.98], L = (p.h.UP + p.h.FORE + 1.35) * k; p.hand(m, [S.x + F[0] * L, S.y + F[1] * L, S.z + F[2] * L], F, [-m * F[2] * 0.4, -0.9, m * F[0] * 0.4], [S.x + m * 3, p.top - 3, S.z - 2], [0.9, 0, 0.75, 0]);
+  },
+};
+const AFRAID = [['cheeks', 'recoil', 'cheeks', 'peer'], ['point', 'peer', 'recoil', 'peer', 'point']];
 
 // ------------------------------------------------------------------------------------------------ small things in their hands: rings round an axis -> triangles with a colour
 const lathe = (rows, n) => { const P = [], F = []; for (const [y, r] of rows) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; P.push(Math.sin(a) * r, y, Math.cos(a) * r); } for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; if (rows[j][1] > 0) F.push([a, b, b + n, j]); if (rows[j + 1][1] > 0) F.push([a, b + n, a + n, j]); } return { P, F }; };
@@ -223,6 +245,8 @@ export function buildDiners(game, anchors, { DINE, root }) {
   };
   // ---- who sits where: men and women by turns, everybody as far as possible from their double; one at each table has the word, the others look at them
   let iw = 0, im = 0, crowd = 0; const taken = anchors.tables.flatMap((t) => t.seats.filter((s) => s.actor)), free = (s) => { if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 5.6)) return false; taken.push(s); return true; };      // (two chairs back to back that stand into each other: only one of them is sat on)
+  // (past the long table, on the way to the front door, everybody has seen it: the uproar)
+  const way = (anchors.route || []).filter((q) => q.z > 484), wild = (s) => way.length > 1 && s.z > 484, run = (s) => { let d = 1e9; const o = V(); for (let i = 1; i < way.length; i++) { const a = way[i - 1], b = way[i], u = clamp(((s.x - a.x) * (b.x - a.x) + (s.z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1)), x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, q = Math.hypot(s.x - x, s.z - z); if (q < d) { d = q; o.set(x, 1, z); } } return o; };
   for (const t of anchors.tables) {
     const seats = t.seats.filter((s) => s.who === 'd' && !s.actor && free(s)), first = hash(t.x, t.z) < 0.5, word = Math.floor(hash(t.z, t.x) * seats.length);
     const gone = t.long ? null : (x, y, z) => y < 10.5 && Math.hypot(x - t.x, z - t.z) < 6.7 + 0.06 * (10.5 - y);      // (under a table with a cloth to the floor)
@@ -232,7 +256,8 @@ export function buildDiners(game, anchors, { DINE, root }) {
       let act = c.does[Math.floor(r * 0.999 * c.does.length)]; if (s === boss && act !== 'laugh') act = 'talk'; if (!to) act = r < 0.4 ? 'eat' : r < 0.7 ? 'chin' : 'drink'; if (act === 'look' && !to) act = 'chin';
       const face = act === 'look' ? p.w((r2 < 0.5 ? 1 : -1) * 16, 15, 4) : to ? V(to.x + Math.sin(to.heading) * 0.8, 18.6, to.z + Math.cos(to.heading) * 0.8) : p.w(3, 13, 14), q = p.l(face), glass = t.long ? (s.x > t.x ? 1 : -1) : -1; p.turn = Math.sign(q.x) || 1;
       // (the hand with the glass: where their glass stands; the hand under the chin: on the side they look away from)
-      const m = act === 'chin' ? -p.turn : act === 'talk' ? (r2 < 0.5 ? 1 : -1) : glass; ACTS[act](p, face, r2, m); p.legs(!t.long && r < 0.55, r2); put(h, p.stuff, gone); Object.assign(persons[persons.length - 1], { id: s.id, act, name: c.h }); crowd++;
+      const m = act === 'chin' ? -p.turn : act === 'talk' ? (r2 < 0.5 ? 1 : -1) : glass;
+      if (wild(s)) { const at = run(s); p.turn = Math.sign(p.l(at).x) || 1; const l = AFRAID[c.b === 'lady' || c.b === 'nonna' ? 0 : 1]; act = l[(i + Math.floor(r * 0.999 * l.length)) % l.length]; ALARM[act](p, at, r2, glass); } else ACTS[act](p, face, r2, m); p.legs(!t.long && r < 0.55, r2); put(h, p.stuff, gone); Object.assign(persons[persons.length - 1], { id: s.id, act, name: c.h }); crowd++;
     });
   }
   // ---- two of the staff at a table: he pours, she writes down what they want
@@ -255,7 +280,7 @@ export function buildDiners(game, anchors, { DINE, root }) {
   // ---- the two meshes
   const SLOTS = 12, SLOT = Math.max(...persons.map((q) => q.near.reduce((a, p) => a + p.nf * 3, 0) + q.extra.n)), near = new Soup(SLOTS * SLOT), mesh = (g, name) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.userData.tris = 0; group.add(m); return m; };
   near.n = SLOTS * SLOT; const nearM = mesh(near.geometry(true), 'd2crowd'), farM = mesh(far.geometry(), 'd2crowdFar'), slots = new Array(SLOTS).fill(null), fullN = persons.reduce((a, q) => a + q.near.reduce((b, p) => b + p.nf, 0) + q.extra.n / 3, 0), fullF = far.n / 3;
-  far.a = null; const run = new THREE.BufferAttribute(new Uint32Array(farM.geometry.attributes.position.count), 1); run.setUsage(THREE.DynamicDrawUsage); farM.geometry.setIndex(run);
+  far.a = null; const order = new THREE.BufferAttribute(new Uint32Array(farM.geometry.attributes.position.count), 1); order.setUsage(THREE.DynamicDrawUsage); farM.geometry.setIndex(order);
   /** somebody takes a place among the near ones, or leaves it (the place is folded into a point) */
   const enter = (q, i) => { slots[i] = q; q.slot = i; const s = near, from = i * SLOT, max = s.max; s.n = from; s.max = 1e9; write(s, q.near, q.geo, q.gone); FIELDS.forEach(([, , k], j) => s.a[j].set(q.extra.a[j].subarray(0, q.extra.n * k), s.n * k)); s.n += q.extra.n; q.nn = s.n - from; s.a[0].fill(0, s.n * 3, (from + SLOT) * 3); s.max = max; touch(from); };
   const leave = (q) => { const from = q.slot * SLOT; near.a[0].fill(0, from * 3, (from + SLOT) * 3); slots[q.slot] = null; q.slot = -1; touch(from, true); };
@@ -274,9 +299,9 @@ export function buildDiners(game, anchors, { DINE, root }) {
       for (const q of persons) if (q.want === 1 && q.slot < 0) { const i = slots.indexOf(null); if (i < 0 || (came >= 2 && q.d > 16 && !cut)) { q.want = 2; continue; } enter(q, i); came++; }      // (two a frame at most, unless the picture has just changed)
       cut = false; for (const q of persons) if (q.want !== q.st) { q.st = q.want; dirty = true; }
     } else { for (const q of persons) { if (q.slot >= 0) leave(q); q.st = 2; } dirty = cut = true; }
-    if (!dirty) return; dirty = false; const I = run.array; let f = 0, n = 0, top = 0;
+    if (!dirty) return; dirty = false; const I = order.array; let f = 0, n = 0, top = 0;
     for (const q of persons) { if (q.st === 2) for (let i = q.f0, e = q.f0 + q.fn; i < e; i++) I[f++] = i; if (q.slot >= 0) { n += q.nn; top = Math.max(top, q.slot + 1); } }
-    run.clearUpdateRanges(); run.addUpdateRange(0, f); run.needsUpdate = true; farM.geometry.setDrawRange(0, f); nearM.geometry.setDrawRange(0, top * SLOT); farM.visible = f > 0; nearM.visible = top > 0; farM.userData.tris = f / 3; nearM.userData.tris = n / 3;
+    order.clearUpdateRanges(); order.addUpdateRange(0, f); order.needsUpdate = true; farM.geometry.setDrawRange(0, f); nearM.geometry.setDrawRange(0, top * SLOT); farM.visible = f > 0; nearM.visible = top > 0; farM.userData.tris = f / 3; nearM.userData.tris = n / 3;
   };
   let cut = true; const reset = () => { cut = true; update(0, 0, null); };
   const setLodTier = (t) => { tier = t; dirty = true; };

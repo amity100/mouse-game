@@ -63,7 +63,7 @@ person('waiter', head=dict(base=man(), soft=4, size=4.3,
         spec=dict(scalp=dict(pts=H.MEN, vol=.16, edge=12, groove=.15), brow=brow([(-38, 41, 1.05, .95), (-14, 48.5, 1.15, 1.1), (17, 54.5, 1.0, 1.0), (45, 54, .7, .7), (69, 42, .2, .25)], .17, .13), lash=LASH_M, locks=ST.slick,
                   beard=dict(mask=dict(line=((0, .52), (.2, .50), (.32, .40), (.42, .30), (.54, .27), (.585, .42), (.62, .78), (.64, 1.0), (.95, 1.08)), under=.10), thick=.12, chin=.14, k=7, rough=.3), mous=dict(w=.12, t=.11, span=.5, drop=.12, gap=.0), blushk=.6, amp=dict(smile=1.4)), mien=dict(browUpL=.3, smile=.12)),
     rig=dict(shx=2.65, hipx=1.45), look=dict(torso=((-.25, .93, 1), (0, .92, 1), (.4, .86, .95), (.8, .95, 1), (1, .95, 1))), wear=wear_waiter,
-    col=dict(skin=0xdeb296, lip=0xbe7666, hair=0x322624, beard=0x322624, brow=0x2c201e, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, collar=0xeee9e0, cuff=0xeee9e0, vest=0x3a2a36, trousers=0x4c464f, bow=0x18181e, sock=0x4a2430, **LEATHER), iris=dict(iris=0x3a2414))
+    col=dict(skin=0xdeb296, lip=0xbe7666, hair=0x322624, beard=0x322624, brow=0x2c201e, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, collar=0xeee9e0, cuff=0xeee9e0, vest=0x5e3c52, trousers=0x685f6e, bow=0x34283a, sock=0x7a3448, **LEATHER), iris=dict(iris=0x3a2414))
 
 
 # ------------------------------------------------------------------------------------------------------------------------- the two of the storeroom
@@ -198,7 +198,7 @@ person('waiterK', head=dict(base=man(muscle=.4, weight=.3), soft=5, size=4.4,
         eye=eye(1.44, dx=.045, up=30, lo=19, tilt=3, bag=.2), ops=[level('brow', 'crown', 1.05, 1.03), squash('menton', 'sulcus', 1.1)],
         spec=dict(scalp=dict(pts=H.MEN, vol=.14, edge=11, groove=.1), brow=brow([(-32, 45, .8, .85), (-12, 53, .95, .95), (17, 59.5, .85, .85), (45, 57.5, .6, .6), (68, 43, .18, .2)], .14, .11), lash=dict(size=.5, wing=.0, thick=.7), locks=sleek, blushk=.9, amp=dict(smile=1.4)), mien=dict(browUpL=.4, smile=.12, half=.12)),
     rig=dict(shx=2.45, hipx=1.35, thigh=6.1, shin=5.95, neckL=1.6, up=4.55, fore=4.25), look=dict(torso=((-.25, .88, .95), (0, .86, .95), (.4, .80, .9), (.8, .88, .94), (1, .88, .95)), arm=.9, fore=.92), wear=wear_waiter,
-    col=dict(skin=0xe4bca4, lip=0xc27468, hair=0x1e1a1e, brow=0x1e181a, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, vest=0x3a2a36, trousers=0x46424e, bow=0x18181e, sock=0x2c2a36, **LEATHER), iris=dict(iris=0x30506a))
+    col=dict(skin=0xe4bca4, lip=0xc27468, hair=0x1e1a1e, brow=0x1e181a, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, vest=0x5e3c52, trousers=0x625b6a, bow=0x34283a, sock=0x2c2a36, **LEATHER), iris=dict(iris=0x30506a))
 
 person('porter', head=dict(base=man(muscle=1.0, weight=.7), soft=4, size=4.25,
         feat={'head/head-square': .8, 'head/head-scale-horiz-incr': .3, 'eyebrows/eyebrows-trans-up': .4, 'nose/nose-hump-incr': .8, 'nose/nose-volume-incr': .7, 'nose/nose-scale-horiz-incr': .6, 'nose/nose-scale-vert-incr': .3, 'chin/chin-width-incr': 1.0, 'chin/chin-bones-incr': .9, 'chin/chin-cleft-incr': .8, 'chin/chin-prominent-incr': .5, 'cheek/cheek-bones-incr': .7, 'ears/ear-scale-incr': .4, 'neck/neck-scale-horiz-incr': 1.0, 'eyes/eye-bag-incr': .2},

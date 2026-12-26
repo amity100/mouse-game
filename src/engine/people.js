@@ -40,9 +40,12 @@ function normals(P, F, nv, nf) {
 const SKIN = 1, HAIR = 2;
 /** what the clothes are made of (src/engine/paint.js: KIND) */
 const STUFF = (name, kind, metal) => (kind === SKIN ? 12 : kind === HAIR ? 15 : metal > 0.5 || /shoe|sole|welt|boot|rubber/.test(name) ? 0 : /clog/.test(name) ? 3 : /straw|basket/.test(name) ? 10 : /belt|button|petal|leaf|gold|pearl|mouth|tooth|teeth|tongue|lash|lip|glass|bow$/.test(name) ? 15 : 9);
+/** nothing worn or grown is so dark that candle light cannot draw its folds: the brightest channel of a cloth is at least about 80 of 255, of shoe leather 70, of hair 55; the hue stays */
+export function lit(c, low = 92) { const r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, m = Math.max(r, g, b, 1); if (m >= low) return c; const k = low * 0.86 + m * 0.14, q = (x) => Math.round((x + 1.5) / (m + 1.5) * k); return q(r) << 16 | q(g) << 8 | q(b); }
+const LOWEST = (name, kind) => kind === SKIN || /^(mouth|gum|tongue|teeth|white|iris|lash|brow|lip|petal|gold|steel|pearl|button|bow|freckle)$/.test(name) ? 0 : kind === HAIR ? 62 : /shoe|sole|welt|boot|belt/.test(name) ? 78 : 92;
 /** a part's materials with the colours this person wears: palette { material: 0xrrggbb | { color, rough, metal } } */
 function dress(part, palette) {
-  return part.mats.map(([name, hex, rough, metal, kind]) => { const o = palette[name], c = o === undefined ? parseInt(hex, 16) : typeof o === 'object' ? o.color ?? parseInt(hex, 16) : o; _c.set(c); return { name, r: _c.r, g: _c.g, b: _c.b, rough: (typeof o === 'object' && o.rough) || rough, metal: (typeof o === 'object' && o.metal) ?? metal, kind }; });
+  return part.mats.map(([name, hex, rough, metal, kind]) => { const o = palette[name], c = o === undefined ? parseInt(hex, 16) : typeof o === 'object' ? o.color ?? parseInt(hex, 16) : o; _c.set(typeof c === 'number' ? lit(c, LOWEST(name, kind)) : c); return { name, r: _c.r, g: _c.g, b: _c.b, rough: (typeof o === 'object' && o.rough) || rough, metal: (typeof o === 'object' && o.metal) ?? metal, kind }; });
 }
 
 function without(l, gone) { const k = []; for (let t = 0; t < l.nf; t++) if (!gone[l.M[t]]) k.push(t); const F = new Uint16Array(k.length * 3), M = new Uint8Array(k.length); k.forEach((t, i) => { M[i] = l.M[t]; F[i * 3] = l.F[t * 3]; F[i * 3 + 1] = l.F[t * 3 + 1]; F[i * 3 + 2] = l.F[t * 3 + 2]; }); return { ...l, nf: k.length, F, M }; }

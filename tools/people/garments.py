@@ -143,9 +143,9 @@ class Tailor:
         for dy, g in ((h, -.06), (h + .02, out), (h * .5, out + .05), (-.06, out + .02), (-.04, -.10)): P.append([(cc[0] + np.cos(x) * (r + g), y0 + dy + .07 * np.cos(x - np.pi / 2), cc[2] + np.sin(x) * (r + g)) for x, r in zip(a, R)])
         V, F = grid(np.array(P), True); o = Mesh(V, F, mat(name)); W = np.zeros((len(V), len(s.rig.names))); W[:, I['knee' + S]] = .85; W[:, I['ankle' + S]] = .15; o.A['W'] = W; return o
 
-    def under(s, m, fields, margin=.16):
-        """takes away the cloth of m (cut from the dummy) that lies hidden under another garment: fields = that garment's keep fields on the dummy"""
-        f = np.min(np.stack(fields, 1), 1); i = m.A['id'][:, 0].round().astype(int); g = f[np.clip(i, 0, len(f) - 1)]; hid = (g[m.F] > margin).all(1); return m.keep(~hid)
+    def under(s, m, fields, margin=.16, sink=.13):
+        """takes away the cloth of m (cut from the dummy) that lies hidden under another garment (fields = that garment's keep fields on the dummy); the rim that stays dives under it"""
+        f = np.min(np.stack(fields, 1), 1); i = m.A['id'][:, 0].round().astype(int); g = f[np.clip(i, 0, len(f) - 1)]; hid = (g[m.F] > margin).all(1); m.V = m.V - m.N * (np.clip(g / margin, 0, 1.5) * sink)[:, None]; return m.keep(~hid)
 
     def painted(s, m, f, name, out=.09):
         """for the far model: a garment painted on another where the field f (per vertex of m) is positive. Two thin layers in a hundred triangles would only cut through each other"""

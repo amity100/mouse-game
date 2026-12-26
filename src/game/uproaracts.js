@@ -2,7 +2,7 @@
 // Each is a pure function of a clock (seconds to the release / the slip's progress / seconds to the blow): a rewind puts them
 // back for nothing, and what they hold or hit is where the picture shows it.
 import * as THREE from 'three';
-import { HP } from '../world/human.js';
+import { HP, HQ } from '../world/human.js';
 import { armIK, handAim } from '../world/acts18.js';
 import { legIK, legDims } from './diningacts.js';
 import { clamp, lerp, smooth, noise1 } from '../engine/util.js';
@@ -28,9 +28,10 @@ const lookAt = (h, p, look) => {
  */
 export function throwPose(h, tau, side, out, o = {}) {
   const p = h.pose, s = h.opt.scale, sn = o.seed ?? 1, t = o.t ?? 0;
-  const wind = smooth((0.62 - tau) / 0.34), thr = smooth((0.14 - tau) / 0.17), fol = smooth((-0.05 - tau) / 0.5), w = wind * (1 - fol);
-  HP.stand(p, t + sn, 1); face(p, o.shout ?? Math.max(w, 0.3), t, sn); lookAt(h, p, o.look);
-  p.bend += -0.14 * wind * (1 - thr) + 0.34 * thr * (1 - fol); p.y -= 0.3 * w; p.lLk += 0.25 * w; p.lRk += 0.25 * w; p.gripL = p.gripR = 0.6;
+  const wind = smooth((0.62 - tau) / 0.34), thr = smooth((0.14 - tau) / 0.17), fol = smooth((-0.05 - tau) / 0.5), w = wind * (1 - fol), al = 1 - w;
+  // (before he winds up and after he has thrown he is as alarmed as everybody: the load up on one hand, the other held off to keep it away; then both hands up)
+  HP.stand(p, t + sn, 1); HQ.alarmed(p, al, t + sn * 1.7, 1 + (sn % 2 < 1 ? 0 : 1), tau > -0.05 ? side : 0, h.hand); face(p, o.shout ?? Math.max(w, 0.3), t, sn); p.brow = lerp(p.brow, 0, al); h.feel(al > 0.5 ? 'fear' : 'rage', 0.85, 0.15); lookAt(h, p, o.look);
+  p.bend += -0.14 * wind * (1 - thr) + 0.34 * thr * (1 - fol); p.y -= 0.3 * w; p.lLk += 0.25 * w; p.lRk += 0.25 * w; p.gripL = p.gripR = lerp(0.6, 0.05, al);
   // (the other arm out in front for balance)
   { const k = side > 0 ? 'aR' : 'aL'; p[k + 'p'] = lerp(p[k + 'p'], 0.9 - 0.7 * thr, w); p[k + 'a'] = lerp(p[k + 'a'], 0.35, w); p[k + 'e'] = lerp(p[k + 'e'], 0.5, w); }
   h.apply(o.dt ?? 0); axes(h);
