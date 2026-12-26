@@ -212,11 +212,33 @@ class Portrait:
             if s.locks and l == 2: ps += s.farhair(o, total[2] - sum(len(x.F) for x in ps))
             elif s.locks:
                 hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)
+                if l == 1 and hair: ps += s.midhair(hair, int(left * (1 if not hat else na / (nh + na)))); hair = []
                 for g, n in ((hat, nh), (hair, na)):
                     if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else n / (nh + na)))); q = max(q, min(n, 300)) if l == 1 and g is hat and s.farhat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))
             if l == 2 and os.environ.get('PEOPLE_CHECK'): import garments; print('    far head', [(garments.MATS[int(x.M[0])], len(x.F)) for x in ps])
             out.append(join(ps))
         return out
+
+    def midhair(s, locks, left):
+        """the middle model's hair in `left` triangles: every lock keeps its line as a ridge of a few rings (nobody sees its underside), a pile of loose curls becomes one faceted ball, a flower a simple one"""
+        kb = s.bm.rig.idx['hairB']; hues = (mat('hair'), mat('hair2'), mat('beard')); own = getattr(s, 'midbits', {}); pet, pile, bits, tubes, lumps, out = [], [], {}, [], [], [s.rigid(*q) for v in own.values() for q in v]
+        for x in locks:
+            k = int(x.M[0]); m = int(x.F[0].max()) - 1; n = len(x.V)
+            if k == mat('petal'): pet.append(x)
+            elif k not in hues: (bits.setdefault(k, []).append(x) if not any(k == mat(q) for q in own) else None)
+            elif x.A['W'][:, kb].min() > .9: pile.append(x)
+            elif 4 <= m <= 8 and n % m == 0 and len(x.F) == 2 * n - 4: tubes.append((x, x.V.reshape(-1, m, 3)))
+            else: lumps.append(x)
+        if len(pile) > 6: out.append(far.heap(pile, 96))
+        else: lumps += pile
+        fl = sorted((pet[i:i + 15] for i in range(0, len(pet) - 14, 15)), key=lambda q: -np.ptp(np.concatenate([x.V for x in q]), 0).max()); out += [far.bloom(q) if i < 3 else far.blossom(q) for i, q in enumerate(fl)]
+        out += [thin(join(v), max(10, min(44, int(.4 * sum(len(x.F) for x in v))))) for v in bits.values()] + [thin(x, max(12, int(.3 * len(x.F)))) for x in lumps]; left -= sum(len(x.F) for x in out); T = []
+        for x, R in tubes: w = np.linalg.norm(R[:, 0] - R[:, (R.shape[1] + 1) // 2], axis=1); T.append([x, R, np.linalg.norm(np.diff(R.mean(1), axis=0), axis=1).sum(), w.max(), 2 if w.max() < .30 else 3 if w.max() < .62 else 4])
+        T.sort(key=lambda t: -t[2] * t[3]); cost = lambda t, d: 2 * (t[4] - 1) * (int(np.clip(1 + np.ceil(t[2] / d), 3, len(t[1]))) - 1); d = .22
+        while T and sum(cost(t, d) for t in T) > left:
+            d *= 1.06
+            if d > 1.7: T.pop(); d = 1.2
+        return out + [far.crest(x, R, k, int(np.clip(1 + np.ceil(l / d), 3, len(R)))) for x, R, l, w, k in T]
 
     def flat(s, m, name=None): m.A['S'] = np.zeros((len(m.V), len(NAMES) * 3)); m.M = m.M if name is None else np.full(len(m.F), mat(name)); return m
 
@@ -238,6 +260,7 @@ class Portrait:
             ms[k] = m
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
+        for l in s.farhat or (): B.pop(mat(l[2]), None)                                    # (spectacles have a far model of their own)
         fl = B.pop(mat('petal'), []); o += sorted((far.blossom(fl[i:i + 15]) for i in range(0, len(fl) - 14, 15)), key=lambda q: -np.ptp(q.V, 0).max())[:3]          # (the three largest flowers)
         o += [thin(join(x), max(8, min(26, sum(len(y.F) for y in x)))) for x in B.values()]; left = max(36 if s.farhat else 80, left - sum(len(x.F) for x in o)); n = far.share(ms, left, 30) if ms else {}
         return o + [far.refit(thin(m, n[k], borderw=6), m, 3, .10) for k, m in ms.items()]

@@ -211,7 +211,10 @@ def flatcap(p, f=44, b=12, name='hat', seed=3, roll=4, peak=.72):
     """a flat cap: a wide soft crown pulled down on a short peak"""
     R = Ring(p, f, b, .06, roll, 24); g = np.random.RandomState(seed); front = np.clip(np.cos(R.az), 0, 1) ** 1.5; out = [built(p, [R.row(1, -.02, -.08), R.row(1, -.03, .03), R.row(1, .30, .05), R.row(1, .32, -.05)], name)]; rows = []
     for k, y, o in ((1.02, .26, 0), (1.20, .42, .04), (1.24, .66, .06), (1.02, .92, .0), (.55, 1.04, 0)): rows.append(R.row(k * (1 + .06 * front) + g.normal(0, .018, R.n), y * (1 - .42 * front) + g.normal(0, .025, R.n), o, (0, .10)))
-    out.append(built(p, rows, name, None, R.c + R.up * .98 + R.fw * .05)); a = np.radians(np.linspace(-62, 62, 9)); d = np.sin(a)[:, None] * R.x + np.cos(a)[:, None] * R.fw; r0 = np.interp(a % (2 * np.pi), np.append(R.az, 2 * np.pi), np.append(R.R, R.R[0])); e = np.cos(np.linspace(-np.pi / 2, np.pi / 2, 9)) ** .55; q = lambda r, y: R.c + d * np.reshape(r, (-1, 1)) + R.up * np.reshape(y, (-1, 1)); rows = [q(r0 - .06, .20), q(r0 + .10 + peak * e * .55, .14 - .10 * e), q(r0 + .10 + peak * e, .02 - .24 * e), q(r0 + .06 + peak * e, -.05 - .24 * e), q(r0 - .06, .02)]
+    def over(q, d=.24):                                                                    # never lower than the hair
+        h = p.sc.bvh.ray_cast(Vector(q + R.up * 4), Vector(-R.up), 9); return q if h[0] is None else q + R.up * max(0, (np.array(h[0]) - q) @ R.up + d)
+    rows[2:] = [np.array([over(q) for q in r]) for r in rows[2:]]
+    out.append(built(p, rows, name, None, over(R.c + R.up * .98 + R.fw * .05, .30))); a = np.radians(np.linspace(-62, 62, 9)); d = np.sin(a)[:, None] * R.x + np.cos(a)[:, None] * R.fw; r0 = np.interp(a % (2 * np.pi), np.append(R.az, 2 * np.pi), np.append(R.R, R.R[0])); e = np.cos(np.linspace(-np.pi / 2, np.pi / 2, 9)) ** .55; q = lambda r, y: R.c + d * np.reshape(r, (-1, 1)) + R.up * np.reshape(y, (-1, 1)); rows = [q(r0 - .06, .20), q(r0 + .10 + peak * e * .55, .14 - .10 * e), q(r0 + .10 + peak * e, .02 - .24 * e), q(r0 + .06 + peak * e, -.05 - .24 * e), q(r0 - .06, .02)]
     V, F = grid(np.array(rows)); F = facing(V, F, np.tile(R.c + R.fw * (r0[4] + .3) + R.up * .03, (len(F), 1))); out.append((V, F, name)); return out
 
 

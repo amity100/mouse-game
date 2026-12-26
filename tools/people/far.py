@@ -135,6 +135,44 @@ def shell(locks, skin, na=52, ne=28, c=(0, 1.75, -.15), dip=.25, gap=.03, mat=No
     return Mesh(V, np.array(F), g.M[0] if mat is None else mat).used()
 
 
+def crest(x, R, k, n):
+    """a lock (a tube: rings of points, their undersides last) as a ridge of n rings with k points across; a thin end closes to a tip"""
+    m = R.shape[1]; pick = {4: [[0], [1], [2]], 5: [[0], [1, 2], [3]], 6: [[0], [1, 2, 3], [4]]}.get(m, [[0], [m // 4], [m // 2]])
+    if k == 2: pick = [pick[0], pick[2]]
+    if k == 4 and m in (5, 6): pick = [[0], [1], [2] if m == 5 else [3], [m - 2] if m == 5 else [4]]
+    u = np.linspace(0, len(R) - 1, n); i = np.minimum(u.astype(int), len(R) - 2); t = (u - i)[:, None, None]; Q = R[i] * (1 - t) + R[i + 1] * t; P = np.stack([Q[:, j].mean(1) for j in pick], 1); k = P.shape[1]; w = np.linalg.norm(P[:, 0] - P[:, -1], axis=1); V = P.reshape(-1, 3); F = []
+    if k == 2: V = V + np.repeat((Q[:, pick[0][0] + 1] - Q[:, [pick[0][0], pick[1][0]]].mean(1)) * .5, 2, 0)
+    tip = w[-1] < .45 * w.max()
+    if tip: V = np.concatenate([V[:-k], P[-1].mean(0, keepdims=True)])
+    for a in range(n - 1):
+        for b in range(k - 1):
+            q = a * k + b
+            if tip and a == n - 2: F.append((q, q + 1, len(V) - 1))
+            else: F += [(q, q + 1, q + k + 1), (q, q + k + 1, q + k)]
+    F = np.array(F); c = V[F].mean(1); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); mid = Q.mean(1); out = c - mid[np.linalg.norm(c[:, None] - mid[None], axis=2).argmin(1)] + (R[0].mean(0) - R[0][-1]) * .2
+    if (out * fn).sum() < 0: F = F[:, ::-1]
+    o = Mesh(V, F, x.M[0]); o.A = {q: np.repeat(v[:1], len(V), 0) for q, v in x.A.items()}; return o
+
+
+def heap(ps, n, na=18, ne=11):
+    """a pile of curls as one ball of n facets that follows them from outside; each facet in the colour of the curl it comes from"""
+    g = join(ps); t = tree(g); c = ps[0].V.mean(0); r0 = np.linalg.norm(ps[0].V - c, axis=1).mean(); E = np.linspace(-1.35, 1.35, ne); A = np.arange(na) / na * 2 * np.pi; P = np.zeros((ne, na, 3))
+    for i, e in enumerate(E):
+        for j, a in enumerate(A + .5 * (i % 2) * 2 * np.pi / na): d = np.array([np.cos(e) * np.sin(a), np.sin(e), np.cos(e) * np.cos(a)]); h = t.ray_cast(Vector(c + d * 9), Vector(-d), 9); P[i, j] = c + d * max(r0, np.linalg.norm(np.array(h[0]) - c) if h[0] is not None else r0)
+    V = np.concatenate([P.reshape(-1, 3), [c + [0, -r0, 0]], [c + [0, np.linalg.norm(P[-1] - c, axis=1).mean(), 0]]]); q = lambda i, j: i * na + j % na; F = [f for i in range(ne - 1) for j in range(na) for f in ((q(i, j), q(i, j + 1), q(i + 1, j + 1)), (q(i, j), q(i + 1, j + 1), q(i + 1, j)))] + [(q(0, j + 1), q(0, j), ne * na) for j in range(na)] + [(q(ne - 1, j), q(ne - 1, j + 1), ne * na + 1) for j in range(na)]
+    F = np.array(F); fc = V[F].mean(1); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = np.where((((fc - c) * fn).sum(1) < 0)[:, None], F[:, ::-1], F); m = Mesh(V, F, ps[0].M[0]); m.A = {k: np.repeat(v[:1], len(V), 0) for k, v in ps[0].A.items()}; from portrait import thin; m = thin(m, n); m.A = {k: np.repeat(v[:1], len(m.V), 0) for k, v in ps[0].A.items()}
+    for i, x in enumerate(m.V[m.F].mean(1)): k = t.find_nearest(Vector(x))[2]; m.M[i] = g.M[k]
+    return m
+
+
+def bloom(ps):
+    """a rose for the middle distance: the small flower of blossom() lifted out of a ring of five petals, each a kite that curls outwards"""
+    o = blossom(ps); c = ps[0].V.mean(0); r = np.linalg.norm(o.V[6:] - c, axis=1).mean(); ax = nrm(o.V[0] - c); x = nrm(np.cross([0, 1, .1], ax)); y = np.cross(ax, x); o.V = c + (o.V - c) * .66 + ax * r * .30; V, F = [], []
+    for j in range(5):
+        a = 2 * np.pi * (j + .3) / 5; d = np.cos(a) * x + np.sin(a) * y; s = np.cross(ax, d); b = len(V); V += [c + ax * r * .12 + d * r * .18, c + d * r * .78 + s * r * .52 + ax * r * .16, c + d * r * 1.16 - ax * r * (.10 + .08 * (j % 2)), c + d * r * .78 - s * r * .52 + ax * r * .10]; F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+    V, F = np.array(V), np.array(F); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = np.where(((fn @ ax) < 0)[:, None], F[:, ::-1], F); m = Mesh(V, F, ps[0].M[0]); m.A = {q: np.repeat(v[:1], len(V), 0) for q, v in ps[0].A.items()}; return join([o, m])
+
+
 def blossom(ps):
     """a rose (styles.rose: a ball and fourteen petals) as one faceted flower of fifteen triangles, facing away from the head"""
     b = ps[0].V; c = b.mean(0); V = np.concatenate([p.V for p in ps]); r = np.quantile(np.linalg.norm(V - c, axis=1), .9); ax = c - [0, 1.75, -.15]; ax /= np.linalg.norm(ax); x = np.cross([0, 1, .1], ax); x /= np.linalg.norm(x); y = np.cross(ax, x); a = np.arange(5) * 2 * np.pi / 5

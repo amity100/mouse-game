@@ -70,13 +70,16 @@ const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
 
 // the old wardrobe's names, for the scenes that dress somebody themselves
-const ALIAS = { jacket: ['jacket', 'shirt', 'collar', 'cuff', 'cardigan'], trim: ['vest', 'bow', 'tie'], apron: ['apron', 'string'], hat: ['cap', 'hat', 'band'], hair: ['hair', 'hair2', 'beard', 'brow'], dress: ['dress', 'ruffle'], skirt: ['skirt'], leg: ['stocking'], shoe: ['shoe', 'clog'] };
+const ALIAS = { jacket: ['jacket', 'lapel', 'shirt', 'collar', 'cuff', 'cardigan'], trim: ['vest', 'bow', 'tie'], apron: ['apron', 'string'], hat: ['cap', 'hat', 'band'], hair: ['hair', 'hair2', 'beard', 'brow'], dress: ['dress', 'ruffle'], skirt: ['skirt'], leg: ['stocking'], shoe: ['shoe', 'clog'] };
 // parts by names that are not in the pack (yet)
 const STAND_IN = { 'body.cookSlim': 'body.cookB', 'body.cookStout': 'body.cookA', 'body.suit': 'body.gent', 'body.cookD': 'body.rosa' };
 function find(models, kind, name) {
   for (const n of [`${kind}.${name}`, STAND_IN[`${kind}.${name}`], `${kind}.waiter`]) if (n && models.has(n) && models.get(n).part) return models.get(n);
   throw new Error('no ' + kind + ' for ' + name);
 }
+// 'a suit' with the head of a cook, 'the lady' in another dress: other guests of the hall, so that nobody dines in a cook's cap and not every woman is the same one (the colour of her dress says who she is)
+const GUEST = { cookB: 'youth', cookC: 'manHat' }, LADIES = ['lady', 'waitress', 'ladyHat'];
+function guest(o) { if (o.body === 'suit' && GUEST[o.head]) o.head = GUEST[o.head]; if (o.body === 'lady' && o.head === 'lady' && typeof o.palette.dress === 'number') o.head = LADIES[(Math.imul(o.palette.dress, 305) >>> 2) % 3]; return o; }
 let SEED = 1;
 
 /**
@@ -85,16 +88,18 @@ let SEED = 1;
  */
 export class Human {
   constructor(models, o = {}) {
-    const opt = this.opt = Object.assign({ body: 'waiter', head: o.body || 'waiter', palette: {}, headScale: 1, handScale: HAND_SCALE }, o);
-    const body = this.bodyPart = find(models, 'body', opt.body), head = this.headPart = find(models, 'head', opt.head); opt.scale ??= body.meta.scale ?? 1;
+    const opt = this.opt = guest(Object.assign({ body: 'waiter', head: o.body || 'waiter', palette: {}, headScale: 1, handScale: HAND_SCALE }, o));
+    const head = this.headPart = find(models, 'head', opt.head), on = opt.body === opt.head && head.meta.on, body = this.bodyPart = find(models, 'body', on || opt.body); opt.scale ??= body.meta.scale ?? 1;      // (some share a body: the head knows whose, and which colours are worn on it)
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);
     const skinGroup = this.skin = new THREE.Group(); root.add(skinGroup);      // every skinned mesh lives here so the whole person can be culled in one go
     this.faceted = true; this.seed = o.seed ?? SEED++; const rnd = (k) => { const x = Math.sin(this.seed * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
     // ---- colours
-    const pal = this.palette = {}; for (const [k, v] of Object.entries(opt.palette)) for (const n of ALIAS[k] || [k]) if (pal[n] === undefined || n === k) pal[n] = v;
+    const pal = this.palette = {}; for (const [k, v] of Object.entries(on ? head.meta.pal : {})) pal[k] = parseInt(v, 16); const own = { ...pal };
+    for (const [k, v] of Object.entries(opt.palette)) for (const n of ALIAS[k] || [k]) if (pal[n] === undefined || pal[n] === own[n] || n === k) pal[n] = v;
+    if (typeof opt.palette.jacket === 'number' && opt.palette.lapel === undefined) pal.lapel = new THREE.Color(opt.palette.jacket).multiplyScalar(1.45).getHex();      // (the lapels a shade lighter)
     if (opt.skin !== undefined) { pal.skin = opt.skin; pal.lip ??= new THREE.Color(opt.skin).lerp(new THREE.Color(0xa83e3c), 0.42).getHex(); } else opt.skin = parseInt((head.mats.find((m) => m[0] === 'skin') || [0, 'deb296'])[1], 16);
-    this.hide = new Set([...(opt.hide || []), ...(opt.cloth === false ? ['apron', 'string'] : [])]);
+    this.hide = new Set([...(opt.hide || []), ...((on && head.meta.off) || []), ...(opt.cloth === false ? ['apron', 'string'] : [])]);
 
     // ---- the skeleton. Bound with the arms out (the clothes are cut in that pose); at rest every limb hangs straight down
     const B = this.B = {}, list = [], index = {}, hk = HAND_SCALE;
@@ -142,7 +147,7 @@ export class Human {
 
   // ------------------------------------------------------------------ levels of detail
   _build(k) {
-    const L = this.levels[k]; if (L.head) return L; const r = assemble(this.bodyPart, this.headPart, k, this.index, this.headAt, this.palette, { own: k < 2, hide: this.hide }); L.mesh.geometry = r.geometry; L.head = r.head; L.w = new Float32Array(NS * 2).fill(-9); if (k < 2) this._morph(L); return L;
+    const L = this.levels[k]; if (L.head) return L; const r = assemble(this.bodyPart, this.headPart, k, this.index, this.headAt, this.palette, { own: k < 2, hide: this.hide }); L.mesh.geometry = r.geometry; L.head = r.head; L.parts = r.parts; L.w = new Float32Array(NS * 2).fill(-9); if (k < 2) this._morph(L); return L;
   }
   /** (near: how much further away than the others he keeps the finer models - somebody the picture is about) */
   /** true: far away (never the finest model); false: as near as it looks; 'hi' | 'mid' | 'lo': this one, always */
