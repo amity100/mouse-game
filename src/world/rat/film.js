@@ -55,6 +55,11 @@ export const FILM = {
     const T = m.time * 1.35 + m.seed, i = Math.floor(T), f = smooth((T - i) / 0.16), at = (q, n) => noise1(q * 5.77 + n), jy = lerp(at(i - 1, 0), at(i, 0), f), jr = lerp(at(i - 1, 30), at(i, 30), f), e1 = lerp(at(i - 1, 60), at(i, 60), smooth((T - i + 0.12) / 0.14)), e2 = lerp(at(i - 1, 90), at(i, 90), smooth((T - i + 0.05) / 0.14)), k = smooth(t / 0.2); stand(p); p.hs = 1; feet(p, m, dt, true); trunk(p, 0.0, 0.1 * k, 0.05, -0.05, 0.4); p.ch = -0.2 * k; p.nk = 0.95;
     p.pLy = 0.13 * k; p.pLz += 0.05 * k; p.pLp = 1.5 * k; p.headY = 0.75 * jy * k; p.headR = 0.3 * jr * k; p.headP = -0.12 * k; p.lookX = 0.7 * jy; carry(p); wear(p, 'calm', 0.6); p.eye = 1.28; p.earY = 0.0; p.earL = -0.35 + 0.55 * e1; p.earR = -0.35 + 0.55 * e2; p.earS = 0.15 * e1; p.whis = 0.3; p.breath = 0.3; p.tailUp = 0.05; p.tailS = 0.12 * sin(T * 1.2);
   },
+  /** the poster: sitting up, forepaws folded on his chest, the ears after every sound, the nose never still; he keeps coming back to look at us */
+  poster(p, m, t, dt) {
+    FILM.listen(p, m, 9, dt); const T = m.time, us = smooth(sin(T * 0.7) * 2 + 0.9), q = smooth(sin(T * 0.9 + 1) * 3 - 1.8); p.pLy = p.pLp = 0; p.ch = 0; p.nk = 0; sit(p, 1, 0.3);
+    p.aLp = 0.62; p.aRp = 0.55; p.aLe = 1.95; p.aRe = 2.05; p.aLa = -0.08; p.aRa = -0.08; p.gripL = p.gripR = 0.45; p.headY = lerp(p.headY * 0.6, 0, us); p.headR = p.headR * 0.8 + 0.08 * sin(T * 0.55); p.headP = -0.02 - 0.2 * q; p.nose = 0.35 + 0.65 * q; p.whis = 0.3 + 0.5 * q; p.lookY = 0.06; p.lookX *= 1 - us; wear(p, 'calm', 0.35); p.eye = 1.3; p.mouth = 0; p.breath = 0.8; p.tailUp = 0.06; p.tailC = 0.5;
+  },
   /** thumbs in his ears, tongue out, his rump wiggling */
   taunt(p, m, t, dt) {
     const T = m.time, w = t * TAU * 2.7, k = smooth(t / 0.16), s = sin(w); stand(p); p.hs = 0.8; tall(p, k, 0.5 + 0.12 * abs(s)); p.hipX = 0.055 * s * k; p.twist = -0.3 * s * k; p.sway = 0.3 * s * k; p.headR = -0.26 * s * k; p.headP = -0.08 + 0.08 * cos(2 * w) * k; p.headY = 0.15 * sin(w * 0.5); const j = 0.03 * sin(w * 2); onFace(p, true, k, 0.2, 0.12 + j, -0.02); onFace(p, false, k, 0.2, 0.12 - j, -0.02); p.gripL = -0.35 + 0.35 * sin(T * 23); p.gripR = -0.35 + 0.35 * cos(T * 23); p.wristL = p.wristR = -0.6;

@@ -44,9 +44,10 @@ export function tuck(p, k = 1) { p.aLp = 0.75 * k; p.aLa = 0.12; p.aLe = 1.75 * 
 export function paws(p, x, y, z, a = 0, w = 0) { p.pLx = x; p.pRx = -x; p.pLy = p.pRy = y; p.pLz = p.pRz = z; p.pLp = p.pRp = a; p.pLw = p.pRw = w; }
 /** both hind feet at once, the same way */
 export function hinds(p, x, y, z, a = 0, w = 0) { p.fLx = x; p.fRx = -x; p.fLy = p.fRy = y; p.fLz = p.fRz = z; p.fLp = p.fRp = a; p.fLw = p.fRw = w; }
-/** standing on his hind legs, forepaws free (k: 0..1). h: how tall (1 = legs straight) */
+/** standing on his hind legs, forepaws free (k: 0..1). h: how tall (1 = legs straight; below 0.5 he SITS: down on his haunches, the round of his belly on the floor, the feet out in front of it) */
 export function tall(p, k = 1, h = 0.8) {
   p.hipY = lerp(p.hipY, 0.42 + 0.22 * h, k); p.hipZ = lerp(p.hipZ, 0.1, k); p.pelvis = lerp(p.pelvis, -1.26, k); p.lean = lerp(p.lean, 0.16, k); p.ch = lerp(p.ch, 0.1, k); p.nk = lerp(p.nk, 0.1, k); p.ika *= 1 - smooth(k * 1.6); tuck(p, k); p.tailUp = lerp(p.tailUp, -0.02, k);
+  const s = k * smooth((0.75 - h) / 0.3); if (s > 0) { p.hipY -= 0.2 * s; p.fLz += 0.14 * s; p.fRz += 0.14 * s; p.fLx += 0.08 * s; p.fRx -= 0.08 * s; }
 }
 /** the wedge gripped crosswise in his teeth: both ends stick out past his cheeks, so that the player behind him still sees the prize */
 export function carry(p, bounce = 0) {

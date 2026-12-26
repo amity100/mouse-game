@@ -61,11 +61,17 @@
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%,10px) scale(.4) rotate(-5deg); } 15% { opacity: 1; transform: translate(-50%,0) scale(1.15) rotate(-5deg); } 30% { transform: translate(-50%,0) scale(1) rotate(-5deg); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-30px) scale(1) rotate(-5deg); } }
 
 /* title */
-.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14vh 0 13vh; opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s; z-index: 8; background: linear-gradient(180deg, rgba(10,4,2,.55), rgba(10,4,2,0) 38%, rgba(10,4,2,0) 62%, rgba(10,4,2,.6)); }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14vh 0 13vh; opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s; z-index: 8; background: linear-gradient(180deg, rgba(10,4,2,.4), rgba(10,4,2,0) 38%, rgba(10,4,2,0) 78%, rgba(10,4,2,.4)); }
 .title.on { opacity: 1; visibility: visible; }
 .logo { text-align: center; transform: rotate(-5deg); }
 .logo span { display: block; font-family: 'Bangers', sans-serif; font-size: min(31vw, 150px); line-height: .9; color: #ffd23c; -webkit-text-stroke: 5px #1b0e06; text-shadow: 0 8px 0 #1b0e06, 0 14px 0 #b8261b, 0 0 60px rgba(255,170,40,.55); letter-spacing: .02em; animation: logo 2.6s ease-in-out infinite; }
 .logo em { display: inline-block; margin-top: 16px; font-style: normal; font-size: min(5.6vw, 26px); letter-spacing: .14em; padding: 5px 16px 3px; background: #b8261b; border: 3px solid #1b0e06; border-radius: 6px; transform: rotate(2deg); }
+@media (min-aspect-ratio: 6/5) {      /* a computer's screen: the name on the left, the hero on the right */
+  .title { align-items: flex-start; justify-content: center; gap: 9vh; padding: 0 0 0 7vw; background: linear-gradient(90deg, rgba(10,4,2,.62), rgba(10,4,2,.2) 45%, rgba(10,4,2,0) 60%); }
+  .logo span { font-size: min(21vw, 42vh); }
+  .logo em { font-size: min(2.7vw, 5.2vh); margin-top: 2.4vh; }
+  .title .tap { align-self: flex-start; margin-left: 9vw; font-size: min(3.4vw, 7vh); }
+}
 @keyframes logo { 50% { transform: scale(1.04) rotate(1deg); } }
 .tap { font-size: min(8vw, 38px); letter-spacing: .12em; text-shadow: 0 3px 0 #1b0e06, 0 0 24px rgba(0,0,0,.6); animation: blink 1.1s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .35; transform: scale(.97); } }

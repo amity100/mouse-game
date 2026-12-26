@@ -279,7 +279,7 @@ export class App {
     }
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;      // (the first picture's time can lie before the end of the loading: never run backwards)
       this.quality.tick(dt);
       this.frame(dt);
       requestAnimationFrame(loop);
