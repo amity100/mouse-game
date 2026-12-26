@@ -109,14 +109,16 @@ def along(T, m):
 
 
 # ------------------------------------------------------------------------------------------------------------------------- the head
-def shell(locks, skin, na=52, ne=28, c=(0, 1.75, -.15), dip=.25, gap=.03, mat=None):
-    """one closed cap over all locks, as the eye sees them from outside: the farthest hair in every direction from the middle of the skull; its edge dives into the skin"""
+def shell(locks, skin, na=52, ne=28, c=(0, 1.75, -.15), dip=.25, gap=.03, mat=None, low=None):
+    """one closed cap over all locks, as the eye sees them from outside: the farthest hair in every direction from the middle of the skull; its edge dives into the skin. low: at the nape it ends at this elevation (loose curls would make a helmet of it)"""
     c = np.array(c, float); g = join(locks); hb, sb = tree(g), tree(skin); E = np.radians(np.linspace(-72, 84, ne)); A = np.arange(na) / na * 2 * np.pi; D = np.stack([np.cos(E)[:, None] * np.sin(A), np.sin(E)[:, None] * np.ones(na), np.cos(E)[:, None] * np.cos(A)], -1); RH, RS = np.zeros((ne, na)), np.zeros((ne, na))
     for i in range(ne):
         for j in range(na):
             d = Vector(D[i, j]); o = Vector(c) + d * 9
             for b, R in ((hb, RH), (sb, RS)): h, _, _, k = b.ray_cast(o, -d, 9); R[i, j] = 9 - k if h is not None else 0
-    on = RH > np.maximum(RS - .02, .2); nb = lambda a, f, pad: f(np.stack([np.pad(np.roll(a, s, 1), ((1, 1), (0, 0)), constant_values=pad)[1 + r:1 + r + ne] for s in (-1, 0, 1) for r in (-1, 0, 1)]), 0)
+    on = RH > np.maximum(RS - .02, .2)
+    if low is not None: b = np.abs((A + np.pi) % (2 * np.pi) - np.pi) > 1.5; on &= (E[:, None] > np.radians(low)) | ~b; RH = np.where(b & (E[:, None] < .35), np.minimum(RH, RS + .44), RH)
+    nb = lambda a, f, pad: f(np.stack([np.pad(np.roll(a, s, 1), ((1, 1), (0, 0)), constant_values=pad)[1 + r:1 + r + ne] for s in (-1, 0, 1) for r in (-1, 0, 1)]), 0)
     big = nb(on, np.max, False); full = nb(big, np.min, True) | on; R = np.where(on, RH, 0)
     for _ in range(3): w = nb(np.where(R > 0, 1.0, 0), np.sum, 0); s = nb(R, np.sum, 0); R = np.where((R == 0) & full & (w > 0), s / np.maximum(w, 1), R)
     m3 = nb(R, np.max, 0); R = np.where(full, np.maximum(R, R * (1 - dip) + m3 * dip), 0); w = nb(np.where(R > 0, 1.0, 0), np.sum, 0); R = np.where(full, R * .8 + .2 * nb(R, np.sum, 0) / np.maximum(w, 1), 0) + gap
@@ -131,6 +133,14 @@ def shell(locks, skin, na=52, ne=28, c=(0, 1.75, -.15), dip=.25, gap=.03, mat=No
     if full[-1].any(): F += [(q(ne - 1, j), q(ne - 1, j + 1), ne * na) for j in range(na)]
     if not F: return None
     return Mesh(V, np.array(F), g.M[0] if mat is None else mat).used()
+
+
+def blossom(ps):
+    """a rose (styles.rose: a ball and fourteen petals) as one faceted flower of fifteen triangles, facing away from the head"""
+    b = ps[0].V; c = b.mean(0); V = np.concatenate([p.V for p in ps]); r = np.quantile(np.linalg.norm(V - c, axis=1), .9); ax = c - [0, 1.75, -.15]; ax /= np.linalg.norm(ax); x = np.cross([0, 1, .1], ax); x /= np.linalg.norm(x); y = np.cross(ax, x); a = np.arange(5) * 2 * np.pi / 5
+    P = np.concatenate([[c + ax * r * .55], c + ax * r * .40 + (np.cos(a + .6)[:, None] * x + np.sin(a + .6)[:, None] * y) * r * .55, c - ax * r * .10 + (np.cos(a)[:, None] * x + np.sin(a)[:, None] * y) * r]); F = [(0, 1 + j, 1 + (j + 1) % 5) for j in range(5)]
+    for j in range(5): k = (j + 1) % 5; F += [(1 + j, 6 + j, 6 + k), (1 + j, 6 + k, 1 + k)]
+    n = ps[0]; o = Mesh(P, np.array(F), n.M[0]); o.A = {q: np.repeat(v[:1], len(P), 0) for q, v in n.A.items()}; return o
 
 
 def slip(p, skin, ring, stops=4, h=.80, out=.05, most=.12, tip=.35):

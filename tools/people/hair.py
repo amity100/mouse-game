@@ -30,9 +30,11 @@ def masks():
         r = find(t[0])
         for x in t[1:]: par[find(x)] = r
     root = np.array([find(t[0]) for t in ft]); cav = root[np.where((f == 673).any(1))[0][0]]; _m['cavity'] = root == cav
-    up = np.linalg.norm(mh.target('mouth/mouth-upperlip-volume-incr')[:NB], axis=1); lo = np.linalg.norm(mh.target('mouth/mouth-lowerlip-volume-incr')[:NB], axis=1); _m['lipv'] = np.maximum(up / 0.0085, lo / 0.0155)
     e = np.maximum(np.abs(mh.target('ears/l-ear-wing-incr')[:NB]).sum(1), np.abs(mh.target('ears/r-ear-wing-incr')[:NB]).sum(1)); _m['ear'] = _m['earIn'] = e > .02 * e.max()      # (the target that folds the ear out moves the ear and nothing else)
     r = b['v'] + mh.dense(mh.macro('male')); _m['ref'] = r[:NB]; _m['refl'] = {k: r[i] for k, i in LM.items()}
+    # the red of the lips, drawn: from corner to corner, a bow above, a full curve below. 1 on its outline, more inside, 0 a finger's breadth outside
+    v = _m['ref']; o = _m['refl']['stomU']; x, y = np.abs(v[:, 0]) / .236, v[:, 1] - o[1]; line = lambda P: (lambda c: np.interp(x, c[:, 0], c[:, 1], right=-.017))(curve(np.array(P, float), 40)); up = line([(0, .076), (.12, .083), (.27, .094), (.50, .077), (.75, .042), (.92, .006), (1, -.017)]); lo = line([(0, -.108), (.25, -.106), (.50, -.093), (.75, -.066), (.92, -.036), (1, -.017)])
+    _m['lipv'] = np.where((x < 1.35) & (v[:, 2] > o[2] - .55) & (np.abs(y) < .3), np.clip(1 + np.minimum(np.minimum(up - y, y - lo), (1.03 - x) * .30) / .034, 0, 3.5), 0)
     return _m
 
 

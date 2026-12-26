@@ -13,6 +13,7 @@ T0, T1 = 6, 180
 LASH_W, LASH_M = dict(size=1.0, wing=1.0), dict(size=.4, wing=.0, thick=.6)
 def eye(k, dx=.045, dy=0.0, dz=.02, up=28, lo=18, inn=46, out=52, tilt=0, bag=.5, **o): return dict(k=k, dx=dx, dy=dy, dz=dz, up=up, lo=lo, inn=inn, out=out, tilt=tilt, bag=bag, **o)
 def brow(pts, w, t): return dict(pts=pts, w=w, t=t)
+LEATHER = dict(shoe=(0x34262a, .30, 0, 'hard'), sole=(0x2a2020, .55, 0, 'hard'), welt=(0x5e3e2e, .5, 0, 'hard'), lace=(0x5e4c46, .8, 0, 'cloth'))          # polished black shoes
 
 
 # ------------------------------------------------------------------------------------------------------------------------- clothes, by trade
@@ -51,9 +52,10 @@ def kitchen(jacket='jacket', sleeves='rolled', neck='stand', r=1.0, blouse=.3, l
 
 # ------------------------------------------------------------------------------------------------------------------------- the waiter
 def wear_waiter(T, O, p):
-    sh = T.shirt(blouse=.12); shV = T.last; ve = T.waistcoat(over=shV, points=False); veV = T.lastV; sh = T.under(sh, T.vestF); tr = T.trousers(prof=((0, 0), (.12, 1.1), (.3, 1.48), (.6, 1.46), (1, 1.36), (1.5, 1.30), (2.0, 1.30), (2.3, 1.3)))
-    O.add('shirt', sh, 1100); O.add('vest', ve, 380); O.add('trousers', tr, 1000, 330, 90); O.add('collar', T.collar(), None, 40, 0, on=('shirt', 'vest'), gap=.01); O.small('bow', T.bowtie(), 16); O.small('cuffs', both(T.cuff), 60); laced(T, O); O.add('turnups', [T.turnup(S, tr) for S in 'LR'], None, 60, 0); O.small('buttons', T.buttons(veV, [T.belt + .45 + .68 * i for i in range(5)]))
-    ap = T.hang([tr], 'apron', T.belt + .1, T.HIP - 7.2, -118, 118, folds=((-84, .8), (-52, .9), (-20, 1), (14, .8), (46, 1), (80, .9)), depth=.5, flare=.45); O.add('apron', ap, 460, 200, 70); O.add('sash', T.sash([ve, tr], 'string', T.belt - .05, .85), None, 60, 24); O.add('bow at the back', T.bow('string', [0, T.belt - .05, -.1 - T.sashR(np.pi)], 1.2), None, 40, 0); hands(T, O)
+    from guests import slacks, turned, feet, waistapron                                     # (the hall's tailoring: wide pressed trousers, polished shoes, a long apron)
+    sh = T.shirt(blouse=.12); shV = T.last; ve = T.waistcoat(over=shV, points=False); veV = T.lastV; one = T.onecloth(sh, T.vestF, 'vest'); sh = T.under(sh, T.vestF); tr = slacks(T, seed=5)
+    O.add('shirt', sh, 1100, None, 150, far=one); O.add('vest', ve, 380, None, 0); O.add('trousers', tr, 520, 360, 110); O.add('collar', T.collar(), None, 40, 0, on=('shirt', 'vest'), gap=.01); O.small('bow', T.bowtie(), 16); O.small('cuffs', both(T.cuff), 60); feet(T, O); O.add('turnups', [turned(T, S, tr) for S in 'LR'], None, 120, 34); O.small('buttons', T.buttons(veV, [T.belt + .55 + .68 * i for i in range(5)]), on=('vest',), gap=0, whole=True)
+    waistapron(T, O, sh, ve, tr, seed=12); hands(T, O)
 
 person('waiter', head=dict(base=man(), soft=4, size=4.3,
         feat={'head/head-rectangular': .4, 'head/head-scale-horiz-decr': .4, 'eyebrows/eyebrows-trans-up': .8, 'nose/nose-hump-incr': .8, 'nose/nose-scale-depth-incr': .8, 'nose/nose-scale-vert-incr': .4, 'nose/nose-point-down': .3, 'nose/nose-width1-decr': .4, 'chin/chin-prominent-incr': .5, 'chin/chin-bones-decr': .3, 'cheek/cheek-bones-incr': .6, 'cheek/cheek-volume-decr': .3, 'eyes/eye-bag-decr': .8, 'ears/ear-scale-incr': .3},
@@ -61,7 +63,7 @@ person('waiter', head=dict(base=man(), soft=4, size=4.3,
         spec=dict(scalp=dict(pts=H.MEN, vol=.16, edge=12, groove=.15), brow=brow([(-38, 41, 1.05, .95), (-14, 48.5, 1.15, 1.1), (17, 54.5, 1.0, 1.0), (45, 54, .7, .7), (69, 42, .2, .25)], .17, .13), lash=LASH_M, locks=ST.slick,
                   beard=dict(mask=dict(line=((0, .52), (.2, .50), (.32, .40), (.42, .30), (.54, .27), (.585, .42), (.62, .78), (.64, 1.0), (.95, 1.08)), under=.10), thick=.12, chin=.14, k=7, rough=.3), mous=dict(w=.12, t=.11, span=.5, drop=.12, gap=.0), blushk=.6, amp=dict(smile=1.4)), mien=dict(browUpL=.3, smile=.12)),
     rig=dict(shx=2.65, hipx=1.45), look=dict(torso=((-.25, .93, 1), (0, .92, 1), (.4, .86, .95), (.8, .95, 1), (1, .95, 1))), wear=wear_waiter,
-    col=dict(skin=0xdeb296, lip=0xbe7666, hair=0x322624, beard=0x322624, brow=0x2c201e, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, collar=0xeee9e0, cuff=0xeee9e0, vest=0x26262e, trousers=0x33333d, bow=0x18181e), iris=dict(iris=0x3a2414))
+    col=dict(skin=0xdeb296, lip=0xbe7666, hair=0x322624, beard=0x322624, brow=0x2c201e, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, collar=0xeee9e0, cuff=0xeee9e0, vest=0x3a2a36, trousers=0x4c464f, bow=0x18181e, sock=0x4a2430, **LEATHER), iris=dict(iris=0x3a2414))
 
 
 # ------------------------------------------------------------------------------------------------------------------------- the two of the storeroom
@@ -208,7 +210,7 @@ person('waiterK', head=dict(base=man(muscle=.4, weight=.3), soft=5, size=4.4,
         eye=eye(1.44, dx=.045, up=30, lo=19, tilt=3, bag=.2), ops=[level('brow', 'crown', 1.05, 1.03), squash('menton', 'sulcus', 1.1)],
         spec=dict(scalp=dict(pts=H.MEN, vol=.14, edge=11, groove=.1), brow=brow([(-32, 45, .8, .85), (-12, 53, .95, .95), (17, 59.5, .85, .85), (45, 57.5, .6, .6), (68, 43, .18, .2)], .14, .11), lash=dict(size=.5, wing=.0, thick=.7), locks=sleek, blushk=.9, amp=dict(smile=1.4)), mien=dict(browUpL=.4, smile=.12, half=.12)),
     rig=dict(shx=2.45, hipx=1.35, thigh=6.1, shin=5.95, neckL=1.6, up=4.55, fore=4.25), look=dict(torso=((-.25, .88, .95), (0, .86, .95), (.4, .80, .9), (.8, .88, .94), (1, .88, .95)), arm=.9, fore=.92), wear=wear_waiter,
-    col=dict(skin=0xe4bca4, lip=0xc27468, hair=0x1e1a1e, brow=0x1e181a, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, vest=0x26262e, trousers=0x2c2c35, bow=0x18181e), iris=dict(iris=0x30506a))
+    col=dict(skin=0xe4bca4, lip=0xc27468, hair=0x1e1a1e, brow=0x1e181a, apron=0x8a1a2c, string=0x8a1a2c, shirt=0xe6e0d6, vest=0x3a2a36, trousers=0x46424e, bow=0x18181e, sock=0x2c2a36, **LEATHER), iris=dict(iris=0x30506a))
 
 person('porter', head=dict(base=man(muscle=1.0, weight=.7), soft=4, size=4.25,
         feat={'head/head-square': .8, 'head/head-scale-horiz-incr': .3, 'eyebrows/eyebrows-trans-up': .4, 'nose/nose-hump-incr': .8, 'nose/nose-volume-incr': .7, 'nose/nose-scale-horiz-incr': .6, 'nose/nose-scale-vert-incr': .3, 'chin/chin-width-incr': 1.0, 'chin/chin-bones-incr': .9, 'chin/chin-cleft-incr': .8, 'chin/chin-prominent-incr': .5, 'cheek/cheek-bones-incr': .7, 'ears/ear-scale-incr': .4, 'neck/neck-scale-horiz-incr': 1.0, 'eyes/eye-bag-incr': .2},
@@ -248,3 +250,5 @@ person('baby', head=dict(base=lambda: mh.macro('female', age=(('baby', .85), ('c
     rig=dict(thigh=2.15, shin=1.8, ankle=.45, hipx=.8, hipd=.3, spine=.85, chest=1.35, neck=1.62, neckL=.62, neckz=.1, headz=.1, clavx=.35, off=.02, shx=1.30, shy=1.22, up=1.75, fore=1.45, hand=.58, toez=1.0, toey=.26, apron=(.8, .3, .9), belly=(0, .25, .95)),
     look=dict(torso=((-.25, .85, .87), (0, .90, .94), (.45, .90, .98), (.8, .88, .88), (1, .84, .82)), arm=.86, elbow=.86, fore=.92, delt=.86, wrist=.86, thigh=.88, knee=.86, calf=.90, ank=.90, foot=.80, handK=1.58, handW=1.14, fingerW=1.42, fingerL=.86, thumbL=.9), grown=2.0, wear=wear_baby, budget=(8600, 3300, 1096),
     col=dict(skin=0xeec2aa, lip=0xdf9d8e, hair=0x5e3c2c, hair2=0x7a5038, brow=0x6e4a34, lash=0x3c2822, ribbon=0xc22c34, romper=0x8fc4b8, collar=0xf2ece0, button=0xc8323a), iris=dict(iris=0x4a2a16, irisR=.76, pupil=.5))
+
+import guests  # noqa: E402,F401  (the hall's people: they use the helpers above)

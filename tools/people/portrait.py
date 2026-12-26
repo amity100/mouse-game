@@ -2,6 +2,7 @@
 lashes, moustache, locks. Lives in the bind pose of a body (rig.py), stored relative to the head bone.
 
 Expressions are morph shapes: every vertex carries A['S'] (shapes, 3), its way from the calm face to each full expression."""
+import os
 import numpy as np
 import inspect
 import mh, hair as H, tool, far
@@ -213,6 +214,7 @@ class Portrait:
                 hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)
                 for g, n in ((hat, nh), (hair, na)):
                     if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else n / (nh + na)))); q = max(q, min(n, 300)) if l == 1 and g is hat and s.farhat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))
+            if l == 2 and os.environ.get('PEOPLE_CHECK'): import garments; print('    far head', [(garments.MATS[int(x.M[0])], len(x.F)) for x in ps])
             out.append(join(ps))
         return out
 
@@ -230,12 +232,13 @@ class Portrait:
         if s.farhat: G.pop('hat', 0); o = [s.rigid(l[0], l[1], *(l[2:4] if len(l) > 3 else (*l[2:3], 'head'))) for l in s.farhat]
         for k, g in G.items():
             if k == 'bits': continue
-            m = join(g) if k == 'hat' else far.shell(g, skin, c=(0, 1.75, -.15) if k == mat('hair') else (0, .7, .1), mat=k)
+            m = join(g) if k == 'hat' else far.shell(g, skin, c=(0, 1.75, -.15) if k == mat('hair') else (0, .7, .1), mat=k, low=getattr(s, 'farlow', None) if k == mat('hair') else None)
             if m is None: continue
             if k != 'hat': d = np.linalg.norm(m.V[:, None] - join(g).V[None], axis=2).argmin(1); m.A = {a: x[d] for a, x in join(g).A.items()}
             ms[k] = m
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
+        fl = B.pop(mat('petal'), []); o += sorted((far.blossom(fl[i:i + 15]) for i in range(0, len(fl) - 14, 15)), key=lambda q: -np.ptp(q.V, 0).max())[:3]          # (the three largest flowers)
         o += [thin(join(x), max(8, min(26, sum(len(y.F) for y in x)))) for x in B.values()]; left = max(36 if s.farhat else 80, left - sum(len(x.F) for x in o)); n = far.share(ms, left, 30) if ms else {}
         return o + [far.refit(thin(m, n[k], borderw=6), m, 3, .10) for k, m in ms.items()]
 

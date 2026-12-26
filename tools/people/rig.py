@@ -47,7 +47,7 @@ class Rig:
             add('thumb' + S, 'hand' + S, (0.42 * hg * k, -b, y), (-0.3, 0, 0.62 * k)); add('thumb2' + S, 'thumb' + S, (0, -0.95 * hg, 0), (-0.18, 0, 0))
         for S, k in (('L', 1), ('R', -1)):
             add('hipH' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('hip' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('kneeH' + S, 'hip' + S, (0, -p['thigh'], 0)); add('knee' + S, 'hip' + S, (0, -p['thigh'], 0)); add('ankle' + S, 'knee' + S, (0, -p['shin'], 0)); add('toe' + S, 'ankle' + S, (0, -p['toey'], p['toez']))
-            add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -(p['thigh'] + p['hipd'] + p['apron'][1]), 0))
+            add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -(p['thigh'] + p['hipd'] + p['apron'][1]), 0)); add('side' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0))      # side: goes forward with the thigh, hardly back with it (the sides of an apron)
         for n, q in (('jaw', (0, .76, -.1)), ('browL', (.62, 2.45, 1.3)), ('browR', (-.62, 2.45, 1.3)), ('lidUL', (.7, 1.86, .9)), ('lidUR', (-.7, 1.86, .9)), ('lidDL', (.7, 1.86, .9)), ('lidDR', (-.7, 1.86, .9))): add(n, 'head', q)            # kept as nodes for the old code: nothing is skinned to them
         s.bones = B; s.idx = {b[0]: i for i, b in enumerate(B)}; s.names = [b[0] for b in B]
 
@@ -71,7 +71,7 @@ class Rig:
         for S, k in (('L', 1), ('R', -1)):
             a = 'a' + S; l = 'l' + S; Q['sh' + S] = yzx(-g(a + 'p'), g(a + 't'), k * g(a + 'a')); Q['el' + S] = Rx(-g(a + 'e')); lift = max(0, g(a + 'a') - .6) + max(0, g(a + 'p') - 1.2) * .5; Q['clav' + S] = Rz(k * lift * .5); roll = g('roll' + S); Q['hand' + S] = Ry(-k * roll) @ Rx(-g('wr' + S)); Q['foA' + S] = Ry(-k * roll / 3); Q['foB' + S] = Ry(-k * roll * 2 / 3)
             gr = g('grip' + S); Q['f1' + S] = Q['i1' + S] = Rx(-(0.16 + gr * 1.15)); Q['f2' + S] = Q['i2' + S] = Rx(-(0.22 + gr * 1.45)); Q['thumb' + S] = Rx(-0.3 - gr * .35) @ Rz(k * (0.55 - gr * .5)); Q['thumb2' + S] = Rx(-(0.2 + gr * .7))
-            Q['hip' + S] = yzx(-g(l + 'p'), 0, k * g(l + 's')); Q['knee' + S] = Rx(g(l + 'k')); Q['ankle' + S] = Rx(-g(l + 'a')); th = g(l + 'p'); Q['apron' + S] = Rx(-(max(0, th) * (0.8 + .2 * smooth(.4, 1.0, max(0, th))) + min(0, th) * .3)); th = max(0, th); Q['apronK' + S] = Rx(th * smooth(.5, 1.2, th))
+            Q['hip' + S] = yzx(-g(l + 'p'), 0, k * g(l + 's')); Q['knee' + S] = Rx(g(l + 'k')); Q['ankle' + S] = Rx(-g(l + 'a')); th = g(l + 'p'); Q['apron' + S] = Rx(-(max(0, th) * (0.8 + .2 * smooth(.4, 1.0, max(0, th))) + min(0, th) * .3)); th = max(0, th); Q['apronK' + S] = Rx(th * smooth(.5, 1.2, th)); q = g(l + 'p'); Q['side' + S] = yzx(-q * (1 if q > 0 else .3), 0, k * g(l + 's'))
             for j, hb in (('sh', 'shH'), ('el', 'elH'), ('hip', 'hipH'), ('knee', 'kneeH')): Q[hb + S] = half(euler(next(b[3] for b in s.bones if b[0] == j + S)), Q[j + S])
         return Q
 

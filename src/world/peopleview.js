@@ -22,6 +22,7 @@ export const POSES = {
   squat: (p) => { HP.stand(p, 0, 0); Object.assign(p, { y: -6.4, lean: 0.35, bend: 0.25, headP: -0.45, lLp: 2.0, lLk: 2.35, lLs: 0.35, lLa: 0.45, lRp: 1.85, lRk: 2.3, lRs: 0.35, lRa: 0.5, aLp: 1.0, aLe: 0.5, aRp: 0.9, aRe: 0.6 }); },
   run: (p) => { HP.run(p, 1.1, 1); p.lean += 0.3; p.bend += 0.25; p.headP -= 0.5; },
   dive: (p) => { Object.assign(p, { bend: -0.25, headP: -0.95, aLp: 2.85, aLe: 0.2, aLa: 0.25, aRp: 2.5, aRe: 0.7, aRa: 0.5, lLp: -0.1, lLk: 0.15, lRp: 0.25, lRk: 0.6, lRs: 0.35, lLa: -0.9, lRa: -0.8, gripL: 0, gripR: 0.2 }); },
+  stride: (p) => { HP.stand(p, 0, 0); Object.assign(p, { y: -0.75, lean: 0.03, lLp: 0.62, lLk: 0.14, lLa: -0.1, lRp: -0.42, lRk: 0.72, lRa: 0.42, lLs: 0.04, lRs: 0.04, aLp: 0.95, aLe: 1.45, aLa: 0.35, aRp: -0.35, aRe: 0.35, aRa: 0.14, gripL: 0.05, gripR: 0.35 }); },
   point: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.35, aRe: 0.15, aRa: 0.1, gripR: 1 }); },
   fist: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.1, aRe: 1.7, aRa: 0.4, gripR: 1, gripL: 1 }); },
 };
