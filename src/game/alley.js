@@ -637,13 +637,14 @@ export function buildAlley(game, X = {}) {
       chef.pan.visible = ch.visible; if ((this.ph0 ?? 0) !== (t > TO) + (t > TE)) { this.ph0 = (t > TO) + (t > TE); xfStart(); } chef.update(dt, 0); xfade(dt);
       leaf.rotation.y = t < TB ? -0.035 * Math.abs(Math.sin(t * 38)) * smooth((t - TB + 0.3) / 0.3) : doorAng(t - TB);
       if (t > TB && !this.bang) { this.bang = 1; au()?.sfx('door', 1.5); au()?.sfx('crash', 0.6); dir.shake?.(0.32); game.fx.dust(OX + A.door.x - 2, OY + 1, OZ + A.door.z, 14, 5, 0.9); }
-      if (t > TO + 0.05 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); g.ui.bubble(ITA, 0.5, 0.1, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, 0.5, 0.18, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: 0 }); }
+      if (t > TO + 0.05 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); const bx = app.camera.aspect > 1.2 ? 0.76 : 0.5, by = app.camera.aspect > 1.2 ? 0.14 : 0; g.ui.bubble(ITA, bx, 0.1 + by, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, bx, 0.18 + by * 1.5, { life: RUN0 - TO - 0.3, size: 0.66, kind: 'shout', tilt: 0 }); }
       if (FK) FK.intensity = t < RUN0 ? 520 * smooth((t - TB) / 0.5) : 0;
       // the lens: low in the alley, the rat in past it flat out toward the door; the door bursts - a snap in on it - and the chef is out
       // over him, the lens creeping in and up to his face through the rant; then the cut: the red house and his way up it
       if (t < RUN0) {
         const z = t < TB ? 0 : 1 - (1 - Math.min(1, (t - TB) / 0.22)) ** 3, k = smooth(t / RUN0), w = smooth((t - TO + 0.25) / 0.7), hp = chef.h.headPos(_chd);
-        dir.free(OX + 15 + 4 * k, OY + 2.6 + 1.6 * k, OZ - 20 + 6 * k, lerp(OX + 32, hp.x, w), lerp(OY + 9, hp.y - 2, w), lerp(OZ + A.door.z, hp.z, w), 60 - 11 * z - 5 * k, 0, 120);
+        const wide = smooth(((g.app ?? app).camera.aspect - 1) / 0.45);      // (a computer's wide picture: from across the alley, so that he is in it from his boots to his hat)
+        dir.free(OX + lerp(15 + 4 * k, -3 + 5 * k, wide), OY + lerp(2.6 + 1.6 * k, 4 + 1.5 * k, wide), OZ - lerp(20 - 6 * k, 17 - 4 * k, wide), lerp(OX + 32, hp.x, w), lerp(OY + lerp(9, 11, wide), hp.y - lerp(2, 11.5 - 3 * k, wide), w), lerp(OZ + A.door.z, hp.z, w), 60 - 11 * z - 5 * k, 0, 120);
         const mp = mouse.root.position; if (t < TB) g.focusAt(mp.x, OY + 1, mp.z); else g.focusAt(hp.x, hp.y - 4, hp.z);
       }
       else {
@@ -751,7 +752,6 @@ export function buildAlley(game, X = {}) {
     onEnter(g, c) {
       CL.on = false; CL.vault = -1; const on = chef.mode === 'chase' && chef.path === CP && c.s < m.seamR + 1; setMode('chase'); chef.side = 0.25;      // (the leap is his too: he comes on along his own side of the roof, closing in - straight on from the deck, as he is)
       if (!on) { xfStart(); const f = ROOF.at(c.s, _f); chef.startChase(CP, Math.max(0, CP.nearest(f.x, f.z) - 7), 1, 0); chef.back = 7; CF.vt = 9; CF.yaw = CP.at(Math.max(0, chef.s), _g).heading; } CF.backT = 5; GJ.took = false;
-      if (!this.told) { this.told = true; g.ui.bubble('!קפוץ בסוף הקרש', 0.5, 0.22, { life: 2.2, size: 0.95, kind: 'shout', tilt: 0 }); }
     },
     onUpdate(g, c) {
       if (g.state !== 'play') return;
