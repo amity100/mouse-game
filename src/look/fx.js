@@ -2,6 +2,7 @@
 // and the painted view through the window. Everything is additive cards + a few shader lines: cheap enough for a phone.
 import * as THREE from 'three';
 import { rng } from './facet.js';
+import { MIRROR_LAYER } from './floor.js';
 
 const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -163,7 +164,20 @@ export function backdrop(M, WIN) {
 }
 /** the town on the hill (tools/kit/town.py: modelled and rendered in Blender), at sunset and at night */
 const TOWN = {};
-export async function loadTown(url) { await Promise.all(['gold', 'night'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
+export async function loadTown(url) { await Promise.all(['gold', 'night', 'art'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
+/** what the floors' mirror sees of every flame and lamp: a bright upright card (nobody else sees it). A flame itself is a thread two pixels wide in the small mirror; in the pictures every candle draws a long
+ *  yellow streak on the glazed floor. list = [{ x, y, z, w, h, c }] (y: the foot of the light) */
+export function lampCards(list) {
+  const P = [], C = [], I = []; let n = 0; for (const q of list) { const w = (q.w ?? 0.9) / 2, h = q.h ?? 2.6, c = q.c || [9, 4.3, 1.15]; for (const [dx, dz] of [[w, 0], [0, w]]) { P.push(q.x - dx, q.y, q.z - dz, q.x + dx, q.y, q.z + dz, q.x + dx, q.y + h, q.z + dz, q.x - dx, q.y + h, q.z - dz); for (let i = 0; i < 4; i++) C.push(...c); I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.layers.set(MIRROR_LAYER); m.name = 'lampCards'; m.userData.mirrorOnly = true; return m;
+}
+/** the paintings on the walls (tools/kit/art.py), as one mesh: list = [{ p: four corners from the bottom left, k: which of the three }]; light: how brightly they hang */
+export function paintings(list, light = [0.62, 0.5, 0.42]) {
+  const P = [], U = [], I = []; list.forEach((q, i) => { for (const c of q.p) P.push(...c); U.push(q.k / 3 + 0.004, 0, (q.k + 1) / 3 - 0.004, 0, (q.k + 1) / 3 - 0.004, 1, q.k / 3 + 0.004, 1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TOWN.art || null, side: THREE.DoubleSide })); m.material.color.setRGB(...(TOWN.art ? light : [0.12, 0.08, 0.06])); m.name = 'paintings'; return m;
+}
 /** the same view behind several walls of windows, as ONE mesh: list = [{ a: [x, y, z] bottom left, b: [x, y, z] bottom right, h, lo, at }]: the town keeps its proportions, its foot is at height `lo` and its picture `th` high (default h);
  *  above it the sky goes on, a long wall repeats it mirrored; at = where along the picture the wall begins */
 export function backdrops(M, list, which = M.night ? 'night' : 'gold') {

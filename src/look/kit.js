@@ -21,14 +21,21 @@ export async function loadKit(url) {
       const q = new Int16Array(bytes.buffer, bytes.byteOffset + o, n * 9), pos = new Float32Array(n * 9), k = m.ext / 32767; for (let i = 0; i < n * 9; i++) pos[i] = q[i] * k; o += n * 18;
       const uv = new Int16Array(bytes.buffer.slice(bytes.byteOffset + o, bytes.byteOffset + o + n * 12)); o += n * 12;
       const col = new Float32Array(n * 9); for (let i = 0; i < n * 9; i++) { const v = bytes[o + i] / 255; col[i] = v * v * 2; } o += n * 9; o += (4 - (n * 39) % 4) % 4;
-      parts.push({ n, kind, r, m: me, e, tag, two: !!two, pos, uv, col, fl: null }); tris += n;
+      parts.push({ n, kind, r, m: me, e, tag, two: !!two, pos, uv, col, fl: null, nor: tag === 'smooth' ? rounded(pos, n) : null }); tris += n;
     }
     KIT.set(name, { name, parts, tris, lo: m.lo, hi: m.hi });
   }
   return KIT;
 }
 
-const _m = new THREE.Matrix4(), _c = new THREE.Color(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** the normals of a smooth piece (bubbles): every corner looks the way its neighbours do on the average */
+function rounded(P, n) {
+  const at = new Map(), out = new Float32Array(n * 9), key = (i) => Math.round(P[i] * 500) + ',' + Math.round(P[i + 1] * 500) + ',' + Math.round(P[i + 2] * 500);
+  for (let t = 0; t < n; t++) { const a = t * 9, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (let v = 0; v < 3; v++) { const k = key(a + v * 3), s = at.get(k); if (s) { s[0] += x; s[1] += y; s[2] += z; } else at.set(k, [x, y, z]); } }
+  for (let i = 0; i < n * 3; i++) { const s = at.get(key(i * 3)), l = Math.hypot(...s) || 1; out[i * 3] = s[0] / l; out[i * 3 + 1] = s[1] / l; out[i * 3 + 2] = s[2] / l; }
+  return out;
+}
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], _n = new THREE.Vector3(), hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 /** goes through the triangles of a thing: fn(part, w (3 world corners), offset of its first corner, the order of the corners, flags) */
 function walk(K, top, o, fn) {
   _m.copy(top); if (o.pos || o.rot || o.scale !== undefined) _m.multiply(xform(o.pos, o.rot, o.scale)); const M = _m.elements, flip = _m.determinant() < 0;
@@ -73,7 +80,7 @@ Builder.prototype.put = function (name, o = {}) {
     if (p.m > 0.5) { const d = 0.1; nx += (hs(t, seed + 1.7) - 0.5) * 2 * d; ny += (hs(t, seed + 5.3) - 0.5) * 2 * d; nz += (hs(t, seed + 9.1) - 0.5) * 2 * d; const q = Math.hypot(nx, ny, nz); nx /= q; ny /= q; nz /= q; }
     altitudes(A, B, C, _al); const leaf = p.kind === KIND.leaf;
     for (let side = 0; side < (p.two ? 2 : 1); side++) for (let q = 0; q < 3; q++) {
-      const v = side ? 2 - q : q, i = t * 3 + (flip ? 2 - v : v), w = _w[v], a = i * 3, s = side ? -1 : 1; pos.push(w.x, w.y, w.z); nor.push(nx * s, ny * s, nz * s); let r = p.col[a], g = p.col[a + 1], b = p.col[a + 2]; if (D[3]) r = g = b = r * 0.3 + g * 0.59 + b * 0.11;
+      const v = side ? 2 - q : q, i = t * 3 + (flip ? 2 - v : v), w = _w[v], a = i * 3, s = side ? -1 : 1; pos.push(w.x, w.y, w.z); if (p.nor) { _n.set(p.nor[a], p.nor[a + 1], p.nor[a + 2]).transformDirection(_m); nor.push(_n.x, _n.y, _n.z); } else nor.push(nx * s, ny * s, nz * s); let r = p.col[a], g = p.col[a + 1], b = p.col[a + 2]; if (D[3]) r = g = b = r * 0.3 + g * 0.59 + b * 0.11;
       col.push(r * D[0], g * D[1], b * D[2]); pbr.push(p.r, p.m, p.e * (o.e ?? 1)); tu.push(p.uv[i * 2] + (leaf ? 0 : du), p.uv[i * 2 + 1] + (leaf ? 0 : dv)); sf.push(p.kind, _al[v], side ? ((f & 3) << 4) | (f & 12) | (f >> 4) : f, 0);
     }
   });

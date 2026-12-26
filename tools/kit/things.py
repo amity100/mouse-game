@@ -289,35 +289,53 @@ def ivy():
     rs = np.random.default_rng(12); o = []
     for i in range(54): x, y = rs.normal(0, 1.7), rs.normal(0, 1.5); o.append(((x, y, .2 + .5 * rs.random() + .4 * np.exp(-(x * x + y * y) / 4)), (rs.normal(0, .8), rs.uniform(-1, .3), .35), (0, .2, 1), rs.uniform(1.1, 2.1)))
     return [leafs(o, 'ivy', 0x1f5a1a, 0x74b030, seed=6, cup=.12, bend=.3, glow=.03, seg=(0, 1, 2, 4))]
-PINKS = [0xd81b78, 0xf0389a, 0xb01068, 0xff5fb4, 0xe02a8c]
-def blossoms(pts, s=1.0, seed=0, glow=.12):
-    """bougainvillea: each flower three papery leaves round a pale heart"""
-    rs = np.random.default_rng(seed); o = []; g = [[] for _ in PINKS]
-    for p, n in pts:
-        n = nrm(A(n) + rs.normal(0, .35, 3)); x = nrm(np.cross(n, [0, 1, .1])); y = np.cross(n, x); a0 = rs.random() * 6; q = g[rs.integers(len(PINKS))]
-        for k in range(3): a = a0 + k * TAU / 3; d = np.cos(a) * x + np.sin(a) * y; q.append((A(p), d + n * .55, n, s * rs.uniform(.75, 1.2)))
-    return [leafs(q, 'petal', PINKS[i], [0xff6fb8, 0xff86c8, 0xe83a98, 0xffa0d4, 0xff70b8][i], cup=.35, bend=.2, seed=seed + i, glow=glow, hue=.6, r=.55, tone=.16, two=True) for i, q in enumerate(g) if q]
+PINKS = [0xc01260, 0xe02c7e, 0x8c0c48, 0xee4c94, 0xcc1c66]
+def blossoms(pts, s=1.0, seed=0, glow=.03, cheap=False):
+    """bougainvillea: each flower three pointed papery bracts round a pale heart; every bract darker where it begins, its two halves folded and lit differently.
+    pts: (place, the way it looks[, how much light gets there, 1 = outside]); cheap: half the triangles"""
+    rs = np.random.default_rng(seed); g = [([], [], []) for _ in PINKS]; hv, hf, n0 = [], [], 0; HI = [0xf65ca4, 0xff80bc, 0xd03080, 0xffaad0, 0xfa6caa]
+    for p, n, *q in pts:
+        dk = q[0] if q else 1.0; n = nrm(A(n) + rs.normal(0, .35, 3)); x = nrm(np.cross(n, [0, 1, .1])); y = np.cross(n, x); a0 = rs.random() * 6; q = int(rs.integers(len(PINKS))); V, F, C = g[q]; lo, hi = lin(PINKS[q]) * dk, lin(HI[q]) * dk; mid = lo + (hi - lo) * rs.random()
+        for k in range(3):
+            a = a0 + k * TAU / 3 + rs.normal(0, .12); d = np.cos(a) * x + np.sin(a) * y; w = np.cross(n, d); L = s * rs.uniform(.78, 1.2); o = sum(len(v) for v in V); b = A(p) + n * .06; e = rs.uniform(.8, 1.2)
+            if cheap: V.append(A([b, b + d * L * .52 + w * L * .42 + n * L * .34, b + d * L * 1.05 + n * L * rs.uniform(.12, .42), b + d * L * .52 - w * L * .42 + n * L * .34])); F.append(A([(0, 1, 2), (0, 2, 3)]) + o); C.append(A([lo * .42 * e, mid * 1.05 * e, hi * 1.15 * e, mid * .7 * e])); continue
+            v = A([b, b + d * L * .46 + w * L * .40 + n * L * .34, b + d * L * 1.05 + n * L * rs.uniform(.12, .42), b + d * L * .46 - w * L * .40 + n * L * .34, b + d * L * .5 + n * L * .16]); V.append(v); F.append(A([(0, 1, 4), (1, 2, 4), (0, 4, 3), (4, 2, 3)]) + o)
+            C.append(A([lo * .42 * e, mid * 1.12 * e, hi * 1.15 * e, mid * .74 * e, mid * .8 * e]))
+        if cheap: continue
+        hv.append(A([A(p) + n * .30 * s + x * .1 * s, A(p) + n * .30 * s - x * .05 * s + y * .09 * s, A(p) + n * .30 * s - x * .05 * s - y * .09 * s])); hf.append((n0, n0 + 1, n0 + 2)); n0 += 3
+    o = [P((np.concatenate(V), np.concatenate(F)), 'plain', 0xffffff, col=np.concatenate(C)[np.concatenate(F)], tone=.05, soft=.04, hue=.3, r=.55, e=glow, two=True, ao=.5) for V, F, C in g if V]
+    if hf: o.append(P((np.concatenate(hv), A(hf)), 'plain', 0xf6e4a0, tone=.05, e=.03, two=True, ao=.1))
+    return o
+def sprays(rs, twigs, per, r, back=(0, 0, 1)):
+    """flowers in loose sprays round the ends of twigs, and leaves between them: (flowers, leaves)"""
+    pts, lv = [], []
+    for c, n in twigs:
+        c = A(c, float); n = nrm(A(n, float))
+        for _ in range(int(rs.integers(per[0], per[1] + 1))): d = rs.normal(0, 1, 3); d -= n * min(0, d @ n); d = nrm(d); k = rs.uniform(.45, 1) * r; pts.append((c + d * k * [1, 1.1, .8], nrm(d + n * .8), .5 + .5 * ss(-.2, .9, float(d @ n))))
+        for _ in range(3): d = nrm(rs.normal(0, 1, 3) + n * .3); lv.append((c + d * r * .5, d + A(n) * .3, n + A([0, .3, 0]), rs.uniform(1.3, 2.2)))
+    return pts, lv
+def cascade(seed, n, per, r, size, cheap, extra):
+    rs = np.random.default_rng(seed); tw = []
+    for i in range(n): t = (i + rs.random()) / n; w = 3.1 * (1 - .66 * t); a = np.clip(rs.normal(0, .55), -1, 1); tw.append(((a * w, -10.6 * t * (1 - .15 * abs(a)), .5 + .8 * (1 - .5 * t) * rs.uniform(.2, 1.3)), (a * .8, .1, 1)))
+    pts, lv = sprays(rs, tw, per, r)
+    for i in range(extra): t = rs.random() ** .8; lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -11 * t + .6, .2 + rs.random() * .5), (rs.normal(0, 1), rs.uniform(-.9, .1), .5), (0, .2, 1), rs.uniform(1.4, 2.4)))
+    return [*blossoms(pts, size, seed + 1, cheap=cheap), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=9, glow=.02, seg=(0, 2, 4) if cheap else (0, 1, 2, 4))]
 @thing('bougain')
 def bougain():
     """a cascade of bougainvillea hanging from 0: 7 wide, 12 long"""
-    rs = np.random.default_rng(21); pts, lv = [], []
-    for i in range(88): t = rs.random() ** .8; w = 3.4 * (1 - .62 * t); a = rs.normal(0, .5); pts.append(((np.clip(a, -1, 1) * w, -11.5 * t * (1 - .15 * abs(a)) + rs.normal(0, .3), .9 * (1 - .5 * t) * rs.uniform(.2, 1.4)), (a * .8, .15, 1)))
-    for i in range(16): t = rs.random(); lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -10 * t + .6, .3 + rs.random() * .6), (rs.normal(0, 1), rs.uniform(-.8, .2), .5), (0, .2, 1), rs.uniform(1.2, 2.1)))
-    return [*blossoms(pts, 1.34, 3), leafs(lv, 'basil', 0x245c1c, 0x74ac34, seed=9, glow=.03, seg=(0, 1, 2, 4))]
+    return cascade(21, 14, (3, 5), 1.15, 1.12, False, 16)
 @thing('bougainS')
 def bougainS():
-    """the same, for up high: fewer and larger flowers"""
-    rs = np.random.default_rng(23); pts, lv = [], []
-    for i in range(46): t = rs.random() ** .8; w = 3.3 * (1 - .62 * t); a = rs.normal(0, .5); pts.append(((np.clip(a, -1, 1) * w, -11 * t * (1 - .15 * abs(a)) + rs.normal(0, .3), .9 * (1 - .5 * t) * rs.uniform(.2, 1.4)), (a * .8, .15, 1)))
-    for i in range(7): t = rs.random(); lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -10 * t + .6, .3 + rs.random() * .6), (rs.normal(0, 1), rs.uniform(-.8, .2), .5), (0, .2, 1), rs.uniform(1.6, 2.4)))
-    return [*blossoms(pts, 1.85, 5), leafs(lv, 'basil', 0x245c1c, 0x6ca430, seed=9, glow=.03, seg=(0, 2, 4))]
+    """the same, for up high: fewer triangles"""
+    return cascade(23, 10, (3, 4), 1.3, 1.5, True, 9)
 @thing('bougaintop')
 def bougaintop():
     """a thick cushion of bougainvillea (over an arch, on a beam): 9 wide, 4 high round 0"""
-    rs = np.random.default_rng(22); pts, lv = [], []
-    for i in range(104): a = rs.random() * TAU; q = np.sqrt(rs.random()); x, y = np.cos(a) * q * 4.4, np.sin(a) * q * 1.9; pts.append(((x, y - .05 * x * x, .4 + 1.3 * (1 - q * q) * rs.uniform(.6, 1.2)), (x * .14, y * .3 + .1, 1)))
-    for i in range(18): lv.append(((rs.normal(0, 2.4), rs.normal(-.2, 1.2), .3 + rs.random()), (rs.normal(0, 1), rs.uniform(-.8, .5), .5), (0, .2, 1), rs.uniform(1.3, 2.2)))
-    return [*blossoms(pts, 1.34, 13), leafs(lv, 'basil', 0x245c1c, 0x74ac34, seed=19, glow=.03, seg=(0, 1, 2, 4))]
+    rs = np.random.default_rng(22); tw = []
+    for i in range(17): a = i * 2.39996; q = np.sqrt((i + .5) / 17); x, y = np.cos(a) * q * 4.0, np.sin(a) * q * 1.6; tw.append(((x, y - .05 * x * x, .5 + 1.1 * (1 - q * q) * rs.uniform(.6, 1.2)), (x * .14, y * .3 + .1, 1)))
+    pts, lv = sprays(rs, tw, (3, 5), 1.15)
+    for i in range(16): lv.append(((rs.normal(0, 2.4), rs.normal(-.2, 1.2), .2 + rs.random() * .7), (rs.normal(0, 1), rs.uniform(-.8, .5), .5), (0, .2, 1), rs.uniform(1.3, 2.2)))
+    return [*blossoms(pts, 1.2, 13), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=19, glow=.02, seg=(0, 2, 4))]
 
 
 # ------------------------------------------------------------------------------------------------------------------------- food
@@ -419,15 +437,43 @@ def caution():
         z = s * .085; tri = lambda k, c=(0, -2.9): A([(c[0] - 1.05 * k, c[1] - .85 * k, z), (c[0] + 1.05 * k, c[1] - .85 * k, z), (c[0], c[1] + 1.05 * k, z)]); F = A([(0, 1, 2)]) if s > 0 else A([(0, 2, 1)])
         o.append(P(up(T((tri(1.0), F))), 'brush', 0xb01c1c, tone=.05, r=.5, two=True, ao=0)); z = s * .1; o.append(P(up(T((tri(.62, (0, -2.92)), F))), 'brush', 0xf0dca4, tone=.04, r=.5, two=True, ao=0)); z = s * .115; o.append(P(up(T((A([(-.09, -2.62, z), (.09, -2.62, z), (.05, -3.02, z), (-.05, -3.02, z), (-.07, -3.1, z), (.07, -3.1, z), (.07, -3.24, z), (-.07, -3.24, z)]), A([(0, 2, 1), (0, 3, 2), (4, 6, 5), (4, 7, 6)]) if s > 0 else A([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)])))), 'plain', 0x2a1414, r=.6, two=True, ao=0))
     o.append(iron(move((lambda m: (rot(m[0], (0, 0, PI / 2)), m[1]))(lathe([(0, -1.5), (.12, -1.5), (.12, 1.5), (0, 1.5)], 6)), (0, 6.62, 0)))); return o
+def sheet_ring(y, w, d):
+    """a narrow band round something flat: half width w along z, half depth d along x"""
+    a = np.arange(16) / 16 * TAU; v = []
+    for q in a: c, e = np.cos(q), np.sin(q); v += [(np.sign(c) * abs(c) ** .6 * d, y - .1, e * w), (np.sign(c) * abs(c) ** .6 * d, y + .1, e * w)]
+    v = A(v); f = []
+    for i in range(16): j = (i + 1) % 16; f += [(i * 2, j * 2 + 1, j * 2), (i * 2, i * 2 + 1, j * 2 + 1)]
+    f = A(f); n = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]]); return (v, f if n @ (v[f[0]].mean(0) - [0, y, 0]) > 0 else f[:, ::-1])
 @thing('mop')
 def mop():
     """a string mop standing on y 0: the stick 19 long, the strands spread on the floor"""
     rs = np.random.default_rng(91); st = P(tube([(0, .8, 0), (.05, 6, .03), (-.04, 12, 0), (0, 19, 0)], [.2, .19, .18, .17], 7), 'wood', 0xa86a34, 0xe0ac70, tone=.1, r=.5, uv='round', tile=.5); g = [[], []]
     for i in range(30): a = i / 30 * TAU + rs.normal(0, .08); r = rs.uniform(1.5, 2.5); d = A([np.sin(a), 0, np.cos(a)]); g[i % 2].append(tube(spline([(d * .1 + [0, 1.3, 0]), (d * .55 + [0, 1.15, 0]), (d * (r * .72) + [0, .3, 0]), (d * r + [rs.normal(0, .15), .14, rs.normal(0, .15)])], 5), [.17, .2, .21, .2, .13], 4))
     return [st, P(join(g[0]), 'cloth', 0xa89c8c, 0xe8e0d0, tone=.12, r=.95, uv='box'), P(join(g[1]), 'cloth', 0x8a7e72, 0xd0c6b6, tone=.12, r=.95, uv='box'), iron(lathe([(.2, 1.0), (.42, 1.05), (.44, 1.5), (.24, 2.1), (.2, 2.1)], 9))]
+@thing('broom')
+def broom():
+    """a birch broom standing on y 0: a pale ash stick with a red grip, 17.2 long; a flat head of straw, 5.2 wide along z, sewn twice"""
+    rs = np.random.default_rng(93); st = P(tube([(0, 3.0, 0), (.06, 7, .02), (-.05, 11.4, 0), (0, 13.2, 0)], [.46, .44, .43, .43], 9), 'wood', 0xb07a40, 0xeec084, tone=.10, r=.42, uv='round', tile=.5); gr = P(tube([(0, 13.2, 0), (0, 16.6, 0)], [.47, .47], 9), 'paint', 0x8e1a18, 0xc02c24, tone=.10, r=.4, uv='round'); cap = P(move(ball(.5, (1, .8, 1), 10), (0, 16.8, 0)), 'plain', 0xe8d4a8, r=.4)
+    g = [[], [], []]
+    for i in range(34):
+        z = (i % 17 - 8) / 8; lay = -1 if i < 17 else 1; x = lay * .26; top = (x * .8 + rs.normal(0, .03), 3.3 - .25 * z * z, z * 1.25); bot = (x * 1.8 + rs.normal(0, .09), rs.uniform(0, .22), z * 2.55 + rs.normal(0, .06)); mid = (x * 1.9, 1.5, z * 1.95); g[rs.integers(3)].append(tube([top, mid, bot], [.2, .32, .24], 4))
+    sew = [P(cut(sheet_ring(y, 1.36 + (3.1 - y) * .56, .56), 40), 'cloth', 0x8a1c1c, 0xb03028, tone=.08) for y in (2.35, 1.85)]
+    return [st, gr, cap, *[P(join(q), 'plain', c, c2, tone=.16, soft=.2, r=.9) for q, c, c2 in zip(g, (0xb8842c, 0xa87424, 0xc89438), (0xecc468, 0xdcae50, 0xf6d47c))], *sew, P(lathe([(.30, 2.8), (.74, 3.0), (.66, 3.7), (.5, 4.2), (.46, 4.2)], 9), 'cloth', 0x6a1a18, 0x9a2c24, tone=.1)]
+@thing('foam')
+def foam():
+    """a heap of suds, 1.5 across: round bubbles of every size (tag 'smooth': shaded round, not facet by facet)"""
+    rs = np.random.default_rng(94); o = []; B = [(0, .10, 0, .50)]
+    for i in range(10): a = i * 2.4 + rs.normal(0, .2); z = rs.random(); r = rs.uniform(.14, .36) * (1.15 - .4 * z); q = .60 * np.sqrt(max(0, 1 - z * z * .8)); B.append((np.cos(a) * q, .05 + .50 * z, np.sin(a) * q, r))
+    for i, (x, y, z, r) in enumerate(B): o.append(move(ball(r, (1, .95, 1), 8 if r > .3 else 6), (x, y, z), (0, i, 0)))
+    return [P(join(o), 'plain', 0x8696dc, 0xfbfcff, tone=.0, soft=.05, hue=.3, r=.2, ao=.9, tag='smooth')]
 @thing('ham')
 def ham(): v, f = ball(1, (1, 1, 1), 30); t = v[:, 1]; k = np.interp(t, [-1, -.4, .3, .75, 1], [1, 1.25, .95, .52, .5]); v = np.stack([v[:, 0] * 1.5 * k, t * 3.4 - 4.2, v[:, 2] * 1.2 * k], -1); m = cut((v, f), 180, .05, .9, 78); q = m[0][m[1]]; col = mix(0xa84a30, 0x6a2c1c, noise(q.reshape(-1, 3), .9, 3).reshape(-1, 3) * .5 + .5); col = col + (lin(0xe8c89a) - col) * ss(.2, .6, noise(q.reshape(-1, 3), .7, 8).reshape(-1, 3))[..., None]; return [P(m, 'skin', 0xffffff, tone=.1, r=.4, col=col), P(join([tube([(0, 0, 0), (0, -1.1, 0)], .08, 4), tube([(np.sin(a) * .8, -1.35, np.cos(a) * .66) for a in np.linspace(0, TAU, 11)], .1, 4, close=False)]), 'sack', 0xd0b480, r=.9, ao=0)]
 
+@thing('salami')
+def salami():
+    """a salami on its string, hanging from 0 down to -7.2, floury skin tied round with twine"""
+    v, f = lathe([(0, -7.2), (.5, -7.05), (.82, -6.5), (.92, -4.5), (.86, -2.2), (.62, -1.2), (.2, -.9), (0, -.86)], 16, 16); m = cut((v, f), 120, .04, .9, 79); q = m[0][m[1]]; col = mix(0x7a2a1e, 0xc88a78, np.clip(noise(q.reshape(-1, 3), 1.1, 3).reshape(-1, 3) * .7 + .35, 0, 1))
+    return [P(m, 'plain', 0xffffff, col=col, tone=.12, soft=.1, r=.7), P(join([tube([(np.sin(a) * r, y, np.cos(a) * r) for a in np.linspace(0, TAU, 13)], .05, 3) for y, r in ((-1.9, .82), (-3.2, .91), (-4.5, .95), (-5.8, .9))] + [tube([(0, 0, 0), (0, -1.0, 0)], .07, 4)]), 'cloth', 0xb8a070, 0xe0d0a8, tone=.1)]
 @thing('leaf')
 def leaf1():
     """one leaf, 1 long, growing along +z, its face up; takes any colour"""

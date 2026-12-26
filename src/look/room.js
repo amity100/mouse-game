@@ -71,17 +71,17 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
       const w = (o.minW + (o.maxW - o.minW) * rd()) * sc, ul = Math.max(u, U0), ur = Math.min(u + w, U1); u += w;
       let ua = ul, ub = ur; if (o.keep) { const n = Math.max(3, Math.ceil((ur - ul) / 0.45)), vm = v + h * 0.5; let s0 = -1, best = 0; for (let i = 0; i <= n; i++) { const ok = i < n && o.keep(ul + (ur - ul) * (i + 0.5) / n, vm); if (ok && s0 < 0) s0 = i; if (!ok && s0 >= 0) { if (i - s0 > best) { best = i - s0; ua = ul + (ur - ul) * s0 / n; ub = ul + (ur - ul) * i / n; } s0 = -1; } } if (!best) continue; }
       if (ub - ua < 0.7) continue;
-      const g = 0.05 + 0.07 * rd(), x0 = ua + g, x1 = ub - g, y0 = v + g, y1 = v + h - g, W = x1 - x0, Hh = y1 - y0, m = Math.min(W, Hh), cut = () => m * (0.06 + 0.2 * rd() * rd()), bv = Math.min(0.42, m * 0.13) * (0.75 + 0.5 * rd()), d0 = (rd() - 0.3) * rl, tu = (rd() - 0.5) * rl * 0.7, tv = (rd() - 0.5) * rl * 0.7;
+      const g = (0.05 + 0.07 * rd()) * (o.gap ?? 0.6), x0 = ua + g, x1 = ub - g, y0 = v + g, y1 = v + h - g, W = x1 - x0, Hh = y1 - y0, m = Math.min(W, Hh), cut = () => m * (0.06 + 0.2 * rd() * rd()), bv = Math.min(o.bevel ?? 0.3, m * 0.095) * (0.75 + 0.5 * rd()), d0 = (rd() - 0.3) * rl, tu = (rd() - 0.5) * rl * 0.7, tv = (rd() - 0.5) * rl * 0.7;
       if (up) {
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, j = () => (rd() - 0.5) * 0.24, R = [[x0 + rd() * 0.16, y0 + rd() * 0.16], [x1 - rd() * 0.16, y0 + rd() * 0.16], [x1 - rd() * 0.16, y1 - rd() * 0.16], [x0 + rd() * 0.16, y1 - rd() * 0.16]], at = (p, q) => d0 + tu * (p - cx) / W * 2 + tv * (q - cy) / Hh * 2;
-        const F = R.map(([p, q]) => { const a = p + Math.sign(cx - p) * bv * 1.2 + j() * bv, c = q + Math.sign(cy - q) * bv * 1.2 + j() * bv; return map(a, c, at(a, c)); }), E = R.map((q) => map(q[0], q[1], -0.24)), mid = map(cx + j() * W, cy + j() * Hh, d0 + 0.1 * rl + 0.1 * rd());
+        const F = R.map(([p, q]) => { const a = p + Math.sign(cx - p) * bv * 1.2 + j() * bv, c = q + Math.sign(cy - q) * bv * 1.2 + j() * bv; return map(a, c, at(a, c)); }), E = R.map((q) => map(q[0], q[1], -(o.deep ?? 0.16))), mid = map(cx + j() * W, cy + j() * Hh, d0 + 0.1 * rl + 0.1 * rd());
         col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt };
         for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; b.poly([mid, F[i], F[k]], { ...op, edge: 0, split: 0.05 }); b.poly([F[i], F[k], E[k], E[i]], { ...op, tone: 0.16, edge: 0, split: 0.02 }); }
         continue;
       }
       const C = [cut(), cut(), cut(), cut(), cut(), cut(), cut(), cut()], R = [[x0 + C[0], y0], [x1 - C[1], y0], [x1, y0 + C[2]], [x1, y1 - C[3]], [x1 - C[4], y1], [x0 + C[5], y1], [x0, y1 - C[6]], [x0, y0 + C[7]]];
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, I = R.map(([p, q]) => { const a = Math.sign(p - cx), c = Math.sign(q - cy), ip = p - a * bv * (Math.abs(p - cx) > W / 2 - 0.01 ? 1 : 0.45), iq = q - c * bv * (Math.abs(q - cy) > Hh / 2 - 0.01 ? 1 : 0.45); return [ip, iq, d0 + tu * (ip - cx) / W * 2 + tv * (iq - cy) / Hh * 2]; });
-      col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt }, lo = -0.24;
+      col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt }, lo = -(o.deep ?? 0.16);
       const mid = map(cx + (rd() - 0.5) * W * 0.3, cy + (rd() - 0.5) * Hh * 0.3, d0 + 0.1 * rl + 0.12 * rd()), F = I.map((q) => map(q[0], q[1], q[2])), E = R.map((q) => map(q[0], q[1], lo));
       for (let i = 0; i < 8; i += 2) b.poly([mid, F[i], F[i + 1], F[(i + 2) % 8]], { ...op, edge: 0, split: 0.05 });          // the face: four broad facets that meet off the middle
       for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; b.poly([F[i], F[j], E[j], E[i]], { ...op, tone: 0.16, edge: 0, split: 0.02 }); }
@@ -90,10 +90,10 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
   }
 }
 /** the mortar behind the stones */
-export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0x57483f) {
+export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0x6e5a50, dp = 0.115) {
   const o = { c, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
-  if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); for (let i = 0; i < n; i++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n; b.quad(map(p, V0, -0.17), map(q, V0, -0.17), map(q, V1, -0.17), map(p, V1, -0.17), o); } return; }
-  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -0.17), map(u + cell, v, -0.17), map(u + cell, v + cell, -0.17), map(u, v + cell, -0.17), o);
+  if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); for (let i = 0; i < n; i++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n; b.quad(map(p, V0, -dp), map(q, V0, -dp), map(q, V1, -dp), map(p, V1, -dp), o); } return; }
+  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -dp), map(u + cell, v, -dp), map(u + cell, v + cell, -dp), map(u, v + cell, -dp), o);
 }
 export const inArch = (u, v, A, m = 0) => Math.abs(u - A.uc) < A.hw + m && v > A.sill - m && (v < A.vA || (u - A.uc) ** 2 + (v - A.vA) ** 2 < (A.hw + m) ** 2);
 /** an arched opening with its stone surround (voussoirs), the reveal through the wall and optionally a back. */

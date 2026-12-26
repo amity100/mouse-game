@@ -51,10 +51,7 @@ class Topple extends Hazard {
     // (local: +y up the handle, +z along the run, -x towards his right - the way it falls)
     // (chunky and bright: from the chase lens it has to read at a glance as a bar lying right across the way)
     this.stick = mesh((b) => {
-      b.add(F.tbox(1.5, 1.1, 5.2, 0.1, 0.12), { pos: [0, 1.75, 0], color: 0x7a4a26, rough: 0.7, tone: 0.2 });                                  // the stock
-      b.add(F.tbox(1.4, 1.5, 5.0, -0.2, -0.14), { pos: [0, 0.78, 0], color: 0xe0bc62, rough: 0.95, tone: 0.2, jit: 0.06 });                 // the bristles, splayed
-      b.add(F.cyl(0.55, 0.6, 14.4, 7), { pos: [0, 9.5, 0], color: 0xc2261c, rough: 0.45, tone: 0.24 });                                    // the handle, painted red
-      b.add(F.cyl(0.62, 0.62, 0.7, 7), { pos: [0, 16.9, 0], color: 0xf0e2c0, rough: 0.5, tone: 0.2 });                                     // a cream cap
+      b.put('broom', { seed: 5 });      // (tools/kit/things.py: a pale stick on the dark red floor, 17 long)
     });
     this.stick.rotation.order = 'ZXY'; this.stick.castShadow = false; this.root.add(this.stick); game.scene.add(this.root);      // (the phone budget: one draw, no shadow draw)
     this.lean = o.lean; this.pose(this.lean);

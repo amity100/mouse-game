@@ -57,46 +57,93 @@ function textures() {
   NOI = new THREE.DataTexture(n, N, N); NOI.wrapS = NOI.wrapT = THREE.RepeatWrapping; NOI.minFilter = THREE.LinearMipmapLinearFilter; NOI.magFilter = THREE.LinearFilter; NOI.generateMipmaps = true; NOI.needsUpdate = true;
 }
 
+/** irregular slabs over the rectangle [x0, z0, x1, z1]: the cells round points that stand a little out of their rows */
+function slabs([x0, z0, x1, z1], s, r, out) {
+  const nx = Math.max(1, Math.round((x1 - x0) / s)), nz = Math.max(1, Math.round((z1 - z0) / s)), sx = (x1 - x0) / nx, sz = (z1 - z0) / nz, at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? null : S[i * nz + j]), S = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) S.push([Math.min(x1 - 0.15 * sx, Math.max(x0 + 0.15 * sx, x0 + (i + 0.5 + (nx > 1 ? (j % 2 ? 0.24 : -0.24) + (r() - 0.5) * 0.62 : (r() - 0.5) * 0.3)) * sx)), z0 + (j + 0.5 + (r() - 0.5) * 0.66) * sz]);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const c = at(i, j); let P = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const q = (a || b) && at(i + a, j + b); if (!q) continue; const nxx = q[0] - c[0], nzz = q[1] - c[1], k = (q[0] * q[0] + q[1] * q[1] - c[0] * c[0] - c[1] * c[1]) / 2, O = [];
+      for (let v = 0; v < P.length; v++) { const A = P[v], B = P[(v + 1) % P.length], da = A[0] * nxx + A[1] * nzz - k, db = B[0] * nxx + B[1] * nzz - k; if (da <= 0) O.push(A); if ((da < 0) !== (db < 0) && da !== db) { const t = da / (da - db); O.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); } } P = O; if (P.length < 3) break; }
+    if (P.length > 2) out.push(P);
+  }
+}
+/** the inlaid strip: thin pieces of cut stone, as in the user's picture of the hall: a cream band of rings that cross each other on slate blue, a terracotta heart in every ring, small leaves between, a cream border.
+ *  One repeat is as wide as the strip and 1.25 times as long. */
+let MOS = null;
+function mosaic() {
+  if (MOS) return MOS; const W = 256, H = 320, a = new Uint8Array(W * H * 4), n = 24, rnd = rng(4242), J = Float32Array.from({ length: n * n }, () => rnd()), sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const vn = (x, y, k) => { x *= k; y *= k * 1.25; const m = k, m2 = Math.round(k * 1.25), i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, g = (p, q) => J[(((p % m) + m) % m % n) * n + (((q % m2) + m2) % m2 % n)]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+  const CR = [216, 184, 152], SL = [72, 78, 116], TE = [170, 86, 60], DK = [44, 36, 52], GO = [196, 142, 84];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x + 0.5) / W * 2 - 1, v = (y + 0.5) / H * 2.5, wob = (vn(x / W, y / H, 12) - 0.5) * 0.02, au = Math.abs(u) + wob; let C = SL, seam = 1, tone = 1;          // u -1..1 across, v 0..2.5 along, in half widths
+    const cut = (d) => { seam = Math.min(seam, sm(0.004, 0.02, Math.abs(d))); };
+    if (au > 0.80) { C = au > 0.955 ? DK : CR; cut(au - 0.955); cut(au - 0.80); const p = Math.floor(v / 0.3125), q = v - (p + 0.5) * 0.3125; if (au < 0.955) { cut(0.15625 - Math.abs(q)); tone = 0.86 + 0.28 * J[(p * 7 + (u > 0 ? 91 : 0)) % J.length]; } }
+    else if (au > 0.735) { C = DK; cut(au - 0.735); }
+    else {
+      // two rings to a repeat, one crossing into the next
+      let best = 9, ring = 0, hx = 0, hy = 0; for (let k = -1; k < 4; k++) { const cy = 0.625 + (k - 0) * 1.25, dx = u / 0.60, dy = (v - cy) / 0.74, r = Math.hypot(dx, dy) + wob; if (Math.abs(r - 0.86) < best) { best = Math.abs(r - 0.86); ring = r; } if (Math.abs(v - cy) < Math.abs(hy) || k === -1) { hy = v - cy; hx = u; } }
+      const loz = Math.abs(hx) / 0.27 + Math.abs(hy) / 0.38 + wob, eye = Math.hypot(hx / 0.09, hy / 0.12), lf = (sx, sy, an) => { const c = Math.cos(an), s = Math.sin(an), px = (Math.abs(u) - sx) * c + (((v % 1.25) + 1.25) % 1.25 - sy) * s, py = -(Math.abs(u) - sx) * s + (((v % 1.25) + 1.25) % 1.25 - sy) * c; return Math.abs(py) / 0.07 + (px * px) / 0.032 - 1; };
+      const l1 = Math.min(lf(0.52, 0.17, 0.9), lf(0.52, 1.08, -0.9), lf(0.62, 0.02, 1.57), lf(0.62, 1.23, 1.57));
+      if (best < 0.115) { C = CR; cut((best - 0.115) * 0.7); const an = Math.atan2(hy, hx), p = Math.floor(an / 0.52); cut((an / 0.52 - p) * 0.3); tone = 0.88 + 0.24 * J[(p + 40 + (y > H / 2 ? 13 : 0)) % J.length]; }
+      else if (ring < 0.76 && loz < 1) { C = eye < 1 ? GO : TE; cut((loz - 1) * 0.25); cut((eye - 1) * 0.1); tone = hx * hy > 0 ? 1.1 : 0.9; }
+      else if (ring > 0.95 && l1 < 0) { C = CR; cut(l1 * 0.06); tone = 0.95; }
+      else { cut((best - 0.115) * 0.7); cut((loz - 1) * 0.25); if (l1 < 0.5) cut(l1 * 0.06); tone = 0.86 + 0.3 * J[(Math.floor(u * 3 + 6) * 5 + Math.floor(v * 4) * 11) % J.length]; }
+    }
+    const g = tone * (0.86 + 0.28 * vn(x / W, y / H, 8)) * (0.92 + 0.16 * vn(x / W + 0.37, y / H, 20)), i = (y * W + x) * 4; for (let c = 0; c < 3; c++) a[i + c] = Math.max(0, Math.min(255, (DK[c] * 0.6 * (1 - seam) + C[c] * seam) * g)); a[i + 3] = 255;
+  }
+  MOS = new THREE.DataTexture(a, W, H); MOS.colorSpace = THREE.SRGBColorSpace; MOS.wrapS = MOS.wrapT = THREE.RepeatWrapping; MOS.magFilter = THREE.LinearFilter; MOS.minFilter = THREE.LinearMipmapLinearFilter; MOS.generateMipmaps = true; MOS.anisotropy = 8; MOS.needsUpdate = true; return MOS;
+}
+
 /**
- * o: { rects: [[x0, z0, x1, z1]...], y, place: which light file, map: which of its light maps, tile: size of a tile, org: [x, z] a corner of the grid, kind: 'tile' | 'sett',
+ * o: { rects: [[x0, z0, x1, z1]...], y, place: which light file, map: which of its light maps, tile: size of a tile, org: [x, z] a corner of the grid, kind: 'tile' | 'sett' | 'slab' (irregular; regions: rectangles that are cut up separately, size) | 'mosaic',
  *      pal: [four colours], joint: colour, vary (0..1), tilt, polish (0..1), wet (0..1: puddles), worn }
  */
 export function makeFloor(o) {
-  textures(); const y = o.y ?? 0, P = [], I = []; o.rects.forEach((r, i) => { P.push(r[0], y, r[1], r[0], y, r[3], r[2], y, r[3], r[2], y, r[1]); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I);
+  textures(); const y = o.y ?? 0, P = [], I = [], slab = o.kind === 'slab', mos = o.kind === 'mosaic', g = new THREE.BufferGeometry();
+  if (slab) {
+    const r = rng(o.seed ?? 901), cells = [], C = [], R = [], D = []; for (const q of o.regions || o.rects) slabs(q, o.size ?? 7.4, r, cells);
+    for (const c of cells) {
+      let cx = 0, cz = 0; for (const p of c) { cx += p[0] / c.length; cz += p[1] / c.length; } const rn = [r() * 255, r() * 255, r() * 255, r() * 255];
+      for (let i = 0; i < c.length; i++) { const A = c[i], B = c[(i + 1) % c.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < 1e-4) continue; let nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, h = (A[0] - cx) * nx + (A[1] - cz) * nz; if (h < 0) { nx = -nx; nz = -nz; h = -h; }
+        const up = (A[1] - cz) * (B[0] - cx) - (A[0] - cx) * (B[1] - cz) > 0, [p, q] = up ? [A, B] : [B, A]; P.push(cx, y, cz, p[0], y, p[1], q[0], y, q[1]); D.push(h, 0, 0); for (let v = 0; v < 3; v++) { C.push(cx, cz, nx, nz); R.push(...rn); } }
+    }
+    g.setAttribute('aCe', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('aRn', new THREE.BufferAttribute(new Uint8Array(R), 4, true)); g.setAttribute('aEd', new THREE.Float32BufferAttribute(D, 1));
+  } else { o.rects.forEach((r, i) => { P.push(r[0], y, r[1], r[0], y, r[3], r[2], y, r[3], r[2], y, r[1]); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); g.setIndex(I); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   const lm = LIGHT.places[o.place]?.maps[o.map ?? 0], pal = o.pal.map((c) => new THREE.Color(c)), sett = o.kind === 'sett';
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const uni = m.userData.uniforms = {
-    uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
+    uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : mos ? [o.tile ?? 5.76, (o.tile ?? 5.76) * 1.25] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uMirG: { value: o.mirror ?? 1 }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uPat: { value: mos ? mosaic() : null }, uMirG: { value: o.mirror ?? 1 }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${slab ? ' attribute vec4 aCe; attribute vec4 aRn; attribute float aEd; flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;${slab ? ' vCe = aCe; vRn = aRn; vD = aEd;' : ''}`);
     sh.fragmentShader = noSceneLights(sh.fragmentShader)
       .replace('#include <common>', `#include <common>
-varying vec3 vW; ${GLSL_DEC}
+varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
 uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
 vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
   vec2 g = (vW.xz - uOrg) / uTile; ${sett ? 'float row = floor(g.y); g.x += 0.5 * mod(row, 2.0) + 0.23 * texture2D(uRnd, vec2(0.5, row + 0.5) / 64.0).r;' : ''}
-  vec2 id = floor(g), f = g - id; vec4 r = texture2D(uRnd, (id + 0.5) / 64.0), q = texture2D(uRnd, (id + vec2(23.5, 41.5)) / 64.0);
+  ${slab ? 'vec4 r = vRn, q = fract(vRn.wxzy * vec4(7.31, 5.17, 9.73, 6.41) + vRn.yzwx * 3.3); vec2 f = vec2(0.5);' : 'vec2 id = floor(g), f = g - id; vec4 r = texture2D(uRnd, (id + 0.5) / 64.0), q = texture2D(uRnd, (id + vec2(23.5, 41.5)) / 64.0);'}
   vec4 n1 = texture2D(uNoi, vW.xz * 0.021), n2 = texture2D(uNoi, vW.xz * 0.13 + 0.37);
   float px = length(fwidth(vW.xz));
-  ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = min(f, 1.0 - f) * uTile; float d = min(e.x, e.y);
-  ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : 'float gw = 0.03 + 0.022 * n2.z, bw = 0.13;'}
+  ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = ${slab ? 'vec2(vD, 9.0)' : 'min(f, 1.0 - f) * uTile'}; float d = min(e.x, e.y);
+  ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : mos ? 'float gw = 0.02, bw = 0.06;' : slab ? 'float gw = 0.028 + 0.03 * n2.z, bw = 0.17;' : 'float gw = 0.02 + 0.018 * n2.z, bw = 0.12;'}
   // the painted surface of this one: its own part of the picture, turned its own way
-  vec2 tv = f * uTile, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
+  vec2 tv = ${slab ? 'vW.xz - vCe.xy' : 'f * uTile'}, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
   vec4 pa = textureGrad(uPa, pu, gx, gy), pb = textureGrad(uPb, pu, gx, gy); vec2 ps = (pb.xy * 2.0 - 1.0) * uPOn * uRel * 0.5; ps = r.y < 0.25 ? ps : r.y < 0.5 ? vec2(ps.y, -ps.x) : r.y < 0.75 ? -ps : vec2(-ps.y, ps.x);
-  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : '0.10 * smoothstep(0.45, 0.8, n2.y)'}; d -= chip;                                  // bites out of the edges
+  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '0.10 * smoothstep(0.45, 0.8, n2.y)'}; d -= chip;                                  // bites out of the edges
   float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
-  vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;            // the softened edge
+  ${slab ? 'vec2 s = vCe.zw, b = (1.0 - smoothstep(gw, gw + bw, d)) * vCe.zw;' : 'vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;'}            // the softened edge
   // the tile's own tilt, and the fold across it
-  float side = q.x < 0.5 ? step(f.x, f.y) : step(1.0 - f.x, f.y), dg = q.x < 0.5 ? 1.0 : -1.0;
-  vec2 tl = (r.xy - 0.5) * 0.034 * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);
+  ${slab ? 'vec2 fo = normalize(q.xy - 0.48); float side = step(0.0, dot(tv, fo) + (q.z - 0.5) * 1.6), dg = 1.0; vec2 tl = (r.xy - 0.5) * 0.04 * uTilt + (side - 0.5) * fo * 0.018 * uTilt * (0.4 + q.w);' : `float side = q.x < 0.5 ? step(f.x, f.y) : step(1.0 - f.x, f.y), dg = q.x < 0.5 ? 1.0 : -1.0;
+  vec2 tl = (r.xy - 0.5) * ${mos ? '0.012' : '0.034'} * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);`}
   ${sett ? 'tl = (r.xy - 0.5) * 0.16 * uTilt; vec2 dome = (f - 0.5) * 0.34; tl += dome;' : ''}
   tl += (n2.xy - 0.5) * 0.02 * uTilt; tl *= 1.0 - 0.75 * far;
   vec2 lo = textureLod(uPb, vec3(pu.xy * 0.5 + 0.31, pu.z), ${sett ? '5.0' : '4.6'}).xy * 2.0 - 1.0; fM = vec3(tl + lo * 0.10 * uPOn * (1.0 - far) + ps * 0.05, 0.0);          // what the mirror sees: only the slow waves of the glaze
@@ -105,10 +152,11 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   // colour: one of four clays, lighter or darker, a stain, the wear of a thousand shoes
   float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
   c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
+  ${mos ? 'c = texture2D(uPat, (vW.xz - uOrg) / uTile).rgb * (0.80 + 0.36 * n1.x) * (0.92 + 0.16 * n2.w);' : ''}
   c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
   c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
   float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
-  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y); fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it
+  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = ${slab ? 's' : 'e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y)'}; fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it
   c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - 0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d)) * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
   fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
   fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
@@ -128,6 +176,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
     vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
     float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
+    { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz))))); }
     reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
   }
   #if defined( USE_ENVMAP )
@@ -135,7 +184,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   #endif
 }`);
   };
-  m.customProgramCacheKey = () => 'floor' + (sett ? 's' : 't');
+  m.customProgramCacheKey = () => 'floor' + (sett ? 's' : slab ? 'p' : mos ? 'm' : 't');
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = o.name || 'floor'; mesh.userData.floor = o; return mesh;
 }
 /** the bare floor for the light oven: a few quads in its mean colour (it throws warm light back up) */

@@ -28,7 +28,7 @@ export const MOOD = {
   wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.1, envDiffuse: 0.35, envK: 0.9,
   rayCol: lin(0xc4b4ff), rayK: 0.5, lampRay: 0.3, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 1.05,
   facet: { vary: 0.12, warm: 1.25, violet: 0.6, rim: 0.7 },
-  grade: { exposure: 1.3, bloom: 0.34, threshold: 1.5, vig: 0.62, contrast: 1.08, grain: 0.018, satK: 0.98, shadowTint: [0.88, 0.95, 1.16], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.03] },
+  grade: { lut: 'golden', exposure: 1.3, bloom: 0.34, threshold: 1.5, vig: 0.62, contrast: 1.08, grain: 0.018, satK: 0.98, shadowTint: [0.88, 0.95, 1.16], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.03] },
 };
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x

@@ -192,6 +192,12 @@ export class FB {
       if (shade) { const Cf = new Float32Array(C), Rf = new Float32Array(R), B = new Float32Array(n * 3); for (let i = 0; i < P.length; i += 3) shade(P, Nf, Cf, B, Rf, i); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { C[i * 3 + c] = Cf[i * 3 + c]; L[i * 4 + c] = enc(B[i * 3 + c] + 0.1); } L[i * 4 + 3] = 128; } }
       else L.fill(150);
     }
+    // the narrow slanting rims of the stones run down into the joint, where no light was found: they may not fall off into black (a joint is a soft line, a shade darker than the stone)
+    if (bk && bk.n === n) for (let i = 0; i < n; i += 3) {
+      if (this.sf[i * 4] !== 1) continue; const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], w2 = (P[a + 6] - P[a + 3]) ** 2 + (P[a + 7] - P[a + 4]) ** 2 + (P[a + 8] - P[a + 5]) ** 2;
+      const A2 = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), e = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, w2)); if (A2 / (e || 1) > 0.62) continue;
+      for (let c = 0; c < 3; c++) { const o = i * 4 + c, m = Math.max(L[o], L[o + 4], L[o + 8]) - 21; for (let k = 0; k < 12; k += 4) if (L[o + k] < m) L[o + k] = m; }
+    }
     const Cb = new Uint8Array(n * 4), Mg = new Uint8Array(n * 4), b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
     for (let i = 0; i < n; i++) { const a = i * 3, o = i * 4; Cb[o] = b8(Math.sqrt(C[a])); Cb[o + 1] = b8(Math.sqrt(C[a + 1])); Cb[o + 2] = b8(Math.sqrt(C[a + 2])); Cb[o + 3] = b8(R[a]); Mg[o] = b8(R[a + 1]); Mg[o + 1] = b8(Math.sqrt(R[a + 2] / 16)); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
