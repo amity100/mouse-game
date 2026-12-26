@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeFacetMaterial } from '../engine/charmat.js';
 import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
-import { assemble, pose as poseHead, SHAPES } from '../engine/people.js';
+import { assemble, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
@@ -56,10 +56,16 @@ function addShapes(w, o, k) {
 // ------------------------------------------------------------------ levels of detail
 /** how large somebody has to stand in the picture for the next finer model: distance x tan(half the lens). k: a slow phone may turn it down; most: so many fine models at once */
 export const LENS = { x: 0, y: 6, z: 0, tan: 0.6, hi: 15, mid: 42, k: 1, most: 5, tight: 1, count: 0, frame: 0, building: -1, any: false };
-function sawLens(renderer, scene, camera) {                    // every person's mesh tells where the lens is when it is drawn
-  if (!(camera.layers.mask & 1) || !camera.isPerspectiveCamera) return;
-  const e = camera.matrixWorld.elements, f = renderer.info.render.frame; LENS.x = e[12]; LENS.y = e[13]; LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true;
-  if (f !== LENS.frame) { LENS.frame = f; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; }
+/** Everybody picks a model once the lens of THIS picture is known: scene.onBeforeRender runs after the bones have moved and before anything is sorted. (So the first
+ *  picture after a cut already shows the right one, in the floor's mirror too.) */
+const WAIT = new Set();
+function watch(scene) {
+  if (scene.userData.people) return; scene.userData.people = true; const was = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, camera, target) {
+    was.call(this, renderer, sc, camera, target); const main = (camera.layers.mask & 1) > 0;
+    if (camera.isPerspectiveCamera) { const e = camera.matrixWorld.elements; LENS.x = e[12]; LENS.y = Math.abs(e[13]); LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true; if (main) { LENS.frame++; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; } }
+    for (const h of WAIT) h._pick(main); WAIT.clear();
+  };
 }
 const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(12), 4)); EMPTY.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
 const ONLY_VIEW = 1, ONLY_MIRROR = 1 << MIRROR_LAYER;
@@ -97,7 +103,7 @@ export class Human {
     // ---- colours
     const pal = this.palette = {}; for (const [k, v] of Object.entries(on ? head.meta.pal : {})) pal[k] = parseInt(v, 16); const own = { ...pal };
     for (const [k, v] of Object.entries(opt.palette)) for (const n of ALIAS[k] || [k]) if (pal[n] === undefined || pal[n] === own[n] || n === k) pal[n] = v;
-    if (typeof opt.palette.jacket === 'number' && opt.palette.lapel === undefined) pal.lapel = new THREE.Color(opt.palette.jacket).multiplyScalar(1.45).getHex();      // (the lapels a shade lighter)
+    if (typeof opt.palette.jacket === 'number' && opt.palette.lapel === undefined) pal.lapel = new THREE.Color(lit(opt.palette.jacket)).multiplyScalar(1.45).getHex();      // (the lapels a shade lighter)
     if (opt.skin !== undefined) { pal.skin = opt.skin; pal.lip ??= new THREE.Color(opt.skin).lerp(new THREE.Color(0xa83e3c), 0.42).getHex(); } else opt.skin = parseInt((head.mats.find((m) => m[0] === 'skin') || [0, 'deb296'])[1], 16);
     this.hide = new Set([...(opt.hide || []), ...((on && head.meta.off) || []), ...(opt.cloth === false ? ['apron', 'string'] : [])]);
 
@@ -116,7 +122,7 @@ export class Human {
     for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
 
     // ---- one mesh per level, filled when it is first wanted
-    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material()); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.onBeforeRender = sawLens; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
+    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material()); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
     const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
 
@@ -142,7 +148,7 @@ export class Human {
     // things that trail behind the acting: the belly, each half of the apron
     this.bellySp = new Spring(70, 7, 0); this.apronSp = [new Spring(55, 7, 0), new Spring(55, 7, 0)]; this.lastY = 0;
     const um = root.updateMatrixWorld; root.updateMatrixWorld = (f) => { this._follow(); this._level(); um.call(root, f); };      // (the small bones follow whoever drives the big ones: poses, IK or recorded motion)
-    this._build(1); this.apply(0);
+    if (o.close) this._build(0); this._build(1); this.apply(0);      // (close: somebody a scene cuts to nose to nose)
   }
 
   // ------------------------------------------------------------------ levels of detail
@@ -154,12 +160,15 @@ export class Human {
   setLod(lo) { if (typeof lo === 'string') this.force = { hi: 0, mid: 1, lo: 2 }[lo] ?? null; else { this.lod = !!lo; if (lo && !LENS.any) this._build(2); } }
   setShadows(on) { if (on === this.shadows) return; this.shadows = on; for (const l of this.levels) l.mesh.castShadow = on; }
   _level() {
+    let t = this.root; while (t.parent) t = t.parent; if (t.isScene) { watch(t); WAIT.add(this); if (this.now >= 0) return; } this._pick(false);
+  }
+  _pick(main) {
     let k = this.force; const e = this.root.matrixWorld.elements, s = this.opt.scale, show = this.skin.visible;
     if (k === null) {
       const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k / (this.near || 1), h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * (this.now === 1 || this.now === 0 ? 1.08 : 1);
       k = LENS.any === false ? 1 : size < h0 && !this.lod ? 0 : size < m0 ? 1 : 2;
       if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && LENS.building !== LENS.frame) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
-      if (k === 0 && !this.levels[0].head) k = 1; if (k === 0 && show) LENS.count++;
+      if (k === 0 && !this.levels[0].head) k = 1; if (k === 0 && show && main) LENS.count++;
     }
     this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); }
     // the floor's mirror gets the next coarser model
@@ -189,10 +198,10 @@ export class Human {
       if (!this.ikOn[i]) { a.sh.rotation.set(-pitch, L ? p.aLt : p.aRt, a.s * (L ? p.aLa : p.aRa)); a.el.rotation.set(-bent, 0, 0); }
       this.finishArm(i);
       const H = this.hand[i], held = this.gripHold ? this.gripHold[L ? 'gripL' : 'gripR'] || 0 : 0, grip = H.grip ?? Math.max(L ? p.gripL : p.gripR, held);
-      this.fingersTo(i, grip, H.index ?? grip, H.thumb ?? grip, H.spread);
+      this.fingersTo(i, grip, H.index ?? grip, H.thumb ?? grip, H.spread, held || this.ikOn[i] ? 0 : clamp(1.5 - Math.abs(pitch)));
       // a hand that hangs idle turns its palm to the thigh; an arm that holds something or reaches keeps it as the scene has it
       const turn = H.turn ?? (held || this.ikOn[i] ? 0 : (0.75 + 0.45 * clamp(1.4 - Math.abs(pitch) * 1.3) * clamp(1.7 - bent * 1.1)) * (1 - 0.35 * grip));
-      a.hand.rotation.set(-H.wrist, -a.s * turn, 0, 'YXZ');
+      a.hand.rotation.set(-H.wrist, -a.s * turn, 0, 'YXZ'); (a.hand.userData.easy ||= new THREE.Quaternion()).copy(a.hand.quaternion);
     }
     for (const l of j.legs) {
       const L = l.s > 0, S = L ? 'L' : 'R', i = L ? 0 : 1, pitch = L ? p.lLp : p.lRp;
@@ -210,12 +219,12 @@ export class Human {
     B.belly.position.copy(B.belly.userData.restPos); B.belly.position.y += clamp(this.bellySp.x, -0.5, 0.5);
     this._face(dt);
   }
-  /** curls the fingers of a hand (0 left, 1 right): others = middle, ring and little finger. All 0 (open) .. 1 (fist); spread 0..1 */
-  fingersTo(i, others, index = others, thumb = others, spread = 0) {
-    const F = this.fingers[i], k = i ? -1 : 1;
-    F.f1.rotation.set(-(0.2 + others * 1.15) + 0.12 * spread, 0, -k * 0.13 * spread); F.f2.rotation.x = -(0.26 + others * 1.45) + 0.16 * spread;
-    F.i1.rotation.set(-(0.16 + index * 1.15) + 0.1 * spread, 0, k * 0.17 * spread); F.i2.rotation.x = -(0.22 + index * 1.45) + 0.14 * spread;
-    F.thumb.rotation.set(-0.3 - thumb * 0.5, k * -0.35 * thumb, k * (0.62 - thumb * 0.62 + 0.3 * spread)); F.thumb2.rotation.x = -(0.18 + thumb * 0.7) + 0.12 * spread;
+  /** curls the fingers of a hand (0 left, 1 right): others = middle, ring and little finger. All 0 (open) .. 1 (fist); spread 0..1; ease 0..1: how loosely an open hand hangs */
+  fingersTo(i, others, index = others, thumb = others, spread = 0, ease = 0) {
+    const F = this.fingers[i], k = i ? -1 : 1, e = ease * clamp(1 - others * 1.5) * (1 - spread), ei = ease * clamp(1 - index * 1.5) * (1 - spread), et = ease * clamp(1 - thumb * 1.5) * (1 - spread);
+    F.f1.rotation.set(-(0.2 + others * 1.15 + 0.24 * e) + 0.12 * spread, 0, -k * 0.13 * spread); F.f2.rotation.x = -(0.26 + others * 1.45 + 0.46 * e) + 0.16 * spread;
+    F.i1.rotation.set(-(0.16 + index * 1.15 + 0.12 * ei) + 0.1 * spread, 0, k * 0.17 * spread); F.i2.rotation.x = -(0.22 + index * 1.45 + 0.34 * ei) + 0.14 * spread;
+    F.thumb.rotation.set(-0.3 - thumb * 0.5 - 0.12 * et, k * -0.35 * thumb, k * (0.62 - thumb * 0.62 + 0.3 * spread - 0.24 * et)); F.thumb2.rotation.x = -(0.18 + thumb * 0.7 + 0.18 * et) + 0.12 * spread;
   }
 
   // ------------------------------------------------------------------ the face

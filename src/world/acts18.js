@@ -120,7 +120,7 @@ function handAim(h, side, fingers, palm, w = 1) {
   _y.copy(fingers).normalize().negate(); _z.copy(palm).addScaledVector(_y, -palm.dot(_y)).normalize(); _x.crossVectors(_y, _z);
   setWorldQuat(a.hand, _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)), w);
 }
-const handRest = (h, side) => { const a = h.j.arms[side > 0 ? 0 : 1]; a.hand.quaternion.copy(a.hand.userData.rest); };
+const handRest = (h, side) => { const a = h.j.arms[side > 0 ? 0 : 1]; a.hand.quaternion.copy(a.hand.userData.easy || a.hand.userData.rest); };      // (easy: as an idle hand hangs, the palm to the thigh)
 /** a leg: the ANKLE at T (world), the knee towards `pole`; then the foot: flat (or toe-down by `toe` radians), pointing along yaw */
 function legIK(h, side, T, pole, yaw, toe = 0, w = 1) {
   const i = side > 0 ? 0 : 1, l = h.j.legs[i], s = h.opt.scale, S = i ? 'R' : 'L', L = h._leg || (h._leg = [Math.abs(h.B.kneeL.position.y), Math.abs(h.B.ankleL.position.y)]);

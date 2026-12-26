@@ -32,7 +32,7 @@ export function makeCast(models, people = []) {
     waiterT: (o) => H('waiterT', o),        // the man with the tray: black waves, a moustache, a cream apron
     waitress: (o) => H('waitress', o),      // aubergine waistcoat and long skirt, a cream apron with a great bow, curls pinned up with a red flower
     // ---- the hall
-    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', o),
+    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, ...o }),
     ladyHat: (o) => H('ladyHat', o), manHat: (o) => H('manHat', o), uncle: (o) => H('uncle', o), youth: (o) => H('youth', o),
   };
 }

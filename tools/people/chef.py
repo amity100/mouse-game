@@ -108,7 +108,7 @@ def cuffs(T, S, t0=.46, t1=ROLL, R=1.60, name='jacket', n=11, seed=0):
     M = T.W0['sh' + S]; f = T.rig.p['up']; k = 1 if S == 'L' else -1; g = np.random.RandomState(5 + seed + (S == 'R'))
     rows = [(t0 + .05, -.20), (t0 - .01, .06), (t0 + .02, .27), (t0 + .13, .38), (t1 - .15, .42), (t1 - .05, .38), (t1 - .03, .18), (t1 + .02, .20), (t1 + .06, .08), (t1 + .045, -.12), (t1 - .10, -.36)]
     a = np.linspace(0, 2 * np.pi, n, endpoint=False); J = g.normal(0, .055, (len(rows), n)); J[4:] = J[4:] * .6 + J[3] * .6; ty = g.normal(0, .018, n); P = np.array([[(np.cos(x) * (R + o + J[i, j] * (1 < i < 8)) * k, -(t + ty[j] * (i < 8) + .035 * np.cos(x)) * f, np.sin(x) * (R + o + J[i, j] * (1 < i < 8)) * .97 + .04) for j, x in enumerate(a)] for i, (t, o) in enumerate(rows)])
-    V, F = grid(P, True, flip=k > 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); h = smooth(.70, 1.04, -V[:, 1] / f); Q = np.zeros((len(V), len(T.rig.names))); Q[:, T.rig.idx['sh' + S]] = 1 - .5 * h; Q[:, T.rig.idx['elH' + S]] = .5 * h; m.A['W'] = Q; return m
+    V, F = grid(P, True, flip=k < 0); m = Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name)); h = smooth(.70, 1.04, -V[:, 1] / f); Q = np.zeros((len(V), len(T.rig.names))); Q[:, T.rig.idx['sh' + S]] = 1 - .5 * h; Q[:, T.rig.idx['elH' + S]] = .5 * h; m.A['W'] = Q; return m
 
 
 def lapels(T, over, name='jacket', gap=.15):

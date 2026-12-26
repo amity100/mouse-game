@@ -19,7 +19,7 @@ SHAPES = {  # name: (MakeHuman's units, state of the lids, weight in the reducer
     'sneer': ({**both('nose-*-elevation')}, dict(squint=.2), .2), 'squint': ({}, dict(squint=1.0), .2), 'half': ({}, dict(blink=.5), .2), 'blink': ({}, dict(blink=1.0), .4), 'wide': ({}, dict(wide=1.0), .15),
     'browUp': (None, {}, .2), 'browDown': (None, {}, .2), 'browSad': (None, {}, .2)}
 NAMES = list(SHAPES)
-MIXED = (dict(open=1.05, ee=.35, upper=.4, lower=.45), dict(open=.8, ee=.5, upper=.55, lower=.45, sneer=.9), dict(open=.66, smile=1, upper=.35), dict(open=.42, ee=.6, frown=.45, lower=.35), dict(open=.62, oo=.55))      # (screaming, raging, laughing, frightened, surprised mouths, as human.js mixes them)
+MIXED = (dict(open=1.05, ee=.35, upper=.4, lower=.45), dict(open=.8, ee=.5, upper=.55, lower=.45, sneer=.9), dict(open=.66, smile=1, upper=.35), dict(open=.42, ee=.6, frown=.45, lower=.35), dict(open=.62, oo=.55), dict(open=.66, smile=1.5, upper=.35), dict(open=1.05, ee=.35, upper=.4, lower=.45, smile=.45))      # (screaming, raging, laughing, frightened, surprised mouths, as human.js mixes them)
 HATS = ('cap', 'band', 'hat', 'scarf')
 LIDS = ('squint', 'half', 'blink', 'wide')                    # these leave the brow alone
 
@@ -134,6 +134,10 @@ class Portrait:
             w = np.array([mix.get(n, 0) for n in NAMES]); S[:, NAMES.index('open')] += fix(t.V + np.tensordot(S, w, (1, 0)), skin.V + np.tensordot(K, w, (1, 0))) / max(.5, mix['open'])
         t.A['S'] = S.reshape(len(t.V), -1); return t
 
+    def narrow(s, o, walls, k=.28):
+        """the walls of the mouth drawn in behind the lips: a hollow that widens there comes through the corners of a shouting mouth"""
+        o = o.copy(); S = o.A['S'].reshape(len(o.V), -1, 3).copy(); q = 1 - k * smooth(.12, .5, np.abs(o.V[walls, 0])); o.V[walls, 0] *= q; S[walls, :, 0] *= q[:, None]; o.A['S'] = S.reshape(len(o.V), -1); return o
+
     def loose(s, V, F, name, S): return Mesh(V, F, mat(name), W=np.tile(s.one('head'), (len(V), 1)), S=np.asarray(S).reshape(len(V), -1), blush=np.zeros((len(V), 1)), stub=np.zeros((len(V), 1)))
 
     def one(s, b): r = np.zeros(len(s.bm.rig.names)); r[s.bm.rig.idx[b]] = 1; return r
@@ -205,7 +209,7 @@ class Portrait:
         cut = lambda m, at, wi, S, n: tool.decimate(m.V, m.F, n, m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); R = cut(m, at, wi, S, list(faces[:2])); out = []
         m2 = m.copy(); m2.mir = m.mir.copy(); m2.keep(m.M != mat('mouth')); u = m2.last; m2.M[m2.M == mat('lip')] = mat('skin'); q = (m2.V - s.v0[LM['nosetip']] * [0, 1, 1] - [0, .10, -.12]) / [.55, .50, .62]; R += cut(m2, at[u], wi[u] * (1 + 4 * np.exp(-(q ** 2).sum(1))), S[u], [faces[2]])          # (far away nobody opens his mouth: no hollow behind the lips)
         for l, r in enumerate(R):
-            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(o, o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
+            n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(s.narrow(o, walls), o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o, (.045, .14)[i], np.arange(len(q.V)) if 'milk' in s.spec or i else None) for i, q in enumerate(s.inner[:2])] + [s.behind(q, o, .07, np.arange(len(q.V))) for q in s.inner[2:]]
             if l == 2: far.refit(o, m, 3, .12); s.neckend(o); ps += [far.slip(p, o, r) for p, r in s.slips] + ([s.flat(far.lidline(s.h, o, s.spec['lash'], s.one('head')), 'lash')] if s.spec.get('lash') is not None else []) + [s.flat(far.mouth(m, o, (s.v0[LM['stomU']] + s.v0[LM['stomL']]) / 2, mat('lip'), mat('mouth'), s.one('head'), .95 if s.spec.get('lipk', 1) > 1.05 else .66))] + [far.refit(thin(p, n), p, 3, .08) for p, n in s.bits]          # (far away the neck ends at the collar)
             else: ps += [p if small[l] == 1 else thin(p, max(8, int(len(p.F) * small[l]))) for p in s.parts]
@@ -248,8 +252,10 @@ class Portrait:
 
     def farhair(s, skin, left):
         """hair, beard and headgear of the far model in `left` triangles: closed shells"""
-        G = {}
-        for x in s.locks: k = int(x.M[0]); k = mat('hair') if k == mat('hair2') else k; G.setdefault('hat' if any(k == mat(h) for h in HATS) else k if k in (mat('hair'), mat('beard')) else 'bits', []).append(x)
+        G, kb = {}, s.bm.rig.idx['hairB']; own = [x for x in s.locks if int(x.M[0]) in (mat('hair'), mat('hair2')) and x.A['W'][:, kb].min() > .9]
+        for x in s.locks:
+            if any(x is y for y in own): continue
+            k = int(x.M[0]); k = mat('hair') if k == mat('hair2') else k; G.setdefault('hat' if any(k == mat(h) for h in HATS) else k if k in (mat('hair'), mat('beard')) else 'bits', []).append(x)
         ms = {}; o = []
         if s.farhat: G.pop('hat', 0); o = [s.rigid(l[0], l[1], *(l[2:4] if len(l) > 3 else (*l[2:3], 'head'))) for l in s.farhat]
         for k, g in G.items():
@@ -258,6 +264,7 @@ class Portrait:
             if m is None: continue
             if k != 'hat': d = np.linalg.norm(m.V[:, None] - join(g).V[None], axis=2).argmin(1); m.A = {a: x[d] for a, x in join(g).A.items()}
             ms[k] = m
+        o += [far.heap(own, 30)] if len(own) > 6 else [thin(x, max(8, min(24, len(x.F) // 5))) for x in own]
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
         for l in s.farhat or (): B.pop(mat(l[2]), None)                                    # (spectacles have a far model of their own)
