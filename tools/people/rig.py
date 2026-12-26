@@ -21,13 +21,19 @@ def smooth(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2
 
 
 # ---------------------------------------------------------------------------------------------------------------- the bones
-DEF = dict(thigh=5.75, shin=5.55, ankle=0.72, hipx=1.55, hipd=0.5, spine=1.45, chest=3.45, neck=3.62, neckL=1.45, neckz=0.2, headz=0.2, clavx=0.95, off=0.1, shx=3.05, shy=3.0, up=4.35, fore=4.05, hand=1.0, toez=1.7, toey=0.45, apron=(1.5, 0.6, 1.2), belly=(0, 0.6, 1.9))
+DEF = dict(thigh=5.75, shin=5.55, ankle=0.72, hipx=1.55, hipd=0.5, spine=1.45, chest=3.45, neck=3.62, neckL=1.45, neckz=0.2, headz=0.2, clavx=0.95, off=0.1, shx=3.05, shy=3.0, up=4.35, fore=4.05, hand=1.0, grow=1.0, toez=1.7, toey=0.45, apron=(1.5, 0.6, 1.2), belly=(0, 0.6, 1.9))
+
+
+PALM = (1.6, .30)                 # the middle of the palm in the hand bone's own space: so far below the wrist, its skin so far in front (human.js: PALM)
+def paw(a, z, g):
+    """a hand g times as large that still holds things in the same place. a, z: how far a point of it lies below the wrist and in front of the bone"""
+    w = smooth(0, PALM[0], a); return a * g - (g - 1) * PALM[0] * w, z * g - (g - 1) * PALM[1] * w
 
 
 class Rig:
     def __init__(s, size=1.0, **k):
-        """size: all lengths times this (the baby's clothes are cut on a dummy twice her size)"""
-        s.p = p = {n: tuple(x * size for x in v) if isinstance(v, tuple) else v * size for n, v in {**DEF, **k}.items()}; s.size = size; s.given = k; s.HIP = p['hipd'] + p['thigh'] + p['shin'] + p['ankle']; h = p['hand']; B = []
+        """size: all lengths times this (the baby's clothes are cut on a dummy twice her size); grow: a big man's hands, without moving the middle of the palm"""
+        s.p = p = {n: tuple(x * size for x in v) if isinstance(v, tuple) else v * size for n, v in {**DEF, **k}.items()}; s.size = size; s.given = k; s.HIP = p['hipd'] + p['thigh'] + p['shin'] + p['ankle']; h = p['hand']; hg = h * p['grow']; B = []
         add = lambda n, par, pos, rot=(0, 0, 0): B.append((n, par, tuple(float(x) for x in pos), tuple(float(x) for x in rot)))
         add('hips', None, (0, s.HIP, 0)); add('spine', 'hips', (0, p['spine'], 0)); add('chest', 'spine', (0, p['chest'], 0)); add('neck', 'chest', (0, p['neck'], p['neckz'])); add('head', 'neck', (0, p['neckL'], p['headz'])); add('hairB', 'head', (0, 2.6, -0.9)); add('belly', 'spine', p['belly'])
         for S, k in (('L', 1), ('R', -1)):
@@ -35,9 +41,10 @@ class Rig:
             add('shH' + S, 'clav' + S, ((p['shx'] - cx) * k, -d, -d), r); add('sh' + S, 'clav' + S, ((p['shx'] - cx) * k, -d, -d), r)
             add('elH' + S, 'sh' + S, (0, -p['up'], 0), e); add('el' + S, 'sh' + S, (0, -p['up'], 0), e)
             add('foA' + S, 'el' + S, (0, -p['fore'] * 0.35, 0)); add('foB' + S, 'el' + S, (0, -p['fore'] * 0.7, 0)); add('hand' + S, 'el' + S, (0, -p['fore'], 0))      # foA, foB: the forearm turns with the hand, a third and two thirds
-            add('i1' + S, 'hand' + S, (0.42 * h * k, -1.42 * h, 0.02), (-0.16, 0, 0)); add('i2' + S, 'i1' + S, (0, -0.72 * h, 0), (-0.22, 0, 0))
-            add('f1' + S, 'hand' + S, (-0.18 * h * k, -1.42 * h, 0.02), (-0.2, 0, 0)); add('f2' + S, 'f1' + S, (0, -0.74 * h, 0), (-0.26, 0, 0))
-            add('thumb' + S, 'hand' + S, (0.42 * h * k, -0.42 * h, 0.16 * h), (-0.3, 0, 0.62 * k)); add('thumb2' + S, 'thumb' + S, (0, -0.95 * h, 0), (-0.18, 0, 0))
+            a, z = paw(1.42 * h, .02, p['grow']); b, y = paw(.42 * h, .16 * h, p['grow'])
+            add('i1' + S, 'hand' + S, (0.42 * hg * k, -a, z), (-0.16, 0, 0)); add('i2' + S, 'i1' + S, (0, -0.72 * hg, 0), (-0.22, 0, 0))
+            add('f1' + S, 'hand' + S, (-0.18 * hg * k, -a, z), (-0.2, 0, 0)); add('f2' + S, 'f1' + S, (0, -0.74 * hg, 0), (-0.26, 0, 0))
+            add('thumb' + S, 'hand' + S, (0.42 * hg * k, -b, y), (-0.3, 0, 0.62 * k)); add('thumb2' + S, 'thumb' + S, (0, -0.95 * hg, 0), (-0.18, 0, 0))
         for S, k in (('L', 1), ('R', -1)):
             add('hipH' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('hip' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('kneeH' + S, 'hip' + S, (0, -p['thigh'], 0)); add('knee' + S, 'hip' + S, (0, -p['thigh'], 0)); add('ankle' + S, 'knee' + S, (0, -p['shin'], 0)); add('toe' + S, 'ankle' + S, (0, -p['toey'], p['toez']))
             add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -(p['thigh'] + p['hipd'] + p['apron'][1]), 0))
@@ -124,7 +131,10 @@ class BodyMap:
 
     def trunk(s, p):
         k = s.k; y = np.interp(p[:, 1], s.Ky, s.Gy); t = (p[:, 1] - s.hip[1]) / (s.sh[1] - s.hip[1]); T = np.array(k['torso'], float); sx = np.interp(t, T[:, 0], T[:, 1]) * DM; sz = np.interp(t, T[:, 0], T[:, 2]) * DM; zc = np.interp(p[:, 1], s.zy, s.zc); up = smooth(.85, 1.2, t)
-        return np.stack([p[:, 0] * sx, y, (p[:, 2] - zc) * sz + 0.2 * up + k['zoff'] * (1 - up)], 1)
+        o = np.stack([p[:, 0] * sx, y, (p[:, 2] - zc) * sz + 0.2 * up + k['zoff'] * (1 - up)], 1); d = np.zeros_like(o)
+        for c, r, mv in k.get('swell', ()):                                                  # a belly, a bull's neck: the trunk pushed out around a point (both sides if it is off the middle)
+            for sg in (1, -1) if c[0] else (1,): d += np.asarray(mv, float) * [sg, 1, 1] * (1 - smooth(0, 1, np.linalg.norm((o - np.array(c) * [sg, 1, 1]) / r, axis=1)))[:, None]
+        return o + d
 
     def limb(s, p, O, axis, ref, O2, axis2, ref2, sa, rad):
         """an affine piece: along the bone by sa, across by rad (a number or per vertex)"""
@@ -141,7 +151,9 @@ class BodyMap:
         # forearm: turned about its own axis bit by bit, until the palm at the wrist faces +Z
         L = np.linalg.norm(wr - el); q = p - el; t = (q @ fa) / L; A = frame(fa, n); B = frame(-X('el', 1), -X('el', 0)); ph = lambda v, M: np.arctan2(v @ M[:, 2], v @ M[:, 1]); a0 = ph(th, A); a1 = ph(X('hand', 0), B); tw = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi; s.twist = tw
         c = q @ A; ang = tw * smooth(0.02, 0.98, t); ca, sa = np.cos(ang), np.sin(ang); c = np.stack([c[:, 0], c[:, 1] * ca - c[:, 2] * sa, c[:, 1] * sa + c[:, 2] * ca], 1); rad = DM * np.interp(np.clip(t, 0, 1), [0, .28, .7, 1], [k['elbow'], k['fore'], (k['fore'] + k['wrist']) / 2, k['wrist']]); c[:, 0] *= np.linalg.norm(g('hand') - g('el')) / L; c[:, 1:] *= rad[:, None]; o['el'] = g('el') + c @ B.T
-        hs = rig.p['hand'] * DM * k.get('handK', 1.18); H = np.stack([f, th, np.cross(f, th)], 1); H2 = np.stack([-X('hand', 1), X('hand', 0), X('hand', 2)], 1); hw = k.get('handW', 1.08); hm = lambda q_: g('hand') + ((q_ - wr) @ H * [hs, hs * hw, hs]) @ H2.T; o['hand'] = hm(p); s.hm = hm
+        hs = rig.p['hand'] * DM * k.get('handK', 1.18); H = np.stack([f, th, np.cross(f, th)], 1); H2 = np.stack([-X('hand', 1), X('hand', 0), X('hand', 2)], 1); hw = k.get('handW', 1.08); gr = rig.p['grow']
+        def hm(q_): q = (q_ - wr) @ H * [hs, hs * hw, hs]; a, z = paw(q[:, 0], q[:, 2], gr); return g('hand') + np.stack([a, q[:, 1] * (1 + (gr - 1) * smooth(-.6, .9, q[:, 0])), z], 1) @ H2.T
+        o['hand'] = hm(p); s.hm = hm; hs = hs * gr
         # fingers: every piece straightened onto a gentle fan
         K = {}; fan = {2: .05, 3: 0.0, 4: -.06, 5: -.13}
         for i in range(1, 6):
@@ -150,10 +162,10 @@ class BodyMap:
         for i in range(2, 6):
             P, Q = K[i]; b1, b2 = ('i1', 'i2') if i == 2 else ('f1', 'f2'); base = Q[0]; R0 = W0['handL'][:3, :3]; curl = (0.16, 0.22) if i == 2 else (0.2, 0.26); fk = k.get('fingerL', 1.0) * (1.06 if i == 5 else 1); fw = hs * k.get('fingerW', 1.12); O2 = base; a = 0
             for m in range(3):
-                a += (curl[0], curl[1], 0.16)[m]; D = R0 @ Rz(fan[i]) @ Rx(-a); ax = P[m + 1] - P[m]; l = np.linalg.norm(ax); o[f'F{i}{m + 1}'] = s.limb(p, P[m], ax, th, O2, -D[:, 1], D[:, 0], hs * fk, fw); O2 = O2 - D[:, 1] * l * hs * fk
+                a += (curl[0], curl[1], 0.16)[m]; D = R0 @ Rz(fan[i]) @ Rx(-a); ax = P[m + 1] - P[m]; l = np.linalg.norm(ax); o[f'F{i}{m + 1}'] = s.limb(p, P[m], ax, th, O2, -D[:, 1], D[:, 0], hs * fk, fw * k.get('fingerT', (1, 1, 1))[m]); O2 = O2 - D[:, 1] * l * hs * fk
         P, Q = K[1]; tb = W0['thumbL']; axs = []; O2 = tb[:3, 3]; nail = nrm(np.cross(P[2] - P[1], P[3] - P[2]))
         for m, b in enumerate(('thumb', 'thumb', 'thumb2')):
-            D = W0[b + 'L'][:3, :3]; ax = P[m + 1] - P[m]; l = np.linalg.norm(ax); lk = {0: .62, 1: .75, 2: 1.0}[m] * k.get('thumbL', 1.0); bend = nrm(np.cross(P[1] - P[0], P[3] - P[1])); o[f'F1{m + 1}'] = s.limb(p, P[m], ax, bend, O2, -D[:, 1], -D[:, 0], hs * lk, hs * 1.12); O2 = O2 - D[:, 1] * l * hs * lk
+            D = W0[b + 'L'][:3, :3]; ax = P[m + 1] - P[m]; l = np.linalg.norm(ax); lk = {0: .62, 1: .75, 2: 1.0}[m] * k.get('thumbL', 1.0); bend = nrm(np.cross(P[1] - P[0], P[3] - P[1])); o[f'F1{m + 1}'] = s.limb(p, P[m], ax, bend, O2, -D[:, 1], -D[:, 0], hs * lk, hs * 1.12 * k.get('fingerT', (1, 1, 1))[m]); O2 = O2 - D[:, 1] * l * hs * lk
         # legs
         hp, kn, an = j('upperleg01'), j('lowerleg01'), j('foot'); fw = np.array([0, 0, 1.0]); L = np.linalg.norm(kn - hp); t = np.clip(((p - hp) @ nrm(kn - hp)) / L, -.3, 1); o['hip'] = s.limb(p, hp, kn - hp, fw, g('hip'), np.array([0, -1, 0]), fw, rig.p['thigh'] / L, DM * np.interp(t, [0, .4, 1], [k['thigh'], k['thigh'], k['knee']]))
         L = np.linalg.norm(an - kn); t = np.clip(((p - kn) @ nrm(an - kn)) / L, 0, 1); o['knee'] = s.limb(p, kn, an - kn, fw, g('knee'), np.array([0, -1, 0]), fw, rig.p['shin'] / L, DM * np.interp(t, [0, .3, .85, 1], [k['knee'], k['calf'], k['ank'], k['ank']]))

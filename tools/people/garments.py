@@ -83,12 +83,12 @@ class Tailor:
         del m.A['cut']; return m
 
     # ---- garments
-    def shirt(s, sleeves='long', ease=.13, blouse=.34, r=1.0, seed=1, folds=1.0, body=True, name='shirt', length=None, open_=0.0, end=None, heavy=False, crew=0.0):
-        """long: buttoned cuffs with links; rolled: up over the elbow; short: a T-shirt's. blouse: how far it hangs over the belt; heavy: few, large folds; crew: how far below the neck a round neckline lies in front"""
+    def shirt(s, sleeves='long', ease=.13, blouse=.34, r=1.0, seed=1, folds=1.0, body=True, name='shirt', length=None, open_=0.0, end=None, heavy=False, crew=0.0, arm=None, high=0.0):
+        """long: buttoned cuffs with links; rolled: up over the elbow; short: a T-shirt's. blouse: how far it hangs over the belt; heavy: few, large folds; crew: how far below the neck a round neckline lies in front; arm: the sleeve's own profile, (t, radius); high: how much further up the neck it is cut (sloping shoulders)"""
         S, rig = s.S, s.rig; V = s.soft(5); V9 = s.soft(26); V = V * S.arm[:, None] + V9 * (1 - S.arm[:, None]); belt = s.belt if length is None else length; tr = 1 - np.clip(S.arm, 0, 1); d = S.y - belt; e = ease + .10 * S.arm + blouse * tr * np.exp(-((d - .75) / .75) ** 2) * (d > -1); V = V + S.N * e[:, None]; out = []
         end = {'long': 1.93, 'rolled': 1.16, 'short': .60}[sleeves] if end is None else end; H = np.zeros(len(V)); big = lambda L, i: [(q, w * 1.5, h * 1.35, l) for q, w, h, l in (L[j] for j in i)]; SL = {'long': SLEEVE, 'rolled': SLEEVE[:3] + SLEEVE[4:5], 'short': SLEEVE[:2]}[sleeves]; SL = big(SLEEVE, (0, 1, 3, 5, 6) if sleeves == 'long' else (0, 1, 2)) if heavy else SL
         for k in 'LR':
-            V = s.tube(V, k, 'arm', [(0, 0), (.12, .2), (.32, .96 * r), (.7, .96 * r), (1.0, 1.02 * r), (1.35, 1.0 * r), (1.72, .94 * r), (1.86, .74 * r), (1.93, .60 * r), (2.2, .6 * r)] if sleeves == 'long' else [(0, 0), (.12, .2), (.32, .88 * r), (.62, 1.0 * r), (2.2, 1.0 * r)] if sleeves == 'short' else [(0, 0), (.12, .2), (.32, 1.1 * r), (.7, 1.12 * r), (1.0, 1.15 * r), (2.2, 1.1 * r)], sag=.18)
+            V = s.tube(V, k, 'arm', arm if arm else [(0, 0), (.12, .2), (.32, .96 * r), (.7, .96 * r), (1.0, 1.02 * r), (1.35, 1.0 * r), (1.72, .94 * r), (1.86, .74 * r), (1.93, .60 * r), (2.2, .6 * r)] if sleeves == 'long' else [(0, 0), (.12, .2), (.32, .88 * r), (.62, 1.0 * r), (2.2, 1.0 * r)] if sleeves == 'short' else [(0, 0), (.12, .2), (.32, 1.1 * r), (.7, 1.12 * r), (1.0, 1.15 * r), (2.2, 1.1 * r)], sag=.18)
             H = np.maximum(H, s.limbfolds(k, 'arm', SL, 1.0 * r, folds * 1.15, seed))
             if sleeves == 'long': H = np.maximum(H, s.zigzag(k, 'arm', 1.88, 1.60, 5, .22 * folds, .44, .9 * r, .2, seed))
         if body:
@@ -102,7 +102,7 @@ class Tailor:
                 for i in range(5): a = -152 + 72 * i + rng.rand() * 20; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + 1.0 + q * .4, a + 14 * (q - .5), 1), (belt + 2.5 + q, a + 26 * (q - .5), 0)], .95, .32 * folds, .3) * tr)
             for i in range(0 if heavy else 9): a = -170 + 40 * i + rng.rand() * 14; q = rng.rand(); H = np.maximum(H, T([(belt - .05, a, 1), (belt + .8 + q * .5, a + 9 * (q - .5), 1), (belt + 1.9 + q, a + 18 * (q - .5), 0)], .52, .20 * folds) * tr)
         V = s.out(V, H); q = smooth(belt + .30, belt - .10, S.y) * tr; V = V * (1 - q[:, None]) + (s.soft(6) + S.N * .03) * q[:, None]              # tucked in: inside the trousers from the belt down
-        top = s.W0['neck'][1, 3] + .30; keep = [np.where(S.arm > .5, 1.0, S.y - (belt - .5)), np.where(S.arm > .4, 1.0, top - S.y - .10 * np.abs(S.az) / 180), np.where(S.arm > .5, end - np.where(S.a['L'] > S.a['R'], S.at['L'], S.at['R']), 1.0)]
+        top = s.W0['neck'][1, 3] + .30 + high; keep = [np.where(S.arm > .5, 1.0, S.y - (belt - .5)), np.where(S.arm > .4, 1.0, top - S.y - .10 * np.abs(S.az) / 180), np.where(S.arm > .5, end - np.where(S.a['L'] > S.a['R'], S.at['L'], S.at['R']), 1.0)]
         if open_: keep.append(np.where((np.abs(S.az) < 90) & (S.y > top - 6), np.abs(V[:, 0]) - np.clip((S.y - (top - open_)) * .42, -1, 9), 1.0))
         if crew: nk = s.W0['neck'][:3, 3]; s.crewf = lambda V: np.maximum((nk[1] - crew) - V[:, 1], np.hypot(V[:, 0] / 1.12, V[:, 2] - nk[2] - .10) - 1.16); keep.append(np.where(S.arm < .5, s.crewf(V), 1.0))
         if not body: keep.append(S.arm - .02)
@@ -297,7 +297,7 @@ class Tailor:
         for i in range(m.A['cut'].shape[1]): m.keep(m.split(m.A['cut'][:, i]))
         del m.A['cut']; return m
 
-    def hide(s, m, over, d=.75, tuck=.05):
+    def hide(s, m, over, d=.75, tuck=.05, rings=1):
         """takes away the parts of m that lie well under other pieces, and sinks what is left near their edges a little"""
         n = m.N; T = [BVHTree.FromPolygons(o.V.tolist(), o.F.tolist()) for o in over]; c = np.zeros(len(m.V), bool)
         for i, (v, q) in enumerate(zip(m.V, n)):
@@ -305,7 +305,7 @@ class Tailor:
                 h = t.ray_cast(Vector(v - q * .12), Vector(q), d)
                 if h[0] is not None: c[i] = True; break
         E = np.unique(np.sort(np.concatenate([m.F[:, [0, 1]], m.F[:, [1, 2]], m.F[:, [2, 0]]]), 1), axis=0); u = ~c                     # grow the open part by one ring: the edge stays under the cloth
-        for _ in range(1): g = u.copy(); g[E[:, 0]] |= u[E[:, 1]]; g[E[:, 1]] |= u[E[:, 0]]; u = g
+        for _ in range(rings): g = u.copy(); g[E[:, 0]] |= u[E[:, 1]]; g[E[:, 1]] |= u[E[:, 0]]; u = g
         m.V = m.V - n * (tuck * c)[:, None]; return m.keep(u[m.F].all(1))
 
     def armt(s, V=None):

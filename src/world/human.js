@@ -33,7 +33,7 @@ export const EXPRESSIONS = {
   talk: { browUp: 0.12 },
   surprise: { open: 0.62, oo: 0.55, browUp: 1, wide: 1 },
   fear: { open: 0.42, ee: 0.6, frown: 0.45, lower: 0.35, browSad: 1, browUp: 0.35, wide: 1 },
-  rage: { open: 0.5, ee: 0.6, lower: 0.3, upper: 0.5, sneer: 0.8, browDown: 1.1, squint: 0.3 },
+  rage: { open: 0.8, ee: 0.5, lower: 0.45, upper: 0.55, sneer: 0.9, browDown: 1.1, wide: 0.25 },
   anger: { press: 0.7, frown: 0.45, sneer: 0.35, browDown: 1, squint: 0.35 },
   disgust: { sneer: 1, upper: 0.55, frown: 0.6, squint: 0.55, browDown: 0.55, browSadR: 0.3 },
   sad: { frown: 0.8, browSad: 1, half: 0.35 },

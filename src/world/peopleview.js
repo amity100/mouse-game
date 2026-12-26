@@ -19,15 +19,15 @@ export const POSES = {
   up: (p) => { Object.assign(p, { aLp: 2.7, aRp: 2.6, aLe: 0.5, aRe: 0.7, aLa: 0.25, aRa: 0.3, gripL: 0.05, gripR: 0.05, bend: -0.08, headP: -0.2 }); },
   reach: (p) => { Object.assign(p, { lean: 0.35, bend: 0.5, aLp: 1.75, aLe: 0.25, aLa: 0.2, aRp: -0.5, aRe: 0.9, aRa: 0.5, lLp: 0.75, lLk: 0.7, lRp: -0.35, lRk: 0.35, lRa: 0.5, headP: -0.4, gripL: 0, gripR: 0.8, y: -0.9 }); },
   lunge: (p) => { Object.assign(p, { y: -2.9, lean: 0.25, lLp: 1.25, lLk: 1.35, lLa: 0.1, lRp: -0.7, lRk: 0.45, lRa: 0.9, aLp: 1.5, aLe: 0.3, aRp: 2.2, aRe: 1.1, aRa: 0.5, gripR: 1, headP: -0.25 }); },
-  squat: (p) => { HP.stand(p, 0, 0); HP.squat(p, 1, 0.5); Object.assign(p, { aLp: 1.0, aLe: 0.5, aRp: 0.9, aRe: 0.6 }); },
+  squat: (p) => { HP.stand(p, 0, 0); Object.assign(p, { y: -6.4, lean: 0.35, bend: 0.25, headP: -0.45, lLp: 2.0, lLk: 2.35, lLs: 0.35, lLa: 0.45, lRp: 1.85, lRk: 2.3, lRs: 0.35, lRa: 0.5, aLp: 1.0, aLe: 0.5, aRp: 0.9, aRe: 0.6 }); },
   run: (p) => { HP.run(p, 1.1, 1); p.lean += 0.3; p.bend += 0.25; p.headP -= 0.5; },
-  dive: (p) => { HP.dive(p, 1, 1); },
+  dive: (p) => { Object.assign(p, { bend: -0.25, headP: -0.95, aLp: 2.85, aLe: 0.2, aLa: 0.25, aRp: 2.5, aRe: 0.7, aRa: 0.5, lLp: -0.1, lLk: 0.15, lRp: 0.25, lRk: 0.6, lRs: 0.35, lLa: -0.9, lRa: -0.8, gripL: 0, gripR: 0.2 }); },
   point: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.35, aRe: 0.15, aRa: 0.1, gripR: 1 }); },
   fist: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.1, aRe: 1.7, aRa: 0.4, gripR: 1, gripL: 1 }); },
 };
 const HANDS = { point: [null, { index: 0, thumb: 0.7, turn: 1.4 }], reach: [{ spread: 1, turn: 2.6 }, null], up: [{ spread: 0.8 }, { spread: 0.8 }], dive: [{ spread: 1, turn: 2.8 }, { spread: 1, turn: 2.8 }] };
 export function setPose(h, name, t = 0) {
-  const p = Object.assign(h.pose, hPose()); (POSES[name] || POSES.stand)(p, h, t); h.root.rotation.x = name === 'dive' ? Math.PI / 2 : 0; h.root.position.y = name === 'dive' ? 1.6 : 0;
+  const p = Object.assign(h.pose, hPose()); (POSES[name] || POSES.stand)(p, h, t); h.root.rotation.x = name === 'dive' ? Math.PI / 2 : 0; h.root.position.y = name === 'dive' ? 3.4 : 0;
   for (let i = 0; i < 2; i++) Object.assign(h.hand[i], { grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0 }, HANDS[name]?.[i] || {});
 }
 
