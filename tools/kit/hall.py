@@ -1,8 +1,8 @@
 """What stands in the dining hall: chairs in red velvet, tables under their cloths, candles, flowers, banners, the big painted vases. Same rules as things.py (y up, 7 cm, standing on y = 0)."""
 from lib import *
-from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, bush, lump, plate, OIL, PINKS
+from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, sprays, bush, lump, plate, OIL, PINKS
 
-VEL, VEL2 = 0x6a0a16, 0xc4283a
+VEL, VEL2 = 0x480c1e, 0x801c36
 def gilt(m, c=0xa8701c, c2=0xf4c25a, **k): return P(m, 'copper', c, c2, tone=.22, hue=.35, soft=.14, r=.30, metal=1, **k)
 def walnut(m, c=0x34160c, c2=0x8a4a2a, **k): return P(m, 'wood', c, c2, tone=k.pop('tone', .16), soft=.2, r=.34, uv=k.pop('uv', 'up'), **k)
 def velvet(m, c=VEL, c2=VEL2, **k): return P(m, 'cloth', c, c2, tone=k.pop('tone', .13), soft=.24, hue=.6, r=.82, **k)
@@ -31,7 +31,7 @@ def pillow(w, y0, yc, nu, nv, puff, dips):
 def chair_(full):
     w, yc = 2.9, 12.55; L = archline(w, 0, yc, 7 if full else 4); path = np.stack([L[:, 0], L[:, 1], backz(L[:, 1])], -1); r = np.interp(L[:, 1], [0, .6, 5, 8, 15.6], [.26, .27, .38, .36, .42]); o = [walnut(tube(path, r, 5 if full else 3, flat=.8))]
     dips = [(-1.15, 9.9), (1.15, 9.9), (0, 11.5), (-1.15, 13.0), (1.15, 13.0)] if full else []; f = pillow(2.36, 8.0, yc, 23 if full else 9, 25 if full else 9, .62, dips); b = pillow(2.36, 8.0, yc, 9, 9, .22, []); bv = b[0].copy(); bv[:, 2] = 2 * (backz(bv[:, 1])) - bv[:, 2] + .1
-    o += [velvet(cut(f, 130 if full else 22)), velvet(cut((bv, b[1][:, ::-1]), 26 if full else 10), 0x4a0810, 0x8e1c28), walnut(move(box(5.2, .62, .5, .12 if full else 0, 1) if not full else cut(box(5.2, .62, .5, .12), 26), (0, 7.75, backz(7.75))), uv='x')]
+    o += [velvet(cut(f, 130 if full else 22)), velvet(cut((bv, b[1][:, ::-1]), 26 if full else 10), 0x3e0818, 0x761428), walnut(move(box(5.2, .62, .5, .12 if full else 0, 1) if not full else cut(box(5.2, .62, .5, .12), 26), (0, 7.75, backz(7.75))), uv='x')]
     s = box(6.0, 1.5, 5.8, .6, 1); v = s[0]; v = v * np.stack([1 + .035 * v[:, 2] / 2.9, np.ones(len(v)), np.ones(len(v))], -1); up = v[:, 1] > 0; v[:, 1] += np.where(up, .30 * np.sqrt(np.clip(1 - (v[:, 0] / 3.1) ** 2, 0, 1) * np.clip(1 - (v[:, 2] / 3) ** 2, 0, 1)), 0); o.append(velvet(move(cut((v, s[1]), 84 if full else 26, .03 if full else 0, .8, 3), (0, 5.95, .05)), c=0x5e0a14, c2=0xcc2c3c))
     rail = box(6.05, .95, 5.7, .14, 1) if full else box(6.05, .95, 5.7); o.append(walnut(move(cut(rail, 40) if full else rail, (0, 4.85, .05)), uv='x'))
     lg = [(0, 4.9, 0), (0, 4.0, .16), (0, 2.5, .10), (0, 1.1, -.04), (0, .3, .14), (0, 0, .24)]; lr = [.52, .5, .32, .21, .26, .34]
@@ -49,9 +49,9 @@ def chairS(): return chair_(False)
 
 
 # ------------------------------------------------------------------------------------------------------------------------- tables under cloth: 7 round, 10.9 high
-def linen(m, c=0xcdbfae, c2=0xfbf3e4, **k): return P(m, 'cloth', c, c2, tone=.06, soft=.10, hue=.5, r=.86, two=True, **k)
-def topper(n, seed, S=8.9, R=7.0, H=10.9):
-    na = 120; a = np.arange(na) / na * TAU; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.maximum(ext - R, .6) * 1.04; k = np.abs(np.sin(2 * a)) ** 5; q = (a - PI / 4 + PI / 4) % (PI / 2) - PI / 4; rows = []
+def linen(m, c=0xae9d90, c2=0xe4d8c6, **k): return P(m, 'cloth', c, c2, tone=.09, soft=.14, hue=.5, r=.86, two=True, **k)
+def topper(n, seed, S=10.5, R=7.0, H=10.9):
+    na = 120; a = np.arange(na) / na * TAU; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.minimum(np.maximum(ext - R, .6) * 1.04, 7.3); k = np.abs(np.sin(2 * a)) ** 5; q = (a - PI / 4 + PI / 4) % (PI / 2) - PI / 4; rows = []
     fold = .30 * np.sin(a * 9 + seed) + .22 * np.sin(a * 15 + seed * 2.3) + .5 * k * np.cos(q * 17)
     for r in (.05, R * .5, R * .82, R * .97): rows.append(np.stack([np.sin(a) * r, np.full(na, H + .16) + .015 * np.sin(a * 5 + r), np.cos(a) * r], -1))
     for t in (.03, .12, .3, .52, .76, 1.0): s = hang * t; r = R + .16 + .22 * min(1, t * 5) + s * (.05 + .13 * k) + fold * .62 * np.minimum(1, s / 1.8); rows.append(np.stack([np.sin(a) * r, H + .16 - s + (.10 * np.sin(a * 11 + seed) if t == 1 else 0), np.cos(a) * r], -1))
@@ -61,11 +61,11 @@ def skirt(n, seed, R=7.0, H=10.9):
     for t in np.linspace(0, 1, 7): r = R + .06 + .75 * t + f * .62 * t ** .7; rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, 0, 0)), n)
 @thing('rtable')
-def rtable(): return [velvet(skirt(300, 1), 0x4e0812, 0xa41c2c, two=True, tone=.10), linen(topper(330, 1))]
+def rtable(): return [velvet(skirt(300, 1), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(420, 1))]
 @thing('rtable2')
-def rtable2(): return [velvet(skirt(300, 4), 0x4e0812, 0xa41c2c, two=True, tone=.10), linen(topper(330, 5, 9.3))]
+def rtable2(): return [velvet(skirt(300, 4), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(420, 5, 10.0))]
 @thing('rtableS')
-def rtableS(): return [velvet(skirt(130, 2), 0x4e0812, 0xa41c2c, two=True, tone=.10), linen(topper(130, 3))]
+def rtableS(): return [velvet(skirt(130, 2), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(130, 3))]
 @thing('longcloth')
 def longcloth():
     """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.6 to 4.4 down the long sides, open at the ends"""
@@ -78,7 +78,7 @@ def longcloth():
 @thing('runner')
 def runner():
     """a red runner down the long table, 3.4 wide, 79 long, gold along its edges"""
-    z = np.linspace(-39.4, 39.4, 40); G = lambda xs, y: sheet(A([np.stack([np.full(40, x), y + .015 * np.sin(z * 3 + x), z + .1 * np.sin(z + x)], -1) for x in xs])); return [velvet(cut(G((-1.7, -.6, .6, 1.7), 11.12), 110), 0x7a1020, 0xa81c2e, two=True, ao=.3), *[P(cut(G((s * 1.42, s * 1.6), 11.15), 40), 'cloth', 0xc8902c, 0xe8b850, r=.5, metal=.4, two=True, ao=.2) for s in (-1, 1)]]
+    z = np.linspace(-39.4, 39.4, 40); G = lambda xs, y: sheet(A([np.stack([np.full(40, x), y + .015 * np.sin(z * 3 + x), z + .1 * np.sin(z + x)], -1) for x in xs])); return [velvet(cut(G((-1.7, -.6, .6, 1.7), 11.12), 110), 0x6a1024, 0x941c34, two=True, ao=.3), *[P(cut(G((s * 1.42, s * 1.6), 11.15), 40), 'cloth', 0xc8902c, 0xe8b850, r=.5, metal=.4, two=True, ao=.2) for s in (-1, 1)]]
 @thing('napkin')
 def napkin():
     """a napkin that fell off a lap, 2.8 across"""
@@ -206,14 +206,27 @@ def lemonvase():
     on = lambda a, y, d=.05: A([np.sin(a) * (R(y) + d), y, np.cos(a) * (R(y) + d)]); fan = lambda pts, c: (A([on(*c, .09), *[on(*p) for p in pts]]), A([(0, i + 1, (i + 1) % len(pts) + 1) for i in range(len(pts))]))
     o = [P(cut(lathe([p for p in VASE if p[1] <= 3.7] + [(R(3.7), 3.7)], seg), 90, .04, .9, 1), 'clay', 0x8a3c1e, 0xc4643a, tone=.14, soft=.2, r=.7, uv='round'), P(part(3.7, 8.5, 130, 7), 'glaze', 0xe4d8c4, 0xf6eede, tone=.05, soft=.08, r=.3, uv='round'), P(cut(lathe([(R(8.5), 8.5)] + [p for p in VASE[1:] if p[1] > 8.5], seg), 150, .04, .9, 2), 'clay', 0x9c4826, 0xd0724a, tone=.14, soft=.2, r=.7, uv='round')]
     for y, h in ((3.78, .30), (4.32, .12), (8.42, .30), (7.86, .12)): o.append(P(lathe([(R(y - h / 2) + .035, y - h / 2), (R(y + h / 2) + .035, y + h / 2)], seg), 'glaze', 0x2a4a9c, 0x3c64bc, tone=.1, r=.25, uv='round', ao=.3))
-    lem, lef, vein, st = [], [], [], []; rs = np.random.default_rng(7)
-    def lemon(a, y, t, s): p = [(1.0, 0), (.72, .46), (.2, .62), (-.35, .56), (-.75, .36), (-1.12, .08), (-1.12, -.08), (-.75, -.36), (-.35, -.56), (.2, -.62), (.72, -.46)]; c, d = np.cos(t), np.sin(t); lem.append(fan([(a + (x * c - q * d) * s / R(y), y + (x * d + q * c) * s) for x, q in p], (a + .1 * s / R(y), y + .15 * s)))
-    def leaf_(a, y, t, s): p = [(0, 0), (.35, .22), (.75, .2), (1.15, 0), (.75, -.2), (.35, -.22)]; c, d = np.cos(t), np.sin(t); lef.append(fan([(a + (x * c - q * d) * s / R(y), y + (x * d + q * c) * s) for x, q in p], (a + .55 * c * s / R(y), y + .55 * d * s)))
-    for k in range(5):
-        a = k / 5 * TAU + .2; j = rs.normal(0, .12); lemon(a - .02, 5.75 + j, 1.35, 1.05); lemon(a + .30, 5.35 - j, 1.9, .95)
-        for da, y, t, s in ((-.02, 6.9, 2.75, 1.5), (.05, 7.0, .5, 1.5), (.28, 6.5, 0.2, 1.4), (-.1, 6.7, 3.7, 1.35), (.47, 6.0, -.7, 1.2), (-.26, 6.2, 4.3, 1.1)): leaf_(a + da, y + j, t, s)
-        L = [(a - .28, 7.35), (a - .05, 7.0), (a + .22, 6.6), (a + .40, 6.3)]; st += [(A([on(p[0], p[1] + .05), on(q[0], q[1] + .05), on(q[0], q[1] - .05), on(p[0], p[1] - .05)]), A([(0, 2, 1), (0, 3, 2)])) for p, q in zip(L[:-1], L[1:])]
-    o += [P(join(lem), 'glaze', 0xd89a18, 0xf6cc3c, tone=.14, hue=.3, r=.28, ao=.2, uv='box'), P(join(lef), 'glaze', 0x23501e, 0x4f8c34, tone=.22, r=.3, ao=.2), P(join(st), 'glaze', 0x4a3a1a, r=.4, ao=.2, two=True)]; return o
+    st, blu = [], []; G = {k: [] for k in ('lm', 'ld', 'll', 'lf', 'lk', 'dk')}
+    def pt(a, y, t, s, x, q, d=.05): c, e = np.cos(t), np.sin(t); return on(a + (x * c - q * e) * s / R(y), y + (x * e + q * c) * s, d)
+    LE = [(1.08, 0), (.90, .20), (.66, .48), (.2, .66), (-.35, .62), (-.80, .36), (-1.06, .13), (-1.22, .05), (-1.22, -.05), (-1.06, -.13), (-.80, -.36), (-.35, -.62), (.2, -.66), (.66, -.48), (.90, -.20)]
+    def lemon(a, y, t, s):
+        n = len(LE); P0 = [pt(a, y, t, s, *p) for p in LE]; O = [pt(a, y, t, s, x * 1.09, q * 1.1, .03) for x, q in LE]; G['dk'].append((A(O), A([(0, i, i + 1) for i in range(1, n - 1)]))); m = [pt(a, y, t, s, x, q, .08) for x, q in ((.45, .06), (-.1, .12), (-.6, .04))]
+        for i in range(n):
+            j = (i + 1) % n; mx = (LE[i][0] + LE[j][0]) / 2; mm = m[0 if mx > .2 else 1 if mx > -.35 else 2]; up = (LE[i][1] + LE[j][1]) / 2; G['ll' if up > .34 else 'ld' if up < -.25 else 'lm'].append((A([P0[i], P0[j], mm]), A([(0, 1, 2)])))
+        for u, v in ((0, 1), (1, 2)): G['lm'].append((A([m[u], m[v], P0[4 if u else 3], P0[11 if u else 12]]), A([(0, 1, 2), (0, 3, 1)])))
+    LF = [(0, 0), (.2, .17), (.48, .27), (.78, .2), (1.15, 0)]
+    def leaf_(a, y, t, s):
+        top = [pt(a, y, t, s, x, q) for x, q in LF]; bot = [pt(a, y, t, s, x, -q) for x, q in LF]; r = [pt(a, y, t, s, x, 0, .07) for x, q in LF]
+        for i in range(4): G['lf'].append((A([r[i], r[i + 1], top[i + 1], top[i]]), A([(0, 1, 2), (0, 2, 3)]))); G['lk'].append((A([r[i], r[i + 1], bot[i + 1], bot[i]]), A([(0, 1, 2), (0, 2, 3)])))
+    def sprig_(a, y, t, s, k=3):
+        for i in range(k): d = -1 if i % 2 else 1; blu.append((A([pt(a, y, t, s, i * .5, 0), pt(a, y, t, s, i * .5 + .35, d * .34), pt(a, y, t, s, i * .5 + .8, d * .3), pt(a, y, t, s, i * .5 + .5, d * .06)]), A([(0, 1, 2), (0, 2, 3)])))
+    for k in range(4):
+        a = k / 4 * TAU + .35; lemon(a - .06, 5.7, 1.62, 1.42); lemon(a + .32, 5.95, 1.42, 1.16)
+        for da, y, t, s in ((.02, 7.35, 3.0, 1.75), (.05, 7.4, 2.35, 1.35), (.14, 7.45, .75, 1.2), (.2, 7.3, .12, 1.6), (-.12, 6.9, 3.75, 1.5), (.43, 6.8, -.75, 1.35), (.12, 5.2, 4.4, 1.25), (.44, 5.2, 5.1, 1.15)): leaf_(a + da, y, t, s)
+        sprig_(a - .52, 7.1, .5, .95); sprig_(a - .62, 4.75, .15, .95); sprig_(a + .62, 4.8, 2.9, .85); sprig_(a + .78, 7.2, 2.4, .8)
+        L = [(a - .3, 6.95), (a - .02, 7.35), (a + .22, 7.32), (a + .46, 6.8)]; st += [(A([on(p[0], p[1] + .05), on(q[0], q[1] + .05), on(q[0], q[1] - .05), on(p[0], p[1] - .05)]), A([(0, 2, 1), (0, 3, 2)])) for p, q in zip(L[:-1], L[1:])]
+    pic = lambda l, c, c2, **k: P(join(l), 'glaze', c, c2, tone=k.pop('tone', .12), hue=.25, r=.28, ao=.2, two=True, **k)
+    o += [pic(G['dk'], 0x6a4210, 0x7a4e14, tone=.04), pic(G['lm'], 0xe8ac1a, 0xf4c232, e=.012), pic(G['ll'], 0xf8d24c, 0xffe27a, e=.02), pic(G['ld'], 0xb87a0c, 0xd0921a), pic(G['lf'], 0x3c7a30, 0x5a9a40), pic(G['lk'], 0x1c4420, 0x2a5c28), pic(blu, 0x243c94, 0x3a5cb8), pic(st, 0x3a4a1a, 0x4a5a22)]; return o
 @thing('floristpot')
 def floristpot():
     """a plain big terracotta pot, 7.8 across, 6 high, earth in it"""
@@ -221,19 +234,19 @@ def floristpot():
 @thing('bougainbush')
 def bougainbush():
     """a bush of bougainvillea growing out of a pot: 10 across, from 0 up to 9, sprays hanging over the rim"""
-    rs = np.random.default_rng(41); pts, lv, st = [], [], []
-    for i in range(78): z = rs.random() ** .7; a = i * 2.39996; rr = 4.3 * np.sqrt(max(1 - (z * .92) ** 2, .06)) * rs.uniform(.72, 1.04); pts.append(((np.sin(a) * rr, 1.6 + 7.2 * z + rs.normal(0, .3), np.cos(a) * rr), (np.sin(a), .5 + z, np.cos(a))))
+    rs = np.random.default_rng(41); tw = []
+    for i in range(19): z = ((i + .5) / 19) ** .7; a = i * 2.39996; rr = 3.7 * np.sqrt(max(1 - (z * .92) ** 2, .06)) * rs.uniform(.8, 1.04); tw.append(((np.sin(a) * rr, 1.8 + 6.6 * z, np.cos(a) * rr), (np.sin(a), .5 + z, np.cos(a))))
     for k in range(5):
         a = k / 5 * TAU + .5
-        for t in np.linspace(.15, 1, 6): pts.append(((np.sin(a + .1 * t) * (3.2 + 1.9 * t), 2.2 - 4.6 * t * t, np.cos(a + .1 * t) * (3.2 + 1.9 * t)), (np.sin(a), .4, np.cos(a))))
-    lv = bush(34, 4.4, 1.2, 7.2, 2.3, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; return [*blossoms(pts, 1.45, 43, .08), leafs(lv, 'basil', 0x245c1c, 0x74ac34, seed=44, glow=.03, seg=(0, 1, 2, 4)), stalks(st, .13, 0x5a4028)]
+        for t in (.35, .7, 1): tw.append(((np.sin(a + .1 * t) * (3.2 + 1.9 * t), 2.2 - 4.4 * t * t, np.cos(a + .1 * t) * (3.2 + 1.9 * t)), (np.sin(a), .4, np.cos(a))))
+    pts, lv = sprays(rs, tw, (2, 4), 1.1); lv += bush(40, 4.4, 1.2, 7.2, 2.3, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; return [*blossoms(pts, 1.12, 43), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=44, glow=.02, seg=(0, 2, 4)), stalks(st, .13, 0x5a4028)]
 @thing('lemontree')
 def lemontree():
     """a small lemon tree for a pot: from 0 (the earth) up to 15, crown 9 across"""
-    rs = np.random.default_rng(51); L = [(p + [0, 0, 0], d, u, l) for p, d, u, l in bush(74, 4.6, 5.4, 8.6, 2.5, 52, .5)]; tr = [walnut(tube(spline([(0, 0, 0), (.3, 2.2, .1), (-.1, 4.6, .2), (.2, 6.6, 0)], 8), np.linspace(.5, .3, 8), 6), 0x4a3424, 0x7a5a3c)] + [walnut(tube(spline([(.1, 5.0, .1), (np.sin(a) * 1.2, 7.0, np.cos(a) * 1.2), (np.sin(a) * 2.6, 9.2, np.cos(a) * 2.6)], 6), np.linspace(.26, .1, 6), 4), 0x4a3424, 0x7a5a3c) for a in np.arange(4) * 1.57 + .4]
+    rs = np.random.default_rng(51); L = [(p + [0, 0, 0], d, u, l) for p, d, u, l in bush(150, 4.7, 5.2, 9.0, 2.3, 52, .5)]; tr = [walnut(tube(spline([(0, 0, 0), (.3, 2.2, .1), (-.1, 4.6, .2), (.2, 6.6, 0)], 8), np.linspace(.5, .3, 8), 6), 0x4a3424, 0x7a5a3c)] + [walnut(tube(spline([(.1, 5.0, .1), (np.sin(a) * 1.2, 7.0, np.cos(a) * 1.2), (np.sin(a) * 2.6, 9.2, np.cos(a) * 2.6)], 6), np.linspace(.26, .1, 6), 4), 0x4a3424, 0x7a5a3c) for a in np.arange(4) * 1.57 + .4]
     le = []; 
-    for i in range(9): a = i * 2.4; z = rs.uniform(.05, .75); rr = 3.7 * np.sqrt(1 - z * z * .8); m = cut(lump(.78, (.82, 1.15, .82), 60, .02, 1.5, i), 34); le.append(move(m, (np.sin(a) * rr, 5.2 + 7.5 * z, np.cos(a) * rr), (rs.normal(0, .2), a, rs.normal(0, .2))))
-    return tr + [leafs(L, 'basil', 0x1f561c, 0x6aa62e, seed=53, glow=.03, seg=(0, 1, 2, 4)), P(join(le), 'skin', 0xd8980c, 0xffd83c, tone=.12, hue=.3, r=.35, e=.02)]
+    for i in range(15): a = i * 2.4; z = rs.uniform(.02, .82); rr = 4.1 * np.sqrt(1 - z * z * .8); m = cut(lump(.78, (.82, 1.15, .82), 60, .02, 1.5, i), 34); le.append(move(m, (np.sin(a) * rr, 5.2 + 7.5 * z, np.cos(a) * rr), (rs.normal(0, .2), a, rs.normal(0, .2))))
+    return tr + [leafs(L, 'basil', 0x1f561c, 0x6aa62e, seed=53, glow=.03, seg=(0, 1, 2, 4)), P(join(le), 'plain', 0xf0a804, 0xffd420, tone=.14, hue=.2, r=.3, e=.04)]
 
 
 # ------------------------------------------------------------------------------------------------------------------------- the waiters' dresser: 17 long, 5.6 deep, 9.9 high; its front looks to +z
@@ -247,3 +260,5 @@ def dresser():
             for (a, b, c), (a2, b2, c2) in zip(q[:-1], q[1:]): v = A([(sx * a, sy * b, c) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(sx * a2, sy * b2, c2) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); f = A([t for k in range(4) for t in ((k, (k + 1) % 4, 4 + (k + 1) % 4), (k, 4 + (k + 1) % 4, 4 + k))]); o.append(walnut((v + [x, y, z + .02], f), 0x34180e, 0x8a5030, tone=.2))
     for i in range(4): x = -W / 2 + 2.2 + i * 4.2; panel(x, 7.55, 3.8, 1.8); panel(x, 3.7, 3.8, 5.3); kn += [(x, 7.55, D / 2 + .45), (x + (1.35 if i % 2 == 0 else -1.35), 4.2, D / 2 + .5)]
     o.append(brass(join([move(ball(.26, (1, 1, .8), 8), p) for p in kn]), ao=.3)); return o
+@thing('emptyglass')
+def emptyglass(): return KIT['winecup']()[:1]

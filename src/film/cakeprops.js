@@ -104,7 +104,7 @@ export function washtub(b) {
 /** the suds heaped in it */
 export function tubFoam(b) { for (const [x, z, r] of [[0, 0, 1.7], [1.4, 0.6, 1.1], [-1.3, 0.8, 1.2], [0.4, -1.4, 1.2], [-1.0, -1.1, 0.9], [1.5, -0.9, 0.8]]) foamLump(b, x, TUB.h - 0.15, z, r); }
 export const FOAM = { color: 0xb9d2ee, color2: 0xffffff, rough: 0.28, tone: 0.1 };
-export function foamLump(b, x, y, z, r, s = 1) { b.fadd(F.rock(r, 1, s + x * 3 + z, 0.2), { pos: [x, y + r * 0.2, z], rot: [0, x * 2 + z, 0], scale: [1, 0.72, 1], ...FOAM }); for (let i = 0; i < 3; i++) { const a = i * 2.1 + x + z; b.fadd(F.ico(r * 0.42, 1), { pos: [x + Math.cos(a) * r * 0.75, y + r * 0.34, z + Math.sin(a) * r * 0.75], ...FOAM }); } }
+export function foamLump(b, x, y, z, r, s = 1) { b.put('foam', { pos: [x, y, z], rot: [0, x * 2 + z + s, 0], scale: r / 0.62, seed: s + x * 3 + z }); }
 
 Object.assign(KINDS, {
   cream: { build: (b) => { b.fadd(F.rock(0.62, 1, 2, 0.22), { scale: [1.15, 0.7, 1], ...CREAM }); }, round: 'ball', r: 0.42, e: 0.02, mu: 1.2, m: 0.3, light: true, small: true },

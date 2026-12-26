@@ -18,7 +18,10 @@ export function makeLut(p, N = 33) {
     // a green or a blue under warm lamps is nearly grey: give it its own colour back
     const cold = mx > 0 ? clamp((Math.max(b, g) - r) / mx * 5 + 0.22) : 0, green = cold * clamp((g - b) / (mx + 1e-4) * 6 + 0.9), S = (sat + (p.coolSat ?? 0.45) * green - (p.blueCalm ?? 0.18) * (cold - green)) * (1 - 0.3 * clamp((c - 0.74) / 0.26)), l0 = lum(r, g, b); r = l0 + (r - l0) * S; g = l0 + (g - l0) * S; b = l0 + (b - l0) * S;
     // yellow lamps: their light in the pictures is orange turning to peach, never lemon
-    if (r > g && g > b) { const h = (g - b) / (r - b + 1e-5), h2 = h - (p.peach ?? 0.12) * clamp(h * 1.6) * (1 - clamp((h - 0.92) / 0.08) * 0.4), lift = (p.cream ?? 0.13) * clamp((r - 0.35) / 0.5); b += (r - b) * lift; g = b + (r - b) * h2; }
+    // (a thing that really is yellow - a lemon, a cheese, brass - is a stronger yellow than any lamplight: it keeps it)
+    if (r > g && g > b) { const h = (g - b) / (r - b + 1e-5), own = clamp(((r - b) / (r + 1e-4) - 0.62) / 0.22) * clamp((h - 0.52) / 0.18), h2 = h - (p.peach ?? 0.12) * (1 - 0.8 * own) * clamp(h * 1.6) * (1 - clamp((h - 0.92) / 0.08) * 0.4), lift = (p.cream ?? 0.13) * (1 - own) * clamp((r - 0.35) / 0.5); b += (r - b) * lift; g = b + (r - b) * h2; }
+    // crimson and pink under lamps: back to the red of clay and wine (blue no higher than a little over green)
+    if (p.rust && r > g && b > g) { const lim = g + (r - g) * 0.1, k = p.rust * clamp((r - b) / (mx + 1e-4) * 2.2); if (b > lim) { const d = (b - lim) * k; b -= d; g += d * 0.22; } }
     // how bright it looks: a strong colour looks brighter than its grey
     const l = lum(r, g, b), m = l + (mx - l) * 0.5 * c, y = f(m), kk = m > 1e-4 ? y / m : 0; let R = r * kk, G = g * kk, B = b * kk; const Y = l * kk;
     // greys lean the way the pictures do; what has a colour of its own keeps it
@@ -34,5 +37,7 @@ export const LEAN = [[0.02, 28, 5, 6], [0.10, 62, 18, 21], [0.22, 100, 43, 42], 
 export const LUTS = {
   golden: { curve: [[0, 0], [0.12, 0.06], [0.18, 0.125], [0.27, 0.262], [0.4, 0.44], [0.58, 0.655], [0.78, 0.86], [1, 1]], lean: LEAN, pull: 0.4, sat: 1.1, cool: 0.25, coolSat: 0.55 },
 };
+// the hall by candle light (measured on the two pictures of the hall): the reds are terracotta and wine, not crimson; the middle tones sit higher
+LUTS.candle = { curve: [[0, 0], [0.09, 0.022], [0.135, 0.055], [0.178, 0.135], [0.225, 0.235], [0.33, 0.395], [0.53, 0.60], [0.74, 0.82], [1, 1]], lean: [[0.02, 29, 4, 6], [0.10, 63, 18, 24], [0.22, 103, 43, 48], [0.40, 166, 82, 77], [0.62, 225, 137, 100], [0.88, 248, 213, 157], [1, 255, 246, 232]], pull: 0.42, sat: 1.0, cool: 0.2, coolSat: 0.5, rust: 0.62 };
 const made = {};
 export const lut = (name) => made[name] || (made[name] = makeLut(LUTS[name] || LUTS.golden));

@@ -66,8 +66,8 @@ def _weave(nx, seed, slub):
     x, y = grid(); w = (fbm(seed, 6) - 0.5) * 0.012; a = (x + w) * nx; b = (y + (fbm(seed + 1, 6) - 0.5) * 0.012) * nx; ia, ib = np.floor(a).astype(int) % nx, np.floor(b).astype(int) % nx; ck = (ia + ib) % 2; ta = np.sin((a % 1) * np.pi) ** 0.7; tb = np.sin((b % 1) * np.pi) ** 0.7
     la, lb = 1 + (per(ia, nx, seed + 2) - 0.5) * slub, 1 + (per(ib, nx, seed + 3) - 0.5) * slub; up = np.sin((b % 1) * np.pi); vp = np.sin((a % 1) * np.pi); h = np.where(ck == 0, ta * la * (0.6 + 0.4 * up), tb * lb * (0.6 + 0.4 * vp)); return h, np.where(ck == 0, per(ia, nx, seed + 4), per(ib, nx, seed + 5))
 def cloth():
-    h, t = _weave(108, 181, 0.7); fold = fbm(187, 3, o=3) - 0.5; i, *_ = cells(188, 130, dx=(fbm(189, 5) - 0.5) * 0.05); v = 1 + (h - 0.62) * 0.3 + (t - 0.5) * 0.12 + (per(i, 130, 190) - 0.5) * 0.12 + fold * 0.24
-    return dict(rgb=tint(v, (fbm(191, 4) - 0.5) * 0.7), h=h * 0.0021 + fold * 0.03, k=0.75, r=0.55 + 0.1 * (h - 0.5), m=sst(0.66, 0.86, fbm(192, 4, o=6)) * 0.5)
+    h, t = _weave(108, 181, 0.7); fold = fbm(187, 3, o=3) - 0.5; i, *_ = cells(188, 130, dx=(fbm(189, 5) - 0.5) * 0.05); v = 1 + (h - 0.62) * 0.09 + (t - 0.5) * 0.07 + (per(i, 130, 190) - 0.5) * 0.13 + fold * 0.3
+    return dict(rgb=tint(v, (fbm(191, 4) - 0.5) * 0.7), h=h * 0.0008 + fold * 0.03, k=0.75, r=0.55 + 0.1 * (h - 0.5), m=sst(0.66, 0.86, fbm(192, 4, o=6)) * 0.5)
 def sack():
     h, t = _weave(46, 201, 1.1); fold = fbm(207, 3, o=3) - 0.5; fz = norm(smear(lib.rs(208).random((lib.N, lib.N)).astype(np.float32) ** 8, fbm(209, 9) * 12, 14)); v = 1 + (h - 0.6) * 0.62 + (t - 0.5) * 0.3 + fold * 0.3 + (fz - 0.4) * 0.2
     return dict(rgb=tint(v, (fbm(211, 4) - 0.5) * 1.0), h=h * 0.0052 + fold * 0.03, k=0.75, r=0.6 + 0.1 * (h - 0.5), m=sst(0.6, 0.85, fbm(212, 5)) * 0.4)

@@ -45,7 +45,7 @@ export class Director {
   /** authored shot */
   free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0, vmax = 72) {
     // (vmax = the tallest vertical field of view the lens may open to: a portrait frame needs ~90 for a true wide angle)
-    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = vmax;
+    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = vmax; this.chase = false;
   }
   /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height.
    *  k.turn (optional) = how far the path bends just ahead: the operator leads the turn and banks into it. */
@@ -65,7 +65,7 @@ export class Director {
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.38, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
-    this.handWant = 1.25;
+    this.handWant = 1.25; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
   }
   update(dt, realDt = dt) {
     this.time += realDt;
@@ -115,6 +115,9 @@ export class Director {
     const r = this.right;
     tx += r.x * ax; tz += r.z * ax; ty += ay;
     const hx = noise1(t * 0.7) * 0.05 * hk + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 * hk + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 0.5 + 60) * 0.04 * hk + noise1(t * 29 + 40) * sh * 0.35;
+    // A WIDE SCREEN (a computer): the chase is shot lower and from a little farther back, and the lens looks ahead instead of down, so that the whole room stands over him: arches, lamps, people
+    { const w = c.aspect > 1 ? smooth((c.aspect - 1) / 0.45) * (this.chase ? 1 : 0) : 0; this.wideK = this.cutFrame || this.wideK === undefined ? w : damp(this.wideK, w, 5, realDt);
+      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, b = 0.2 * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + Math.max(2.6, (py - fy) * 0.86), q); } }
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);
@@ -127,7 +130,9 @@ export class Director {
     if (c.aspect > 1) {
       const h = this.app.game?.mouse?.root; let want = 0;
       if (h?.visible) { _hp.set(h.position.x, h.position.y + 0.9, h.position.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5 && Math.abs(_hp.x) < -_hp.z * Math.tan(c.fov * 0.5 * D2R) * c.aspect * 1.15) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, lim = -0.52 * T; if (y < lim && y > -1.6) want = Math.atan(lim) - Math.atan(y); } }
-      this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (this.tip > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }
+      if (this.wideK > 0.01 && this.foot) {      // (look up as far as his place on the floor stays well inside the picture)
+        _hp.set(this.foot.x, this.foot.y + 0.9, this.foot.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, a = Math.atan(-0.6 * T) - Math.atan(y); want = lerp(want, clamp(a, -0.45, 0.6), this.wideK); } }
+      this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (Math.abs(this.tip) > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }
     } else this.tip = 0;
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }

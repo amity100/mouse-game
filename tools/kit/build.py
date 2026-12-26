@@ -13,7 +13,7 @@ for name, f in KIT.items():
         ps = [p for p in f() if p is not None]; parts = [dict(k=KIND[p.mat], r=p.r, m=p.metal, e=p.e, tag=p.tag, two=int(p.two), pos=a.astype(np.float32), col=c.astype(np.float32), uv=u.astype(np.float32)) for p, (a, c, u) in zip(ps, bake(ps))]; pickle.dump(parts, open(fn, 'wb')); print(f'{name:14s} {sum(len(p["pos"]) for p in parts):5d} triangles  {time.time() - t0:.1f}s', flush=True)
     # pieces of the same stuff are one part
     g = {}
-    for p in parts: g.setdefault((p['k'], round(p['r'], 2), round(p['m'], 2), round(p['e'], 2), p['tag'] if p['tag'] == 'body' else '', p['two']), []).append(p)
+    for p in parts: g.setdefault((p['k'], round(p['r'], 2), round(p['m'], 2), round(p['e'], 2), p['tag'] if p['tag'] in ('body', 'smooth') else '', p['two']), []).append(p)
     ext = max(float(np.abs(p['pos']).max()) for p in parts); ml = []
     for (k, r, m, e, tag, two), l in g.items():
         a = np.concatenate([p['pos'] for p in l]).reshape(-1, 3); c = np.concatenate([p['col'] for p in l]).reshape(-1, 3); u = np.concatenate([p['uv'] for p in l]); u = u - np.floor(u.mean(1, keepdims=True)); n = len(a) // 3

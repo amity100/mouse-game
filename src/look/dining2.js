@@ -27,8 +27,10 @@ import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, ovenWin, OVEN as BAKE } from './facet.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { useProbes } from '../engine/lightfield.js';
-import { blocks, backing, inArch, bougainvillea, vine, leaf, cheeseWedge, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D, WOOD_L } from './room.js';
-import { Rays, Flames, Blobs, backdrops } from './fx.js';
+import { blocks, backing, inArch, arch, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D } from './room.js';
+import { bougainvillea, vine, leaf, cheeseWedge, plates, lantern, crate, ROOM } from './things.js';
+import './kit.js';
+import { Rays, Flames, Blobs, backdrops, paintings, lampCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { FACET_LOOK } from '../engine/charmat.js';
 import { buildDiners } from './diners2.js';
@@ -117,86 +119,32 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
   fog: [0x2c2342, 0.0036], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
-  grade: { ...MOOD.grade, exposure: 1.32, bloom: 0.36, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.94, 1.2], highTint: [1.06, 1.0, 0.92], lift: [0.012, 0.008, 0.034] },
+  grade: { ...MOOD.grade, exposure: 1.32, bloom: 0.36, threshold: 1.5, vig: 0.66, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
 
 // palettes
 const FLOOR_D = [0x7a4a3c, 0x6a4034, 0x845040, 0x5e3a32, 0x744638, 0x8a5644, 0x5a3a30, 0x76483a, 0x6e4436];          // the kitchen's flags (FLOOR_T), a touch rosier
-const GILT = { c: 0xc8962e, m: 0.9, r: 0.32, tone: 0.18, hue: 0.15, pair: false }, BRASS = { c: 0xb8862e, m: 0.9, r: 0.3, tone: 0.2, hue: 0.12, pair: false };
-const VELVET = 0x8a1622, VELVET_L = 0xb0283a, LINEN = 0xf2ece2, SKIRT = 0x7e1420, SKIRT_L = 0xa82030;
-const PINK = [0xe0218a, 0xff3fa0, 0xc0147a, 0xf06ac0, 0xd81c6a];
+/** the hall's masonry: sand and tan with a violet stone here and there; the mortar nearly the colour of the stone (as in the two pictures of the hall) */
+const HSTONE = [0x8a705c, 0x7c665c, 0x947860, 0x746470, 0x866a58], HMASON = [0xa48464, 0x94785e, 0xb29070, 0x887068, 0x9c7c5e, 0xac8c70, 0x8e746c, 0xa0805c], MORTAR = 0x8a705a, LAID = { relief: 0.2, gap: 0.5, deep: 0.13, fine: 9 };
+const BRASS = { c: 0xb8862e, m: 0.9, r: 0.3, tone: 0.2, hue: 0.12, pair: false }, BEAMS = [0x4a2f1e, 0x3e2718, 0x563823, 0x48301f];
 
 // ================================================================================================ small builders
-/** an arched opening with its stone ring (like room.js arch(), but the arch may be a flattened ellipse: A.rise = its height above the springing) */
+/** an arched opening with its stone ring; back2: laid on both faces of a free wall */
 function archE(b, map, A, o) {
-  const rise = A.rise ?? A.hw, rd = rng(o.seed || 3), pal = o.pal.map((h) => new THREE.Color(h)), n = o.n || 9, P = [], nj = Math.max(1, Math.round((A.vA - A.sill) / (o.block || 4.6)));
-  for (let i = 0; i <= nj; i++) P.push([A.uc - A.hw, A.sill + (A.vA - A.sill) * i / nj, -1, 0]);
-  for (let i = 1; i < n; i++) { const a = PI - i / n * PI, cx = Math.cos(a), sy = Math.sin(a), nx = cx / A.hw, ny = sy / rise, l = Math.hypot(nx, ny); P.push([A.uc + cx * A.hw, A.vA + sy * rise, nx / l, ny / l]); }
-  for (let i = nj; i >= 0; i--) P.push([A.uc + A.hw, A.sill + (A.vA - A.sill) * i / nj, 1, 0]);
-  const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face;
-  for (let i = 0; i < P.length - 1; i++) {
-    const a = P[i], c = P[i + 1], rw = o.ring * (0.85 + 0.35 * rd()), p = pr * (0.7 + 0.6 * rd()), col = pal[(rd() * pal.length) | 0], s = 0.06;
-    const ia = [a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s], ic = [c[0] + (a[0] - c[0]) * s, c[1] + (a[1] - c[1]) * s];
-    const oa = [ia[0] + a[2] * rw, ia[1] + a[3] * rw], oc = [ic[0] + c[2] * rw, ic[1] + c[3] * rw];
-    b.quad(map(ia[0], ia[1], p), map(ic[0], ic[1], p), map(oc[0], oc[1], p), map(oa[0], oa[1], p), { c: col, r: 0.9, tone: 0.16 });
-    b.quad(map(oa[0], oa[1], p), map(oc[0], oc[1], p), map(oc[0], oc[1], -0.2), map(oa[0], oa[1], -0.2), { c: col, r: 0.9, tone: 0.16, face: map(oa[0] + a[2] * 50, oa[1] + a[3] * 50 + 20, 30) });
-    if (o.depth > 0) b.quad(map(ia[0], ia[1], p), map(ic[0], ic[1], p), map(ic[0], ic[1], -o.depth - (o.back2 ? p : 0)), map(ia[0], ia[1], -o.depth - (o.back2 ? p : 0)), { c: col, r: 0.9, tone: 0.16, face: mid });
-    if (o.back2) {             // the ring on the far face too
-      const f = map(A.uc, A.vA, -o.depth - 60);
-      b.quad(map(ia[0], ia[1], -o.depth - p), map(ic[0], ic[1], -o.depth - p), map(oc[0], oc[1], -o.depth - p), map(oa[0], oa[1], -o.depth - p), { c: col, r: 0.9, tone: 0.16, face: f });
-      b.quad(map(oa[0], oa[1], -o.depth - p), map(oc[0], oc[1], -o.depth - p), map(oc[0], oc[1], -o.depth + 0.2), map(oa[0], oa[1], -o.depth + 0.2), { c: col, r: 0.9, tone: 0.16, face: map(oa[0] + a[2] * 50, oa[1] + a[3] * 50 + 20, -o.depth - 30) });
-    }
-  }
-  if (o.back !== undefined) b.poly(P.map((p) => map(p[0], p[1], -o.depth)), { c: o.back, r: 0.95, tone: 0.05, face: map(A.uc, A.vA, 30) });
-  b.face = sv;
-  return P;
+  if (!o.back2) return arch(b, map, A, o);
+  arch(b, map, A, { ...o, depth: o.depth / 2 }); arch(b, (u, v, d) => map(u, v, -o.depth - d), A, { ...o, depth: o.depth / 2, seed: o.seed + 1 });
 }
 
-/** a ring of hanging cloth: top at y0 on radius r0, hanging `drop(a)` down, folds. o: { c, c2, n, rows, flare, folds, fold } */
-function drape(b, x, z, y0, r0, drop, o) {
-  const n = o.n || 28, rows = o.rows || 3, folds = o.folds || 9, fa = o.fold ?? 0.45, fl = o.flare ?? 0.5, ph = o.ph || 0;
-  const pt = (i, j) => {
-    const a = i / n * TAU, t = j / rows, d = drop(a), w = Math.sin(a * folds + ph) * 0.7 + Math.sin(a * folds * 2.3 + 1.3 + ph) * 0.3, r = r0 + t * fl + w * fa * Math.sqrt(t);
-    return [x + Math.sin(a) * r, y0 - t * d + (j === rows ? Math.sin(a * folds * 1.7 + ph) * 0.12 : 0), z + Math.cos(a) * r];
-  };
-  const C = new THREE.Color(o.c), C2 = new THREE.Color(o.c2 ?? o.c), K = new THREE.Color();
-  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
-    K.copy(C2).lerp(C, (j + 0.5) / rows);
-    const a = pt(i, j), b2 = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
-    b.quad(a, b2, c, d, { c: K, r: o.r ?? 0.85, tone: o.tone ?? 0.1, split: 0.05, face: [x + (a[0] - x) * 3, y0 - 2, z + (a[2] - z) * 3] });
-  }
-}
-
-/** a gilt-framed painting on a wall: map(u, v, d), centre (u, v), size w x h; kind: 0 a hill town at dusk, 1 a portrait, 2 a still life */
-function painting(b, map, u, v, w, h, kind) {
-  const f = 1.2, o = (du, dv, d) => map(u + du, v + dv, d), q = (a, c, d, e, opt) => b.quad(a, c, d, e, opt), rd = rng(17 + kind * 5 + ((u * 3) | 0));
-  for (const [u0, v0, u1, v1] of [[-w / 2 - f, -h / 2 - f, w / 2 + f, -h / 2], [-w / 2 - f, h / 2, w / 2 + f, h / 2 + f], [-w / 2 - f, -h / 2, -w / 2, h / 2], [w / 2, -h / 2, w / 2 + f, h / 2]]) {
-    q(o(u0, v0, 0.9), o(u1, v0, 0.9), o(u1, v1, 0.9), o(u0, v1, 0.9), { ...GILT, face: o((u0 + u1) / 2, (v0 + v1) / 2, 50) });
-    q(o(u0, v0, 0.05), o(u1, v0, 0.05), o(u1, v0, 0.9), o(u0, v0, 0.9), { ...GILT, c: 0x8a6420, face: o((u0 + u1) / 2, v0 - 30, 10) });
-    q(o(u0, v1, 0.05), o(u1, v1, 0.05), o(u1, v1, 0.9), o(u0, v1, 0.9), { ...GILT, c: 0xe0b050, face: o((u0 + u1) / 2, v1 + 30, 10) });
-  }
-  const P = (pts, c) => b.poly(pts.map(([a, c2]) => o(a * w / 2, c2 * h / 2, 0.5)), { c, r: 0.7, tone: 0.12, face: o(0, 0, 60) });
-  if (kind === 0) {
-    P([[-1, 0.1], [1, 0.1], [1, 1], [-1, 1]], 0x6a7aa8); P([[-1, 0.5], [1, 0.3], [1, 1], [-1, 1]], 0xd8a0a8);
-    P([[-1, -1], [1, -1], [1, 0.05], [0.3, 0.35], [-0.4, 0.15], [-1, 0.3]], 0x5a6a3a); P([[-1, -1], [1, -1], [1, -0.4], [-1, -0.2]], 0x7a6a38);
-    for (let i = 0; i < 4; i++) { const cx = -0.6 + i * 0.35 + rd() * 0.1, cy = 0.05 + rd() * 0.15; P([[cx - 0.1, cy], [cx + 0.1, cy], [cx + 0.1, cy + 0.2], [cx - 0.1, cy + 0.2]], 0xf0c890); }
-  } else if (kind === 1) {
-    P([[-1, -1], [1, -1], [1, 1], [-1, 1]], 0x2a2018); P([[-0.7, -1], [0.7, -1], [0.55, -0.1], [-0.55, -0.1]], 0x7a1a1a);
-    P([[-0.25, -0.1], [0.25, -0.1], [0.3, 0.45], [0, 0.62], [-0.3, 0.45]], 0xd8a888); P([[-0.32, 0.4], [0, 0.72], [0.32, 0.4], [0.2, 0.62], [-0.2, 0.62]], 0x2a1a12);
-  } else {
-    P([[-1, -1], [1, -1], [1, 1], [-1, 1]], 0x3a2a1e); P([[-1, -1], [1, -1], [1, -0.4], [-1, -0.4]], 0x8a6a4a);
-    P([[-0.2, -0.4], [0.2, -0.4], [0.28, 0.2], [0.1, 0.45], [-0.1, 0.45], [-0.28, 0.2]], 0xb86a3a); P([[-0.75, -0.4], [-0.35, -0.4], [-0.45, -0.05], [-0.65, -0.05]], 0x5a2a5a); P([[0.35, -0.4], [0.8, -0.4], [0.7, -0.15], [0.45, -0.15]], 0xc8b040);
-  }
+/** a painting in its gilt frame: map(u, v, d), centre (u, v), opening w x h; kind: which of the three pictures (0 the town at dusk, 1 a still life with lemons, 2 the sea) */
+function painting(b, pics, map, u, v, w, h, kind) {
+  const O = map(u, v, 0), U = map(u + 1, v, 0), N = map(u, v, 1), ry = Math.atan2(N[0] - O[0], N[2] - O[2]); b.put('frame', { pos: O, rot: [0, ry, 0], scale: [w / 12, h / 14, 1.1] });
+  const s = Math.sign((U[0] - O[0]) * Math.cos(ry) - (U[2] - O[2]) * Math.sin(ry)) || 1; pics.push({ p: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => map(u + s * a * w / 2 * 1.02, v + c * h / 2 * 1.02, 0.42)), k: kind });
 }
 
 /** the hall's own silver tray with a cloche (the stand-in waiter's; the character agent supplies the real one). Origin: the underside centre; the tray lies flat in its local XZ plane. */
 export function clocheTray() {
-  const b = new FB(91); b.dent = 0.3;
-  b.add(GEO.cyl(3.2, 3.0, 0.25, 14), { pos: [0, 0.12, 0], c: 0xc8ccd4, m: 1, r: 0.22, tone: 0.2, hue: 0, pair: false });
-  b.add(GEO.torus(3.15, 0.14, 4, 14), { pos: [0, 0.3, 0], rot: [PI / 2, 0, 0], c: 0xe0e4ea, m: 1, r: 0.2, tone: 0.2, hue: 0, pair: false });
-  b.add(GEO.lathe([[2.5, 0], [2.45, 0.9], [2.1, 2.1], [1.3, 3.0], [0.4, 3.35], [0, 3.4]], 12), { pos: [0, 0.25, 0], c: 0xd8dce4, m: 1, r: 0.16, tone: 0.25, hue: 0, pair: false });
-  b.add(GEO.ico(0.38, 0), { pos: [0, 3.85, 0], c: 0xe8ecf0, m: 1, r: 0.2, tone: 0.2 });
+  const b = new FB(91); b.dent = 0.3; b.put('cloche', { seed: 3 });
   return b.mesh(makeFacetMaterial(), (P, N, C, B, R, i) => { const k = 0.25 + 0.5 * Math.max(0, N[i + 1]) + 0.4 * Math.max(0, N[i + 2]); B[i] = k; B[i + 1] = k * 0.72; B[i + 2] = k * 0.5; }, { cast: true, name: 'clocheTray' });
 }
 
@@ -211,7 +159,9 @@ export function buildDiningSet(game, X = {}) {
   const app = game.app, scene = game.scene, M = GOLD, rd = rng(1907);
   if (X.gap?.x !== undefined && Math.abs(X.gap.x - GAP.x) > 0.01) { if (Math.abs(X.gap.x - ST.gap.x) > 6) console.warn('dining2: the hall is dressed for a gap near x ' + ST.gap.x); GAP.x = X.gap.x; ROUTE[0].x = ROUTE[1].x = GAP.x; }
   const sh = new FB(301), fl = new FB(302), sm = new FB(304), fo = new FB(305), cl = new FB(306), fu = Array.from({ length: NBAND }, (_, i) => new FB(311 + i)), tb = Array.from({ length: NBAND }, (_, i) => new FB(321 + i));      // shell, wet floor, small dressing, foliage, cloth; per band: furniture (cast), the tables' cloths and settings
-  const sm0 = sm;
+  const sm0 = sm, pics = [], RM = { ...ROOM }; ROOM.x = 20; ROOM.z = 425; ROOM.dir = null;
+  /** how far (x, z) is from his way: what he passes close by is modelled finer */
+  const near = (x, z) => { let m = 1e9; for (let i = 0; i < ROUTE.length - 1; i++) { const a = ROUTE[i], b = ROUTE[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a.x - dx * t, z - a.z - dz * t)); } return m; };
   for (const b of [sh, sm, ...fu]) b.dent = M.dent;
   const bake = [], wet = [], practicals = [], flames = [], blobs = [], OCC = [];
   const rays = new Rays(220), warm = lin(0xffb468), candle = lin(0xffa850), sky = lin(0xd8a8c4), sunC = lin(M.keyCol, M.sunPatch), wc = lin(0xffa24a);
@@ -219,7 +169,9 @@ export function buildDiningSet(game, X = {}) {
   const ZM = (Z0 + Z1) / 2, IN = [20, 24, ZM];
 
   // ------------------------------------------------------------------ the floor: big warm stone flags, polished wet (bevelled near the aisle)
-  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'dining', map: 0, tile: 5.2, org: [AISLE - 2.6, Z0], pal: [0x935a48, 0x7a4639, 0xa66f56, 0x693c33], joint: 0x38211b, vary: 0.34, tilt: 1, polish: 0.98, wet: 0.35, mirror: 1.4, name: 'd2floor' };
+  const MX = 2.88, MZ = [326.5, 555.3];      // the mosaic strip down the main aisle to the front door
+  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'dining', map: 0, kind: 'slab', size: 7.6, regions: [[X0, Z0, AISLE - MX, Z1], [AISLE + MX, Z0, X1, Z1], [AISLE - MX, Z0, AISLE + MX, MZ[0]], [AISLE - MX, MZ[1], AISLE + MX, Z1]], pal: [0xa05240, 0x863f30, 0xb4664a, 0x74382e], joint: 0x32202a, vary: 0.36, tilt: 1, polish: 1.0, wet: 0.35, mirror: 1.45, name: 'd2floor' };
+  const FM = { rects: [[AISLE - MX, MZ[0], AISLE + MX, MZ[1]]], y: 0, place: 'dining', map: 0, kind: 'mosaic', tile: 5.76, org: [AISLE - MX, MZ[0]], pal: [0xb8967c, 0x565c86, 0xa8543c, 0x33304c], joint: 0x2a1a18, vary: 0.3, tilt: 1, polish: 0.95, wet: 0.2, mirror: 1.3, name: 'd2mosaic' };
   const FA = { rects: [[DOOR.uc - 160, Z1 + 6.3, DOOR.uc + 160, Z1 + 78]], y: -0.06, place: 'dining', map: 0, kind: 'sett', pal: [0x3a3640, 0x2e2b36, 0x4a4248, 0x37323c], joint: 0x15131a, vary: 0.4, tilt: 1, polish: 0.95, wet: 0.9, name: 'd2alleyFloor' };      // the alley outside the door
   fl.add(GEO.cbox(DOOR.hw * 2 + 2, 0.5, 6.5, 0.2), { pos: [DOOR.uc, 0.2, Z1 + 3.2], c: 0xb8987a, c2: 0xd0b090, r: 0.5, tone: 0.12 });      // a worn stone threshold
 
@@ -228,10 +180,10 @@ export function buildDiningSet(game, X = {}) {
   const north = (u, v, d) => [u, v, Z0 + d], south = (u, v, d) => [u, v, Z1 - d], west = (u, v, d) => [X0 + d, v, u], east = (u, v, d) => [X1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const SB = 13;
-  const wall = (map, U0, U1, keep, seed, top = WH, V0 = 0) => {
-    if (V0 < SB) blocks(sh, map, U0, U1, V0, SB, { keep: keep && keep(2.3), rowH: 4.4, minW: 6, maxW: 11, pal: STONE, relief: 0.5, seed });
-    blocks(sh, map, U0, U1, Math.max(SB, V0), top, { keep: keep && keep(2.3), rowH: 4.6, minW: 6.5, maxW: 12, pal: MASON, relief: 0.4, seed: seed + 1 });
-    backing(sh, map, U0, U1, V0, top, keep ? keep(1.2) : null, 8);
+  const wall = (map, U0, U1, keep, seed, top = WH, V0 = 0) => {      // (the voussoirs of an opening sit half in, half on the wall)
+    if (V0 < SB) blocks(sh, map, U0, U1, V0, SB, { keep: keep && keep(2.0), rowH: 3.5, minW: 4.8, maxW: 9.2, pal: HSTONE, ...LAID, seed });
+    blocks(sh, map, U0, U1, Math.max(SB, V0), top, { keep: keep && keep(2.0), rowH: 3.5, minW: 4.8, maxW: 9.4, pal: HMASON, ...LAID, seed: seed + 1 });
+    backing(sh, map, U0, U1, V0, top, keep ? keep(1.2) : null, 8, MORTAR, 0.09);
   };
   wall(east, Z0, Z1, not(EWIN), 401);
   wall(west, Z0, Z1, (m) => (u, v) => !WNICHE.some((w) => inArch(u, v, w, m - 1.6)) && !WCLER.some((w) => inArch(u, v, w, m)), 411);
@@ -250,7 +202,7 @@ export function buildDiningSet(game, X = {}) {
     // the service door: dark boards, iron studs (shut)
     archE(sh, north, SVC, { ring: 2.6, depth: 3, proud: 0.8, pal: STONE, n: 7, seed: 77, back: 0x2a1a12 });
     for (let i = 0; i < 5; i++) sh.quad([SVC.uc - SVC.hw + i * 3, 0, Z0 - 2.4], [SVC.uc - SVC.hw + (i + 1) * 3 - 0.1, 0, Z0 - 2.4], [SVC.uc - SVC.hw + (i + 1) * 3 - 0.1, SVC.vA + (i === 2 ? SVC.hw : 4), Z0 - 2.4], [SVC.uc - SVC.hw + i * 3, SVC.vA + (i === 2 ? SVC.hw : 4), Z0 - 2.4], { c: [0x4a2e1c, 0x3e2618, 0x55341f][i % 3], r: 0.85, tone: 0.2, face: IN });
-    painting(sm, (u, v, d) => north(u, v, d), -28, 38, 14, 11, 0); painting(sm, (u, v, d) => north(u, v, d), 22, 38, 10, 13, 1);
+    painting(sm, pics, north, -28, 38, 14, 12, 0); painting(sm, pics, north, 22, 38, 11, 13, 1);
   }
   sh.face = IN;
   // the east windows (behind the arcade): stone rings, deep reveals, iron glazing bars against the evening, a stone sill
@@ -271,7 +223,7 @@ export function buildDiningSet(game, X = {}) {
   // the west wall's blind arches: a recess with a gilded painting in each
   for (const [k, w] of WNICHE.entries()) {
     archE(sh, west, w, { ring: 3.0, depth: 2.4, proud: 0.8, pal: STONE, n: 11, seed: 470 + k, back: PLASTER[k % 4] });
-    painting(sm, (u, v, d) => west(u, v, d - 2.4), w.uc, w.sill + 19, 13, 15, k % 3);
+    painting(sm, pics, (u, v, d) => west(u, v, d - 2.4), w.uc, w.sill + 19, 12.5, 15, k % 3);
     sm.add(GEO.cbox(3.4, 1.2, w.hw * 2 + 4, 0.3), { pos: west(w.uc, w.sill - 0.6, 0.5), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
   }
   // the high west windows: the low sun. Iron bars against the sky; dusty gold shafts slanting down across the hall to pools on the aisle
@@ -323,19 +275,19 @@ export function buildDiningSet(game, X = {}) {
   const wA = (u, v, d) => [ARC.x - ARC.hw - d, v, u], eA = (u, v, d) => [ARC.x + ARC.hw + d, v, u];
   { const keepA = (m) => (u, v) => !ARCS.some((a) => inArch(u, v, a, m));
     sh.face = [ARC.x - 100, 30, ZM];
-    blocks(sh, wA, AZ0, Z1, 0, SB, { keep: keepA(2.6), rowH: 4.4, minW: 3.5, maxW: 8, pal: STONE, relief: 0.5, seed: 501 });
-    blocks(sh, wA, AZ0, Z1, SB, WH, { keep: keepA(2.6), rowH: 4.6, minW: 4, maxW: 11, pal: MASON, relief: 0.4, seed: 502 });
-    backing(sh, wA, AZ0, Z1, 0, WH, keepA(1.2), 5);
+    blocks(sh, wA, AZ0, Z1, 0, SB, { keep: keepA(2.2), rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 501 });
+    blocks(sh, wA, AZ0, Z1, SB, WH, { keep: keepA(2.2), rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 502 });
+    backing(sh, wA, AZ0, Z1, 0, WH, keepA(1.2), 5, MORTAR, 0.09);
     ARCS.forEach((a, k) => archE(sh, wA, a, { ring: 3.4, depth: ARC.hw * 2, proud: 1.1, pal: STONE, n: 15, seed: 540 + k, back2: true, block: 4.4 }));
     sh.face = [ARC.x + 100, 30, ZM];
-    blocks(sh, eA, AZ0, Z1, 0, SB, { keep: keepA(2.6), rowH: 4.4, minW: 3.5, maxW: 8, pal: STONE, relief: 0.5, seed: 503 });
-    blocks(sh, eA, AZ0, Z1, SB, WH, { keep: keepA(2.6), rowH: 4.6, minW: 4, maxW: 11, pal: MASON, relief: 0.4, seed: 504 });
-    backing(sh, eA, AZ0, Z1, 0, WH, keepA(1.2), 5);
+    blocks(sh, eA, AZ0, Z1, 0, SB, { keep: keepA(2.2), rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 503 });
+    blocks(sh, eA, AZ0, Z1, SB, WH, { keep: keepA(2.2), rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 504 });
+    backing(sh, eA, AZ0, Z1, 0, WH, keepA(1.2), 5, MORTAR, 0.09);
     // the arcade's open end: the first pier's north face, the whole height of the room (its banner faces the hole)
     const nP = (u, v, d) => [u, v, AZ0 - d]; sh.face = [ARC.x, 30, AZ0 - 100];
-    blocks(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, 0, SB, { rowH: 4.4, minW: 3, maxW: 5, pal: STONE, relief: 0.5, seed: 505 });
-    blocks(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, SB, WH, { rowH: 4.6, minW: 3, maxW: 5.5, pal: MASON, relief: 0.4, seed: 506 });
-    backing(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, 0, WH, null);
+    blocks(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, 0, SB, { rowH: 3.5, minW: 2.8, maxW: 4.8, pal: HSTONE, ...LAID, seed: 505 });
+    blocks(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, SB, WH, { rowH: 3.5, minW: 2.8, maxW: 5, pal: HMASON, ...LAID, seed: 506 });
+    backing(sh, nP, ARC.x - ARC.hw, ARC.x + ARC.hw, 0, WH, null, 4, MORTAR, 0.09);
     for (const [xa, s2] of [[ARC.x - ARC.hw, -1], [ARC.x + ARC.hw, 1]]) sh.quad([xa, 0, AZ0], [xa, WH, AZ0], [xa, WH, AZ0 + 0.6], [xa, 0, AZ0 + 0.6], { c: STONE[1], r: 0.9, tone: 0.1, face: [xa + s2 * 50, 30, AZ0] });
     sh.face = IN;
     // impost mouldings where the arches spring, a cornice under the beams, a plinth
@@ -349,30 +301,14 @@ export function buildDiningSet(game, X = {}) {
       vine(fo, ARC.x - ARC.hw - 1.2, top + 2, a.uc - side * a.hw * 0.6, 18, 1, 14, 5, rd, M.leafGlow);
     });
   }
-  /** a deep green banner hung from an iron rod on a face looking -z (towards the hole): swallow-tailed, gold fringe, a gold bunch of grapes (dining18: the old red banner with crossed cutlery read as a hammer and sickle from far off) */
-  const banner = (x, z, top = 41, W = 9, H = 20) => {
-    const o = (u, v, d = 0) => [x + u, top - v, z - d - 0.12 * Math.sin(u * 0.9) - 0.15 * Math.sin(v * 0.5 + u)];
-    sm.add(GEO.cyl(0.3, 0.3, W + 3, 6), { pos: [x, top + 0.5, z - 0.3], rot: [0, 0, PI / 2], ...IRON }); for (const s of [-1, 1]) sm.add(GEO.ico(0.55, 0), { pos: [x + s * (W / 2 + 1.6), top + 0.5, z - 0.3], c: 0xc8962e, m: 0.9, r: 0.3 });
-    const nu = 4, nv = 5, tail = (u) => H + 2.5 - 3 * Math.abs(Math.abs(u) / (W / 2) - 0.5) * 2;
-    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const u0 = -W / 2 + i * W / nu, u1 = u0 + W / nu, v0 = j * H / nv, v1 = v0 + H / nv, vb0 = j === nv - 1 ? tail(u0) : v1, vb1 = j === nv - 1 ? tail(u1) : v1;
-      cl.quad(o(u0, v0), o(u1, v0), o(u1, vb1), o(u0, vb0), { c: j % 2 ? 0x1f4a36 : 0x1a4030, r: 0.85, tone: 0.12, split: 0.06, face: [x, top - 10, z - 50] });
-    }
-    for (let i = 0; i < 12; i++) { const u = -W / 2 + (i + 0.5) * W / 12; cl.add(GEO.cone(0.32, 1.3, 4), { pos: o(u, tail(u) + 0.5, 0.05), rot: [PI, 0, 0], c: 0xd8a838, m: 0.6, r: 0.4, tone: 0.2 }); }
-    cl.quad(o(-W / 2, 0.2, 0.05), o(W / 2, 0.2, 0.05), o(W / 2, 1.0, 0.05), o(-W / 2, 1.0, 0.05), { c: 0xd8a838, m: 0.6, r: 0.4, tone: 0.15, face: [x, top, z - 50] });
-    const k = W / 9, cy = H * 0.47, G = { c: 0xe0b040, m: 0.7, r: 0.35, tone: 0.15, e: 0.15, face: [x, top - cy, z - 50] }, gp = (pts) => cl.poly(pts.map(([u, v]) => o(u * k, cy + v * k, 0.15)), G);
-    // the house's sign: a bunch of grapes in gold (round berries, 4-3-2-1, a stalk and one leaf) - nothing crossed, nothing red
-    const disc = (cu, cv, r) => gp(Array.from({ length: 7 }, (_, q) => [cu + Math.cos(q * TAU / 7 + 0.3) * r, cv + Math.sin(q * TAU / 7 + 0.3) * r]));
-    [4, 3, 2, 1].forEach((n, row) => { for (let q = 0; q < n; q++) disc((q - (n - 1) / 2) * 1.32, -1.3 + row * 1.16, 0.62); });
-    gp([[-0.16, -3.6], [0.16, -3.6], [0.16, -2.0], [-0.16, -2.0]]); gp([[0.1, -3.2], [1.3, -4.3], [2.6, -3.6], [2.3, -2.5], [1.0, -2.3]]);
-    bake.push({ p: [x, top - H * 0.5, z - 5], c: warm, k: 0.35, rad: 9 });
-  };
+  /** a crimson banner on its rod, looking -z (towards the hole): gold hem, a wreath round a fork and a spoon that stand side by side */
+  const banner = (x, z, top = 41, W = 9, H = 20) => { sm.put('banner', { pos: [x, top + 0.4, z], rot: [0, PI, 0], scale: [W / 9, (H + 1) / 22, 1], seed: x + z }); bake.push({ p: [x, top - H * 0.5, z - 5], c: warm, k: 0.35, rad: 9 }); };
   for (const z of [PIERZ[0], PIERZ[2], PIERZ[4]]) banner(ARC.x, z - PD - 0.2, 28.6, 7, 17);      // on the arcade's piers, facing up the hall (his way)
   banner(DOOR.uc - DOOR.hw - 15, Z1 - 0.5, 50, 9, 21); banner(DOOR.uc + DOOR.hw + 15, Z1 - 0.5, 50, 9, 21);        // either side of the front door
 
   // ------------------------------------------------------------------ overhead: heavy timber beams on stone corbels, joists, dark boards
   sh.face = [20, 0, ZM];
-  for (let z = Z0; z < Z1 - 0.1; z += 9) for (let x = X0; x < X1 - 0.1; x += 13.6) { const xb = Math.min(X1, x + 13.6), zb = Math.min(Z1, z + 9); sh.quad([x, CEIL, z], [xb, CEIL, z], [xb, CEIL, zb], [x, CEIL, zb], { c: [0x3a2618, 0x44291b, 0x32211a, 0x4a2e1e][(rd() * 4) | 0], r: 0.9, tone: 0.2 }); }
+  for (let z = Z0; z < Z1 - 0.1; z += 9) for (let x = X0; x < X1 - 0.1; x += 13.6) { const xb = Math.min(X1, x + 13.6), zb = Math.min(Z1, z + 9); sh.quad([x, CEIL, z], [xb, CEIL, z], [xb, CEIL, zb], [x, CEIL, zb], { c: BEAMS[(rd() * 4) | 0], r: 0.9, tone: 0.2, mat: 'wood', edge: 2 }); }
   // the wall plate: the walls stop at WH, under the beams; close them up to the boards (else the evening sky shows through between the beams)
   const plate = (ax, az, bx, bz, n, face) => { for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, xa = ax + (bx - ax) * t0, za = az + (bz - az) * t0, xb = ax + (bx - ax) * t1, zb = az + (bz - az) * t1; sh.quad([xa, WH - 0.8, za], [xb, WH - 0.8, zb], [xb, CEIL + 0.3, zb], [xa, CEIL + 0.3, za], { c: [0x3a2618, 0x30201a][i % 2], r: 0.9, tone: 0.2, face }); } };
   plate(X0, Z0 - 0.3, X1, Z0 - 0.3, 14, [20, 77, Z0 + 100]); plate(X0, Z1 + 0.3, X1, Z1 + 0.3, 14, [20, 77, Z1 - 100]);
@@ -387,19 +323,8 @@ export function buildDiningSet(game, X = {}) {
 
   // ------------------------------------------------------------------ lights: chandeliers, wall lanterns
   for (const [x, z, r, y] of CHAND) {
-    const R2 = r * 0.55, hang = CEIL - y - 4;
-    sm.add(GEO.torus(r, 0.34, 4, 18), { pos: [x, y, z], rot: [PI / 2, 0, 0], ...IRON });
-    sm.add(GEO.torus(R2, 0.24, 4, 12), { pos: [x, y + 3.2, z], rot: [PI / 2, 0, 0], ...IRON });
-    sm.add(GEO.cyl(0.35, 0.5, 6, 6), { pos: [x, y + 1.6, z], ...IRON }); sm.add(GEO.ico(0.9, 0), { pos: [x, y - 1.6, z], ...IRON }); sm.add(GEO.cone(0.5, 1.6, 5), { pos: [x, y - 3, z], rot: [PI, 0, 0], ...IRON });
-    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.3; sm.add(GEO.box(0.16, hang, 0.16), { pos: [x + Math.cos(a) * r * 0.3, y + 4 + hang / 2, z + Math.sin(a) * r * 0.3], rot: [Math.sin(a) * 0.08, 0, -Math.cos(a) * 0.08], c: 0x1c1a20, tone: 0 }); }
-    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; sm.add(GEO.box(0.22, 0.22, r), { pos: [x + Math.cos(a) * r / 2, y + 1.6, z + Math.sin(a) * r / 2], rot: [0, -a, 0.4], ...IRON }); }
-    const n = Math.round(r * 1.6);
-    for (let i = 0; i < n; i++) {
-      const a = i / n * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      sm.add(GEO.cyl(0.5, 0.36, 0.5, 5), { pos: [px, y + 0.4, pz], ...IRON });
-      sm.add(GEO.cyl(0.3, 0.3, 1.7, 5), { pos: [px, y + 1.5, pz], c: 0xf4ead0, e: 0.7, r: 0.6, tone: 0.06 });
-      flames.push({ x: px, y: y + 2.4, z: pz, s: 0.46, h: 2.2 });
-    }
+    const s = r / 6.8, big = Math.abs(x - AISLE) < 1; sm.put(big ? 'chandelier' : 'chandelierS', { pos: [x, y, z], rot: [0, x + z, 0], scale: s, seed: x + z }); sm.add(GEO.box(0.2, CEIL - y - 7.8 * s, 0.2), { pos: [x, (CEIL + y + 7.8 * s) / 2, z], c: 0x2a2024, mat: 'iron', tone: 0 });
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + x + z; flames.push({ x: x + Math.sin(a) * 6.75 * s, y: y + 3.15 * s, z: z + Math.cos(a) * 6.75 * s, s: 0.44, h: 2.1 }); }
     bake.push({ p: [x, y + 1, z], c: warm, k: 1.6, rad: 18 }, { p: [x, y - 22, z], c: warm, k: 0.55, rad: 34 }, { p: [x, CEIL - 6, z], c: warm, k: 0.8, rad: 14 }, { p: [x, CEIL - 14, z], c: warm, k: 0.45, rad: 34 });
     wet.push({ p: [x, y + 2.5, z], r: r * 0.85, c: lin(0xffa040, 2.6) }); for (let i = 0; i < 6; i++) oven('dining', 'chandelier', [x + Math.cos(i * 1.047) * r, y + 3, z + Math.sin(i * 1.047) * r], r / 10, { r: 1.4 });
     rays.glow([x, y + 2.4, z], r * 3.4, wc, 0.24); rays.glow([x, y + 2, z], r * 1.5, lin(0xffc070), 0.38);
@@ -407,10 +332,9 @@ export function buildDiningSet(game, X = {}) {
   }
   for (const [x, y, z, dx, dz] of LANT) {
     const px = x + dx * 2.1, pz = z + dz * 2.1;
-    sm.add(GEO.box(dx ? 2.6 : 0.3, 0.3, dz ? 2.6 : 0.3), { pos: [x + dx * 1.1, y + 2.9, z + dz * 1.1], ...IRON });
-    sm.add(GEO.cyl(1.05, 1.4, 3.0, 6, true), { pos: [px, y, pz], c: 0xffb060, c2: 0xffd090, e: 2.4, r: 0.6, tone: 0.25, pair: false }); sm.add(GEO.ico(0.55, 0), { pos: [px, y, pz], c: 0xffe0a8, e: 12, tone: 0.05 });
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; sm.add(GEO.box(0.16, 3.1, 0.16), { pos: [px + Math.cos(a) * 1.25, y, pz + Math.sin(a) * 1.25], ...IRON }); }
-    sm.add(GEO.cone(1.9, 1.6, 6), { pos: [px, y + 2.3, pz], ...IRON }); sm.add(GEO.cyl(1.5, 1.1, 0.4, 6), { pos: [px, y - 1.7, pz], ...IRON }); sm.add(GEO.ico(0.35, 0), { pos: [px, y + 3.3, pz], ...IRON });
+    if (dx < 0 && x < ARC.x) {          // on the arcade, over his way: three candles on brass arms; everywhere else an iron lantern
+      const ry = Math.atan2(dx, dz); sm.put('sconce', { pos: [x + dx * 0.2, y - 1.2, z + dz * 0.2], rot: [0, ry, 0], seed: z }); for (const [u, v, w] of [[0, 3.3, 2.6], [-1.7, 2.6, 1.9], [1.7, 2.6, 1.9]]) flames.push({ x: x + dx * 0.2 + Math.sin(ry) * w + Math.cos(ry) * u, y: y - 1.2 + v, z: z + dz * 0.2 + Math.cos(ry) * w - Math.sin(ry) * u, s: 0.42, h: 2.0 });
+    } else lantern(sm, px, y, pz, dx, dz);
     bake.push({ p: [px + dx * 1.5, y - 0.5, pz + dz * 1.5], c: warm, k: 1.6, rad: 11 }, { p: [px + dx * 5, 4, pz + dz * 5], c: warm, k: 0.4, rad: 14 });
     wet.push({ p: [px, y, pz], r: 1.7, c: lin(0xffa040, 2.4) }); oven('dining', 'lantern', [px, y, pz], 1, { r: 1.1 }); rays.glow([px, y, pz], 10, wc, 0.22); rays.glow([px, y, pz], 3.4, lin(0xffd090), 0.42);
     practicals.push({ x: px + dx * 2, y: y - 1, z: pz + dz * 2, color: 0xffc890, intensity: 180, flicker: 0.1, keep: true, group: 'dining' });
@@ -418,47 +342,21 @@ export function buildDiningSet(game, X = {}) {
 
   // ------------------------------------------------------------------ the tables, the chairs, what is on them
   const T = DINE, tables = [];
-  const chair = (b, x, z, h) => {            // red velvet on a gilt frame; h = heading (faces the table)
-    b.push([x, 0, z], [0, h, 0]);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(GEO.cyl(0.3, 0.22, T.SEAT_TOP - 0.9, 4, true), { pos: [sx * 2.55, (T.SEAT_TOP - 0.9) / 2, sz * 2.55], rot: [sz * 0.06, 0, -sx * 0.06], ...GILT });
-    b.add(GEO.box(T.SEAT_W + 0.4, 0.6, T.SEAT_D + 0.4), { pos: [0, T.SEAT_TOP - 1.15, 0], ...GILT });
-    b.add(GEO.cbox(T.SEAT_W, 0.9, T.SEAT_D, 0.35), { pos: [0, T.SEAT_TOP - 0.45, 0.1], c: VELVET, c2: VELVET_L, r: 0.75, tone: 0.14, jit: 0.04 });
-    for (const sx of [-1, 1]) b.add(GEO.cyl(0.28, 0.3, T.BACK_TOP - T.SEAT_TOP + 0.6, 4, true), { pos: [sx * 2.7, (T.BACK_TOP + T.SEAT_TOP) / 2 - 0.6, -3.0], rot: [-0.1, 0, 0], ...GILT });
-    b.add(GEO.cbox(5.0, 6.0, 0.9, 0.4), { pos: [0, T.SEAT_TOP + 4.6, -3.05], rot: [-0.1, 0, 0], c: VELVET, c2: VELVET_L, r: 0.75, tone: 0.14 });
-    b.add(GEO.box(6.2, 0.9, 0.9), { pos: [0, T.BACK_TOP - 0.3, -3.55], rot: [-0.1, 0, 0], ...GILT });
-    b.add(GEO.cone(0.45, 0.8, 4), { pos: [0, T.BACK_TOP + 0.5, -3.6], ...GILT });
-    b.pop();
-  };
-  const glass = (sm, x, y, z, wine) => {
-    sm.add(GEO.cyl(0.45, 0.5, 0.08, 6, true), { pos: [x, y + 0.04, z], c: 0xd8e0ea, r: 0.15, m: 0.5, e: 0.1, tone: 0.1 });
-    sm.add(GEO.cyl(0.06, 0.06, 1.0, 3, true), { pos: [x, y + 0.55, z], c: 0xd8e0ea, r: 0.15, m: 0.5, e: 0.1 });
-    sm.add(GEO.lathe([[0.15, 0], [0.5, 0.25], [0.6, 0.9], [0.5, 1.45]], 6), { pos: [x, y + 1.05, z], c: 0xe8eef4, r: 0.1, m: 0.6, e: 0.18, tone: 0.15, pair: false });
-    if (wine) sm.add(GEO.cyl(0.55, 0.32, 0.55, 6), { pos: [x, y + 1.42, z], c: 0x6a0a18, c2: 0x9a1424, r: 0.1, e: 0.15, tone: 0.1 });
-  };
-  const flowers = (sm, x, y, z, s) => {
-    sm.add(GEO.lathe([[0, 0], [0.55, 0], [0.75, 0.9], [0.4, 1.7], [0.5, 2.0]], 6), { pos: [x, y, z], scale: s, c: 0xc8b49a, r: 0.3, tone: 0.15 });
-    for (let i = 0; i < 8; i++) { const a = rd() * TAU, rr = rd() * 1.1 * s, h = (2.2 + rd() * 1.4) * s; sm.push([x + Math.cos(a) * rr, y + h, z + Math.sin(a) * rr], [rd() * 6, rd() * 6, rd() * 6], (0.6 + 0.4 * rd()) * s); sm.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: PINK[(rd() * 5) | 0], e: 0.25, r: 0.6, tone: 0.25, split: 0.12, face: [0, 10, 0] }); sm.pop(); }
-    for (let i = 0; i < 3; i++) leaf(sm, [x, y + 1.9 * s, z], rd() * TAU, 0.6 + rd() * 0.6, 1.4 * s, 0x3f7a2a, 0.4);
-  };
+  /** red velvet in walnut; h = heading (it faces the table) */
+  const chair = (b, x, z, h, fine = near(x, z) < 21) => { b.put(fine ? 'chair' : 'chairS', { pos: [x, 0, z], rot: [0, h, 0], seed: x * 3 + z }); };
+  const glass = (sm, x, y, z, wine) => { sm.put(wine ? 'winecup' : 'emptyglass', { pos: [x, y, z], rot: [0, x * 3 + z, 0], seed: x + z }); };
+  const flowers = (sm, x, y, z, s) => { sm.put('bouquet', { pos: [x, y, z], rot: [0, x + z * 2, 0], scale: s * 0.92, seed: x + z }); };
+  /** n candles on the table: one in a brass stick, one in a cut glass (n = 0), three on arms */
   const candleAt = (x, y, z, n = 1, sm = sm0) => {
-    sm.add(GEO.lathe([[0, 0], [0.7, 0], [0.4, 0.3], [0.2, 1.4], [0.55, 1.6], [0.5, 1.8]], 6), { pos: [x, y, z], ...BRASS });
-    for (let i = 0; i < n; i++) { const dx = n > 1 ? (i - (n - 1) / 2) * 0.9 : 0; sm.add(GEO.cyl(0.24, 0.26, 2.4, 5), { pos: [x + dx, y + 3.0, z], c: 0xf6ecd8, e: 0.5, r: 0.6, tone: 0.06 }); flames.push({ x: x + dx, y: y + 4.25, z, s: 0.38, h: 2.1 }); }
-    rays.glow([x, y + 4.5, z], 4.6, lin(0xffb060), 0.34);
+    const t = hash(x, z) * 6; if (n === 0) { sm.put('candlejar', { pos: [x, y, z], seed: x }); rays.glow([x, y + 1.2, z], 4.2, lin(0xffa850), 0.4); return; }
+    sm.put(n > 1 ? 'candelabra' : 'candle', { pos: [x, y, z], rot: [0, t, 0], seed: x + z }); for (const [u, h] of n > 1 ? [[0, 6.25], [-1.9, 5.5], [1.9, 5.5]] : [[0, 4.4]]) flames.push({ x: x + Math.cos(t) * u, y: y + h, z: z - Math.sin(t) * u, s: 0.38, h: 2.0 });
+    rays.glow([x, y + 4.8, z], 4.8, lin(0xffb060), 0.34);
   };
-  const plateAt = (sm, x, y, z, k) => {
-    sm.add(GEO.cyl(1.65, 1.2, 0.22, 9), { pos: [x, y + 0.11, z], c: 0xf4efe6, r: 0.25, tone: 0.06 });
-    const food = [0xd8a040, 0xc84a2a, 0xe8d090, 0x8a5a2a][k % 4]; sm.add(GEO.ico(0.8, 0), { pos: [x, y + 0.45, z], scale: [1, 0.45, 1], rot: [0, k, 0], c: food, r: 0.6, tone: 0.2 });
-  };
+  const plateAt = (sm, x, y, z, k) => { sm.put(['pasta', 'roast', 'salad', 'pasta', 'plate'][((k % 5) + 5) % 5], { pos: [x, y, z], rot: [0, x + z, 0], scale: ((k % 5) + 5) % 5 === 4 ? 0.84 : 1, seed: x + z }); };
   const isActor = (w) => /^a(\.|$)/.test(w || '');
   /** a round table's cloth: a long red skirt to the floor, a white square topper over it (its corners hang lower), the white top */
-  const clothOn = (cl, x, z, rot) => {
-    const R = T.R, top = T.TABLE_H;
-    drape(cl, x, z, top + 0.05, R + 0.15, () => top + 0.05 - T.HEM, { c: SKIRT, c2: SKIRT_L, n: 22, rows: 3, folds: 9, fold: 0.5, flare: 0.9, ph: x });
-    const S = R * 1.25, ext = (a) => S / Math.max(Math.abs(Math.cos(a - rot)), Math.abs(Math.sin(a - rot)));
-    drape(cl, x, z, top + 0.18, R + 0.3, (a) => Math.max(0.6, Math.min(ext(a), S * 1.42) - R) * 1.05, { c: LINEN, c2: 0xfaf6ee, n: 24, rows: 2, folds: 8, fold: 0.22, flare: 0.35, ph: z });
-    for (let i = 0; i < 14; i++) { const a0 = i / 14 * TAU, a1 = (i + 1) / 14 * TAU; cl.tri([x, top + 0.2, z], [x + Math.sin(a0) * (R + 0.3), top + 0.18, z + Math.cos(a0) * (R + 0.3)], [x + Math.sin(a1) * (R + 0.3), top + 0.18, z + Math.cos(a1) * (R + 0.3)], { c: LINEN, r: 0.8, tone: 0.05, face: [x, 100, z] }); }
-  };
-  const bottleAt = (sm, x, y, z, k = 0) => sm.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 6), { pos: [x, y, z], scale: 0.95, c: k % 2 ? 0x2a3a22 : 0x4a1420, r: 0.12, tone: 0.2 });
+  const clothOn = (cl, x, z, rot, n = near(x, z)) => { cl.put(n > 20 ? 'rtableS' : hash(z, x) < 0.5 ? 'rtable' : 'rtable2', { pos: [x, 0, z], rot: [0, rot, 0], seed: x + z, vary: 0.05 }); };
+  const bottleAt = (sm, x, y, z, k = 0) => { sm.put(['wine', 'green', 'fiasco'][((k % 3) + 3) % 3], { pos: [x, y, z], rot: [0, x + z, 0], scale: 0.86, seed: x + z }); };
   const dynJobs = [];
   for (const t of TABLES) {
     const { x, z } = t, R = T.R, top = T.TABLE_H, rot = hash(x, z) * 0.6, fb = fu[band(z)], cl = tb[band(z)], sm = cl;
@@ -470,12 +368,12 @@ export function buildDiningSet(game, X = {}) {
       const cx = x + Math.sin(a) * T.CHAIR_R, cz = z + Math.cos(a) * T.CHAIR_R, h = Math.atan2(x - cx, z - cz), who = t.who[i] || '';
       if (isActor(who)) dynJobs.push({ id: `${t.id}.${i + 1}`, x: cx, z: cz, h }); else chair(fb, cx, cz, h);
       const px = x + Math.sin(a) * (R - 2.3), pz = z + Math.cos(a) * (R - 2.3);
-      if (!t.dyn) { plateAt(sm, px, top + 0.2, pz, i + ((x * 3) | 0)); glass(sm, x + Math.sin(a + 0.45) * (R - 1.6), top + 0.2, z + Math.cos(a + 0.45) * (R - 1.6), (i + ((z | 0))) % 3 !== 0); }
+      if (!t.dyn) { plateAt(sm, px, top + 0.16, pz, i + ((x * 3) | 0)); glass(sm, x + Math.sin(a + 0.45) * (R - 1.6), top + 0.2, z + Math.cos(a + 0.45) * (R - 1.6), (i + ((z | 0))) % 3 !== 0); }
       tt.seats.push({ id: `${t.id}.${i + 1}`, x: +cx.toFixed(2), z: +cz.toFixed(2), a, heading: +h.toFixed(3), seatY: T.SEAT_TOP, who, actor: isActor(who), role: isActor(who) ? who.slice(2) : '' });
     });
     if (!t.dyn) {
-      candleAt(x + 0.8, top + 0.2, z - 0.6, t.a.length > 3 ? 3 : 1, sm); flowers(sm, x - 1.2, top + 0.2, z + 0.9, 0.9);
-      bottleAt(sm, x + 1.6, top + 0.2, z + 1.8, (x + z) | 0);
+      candleAt(x + 0.8, top + 0.16, z - 0.6, t.a.length > 3 ? 3 : hash(x, z) < 0.4 ? 0 : 1, sm); flowers(sm, x - 1.4, top + 0.16, z + 0.9, 0.9);
+      bottleAt(sm, x + 1.6, top + 0.16, z + 1.8, (x + z) | 0);
     }
     bake.push({ p: [x + 0.8, top + 4.5, z - 0.6], c: candle, k: 0.8, rad: 7 }); if (!t.dyn) oven('dining', 'candle', [x + 0.8, top + 4.6, z - 0.6], t.a.length > 3 ? 1.4 : 0.8, { r: 0.8 });
     tables.push(tt);
@@ -483,17 +381,10 @@ export function buildDiningSet(game, X = {}) {
   // the long banquet table by the west wall (a family party): trestles, a white cloth hanging half way down its long sides (open
   // at the ends: the rat runs in under it at one end and out at the other, the whole length between two rows of shoes)
   { const { x, z0, z1, hw, seatOut, n } = PLAN.long, top = T.TABLE_H, zc = (z0 + z1) / 2, len = z1 - z0, fb = fu[band(zc)], cl = tb[band(zc)], sm = cl;
-    fb.add(GEO.box(hw * 2, 0.7, len), { pos: [x, top - 0.38, zc], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2 });
+    fb.add(GEO.box(hw * 2, 0.7, len), { pos: [x, top - 0.38, zc], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2, mat: 'wood' });
     for (let i = 0; i < 6; i++) { const z = z0 + 4 + i * (len - 8) / 5; for (const s of [-1, 1]) fb.add(GEO.cbox(1.0, top - 0.7, 1.0, 0.2), { pos: [x + s * (hw - 0.8), (top - 0.7) / 2, z], c: WOOD_D, c2: WOOD, r: 0.75, tone: 0.2 }); fb.add(GEO.box(hw * 2 - 1.6, 0.9, 0.7), { pos: [x, top - 1.2, z], c: WOOD_D, r: 0.8, tone: 0.2 }); }
     for (const s of [-1, 1]) fb.add(GEO.box(0.6, 1.3, len - 6), { pos: [x + s * (hw - 0.8), top - 1.35, zc], c: WOOD_D, r: 0.8, tone: 0.2 });
-    const nseg = 30, hem = (i, s) => top - 3.6 - 0.7 * Math.sin(i * 1.3 + s) - 0.4 * Math.sin(i * 0.37 + 2 * s), out = (i, s) => hw + 0.55 + 0.4 * Math.sin(i * 2.1 + s * 1.7);
-    for (let i = 0; i < nseg; i++) {
-      const za = z0 - 0.8 + i * (len + 1.6) / nseg, zb = z0 - 0.8 + (i + 1) * (len + 1.6) / nseg;
-      cl.quad([x - hw - 0.2, top + 0.14, za], [x + hw + 0.2, top + 0.14, za], [x + hw + 0.2, top + 0.14, zb], [x - hw - 0.2, top + 0.14, zb], { c: LINEN, r: 0.8, tone: 0.05, face: [x, 100, zc] });
-      for (const s of [-1, 1]) cl.quad([x + s * (hw + 0.2), top + 0.14, za], [x + s * (hw + 0.2), top + 0.14, zb], [x + s * out(i + 1, s), hem(i + 1, s), zb], [x + s * out(i, s), hem(i, s), za], { c: i % 2 ? LINEN : 0xe6dfd2, r: 0.85, tone: 0.08, split: 0.05, face: [x + s * 100, 8, zc] });
-    }
-    for (const [ze, s] of [[z0 - 0.8, -1], [z1 + 0.8, 1]]) cl.quad([x - hw - 0.2, top + 0.14, ze], [x + hw + 0.2, top + 0.14, ze], [x + hw + 0.3, top - 1.5, ze + s * 0.3], [x - hw - 0.3, top - 1.5, ze + s * 0.3], { c: 0xe6dfd2, r: 0.85, tone: 0.06, face: [x, 8, ze + s * 100] });
-    cl.quad([x - 1.6, top + 0.2, z0 - 0.6], [x + 1.6, top + 0.2, z0 - 0.6], [x + 1.6, top + 0.2, z1 + 0.6], [x - 1.6, top + 0.2, z1 + 0.6], { c: SKIRT, r: 0.85, tone: 0.1, face: [x, 100, zc] });      // a red runner down the middle
+    cl.put('longcloth', { pos: [x, 0, zc], seed: 5 }); cl.put('runner', { pos: [x, 0.06, zc], seed: 6 });
     const tt = { id: 'L', x, z: zc, r: hw, long: true, x0: x - hw, x1: x + hw, z0, z1, rot: 0, dyn: false, seats: [] };
     for (const s of [1, -1]) for (let i = 0; i < n; i++) {
       const cz = z0 + 5 + i * (len - 10) / (n - 1), cx = x + s * seatOut, h = -s * PI / 2, who = s > 0 && i === n - 1 ? 'a.mother' : s > 0 && i === n - 2 ? 'a.father' : hash(cx * 0.7, cz * 0.3) < 0.85 ? 'd' : '';
@@ -508,69 +399,49 @@ export function buildDiningSet(game, X = {}) {
     tables.push(tt);
   }
   // ---- along his way: what a busy room leaves about (all static, baked with the rest)
-  const napkin = (x, z, a, k = 1) => { cl.push([x, 0.06, z], [0, a, 0], k); cl.quad([-1.3, 0, -1.1], [1.2, 0.02, -1.3], [1.4, 0.3, 0.2], [-1.1, 0.02, 0.9], { c: LINEN, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.quad([-1.1, 0.03, 0.9], [1.4, 0.32, 0.2], [0.9, 0.05, 1.5], [-0.4, 0.04, 1.6], { c: 0xe2dbd0, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.pop(); };
+  const napkin = (x, z, a, k = 1) => { cl.put('napkin', { pos: [x, 0.02, z], rot: [0, a, 0], scale: k, seed: a }); };
   for (const [x, z, a] of [[AISLE + 10.5, 348, 0.4], [AISLE - 10, 377, 2.1], [12, PLAN.zB + 10.5, 1.2], [-9, PLAN.zB - 10.2, 4.0], [-24, PLAN.zB + 11, 0.3], [-10, PLAN.zD + 10.5, 2.6], [14, PLAN.zD - 10.4, 5.1], [35, 524, 1.0], [20, 543, 3.3]]) napkin(x, z, a);      // (v73: by the tables' feet, where they were dropped - none of them out beside his lanes, where a white thing on the tiles reads as something in his way)
   /** a wine cooler on its stand: a silver bucket, ice, the neck of a bottle */
   const cooler = (x, z) => {
     const b = fu[band(z)];
-    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.4; b.add(GEO.cyl(0.16, 0.16, 7.6, 4), { pos: [x + Math.cos(a) * 1.2, 3.7, z + Math.sin(a) * 1.2], rot: [Math.sin(a) * 0.16, 0, -Math.cos(a) * 0.16], ...IRON }); }
-    b.add(GEO.torus(1.7, 0.16, 4, 10), { pos: [x, 7.3, z], rot: [PI / 2, 0, 0], ...IRON });
-    sm.add(GEO.lathe([[0, 0], [1.5, 0], [2.1, 3.4], [2.25, 3.5]], 10), { pos: [x, 6.6, z], c: 0xc8ccd4, m: 0.9, r: 0.25, tone: 0.2, hue: 0.1, pair: false });
-    for (let i = 0; i < 5; i++) sm.add(GEO.ico(0.5, 0), { pos: [x + Math.cos(i * 1.9) * 1.1, 9.9, z + Math.sin(i * 1.9) * 1.1], c: 0xdfeaf2, r: 0.1, e: 0.12, tone: 0.2 });
-    sm.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 6), { pos: [x + 0.3, 8.2, z], rot: [0.3, 0, 0.2], c: 0x2a3a22, r: 0.12, tone: 0.2 });
+    b.put('cooler', { pos: [x, 0, z], rot: [0, x, 0], seed: x + z });
     OCC.push([x, z, 2.2]); blobs.push({ x, y: 0, z, rx: 2.6, rz: 2.6, k: 0.5 }); props.coolers.push({ x, z, r: 2.2 });
   };
   const props = { coolers: [], pots: [] };
   cooler(AISLE - 8.2, 346); cooler(-12, PLAN.zB + 8.5); cooler(PLAN.long.x + 13.5, PLAN.long.z1 + 4); cooler(AISLE + 9.5, 512);
-  /** a big terracotta pot of bougainvillea */
-  const pot = (x, z, s = 1) => {
-    const b = fu[band(z)];
-    b.add(GEO.lathe([[0, 0], [2.4, 0], [3.4, 4.8], [3.8, 5.0], [3.8, 5.8]], 9), { pos: [x, 0, z], scale: s, c: 0x9a4a2a, c2: 0xc06a3a, r: 0.85, tone: 0.16, jit: 0.06 });
-    for (let i = 0; i < 26; i++) { const a = rd() * TAU, rr = rd() * 3.6 * s, h = (6 + rd() * 6.5) * s; leaf(fo, [x + Math.cos(a) * rr, h, z + Math.sin(a) * rr], a, -0.3 + rd() * 0.9, (2.0 + rd() * 1.4) * s, rd() < 0.5 ? 0x3f7a2a : 0x5a9a34, 0.42, 0.02); }
-    for (let i = 0; i < 22; i++) { const a = rd() * TAU, rr = rd() * 3.8 * s, h = (7 + rd() * 6) * s; fo.push([x + Math.cos(a) * rr, h, z + Math.sin(a) * rr], [rd() * 6, rd() * 6, rd() * 6], (0.9 + 0.6 * rd()) * s); fo.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: PINK[(rd() * 5) | 0], e: 0.3, r: 0.6, tone: 0.25, split: 0.12, face: [0, 10, 0] }); fo.pop(); }
-    OCC.push([x, z, 4 * s]); blobs.push({ x, y: 0, z, rx: 4.4 * s, rz: 4.4 * s, k: 0.6 }); props.pots.push({ x, z, r: 4 * s });
+  /** a big vase painted with lemons, or a plain pot: bougainvillea grows out of it */
+  const pot = (x, z, s = 1, plain = false) => {
+    const b = fu[band(z)]; if (plain) b.put('floristpot', { pos: [x, 0, z], scale: s, rot: [0, x, 0], seed: x + z }); else b.put('lemonvase', { pos: [x, 0, z], scale: s * 0.86, rot: [0, x * 0.7 + z, 0], seed: x + z });
+    fo.put('bougainbush', { pos: [x, (plain ? 5.2 : 9.6) * s, z], scale: s * 0.92, rot: [0, x + z, 0], seed: x }); OCC.push([x, z, 4 * s]); blobs.push({ x, y: 0, z, rx: 4.6 * s, rz: 4.6 * s, k: 0.6 }); props.pots.push({ x, z, r: 4 * s });
   };
   for (const z of [PIERZ[1], PIERZ[3]]) pot(ARC.x - ARC.hw - 3.2, z, 0.8);
-  pot(X0 + 5, PLAN.zB - 2, 1); pot(X0 + 5, PLAN.zD + 6, 1); pot(AISLE + 19, Z1 - 5, 0.9); pot(AISLE - 24, Z1 - 4.5, 0.8);
+  pot(X0 + 5.4, PLAN.zB - 2, 1); pot(X0 + 5.4, PLAN.zD + 6, 1, true); pot(AISLE + 19, Z1 - 5, 0.9); pot(AISLE - 24, Z1 - 4.5, 0.8);
   // the waiters' station on the arcade side, where he turns off the aisle: a dresser with stacked plates, glasses upside down, bottles, folded cloths
   { const x = ARC.x - ARC.hw - 3.4, z = PLAN.zB - 1.5, b = fu[band(z)];
-    b.add(GEO.cbox(5.6, 9.6, 17, 0.35), { pos: [x, 4.8, z], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2, jit: 0.06 }); b.add(GEO.box(6.2, 0.6, 17.6), { pos: [x, 9.9, z], c: WOOD, r: 0.6, tone: 0.15 });
-    for (let i = 0; i < 3; i++) b.add(GEO.box(0.2, 7.4, 4.9), { pos: [x - 2.85, 4.6, z - 5.6 + i * 5.6], c: 0x3a2416, tone: 0.2 });
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 6 - k * 2; i++) sm.add(GEO.cyl(1.7, 1.2, 0.22, 9), { pos: [x - 0.4, 10.3 + i * 0.26, z - 6 + k * 3.9], c: 0xf4efe6, r: 0.25, tone: 0.06 });
-    for (let i = 0; i < 6; i++) glass(sm, x + 0.9 - (i % 2) * 1.6, 10.2, z + 0.6 + (i >> 1) * 1.5, false);
-    for (let i = 0; i < 3; i++) bottleAt(sm, x - 0.6 + (i % 2) * 1.3, 10.2, z + 5.4 + i * 1.1, i);
-    sm.add(GEO.cbox(2.6, 0.9, 3.2, 0.3), { pos: [x + 0.6, 10.65, z - 2.2], c: LINEN, r: 0.85, tone: 0.08 });
-    candleAt(x - 1.2, 10.2, z + 3.6, 1); OCC.push([x, z - 5, 5], [x, z + 5, 5]); props.station = { x, z, w: 5.6, d: 17 };
+    b.put('dresser', { pos: [x, 0, z], rot: [0, -PI / 2, 0], seed: 9 });
+    plates(sm, x - 0.4, 9.95, z - 6, 8, 1.9); plates(sm, x - 0.3, 9.95, z - 2.0, 4, 1.9); sm.put('cloche', { pos: [x + 0.2, 9.95, z + 2.6], scale: 0.62, seed: 4 });
+    for (let i = 0; i < 4; i++) glass(sm, x - 1.7 + (i % 2) * 1.0, 9.95, z + 0.1 + (i >> 1) * 0.9 - 0.6, false); for (let i = 0; i < 3; i++) bottleAt(sm, x - 0.7 + (i % 2) * 1.4, 9.95, z + 5.6 + i * 1.0, i);
+    sm.put('napkin', { pos: [x - 2.3, 9.95, z - 4.0], scale: 0.8, seed: 2 });
+    candleAt(x - 1.6, 9.95, z + 4.6, 1); OCC.push([x, z - 5, 5], [x, z + 5, 5]); props.station = { x, z, w: 5.6, d: 17 };
   }
 
   // ------------------------------------------------------------------ by the hole: the barrel (his left), the fallen cheese board (his right), a crate, potted lemon trees
   { const bx = GAP.x + 11.5, bz = Z0 + 19, BS = 0.6, b = fu[0];                     // a wine barrel (a small one, 0.7 m) by the open first bay, the couple's table behind it
-    b.push([bx, 0, bz], [0, 0, 0], BS);
-    b.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 14), { pos: [0, 0, 0], rot: [0, 1.1, 0], c: 0x5a3a22, c2: WOOD, r: 0.75, tone: 0.24, jit: 0.15 });
-    for (const h of [1.6, 3.6, 9.4, 11.4]) b.add(GEO.cyl(4.6 + 0.6 * Math.sin(h / 13 * PI), 4.6 + 0.6 * Math.sin(h / 13 * PI), 0.6, 14, true), { pos: [0, h, 0], ...IRON, c: 0x2a2428 });
-    b.add(GEO.cyl(4.0, 4.0, 0.3, 14), { pos: [0, 13.05, 0], c: 0x6a4428, r: 0.8, tone: 0.2 });
-    b.add(GEO.cyl(0.5, 0.5, 1.4, 6), { pos: [-3.9, 4.6, -3.0], rot: [0, 0.65, PI / 2], c: 0x8a6a48, tone: 0.2 });         // the tap
-    b.pop();
-    for (let i = 0; i < 3; i++) sm.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 6), { pos: [bx - 1.2 + i * 1.3, 13.2 * BS, bz + (i - 1) * 1.0], c: [0x2a3a22, 0x4a1420, 0x3a2a1a][i % 3], r: 0.12, tone: 0.2 });
+    b.put('barrel', { pos: [bx, 0, bz], rot: [0, 1.1, 0], scale: BS, seed: 1 });
+    for (let i = 0; i < 3; i++) bottleAt(sm, bx - 1.3 + i * 1.35, 13 * BS - 0.5, bz + (i - 1) * 0.9, i + 1); candleAt(bx + 0.2, 13 * BS - 0.5, bz + 1.6, 1);
     OCC.push([bx, bz, 5.5 * BS]); blobs.push({ x: bx, y: 0, z: bz, rx: 6.5 * BS, rz: 6.5 * BS, k: 0.75 }); props.barrel = { x: bx, z: bz, r: 5.3 * BS };
     // a crate and a second barrel on its side, against the wall in the window aisle behind
-    b.push([66, 0, Z0 + 4.4], [0, 0.08, 0]); b.add(GEO.box(8, 6.4, 7), { pos: [0, 3.2, 0], c: 0x4a3020, tone: 0.2 }); for (let i = 0; i < 3; i++) b.add(GEO.box(8.4, 1.6, 7.4), { pos: [0, 1.0 + i * 2.2, 0], c: [WOOD, 0x8a6238, WOOD_L][i], c2: WOOD_L, r: 0.85, tone: 0.22, jit: 0.1 }); b.pop();
-    b.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 12), { pos: [76, 4.6, Z0 + 5], rot: [0, 0, PI / 2], scale: 0.85, c: 0x5a3a22, c2: WOOD, r: 0.75, tone: 0.24, jit: 0.15 });
+    crate(b, 66, 0, Z0 + 4.4, 8, 6.2, 7, 0.08, 'loaf'); b.put('barrel', { pos: [76, 4.6, Z0 + 5], rot: [0.4, 0, PI / 2], scale: 0.85, seed: 2 });
     props.crate = { x: 66, z: Z0 + 4.4 };
     // the cheese board that slid off a tray: the wedge, red grapes, crumbs, a vine leaf (on his right as he comes out)
     const cx = GAP.x - 5.4, cz = Z0 + 10.5; props.cheeseBoard = { x: cx, z: cz, r: 3.4 };      // (right of his centre line: the steering lanes only start past it, anchors.lanesFrom)
-    b.add(GEO.cbox(6.2, 0.5, 4.2, 0.2), { pos: [cx - 0.4, 0.25, cz], rot: [0, -0.35, 0.03], c: WOOD_L, c2: 0xb88a58, r: 0.7, tone: 0.14 });
-    cheeseWedge(sm, cx + 0.3, 0.5, cz + 0.2, PI - 0.9, 3.0, 2.3, 1.8, 7); cheeseWedge(sm, cx - 1.2, 0.01, cz + 2.4, 0.9, 1.6, 1.2, 0.9, 11);
-    const grape = (gx, gy, gz, n, ax = -0.85, az = -0.53) => { for (let i = 0; i < n; i++) { const a = i * 2.4, l = i / n, rr = 1.05 * (1 - l) + 0.25, px = -az, pz = ax; sm.add(GEO.ico(0.66 + 0.1 * hash(i, gx), 1), { pos: [gx + ax * l * 3.2 + px * Math.cos(a) * rr, gy + 0.7 + Math.sin(a) * rr * 0.75 + (1 - l) * 0.35, gz + az * l * 3.2 + pz * Math.cos(a) * rr], c: [0x5a0c2a, 0x7a1636, 0x4a0a24][i % 3], c2: 0xc2405e, r: 0.14, tone: 0.22, pair: false }); } sm.add(GEO.cyl(0.08, 0.1, 1.3, 3), { pos: [gx - ax * 0.5, gy + 1.5, gz - az * 0.5], rot: [0, 0, 1.2], c: 0x5a4a22, tone: 0.2 }); };
-    grape(cx - 1.2, 0.5, cz - 1.7, 16); grape(cx - 3.2, 0, cz + 0.2, 7, -0.4, 0.9);
-    crumbs(sm, cx + 0.2, 0.02, cz + 2.0, 26, 2.0, rd);
-    for (let i = 0; i < 3; i++) leaf(fo, [cx - 2.9, 1.8, cz - 1.4 + i * 0.9], 0.4 + i * 1.3, -0.3, 2.6, 0x4f8f2f, 0.5);
+    b.put('choppingboard', { pos: [cx - 0.4, 0, cz], rot: [0.02, -0.35, 0.03], scale: [1.1, 1, 1.15], seed: 3 });
+    cheeseWedge(sm, cx + 0.3, 0.42, cz + 0.2, PI - 0.9, 3.0, 2.3, 1.8); cheeseWedge(sm, cx - 1.2, 0.01, cz + 2.4, 0.9, 1.6, 1.2, 0.9);
+    sm.put('grapes', { pos: [cx - 1.9, 0.42, cz - 1.6], rot: [0, 2.4, 0], scale: 0.9, seed: 4, leaves: fo }); sm.put('olives', { pos: [cx - 3.6, 0, cz + 1.2], scale: 0.8, seed: 5 });
+    crumbs(sm, cx + 0.2, 0.02, cz + 2.0, 26, 2.0, rd); fo.put('sprig', { pos: [cx - 2.6, 0.05, cz + 2.9], rot: [0, 2.2, 0], scale: 0.7, seed: 6 });
     // a potted lemon tree in the corner by the hole (the right edge of his first frame)
     const lemon = (lx, lz, s = 1) => {
-      b.add(GEO.lathe([[0, 0], [2.6, 0], [3.6, 5.2], [4.0, 5.4], [4.0, 6.2]], 10), { pos: [lx, 0, lz], scale: s, c: 0x9a4a2a, c2: 0xc06a3a, r: 0.85, tone: 0.16, jit: 0.06 });
-      b.add(GEO.cyl(0.4, 0.55, 9 * s, 5), { pos: [lx, 10 * s, lz], c: 0x5a4030, tone: 0.2 });
-      for (let i = 0; i < 40; i++) { const a = rd() * TAU, rr = 1 + rd() * 5.5, h = (12 + rd() * 9) * s; leaf(fo, [lx + Math.cos(a) * rr * 0.6 * s, h, lz + Math.sin(a) * rr * 0.6 * s], a, -0.3 + rd() * 0.9, (2.4 + rd() * 1.6) * s, rd() < 0.5 ? 0x3f7a2a : 0x5a9a34, 0.42, 0.02); }
-      for (let i = 0; i < 6; i++) sm.add(GEO.ico(0.75, 1), { pos: [lx + (rd() - 0.5) * 7 * s, (13 + rd() * 7) * s, lz + (rd() - 0.5) * 7 * s], scale: [1, 1.2, 1], c: 0xe8c42a, r: 0.4, tone: 0.15, e: 0.1 });
+      b.put('lemonvase', { pos: [lx, 0, lz], scale: 0.8 * s, rot: [0, 0.4, 0], seed: 11 }); fo.put('lemontree', { pos: [lx, 8.4 * s, lz], scale: 0.95 * s, seed: 12 });
       OCC.push([lx, lz, 4.4 * s]); blobs.push({ x: lx, y: 0, z: lz, rx: 4.8 * s, rz: 4.8 * s, k: 0.6 });
     };
     lemon(GAP.x - 19, Z0 + 5);
@@ -578,7 +449,7 @@ export function buildDiningSet(game, X = {}) {
     bake.push({ p: [GAP.x + 2, 6, Z0 + 12], c: warm, k: 0.7, rad: 14 });
   }
   // a sideboard by the north wall, west of the service door (seen when the lens looks back)
-  { const x = -30, z = Z0 + 3.5; fu[0].add(GEO.cbox(20, 10, 6, 0.4), { pos: [x, 5, z], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2, jit: 0.08 }); for (let i = 0; i < 5; i++) sm.add(GEO.cyl(1.7, 1.2, 0.22, 10), { pos: [x - 6, 10.2 + i * 0.3, z], c: 0xf4efe6, r: 0.25 }); candleAt(x + 6, 10, z, 3); OCC.push([x, z, 9]); props.sideboard = { x, z, w: 20, d: 6 }; }
+  { const x = -30, z = Z0 + 3.5; fu[0].put('dresser', { pos: [x, 0, z], scale: [20 / 17, 1.01, 1.05], seed: 14 }); plates(sm, x - 6, 10, z, 8, 1.9); plates(sm, x - 2, 10, z + 0.3, 4, 1.9); bottleAt(sm, x + 1.4, 10, z - 0.6, 0); bottleAt(sm, x + 2.6, 10, z + 0.5, 1); candleAt(x + 6, 10, z, 3); OCC.push([x, z, 9]); props.sideboard = { x, z, w: 20, d: 6 }; }
 
   // ------------------------------------------------------------------ the haze: a few large faint warm glows in the air down the hall
   for (const [x, y, z, s, k] of [[AISLE - 6, 34, 400, 70, 0.05], [AISLE - 10, 30, 490, 80, 0.055], [AISLE, 26, 340, 50, 0.04]]) rays.glow([x, y, z], s, lin(0xffb070), k);
@@ -589,7 +460,7 @@ export function buildDiningSet(game, X = {}) {
   const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matP = makeFacetMaterial({ lit: 'probe' }), matPDS = makeFacetMaterial({ lit: 'probe', side: THREE.DoubleSide }), S1 = 'dining';      // (P: the pieces that move read the light of wherever they are)
   const root = new THREE.Group(); root.name = 'dining2'; root.visible = false;
   const meshes = {
-    floor: makeFloor(FT), alleyFloor: makeFloor(FA), sill: fl.mesh(mat, shade, { name: 'd2sill', set: S1 }), shell: sh.mesh(mat, shade, { name: 'd2shell', set: S1 }),
+    floor: makeFloor(FT), mosaic: makeFloor(FM), alleyFloor: makeFloor(FA), sill: fl.mesh(mat, shade, { name: 'd2sill', set: S1 }), shell: sh.mesh(mat, shade, { name: 'd2shell', set: S1 }),
     small: sm.mesh(mat, shade, { name: 'd2small', set: S1 }), foliage: fo.mesh(matDS, shade, { name: 'd2foliage', set: S1, kind: 'leaf' }), cloth: cl.mesh(matDS, shade, { name: 'd2cloth', set: S1 }),
   };
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); floorStandIn(fb, FA); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
@@ -608,7 +479,7 @@ export function buildDiningSet(game, X = {}) {
     { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, th: 230, lo: -34, at: 0.2 },
     { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, th: 250, lo: -40 },
     { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, th: 62, lo: 22, at: 0.1 },
-], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM));
+], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM)); root.add(paintings(pics)); Object.assign(ROOM, RM);
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
   const street = { facadeZ: Z1 + 76, people: [], lamps: [] };
@@ -632,6 +503,7 @@ export function buildDiningSet(game, X = {}) {
     const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(mirrored(sMesh)); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
   }
   const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, mirrored(fl2.mesh));
+  root.add(lampCards([...flames.map((f) => ({ x: f.x, y: f.y - 0.6, z: f.z, w: 1.5, h: 2.6, c: [6.4, 3.0, 0.8] })), ...LANT.filter(([x, , , dx]) => !(dx < 0 && x < ARC.x)).map(([x, y, z, dx, dz]) => ({ x: x + dx * 2.1, y: y - 1.6, z: z + dz * 2.1, w: 1.5, h: 3.2, c: [7, 3.4, 0.95] }))]));
   const bl = new Blobs(blobs); bl.mesh.name = 'd2blobs'; root.add(bl.mesh);
   rays.mesh.name = 'd2rays';
   scene.add(root);
@@ -647,18 +519,18 @@ export function buildDiningSet(game, X = {}) {
     m.position.set(x, o.y || 0, z); m.rotation.y = h; m.userData.home = { x, y: o.y || 0, z, h }; root.add(m); return m;
   };
   const dyn = {
-    chairs: Object.fromEntries(dynJobs.map((j) => [j.id, dynOf((b) => chair(b, j.x, j.z, j.h), j.x, j.z, j.h, { cast: true, name: 'd2chair' })])),
+    chairs: Object.fromEntries(dynJobs.map((j) => [j.id, dynOf((b) => chair(b, j.x, j.z, j.h, true), j.x, j.z, j.h, { cast: true, name: 'd2chair' })])),
     /** a loose chair anywhere (x, z, heading) */
-    chair: (x, z, h) => dynOf((b) => chair(b, x, z, h), x, z, h, { cast: true, name: 'd2chair' }),
+    chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
-    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 }); }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
+    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 }); }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
     /** small things, each its own object with its origin at its foot: at(x, y, z) is where it is built (lit) */
     plate: (x, y, z, k = 0) => dynOf((b) => plateAt(b, x, y, z, k), x, z, 0, { y, name: 'd2plate' }),
     glass: (x, y, z, wine = true) => dynOf((b) => glass(b, x, y, z, wine), x, z, 0, { y, name: 'd2glass' }),
     bottle: (x, y, z, k = 0) => dynOf((b) => bottleAt(b, x, y, z, k), x, z, 0, { y, name: 'd2bottle' }),
     vase: (x, y, z) => dynOf((b) => flowers(b, x, y, z, 0.9), x, z, 0, { y, ds: true, name: 'd2vase' }),
-    cutlery: (x, y, z, a = 0) => dynOf((b) => { b.push([x, y, z], [0, a, 0]); b.add(GEO.box(0.22, 0.08, 2.6), { pos: [0, 0.05, 0], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1 }); b.add(GEO.box(0.5, 0.08, 0.9), { pos: [0, 0.05, 1.5], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1 }); b.pop(); }, x, z, 0, { y, name: 'd2fork' }),
-    tray: (x, y, z) => dynOf((b) => { b.add(GEO.cyl(3.4, 3.2, 0.25, 14), { pos: [x, y + 0.12, z], c: 0xc8ccd4, m: 0.9, r: 0.25, tone: 0.15, hue: 0.1 }); b.add(GEO.torus(3.4, 0.14, 4, 14), { pos: [x, y + 0.26, z], rot: [PI / 2, 0, 0], c: 0xd8dce4, m: 0.9, r: 0.2 }); }, x, z, 0, { y, name: 'd2tray' }),
+    cutlery: (x, y, z, a = 0) => dynOf((b) => { b.push([x, y, z], [0, a, 0]); b.add(GEO.box(0.22, 0.08, 2.6), { pos: [0, 0.05, 0], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1, mat: 'iron' }); b.add(GEO.box(0.5, 0.08, 0.9), { pos: [0, 0.05, 1.5], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1 }); b.pop(); }, x, z, 0, { y, name: 'd2fork' }),
+    tray: (x, y, z) => dynOf((b) => { b.put('tray', { pos: [x, y, z], seed: 8 }); }, x, z, 0, { y, name: 'd2tray' }),
   };
 
   // ------------------------------------------------------------------ the anchors (the plan the game script builds on)
