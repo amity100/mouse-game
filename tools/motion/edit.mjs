@@ -212,10 +212,10 @@ export function hand(m, side, to, w = 1) {
   return m;
 }
 /** re-solves an arm in frame f for a wrist place and a hand turn; push: moves the elbow that way */
-export function armTo(m, f, side, X, W, q, push = null) {
+export function armTo(m, f, side, X, W, q, push = null, way = false) {
   const L = side ? 'R' : 'L', sg = side ? -1 : 1, iS = side ? 10 : 6, rig = m.rig, C = X.Q[2], Cp = X.P[2]; let E = X.P[iS + 1]; if (push) E = add(E, push);
   const zr = qrot(X.Q[iS], [0, 0, 1]); let sh = X.P[iS], CQ = X.Q[iS - 1], r;
-  for (let it = 0; it < 2; it++) { r = solveArm(rig, sh, CQ, W, E, zr, q, sg); const u = norm(sub(r.e, sh)), cl = clavOf(qrot(qconj(C), u), sg, m.meta.shrug ?? 1); CQ = qmul(C, cl); sh = add(add(Cp, qrot(C, rig.off[side ? 9 : 5])), qrot(CQ, rig.off[side ? 10 : 6])); E = r.e; if (it) { m.setQ(f, 'clav' + L, cl); r = solveArm(rig, sh, CQ, W, E, zr, q, sg); } }
+  for (let it = 0; it < 2; it++) { r = solveArm(rig, sh, CQ, W, E, zr, q, sg); const u = norm(sub(r.e, sh)), cl = clavOf(qrot(qconj(C), u), sg, m.meta.shrug ?? 1); CQ = qmul(C, cl); sh = add(add(Cp, qrot(C, rig.off[side ? 9 : 5])), qrot(CQ, rig.off[side ? 10 : 6])); E = way ? add(sh, push) : r.e; if (it) { m.setQ(f, 'clav' + L, cl); r = solveArm(rig, sh, CQ, W, E, zr, q, sg); } }
   m.setQ(f, 'sh' + L, r.sh); m.setQ(f, 'el' + L, r.el); m.setQ(f, 'hand' + L, r.hand);
 }
 /** after all edits: hands near the floor lie on it, not in it (where the wrist cannot bend that far back he leans on his fingers) */

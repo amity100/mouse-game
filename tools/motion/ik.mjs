@@ -17,14 +17,14 @@ export function solveArm(rig, sh, CQ, W, E, zr, hq, sg) {
   const e = mad(sh, u, A), f = norm(sub(mad(sh, tn, d), e)); let z = mad(f, u, -dot(f, u)); const lz = len(z), zb = mad(mul(pole, -1), u, dot(pole, u));
   z = norm(add(mul(norm(z), ss(0.03, 0.12, lz)), mul(norm(zb), 1.0001 - ss(0.03, 0.12, lz))));
   const Y = mul(u, -1), S = qbasis(cross(Y, z), Y, z), phi = Math.acos(clamp(dot(u, f), -1, 1)), F0 = qmul(S, qx(-phi));
-  return { sh: qmul(qconj(CQ), S), ...forearm(F0, phi, hq, sg), e, w: mad(sh, tn, d) };
+  return { sh: qmul(qconj(CQ), S), ...forearm(F0, phi, hq, sg, 0.62, rig.ext), e, w: mad(sh, tn, d) };
 }
 /** shares the hand's turn between forearm (pronation) and wrist, inside what a wrist can do */
-export function forearm(F0, phi, hq, sg, share = 0.62) {
+export function forearm(F0, phi, hq, sg, share = 0.62, ext = 1.25) {
   const rel = qmul(qconj(F0), hq), mid = -sg * 1.35; let tw = qtwist(rel, [0, 1, 0]); while (tw < mid - Math.PI) tw += 2 * Math.PI; while (tw > mid + Math.PI) tw -= 2 * Math.PI;
   const tl = clamp(tw, mid - 1.75, mid + 1.75);                                      // (-177 .. +23 degrees for a left arm)
   const sw = qlog(qmul(rel, qy(-tw)));                                               // the bend of the wrist, in the forearm's frame
-  sw[0] = clampSoft(sw[0], -1.15, 1.25); sw[2] = clampSoft(sw[2], -0.6, 0.6); sw[1] = 0;
+  sw[0] = clampSoft(sw[0], -1.15, ext); sw[2] = clampSoft(sw[2], -0.6, 0.6); sw[1] = 0;
   const t1 = tl * share, H = qmul(qexp(sw), qy(tl));
   return { el: qmul(qx(-phi), qy(t1)), hand: qmul(qy(-t1), H) };
 }

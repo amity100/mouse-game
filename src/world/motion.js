@@ -135,7 +135,8 @@ export class Mover {
     this.s = h.root.scale.x; this.ankleH = off[1] + off[HIP[0] * 3 + 1] - this.leg; if (!(this.ankleH > 0.1 && this.ankleH < 2.5)) this.ankleH = 0.066 * this.leg;
     // how the skeletons of the clips fit this body: k = its legs against theirs
     this.kind = this.leg < 6 ? 'baby' : 'adult'; this.fit = {}; for (const r of ['adult', 'baby']) { const c = CANON[r], th = -c[KNEE[0] * 3 + 1], sh = -c[ANK[0] * 3 + 1]; this.fit[r] = { c, k: this.leg / (th + sh), th, sh, hx: c[HIP[0] * 3], hy: -c[HIP[0] * 3 + 1], ank: c[1] + c[HIP[0] * 3 + 1] - th - sh }; }
-    const k = this.fit[this.kind].k, u = this.kind === 'baby' ? 0.45 : 1; this.big = k * u; this.sole = { hz: -1.3 * this.big, bz: 1.75 * this.big, tz: 2.9 * this.big }; this.handS = B.handR.scale.x; this.palm = [0, -1.6 * this.handS, 0.42 * this.handS]; this.lift = 0;
+    const k = this.fit[this.kind].k, u = this.kind === 'baby' ? 0.45 : 1; this.big = k * u; this.sole = { hz: -1.3 * this.big, bz: 1.75 * this.big, tz: 2.9 * this.big }; const hl = Math.abs((B.f1R || B.i1R)?.userData.restPos?.y || 1.42) / 1.42 || 1; this.handS = B.handR.scale.x; this.palm = [0, -1.6 * this.handS * hl, 0.42 * this.handS * hl];      // (hl: small hands are small, not scaled)
+    this.lift = 0;
     this.rings = girthOf(h, off) || [[HIPS, -0.4, 3, 2.4, 2.7], [SPINE, 0.6, 3.05, 2.55, 2.5], [CHEST, 0.9, 3.15, 2.5, 2.3], [CHEST, 2.6, 3, 2.1, 2.2]].map((r) => [r[0], ...r.slice(1).map((x) => x * this.big)]);
     this.armR = 0.96 * this.big * (this.kind === 'baby' ? 1.1 : 1); this.toe = [B.toeL || null, B.toeR || null]; this.hairB = B.hairB || null; this.fore2 = !!B.foAL; this.half = { sh: [B.shHL, B.shHR], el: [B.elHL, B.elHR], hip: [B.hipHL, B.hipHR], knee: [B.kneeHL, B.kneeHR] };
     // a body whose shoulders or trunk are built differently from the clips' skeleton: hands that touch each other or the face need help (_touch)
@@ -161,7 +162,7 @@ export class Mover {
   /** a clip by its name, or by the name of its family: then this person has his own one of it (a blow: the one that reaches as far as the target is) */
   _clip(name, dist = -1) {
     const L = this.lib, n = L.has(name) ? name : dist >= 0 ? L.pickAt(name, this.seed, dist) : L.pick(name, this.seed); if (n) return L.get(n); if (!missing.has(name)) { missing.add(name); console.warn('motion.pack has no clip ' + name); }      // (never a reason to stop the film)
-    return L.get(L.has(this.rest) ? this.rest : L.has('idle_a') ? 'idle_a' : L.names()[0]);
+    const r = this._rest(); return L.get(L.has(r) ? r : L.names()[0]);
   }
   _track(clip, o) {
     const self = this, loop = o.loop ?? clip.loop, mk = o.marker || (o.by !== undefined ? mainMark(clip) : null), tm = mk ? clip.marks[mk] : -1; if (mk && tm === undefined && !missing.size) throw new Error(`clip ${clip.name} has no mark ${mk}`);
@@ -179,7 +180,7 @@ export class Mover {
     const t = this._track(this._clip(name), { ...o, at }); this._grab(); this.over.length = 0; this.way = this.turn = this.blow = null; this.ox.fill(0); this.ov.fill(0); this.unrest = 0; this.base = t; this.took = false; const R = this.rA; t.clip.rootAt(at, R); if (t.mirror) { R[0] = -R[0]; R[2] = -R[2]; }
     const k = this.fit[t.clip.rig].k * this.s, a = o.heading ?? this.yaw, c = Math.cos(a), s = Math.sin(a), go = t.root === 'go' ? 1 : 0; this.place((o.x ?? this.x) + (R[0] * c + R[1] * s) * k * go, (o.z ?? this.z) + (-R[0] * s + R[1] * c) * k * go, a + R[2] * go); this.update(0); return t;
   }
-  _rest() { return this.rest || (this.lib.has('idle_a') ? 'idle_a' : this.lib.names()[0]); }
+  _rest() { const L = this.lib, d = this.kind === 'baby' ? 'baby_sit' : 'idle_a'; return this.rest || (L.has(d) ? d : L.names()[0]); }
   /** the moment of a clip that is most like how he is now (the legs only, or all of him) */
   _match(clip, mirror, all) {
     this._grab(); let best = 1e9, at = 0; const c = this.cur, A = this.tB, n = Math.min(60, Math.ceil(clip.dur / 0.06)), v = this.v, W = all ? NEAR : LEGS;
@@ -644,7 +645,7 @@ export class Mover {
     P[L * 3] = sx + ux * a; P[L * 3 + 1] = sy + uy * a; P[L * 3 + 2] = sz + uz * a; P[H * 3] = sx + x * d; P[H * 3 + 1] = sy + y * d; P[H * 3 + 2] = sz + z * d;
     // the hand's turn: 62% of the twist in the forearm, the bend in the wrist, all of it inside what a wrist can do
     const T = this.fq; T[0] = -Math.sin(phi / 2); T[1] = 0; T[2] = 0; T[3] = Math.cos(phi / 2); qmul(T, 4, Q, S * 4, T, 0); qimul(T, 8, T, 4, Q, H * 4); const mid = -SGN[s] * 1.35; let tw = 2 * Math.atan2(T[9], T[11]); while (tw < mid - Math.PI) tw += TAU; while (tw > mid + Math.PI) tw -= TAU; const tl = clamp(tw, mid - 1.75, mid + 1.75), t1 = tl * 0.62;
-    T[12] = 0; T[13] = Math.sin(-tw / 2); T[14] = 0; T[15] = Math.cos(-tw / 2); qmul(T, 0, T, 8, T, 12); if (T[3] < 0) { T[0] = -T[0]; T[1] = -T[1]; T[2] = -T[2]; T[3] = -T[3]; } const sn = Math.hypot(T[0], T[1], T[2]), fa = sn < 1e-8 ? 2 : 2 * Math.atan2(sn, T[3]) / sn, wx = soften(T[0] * fa, -1.15, 1.25, 0.25), wz = soften(T[2] * fa, -0.6, 0.6, 0.25);
+    T[12] = 0; T[13] = Math.sin(-tw / 2); T[14] = 0; T[15] = Math.cos(-tw / 2); qmul(T, 0, T, 8, T, 12); if (T[3] < 0) { T[0] = -T[0]; T[1] = -T[1]; T[2] = -T[2]; T[3] = -T[3]; } const sn = Math.hypot(T[0], T[1], T[2]), fa = sn < 1e-8 ? 2 : 2 * Math.atan2(sn, T[3]) / sn, wx = soften(T[0] * fa, -1.15, this.kind === 'baby' ? 1.6 : 1.25, 0.25), wz = soften(T[2] * fa, -0.6, 0.6, 0.25);
     const q = o.q, el = L * 4, ha = H * 4; q[el] = -Math.sin(phi / 2); q[el + 1] = 0; q[el + 2] = 0; q[el + 3] = Math.cos(phi / 2); post(q, el, 0, t1, 0); q[ha] = 0; q[ha + 1] = 0; q[ha + 2] = 0; q[ha + 3] = 1; post(q, ha, 0, -t1, 0); post(q, ha, wx, 0, wz); post(q, ha, 0, tl, 0); qmul(Q, el, Q, S * 4, q, el); qmul(Q, ha, Q, el, q, ha);
   }
 
