@@ -54,8 +54,9 @@ function addShapes(w, o, k) {
 }
 
 // ------------------------------------------------------------------ levels of detail
-/** how large somebody has to stand in the picture for the next finer model: distance x tan(half the lens). k: a slow phone may turn it down; most: so many fine models at once */
-export const LENS = { x: 0, y: 6, z: 0, tan: 0.6, hi: 15, mid: 42, k: 1, most: 5, tight: 1, count: 0, frame: 0, building: -1, any: false };
+/** how large somebody has to stand in the picture for the next finer model: distance x tan(half the lens). k: a slow phone may turn it down; most, some: so many fine and middle
+ *  models at once (more: only the nearer ones; few people in the picture: from further away); cut: the lens has just jumped */
+export const LENS = { x: 0, y: 6, z: 0, tan: 0.6, hi: 15, mid: 42, k: 1, most: 5, some: 9, tight: 1, wide: 1.5, count: 0, mids: 0, cut: true, frame: 0, building: -1, any: false };
 /** Everybody picks a model once the lens of THIS picture is known: scene.onBeforeRender runs after the bones have moved and before anything is sorted. (So the first
  *  picture after a cut already shows the right one, in the floor's mirror too.) */
 const WAIT = new Set();
@@ -63,7 +64,7 @@ function watch(scene) {
   if (scene.userData.people) return; scene.userData.people = true; const was = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, sc, camera, target) {
     was.call(this, renderer, sc, camera, target); const main = (camera.layers.mask & 1) > 0;
-    if (camera.isPerspectiveCamera) { const e = camera.matrixWorld.elements; LENS.x = e[12]; LENS.y = Math.abs(e[13]); LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true; if (main) { LENS.frame++; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; } }
+    if (camera.isPerspectiveCamera) { const e = camera.matrixWorld.elements; LENS.cut = Math.hypot(e[12] - LENS.x, Math.abs(e[13]) - LENS.y, e[14] - LENS.z) > 12 || !LENS.any; LENS.x = e[12]; LENS.y = Math.abs(e[13]); LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true; if (main) { LENS.frame++; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; LENS.wide = clamp(LENS.wide * (LENS.mids > LENS.some ? 0.96 : 1.01), 1, 1.5); LENS.mids = 0; } }
     for (const h of WAIT) h._pick(main); WAIT.clear();
   };
 }
@@ -165,12 +166,12 @@ export class Human {
   _pick(main) {
     let k = this.force; const e = this.root.matrixWorld.elements, s = this.opt.scale, show = this.skin.visible;
     if (k === null) {
-      const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k / (this.near || 1), h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * (this.now === 1 || this.now === 0 ? 1.08 : 1);
+      const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k / (this.near || 1), h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * LENS.wide * (this.now === 1 || this.now === 0 ? 1.08 : 1);
       k = LENS.any === false ? 1 : size < h0 && !this.lod ? 0 : size < m0 ? 1 : 2;
-      if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && LENS.building !== LENS.frame) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
-      if (k === 0 && !this.levels[0].head) k = 1; if (k === 0 && show && main) LENS.count++;
+      if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
+      if (k === 0 && !this.levels[0].head) k = 1; if (show && main) { if (k === 0) LENS.count++; if (k < 2) LENS.mids++; }
     }
-    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); }
+    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i]);
     // the floor's mirror gets the next coarser model
     for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
     this.eyeMesh.visible = show && k < 2; this.eyeMesh.layers.mask = ONLY_VIEW | (k === 0 ? ONLY_MIRROR : 0);
@@ -200,7 +201,7 @@ export class Human {
       const H = this.hand[i], held = this.gripHold ? this.gripHold[L ? 'gripL' : 'gripR'] || 0 : 0, grip = H.grip ?? Math.max(L ? p.gripL : p.gripR, held);
       this.fingersTo(i, grip, H.index ?? grip, H.thumb ?? grip, H.spread, held || this.ikOn[i] ? 0 : clamp(1.5 - Math.abs(pitch)));
       // a hand that hangs idle turns its palm to the thigh; an arm that holds something or reaches keeps it as the scene has it
-      const turn = H.turn ?? (held || this.ikOn[i] ? 0 : (0.75 + 0.45 * clamp(1.4 - Math.abs(pitch) * 1.3) * clamp(1.7 - bent * 1.1)) * (1 - 0.35 * grip));
+      const idle = held || this.ikOn[i] ? 0 : (0.75 + 0.45 * clamp(1.4 - Math.abs(pitch) * 1.3) * clamp(1.7 - bent * 1.1)) * (1 - 0.35 * grip), turn = H.turn === null ? idle : lerp(idle, H.turn, H.k ?? 1);
       a.hand.rotation.set(-H.wrist, -a.s * turn, 0, 'YXZ'); (a.hand.userData.easy ||= new THREE.Quaternion()).copy(a.hand.quaternion);
     }
     for (const l of j.legs) {
@@ -211,7 +212,7 @@ export class Human {
       const sp = this.apronSp[i]; sp.target = Math.max(0, pitch) * 0.62 + Math.min(0, pitch) * 0.12; sp.step(Math.min(dt, 0.05));
       B['apron' + S].rotation.x = -clamp(sp.x, -0.3, 1.5);
       // up on the ball of the foot: the toes stay on the floor
-      const lift = (L ? p.lLa : p.lRa) + (L ? p.lLk : p.lRk) - pitch - p.lean; B['toe' + S].rotation.x = -clamp(lift, 0, 0.8) * 0.8 * (pitch < 0.4 ? 1 : 0);
+      const lift = p.lean - pitch + (L ? p.lLk : p.lRk) - (L ? p.lLa : p.lRa); B['toe' + S].rotation.x = -clamp(lift, 0, 0.8) * 0.8 * (pitch < 0.4 ? 1 : 0);
     }
     // the belly keeps going for a moment when the body stops
     const vy = dt > 1e-4 ? (p.y - this.lastY) / dt : 0; this.lastY = p.y;
@@ -268,7 +269,6 @@ export class Human {
     }
     for (let i = 0; i < w.length; i++) w[i] = clamp(w[i], -0.2, 1.25);
     const U = this.eyeMat.userData.uniforms.uPupil, P0 = this.pupil0 ?? (this.pupil0 = U.value); U.value = P0 * clamp(pupil, 0.5, 1.3);
-    if (this.skin.visible && this.now < 2) for (let k = 0; k < 2; k++) { const L = this.levels[k]; if (L.head && (k === this.now || k === this.now + 1 || this.now < 0)) this._morph(L); }
   }
   _morph(L) { const w = this.w, o = L.w; let d = 0; for (let i = 0; i < w.length; i++) { const x = Math.abs(w[i] - o[i]); if (x > d) d = x; } if (d < 0.004) return; o.set(w); poseHead(L.mesh.geometry, L.head, w); }
 
@@ -563,6 +563,21 @@ export const HQ = {
     p[s < 0 ? 'gripR' : 'gripL'] = lerp(p[s < 0 ? 'gripR' : 'gripL'], 0.0, k);
     p.eye = lerp(p.eye, 1.6, k); p.brow = lerp(p.brow, -0.8, k);
     return p;
+  },
+  // ALARMED, ON HIS FEET: he has seen it run and does not know yet where it will go. The weight is on the back foot, hips and chest are off it, the head comes forward to look, and he
+  // cannot keep still (t). load: the side that holds something (+1 left, -1 right, 0 neither): that arm keeps it up before his shoulder, on the open palm. style: 0 a hand held out
+  // to keep it away, the other clutched to his chest; 1 both hands flung up beside the shoulders; 2 a hand to his head, the other feeling for the chair behind him.
+  // hands: human.hand, for the shapes of the hands
+  alarmed(p, k = 1, t = 0, style = 0, load = 0, hands = null) {
+    if (k <= 0) { if (hands) for (const H of hands) { H.spread = 0; H.turn = null; H.wrist = 0; H.k = 1; } return p; }
+    const m = load || (style === 1 ? -1 : 1), A = m > 0 ? 'aL' : 'aR', O = m > 0 ? 'aR' : 'aL', F = m > 0 ? 'lR' : 'lL', K = m > 0 ? 'lL' : 'lR', L = (key, v) => { p[key] = lerp(p[key], v, k); }, q = Math.sin(t * 6.1) * 0.5 + Math.sin(t * 9.7 + style) * 0.5;
+    L('y', -0.42 + 0.05 * q); L('lean', -0.13); L('bend', 0.12 + 0.02 * q); L('turn', -m * 0.24); L('twist', m * 0.12); L('tilt', -m * 0.04); L('side', m * 0.07); p.headP += 0.10 * k; p.headR += m * 0.08 * k;
+    L(F + 'p', 0.17); L(F + 'k', 0.11); L(F + 'a', -0.19); L(F + 's', 0.15); L(K + 'p', -0.21); L(K + 'k', 0.31); L(K + 'a', 0.39); L(K + 's', 0.12);
+    const arm = (N, v) => { L(N + 'p', v[0]); L(N + 'a', v[1]); L(N + 'e', v[2]); L(N + 't', N === 'aL' ? -v[3] : v[3]); if (hands) { const H = hands[N === 'aL' ? 0 : 1]; H.turn = v[4]; H.wrist = v[5] * k; H.spread = v[6] * k; H.k = k; } };
+    //              up, out, elbow, turned in | palm, wrist, spread
+    const off = [0.98 + 0.05 * q, 0.40, 0.62 - 0.08 * q, -0.12, 2.9, -0.85, 0.9], chest = [0.50, 0.24, 2.0 + 0.04 * q, 0.80, 0.9, 0.1, 0.3], up = [0.62 + 0.06 * q, 0.62, 1.95, -0.42, 2.7, -0.35, 0.95], brow = [1.62, 0.50, 2.28, -0.42, 0.5, 0.2, 0.4], back = [-0.58 + 0.05 * q, 0.42, 0.50, -0.10, 1.6, 0.3, 0.6];
+    arm(A, load ? [0.40, 0.45, 1.60 + 0.03 * q, -0.20, 0.05, -0.45, 0.45] : style === 1 ? up : style === 2 ? brow : chest); arm(O, style === 1 ? up : style === 2 && !load ? back : off);
+    p.gripL = lerp(p.gripL, 0.05, k); p.gripR = lerp(p.gripR, 0.05, k); return p;
   },
   // DOWN TO THE FLOOR: knees and hips (not the back alone): s 0..1 how deep (1 = a deep squat, the hips back over the heels),
   // f = how far the trunk tips forward over the knees (0..1), split = one foot forward (+1 left / -1 right)

@@ -5,7 +5,7 @@
 // window.sheet(spec) -> a contact sheet as a data url: { w, h, cols, cells: [{ who, pose, expr, light, spot, yaw, pitch, dist, at, eyeY, fov, lod, label, bone (at is counted from it) }] } (tools/people/sheet.cjs)
 import * as THREE from 'three';
 import { makeCast, EVERYBODY } from './cast.js';
-import { HP, hPose, LENS } from './human.js';
+import { HP, HQ, hPose, LENS } from './human.js';
 import { useProbes, LF } from '../engine/lightfield.js';
 import { FACET_LOOK, updateCharUniforms } from '../engine/charmat.js';
 
@@ -23,13 +23,18 @@ export const POSES = {
   run: (p) => { HP.run(p, 1.1, 1); p.lean += 0.3; p.bend += 0.25; p.headP -= 0.5; },
   dive: (p) => { Object.assign(p, { bend: -0.25, headP: -0.95, aLp: 2.85, aLe: 0.2, aLa: 0.25, aRp: 2.5, aRe: 0.7, aRa: 0.5, lLp: -0.1, lLk: 0.15, lRp: 0.25, lRk: 0.6, lRs: 0.35, lLa: -0.9, lRa: -0.8, gripL: 0, gripR: 0.2 }); },
   stride: (p) => { HP.stand(p, 0, 0); Object.assign(p, { y: -0.75, lean: 0.03, lLp: 0.62, lLk: 0.14, lLa: -0.1, lRp: -0.42, lRk: 0.72, lRa: 0.42, lLs: 0.04, lRs: 0.04, aLp: 0.95, aLe: 1.45, aLa: 0.35, aRp: -0.35, aRe: 0.35, aRa: 0.14, gripL: 0.05, gripR: 0.35 }); },
+  alarm0: (p, h, t) => { HP.stand(p, t); HQ.alarmed(p, 1, t, 0, 0, h.hand); },
+  alarm1: (p, h, t) => { HP.stand(p, t); HQ.alarmed(p, 1, t, 1, 0, h.hand); },
+  alarm2: (p, h, t) => { HP.stand(p, t); HQ.alarmed(p, 1, t, 2, 0, h.hand); },
+  alarmed: (p, h, t) => { HP.stand(p, t); HQ.alarmed(p, 1, t, 0, -1, h.hand); },      // (with something on his right hand)
   point: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.35, aRe: 0.15, aRa: 0.1, gripR: 1 }); },
   fist: (p) => { HP.stand(p, 0); Object.assign(p, { aRp: 1.1, aRe: 1.7, aRa: 0.4, gripR: 1, gripL: 1 }); },
 };
 const HANDS = { point: [null, { index: 0, thumb: 0.7, turn: 1.4 }], reach: [{ spread: 1, turn: 2.6 }, null], up: [{ spread: 0.8 }, { spread: 0.8 }], dive: [{ spread: 1, turn: 2.8 }, { spread: 1, turn: 2.8 }] };
 export function setPose(h, name, t = 0) {
+  for (let i = 0; i < 2; i++) Object.assign(h.hand[i], { grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0, k: 1 });
   const p = Object.assign(h.pose, hPose()); (POSES[name] || POSES.stand)(p, h, t); h.root.rotation.x = name === 'dive' ? Math.PI / 2 : 0; h.root.position.y = name === 'dive' ? 3.4 : 0;
-  for (let i = 0; i < 2; i++) Object.assign(h.hand[i], { grip: null, index: null, thumb: null, spread: 0, turn: null, wrist: 0 }, HANDS[name]?.[i] || {});
+  for (let i = 0; i < 2; i++) Object.assign(h.hand[i], HANDS[name]?.[i] || {});
 }
 
 export async function peopleView(app) {
