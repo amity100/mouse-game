@@ -113,6 +113,7 @@ static V sky(V o, V d) {
   return VOIDC;
 }
 static bool sunIn(V o, V d) { if (!SUNPORTAL) return true; V id = inv(d); for (const Portal &p : PT) { Node q; q.lo = p.lo; q.hi = p.hi; float tn; if (box(q, o, id, 1e9f, tn)) return true; } return false; }
+static V FILLC{0, 0, 0}; static float FILLD = 0;      // a soft cool light that is everywhere in the open air of a room and dies out in its corners
 static vector<V> E;          // light arriving on every triangle (both sides share it when it is two-sided)
 
 struct Res { V tot; float key; };
@@ -137,6 +138,7 @@ static V gather(V p, V n, int nr, float r1, float r2, bool final) {
     float u = (i + 0.5f) / nr, v = rad2(i); u += r1; if (u >= 1) u -= 1; v += r2; if (v >= 1) v -= 1; float q = sqrtf(u), a = 6.2831853f * v;
     V d = t * (q * cosf(a)) + b * (q * sinf(a)) + n * sqrtf(fmaxf(0, 1 - u)); Hit h = trace(p, d, 1e9f);
     if (h.i < 0) { acc += sky(p, d); continue; }
+    if (FILLD > 0) { float k = fminf(1, h.t / FILLD); acc += FILLC * (k * k * (3 - 2 * k)); }
     const Tri &tr = S[h.i]; if (dot(tr.n, d) > 0 && !(tr.fl & 2)) continue;          // the back of a one-sided wall: nothing
     acc += tr.alb * E[h.i] * 0.3183099f * BOUNCE; if (tr.fl & 1) acc += tr.emi;
   }
@@ -154,7 +156,7 @@ int main(int ac, char **av) {
     if (k == "dir") { if (fscanf(f, "%511s", s) != 1) return 1; dir = s; } else if (k == "out") { if (fscanf(f, "%511s", s) != 1) return 1; out = s; }
     else if (k == "threads") { if (fscanf(f, "%d", &NT) != 1) return 1; } else if (k == "quality") { if (fscanf(f, "%d %d %d %d", &NB, &RB, &RF, &SF) != 4) return 1; }
     else if (k == "sun") { if (fscanf(f, "%f %f %f %f %f %f %f", &SUND.x, &SUND.y, &SUND.z, &SUNC.x, &SUNC.y, &SUNC.z, &SUNA) != 7) return 1; SUND = norm(SUND); } else if (k == "sunportal") { if (fscanf(f, "%d", &SUNPORTAL) != 1) return 1; }
-    else if (k == "void") { if (fscanf(f, "%f %f %f", &VOIDC.x, &VOIDC.y, &VOIDC.z) != 3) return 1; } else if (k == "leaf") { if (fscanf(f, "%f", &LEAF) != 1) return 1; } else if (k == "bounce") { if (fscanf(f, "%f", &BOUNCE) != 1) return 1; } else if (k == "emi") { if (fscanf(f, "%f", &emi) != 1) return 1; }
+    else if (k == "void") { if (fscanf(f, "%f %f %f", &VOIDC.x, &VOIDC.y, &VOIDC.z) != 3) return 1; } else if (k == "fill") { if (fscanf(f, "%f %f %f %f", &FILLC.x, &FILLC.y, &FILLC.z, &FILLD) != 4) return 1; } else if (k == "leaf") { if (fscanf(f, "%f", &LEAF) != 1) return 1; } else if (k == "bounce") { if (fscanf(f, "%f", &BOUNCE) != 1) return 1; } else if (k == "emi") { if (fscanf(f, "%f", &emi) != 1) return 1; }
     else if (k == "keymode") { if (fscanf(f, "%d %f", &KEYMODE, &KEYREF) != 2) return 1; }
     else if (k == "light") { Light L{}; if (fscanf(f, "%f %f %f %f %f %f %f %f %f %f %f %d", &L.p.x, &L.p.y, &L.p.z, &L.c.x, &L.c.y, &L.c.z, &L.r, &L.d.x, &L.d.y, &L.d.z, &L.cone, &L.key) != 12) return 1; L.d = norm(L.d); LG.push_back(L); }
     else if (k == "portal") { Portal p; if (fscanf(f, "%f %f %f %f %f %f %f %f %f %f %f %f", &p.lo.x, &p.lo.y, &p.lo.z, &p.hi.x, &p.hi.y, &p.hi.z, &p.c.x, &p.c.y, &p.c.z, &p.c2.x, &p.c2.y, &p.c2.z) != 12) return 1; PT.push_back(p); }

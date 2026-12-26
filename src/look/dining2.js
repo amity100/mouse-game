@@ -605,10 +605,10 @@ export function buildDiningSet(game, X = {}) {
   // the evening through the windows and the door: the kitchen's own painting (fx.js backdropTex, golden-hour variant) behind the east
   // wall, beyond the terrace, and high behind the west wall
   const skyM = backdrops(M, [
-    { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, rep: 2.6 },
-    { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, rep: 2.2 },
-    { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, rep: 3 },
-]); skyM.name = 'd2sky'; root.add(mirrored(skyM));
+    { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, th: 230, lo: -34, at: 0.2 },
+    { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, th: 250, lo: -40 },
+    { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, th: 62, lo: 22, at: 0.1 },
+], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM));
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
   const street = { facadeZ: Z1 + 76, people: [], lamps: [] };

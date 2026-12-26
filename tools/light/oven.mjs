@@ -31,7 +31,7 @@ fs.writeFileSync(dir + 'pts', new Float32Array(pts));
 // ---------------------------------------------------------------- the scene file
 const v = (a) => a.map((x) => (+x).toFixed(5)).join(' '), L = [], G = PL.grid, k = Q[4];
 const gn = [0, 1, 2].map((a) => Math.max(2, Math.round((G.hi[a] - G.lo[a]) / G.cell[a]) + 1));
-L.push(`dir ${dir}`, `out ${dir}`, `threads ${thr}`, `quality ${Q.slice(0, 4).join(' ')}`, `keymode ${PL.key ?? 2} 1`, `void ${v(PL.void || [0, 0, 0])}`, `leaf ${PL.leaf ?? 0.35}`, `bounce ${PL.bounce ?? 1}`, `emi ${PL.emi ?? 1}`);
+L.push(`dir ${dir}`, `out ${dir}`, `threads ${thr}`, `quality ${Q.slice(0, 4).join(' ')}`, `keymode ${PL.key ?? 2} 1`, `void ${v(PL.void || [0, 0, 0])}`, `leaf ${PL.leaf ?? 0.35}`, `fill ${v(PL.fill || [0, 0, 0, 0])}`, `bounce ${PL.bounce ?? 1}`, `emi ${PL.emi ?? 1}`);
 if (PL.sun) L.push(`sun ${v(PL.sun.d)} ${v(PL.sun.c)} ${PL.sun.a ?? 0.03}`, `sunportal ${PL.sun.portal ?? 1}`);
 for (const l of lights) { const K = PL.lamps[l.k] || PL.lamps[l.set + '.' + l.k]; if (!K) { console.log('? lamp ' + l.k); continue; } const X = PL.lamps[l.set + '.' + l.k] || K, s = X.i * (l.i ?? 1); if (s <= 0) continue; const d = l.d || [0, -1, 0, X.cone ?? -2], c = (l.c || X.c).map((c) => c * s); L.push(`light ${v(l.p)} ${v(c)} ${l.r ?? 1} ${v(d.slice(0, 3))} ${d[3] ?? X.cone ?? -2} 1`); }
 for (const p of portals) { const K = PL.windows[p.k]; if (!K) { console.log('? window ' + p.k); continue; } L.push(`portal ${v(p.lo)} ${v(p.hi)} ${v(K[0])} ${v(K[1])}`); }

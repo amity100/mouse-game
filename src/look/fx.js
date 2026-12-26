@@ -161,11 +161,18 @@ export function backdrop(M, WIN) {
   m.material.color.setScalar(M.skyGain); m.position.set(WIN.uc - 3, 42, WIN.z - 11);
   return m;
 }
-/** the same painting behind several walls of windows, as ONE mesh: list = [{ a: [x, y, z] bottom left, b: [x, y, z] bottom right, h, rep }] (the picture repeats mirrored along a long wall) */
-export function backdrops(M, list) {
-  const t = backdropTex(M); t.wrapS = THREE.MirroredRepeatWrapping; t.needsUpdate = true;
+/** the town on the hill (tools/kit/town.py: modelled and rendered in Blender), at sunset and at night */
+const TOWN = {};
+export async function loadTown(url) { await Promise.all(['gold', 'night'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
+/** the same view behind several walls of windows, as ONE mesh: list = [{ a: [x, y, z] bottom left, b: [x, y, z] bottom right, h, lo, at }]: the town keeps its proportions, its foot is at height `lo` and its picture `th` high (default h);
+ *  above it the sky goes on, a long wall repeats it mirrored; at = where along the picture the wall begins */
+export function backdrops(M, list, which = M.night ? 'night' : 'gold') {
+  const t = TOWN[which] || backdropTex(M); const asp = TOWN[which] ? 16 / 7 : 0.96; if (!TOWN[which]) { t.wrapS = THREE.MirroredRepeatWrapping; t.needsUpdate = true; }
   const P = [], U = [], I = [];
-  list.forEach((q, i) => { const { a, b, h, rep = 1 } = q; P.push(a[0], a[1], a[2], b[0], b[1], b[2], b[0], b[1] + h, b[2], a[0], a[1] + h, a[2]); U.push(0, 0, rep, 0, rep, 1, 0, 1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  list.forEach((q, i) => {
+    const { a, b, h, th = h, lo = a[1], at = 0 } = q, w = Math.hypot(b[0] - a[0], b[2] - a[2]), rep = w / (th * asp), v0 = (a[1] - lo) / th, v1 = (a[1] + h - lo) / th;
+    P.push(a[0], a[1], a[2], b[0], b[1], b[2], b[0], b[1] + h, b[2], a[0], a[1] + h, a[2]); U.push(at, v0, at + rep, v0, at + rep, v1, at, v1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false, side: THREE.DoubleSide }));
   m.material.color.setScalar(M.skyGain); m.name = 'backdrop'; return m;

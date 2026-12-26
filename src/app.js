@@ -13,6 +13,8 @@ import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
 import { loadLight, useProbes } from './engine/lightfield.js';
 import { loadPaint } from './engine/paint.js';
+import { loadKit } from './look/kit.js';
+import { loadTown } from './look/fx.js';
 import { MotionLibrary } from './world/motion.js';
 import { Mirror, MIRROR_LAYER } from './look/floor.js';
 import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
@@ -49,7 +51,7 @@ export class App {
     const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL((window.__lightUrl || 'light/*.bin').replace('*', n), document.baseURI).href).catch((e) => console.warn(e.message))));
     // everything there is to load, all at once: the models, the hero (tools/rat), the people (tools/people), how people move (recorded: world/motion.js), the light
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));
-    this.models = new Models(); await Promise.all(['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))); await lit; await painted; this.motion = await moves; useProbes('kitchen');
+    this.models = new Models(); await Promise.all([loadKit(pack('kit')), loadTown(new URL(window.__townUrl || 'town/*.webp', document.baseURI).href), ...['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))]); await lit; await painted; this.motion = await moves; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -158,6 +160,7 @@ export class App {
     if (this.params.has('rat')) return (await import('./world/rat/viewer.js')).ratViewer(this);      // preview only (?rat=<state|all>&nogame=1): the hero, src/world/rat. Normal play never loads it.
     if (this.params.has('alley')) return (await import('./look/alleypreview.js')).alleyPreview(this);      // preview only (?alley=ref|door|roof&nogame=1): the alley set, src/look/alley.js
     if (this.params.has('dining')) return (await import('./look/diningpreview.js')).diningPreview(this);      // preview only (?dining=...&nogame=1): the new dining hall, src/look/dining2.js. Normal play never loads it.
+    if (this.params.has('kit')) return (await import('./look/kit.js')).kitView(this);      // viewer only (?kit=all|names&nogame=1): the things modelled in Blender
     if (this.params.has('people')) return (await import('./world/peopleview.js')).peopleView(this);      // viewer only (?people=all&nogame=1): the cast, src/world/peopleview.js
     if (this.params.has('motion')) return (await import('./world/motionview.js')).motionPreview(this);      // preview only (?motion=<clip|all>&body=chef&nogame=1): the recorded movements, src/world/motion.js
     if (this.lookdev) return this.lookdev.start();

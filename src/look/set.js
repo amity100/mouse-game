@@ -9,7 +9,7 @@
 // furniture and characters), a violet sky fill and three roaming practicals, so the characters stand in the same light.
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
-import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
+import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { OVEN as BAKE, ovenWin } from './facet.js';
@@ -37,6 +37,7 @@ const EWIN = [-25, 4].map((z) => ({ uc: z, hw: 7, sill: 20, vA: 34.5 }));
 const NWIN = [{ uc: -88, hw: 8, sill: 20, vA: 33 }];
 const PASSA = [-82.5, -47.5, -12.5, 22.5].map((x) => ({ uc: x, hw: 14.5, sill: PS.top, vA: 19 }));
 const DOORA = { uc: (L.door.x0 + L.door.x1) / 2, hw: 7, sill: 0, vA: 23 };
+const CWIN = [64, 93].map((z) => ({ uc: z, hw: 4.6, sill: 13.5, vA: 25 })), CEIN = [50, 74, 121].map((z) => ({ uc: z, hw: 4.8, sill: 13.5, vA: 25 }));          // the corridor's
 const OVEN = { x: 79, uc: -59, hw: 6.5, sill: 12, vA: 17, z0: -72, z1: -46 };
 const CAUL = { x: -99, z: 1.5, k: 0.95 };
 const BEAMS = []; for (let x = R.x0 + 12; x < R.x1 - 4; x += 19.6) BEAMS.push(x);
@@ -102,24 +103,7 @@ export function buildSet(M = MOOD) {
   const tl = (k) => ({ c: [0x6f6a50, 0x4a7a6e, 0x5a6a52][k % 3], c2: [TEAL, TEAL_D, 0x4a968a][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
 
   // ------------------------------------------------------------------ small props
-  const pot = (b, x, y, z, r, h, o = COPPER) => b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.04, h * 0.5], [r * 1.08, h], [r * 1.16, h * 1.04]], 16), { pos: [x, y, z], rot: [0, x, 0], ...o, jit: 0.06 });
-  const jr = (b, x, y, z, r, h, c) => { b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.06, h * 0.6], [r * 0.6, h * 0.9], [r * 0.6, h]], 11), { pos: [x, y, z], rot: [0, x, 0], c, r: 0.22, tone: 0.2, jit: 0.03 }); b.add(GEO.cyl(r * 0.7, r * 0.7, h * 0.12, 11), { pos: [x, y + h * 1.04, z], c: 0xb88a4a, r: 0.5, tone: 0.15 }); };
-  const stack = (b, x, y, z, n, r = 2.1, caps = false) => { for (let i = 0; i < n; i++) b.add(GEO.cyl(r, r * 0.55, 0.3, 14, !caps && i < n - 1), { pos: [x + 0.08 * Math.sin(i * 2.3), y + 0.17 + i * 0.36, z + 0.08 * Math.cos(i * 1.7)], rot: [0, i * 0.5, 0], c: 0xece4d6, r: 0.28, tone: 0.1 }); };
-  const basket = (b, x, y, z, s = 1, c = 0xb81a14, c2 = 0xe8392a, d = 1) => {          // (d: how round the fruit is - 2 near the runway, where the camera passes close)
-    b.add(GEO.lathe([[0, 0], [2.3, 0], [3.3, 2.1], [3.45, 2.2]], 14), { pos: [x, y, z], scale: s, c: 0x8a5a2a, c2: 0xb88a4a, r: 0.8, tone: 0.3, jit: 0.08 });
-    for (let i = 0; i < 7; i++) { const a = i * 1.05, rr = i < 6 ? 1.9 : 0; b.add(GEO.ico(1.0 * s, d), { pos: [x + Math.cos(a) * rr * s, y + (2.3 + (i < 6 ? 0 : 0.9)) * s, z + Math.sin(a) * rr * s], rot: [i, i * 2, 0], scale: [1, 0.88, 1], c, c2, r: 0.2, tone: 0.16, pair: false }); }
-  };
-  const crate = (b, x, y, z, w, h, d, ry = 0) => {
-    b.push([x, y, z], [0, ry, 0]); b.add(GEO.box(w - 0.5, h - 0.4, d - 0.5), { pos: [0, h / 2, 0], c: 0x4a3020, tone: 0.2 });
-    for (let i = 0; i < 3; i++) b.add(GEO.box(w, h * 0.25, d), { pos: [0, h * (0.17 + 0.33 * i), 0], c: [WOOD, 0x8a6238, WOOD_L][(i + ((x * 7) | 0) + 30) % 3], c2: WOOD_L, r: 0.85, tone: 0.22, jit: 0.12 });
-    b.pop();
-  };
-  const sack = (b, x, y, z, s = 1, ry = 0) => { b.add(GEO.ico(1, 2), { pos: [x, y + 2.7 * s, z], rot: [0, ry, 0.1], scale: [2.7 * s, 3.0 * s, 2.1 * s], c: 0x7a6040, c2: 0xb09468, r: 0.9, tone: 0.16, jit: 0.28 * s, pair: false }); b.add(GEO.cone(0.8 * s, 1.4 * s, 9), { pos: [x, y + 5.9 * s, z], c: 0xc4ae84, r: 0.9, tone: 0.15 }); };
-  const barrel = (b, x, y, z, s = 1) => { b.add(GEO.lathe([[0, 0], [4.2, 0], [5.2, 5], [5.2, 8], [4.2, 13], [0, 13]], 15), { pos: [x, y, z], rot: [0, x, 0], scale: s, c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.24, jit: 0.15 }); for (const h of [3.4, 9.6]) b.add(GEO.cyl(5.0 * s, 5.0 * s, 0.7 * s, 15, true), { pos: [x, y + h * s, z], rot: [0, x, 0], ...IRON }); };
-  const ladle = (b, x, y, z) => { b.add(GEO.box(0.3, 5.5, 0.2), { pos: [x, y - 2.9, z], rot: [0, 0, 0.06], ...STEEL }); b.add(GEO.lathe([[0, 0], [0.8, 0.2], [1.1, 0.9]], 11), { pos: [x - 0.2, y - 6.4, z], rot: [1.2, 0, 0], ...COPPER }); };
-  const braid = (b, x, y, z, n = 7) => { b.add(GEO.box(0.2, n * 0.95 + 1, 0.2), { pos: [x, y - n * 0.47, z], c: 0xb8a070, tone: 0.1 }); for (let i = 0; i < n; i++) b.add(GEO.ico(0.78, 1), { pos: [x + Math.sin(i * 2.4) * 0.6, y - 1.2 - i * 0.95, z + Math.cos(i * 2.4) * 0.6], rot: [i, i * 1.3, 0], scale: [1, 1.15, 1], c: i % 2 ? 0xd9c4dc : 0xf4ecee, c2: 0xfaf4ee, r: 0.4, tone: 0.1, pair: false }); };
-  const chilli = (b, x, y, z, n = 13) => { for (let i = 0; i < n; i++) { const a = i * 2.4; b.add(GEO.cone(0.32, 2.3, 6), { pos: [x + Math.cos(a) * 0.55, y - 1.4 - i * 0.44, z + Math.sin(a) * 0.55], rot: [Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], c: i % 3 ? 0xc81e14 : 0xe0401a, r: 0.25, tone: 0.2 }); } };
-  const loaf = (b, x, y, z, ry = 0) => b.add(GEO.ico(1, 2), { pos: [x, y + 0.8, z], rot: [0, ry, 0], scale: [2.2, 0.95, 1.1], c: 0x9a5a26, c2: 0xd9a253, r: 0.8, tone: 0.16, jit: 0.1, pair: false });
+  ROOM.x = -12; ROOM.z = -28; ROOM.dir = null;
   /** a row of jars, bottles, copper and plates between two floor points */
   const dress = (b, a, c, y, step = 2.9) => {
     const n = Math.floor(Math.hypot(c[0] - a[0], c[1] - a[1]) / step);
@@ -132,10 +116,7 @@ export function buildSet(M = MOOD) {
   /** pendant lamp: (x, y, z) is the bulb; it paints its pool into the set, mirrors in the floor and is a practical for the light rig */
   const lampAt = (b, x, y, z, top, o = {}) => {
     const cp = o.copper !== false;
-    b.add(GEO.lathe([[0.4, 3.0], [1.0, 2.4], [3.2, 0.35], [3.5, 0]], 14), { pos: [x, y - 0.7, z], c: cp ? 0x7a3c20 : 0x241f2a, c2: cp ? 0xb86a3c : 0x3a3038, m: 1, r: 0.4, tone: 0.3, pair: false, jit: 0.07 });
-    b.add(GEO.lathe([[3.4, 0.02], [0.95, 2.3], [0.2, 2.8]], 14), { pos: [x, y - 0.7, z], c: 0xa85424, c2: 0xd08040, e: 1.5, r: 0.8, tone: 0.25, pair: false, jit: 0.05 });       // the lit inside of the shade
-    b.add(GEO.ico(0.55, 0), { pos: [x, y, z], c: 0xffd9a0, e: 14, tone: 0.05 });
-    b.add(GEO.box(0.16, top - y - 2.3, 0.16), { pos: [x, (top + y + 2.3) / 2, z], c: 0x1c1a20, tone: 0 });
+    lampShade(b, x, y, z, top, cp);
     const k = o.k ?? 1;
     bake.push({ p: [x, y - 1, z], c: warm, k: 0.55 * k, rad: 11 }, { p: [x, y + 3, z], c: warm, k: 0.2 * k, rad: 13 }); wet.push({ p: [x, y, z], r: 1.5, c: lin(0xffa040, 2.6 * k) });
     oven('kitchen', 'lamp', [x, y - 0.1, z], k, { r: 0.9 });
@@ -145,9 +126,7 @@ export function buildSet(M = MOOD) {
   /** a wall lantern: an iron cage round a glowing core, its pool of light baked on the masonry (dx, dz: the side it hangs out to) */
   const lanternAt = (b, x, y, z, dx, dz, k = 1, group = false) => {
     const px = x + dx * 1.7, pz = z + dz * 1.7;
-    b.add(GEO.box(dx ? 2.2 : 0.3, 0.3, dz ? 2.2 : 0.3), { pos: [x + dx * 0.9, y + 2.4, z + dz * 0.9], ...IRON });
-    b.add(GEO.cyl(0.9, 1.25, 2.6, 5, true), { pos: [px, y, pz], c: 0xffb060, e: 2.2, r: 0.6, tone: 0.3, pair: false }); b.add(GEO.ico(0.5, 0), { pos: [px, y, pz], c: 0xffd9a0, e: 12, tone: 0.05 });
-    b.add(GEO.cone(1.7, 1.3, 5), { pos: [px, y + 1.95, pz], ...IRON }); b.add(GEO.cyl(1.3, 1.0, 0.35, 5), { pos: [px, y - 1.45, pz], ...IRON });
+    lanternOn(b, px, y, pz, dx, dz, 0.92);
     bake.push({ p: [px + dx * 1.2, y - 0.5, pz + dz * 1.2], c: warm, k: 1.5 * k, rad: 10 }); wet.push({ p: [px, y, pz], r: 1.6, c: lin(0xffa040, 2.4) }); rays.glow([px, y, pz], 8, wc, 0.16); oven(group === 'corr' ? 'corridor' : 'kitchen', 'lantern', [px, y, pz], k, { r: 1.0 });
     if (group !== false) fx.practicals.push({ x: px + dx * 2, y: y - 1, z: pz + dz * 2, color: 0xffc890, intensity: 210 * k, flicker: 0.1, keep: true, group });
   };
@@ -179,16 +158,20 @@ export function buildSet(M = MOOD) {
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
-    blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.68), rowH: 4.4, minW: 6, maxW: 11, pal: STONE, relief: 0.5, seed });
-    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.68), rowH: 3.9, minW: 5.5, maxW: 10.5, pal: MASON, relief: 0.4, seed: seed + 1 });
+    blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.78), rowH: 4.4, minW: 6, maxW: 11, pal: STONE, relief: 0.5, seed });
+    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.78), rowH: 3.9, minW: 5.5, maxW: 10.5, pal: MASON, relief: 0.4, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
   wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
-  const frame = (map, w) => {            // dark mullions against the sky
-    const d = -3.6, o = { c: 0x14101a, r: 0.6, tone: 0.1 }, bar = (u0, v0, u1, v1) => sh.quad(map(u0, v0, d), map(u1, v0, d), map(u1, v1, d), map(u0, v1, d), o);
-    bar(w.uc - 0.3, w.sill, w.uc + 0.3, w.vA + w.hw);
-    for (const k of [-0.5, 0.5]) bar(w.uc + k * w.hw - 0.22, w.sill, w.uc + k * w.hw + 0.22, w.vA + w.hw * 0.86);
-    for (let v = w.sill + 5.8; v < w.vA + 0.1; v += 5.8) bar(w.uc - w.hw, v - 0.22, w.uc + w.hw, v + 0.22);
+  const frame = (map, w, sh_ = sh, D = -3.4) => {            // iron bars with a depth of their own: uprights, cross bars, and the fan in the arch
+    const o = { c: 0x2c2430, r: 0.5, m: 0.5, tone: 0.12, mat: 'iron', edge: 1 }, bar = (u0, v0, u1, v1, t = 0.2, dp = 0.55) => {
+      const l = Math.hypot(u1 - u0, v1 - v0) || 1, pu = -(v1 - v0) / l * t, pv = (u1 - u0) / l * t, q = (s, k, d) => map((k ? u1 : u0) + pu * s, (k ? v1 : v0) + pv * s, d);
+      sh_.quad(q(-1, 0, D), q(-1, 1, D), q(1, 1, D), q(1, 0, D), o); for (const s of [-1, 1]) sh_.quad(q(s, 0, D), q(s, 1, D), q(s, 1, D - dp), q(s, 0, D - dp), { ...o, face: q(s * 40, 0.5, D + 8) });
+    };
+    const arc = (r, t, n) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI, c = (i + 1) / n * Math.PI; bar(w.uc + Math.cos(a) * r, w.vA + Math.sin(a) * r, w.uc + Math.cos(c) * r, w.vA + Math.sin(c) * r, t); } };
+    for (const k of [-0.5, 0, 0.5]) bar(w.uc + k * w.hw, w.sill, w.uc + k * w.hw, w.vA, k ? 0.17 : 0.26); for (let v = w.sill + 0.25; v < w.vA - 2; v += 4.4) bar(w.uc - w.hw, v, w.uc + w.hw, v, 0.17);
+    bar(w.uc - w.hw, w.vA, w.uc + w.hw, w.vA, 0.28); arc(w.hw * 0.5, 0.17, 8); arc(w.hw - 0.15, 0.24, 14); for (const u of [-1, 1]) bar(w.uc + u * (w.hw - 0.15), w.sill, w.uc + u * (w.hw - 0.15), w.vA, 0.22);
+    for (let i = 1; i < 6; i++) { const a = i / 6 * Math.PI, r0 = i === 3 ? 0 : w.hw * 0.5; bar(w.uc + Math.cos(a) * r0, w.vA + Math.sin(a) * r0, w.uc + Math.cos(a) * w.hw, w.vA + Math.sin(a) * w.hw, 0.17); }
   };
   const win = (map, w, seed, alongZ, sun) => {
     arch(sh, map, w, { ring: 3.4, depth: 5, proud: 0.8, pal: STONE, n: 9, seed }); frame(map, w);
@@ -248,8 +231,7 @@ export function buildSet(M = MOOD) {
       pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 4.4, z: HC + 2.9, rate: 1.6, size: 2.2 });
       if (FLAME.includes(i)) {
         const px = x + 2.9, pz = HC - 2.8;
-        sm.add(GEO.lathe([[0, 0], [2.4, 0], [3.1, 1.1]], 16), { pos: [px, T + 0.4, pz], ...COPPER, jit: 0.06 }); sm.add(GEO.lathe([[3.0, 1.1], [2.3, 0.12], [0, 0.12]], 16), { pos: [px, T + 0.4, pz], c: 0x4a2a1a, m: 0.6, r: 0.4, e: 0.5 });
-        sm.add(GEO.box(4.6, 0.4, 0.6), { pos: [px - 0.6, T + 1.5, pz + 4.4], rot: [0, 1.4, 0.1], ...IRON, c: 0x4a3a34 });
+        sm.put('skillet', { pos: [px, T + 0.55, pz], rot: [0, 1.4 + 0.5 * Math.sin(i), 0], scale: 1.22, metal: i % 3 ? undefined : 0x8a5a40 });
         fireAt(px, T + 0.7, pz, 6, 1.7, { h: 2.2, flare: i === 5 || i === 10 });
       } else pot(sm, x + 2.9, T + 0.4, HC - 2.8, 1.8, 2.4, COPPER);
     } else {
@@ -279,8 +261,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ the long prep table: pale stone top (the runway), teal frame, a loaded lower shelf
   { // planks along the table; every plank is a chain of short boxes, so that the lamps' pools show on it
-    for (let i = 0; i < 60; i++) rd(); const wr = rng(6021), x0 = A.x0 - 0.3, w = (A.x1 - A.x0 + 0.6) / 24, rows = 7, z0 = A.z0 - 0.3, d = (A.z1 - A.z0 + 0.6) / rows;
-    for (let j = 0; j < rows; j++) { let c = BLOCK[(wr() * 6) | 0], left = 3 + ((wr() * 5) | 0), dy = 0; for (let i = 0; i < 24; i++) { const cut = --left <= 0; big.add(GEO.box(w - (cut ? 0.1 : 0), 1.3, d - 0.09), { pos: [x0 + w * (i + 0.5) - (cut ? 0.05 : 0), A.top - 0.65 + dy, z0 + d * (j + 0.5)], c, r: 0.42, tone: 0.1, jit: 0 }); if (cut) { c = BLOCK[(wr() * 6) | 0]; left = 4 + ((wr() * 5) | 0); dy = -wr() * 0.05; } } }
+    for (let i = 0; i < 60; i++) rd(); big.boards(A.x0 - 0.3, A.x1 + 0.3, A.z0 - 0.3, A.z1 + 0.3, A.top, { pal: BLOCK, rows: 7, rd: rng(6021), cuts: 4, th: 1.3, r: 0.38 });
   }
   for (let i = 0; i <= 6; i++) for (const z of [A.z0 + 1.3, A.z1 - 1.3]) big.add(GEO.cbox(1.9, 11.8, 1.9, 0.3), { pos: [A.x0 + 1.4 + i * (A.x1 - A.x0 - 2.8) / 6, 5.9, z], ...tl(i) });
   for (let i = 0; i < 6; i++) {
@@ -297,8 +278,8 @@ export function buildSet(M = MOOD) {
     const y = A.top;
     if (k < 0.16) basket(sm, x, y, z, 0.8, undefined, undefined, 2); else if (k < 0.3) { bottle(sm, x - 0.8, y, z, 0xb8a02a, 1.15, 0.4); bottle(sm, x + 0.6, y, z + 0.6 * s, 0x3a5a2a, 1.0, 0.05); jr(sm, x + 1.9, y, z, 0.8, 2.2, JARC[(rd() * 8) | 0]); }
     else if (k < 0.42) basilPot(sm, fo, x, y, z, 0.62, rd); else if (k < 0.54) stack(sm, x, y, z, 6, 1.8, true); else if (k < 0.66) { loaf(sm, x - 0.9, y, z, 0.3); loaf(sm, x + 1.6, y, z + 0.5 * s, -0.5); }
-    else if (k < 0.78) { sm.add(GEO.cbox(5, 0.4, 3.2, 0.12), { pos: [x, y + 0.2, z], rot: [0, 0.1, 0], c: WOOD_L, r: 0.7, tone: 0.12 }); cheeseWedge(sm, x - 1.2, y + 0.4, z - 0.6, 0.6, 2.4, 1.8, 1.3, (x | 0) + 40); }
-    else if (k < 0.9) pot(sm, x, y, z, 1.7, 2.2); else for (let i = 0; i < 4; i++) sm.add(GEO.ico(0.75 + 0.3 * rd(), 2), { pos: [x - 1.5 + i * 1.1, y + 0.75, z + (rd() - 0.5)], rot: [rd(), rd(), 0], c: [0x4f8f2f, 0x86b03a, 0xe0a82a, 0x7a2a5a][i % 4], r: 0.5, tone: 0.25, pair: false });
+    else if (k < 0.78) { sm.put('slice', { pos: [x, y, z], rot: [0, x, 0], scale: [0.62, 0.5, 0.52] }); cheeseWedge(sm, x - 1.5, y + 0.46, z - 0.3, 0.35, 2.7, 2.2, 1.7); sm.put('cheesebit', { pos: [x - 1.6, y + 0.46, z + 0.8], rot: [0, 1, 0], scale: 0.6 }); sm.put('crumbs', { pos: [x - 0.6, y + 0.46, z + 0.9], scale: 0.7 }); }
+    else if (k < 0.9) pot(sm, x, y, z, 1.7, 2.2); else for (let i = 0; i < 4; i++) { const q = 0.8 + 0.25 * rd(); sm.put(['onion', 'garlic', 'lemon', 'tomato'][i], { pos: [x - 2 + i * 1.5, y, z + (rd() - 0.5)], rot: [0.2 * rd(), rd() * 6, 0], scale: q, leaves: fo }); }
   };
   for (let x = A.x0 + 9; x < A.x1 - 15; x += 6.2) {
     if (Math.abs(x + 12) > 8.5 && Math.abs(x - 27) > 9.5) topItem(x + (rd() - 0.5), A.z0 + 2.4, rd(), 1);          // (stations of src/world/crowd.js: chop x = -12, pastry x = 27)
@@ -307,7 +288,7 @@ export function buildSet(M = MOOD) {
   for (const z of [L.tableZ - 4.7, L.tableZ + 4.7]) rail(-42, 54, 36.4, z, 4.2, true);          // (high and light: from the table camera they must not fill the top of the frame)
 
   // ------------------------------------------------------------------ the pasta counter: a teal cabinet with open plate shelves, pale stone top
-  slabs(big, BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, 1.1, 18, 2);
+  for (let i = 0; i < 36; i++) rd(); big.boards(BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, { pal: BLOCK, rows: 5, rd: rng(6022), cuts: 3, th: 1.4, r: 0.4 });
   for (let i = 0; i < 5; i++) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x2a2826, tone: 0.12 });
   big.add(GEO.box(BC.x1 - BC.x0 - 1, 0.9, BC.z1 - BC.z0 - 1), { pos: [(BC.x0 + BC.x1) / 2, 0.45, (BC.z0 + BC.z1) / 2], c: 0x1d1512, tone: 0.1 });
   for (let i = 0; i <= 14; i++) for (const [zf, s] of [[BC.z0, -1], [BC.z1, 1]]) {
@@ -321,9 +302,10 @@ export function buildSet(M = MOOD) {
   for (let x = BC.x0 + 6; x < BC.x1 - 5; x += 8.5) {            // on top: kept on the north half (the scripted things fall from the south edge)
     const z = BC.z0 + 3.6 + (rd() - 0.5) * 2, k = rd(), y = BC.top;
     if (k < 0.2) basket(sm, x, y, z, 0.9); else if (k < 0.38) { stack(sm, x, y, z, 8, 2.0, true); pot(sm, x + 3.2, y, z, 1.4, 1.8); } else if (k < 0.54) basilPot(sm, fo, x, y, z, 0.7, rd); else if (k < 0.7) { bottle(sm, x, y, z, 0xb8a02a, 1.2, 0.4); bottle(sm, x + 1.4, y, z + 0.5, 0x6a2a2a, 1.05, 0.05); jr(sm, x - 1.6, y, z, 0.9, 2.6, JARC[(rd() * 8) | 0]); }
-    else if (k < 0.85) { crate(sm, x, y, z, 5, 2.6, 5, (rd() - 0.5) * 0.4); for (let i = 0; i < 5; i++) sm.add(GEO.ico(0.85, 0), { pos: [x - 1.4 + (i % 3) * 1.4, y + 2.9, z - 0.8 + ((i / 3) | 0) * 1.5], rot: [i, i, 0], c: 0xd9b04a, c2: 0xe8c85a, r: 0.5, tone: 0.2, pair: false }); } else { sack(sm, x, y, z, 0.6, rd() * 3); loaf(sm, x + 3, y, z, 0.4); }
+    else if (k < 0.85) { crate(sm, x, y, z, 5, 2.6, 5, (rd() - 0.5) * 0.4); } else { sack(sm, x, y, z, 0.6, rd() * 3); loaf(sm, x + 3, y, z, 0.4); }
   }
   rail(-46, 42, 32.6, BC.z0 + 4);
+  for (const [x, z, s, k] of [[BC.x0 + 14, BC.z0 - 0.6, -1, 'towel'], [BC.x0 + 47, BC.z0 - 0.6, -1, 'towelred'], [BC.x0 + 80, BC.z0 - 0.6, -1, 'towel'], [BC.x0 + 26, BC.z1 + 0.6, 1, 'towel'], [BC.x0 + 62, BC.z1 + 0.6, 1, 'towelred'], [BC.x0 + 92, BC.z1 + 0.6, 1, 'towel']]) towel(sm, x, BC.top, z, 0, s, k);
 
   // ------------------------------------------------------------------ the pass: a teal counter under the arcade, lamps in the arches
   slabs(big, PS.x0, PS.x1, PS.z0 - 0.4, PS.z1 + 2.4, PS.top, 1.1, 24, 2);
@@ -338,6 +320,9 @@ export function buildSet(M = MOOD) {
     const q = (a, c) => [-67 + a * 1.25 + 0.12 * Math.sin(c * 1.7), c < 2 ? PS.top + 0.08 : PS.top - (c - 2) * 1.5, c < 2 ? PS.z0 + 2.2 - c * 1.5 : PS.z0 - 1.15 - 0.14 * Math.sin(a * 2.2 + c)], u = (a, c) => [a * 0.75, c * 0.75];
     cl.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), { c: 0xffffff, r: 0.9, tone: 0.1, split: 0.06, uv: [u(i, j), u(i + 1, j), u(i + 1, j + 1), u(i, j + 1)] });
   }
+
+  for (const [x, k] of [[-96, 'towel'], [-36, 'gingham'], [-2, 'towelred'], [34, 'towel']]) towel(sm, x, PS.top, PS.z0 - 0.4, 0, -1, k);
+  for (const i of [2, 5, 8]) towel(sm, HOT.x0 + 9 + i * 12.2, 9.2, HZ1 + 1.0, 0, 1, i === 5 ? 'towelred' : 'towel', 0.8);
 
   // ------------------------------------------------------------------ east end: the dish counter under the windows, the brick oven, a dresser on the pier between them
   for (let i = 0; i < 4; i++) { big.add(GEO.cbox(11.4, 1.1, 9.95, 0.25), { pos: [82.4, 12.45, -29 + i * 10], c: STN[i], r: 0.5, tone: 0.1, jit: 0 }); big.add(GEO.cbox(10.2, 11.7, 9.9, 0.3), { pos: [82.9, 5.9, -29 + i * 10], ...tl(i) }); for (let k = 0; k < 4; k++) sm.add(GEO.cbox(0.5, 9.4, 2.3, 0.15), { pos: [77.6, 6.2, -32.7 + i * 10 + k * 2.47], ...tl(i + k + 1) }); }
@@ -378,24 +363,21 @@ export function buildSet(M = MOOD) {
     const C = CAUL; big.push([C.x, 0, C.z], null, C.k); sm.push([C.x, 0, C.z], null, C.k);
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2; big.add(GEO.cbox(3.6, 2.0 + 0.5 * rd(), 2.2, 0.4), { pos: [Math.cos(a) * 6.0, 1.0, Math.sin(a) * 6.0], rot: [0, -a + 1.57, 0], c: STONE[(rd() * 5) | 0], r: 0.85, tone: 0.14, jit: 0.2 }); }
     sm.add(GEO.cyl(5.0, 5.0, 0.5, 9), { pos: [0, 0.6, 0], c: 0xff5a1a, e: 2.2, tone: 0.5, pair: false, jit: 0.2 });
-    big.add(GEO.lathe([[0, 2.5], [4.0, 2.55], [6.0, 2.9], [6.9, 3.6], [7.25, 4.6], [7.36, 5.8], [7.4, 7.0], [7.4, 8.2], [7.38, 9.4], [7.3, 10.6]], 28), { c: 0x8a4a2c, c2: 0xd88a5a, m: 1, r: 0.3, tone: 0.12, hue: 0.1, pair: false, jit: 0.1 });
-    sm.add(GEO.torus(7.3, 0.6, 5, 20), { pos: [0, 10.7, 0], rot: [1.5708, 0, 0], c: 0xf0aa7c, m: 1, r: 0.22, tone: 0.16, hue: 0.1, e: 0.1 });
-    sm.add(GEO.lathe([[6.9, 10.7], [6.4, 9.8], [0, 9.5]], 12), { c: 0x9a3a16, c2: 0x5a2410, m: 0.2, r: 0.3, tone: 0.25, e: 0.06 });
-    for (const a of [0.95, -2.3]) { sm.push([Math.cos(a) * 7.45, 8.6, Math.sin(a) * 7.45], [0, 1.5708 - a, 0]); sm.add(GEO.torus(2.2, 0.42, 5, 9, Math.PI), { rot: [1.95, 0, 0], c: 0xf0a878, m: 1, r: 0.28, tone: 0.16, hue: 0.1, pair: false }); sm.pop(); }
+    big.put('cauldron', { rot: [0, 0.62, 0] });
     for (let i = 0; i < 3; i++) sm.add(GEO.box(0.9, 2.6, 0.9), { pos: [Math.cos(i * 2.09 + 0.5) * 4.6, 1.4, Math.sin(i * 2.09 + 0.5) * 4.6], ...IRON });
     big.pop(); sm.pop();
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fires.push({ x: C.x + Math.cos(a) * 5.9 * C.k, y: 0.7, z: C.z + Math.sin(a) * 5.9 * C.k, s: 0.8, h: 1.4 }); }
     bake.push({ p: [C.x, 1.0, C.z], c: fire, k: 0.8, rad: 8 }, { p: [C.x + 6, 2, C.z - 5], c: fire, k: 0.5, rad: 7 }); wet.push({ p: [C.x + 3, 1.5, C.z - 4], r: 3, c: lin(0xff5a18, 2.2) }); for (let i = 0; i < 6; i++) oven('kitchen', 'cauldron', [C.x + Math.cos(i * 1.047) * 6.4 * C.k, 1.6, C.z + Math.sin(i * 1.047) * 6.4 * C.k], 1, { r: 1.2 }); rays.glow([C.x + 3, 2, C.z - 4], 20, lin(0xff5a18), 0.1);
     fx.steam.push({ x: C.x, y: 10.6, z: C.z, rate: 5, size: 5.5, big: true }); fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
-    barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1); basket(sm, -107.4, 8.2, -25.3, 1.0);
+    barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
     big.add(GEO.cbox(24, 11.6, 6.6, 0.5), { pos: [-88, 5.8, R.z0 + 3.4], c: 0x6f6a74, c2: 0x8d8279, r: 0.85, tone: 0.16, jit: 0.22 }); slabs(big, -100.4, -75.6, R.z0, R.z0 + 7.2, 12.6, 1.2, 4, 1);
     pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
-    crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);
+    crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1, null); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);
     barrel(big, -70, 0, R.z0 + 5.2, 0.9);
     bake.push({ p: [-100, 6, -66], c: lin(0xffa860), k: 0.7, rad: 12 }, { p: [-104.5, 5, -57.5], c: lin(0xffa860), k: 0.9, rad: 9 });
-    crate(big, -108.2, 0, -60.4, 6, 3.6, 5.6, 0.06); basket(sm, -108.2, 3.6, -60.4, 0.95); basilPot(sm, fo, -108.6, 0, -55.4, 1.0, rd);            // behind the rat in his first close-up            // the sun pool on the floor bounces into the corner where the film starts
+    crate(big, -108.2, 0, -60.4, 6, 3.6, 5.6, 0.06, null); basket(sm, -108.2, 3.6, -60.4, 0.95); basilPot(sm, fo, -108.6, 0, -55.4, 1.0, rd);            // behind the rat in his first close-up            // the sun pool on the floor bounces into the corner where the film starts
   }
 
   // ------------------------------------------------------------------ pendant lamps over the aisles; garlic and chillies from the beams
@@ -413,7 +395,13 @@ export function buildSet(M = MOOD) {
   {
     const cw = (u, v, d) => [K.x0 + d, v, u], ce = (u, v, d) => [K.x1 - d, v, u], cn = (u, v, d) => [u, v, R.z1 + 0.3 + d * 0.5], cs = (u, v, d) => [u, v, K.z1 - d], Z0 = R.z1 + 0.3, FC = [62, 14, 80];
     co.face = FC;
-    wall(co, cw, Z0, K.z1, null, 81, K.h, 3.2, 12); wall(co, ce, Z0, K.z1, null, 83, K.h, 3.2, 12);
+    wall(co, cw, Z0, K.z1, not(CWIN), 81, K.h, 3.2, 12); wall(co, ce, Z0, K.z1, not(CEIN), 83, K.h, 3.2, 12);
+    for (const [m, l, k, sx] of [[cw, CWIN, 'cwest', 1], [ce, CEIN, 'ceast', -1]]) l.forEach((w, i) => {            // the last light falls across the corridor
+      arch(co, m, w, { ring: 3.0, depth: 4, proud: 0.7, pal: STONE, n: 9, seed: 91 + i + (sx < 0 ? 4 : 0) }); frame(m, w, co, -2.6); co.add(GEO.cbox(5.4, 1.2, w.hw * 2 + 4.4, 0.35), { pos: m(w.uc, w.sill - 0.6, -0.9), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
+      ovenWin('corridor', k, m(w.uc - w.hw, w.sill, -4.2), m(w.uc + w.hw, w.vA + w.hw, -3.4)); wet.push({ p: m(w.uc, w.vA - 2, -2), r: 5, c: lin(sx > 0 ? 0xffb890 : 0xa8a4ff, 1.4) });
+      const S = M.sun, sl = Math.hypot(...S), T = S.map((c) => -c / sl); if (sx > 0) for (let j = 0; j < 2; j++) { const y0 = w.sill + 5 + j * 7; rays.ray([K.x0 + 0.5, y0, w.uc + (j ? 1.6 : -1.6)], T.map((c) => c * Math.min(y0 / -T[1], 26 / T[0]) * 0.98), 3.6, 6 + j, M.rayCol, M.rayK * (1.3 - 0.3 * j), true); }
+    });
+    for (const [x, d] of [[DOORA.uc - 11.2, 0], [DOORA.uc + 11.2, 0]]) lanternAt(co, x, 20.5, Z0 + 0.4, d, 1, 1.15, 'corr');            // two lanterns by the kitchen's door
     wall(co, cn, K.x0, K.x1, not([DOORA]), 85, K.h, 3.2, 12); arch(co, cn, DOORA, { ring: 3.2, depth: 0.3, proud: 0.3, pal: STONE, n: 9, seed: 67 });
     const keepS = () => (u, v) => !(u > K.x0 + 3 && u < K.x1 - 3 && v < 30.6); wall(co, cs, K.x0, K.x1, keepS, 87, K.h, 3.2, 12);
     co.add(GEO.cbox(22.6, 2.6, 2.4, 0.4), { pos: [62, 31.6, K.z1 - 0.6], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.2 });
@@ -430,8 +418,7 @@ export function buildSet(M = MOOD) {
     bake.push({ p: [62, 18, K.z1 - 8], c: warm, k: 0.7, rad: 16 }, { p: [62, 16, Z0 + 2], c: warm, k: 0.6, rad: 14 });
     // the goal: a big lantern hangs right in front of the green doors and lights them (the brightest thing in the corridor)
     { const x = 62, y = 31, z = K.z1 - 7.5;
-      co.add(GEO.box(0.2, K.h - y - 3.6, 0.2), { pos: [x, (K.h + y + 0.4) / 2, z], ...IRON }); co.add(GEO.cyl(1.2, 1.6, 3.2, 6, true), { pos: [x, y, z], c: 0xffb868, e: 2.4, r: 0.6, tone: 0.3, pair: false }); co.add(GEO.ico(0.7, 0), { pos: [x, y, z], c: 0xffe0b0, e: 14, tone: 0.05 });
-      co.add(GEO.cone(2.2, 1.6, 6), { pos: [x, y + 2.4, z], ...IRON }); co.add(GEO.cyl(1.6, 1.2, 0.4, 6), { pos: [x, y - 1.8, z], ...IRON });
+      co.add(GEO.box(0.2, K.h - y - 3.6, 0.2), { pos: [x, (K.h + y + 0.4) / 2, z], ...IRON }); co.put('lantern', { pos: [x, y, z], scale: 1.28 });
       bake.push({ p: [x, y - 1, z], c: warm, k: 1.3, rad: 13 }); wet.push({ p: [x, y, z], r: 2, c: lin(0xffa848, 3) }); oven('corridor', 'lantern', [x, y, z], 1.6, { r: 1.3 }); rays.glow([x, y, z], 11, wc, 0.2); rays.ray([x, y - 1, z], [0, -(y - 1) * 0.97, 0], 5, 17, wc, M.lampRay);
       fx.practicals.push({ x, y: y - 6, z: z + 1.5, color: 0xffe4b8, intensity: 620, flicker: 0.05, keep: true, group: 'corr' }); }
     // stores along the walls (never more than 5 units out: the hero runs down the middle)
@@ -442,7 +429,7 @@ export function buildSet(M = MOOD) {
     };
     shelfW(K.z0 + 46, K.z0 + 62, true); shelfW(K.z0 + 66, K.z0 + 82, false); shelfW(K.z0 + 90, K.z0 + 102, true);
     barrel(cb, K.x0 + 4.4, 0, 54, 0.82); barrel(cb, K.x0 + 4.2, 0, 62.6, 0.78); barrel(cb, K.x1 - 4.3, 0, 116, 0.82); barrel(cb, K.x0 + 4.3, 0, 110, 0.8);
-    crate(cb, K.x1 - 3.6, 0, 52, 6, 4.4, 7, 0.06); crate(co, K.x1 - 3.5, 4.4, 52.4, 5.4, 3.8, 6, -0.1); sack(co, K.x1 - 3.4, 0, 60, 0.9, 1.3); sack(co, K.x1 - 3.2, 0, 84 + 16, 0.95, 0.4); sack(co, K.x0 + 3.2, 0, 86, 0.9, 2.0); crate(cb, K.x0 + 3.6, 0, 120, 6, 4.2, 6, 0.1);
+    crate(cb, K.x1 - 3.6, 0, 52, 6, 4.4, 7, 0.06, null); crate(co, K.x1 - 3.5, 4.4, 52.4, 5.4, 3.8, 6, -0.1); sack(co, K.x1 - 3.4, 0, 60, 0.9, 1.3); sack(co, K.x1 - 3.2, 0, 84 + 16, 0.95, 0.4); sack(co, K.x0 + 3.2, 0, 86, 0.9, 2.0); crate(cb, K.x0 + 3.6, 0, 120, 6, 4.2, 6, 0.1);
     braid(co, K.x0 + 1.4, 30, 76, 7); chilli(co, K.x0 + 1.4, 30, 79, 14); braid(co, K.x1 - 1.4, 30, 96, 6); chilli(co, K.x1 - 1.4, 29, 44, 13);
     for (const [x, z, dx] of [[K.x1 - 0.5, 34, -1], [K.x0 + 0.5, 100, 1]]) { for (let i = 0; i < 4; i++) pan(co, x + dx * 0.6, 26, z + i * 3.4, 1.6 + (i % 2) * 0.4, 1.57, 2.6); co.add(GEO.box(0.4, 0.4, 13), { pos: [x, 26.2, z + 5], ...IRON }); }
   }
@@ -453,14 +440,14 @@ export function buildSet(M = MOOD) {
   const stats = { shell: sh.tris, big: big.tris, small: sm.tris, lamps: lp.tris, foliage: fo.tris, cloth: cl.tris, corridor: co.tris + cb.tris };
   stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
   const root = new THREE.Group(); root.name = 'kitchen'; const S = 'kitchen', Sc = 'corridor';
-  const small = sm.mesh(mat, shade, { name: 'small', set: S }), leaves = fo.mesh(matDS, shade, { name: 'foliage', set: S, kind: 'leaf' }), cloth = cl.mesh(matCloth, shade, { name: 'cloth', set: S }), lamps = lp.mesh(mat, shade, { name: 'lamps', set: S });
+  const CUT = [-62, -14, 34], smalls = sm.split(0, CUT).map((f, i) => f.mesh(mat, shade, { name: 'small' + i, set: S })), leaves = fo.split(0, CUT).map((f, i) => f.mesh(matDS, shade, { name: 'foliage' + i, set: S, kind: 'leaf' })), cloth = cl.mesh(matCloth, shade, { name: 'cloth', set: S }), lamps = lp.mesh(mat, shade, { name: 'lamps', set: S });
   const corr = co.mesh(mat, shade, { name: 'corridor', set: Sc }), corrBig = cb.mesh(mat, shade, { name: 'corridorBig', set: Sc }), shell = sh.mesh(mat, shade, { name: 'shell', set: S }), bigM = big.mesh(mat, shade, { name: 'big', set: S });
   const floor = makeFloor(FT); floor.name = 'floor';
-  root.add(floor, shell, bigM, small, lamps, leaves, cloth, corr, corrBig); for (const m of [shell, bigM, lamps, corr, corrBig]) mirrored(m);
+  root.add(floor, shell, bigM, ...smalls, lamps, ...leaves, cloth, corr, corrBig); for (const m of [shell, bigM, lamps, corr, corrBig]) mirrored(m);
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
-  root.add(mirrored(backdrops(M, [{ a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 62, rep: 2 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 62, rep: 2 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 62, rep: 1 }])));
+  root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: 6, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: 6, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
   const flames = new Flames(fires); root.add(rays.mesh, flames.mesh); mirrored(flames.mesh);
-  fx.rays = rays; fx.fire = flames; fx.wet = wet; fx.hide = [small, leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
+  fx.rays = rays; fx.fire = flames; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };
 }

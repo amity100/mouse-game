@@ -9,7 +9,7 @@ export const KINDS = ['stone', 'plaster', 'wood', 'paint', 'copper', 'iron', 'cl
 /** the code of a surface in the vertices: 0 = plain */
 export const KIND = Object.fromEntries([['plain', 0], ...KINDS.map((k, i) => [k, i + 1])]);
 /** how many units one picture covers (1 unit = 7 cm) */
-export const TILE = [0, 13, 26, 9, 12, 5.5, 8, 10, 16, 6, 8, 3, 5, 9, 4.5, 8];
+export const TILE = [0, 13, 26, 9, 12, 8, 8, 10, 16, 6, 8, 3, 5, 9, 4.5, 8];
 //                       wear of the edges per surface (0..1)
 const WEAR = [0.35, 0.8, 0.25, 1.0, 0.5, 0.9, 0.9, 0.75, 0.6, 0.3, 0.2, 0.35, 0.22, 0.5, 0.55, 0.5];
 //                       ...and of the soft folds between two facets
@@ -17,12 +17,16 @@ const SOFT = [0.15, 0.45, 0, 0.45, 0.45, 0.4, 0.4, 0.3, 0.3, 0, 0, 0, 0.12, 0.2,
 // what shows through the mask: colour, and how the mask works (0: as painted, 1: a threshold - the edges chip too, 2: not at all)
 const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.05, 0.026, 0.014, 0], [0.205, 0.098, 0.044, 1], [0.10, 0.035, 0.028, 0], [0.10, 0.045, 0.03, 0], [0.50, 0.26, 0.16, 0], [0.36, 0.16, 0.09, 0], [0.42, 0.32, 0.22, 0], [0.3, 0.2, 0.1, 0], [0.30, 0.44, 0.10, 0], [0.85, 0.5, 0.2, 0], [0.42, 0.30, 0.18, 0], [0.62, 0.34, 0.08, 0], [0.18, 0.08, 0.06, 0]];
 
+// how strongly the painted detail and the relief of each surface show (stone and copper are calm: the facets do the talking)
+//             plain stone plaster wood paint copper iron clay cotto cloth sack leaf skin glaze cheese brush
+const DETAIL = [1, 0.55, 0.6, 0.9, 0.95, 0.42, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.75, 0.8, 0.3, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
+
 const blank = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array(v), 1, 1, 1); t.needsUpdate = true; return t; };
 export const PAINT = {
   uPa: { value: blank([128, 128, 128, 0]) }, uPb: { value: blank([128, 128, 128, 128]) },
   uPOn: { value: 0 },                                   // 1 once the pictures are there
   uPDbg: { value: typeof location !== 'undefined' && location.search.includes('kinds=1') ? 1 : 0 }, uPK: { value: new THREE.Vector4(1, 1, 1, 1) },        // dials: painted detail, relief, worn edges, dark corners
-  uPUnder: { value: UNDER.map((u) => new THREE.Vector4(...u)) }, uPWear: { value: WEAR }, uPSoft: { value: SOFT }, uPTile: { value: TILE.map((v, i) => (i === 9 ? 4.5 : i === 15 ? 7 : v || 8)) },
+  uPUnder: { value: UNDER.map((u) => new THREE.Vector4(...u)) }, uPWear: { value: WEAR }, uPAmt: { value: DETAIL.map((d, i) => new THREE.Vector2(d, RELIEF[i])) }, uPSoft: { value: SOFT }, uPTile: { value: TILE.map((v, i) => (i === 9 ? 4.5 : i === 15 ? 7 : v || 8)) },
 };
 
 // ------------------------------------------------------------------ the files
@@ -149,7 +153,7 @@ export const PAINT_VERT = /* glsl */`
 { float ly = floor(aSf.x * 255.0 + 0.5), fl = floor(aSf.z * 255.0 + 0.5), al = exp2(aSf.y * 14.0 - 6.0); int k = gl_VertexID % 3;
   vSf = vec4(ly, mod(fl, 4.0), mod(floor(fl * 0.25), 4.0), floor(fl * 0.0625)); vEd = vec3(k == 0 ? al : 0.0, k == 1 ? al : 0.0, k == 2 ? al : 0.0); vPuv = aUv * 16.0; }`;
 export const PAINT_FRAG_PARS = /* glsl */`
-uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uPDbg; uniform vec4 uPK; uniform vec4 uPUnder[16]; uniform float uPWear[16]; uniform float uPSoft[16];
+uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uPDbg; uniform vec4 uPK; uniform vec4 uPUnder[16]; uniform float uPWear[16]; uniform float uPSoft[16]; uniform vec2 uPAmt[16];
 varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;
 vec4 pA, pB; float pW, pC, pM; vec3 pG;        // the two pictures; how much this is a worn edge (0..1), an inner corner; the mask; which of the three edges
 /** the colour of the surface: painted detail, what shows through, worn edges, dark corners */
@@ -159,7 +163,7 @@ vec3 paintColour(vec3 col) {
   vec3 wc = (s1 * 0.05 + s2 * 0.13) * (0.3 + 1.5 * pB.z), cv = (1.0 - smoothstep(wc * 0.45, wc + pw * 1.2, vEd)) * clamp(wc / pw * 1.4, 0.0, 1.0) * (s1 * uPSoft[ly] + s2);
   pW = max(cv.x, max(cv.y, cv.z)); pG = step(vec3(pW), cv) * step(0.001, pW); vec3 cc = s3 * exp(-vEd * 1.6); pC = max(cc.x, max(cc.y, cc.z));
   float wr = uPWear[ly] * uPK.z; pM = un.a > 1.5 ? 0.0 : un.a > 0.5 ? smoothstep(0.5, 0.56, pA.a + (ly == 4 ? pW * 0.42 : 0.0)) : pA.a;
-  vec3 det = pA.rgb * pA.rgb * 4.0; col = mix(col, un.rgb, pM * uPOn) * mix(vec3(1.0), det, uPK.x * uPOn);
+  vec3 det = pA.rgb * pA.rgb * 4.0; col = mix(col, un.rgb, pM * uPOn) * mix(vec3(1.0), det, uPK.x * uPAmt[ly].x * uPOn);
   col *= 1.0 + pW * wr * 0.95; col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.92), pW * wr * 0.22);
   if (uPDbg > 0.5) { float h = vSf.x / 16.0 * 6.2832 * 2.0; return vSf.x < 0.5 ? vec3(0.02) : (0.5 + 0.5 * cos(vec3(h, h + 2.1, h + 4.2))) * (vSf.x < 8.5 ? 0.9 : 0.35); }
   return col * (1.0 - 0.55 * pC * uPK.w); }
@@ -167,7 +171,7 @@ float paintRough(float r) { return clamp(mix(r, r * (0.4 + 1.2 * pB.w) + pM * 0.
 /** the relief, and the rounded-off edge that turns towards the light */
 vec3 paintNormal(vec3 N) {
   vec3 p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition), a = cross(p2, N), b = cross(N, p1); vec2 u1 = dFdx(vPuv), u2 = dFdy(vPuv);
-  vec3 T = a * u1.x + b * u2.x, B = a * u1.y + b * u2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 s = (pB.xy * 2.0 - 1.0) * uPK.y * uPOn;
+  vec3 T = a * u1.x + b * u2.x, B = a * u1.y + b * u2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 s = (pB.xy * 2.0 - 1.0) * uPK.y * uPAmt[int(vSf.x + 0.5)].y * uPOn;
   float w = dot(vEd, pG); vec3 g = a * dFdx(w) + b * dFdy(w); float gl = dot(g, g); vec3 R = N * sqrt(max(1.0 - dot(s, s), 0.05)) + (T * s.x + B * s.y) * im; if (gl > 1e-20) R -= g * inversesqrt(gl) * pW * 0.55 * uPK.z; return normalize(R); }`;
 /** for whoever moves (people): no places in the corners; the picture lies on him as he stood when he was made: seen from the side the facet faces. Run PAINT_REST before paintColour; needs varying vRest (his resting place), and kindF (GLSL float) = which surface */
 export const PAINT_FRAG_REST = PAINT_FRAG_PARS.replace('varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;', 'varying vec3 vRest; flat varying float vKind; vec2 vPuv; vec3 vEd; vec4 vSf; uniform float uPTile[16];').replace('pM = un.a > 1.5 ? 0.0 :', 'pM = un.a < 0.5 ? 0.0 : un.a > 1.5 ? 0.0 :');          // (nobody's clothes are worn through)

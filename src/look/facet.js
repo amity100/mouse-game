@@ -115,6 +115,12 @@ export class FB {
     this.tris += n; if (g !== geo) g.dispose(); geo.dispose();
     return this;
   }
+  /** this builder's triangles dealt out to several, by where they lie along an axis (0 x, 2 z): the camera then leaves out what is behind it */
+  split(axis, cuts) {
+    const out = [...cuts, 0].map(() => { const f = new FB(this.seed, this.useUv); f.dent = this.dent; return f; }), cp = (a, b, i, n) => { for (let k = i * n; k < i * n + n; k++) b.push(a[k]); };
+    for (let t = 0; t < this.tris; t++) { const o = t * 9 + axis, c = (this.pos[o] + this.pos[o + 3] + this.pos[o + 6]) / 3; let i = cuts.findIndex((q) => c < q); if (i < 0) i = cuts.length; const f = out[i]; cp(this.pos, f.pos, t, 9); cp(this.col, f.col, t, 9); cp(this.pbr, f.pbr, t, 9); cp(this.tu, f.tu, t, 6); cp(this.sf, f.sf, t, 12); if (this.useUv) cp(this.uv, f.uv, t, 6); f.tris++; }
+    return out;
+  }
   /** a hand-made polygon (fan) from local-space points [[x,y,z]...]. o as in add(), plus face: [x,y,z] a world point the front must look at, uv: [[u,v]...] */
   poly(pts, o = {}) {
     const W = pts.map((p) => { _v.set(p[0], p[1], p[2]).applyMatrix4(this.top); return [_v.x, _v.y, _v.z]; });
@@ -126,13 +132,13 @@ export class FB {
     if (f) {
       const a = W[0], b = W[1], c = W[2];
       const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      if (nx * (f[0] - a[0]) + ny * (f[1] - a[1]) + nz * (f[2] - a[2]) < 0) { W.reverse(); if (o.uv) o.uv = [...o.uv].reverse(); }
+      if (nx * (f[0] - a[0]) + ny * (f[1] - a[1]) + nz * (f[2] - a[2]) < 0) { W.reverse(); if (o.uv) o.uv = [...o.uv].reverse(); if (o.edges) { const E = o.edges, n = E.length; o = { ...o, edges: E.map((_, k) => (k === n - 1 ? E[n - 1] : E[n - 2 - k])) }; } }
     }
     if (o.c && o.c.isColor) _c.copy(o.c); else _c.set(o.c ?? 0xffffff);
     const r = o.r ?? 0.8, m = o.m ?? 0, e = o.e ?? 0, tone = o.tone ?? 0.1, sd = this.seed + this.tris * 0.0131;
     const k = 1 + tone * (hash(0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(1.3, sd + 3.1) * 2 - 1), nW = W.length, kind = matOf(this, o, o.c ?? 0xffffff, r, m, e), pu = o.puv || _lay.poly(W, kind, o, sd * 5.17 + this.tris * 0.73, _uvs), rim = o.edge ?? (kind === KIND.plaster ? 0 : 2);
     for (let i = 1; i < nW - 1; i++) {
-      _w[0].set(W[0][0], W[0][1], W[0][2]); _w[1].set(W[i][0], W[i][1], W[i][2]); _w[2].set(W[i + 1][0], W[i + 1][1], W[i + 1][2]); altitudes(_w[0], _w[1], _w[2], _al); const f = rim | (i === nW - 2 ? rim << 2 : 0) | (i === 1 ? rim << 4 : 0); let q = 0;
+      _w[0].set(W[0][0], W[0][1], W[0][2]); _w[1].set(W[i][0], W[i][1], W[i][2]); _w[2].set(W[i + 1][0], W[i + 1][1], W[i + 1][2]); altitudes(_w[0], _w[1], _w[2], _al); const Ed = o.edges, f = Ed ? Ed[i] | (i === nW - 2 ? Ed[nW - 1] << 2 : 0) | (i === 1 ? Ed[0] << 4 : 0) : rim | (i === nW - 2 ? rim << 2 : 0) | (i === 1 ? rim << 4 : 0); let q = 0;
       for (const j of [0, i, i + 1]) { this.tu.push(uv16(pu[j * 2]), uv16(pu[j * 2 + 1])); this.sf.push(kind, _al[q++], f, 0); }
       const k2 = k * (1 + (o.split ?? 0.035) * (i % 2 ? 1 : -1));                // the two halves of a quad differ a touch: the triangulation shows, as in a paper model
       for (const j of [0, i, i + 1]) { this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(_c.r * k2 * (1 + w), _c.g * k2, _c.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
@@ -141,6 +147,25 @@ export class FB {
     return this;
   }
   quad(a, b, c, d, o) { return this.poly([a, b, c, d], o); }
+  /** a wooden top of boards along x: rows of long boards, each a run of facets with one grain, cut in a few places. o: { pal, rows, rd, r, th, seg, cuts (boards per row), lip: which rims are seen [z0, z1, x0, x1] } */
+  boards(x0, x1, z0, z1, top, o) {
+    const { pal, rows, rd, th = 1.2, seg = 4.4, cuts = 3, lip = [1, 1, 1, 1] } = o, d = (z1 - z0) / rows, sv = this.face; this.face = null;
+    for (let j = 0; j < rows; j++) {
+      const za = z0 + d * j + 0.035, zb = z0 + d * (j + 1) - 0.035, at = [x0]; for (let c = 1; c < cuts; c++) at.push(x0 + (x1 - x0) * (c + (rd() - 0.5) * 0.7) / cuts); at.push(x1);
+      for (let c = 0; c < cuts; c++) {
+        const a = at[c] + (c ? 0.04 : 0), b = at[c + 1] - (c < cuts - 1 ? 0.04 : 0), n = Math.max(1, Math.round((b - a) / seg)), col = new THREE.Color(pal[(rd() * pal.length) | 0]).multiplyScalar(0.86 + 0.3 * rd()), y = top - rd() * 0.05, p = { c: col, r: o.r ?? 0.42, tone: 0.07, mat: 'wood', split: 0.02 };
+        for (let i = 0; i < n; i++) {
+          const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n, S = i === 0 ? 2 : 0, E = i === n - 1 ? 2 : 0;
+          this.poly([[u, y, za], [u, y, zb], [v, y, zb], [v, y, za]], { ...p, edges: [S, 2, E, 2], face: [u, y + 1e4, za] });
+          if (lip[0] && j === 0) this.poly([[u, y, za], [v, y, za], [v, y - th, za], [u, y - th, za]], { ...p, edges: [2, E, 2, S], face: [u, y, za - 1e4] });
+          if (lip[1] && j === rows - 1) this.poly([[u, y, zb], [v, y, zb], [v, y - th, zb], [u, y - th, zb]], { ...p, edges: [2, E, 2, S], face: [u, y, zb + 1e4] });
+        }
+        if (lip[2] && c === 0) this.poly([[a, y, za], [a, y, zb], [a, y - th, zb], [a, y - th, za]], { ...p, face: [a - 1e4, y, za] }); if (lip[3] && c === cuts - 1) this.poly([[b, y, za], [b, y, zb], [b, y - th, zb], [b, y - th, za]], { ...p, face: [b + 1e4, y, za] });
+      }
+    }
+    this.poly([[x0, top - 0.3, z0], [x0, top - 0.3, z1], [x1, top - 0.3, z1], [x1, top - 0.3, z0]], { c: 0x1c0f0a, r: 0.9, tone: 0, edge: 0, mat: 'wood', face: [x0, top + 1e4, z0] }); this.poly([[x0, top - th, z0], [x0, top - th, z1], [x1, top - th, z1], [x1, top - th, z0]], { c: 0x2a1812, r: 0.9, tone: 0, edge: 0, mat: 'wood', face: [x0, top - 1e4, z0] });
+    this.face = sv; return this;
+  }
   tri(a, b, c, o) { return this.poly([a, b, c], o); }
 
   /** the finished geometry. key 'set:name': its light is looked up in the place's file; without one (a new piece, not baked yet) shade(P, N, C, B, R, i)

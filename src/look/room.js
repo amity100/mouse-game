@@ -61,26 +61,32 @@ export function makeShade(bake) {
 }
 
 // ------------------------------------------------------------------ masonry
-/** a wall face laid in courses of separate blocks. map(u, v, d) -> world point (d = out of the wall). o: { keep(u,v), rowH, minW, maxW, pal, relief, r } */
+/** a wall face laid in courses of hand-cut stones: every one with chipped corners, bevelled edges and a face that is not quite flat. map(u, v, d) -> world point (d = out of the wall). o: { keep(u,v), rowH, minW, maxW, pal, relief, r } */
 export function blocks(b, map, U0, U1, V0, V1, o) {
-  const mt = o.mat ?? 'stone';
-  const rd = rng(o.seed || 7), pal = o.pal.map((h) => new THREE.Color(h)), rl = o.relief ?? 0.3, g = 0.1;
+  const mt = o.mat ?? 'stone', rd = rng(o.seed || 7), pal = o.pal.map((h) => new THREE.Color(h)), rl = o.relief ?? 0.3, col = new THREE.Color();
   let v = V0, row = 0;
   while (v < V1 - 0.05) {
     const h = Math.min(V1 - v, o.rowH * (0.85 + 0.3 * rd())); let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();
     while (u < U1 - 0.05) {
-      const w = o.minW + (o.maxW - o.minW) * rd(), ua = Math.max(u, U0), ub = Math.min(u + w, U1); u += w;
-      if (ub - ua < 0.4 || (o.keep && !o.keep((ua + ub) / 2, v + h / 2))) continue;
-      const d = () => (rd() - 0.35) * rl;
-      b.quad(map(ua + g, v + g, d()), map(ub - g, v + g, d()), map(ub - g, v + h - g, d()), map(ua + g, v + h - g, d()), { c: pal[(rd() * pal.length) | 0], r: o.r ?? 0.92, tone: 0.18, mat: mt });
+      const w = o.minW + (o.maxW - o.minW) * rd(), ul = Math.max(u, U0), ur = Math.min(u + w, U1); u += w;
+      let ua = ul, ub = ur; if (o.keep) { const n = Math.max(3, Math.ceil((ur - ul) / 0.45)), vm = v + h * 0.5; let s0 = -1, best = 0; for (let i = 0; i <= n; i++) { const ok = i < n && o.keep(ul + (ur - ul) * (i + 0.5) / n, vm); if (ok && s0 < 0) s0 = i; if (!ok && s0 >= 0) { if (i - s0 > best) { best = i - s0; ua = ul + (ur - ul) * s0 / n; ub = ul + (ur - ul) * i / n; } s0 = -1; } } if (!best) continue; }
+      if (ub - ua < 0.7) continue;
+      const g = 0.05 + 0.07 * rd(), x0 = ua + g, x1 = ub - g, y0 = v + g, y1 = v + h - g, W = x1 - x0, Hh = y1 - y0, m = Math.min(W, Hh), cut = () => m * (0.06 + 0.2 * rd() * rd()), bv = Math.min(0.42, m * 0.13) * (0.75 + 0.5 * rd()), d0 = (rd() - 0.3) * rl, tu = (rd() - 0.5) * rl * 0.7, tv = (rd() - 0.5) * rl * 0.7;
+      const C = [cut(), cut(), cut(), cut(), cut(), cut(), cut(), cut()], R = [[x0 + C[0], y0], [x1 - C[1], y0], [x1, y0 + C[2]], [x1, y1 - C[3]], [x1 - C[4], y1], [x0 + C[5], y1], [x0, y1 - C[6]], [x0, y0 + C[7]]];
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, I = R.map(([p, q]) => { const a = Math.sign(p - cx), c = Math.sign(q - cy), ip = p - a * bv * (Math.abs(p - cx) > W / 2 - 0.01 ? 1 : 0.45), iq = q - c * bv * (Math.abs(q - cy) > Hh / 2 - 0.01 ? 1 : 0.45); return [ip, iq, d0 + tu * (ip - cx) / W * 2 + tv * (iq - cy) / Hh * 2]; });
+      col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt }, lo = -0.24;
+      const mid = map(cx + (rd() - 0.5) * W * 0.3, cy + (rd() - 0.5) * Hh * 0.3, d0 + 0.1 * rl + 0.12 * rd()), F = I.map((q) => map(q[0], q[1], q[2])), E = R.map((q) => map(q[0], q[1], lo));
+      for (let i = 0; i < 8; i += 2) b.poly([mid, F[i], F[i + 1], F[(i + 2) % 8]], { ...op, edge: 0, split: 0.05 });          // the face: four broad facets that meet off the middle
+      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; b.poly([F[i], F[j], E[j], E[i]], { ...op, tone: 0.16, edge: 0, split: 0.02 }); }
     }
     v += h; row++;
   }
 }
-/** dark backing behind the joints */
-export function backing(b, map, U0, U1, V0, V1, keep, cell = 4) {
-  if (!keep) return b.quad(map(U0, V0, -0.4), map(U1, V0, -0.4), map(U1, V1, -0.4), map(U0, V1, -0.4), { c: 0x241c1c, tone: 0, mat: 'stone', edge: 0 });
-  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -0.4), map(u + cell, v, -0.4), map(u + cell, v + cell, -0.4), map(u, v + cell, -0.4), { c: 0x241c1c, tone: 0, mat: 'stone', edge: 0 });
+/** the mortar behind the stones */
+export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0x57483f) {
+  const o = { c, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
+  if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); for (let i = 0; i < n; i++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n; b.quad(map(p, V0, -0.17), map(q, V0, -0.17), map(q, V1, -0.17), map(p, V1, -0.17), o); } return; }
+  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -0.17), map(u + cell, v, -0.17), map(u + cell, v + cell, -0.17), map(u, v + cell, -0.17), o);
 }
 export const inArch = (u, v, A, m = 0) => Math.abs(u - A.uc) < A.hw + m && v > A.sill - m && (v < A.vA || (u - A.uc) ** 2 + (v - A.vA) ** 2 < (A.hw + m) ** 2);
 /** an arched opening with its stone surround (voussoirs), the reveal through the wall and optionally a back. */
@@ -94,9 +100,11 @@ export function arch(b, map, A, o) {
     const a = P[i], c = P[i + 1], rw = o.ring * (0.85 + 0.35 * rd()), p = pr * (0.7 + 0.6 * rd()), col = pal[(rd() * pal.length) | 0], s = 0.06;
     const ia = [a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s], ic = [c[0] + (a[0] - c[0]) * s, c[1] + (a[1] - c[1]) * s];
     const oa = [ia[0] + a[2] * rw, ia[1] + a[3] * rw], oc = [ic[0] + c[2] * rw, ic[1] + c[3] * rw];
-    b.quad(map(ia[0], ia[1], p), map(ic[0], ic[1], p), map(oc[0], oc[1], p), map(oa[0], oa[1], p), { c: col, r: 0.9, tone: 0.16, mat: 'stone' });      // face of the voussoir
-    b.quad(map(oa[0], oa[1], p), map(oc[0], oc[1], p), map(oc[0], oc[1], -0.2), map(oa[0], oa[1], -0.2), { c: col, r: 0.9, tone: 0.16, mat: 'stone', face: map(oa[0] + a[2] * 50, oa[1] + a[3] * 50 + 20, 30) });
-    b.quad(map(ia[0], ia[1], p), map(ic[0], ic[1], p), map(ic[0], ic[1], -o.depth), map(ia[0], ia[1], -o.depth), { c: col, r: 0.9, tone: 0.16, mat: 'stone', face: mid });      // reveal
+    const op = { c: col, r: 0.9, tone: 0.12, mat: 'stone' }, Q = [ia, ic, oc, oa], mx = (ia[0] + ic[0] + oc[0] + oa[0]) / 4, my = (ia[1] + ic[1] + oc[1] + oa[1]) / 4, bv = Math.min(0.36, pr * 0.5 + 0.12), lo = p - bv * 0.9;
+    const I = Q.map((q) => { const dx = mx - q[0], dy = my - q[1], l = Math.hypot(dx, dy) || 1, t = bv * (1.1 + 0.7 * rd()) / l; return map(q[0] + dx * t, q[1] + dy * t, p + (rd() - 0.5) * 0.12); }), E = Q.map((q) => map(q[0], q[1], lo));
+    b.poly(I, { ...op, edge: 0, split: 0.05 }); for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; b.poly([I[k], I[j], E[j], E[k]], { ...op, tone: 0.16, edge: 0 }); }      // the face of the voussoir and its worn edges
+    b.quad(map(oa[0], oa[1], lo), map(oc[0], oc[1], lo), map(oc[0], oc[1], -0.2), map(oa[0], oa[1], -0.2), { ...op, face: map(oa[0] + a[2] * 50, oa[1] + a[3] * 50 + 20, 30) });
+    b.quad(map(ia[0], ia[1], lo), map(ic[0], ic[1], lo), map(ic[0], ic[1], -o.depth), map(ia[0], ia[1], -o.depth), { ...op, face: mid });      // reveal
   }
   if (o.back !== undefined) b.poly(P.map((p) => map(p[0], p[1], -o.depth)), { c: o.back, r: 0.95, tone: 0.05, mat: 'plaster', edge: 0 });
   b.face = sv;
@@ -140,86 +148,8 @@ export function planks(b, x0, x1, z0, z1, y, rd, tint, cx) {
 }
 
 // ------------------------------------------------------------------ props (all written into a builder at a position)
-export function pan(b, x, y, z, r, ry, len = 5.5) {      // a hanging copper pan: hook point at the top of its handle
-  b.push([x, y, z], [0, ry, 0.12 * Math.sin(x * 3)]);
-  b.add(GEO.box(0.5, len, 0.22), { pos: [0, -len / 2, 0], ...IRON, c: 0x6a4a3a, jit: 0.04 });
-  b.add(GEO.lathe([[0, 0], [r * 0.84, 0], [r * 0.95, 0.55], [r, 1.0]], 18), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], ...COPPER, e: 0.3, jit: r * 0.035 });        // (a little of their own glow: polished copper under the lamps)
-  b.add(GEO.lathe([[r * 0.96, 1.0], [r * 0.8, 0.12], [0, 0.12]], 18), { pos: [0, -len - r * 0.8, -0.5], rot: [Math.PI / 2, 0, 0], c: 0xa88a78, m: 1, r: 0.34, tone: 0.3, pair: false, jit: r * 0.03 });
-  b.pop();
-}
-export function lamp(b, x, y, z, copper) {               // pendant lamp: (x, y, z) is the bulb. Dark bronze / copper shade, warm inside: only the bulb is really bright
-  b.add(GEO.lathe([[0.4, 3.0], [1.0, 2.4], [3.2, 0.35], [3.5, 0]], 9), { pos: [x, y - 0.7, z], c: copper ? 0x7a3c20 : 0x241f2a, c2: copper ? 0xb86a3c : 0x3a3038, m: 1, r: 0.4, tone: 0.3, pair: false, jit: 0.07 });
-  b.add(GEO.lathe([[3.4, 0.02], [0.95, 2.3], [0.2, 2.8]], 9), { pos: [x, y - 0.7, z], c: 0xa85424, c2: 0xd08040, e: 1.5, r: 0.8, tone: 0.25, pair: false, jit: 0.05 });       // the lit inside of the shade
-  b.add(GEO.ico(0.5, 0), { pos: [x, y, z], c: 0xffd9a0, e: 14, tone: 0.05 });
-  b.add(GEO.cyl(0.5, 0.7, 0.8, 6), { pos: [x, y + 2.7, z], c: 0x2a2228, m: 1, r: 0.5 });
-  const top = vaultY(z) - 0.5; b.add(GEO.box(0.16, top - y - 3, 0.16), { pos: [x, (top + y + 3) / 2, z], c: 0x1c1a20, tone: 0 });
-}
-export function jar(b, x, y, z, r, h, c, rd) {
-  b.add(GEO.lathe([[0, 0], [r, 0], [r * 1.08, h * 0.5], [r * 0.95, h * 0.8], [r * 0.62, h * 0.9], [r * 0.62, h]], 7), { pos: [x, y, z], rot: [0, rd() * 3, 0], c, r: 0.22, tone: 0.2, jit: 0.03, mat: 'glaze' });
-  b.add(GEO.cyl(r * 0.7, r * 0.7, h * 0.12, 7), { pos: [x, y + h * 1.04, z], c: rd() < 0.5 ? 0x8a6a48 : 0xb88a4a, r: 0.5, m: rd() < 0.4 ? 0.9 : 0, tone: 0.15 });
-}
-export const JARC = [0x5f7f4a, 0xb8762a, 0xd8c8a8, 0xb5653a, 0x6a7f96, 0x8a3a2a, 0xc9a23a, 0x4a6a5a];
-export function plates(b, x, y, z, n, r = 2.3) { for (let i = 0; i < n; i++) b.add(GEO.cyl(r, r * 0.55, 0.3, 9), { pos: [x + 0.08 * Math.sin(i * 2.3), y + 0.17 + i * 0.36, z + 0.08 * Math.cos(i * 1.7)], rot: [0, i * 0.5, 0], c: 0xece4d6, r: 0.28, tone: 0.1, jit: 0.02, mat: 'glaze' }); }
-export function bottle(b, x, y, z, c, s = 1, e = 0) { b.add(GEO.lathe([[0, 0], [0.72, 0], [0.78, 2.7], [0.32, 3.7], [0.28, 4.7], [0.38, 4.8]], 12), { pos: [x, y, z], scale: s, c, e, r: 0.12, tone: 0.2, jit: 0.02, mat: 'glaze' }); }
-export function tomato(b, f, x, y, z, r, seed = 1) {
-  b.add(GEO.ico(r, 2), { pos: [x, y, z], rot: [0.1 * seed, seed * 1.3, 0.08], scale: [1, 0.86, 1], c: 0xb81a14, c2: 0xe8392a, r: 0.2, tone: 0.16, pair: false, jit: r * 0.045, mat: 'skin' });
-  for (let i = 0; i < 5; i++) { const a = i * 1.257 + seed; f.tri([x, y + r * 0.86, z], [x + Math.cos(a - 0.35) * r * 0.5, y + r * 0.82, z + Math.sin(a - 0.35) * r * 0.5], [x + Math.cos(a + 0.2) * r * 0.62, y + r * 0.72, z + Math.sin(a + 0.2) * r * 0.62], { c: 0x3f8a2a, r: 0.5, tone: 0.2 }); }
-  b.add(GEO.cyl(r * 0.05, r * 0.08, r * 0.5, 4), { pos: [x, y + r * 1.05, z], rot: [0.3, seed, 0.2], c: 0x4a7a2a, tone: 0.1 });
-}
-export function garlic(b, x, y, z, s, seed = 0) {
-  b.push([x, y, z], [0.1, seed, 0.08], s);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; b.add(GEO.ico(0.36, 0), { pos: [Math.cos(a) * 0.3, 0.44, Math.sin(a) * 0.3], rot: [0, -a, 0.25], scale: [0.95, 1.25, 0.8], c: i % 2 ? 0xd9c4dc : 0xf4ecee, c2: 0xfaf4ee, r: 0.4, tone: 0.1, pair: false }); }
-  b.add(GEO.cone(0.2, 0.75, 5), { pos: [0, 1.15, 0], rot: [0.12, 0, 0.1], c: 0xe8dcc8, c2: 0xb8a888, r: 0.6, tone: 0.1 });
-  b.pop();
-}
-/** a leaf folded along its midrib. p = stalk end, yaw / pitch / roll, len */
-export function leaf(f, p, yaw, pitch, len, c = 0x3f8a2a, wide = 0.36, e = 0) {
-  f.push(p, [pitch, yaw, 0]);
-  const w = wide * len, O = [0, 0, 0], L1 = [-w * 0.9, 0.1 * len, 0.3 * len], L2 = [-w, 0.16 * len, 0.62 * len], R1 = [w * 0.9, 0.1 * len, 0.3 * len], R2 = [w, 0.16 * len, 0.62 * len], M1 = [0, -0.03 * len, 0.34 * len], M2 = [0, 0, 0.68 * len], T = [0, 0.1 * len, len];
-  const o = { c, r: 0.3, tone: 0.22, e, mat: 'leaf', edge: 0 }, d = { ...o, c: new THREE.Color(c).multiplyScalar(0.72) };
-  f.tri(O, L1, M1, o); f.tri(L1, L2, M1, o); f.tri(L2, M2, M1, o); f.tri(L2, T, M2, o); f.tri(T, R2, M2, d); f.tri(R2, M1, M2, d); f.tri(R2, R1, M1, d); f.tri(R1, O, M1, d);
-  f.pop();
-}
-const PINK = [0xe0218a, 0xff3fa0, 0xc0147a, 0xf06ac0, 0xd81c6a, 0xff5ab0];
-/** bougainvillea: a cascade of small magenta bracts (3 or 4 cornered facets) with a few leaves */
-export function bougainvillea(f, x, y, z, n, sx, drop, sz, rd, glow = 0.3, ps = 1) {
-  for (let i = 0; i < n; i++) {
-    const t = rd(), px = x + (rd() - 0.5) * 2 * sx * (1 - 0.5 * t), py = y - t * t * drop + (rd() - 0.5) * 1.2, pz = z + (rd() - 0.5) * 2 * sz, s = (0.45 + 0.6 * rd()) * ps;
-    if (rd() < 0.14) { leaf(f, [px, py, pz], rd() * 6.3, rd() * 1.4 - 0.2, 1.2 + rd() * 1.2, rd() < 0.5 ? 0x3f7a2a : 0x5a9a34, 0.4); continue; }
-    f.push([px, py, pz], [rd() * 6.3, rd() * 6.3, rd() * 6.3], s);
-    f.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: PINK[(rd() * PINK.length) | 0], e: glow * (0.5 + rd()), r: 0.6, tone: 0.25, split: 0.12, mat: 'leaf', edge: 0 });
-    f.pop();
-  }
-}
-export function vine(f, x, y, z, n, sx, drop, sz, rd, e = 0.05) {
-  for (let i = 0; i < n; i++) { const t = rd(); leaf(f, [x + (rd() - 0.5) * 2 * sx, y - t * drop, z + (rd() - 0.5) * 2 * sz], rd() * 6.3, 0.5 + rd() * 1.3, 1.2 + rd() * 1.5, [0x4f8f2f, 0x3f7a2a, 0x6aa838, 0x86b03a][(rd() * 4) | 0], 0.46, e); }
-}
-export function basilPot(b, f, x, y, z, s, rd) {
-  b.add(GEO.lathe([[0, 0], [1.5, 0], [2.1, 2.9], [2.35, 3.0], [2.35, 3.5]], 14), { pos: [x, y, z], scale: s, c: 0xa8552e, c2: 0xc9713e, r: 0.85, tone: 0.16, jit: 0.05, mat: 'clay' });
-  b.add(GEO.cyl(2.1 * s, 2.1 * s, 0.3, 14), { pos: [x, y + 3.2 * s, z], c: 0x2a1c14, tone: 0.1 });
-  for (let i = 0; i < 26; i++) { const a = rd() * 6.3, h = 3.6 + rd() * 4.6, rr = rd() * 1.6; leaf(f, [x + Math.cos(a) * rr * s, y + h * s, z + Math.sin(a) * rr * s], a + 1.57 + rd() - 0.5, -0.5 + rd() * 0.9, (1.6 + rd() * 1.6) * s, rd() < 0.5 ? 0x3f8a2a : 0x57a332, 0.42); }
-}
-/** a closed convex lump from faces (arrays of local points): each face looks away from `cen` */
-function solid(b, faces, cen, o) { for (const fc of faces) b.poly(fc, { ...o, out: cen }); }
-/** a hole on a flat face: a small darker facet polygon in the plane of the quad A B C D, at (u, v) */
-function hole(b, A, B, C, D, u, v, rad, cen) {
-  const P0 = A.map((a, i) => a + (B[i] - a) * u + (D[i] - a) * v + (A[i] - B[i] + C[i] - D[i]) * u * v), eu = B.map((q, i) => q - A[i]), ev = D.map((q, i) => q - A[i]), lu = Math.hypot(...eu), lv = Math.hypot(...ev), pts = [];
-  const n = [eu[1] * ev[2] - eu[2] * ev[1], eu[2] * ev[0] - eu[0] * ev[2], eu[0] * ev[1] - eu[1] * ev[0]], ln = Math.hypot(...n) || 1, sg = (n[0] * (P0[0] - cen[0]) + n[1] * (P0[1] - cen[1]) + n[2] * (P0[2] - cen[2])) > 0 ? 1 : -1;
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + u * 9; pts.push(P0.map((q, k) => q + eu[k] / lu * Math.cos(a) * rad + ev[k] / lv * Math.sin(a) * rad * 0.8 + n[k] / ln * sg * 0.012)); }
-  b.poly(pts, { c: 0xcf9c40, r: 0.8, tone: 0.12, out: cen, split: 0.12 });
-}
-export function cheeseWedge(b, x, y, z, ry, L = 2.6, w = 2.0, h = 1.5, seed = 1) {
-  b.push([x, y, z], [0, ry, 0]);
-  const N = 4, S = [], cen = [L * 0.6, h / 2, 0], j = (i, k) => (hash(i * 3.1 + k, seed) - 0.5) * 0.14, pale = { c: 0xf6e6b4, r: 0.75, tone: 0.1, split: 0.1, mat: 'cheese' };
-  for (let i = 0; i <= N; i++) { const t = i / N, ww = w * (0.04 + 0.96 * t) / 2, hh = h * (0.9 + 0.12 * t); S.push([[L * t + j(i, 1), 0, -ww], [L * t + j(i, 2), 0, ww], [L * t + j(i, 3), hh + j(i, 4), ww + j(i, 5) * 0.5], [L * t + j(i, 6), hh + j(i, 7), -ww + j(i, 8) * 0.5]]); }
-  for (let i = 0; i < N; i++) {
-    const a = S[i], c = S[i + 1];
-    b.poly([a[0], c[0], c[3], a[3]], { ...pale, c: 0xeed08a, out: cen }); b.poly([a[1], c[1], c[2], a[2]], { ...pale, c: 0xf2dc9c, out: cen }); b.poly([a[3], c[3], c[2], a[2]], { ...pale, out: cen }); b.poly([a[0], c[0], c[1], a[1]], { ...pale, out: cen });
-    if (i > 0) { hole(b, a[1], c[1], c[2], a[2], 0.3 + 0.4 * hash(i, seed), 0.3 + 0.4 * hash(i, seed + 1), 0.1 + 0.035 * i, cen); hole(b, a[3], c[3], c[2], a[2], 0.5, 0.3 + 0.4 * hash(i, seed + 2), 0.07 + 0.03 * i, cen); hole(b, a[0], c[0], c[3], a[3], 0.4 + 0.3 * hash(i, seed + 4), 0.55, 0.08 + 0.03 * i, cen); }
-  }
-  const e = S[N]; b.poly([e[0], e[1], e[2], e[3]], { c: 0xc88a3a, r: 0.6, tone: 0.12, out: cen, split: 0.08 });                   // the rind
-  b.pop();
-}
+export * from './things.js';
+import { pan, lamp, jar, plates, bottle, tomato, garlic, leaf, bougainvillea, vine, basilPot, cheeseWedge, JARC } from './things.js';
 export function crumbs(b, x, y, z, n, spread, rd, c = 0xf6e2a4) { for (let i = 0; i < n; i++) { const s = 0.06 + 0.16 * rd() * rd(); b.add(new THREE.TetrahedronGeometry(s), { pos: [x + (rd() - 0.5) * 2 * spread, y + s * 0.4, z + (rd() - 0.5) * 2 * spread], rot: [rd() * 6, rd() * 6, 0], c, r: 0.7, tone: 0.2, pair: false }); } }
 
 // ------------------------------------------------------------------ the room

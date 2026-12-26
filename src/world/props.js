@@ -3,6 +3,7 @@
 // Units: 1 unit = 7 cm (the mouse is ~1.6 units tall, a person ~25, a counter top is at 13).
 // Every builder takes a Builder (b) and keeps its old signature, size and pivot: the game positions, spins and collides these.
 import * as THREE from 'three';
+import { KIT } from '../look/kit.js';
 import { F, FacetBuilder, VFACET, poly, hole, rnd, TAU, triCount, fmesh } from './facetprops.js';
 
 export const C = {
@@ -25,40 +26,23 @@ const METAL_K = 0.8;
 const MET = (color, metal = 1, rough = 0.3, dent = 0.2) => ({ color, metal: metal > 0.9 ? METAL_K : metal, rough, tone: metal > 0.5 ? 0.26 : 0.16, pair: false, dent: metal > 0.5 ? dent : 0 });
 const WOODO = (color, tone = 0.2) => ({ color, rough: 0.75, tone });
 
+// ---------- the things modelled in Blender (tools/kit, src/look/kit.js) ----------
+/** puts one down; metal: undefined = copper, else the colour of the other metal */
+const kit = (b, name, x, y, z, rot, scale, o) => b.put(name, { pos: [x, y, z], rot, scale, seed: x * 0.71 + y * 1.37 + z * 0.93 + 0.37, ...o });
+const metalOf = (c) => { const r = c >> 16, bl = c & 255; return r - bl > 60 ? undefined : r > 110 ? 0xa2a2ae : 0x47424c; };
+/** a pan with its handle along +x, standing on y 0 (in the kit it hangs from its hook) */
+function panFlat(b, r, h, metal) { const s = r / 1.7, d = h / 1.25; b.push([0, 0, 0], [0, -H, 0]); b.push([0, 0, 0], [-H, 0, 0]); b.put('saucepan', { pos: [0, 4.36 * s, 0.58 * d], scale: [s, s, d], metal, seed: r + h }); b.pop(); b.pop(); }
+
 // ---------- vegetables & fruit ----------
-const lobes = (v) => {                    // a tomato: five soft lobes and a dimple under the stem
-  const a = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z), k = 1 + 0.08 * Math.cos(a * 5) * Math.min(1, r * 3);
-  v.x *= k; v.z *= k; if (v.y > 0.3) v.y -= (v.y - 0.3) * 0.5 * (1 - Math.min(1, r * 2.2));
-};
-export function tomato(b, x, y, z, s = 1, hi = false) {
-  b.push([x, y + 0.42 * s, z], [0, x * 1.7 + z * 0.9, 0], [s, 0.84 * s, s]);
-  b.fadd(F.lump(0.5, hi ? 1 : 0, lobes), { color: 0xc41c14, color2: 0xf04030, rough: 0.2, tone: hi ? 0.16 : 0.2, pair: false });
-  for (let i = 0; i < 5; i++) { const a = i * 1.257; poly(b, [[0, 0.46, 0], [Math.cos(a - 0.34) * 0.2, 0.475, Math.sin(a - 0.34) * 0.2], [Math.cos(a + 0.08) * 0.43, 0.36, Math.sin(a + 0.08) * 0.43]], { color: 0x3f8a2a, rough: 0.5, tone: 0.22, up: true }); }      // the green star
-  if (hi) b.fadd(F.cyl(0.03, 0.055, 0.2, 4), { pos: [0.02, 0.55, 0], rot: [0.3, 0, 0.2], color: 0x4a7a2a, tone: 0.1 });
-  b.pop();
-}
-export function lemon(b, x, y, z, s = 1, ry = 0) {
-  b.fadd(F.lump(0.42, 1, (v) => { v.x += Math.sign(v.x) * Math.max(0, Math.abs(v.x) - 0.26) * 0.9; }), { pos: [x, y + 0.4 * s, z], rot: [0, ry, 0], scale: [1.2 * s, 0.95 * s, 0.95 * s], color: C.lemon, rough: 0.45, tone: 0.14, pair: false });
-}
-export function garlic(b, x, y, z, s = 1) {
-  b.push([x, y, z], [0.06, x * 2.1 + z, 0.05], s);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; b.fadd(F.ico(0.21, 0), { pos: [Math.cos(a) * 0.17, 0.27, Math.sin(a) * 0.17], rot: [0, -a, 0.25], scale: [0.95, 1.3, 0.8], color: i % 2 ? 0xdcc6de : 0xf4ecee, color2: 0xfaf4ee, rough: 0.4, tone: 0.1, pair: false }); }      // the cloves
-  b.fadd(F.cone(0.11, 0.42, 5), { pos: [0, 0.68, 0], rot: [0.12, 0, 0.1], color: 0xe8dcc8, color2: 0xb8a888, rough: 0.6, tone: 0.1 });
-  b.pop();
-}
-export function onion(b, x, y, z, s = 1) {
-  b.fadd(F.lathe([[0, 0], [0.2, 0.02], [0.47, 0.3], [0.5, 0.52], [0.36, 0.8], [0.12, 0.98], [0.04, 1.3]], 7), { pos: [x, y, z], rot: [0.05, x + z, 0.04], scale: 0.92 * s, color: 0xb4622a, color2: 0xe6a858, rough: 0.35, tone: 0.2 });
-}
+export function tomato(b, x, y, z, s = 1, hi = false) { kit(b, hi || s > 1.3 ? 'tomato' : 'tomatoS', x, y, z, [0, x * 1.7 + z * 0.9, 0], 0.53 * s); }
+export function lemon(b, x, y, z, s = 1, ry = 0) { kit(b, 'lemon', x, y, z, [0, ry, 0], 0.5 * s); }
+export function garlic(b, x, y, z, s = 1) { kit(b, 'garlic', x, y, z, [0.06, x * 2.1 + z, 0.05], 0.4 * s); }
+export function onion(b, x, y, z, s = 1) { kit(b, 'onion', x, y, z, [0.05, x + z, 0.04], 0.48 * s); }
 export function pepper(b, x, y, z, s = 1, color = C.pepperR, ry = 0) {
   b.fadd(F.lathe([[0, 0.1], [0.3, 0], [0.47, 0.35], [0.5, 0.9], [0.4, 1.2], [0.1, 1.13]], 6), { pos: [x, y, z], rot: [0, ry, 0], scale: [0.95 * s, s, 0.95 * s], color, rough: 0.2, tone: 0.2 });
   b.fadd(F.cyl(0.05, 0.09, 0.36, 4), { pos: [x, y + 1.3 * s, z], rot: [0.3, ry, 0], scale: s, color: 0x35701f, rough: 0.7 });
 }
-export function eggplant(b, x, y, z, s = 1, ry = 0) {
-  b.push([x, y + 0.5 * s, z], [0, ry, H - 0.1], s);
-  b.fadd(F.lathe([[0, -1.18], [0.36, -1.0], [0.5, -0.4], [0.44, 0.4], [0.3, 0.95], [0.2, 1.18]], 6), { color: C.eggplant, rough: 0.2, tone: 0.22 });
-  b.fadd(F.cone(0.4, 0.5, 5), { pos: [0, 1.2, 0], color: 0x3f7a26, rough: 0.7, tone: 0.18 });
-  b.pop();
-}
+export function eggplant(b, x, y, z, s = 1, ry = 0) { b.push([x, y + 0.5 * s, z], [0, ry, H - 0.1], s); b.put('aubergine', { pos: [0, -1.15, 0], scale: [0.48, 0.56, 0.48], seed: x + z }); b.pop(); }
 export function carrot(b, x, y, z, s = 1, ry = 0) {
   b.push([x, y + 0.22 * s, z], [0, ry, H], s);
   b.fadd(F.cone(0.22, 2.2, 6), { color: C.carrot, rough: 0.6, tone: 0.18 });
@@ -66,37 +50,16 @@ export function carrot(b, x, y, z, s = 1, ry = 0) {
   b.pop();
 }
 /** a leaf folded along its midrib (both sides), 1 long, 0.55 wide, centred */
-export function leaf(b, x, y, z, s = 1, ry = 0, tilt = 0.4, color = C.basil) {
-  const T = [0, 0, -0.5], Lf = [-0.27, 0.07, -0.05], R = [0.27, 0.07, -0.05], M = [0, -0.02, 0], P = [0, 0.05, 0.5], t = [T, M, R, T, Lf, M, Lf, P, M, M, P, R];
-  b.fadd(F.tris(t.concat([...t].reverse())), { pos: [x, y, z], rot: [tilt, ry, 0], scale: s, color, color2: C.leaf, rough: 0.5, tone: 0.24, pair: false });
-}
-export function basilPot(b, x, y, z, s = 1, seed = 1) {
-  b.push([x, y, z], null, s);
-  b.fadd(F.lathe([[0, 0], [0.62, 0], [0.86, 1.2], [0.94, 1.2], [0.94, 1.34], [0.8, 1.34], [0.78, 1.2], [0, 1.2]], 8), { color: 0xa8552e, color2: 0xcc7440, rough: 0.85, tone: 0.16 });
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.4 + seed, r = 0.25 + rnd(i + seed) * 0.6, h = 1.4 + rnd(i * 3 + seed) * 1.3;
-    leaf(b, Math.cos(a) * r, h, Math.sin(a) * r, 0.75 + rnd(i * 7) * 0.5, a, 0.3 + rnd(i) * 0.8, i % 3 ? C.basil : C.leaf);
-  }
-  b.pop();
-}
+export function leaf(b, x, y, z, s = 1, ry = 0, tilt = 0.4, color = C.basil) { b.push([x, y, z], [tilt, ry, 0], s); b.put('leaf', { pos: [0, 0, -0.5], scale: [0.62, 1, 1], c: color, seed: x * 3.1 + z, vary: 0.4 }); b.pop(); }
+export function basilPot(b, x, y, z, s = 1, seed = 1) { kit(b, 'basil', x, y, z, [0, seed * 1.9, 0], 0.385 * s); }
 
 // ---------- pantry ----------
-export function bottle(b, x, y, z, { h = 4, r = 0.5, color = C.glassG, cap = 0x8a1c18, labelColor = C.paper, s = 1 } = {}) {
-  b.push([x, y, z], [0, x * 3.1, 0], s);
-  b.fadd(F.lathe([[0, 0], [r, 0], [r * 1.04, h * 0.56], [r * 0.36, h * 0.78], [r * 0.3, h * 0.97], [0, h * 0.97]], 6), { color, rough: 0.12, tone: 0.22 });
-  b.fadd(F.cyl(r * 1.08, r * 1.05, h * 0.26, 6, true), { pos: [0, h * 0.3, 0], color: labelColor, rough: 0.75, tone: 0.08 });
-  b.fadd(F.cone(r * 0.4, h * 0.1, 5), { pos: [0, h * 1.0, 0], color: cap, rough: 0.4, metal: 0.4 });
-  b.pop();
+export function bottle(b, x, y, z, { h = 4, r = 0.5, color = C.glassG, s = 1 } = {}) {
+  const R = color >> 16, G = (color >> 8) & 255, n = R > 140 && G > 110 ? 'oil' : R > G + 24 ? 'wine' : 'green', k = (r * 1.12) / 0.82;
+  kit(b, n, x, y, z, [0, x * 3.1, 0], [k * s, h / 5.1 * s, k * s]);
 }
 /** the pepper mill: a turned wooden profile, a brass collar and a brass knob */
-export function mill(b, x, y, z, s = 1, color = 0x8a4a26) {
-  b.push([x, y, z], null, s);
-  b.fadd(F.lathe([[0, 0], [0.42, 0], [0.42, 0.3], [0.28, 0.9], [0.36, 1.5], [0.3, 2.0], [0.4, 2.3], [0.34, 2.7], [0.16, 2.9]], 7), { color, color2: shadeHex(color, 1.45), rough: 0.35, tone: 0.2 });
-  b.fadd(F.cyl(0.44, 0.44, 0.14, 7, true), { pos: [0, 2.3, 0], ...MET(C.brass, 1, 0.3) });
-  b.fadd(F.cyl(0.45, 0.45, 0.1, 7, true), { pos: [0, 0.12, 0], ...MET(C.brass, 1, 0.3) });
-  b.fadd(F.ico(0.2, 0), { pos: [0, 3.0, 0], scale: [1, 0.8, 1], ...MET(C.brass, 1, 0.28) });
-  b.pop();
-}
+export function mill(b, x, y, z, s = 1, color = 0x8a4a26) { kit(b, 'mill', x, y, z, [0, x, 0], s, { c: color }); }
 /** a tin: ribbed tinplate, a paper label with a pale badge */
 export function can(b, x, y, z, { r = 0.75, h = 1.7, color = C.plasticR, s = 1 } = {}) {
   b.push([x, y, z], [0, 0.3, 0], s);
@@ -106,18 +69,8 @@ export function can(b, x, y, z, { r = 0.75, h = 1.7, color = C.plasticR, s = 1 }
   for (const sz of [-1, 1]) { const a = r * 0.985 * Math.cos(Math.PI / 8) + 0.012; poly(b, [[-r * 0.27, h * 0.5, sz * a], [0, h * 0.3, sz * a], [r * 0.27, h * 0.5, sz * a], [0, h * 0.7, sz * a]], { color: 0xf4e6c4, rough: 0.6, tone: 0.06, out: [0, h / 2, 0] }); }
   b.pop(); b.pop();
 }
-export function jar(b, x, y, z, { r = 0.7, h = 1.9, content = C.sauce, s = 1 } = {}) {
-  b.fadd(F.lathe([[0, 0], [r * 0.92, 0], [r, h * 0.12], [r, h * 0.82], [r * 0.82, h], [0, h]], 7), { pos: [x, y, z], rot: [0, x, 0], scale: s, color: content, rough: 0.12, tone: 0.2 });
-  b.fadd(F.cyl(r * 0.86, r * 0.9, h * 0.16, 7), { pos: [x, y + h * s * 1.06, z], scale: s, ...MET(C.brass, 1, 0.35) });
-}
-export function sack(b, x, y, z, { ry = 0, s = 1, color = 0xc2a070 } = {}) {
-  b.push([x, y, z], [0, ry, 0], s);
-  b.fadd(F.lump(1, 1, (v) => { const k = 1 + 0.1 * Math.sin(v.x * 3.3 + 1) * Math.sin(v.z * 4.1) + 0.07 * Math.sin(v.y * 5 + v.x * 2); v.multiplyScalar(k); if (v.y < -0.82) v.y = -0.82 - (v.y + 0.82) * 0.1; if (v.y > 0.5) { const q = 1 - (v.y - 0.5) * 0.9; v.x *= q; v.z *= q; } }),
-    { pos: [0, 2.1, 0], scale: [2.3, 2.5, 1.5], color: shadeHex(color, 0.78), color2: color, rough: 0.9, tone: 0.2, pair: false });
-  b.fadd(F.lathe([[0.62, 0], [0.5, 0.3], [1.0, 0.85], [0.55, 0.92], [0, 0.8]], 5), { pos: [0, 4.2, 0], scale: [1.3, 1, 0.9], color: shadeHex(color, 0.9), rough: 0.9, tone: 0.2 });      // the tied neck
-  b.fadd(F.cyl(0.56, 0.6, 0.22, 5, true), { pos: [0, 4.5, 0], scale: [1.3, 1, 0.9], color: 0x8b4a26, rough: 0.9, tone: 0.2 });                                // the cord
-  b.pop();
-}
+export function jar(b, x, y, z, { r = 0.7, h = 1.9, content = C.sauce, s = 1 } = {}) { kit(b, 'jar', x, y, z, [0, x, 0], [r / 1.04 * s, h * 1.12 / 3.26 * s, r / 1.04 * s], { c: content }); }
+export function sack(b, x, y, z, { ry = 0, s = 1, color = 0xc2a070 } = {}) { kit(b, 'sack', x, y, z, [0, ry, 0], [0.82 * s, 0.82 * s, 0.7 * s], { k: ((color >> 8) & 255) > 180 ? 1.25 : 1 }); }
 /** a rough-sawn crate: every board its own tone, a hair out of true */
 export function crate(b, x, y, z, { w = 6, h = 4, d = 8, ry = 0, color = C.wood, slats = true, open = true } = {}) {
   b.push([x, y, z], [0, ry, 0]);
@@ -146,76 +99,34 @@ export function cardboardBox(b, x, y, z, { w = 5, h = 4, d = 5, ry = 0 } = {}) {
 }
 
 // ---------- cookware ----------
-export function pot(b, x, y, z, { r = 2.2, h = 3, color = C.steel, metal = 1, rough = 0.28, lid = false, s = 1, inside = null, seg = 18 } = {}) {
-  const n = Math.min(seg, 9), M = MET(color, metal, rough), hi = shadeHex(color, 1.3);
-  b.push([x, y, z], [0, x * 0.7, 0], s);
-  b.fadd(F.lathe([[0, 0], [r * 0.9, 0], [r, 0.3], [r * 1.01, h * 0.55], [r, h]], n), M);
-  b.fadd(F.lathe([[r, h - 0.04], [r * 1.08, h + 0.04], [r * 1.08, h + 0.18], [r * 0.93, h + 0.18]], n), { ...M, color: hi, rough: rough * 0.8, pair: true });      // the bright rim
-  if (!lid) b.fadd(F.lathe([[r * 0.93, h + 0.18], [r * 0.93, 0.3], [0, 0.3]], n), { ...M, color: shadeHex(color, 0.62) });
-  for (const sx of [-1, 1]) b.fadd(F.torus(0.5, 0.12, 3, 3, Math.PI), { pos: [sx * (r + 0.08), h * 0.78, 0], rot: [H, 0, sx > 0 ? -H : H], ...MET(C.brass, 1, 0.3) });
-  if (inside !== null) b.fadd(F.cyl(r * 0.93, r * 0.93, 0.05, n), { pos: [0, h * 0.82, 0], color: inside, rough: 0.25, tone: 0.14 });
-  if (lid) {
-    b.fadd(F.lathe([[r * 1.06, 0], [r * 1.02, 0.1], [r * 0.5, 0.38], [0, 0.46]], n), { pos: [0, h + 0.18, 0], ...M });
-    b.fadd(F.ico(0.3, 0), { pos: [0, h + 0.86, 0], scale: [1, 0.8, 1], ...MET(C.brass, 1, 0.3) });
-  }
+export function pot(b, x, y, z, { r = 2.2, h = 3, color = C.steel, lid = false, s = 1, inside = null } = {}) {
+  const k = r / 2.26, metal = metalOf(color);
+  b.push([x, y, z], [0, x * 0.7, 0], s); b.put(r * s > 1.3 ? 'pot' : 'potS', { scale: [k, (h + 0.18) / 3.62, k], metal, seed: x + z + r });
+  if (inside !== null) b.fadd(F.cyl(r * 0.96, r * 0.96, 0.05, 14), { pos: [0, h * 0.82, 0], color: inside, rough: 0.25, tone: 0.14 });
+  if (lid) b.put('lid', { pos: [0, h + 0.2, 0], scale: k, metal, seed: x + z });
   b.pop();
-}
-/** an iron handle riveted on with a brass plate: along +X from the rim (xr) */
-function panHandle(b, xr, yy, len, dark = 0x241f22) {
-  b.fadd(F.tbox(0.3, len, 0.36, 0.3, 0.3), { pos: [xr + len / 2 + 0.1, yy + 0.1, 0], rot: [0, 0, -H + 0.08], color: dark, metal: 0.5, rough: 0.5, tone: 0.2, jit: 0.02 });
-  b.fadd(F.tbox(0.5, 0.26, 0.5, 0.2), { pos: [xr + 0.2, yy - 0.05, 0], ...MET(C.brass, 1, 0.3) });
 }
 export function saucepan(b, x, y, z, { r = 1.4, h = 1.5, color = C.steel, ry = 0, s = 1, inside = null } = {}) {
-  const M = MET(color, 1, 0.28);
-  b.push([x, y, z], [0, ry, 0], s);
-  b.fadd(F.lathe([[0, 0], [r * 0.92, 0], [r, 0.2], [r, h]], 8), M);
-  b.fadd(F.lathe([[r, h - 0.03], [r * 1.07, h + 0.1], [r * 0.93, h + 0.1]], 8), { ...M, color: shadeHex(color, 1.3), pair: true });
-  b.fadd(F.lathe([[r * 0.93, h + 0.1], [r * 0.93, 0.24], [0, 0.24]], 8), { ...M, color: shadeHex(color, 0.62) });
-  panHandle(b, r, h * 0.82, 2.6);
-  if (inside !== null) b.fadd(F.cyl(r * 0.93, r * 0.93, 0.05, 8), { pos: [0, h * 0.75, 0], color: inside, rough: 0.3, tone: 0.14 });
-  b.pop();
+  b.push([x, y, z], [0, ry, 0], s); panFlat(b, r * 1.02, h, metalOf(color)); if (inside !== null) b.fadd(F.cyl(r * 0.93, r * 0.93, 0.05, 14), { pos: [0, h * 0.75, 0], color: inside, rough: 0.3, tone: 0.14 }); b.pop();
 }
 /** a frying pan. Copper (metal 1): hammered outside, tinned pale inside, a bright rim. Iron: black outside, a steel-grey bed, a warm rim */
-export function fryingPan(b, x, y, z, { r = 1.9, ry = 0, color = C.iron, metal = 0.6, rough = 0.42, s = 1, tilt = 0, food = null } = {}) {
-  const cu = metal >= 0.95, M = MET(color, cu ? 1 : 0.85, rough, 0.24);
-  b.push([x, y, z], [tilt, ry, 0], s);
-  b.fadd(F.lathe([[0, 0], [r * 0.8, 0], [r * 1.02, 0.54]], 9), M);
-  b.fadd(F.lathe([[r * 1.02, 0.5], [r * 1.08, 0.6], [r * 0.98, 0.62]], 9), { ...M, color: cu ? C.copperHi : 0xd8a888, metal: 1, rough: 0.25, pair: true });
-  b.fadd(F.lathe([[r * 0.98, 0.62], [r * 0.78, 0.14], [0, 0.14]], 9), { ...M, color: cu ? 0xe2cdb8 : 0x77737f, metal: cu ? 1 : 0.9, rough: cu ? 0.34 : 0.32 });
-  panHandle(b, r, 0.52, 2.8);
-  if (food !== null) b.fadd(F.cyl(r * 0.76, r * 0.76, 0.1, 8), { pos: [0, 0.2, 0], color: food, rough: 0.5, tone: 0.16 });
-  b.pop();
+export function fryingPan(b, x, y, z, { r = 1.9, ry = 0, color = C.iron, metal = 0.6, s = 1, tilt = 0, food = null } = {}) {
+  b.push([x, y, z], [tilt, ry, 0], s); if (metal >= 0.95) panFlat(b, r * 1.04, 0.72, metalOf(color)); else b.put('skillet', { rot: [0, H, 0], scale: r * 1.05 / 2.4, seed: r + x });
+  if (food !== null) b.fadd(F.cyl(r * 0.76, r * 0.76, 0.1, 14), { pos: [0, 0.2, 0], color: food, rough: 0.5, tone: 0.16 }); b.pop();
 }
-export function bowl(b, x, y, z, { r = 2.1, h = 1.6, color = C.steel, metal = 1, rough = 0.2, s = 1, seg = 18 } = {}) {
-  const n = Math.min(seg, 10), M = MET(color, metal, Math.max(rough, 0.26));
+export function bowl(b, x, y, z, { r = 2.1, h = 1.6, color = C.steel, metal = 1, rough = 0.2, s = 1 } = {}) {
+  if (metal < 0.5) { kit(b, 'bowl', x, y, z, [0, x + z, 0], [r / 2.1 * s, h / 1.55 * s, r / 2.1 * s], { tint: shadeHex(color, 1.08) }); return; }
+  const n = 20, M = MET(color, metal, Math.max(rough, 0.26));
   b.push([x, y, z], null, s);
-  b.fadd(F.lathe([[0, 0], [r * 0.42, 0], [r * 0.74, h * 0.34], [r * 0.95, h * 0.72], [r, h * 0.94]], n), M);
+  b.fadd(F.lathe([[0, 0], [r * 0.42, 0], [r * 0.62, h * 0.18], [r * 0.8, h * 0.44], [r * 0.93, h * 0.72], [r, h * 0.94]], n), M);
   b.fadd(F.lathe([[r, h * 0.92], [r * 1.05, h], [r * 0.95, h]], n), { ...M, color: shadeHex(color, 1.28), pair: true });
-  b.fadd(F.lathe([[r * 0.95, h], [r * 0.9, h * 0.8], [r * 0.68, h * 0.4], [r * 0.36, 0.14], [0, 0.14]], n), { ...M, color: shadeHex(color, metal > 0.5 ? 0.66 : 0.9) });
+  b.fadd(F.lathe([[r * 0.95, h], [r * 0.9, h * 0.8], [r * 0.74, h * 0.46], [r * 0.52, h * 0.2], [r * 0.3, 0.14], [0, 0.14]], n), { ...M, color: shadeHex(color, 0.66) });
   b.pop();
 }
-export function plate(b, x, y, z, { r = 1.9, color = C.ceramic, s = 1, rim = null } = {}) {
-  b.push([x, y, z], [0, x * 1.3 + z, 0], s);
-  b.fadd(F.lathe([[0, 0], [r * 0.55, 0], [r, 0.24], [r, 0.3], [r * 0.6, 0.16], [0, 0.14]], 9), { color, rough: 0.2, tone: 0.1 });
-  if (rim !== null) b.fadd(F.lathe([[r * 0.99, 0.31], [r * 0.86, 0.265]], 9), { color: rim, rough: 0.3, tone: 0.1 });
-  b.pop();
-}
-export function plateStack(b, x, y, z, n = 6, r = 1.9, color = C.ceramic) {
-  for (let i = 0; i < n - 1; i++) b.fadd(F.cyl(r, r * 0.6, 0.17, 9, true), { pos: [x + (rnd(i + x) - 0.5) * 0.1, y + 0.1 + i * 0.17, z + (rnd(i * 3 + z) - 0.5) * 0.1], rot: [0, i * 0.5, 0], color: shadeHex(color, 0.9), color2: color, rough: 0.25, tone: 0.1 });
-  b.fadd(F.lathe([[r, 0.1], [r, 0.3], [r * 0.6, 0.16], [0, 0.14]], 9), { pos: [x, y + (n - 1) * 0.17, z], color, rough: 0.2, tone: 0.1 });
-}
+export function plate(b, x, y, z, { r = 1.9, color = C.ceramic, s = 1 } = {}) { kit(b, 'plate', x, y, z, [0, x * 1.3 + z, 0], r / 2 * s, color === C.ceramic ? undefined : { tint: color }); }
+export function plateStack(b, x, y, z, n = 6, r = 1.9) { const big = n >= 6; kit(b, big ? 'plates' : 'plates4', x, y, z, [0, x + z, 0], [r / 2, (0.17 * n + 0.2) / (big ? 2.2 : 1.12), r / 2]); }
 /** a ladle: brass stem with a hook, a hammered copper bowl. Hangs from its hook at the origin */
-export function ladle(b, x, y, z, { ry = 0, rz = 0, s = 1, color = C.copper } = {}) {
-  const st = color === C.copper ? C.brass : color;
-  b.push([x, y, z], [0, ry, rz], s);
-  b.fadd(F.tbox(0.2, 3.5, 0.12, 0.45, 0.2), { pos: [0, -1.85, 0], rot: [0, 0, Math.PI], ...MET(st, 1, 0.3, 0.1), pair: true });
-  b.push([0, -3.9, 0.3], [Math.PI - 0.5, 0, 0]);
-  b.fadd(F.lathe([[0.62, 0], [0.56, 0.3], [0.3, 0.54], [0, 0.6]], 6), MET(color, 1, 0.3));
-  b.fadd(F.lathe([[0, 0.5], [0.26, 0.44], [0.5, 0.24], [0.62, 0]], 6), { ...MET(shadeHex(color, 1.25), 1, 0.26) });
-  b.pop();
-  b.fadd(F.torus(0.17, 0.06, 3, 5), { pos: [0, 0.1, 0], ...MET(st, 1, 0.3, 0.1) });
-  b.pop();
-}
+export function ladle(b, x, y, z, { ry = 0, rz = 0, s = 1, color = C.copper } = {}) { b.push([x, y + 0.1 * s, z], [0, ry, rz], s); b.put('ladle', { scale: 0.68, metal: metalOf(color), seed: x + z }); b.pop(); }
 export function whisk(b, x, y, z, { ry = 0, rz = 0, s = 1 } = {}) {
   b.push([x, y, z], [0, ry, rz], s);
   b.fadd(F.cyl(0.13, 0.16, 1.7, 5), { pos: [0, -0.8, 0], ...WOODO(C.woodLight) });
@@ -233,11 +144,7 @@ export function knife(b, { len = 3.1, handle = 1.5, cleaver = false } = {}) {
   b.fadd(F.box(0.14, 0.5, 0.34), { pos: [-0.02, -0.06, 0], ...MET(C.brass, 1, 0.3) });
 }
 /** a rolling pin along X, centred: a slightly barrelled body, turned handles */
-export function rollingPin(b, { len = 4.6, r = 0.42 } = {}) {
-  const L = len / 2;
-  b.fadd(F.lathe([[0, -L], [r * 0.86, -L], [r, -L + 0.22], [r * 1.04, 0], [r, L - 0.22], [r * 0.86, L], [0, L]], 7), { rot: [0, 0, -H], color: 0xe2b070, rough: 0.55, tone: 0.18 });
-  for (const sx of [-1, 1]) b.fadd(F.lathe([[0.1, 0], [0.13, 0.12], [0.22, 0.4], [0.15, 0.75], [0.23, 0.98], [0.12, 1.14], [0, 1.16]], 5), { pos: [sx * L, 0, 0], rot: [0, 0, -sx * H], color: 0xa05a2c, rough: 0.5, tone: 0.18 });
-}
+export function rollingPin(b, { len = 4.6, r = 0.42 } = {}) { b.put('rollingpin', { scale: [len / 4.6, r / 0.42, r / 0.42], seed: len }); }
 export function cuttingBoard(b, x, y, z, { w = 5, d = 3.4, ry = 0, color = C.woodLight } = {}) {
   b.push([x, y, z], [0, ry, 0]);
   b.fadd(F.tbox(w, 0.32, d, 0.03, 0.04), { pos: [0, 0.16, 0], color: shadeHex(color, 0.85), color2: color, rough: 0.6, tone: 0.14, jit: 0.03 });
@@ -251,31 +158,17 @@ export function baguette(b, x, y, z, { len = 6, ry = 0, s = 1 } = {}) {
   b.fadd(F.lathe([[0, -L], [0.3, -L + 0.35], [0.5, -L * 0.5], [0.52, L * 0.4], [0.32, L - 0.35], [0, L]], 6), { rot: [0, 0, -H], scale: [1, 1, 0.88], color: C.bread, rough: 0.8, tone: 0.2, fleck: [0xf2e2bc, 0.14], jit: 0.03 });
   b.pop();
 }
-export function loaf(b, x, y, z, { ry = 0, s = 1 } = {}) {
-  b.fadd(F.rock(1, 1, x + z, 0.07), { pos: [x, y + 0.8 * s, z], rot: [0, ry, 0], scale: [1.7 * s, 0.95 * s, 1.1 * s], color: C.crust, color2: C.bread, rough: 0.75, ao: 0.2, tone: 0.18, pair: false });
-}
+export function loaf(b, x, y, z, { ry = 0, s = 1 } = {}) { kit(b, 'bread', x, y, z, [0, ry, 0], [0.74 * s, 0.82 * s, 0.58 * s]); }
 export function cheeseWheel(b, x, y, z, { r = 2.2, h = 1.3, s = 1, cut = false } = {}) {
-  const arc = cut ? Math.PI * 1.62 : TAU, n = cut ? 8 : 9, o = { color: 0xb88a4a, color2: 0xcfa25e, rough: 0.66, tone: 0.16 };
+  if (!cut) { kit(b, 'cheesewheel', x, y, z, [0, x, 0], [r / 3 * s, h / 2 * s, r / 3 * s]); return; }
+  const arc = Math.PI * 1.62, n = 20, o = { color: 0xb88a4a, color2: 0xcfa25e, rough: 0.66, tone: 0.16 };
   b.push([x, y, z], [0, x, 0], s);
   b.fadd(F.lathe([[0, 0], [r * 0.93, 0], [r, h * 0.16], [r, h * 0.84], [r * 0.93, h], [0, h]], n, 0, arc), o);
   if (cut) for (const a of [0, arc]) poly(b, [[0, 0, 0], [r * 0.93 * Math.sin(a), 0, r * 0.93 * Math.cos(a)], [r * Math.sin(a), h * 0.16, r * Math.cos(a)], [r * Math.sin(a), h * 0.84, r * Math.cos(a)], [r * 0.93 * Math.sin(a), h, r * 0.93 * Math.cos(a)], [0, h, 0]], { color: 0xf2dc9c, rough: 0.7, tone: 0.1, out: [Math.sin(arc / 2) * r * 0.5, h / 2, Math.cos(arc / 2) * r * 0.5] });
   b.pop();
 }
 /** a wedge of pale, crumbly cheese with holes, a darker rind and a broken tip; tip towards +Z, sits on y = 0 */
-export function cheeseWedge(b, { len = 1.5, w = 1.2, h = 0.85, holes = true, seed = 1 } = {}) {
-  const N = 3, S = [], cen = [0, h / 2, -len * 0.15], j = (i, k) => (rnd(i * 3.1 + k + seed * 7.7) - 0.5) * 0.1 * w, pale = { color: C.cheese, rough: 0.75, tone: 0.1, split: 0.08 };
-  for (let i = 0; i <= N; i++) {                      // cross-sections from the tip (broken off short) back to the rind
-    const t = i / N, zz = len / 2 - len * t, ww = w * (0.1 + 0.9 * t) / 2, hh = h * (0.82 + 0.18 * t) * (i === 0 ? 0.8 : 1);
-    S.push([[-ww, 0, zz + (i ? j(i, 1) : 0)], [ww, 0, zz + (i ? j(i, 2) : 0)], [ww + j(i, 3) * 0.4, hh + j(i, 4), zz + j(i, 5) * (i < N ? 1 : 0)], [-ww + j(i, 6) * 0.4, hh + j(i, 7), zz + j(i, 8) * (i < N ? 1 : 0)]]);
-  }
-  for (let i = 0; i < N; i++) {
-    const a = S[i], c = S[i + 1];
-    poly(b, [a[0], c[0], c[3], a[3]], { ...pale, color: 0xf0d080, out: cen }); poly(b, [a[1], c[1], c[2], a[2]], { ...pale, color: 0xf4dc94, out: cen }); poly(b, [a[3], c[3], c[2], a[2]], { ...pale, out: cen });
-    if (holes && i > 0) { hole(b, a[1], c[1], c[2], a[2], 0.3 + 0.4 * rnd(i + seed), 0.35 + 0.3 * rnd(i + seed + 1), 0.085 * h + 0.03 * i * h, cen); hole(b, a[0], c[0], c[3], a[3], 0.4 + 0.3 * rnd(i + seed + 4), 0.5, 0.075 * h + 0.03 * i * h, cen); hole(b, a[3], c[3], c[2], a[2], 0.5, 0.3 + 0.4 * rnd(i + seed + 2), 0.07 * h + 0.02 * i * h, cen); }
-  }
-  poly(b, S[0], { ...pale, color: 0xfaf0c8, out: cen });                                             // the broken tip
-  poly(b, S[N], { color: C.rind, rough: 0.6, tone: 0.12, out: cen, split: 0.08 });                   // the rind
-}
+export function cheeseWedge(b, { len = 1.5, w = 1.2, h = 0.85, seed = 1 } = {}) { b.put('cheese', { pos: [0, 0, len / 2], rot: [0, H, 0], scale: [len / 5, h / 3, w / 4.9], seed }); }
 /** a salami along X: lumpy, flecked with fat, tied with twine */
 export function salami(b, x, y, z, { len = 4, ry = 0, s = 1 } = {}) {
   const L = len / 2;
