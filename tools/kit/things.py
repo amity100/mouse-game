@@ -7,7 +7,7 @@ def thing(n): return lambda f: KIT.__setitem__(n, f) or f
 
 
 # ------------------------------------------------------------------------------------------------------------------------- metal
-def copper(m, c=COP, c2=None, **k): return P(m, 'copper', c, c2, tone=.24, hue=.35, soft=.16, r=k.pop('r', .30), metal=1, uv='round', **k)
+def copper(m, c=COP, c2=None, **k): return P(m, 'copper', c, c2, tone=.13, hue=.35, soft=.22, r=k.pop('r', .30), metal=1, uv='round', **k)
 def iron(m, c=IRON_, **k): return P(m, 'iron', c, tone=.18, r=k.pop('r', .46), metal=.8, **k)
 def brass(m, **k): return P(m, 'copper', BRASS, tone=.2, hue=.4, r=.28, metal=1, **k)
 def rivets(pts, r=.085, d=(0, 0, 1)): return brass(join([move((aim(ball(r, (1, .6, 1), 8)[0], d), ball(r, (1, .6, 1), 8)[1]), p) for p in pts]), ao=.4)
@@ -459,13 +459,25 @@ def broom():
         z = (i % 17 - 8) / 8; lay = -1 if i < 17 else 1; x = lay * .26; top = (x * .8 + rs.normal(0, .03), 3.3 - .25 * z * z, z * 1.25); bot = (x * 1.8 + rs.normal(0, .09), rs.uniform(0, .22), z * 2.55 + rs.normal(0, .06)); mid = (x * 1.9, 1.5, z * 1.95); g[rs.integers(3)].append(tube([top, mid, bot], [.2, .32, .24], 4))
     sew = [P(cut(sheet_ring(y, 1.36 + (3.1 - y) * .56, .56), 40), 'cloth', 0x8a1c1c, 0xb03028, tone=.08) for y in (2.35, 1.85)]
     return [st, gr, cap, *[P(join(q), 'plain', c, c2, tone=.16, soft=.2, r=.9) for q, c, c2 in zip(g, (0xb8842c, 0xa87424, 0xc89438), (0xecc468, 0xdcae50, 0xf6d47c))], *sew, P(lathe([(.30, 2.8), (.74, 3.0), (.66, 3.7), (.5, 4.2), (.46, 4.2)], 9), 'cloth', 0x6a1a18, 0x9a2c24, tone=.1)]
+def icoball(r, at, n=1, sq=1.0, turn=0.0):
+    """a round ball without poles: 20 * 4^n triangles"""
+    g = (1 + 5 ** .5) / 2; v = nrm(A([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float))
+    f = A([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
+    for _ in range(n): t = v[f]; m = nrm((t + np.roll(t, -1, 1)) / 2); a, b, c = t[:, 0], t[:, 1], t[:, 2]; d, e, h = m[:, 0], m[:, 1], m[:, 2]; q = np.stack([a, d, h, d, b, e, h, e, c, d, e, h], 1).reshape(-1, 3); v, f = weld(q, np.arange(len(q)).reshape(-1, 3))
+    return move((v * r * [1, sq, 1], f), at, (.4 * turn, turn, .3 * turn))
 @thing('foam')
 def foam():
-    """a heap of suds, 1.5 across: round bubbles of every size (tag 'smooth': shaded round, not facet by facet)"""
-    rs = np.random.default_rng(94); o = []; B = [(0, .10, 0, .50)]
-    for i in range(10): a = i * 2.4 + rs.normal(0, .2); z = rs.random(); r = rs.uniform(.14, .36) * (1.15 - .4 * z); q = .60 * np.sqrt(max(0, 1 - z * z * .8)); B.append((np.cos(a) * q, .05 + .50 * z, np.sin(a) * q, r))
-    for i, (x, y, z, r) in enumerate(B): o.append(move(ball(r, (1, .95, 1), 8 if r > .3 else 6), (x, y, z), (0, i, 0)))
-    return [P(join(o), 'plain', 0x8696dc, 0xfbfcff, tone=.0, soft=.05, hue=.3, r=.2, ao=.9, tag='smooth')]
+    """a heap of suds, 1.5 across: round bubbles of every size, what is inside another one left out (tag 'smooth': shaded round, not facet by facet)"""
+    rs = np.random.default_rng(94); B = [(0, .06, 0, .50)]
+    for i in range(4): a = i * 1.62 + .5; B.append((np.cos(a) * .42, .08 + .10 * (i % 2), np.sin(a) * .42, .30 + .05 * (i % 3)))
+    for i in range(13): a = i * 2.39996; z = (i + .5) / 13; q = np.sqrt(max(0, 1 - z * z)); r = rs.uniform(.09, .19); B.append((np.cos(a) * q * .74, .02 + .62 * z, np.sin(a) * q * .74, r))
+    o = []
+    for i, (x, y, z, r) in enumerate(B):
+        v, f = icoball(r, (x, y, z), 1 if r > .25 else 0, turn=i * 1.1); hid = np.zeros(len(v), bool)
+        for j, (X, Y, Z, R) in enumerate(B):
+            if j != i: hid |= np.linalg.norm(v - [X, Y, Z], axis=1) < R * .97
+        hid |= v[:, 1] < -.12; k = ~hid[f].all(1); o.append((v, f[k]))
+    return [P(join(o), 'plain', 0x8a98e6, 0xffffff, tone=.0, soft=.04, hue=.3, r=.18, ao=.7, tag='smooth')]
 @thing('ham')
 def ham(): v, f = ball(1, (1, 1, 1), 30); t = v[:, 1]; k = np.interp(t, [-1, -.4, .3, .75, 1], [1, 1.25, .95, .52, .5]); v = np.stack([v[:, 0] * 1.5 * k, t * 3.4 - 4.2, v[:, 2] * 1.2 * k], -1); m = cut((v, f), 180, .05, .9, 78); q = m[0][m[1]]; col = mix(0xa84a30, 0x6a2c1c, noise(q.reshape(-1, 3), .9, 3).reshape(-1, 3) * .5 + .5); col = col + (lin(0xe8c89a) - col) * ss(.2, .6, noise(q.reshape(-1, 3), .7, 8).reshape(-1, 3))[..., None]; return [P(m, 'skin', 0xffffff, tone=.1, r=.4, col=col), P(join([tube([(0, 0, 0), (0, -1.1, 0)], .08, 4), tube([(np.sin(a) * .8, -1.35, np.cos(a) * .66) for a in np.linspace(0, TAU, 11)], .1, 4, close=False)]), 'sack', 0xd0b480, r=.9, ao=0)]
 

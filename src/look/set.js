@@ -25,7 +25,7 @@ export const MOOD = {
   sun: [-0.8, 0.55, 0.22], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
-  wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.1, envDiffuse: 0.35, envK: 0.9,
+  wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.05, envDiffuse: 0.35, envK: 0.9,
   rayCol: lin(0xc4b4ff), rayK: 0.5, lampRay: 0.3, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 1.05,
   facet: { vary: 0.12, warm: 1.25, violet: 0.6, rim: 0.7 },
   grade: { lut: 'golden', exposure: 1.3, bloom: 0.34, threshold: 1.5, vig: 0.62, contrast: 1.08, grain: 0.018, satK: 0.98, shadowTint: [0.88, 0.95, 1.16], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.03] },

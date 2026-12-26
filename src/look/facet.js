@@ -123,7 +123,7 @@ export class FB {
     for (let t = 0; t < this.tris; t++) { const o = t * 9 + axis, c = (this.pos[o] + this.pos[o + 3] + this.pos[o + 6]) / 3; let i = cuts.findIndex((q) => c < q); if (i < 0) i = cuts.length; const f = out[i]; cp(this.pos, f.pos, t, 9); cp(this.col, f.col, t, 9); cp(this.pbr, f.pbr, t, 9); cp(this.tu, f.tu, t, 6); cp(this.sf, f.sf, t, 12); if (this.useUv) cp(this.uv, f.uv, t, 6); f.tris++; }
     return out;
   }
-  /** a hand-made polygon (fan) from local-space points [[x,y,z]...]. o as in add(), plus face: [x,y,z] a world point the front must look at, uv: [[u,v]...] */
+  /** a hand-made polygon (fan) from local-space points [[x,y,z]...]. o as in add(), plus face: [x,y,z] a world point the front must look at, uv: [[u,v]...], cs: a THREE.Color per corner instead of c */
   poly(pts, o = {}) {
     const W = pts.map((p) => { _v.set(p[0], p[1], p[2]).applyMatrix4(this.top); return [_v.x, _v.y, _v.z]; });
     let f = o.face || this.face;
@@ -134,7 +134,7 @@ export class FB {
     if (f) {
       const a = W[0], b = W[1], c = W[2];
       const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      if (nx * (f[0] - a[0]) + ny * (f[1] - a[1]) + nz * (f[2] - a[2]) < 0) { W.reverse(); if (o.uv) o.uv = [...o.uv].reverse(); if (o.edges) { const E = o.edges, n = E.length; o = { ...o, edges: E.map((_, k) => (k === n - 1 ? E[n - 1] : E[n - 2 - k])) }; } }
+      if (nx * (f[0] - a[0]) + ny * (f[1] - a[1]) + nz * (f[2] - a[2]) < 0) { W.reverse(); if (o.uv) o.uv = [...o.uv].reverse(); if (o.cs) o = { ...o, cs: [...o.cs].reverse() }; if (o.edges) { const E = o.edges, n = E.length; o = { ...o, edges: E.map((_, k) => (k === n - 1 ? E[n - 1] : E[n - 2 - k])) }; } }
     }
     if (o.c && o.c.isColor) _c.copy(o.c); else _c.set(o.c ?? 0xffffff);
     const r = o.r ?? 0.8, m = o.m ?? 0, e = o.e ?? 0, tone = o.tone ?? 0.1, sd = this.seed + this.tris * 0.0131;
@@ -143,7 +143,7 @@ export class FB {
       _w[0].set(W[0][0], W[0][1], W[0][2]); _w[1].set(W[i][0], W[i][1], W[i][2]); _w[2].set(W[i + 1][0], W[i + 1][1], W[i + 1][2]); altitudes(_w[0], _w[1], _w[2], _al); const Ed = o.edges, f = Ed ? Ed[i] | (i === nW - 2 ? Ed[nW - 1] << 2 : 0) | (i === 1 ? Ed[0] << 4 : 0) : rim | (i === nW - 2 ? rim << 2 : 0) | (i === 1 ? rim << 4 : 0); let q = 0;
       for (const j of [0, i, i + 1]) { this.tu.push(uv16(pu[j * 2]), uv16(pu[j * 2 + 1])); this.sf.push(kind, _al[q++], f, 0); }
       const k2 = k * (1 + (o.split ?? 0.035) * (i % 2 ? 1 : -1));                // the two halves of a quad differ a touch: the triangulation shows, as in a paper model
-      for (const j of [0, i, i + 1]) { this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(_c.r * k2 * (1 + w), _c.g * k2, _c.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
+      for (const j of [0, i, i + 1]) { const q = o.cs ? o.cs[j] : _c; this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(q.r * k2 * (1 + w), q.g * k2, q.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
       this.tris++;
     }
     return this;

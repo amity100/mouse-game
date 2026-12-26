@@ -386,8 +386,8 @@ export function buildAlley(game, X = {}) {
   const LW = 2 * A.door.hw - 0.8, LH = A.door.vA + 3, leaf = new THREE.Group();
   leaf.position.set(OX + A.door.x + 0.35, OY, OZ + A.door.z + A.door.hw - 0.4); root.add(leaf);
   leaf.add(fmesh((b) => {
-    for (let i = 0; i < 5; i++) { const w = LW / 5; b.fadd(FP.tbox(0.7, LH, w - 0.14, 0, 0), { pos: [0, LH / 2 + 0.3, -(i + 0.5) * w], color: [0x4a2e1c, 0x55341f, 0x3e2618][i % 3], rough: 0.85, tone: 0.18 }); }
-    for (const y of [4.5, LH - 4]) b.fadd(FP.box(0.6, 1.4, LW - 1.2), { pos: [-0.6, y, -LW / 2], color: 0x352015, rough: 0.85, tone: 0.15 });
+    for (let i = 0; i < 5; i++) { const w = LW / 5; b.fadd(FP.tbox(0.7, LH, w - 0.14, 0, 0), { pos: [0, LH / 2 + 0.3, -(i + 0.5) * w], color: [0x4a2a1a, 0x552f1c, 0x3e2216][i % 3], rough: 0.85, tone: 0.14, mat: 'wood' }); }
+    for (const y of [4.5, LH - 4]) b.fadd(FP.box(0.6, 1.4, LW - 1.2), { pos: [-0.6, y, -LW / 2], color: 0x351c12, rough: 0.85, tone: 0.12, mat: 'wood' });
     for (const y of [3.5, LH - 3]) b.fadd(FP.box(0.5, 0.9, 3.2), { pos: [-0.75, y, -1.6], color: 0x23211f, rough: 0.5, tone: 0.1 });
     b.fadd(FP.box(0.5, 0.8, 1.6), { pos: [-0.8, 11, -LW + 1.6], color: 0x23211f, rough: 0.5, tone: 0.1 });
   }, { shadow: false }));
@@ -660,7 +660,7 @@ export function buildAlley(game, X = {}) {
   function alleyPost(h, tt) {
     const t = alley.tt ?? 0, rant = t > TO && t < TE, r = h.root.position, f = UP.at(Math.max(0, chefS(t)), _f);
     shoulder(h, -1, _sh);
-    const wr = smooth((t - TO) / 0.25) * (1 - smooth((t - TE) / 0.25)), H = _w.set(_sh.x + f.fx * 3 - f.rx * 0.6, _sh.y + 3.5, _sh.z + f.fz * 3 - f.rz * 0.6).lerp(_v.set(_sh.x + f.fx * 1.5 - f.rx * 1.0, _sh.y + 8 + 0.6 * Math.sin(tt * 10), _sh.z + f.fz * 1.5 - f.rz * 1.0), wr);      // (v56: up into the shake and back down, never a jump)
+    const wr = smooth((t - TO) / 0.25) * (1 - smooth((t - TE) / 0.25)), H = _w.set(_sh.x + f.fx * 3 - f.rx * 0.6, _sh.y + 3.5, _sh.z + f.fz * 3 - f.rz * 0.6).lerp(_v.set(_sh.x - f.fx * 3.6 - f.rx * 1.6, _sh.y + 7.6 + 0.6 * Math.sin(tt * 10), _sh.z - f.fz * 3.6 - f.rz * 1.6), wr);      // (v56: up into the shake and back down, never a jump)
     holdPan(h, H, _pole.set(r.x - f.rx * 8, r.y + 18, r.z - f.rz * 8));
   }
   // the lenses: the chase (CK); onto the pipe from below (PIPE); up the wall with the chef under him (UPW): from out over the alley,

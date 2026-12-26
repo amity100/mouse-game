@@ -77,7 +77,7 @@ Builder.prototype.put = function (name, o = {}) {
   walk(K, this.top, o, (p, t, flip, f) => {
     if (p !== last) { last = p; D = dye(p, o, seed); }
     const [A, B, C] = _w; let nx = (B.y - A.y) * (C.z - A.z) - (B.z - A.z) * (C.y - A.y), ny = (B.z - A.z) * (C.x - A.x) - (B.x - A.x) * (C.z - A.z), nz = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x); const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
-    if (p.m > 0.5) { const d = 0.1; nx += (hs(t, seed + 1.7) - 0.5) * 2 * d; ny += (hs(t, seed + 5.3) - 0.5) * 2 * d; nz += (hs(t, seed + 9.1) - 0.5) * 2 * d; const q = Math.hypot(nx, ny, nz); nx /= q; ny /= q; nz /= q; }
+    if (p.m > 0.5) { const d = 0.05; nx += (hs(t, seed + 1.7) - 0.5) * 2 * d; ny += (hs(t, seed + 5.3) - 0.5) * 2 * d; nz += (hs(t, seed + 9.1) - 0.5) * 2 * d; const q = Math.hypot(nx, ny, nz); nx /= q; ny /= q; nz /= q; }
     altitudes(A, B, C, _al); const leaf = p.kind === KIND.leaf;
     for (let side = 0; side < (p.two ? 2 : 1); side++) for (let q = 0; q < 3; q++) {
       const v = side ? 2 - q : q, i = t * 3 + (flip ? 2 - v : v), w = _w[v], a = i * 3, s = side ? -1 : 1; pos.push(w.x, w.y, w.z); if (p.nor) { _n.set(p.nor[a], p.nor[a + 1], p.nor[a + 2]).transformDirection(_m); nor.push(_n.x, _n.y, _n.z); } else nor.push(nx * s, ny * s, nz * s); let r = p.col[a], g = p.col[a + 1], b = p.col[a + 2]; if (D[3]) r = g = b = r * 0.3 + g * 0.59 + b * 0.11;
