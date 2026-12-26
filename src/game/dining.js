@@ -67,7 +67,7 @@ export function buildDining(game, X = {}) {
     wCross: add('wCross', C.waiterR(), { vis: [-1, 60], full: [-1, 40] }),
     // (v39) the feet: people on errands of their own. cplM and stepL are the two who nearly tread on him
     cplM: add('cplM', suit('gent', 0x23324f, 0x1b1d24, 0x2a1e18, 0xe6b494, 1.02), { vis: [-1, 125], full: [-1, 110] }), cplN: add('cplN', C.nonna(), { vis: [-1, 110], full: [-1, 90] }),
-    wTray: add('wTray', C.waiterT(), { vis: [-1, 105], full: [-1, 100] }),
+    wTray: add('wTray', C.waiterT(), { vis: [-1, 105], full: [-1, 100] }), wGirl: add('wGirl', C.waitress(), { vis: [-1, 118], full: [-1, 100] }),
     stepL: add('stepL', dress(0x2a4a8a, 0x243f76, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
     push1: add('push1', suit('waiter', 0x5a3a26, 0x2b2622, 0x15100d, 0xcc9773, 0.98), { seat: push[0], vis: [40, 260], full: [95, 195] }),
     push2: add('push2', suit('cookC', 0x4a4e58, 0x2b2d35, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
@@ -88,6 +88,7 @@ export function buildDining(game, X = {}) {
   const cloche = clocheTray(); cloche.castShadow = false; G.add(cloche);
   const BX = 20, BZ = 520;      // (where the small things are built: their baked light is the uproar's corner)
   const tray1 = SET.dyn.tray(AN.aisle.x, 0, 370), tray2 = SET.dyn.tray(BX, 0, BZ);
+  const trayG = SET.dyn.tray(AN.aisle.x, 0, 372), wineG = [SET.dyn.glass(AN.aisle.x, 0, 372, true), SET.dyn.glass(AN.aisle.x, 0, 374, true)];
   const trayGlasses = [SET.dyn.glass(AN.aisle.x, 0, 370, true), SET.dyn.glass(AN.aisle.x, 0, 372, false)];
   const R1 = AN.tables.find((t) => t.dyn), tableM = SET.dyn.table(R1), tipG = new THREE.Group(); SET.root.add(tipG);
   const TH = DINE.TABLE_H + 0.2;
@@ -147,6 +148,8 @@ export function buildDining(game, X = {}) {
   // the others who are about (never on his lanes when he gets there): a waiter crossing with a tray further down, an old lady who waits at the aisle's edge to cross
   const AMB = {
     wTray: { opt: { carry: { hand: -1 }, arms: 0.7 }, pts: [{ x: 56, z: 392 }, { x: 46, z: 389 }, { x: 33, z: 387 }, { x: 24, z: 388 }], walk: { t0: -0.9, period: 0.54, step: 0.95 } },      // (v71: a stride further on - clear of the rolls)
+    // the waitress with two glasses of red, walking away down the hall as he looks out: always a good way ahead of him; where he turns west she goes straight on
+    wGirl: { opt: { carry: { hand: -1 }, arms: 0.8, glances: [{ t: -3.3, len: 0.8, yaw: 0.5 }, { t: 1.4, len: 1, yaw: -0.5 }] }, pts: [{ x: 38, z: 330 }, { x: 35.4, z: 352 }, { x: 34.8, z: 378 }, { x: 37.5, z: 396 }, { x: 41.5, z: 414 }, { x: 43, z: 440 }, { x: 51, z: 456, stop: 40 }, { x: 52, z: 457 }], walk: { t0: -5.2, period: 0.56, step: 0.94, half: 0.6 } },
     cplN: { opt: { arms: 0.6, amp: 0.8, glances: [{ t: -0.6, len: 1.6, yaw: -0.8 }, { t: 1.6, len: 2, yaw: 0.7 }] }, pts: [{ x: 22, z: 388 }, { x: 29, z: 381 }, { x: 29.6, z: 379, stop: 30 }, { x: 30.2, z: 378.6 }], walk: { t0: -2.4, period: 0.72, step: 0.72 } },
   };
   const DODGE = [];      // (the lens's reckoning of who is in its way: at, room, weight)
@@ -400,17 +403,17 @@ export function buildDining(game, X = {}) {
   // ================================================================== the clips
   const HERO = { px: ROUTE[0].x + 1.7, py: 1.75, pz: HALL.z0 + 0.9, tx: ROUTE[0].x - 0.9, ty: 6.4, tz: HALL.z0 + 60 };      // (v36: beside the hole, at his own height: he comes out past the lens and stops IN the picture, the hall over him)
   const emerge = new CineClip(game, {
-    name: 'emerge', dur: 2.3, bars: false, held: 0.5, dof: 0.55,
+    name: 'emerge', dur: 2.3, bars: false, held: 0.5, dof: 0.4,
     onEnter(g) { enterHall(g); stage(); g.player.reset(0); mouse.override = null; mouse.root.visible = true; dir.free(HERO.px, HERO.py, HERO.pz, HERO.tx, HERO.ty, HERO.tz, 58, 0, 80); dir.cut(); g.groundY = 0; this.squeak = false; F.cur = emerge; },
     onUpdate(g, c, t) {
       const gfx = app.gfx; gfx.iris.x = 0.42; gfx.iris.y = 0.3; gfx.iris.r = t < 0.75 ? lerp(0, 1.5, ease.outCubic(t / 0.75)) : 9;
       // out of the hole, a look at all this ... and off
       const s = t < 1.0 ? lerp(-1.5, 8.3, ease.outCubic(t / 1.0)) : t < 1.75 ? 8.3 : lerp(8.3, S_OUT, ease.inQuad((t - 1.75) / 0.55));
-      const f = PATH.at(Math.max(0, s), _f); mouse.root.position.set(f.x, 0, f.z + Math.min(0, s)); mouse.root.rotation.set(0, t > 1.0 && t < 1.75 ? 0.35 * Math.sin((t - 1.0) * 8.4) : 0, 0);
+      const f = PATH.at(Math.max(0, s), _f); mouse.root.position.set(f.x, 0, f.z + Math.min(0, s)); mouse.root.rotation.set(0, -0.95 * smooth((t - 0.75) / 0.35) * (1 - smooth((t - 1.6) / 0.35)), 0);      // (he turns to the room and looks along it, then off)
       mouse.setState(t > 1.0 && t < 1.75 ? 'idle' : 'run', 0.1); g.mparams.runRate = 20; g.groundY = 0;
       if (t > 1.1 && !this.squeak) { this.squeak = true; sfx('squeak', 0.6); }
       const k = smooth((t - 1.5) / 0.8);
-      dir.free(HERO.px, HERO.py + 0.5 * k, HERO.pz, lerp(HERO.tx, f.x, 0.3 * k), HERO.ty - 2 * k, HERO.tz, 58, 0, 80); g.dofScale = 3.2; g.focusAt(mouse.root.position.x, 1.2, Math.max(HALL.z0 + 7, mouse.root.position.z));      // (sharp on HIM, and gently softer with distance: the waiter who crosses and the room behind are still read)
+      dir.free(HERO.px, HERO.py + 0.5 * k, HERO.pz, lerp(HERO.tx, f.x, 0.3 * k), HERO.ty - 2 * k, HERO.tz, 58, 0, 80); g.dofScale = 5; g.focusAt(mouse.root.position.x, 1.2, Math.max(HALL.z0 + 7, mouse.root.position.z));      // (sharp on HIM, and gently softer with distance: the waiter who crosses and the room behind are still read)
     },
     onExit(g) { app.gfx.iris.r = 9; g.dofScale = 1; dir.blend(0.75); },
   });
@@ -566,6 +569,7 @@ export function buildDining(game, X = {}) {
     const tA = -tW(FT[0]);
     for (const k in AMB) { const a = A[k]; if (a.on && a.st) a.st.pose(tA, dt, {}); }
     { const on = A.wTray.on && !!A.wTray.st; tray1.visible = on; trayGlasses[1].visible = on; if (on) { A.wTray.st.handPos(tray1.position, -1); tray1.position.y += 0.25; tray1.rotation.set(0, A.wTray.h.root.rotation.y, 0); trayGlasses[1].position.copy(tray1.position); trayGlasses[1].position.y += 0.25; trayGlasses[1].rotation.set(0, 0, 0); } }
+    { const a = A.wGirl, on = a.on && !!a.st; trayG.visible = on; if (on) { a.st.handPos(trayG.position, -1); trayG.position.y += 0.25; trayG.rotation.set(0, a.h.root.rotation.y, 0); } wineG.forEach((q, i) => { q.visible = on; if (on) { const y = a.h.root.rotation.y, d = i ? 0.8 : -0.8; q.position.set(trayG.position.x + Math.cos(y) * d, trayG.position.y + 0.25, trayG.position.z - Math.sin(y) * d); q.rotation.set(0, 0, 0); } }); }
     // (v71) THE OPERATOR STEPS ROUND THEM: whoever is in the aisle as the lens comes by - walking it, crossing it, waiting at its edge,
     // sitting at a table by it - is passed with room to spare: the lens drifts early, while they are still well ahead, to the place in
     // the aisle with the most room (as an operator with the camera on his shoulder would): never through a skirt or into a back, and

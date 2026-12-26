@@ -453,7 +453,7 @@ export function buildDiningSet(game, X = {}) {
   { const x = -30, z = Z0 + 3.5; fu[0].put('dresser', { pos: [x, 0, z], scale: [20 / 17, 1.01, 1.05], seed: 14 }); plates(sm, x - 6, 10, z, 8, 1.9); plates(sm, x - 2, 10, z + 0.3, 4, 1.9); bottleAt(sm, x + 1.4, 10, z - 0.6, 0); bottleAt(sm, x + 2.6, 10, z + 0.5, 1); candleAt(x + 6, 10, z, 3); OCC.push([x, z, 9]); props.sideboard = { x, z, w: 20, d: 6 }; }
 
   // ------------------------------------------------------------------ the haze: a few large faint warm glows in the air down the hall
-  for (const [x, y, z, s, k] of [[AISLE - 6, 34, 400, 70, 0.05], [AISLE - 10, 30, 490, 80, 0.055], [AISLE, 26, 340, 50, 0.04]]) rays.glow([x, y, z], s, lin(0xffb070), k);
+  for (const [x, y, z, s, k] of [[AISLE - 6, 34, 400, 70, 0.03], [AISLE - 10, 30, 490, 80, 0.035], [AISLE, 26, 340, 50, 0.022]]) rays.glow([x, y, z], s, lin(0xffb070), k);
 
   // ------------------------------------------------------------------ bake + assemble
   bake.push({ p: [20, 40, 430], c: warm, k: 0.28, rad: 140 }, { p: [AISLE, 12, 380], c: warm, k: 0.16, rad: 80 }, { p: [72, 14, 430], c: sky, k: 0.18, rad: 90 });

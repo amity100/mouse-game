@@ -19,7 +19,7 @@ export const FLOOR = {
 
 const STREAK_V = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const STREAK_F = `precision highp float; uniform sampler2D tSrc; uniform vec2 px; in vec2 vUv; out vec4 o;
-vec3 g(float i){ vec3 c = textureLod(tSrc, vUv + vec2(0.0, i * px.y), 0.0).rgb; return min(mix(vec3(0.0), c, lessThan(abs(c), vec3(6.0e4))), vec3(9.0)); }
+vec3 g(float i){ vec3 c = textureLod(tSrc, vUv + vec2(0.0, i * px.y), 0.0).rgb; return min(mix(vec3(0.0), c, lessThan(abs(c), vec3(1.0e3))), vec3(9.0)); }
 void main(){ vec3 a = g(0.0) + g(px.x * 0.0); a *= 0.5; float w = 1.0;
   for (int i = 1; i < 9; i++) { float t = float(i) * 1.9, k = exp(-t * t * 0.0085); a += (g(t) + g(-t)) * k; w += 2.0 * k; } o = vec4(a / w, 1.0); }`;
 /** renders the room upside down, small; draws it out into upright streaks; the floors read it by screen position */

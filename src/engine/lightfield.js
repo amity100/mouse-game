@@ -21,6 +21,7 @@ const g0 = enc(0.35), blankA = () => tex3(new Uint8Array([g0, g0, g0, 128]), 1, 
 export const LF = {
   uLfA: { value: blankA() }, uLfB: { value: blankB() }, uLfC: { value: blankC() }, uLfLo: { value: new THREE.Vector3() }, uLfInv: { value: new THREE.Vector3(1, 1, 1) }, uLfN: { value: new THREE.Vector3(1, 1, 1) },
   uLfGain: { value: 1 },                               // gain of the probes (the people against the room)
+  uLfLift: { value: 0.1 },                             // the actors' light: in the darkest corner whoever stands there still gets this much (of the corner's own colour) - a film lights its people
   uSetGain: { value: new THREE.Vector3(1, 1, 1) },     // gain of the set (a lamp that goes out, a door that opens on the night)
   uAmb: { value: new THREE.Vector3(0.016, 0.014, 0.034) },      // a floor of cool light: nothing in the picture is ever pure black
   uShK: { value: 0.75 },                               // how much of the light a moving shadow takes away
@@ -29,16 +30,18 @@ export const LF = {
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.12 },                             // how much harder than measured the light on people and things leans to its side: relief
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
+  uKnee: { value: new THREE.Vector2(1.7, 1.5) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
   uViol: { value: 1 },                                 // how far the side away from the light goes towards blue-violet
 };
+{ const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
 export const GLSL_VERT_PARS = /* glsl */`
-uniform highp sampler3D uLfA; uniform highp sampler3D uLfB; uniform highp sampler3D uLfC; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain;
+uniform highp sampler3D uLfA; uniform highp sampler3D uLfB; uniform highp sampler3D uLfC; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain; uniform float uLfLift;
 varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB;
 ${GLSL_DEC}
 void lfSample(vec3 wp) {
   vec3 q = (clamp((wp - uLfLo) * uLfInv, 0.0, 1.0) * (uLfN - 1.0) + 0.5) / uLfN;
   vec4 a = texture(uLfA, q), b = texture(uLfB, q), c = texture(uLfC, q);
-  vL0 = lfDec(a.rgb) * uLfGain; vLR = vec3(a.a, b.r, b.g) * 2.0 - 1.0; vLG = vec3(b.b, b.a, c.r) * 2.0 - 1.0; vLB = c.gba * 2.0 - 1.0;
+  vL0 = lfDec(a.rgb) * uLfGain; float l0 = max(dot(vL0, vec3(0.3, 0.59, 0.11)), 1e-3); vL0 *= 1.0 + uLfLift * exp(-l0 / max(uLfLift, 1e-4)) / l0; vLR = vec3(a.a, b.r, b.g) * 2.0 - 1.0; vLG = vec3(b.b, b.a, c.r) * 2.0 - 1.0; vLB = c.gba * 2.0 - 1.0;
 }`;
 /** put this after #include <project_vertex> */
 export const GLSL_VERT_SAMPLE = `
@@ -48,7 +51,8 @@ export const GLSL_VERT_SAMPLE = `
   #endif
   lfSample((modelMatrix * lwp).xyz); }`;
 export const GLSL_FRAG_PARS = /* glsl */`
-uniform vec3 uAmb; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform float uSpecK; uniform vec3 uKeyW;
+uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform float uSpecK; uniform vec3 uKeyW;
+vec3 lfKnee(vec3 e) { float l = max(max(e.r, e.g), max(e.b, 1e-4)), d = l - uKnee.x; return d > 0.0 ? e * ((uKnee.x + d / (1.0 + d / uKnee.y)) / l) : e; }
 float lfShadow() {
   #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
     DirectionalLightShadow ds = directionalLightShadows[ 0 ];
@@ -66,7 +70,8 @@ vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL
 void lfKey(out vec3 keyD, out vec3 keyC) { vec3 w = vL0 * vec3(0.3, 0.59, 0.11), rl = (vLR * w.r + vLG * w.g + vLB * w.b) / max(w.r + w.g + w.b, 1e-5); float k = min(length(rl), 1.0); keyD = rl / max(k, 1e-4); keyC = vL0 * 4.0 * k; }`;
 const LIGHTS = ['lights_physical_fragment', 'lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end'];
 /** takes three's own lights out of a standard material's shader */
-export const noSceneLights = (f) => LIGHTS.reduce((q, k) => q.replace('#include <' + k + '>', ''), f);
+export const noSceneLights = (f) => LIGHTS.reduce((q, k) => q.replace('#include <' + k + '>', ''), f)
+  .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb = max(mix(vec3(0.0), gl_FragColor.rgb, lessThan(abs(gl_FragColor.rgb), vec3(200.0))), vec3(0.0));');      // (a sample at the edge of a triangle can come out broken: one such in a soft-focus shot is a white blot)
 /** Lights a standard material (not a clear-coated one) with the probes of the place, the one moving shadow and the reflections of the room.
  *  o.ao: GLSL float, how open the place on the surface is; o.paint: GLSL run with E (light arriving), alb, wn (world normal), wv (to the eye), ndv, sh (shadow), keyD, keyC, L0 before it is used;
  *  o.after: GLSL run at the end (adds to reflectedLight); o.gloss: GLSL float, how much of the reflections stays; o.fill: GLSL float */
@@ -82,7 +87,7 @@ export function probeLit(sh, o = {}) {
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);
-  E *= mix(vec3(0.42, 0.38, 0.52), vec3(1.0), ao);
+  E = lfKnee(E) * mix(vec3(0.42, 0.38, 0.52), vec3(1.0), ao); keyC = lfKnee(keyC * 0.4) * 2.5;
   ${o.paint || ''}
   reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0); float lE = dot(E, vec3(0.3, 0.59, 0.11));
@@ -120,7 +125,9 @@ export async function loadLight(url) {
   LIGHT.places[meta.name] = pl; return pl;
 }
 /** light everything that moves with this place's probes */
+const ACTORS = { kitchen: [0.14, 0.26], dining: [0.28, 0.4], alley: [0.2, 0.32] };      // (how much light the people get in the dark, and from the lens)
 export function useProbes(name) {
+  if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
   const p = LIGHT.places[name]?.probe; if (LIGHT.now === name || !p) return !!p; LIGHT.now = name;
   LF.uLfA.value = p.tex[0]; LF.uLfB.value = p.tex[1]; LF.uLfC.value = p.tex[2]; LF.uLfLo.value.fromArray(p.lo); LF.uLfInv.value.set(1 / (p.hi[0] - p.lo[0]), 1 / (p.hi[1] - p.lo[1]), 1 / (p.hi[2] - p.lo[2])); LF.uLfN.value.fromArray(p.n);
   return true;

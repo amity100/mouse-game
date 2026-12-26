@@ -100,7 +100,7 @@ export class Ambient {
       while (this.dustAcc > 1) {
         this.dustAcc--;
         ps.emit({ x: cam.x + (Math.random() - 0.5) * 56, y: 1 + Math.random() * 26, z: cam.z + (Math.random() - 0.5) * 56, vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.3) * 0.4, vz: (Math.random() - 0.5) * 0.5,
-          life: 5 + Math.random() * 5, size: [0.1 + Math.random() * 0.2, 0.1], color: c > 0.5 ? [1.6, 1.5, 2.2] : [3.2, 2.1, 1.0], alpha: 0.45 + Math.random() * 0.4, add: 1, tex: P.PUFF, fadeIn: 0.3 });
+          life: 5 + Math.random() * 5, size: [0.1 + Math.random() * 0.2, 0.1], color: c > 0.5 ? [0.7, 0.66, 1.0] : [1.3, 0.85, 0.42], alpha: 0.45 + Math.random() * 0.4, add: 1, tex: P.PUFF, fadeIn: 0.3 });
       }
     }
     // steam (only near the camera)

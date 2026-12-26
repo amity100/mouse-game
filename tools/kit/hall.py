@@ -50,22 +50,24 @@ def chairS(): return chair_(False)
 
 # ------------------------------------------------------------------------------------------------------------------------- tables under cloth: 7 round, 10.9 high
 def linen(m, c=0xae9d90, c2=0xe4d8c6, **k): return P(m, 'cloth', c, c2, tone=.09, soft=.14, hue=.5, r=.86, two=True, **k)
-def topper(n, seed, S=10.5, R=7.0, H=10.9):
+def folds(a, seed): return np.sin(a * 11 + seed + .5 * np.sin(a * 3)) * .62 + .38 * np.sin(a * 19 + seed * 1.7)
+def skirt_r(a, t, seed, R): return R + .02 + .6 * t + folds(a, seed) * .62 * t ** .9
+def topper(n, seed, S=10.5, R=7.0, H=10.9, under=1):
     na = 120; a = np.arange(na) / na * TAU; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.minimum(np.maximum(ext - R, .6) * 1.04, 7.3); k = np.abs(np.sin(2 * a)) ** 5; q = (a - PI / 4 + PI / 4) % (PI / 2) - PI / 4; rows = []
     fold = .30 * np.sin(a * 9 + seed) + .22 * np.sin(a * 15 + seed * 2.3) + .5 * k * np.cos(q * 17)
     for r in (.05, R * .5, R * .82, R * .97): rows.append(np.stack([np.sin(a) * r, np.full(na, H + .16) + .015 * np.sin(a * 5 + r), np.cos(a) * r], -1))
-    for t in (.03, .12, .3, .52, .76, 1.0): s = hang * t; r = R + .16 + .22 * min(1, t * 5) + s * (.05 + .13 * k) + fold * .62 * np.minimum(1, s / 1.8); rows.append(np.stack([np.sin(a) * r, H + .16 - s + (.10 * np.sin(a * 11 + seed) if t == 1 else 0), np.cos(a) * r], -1))
+    for t in (.03, .12, .3, .52, .76, 1.0): s = hang * t; r = np.maximum(R + .16 + .22 * min(1, t * 5) + s * (.05 + .13 * k) + fold * .62 * np.minimum(1, s / 1.8), skirt_r(a, np.clip(s / (H - .42), 0, 1), under, R) + .1 + .14 * min(1, t * 4)); rows.append(np.stack([np.sin(a) * r, H + .16 - s + (.10 * np.sin(a * 11 + seed) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, -40, 0)), n)
 def skirt(n, seed, R=7.0, H=10.9):
-    na = 132; a = np.arange(na) / na * TAU; f = np.sin(a * 11 + seed + .5 * np.sin(a * 3)) * .62 + .38 * np.sin(a * 19 + seed * 1.7); rows = []
-    for t in np.linspace(0, 1, 7): r = R + .06 + .75 * t + f * .62 * t ** .7; rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
+    na = 132; a = np.arange(na) / na * TAU; rows = []
+    for t in np.linspace(0, 1, 7): r = skirt_r(a, t, seed, R); rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, 0, 0)), n)
 @thing('rtable')
 def rtable(): return [velvet(skirt(300, 1), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(420, 1))]
 @thing('rtable2')
-def rtable2(): return [velvet(skirt(300, 4), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(420, 5, 10.0))]
+def rtable2(): return [velvet(skirt(300, 4), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(420, 5, 10.0, under=4))]
 @thing('rtableS')
-def rtableS(): return [velvet(skirt(130, 2), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(130, 3))]
+def rtableS(): return [velvet(skirt(130, 2), 0x480a1a, 0x8e1a2e, two=True, tone=.10), linen(topper(130, 3, under=2))]
 @thing('longcloth')
 def longcloth():
     """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.6 to 4.4 down the long sides, open at the ends"""

@@ -33,7 +33,7 @@ export class Fx {
       const a = (i / n) * 6.283 + R(), s = 5 + R() * 5;
       this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 4 + R() * 6, vz: Math.sin(a) * s, life: 0.5 + R() * 0.4, size: [0.9, 0.2], color: col, alpha: 1, add: 0.6, tex: P.STAR, drag: 2.2, grav: 14, spin: (R() - 0.5) * 14 });
     }
-    this.ps.emit({ x, y, z, life: 0.16, size: [1, 5], color: [3, 3, 2.4], alpha: 0.8, add: 1, tex: P.PUFF, fadeIn: 0.02 });
+    this.ps.emit({ x, y, z, life: 0.14, size: [0.7, 2.6], color: [1.7, 1.25, 0.7], alpha: 0.7, add: 1, tex: P.PUFF, fadeIn: 0.02 });
   }
   sparks(x, y, z, count = 10, dx = 0, dz = 0, col = [4, 2.4, 0.6]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
