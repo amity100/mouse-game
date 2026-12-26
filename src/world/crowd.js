@@ -3,7 +3,8 @@
 // Nobody here ever stands on (or within 7 units of) the hero's routes: they work the north side of the prep table,
 // the stove line, the dish station in the east, the store corner in the west and the dining-room side of the pass.
 import * as THREE from 'three';
-import { Builder, G, VPBR } from '../engine/pbr.js';
+import { Builder, FacetBuilder, G, VPBR } from '../engine/pbr.js';
+import { VFACET } from './facetprops.js';
 import * as PR from './props.js';
 import { HP, HQ } from './human.js';
 import { makeCast } from './cast.js';
@@ -124,7 +125,7 @@ export function buildCrowd(game) {
   }
   { // wet floor sign by the mopped patch + the wet sheen itself
     const x = S.mop.x + 6.5, z = S.mop.z + 10.5;      // (v65: a step south - the porter's pail stands just past it, by the way; his basket behind)
-    for (const s of [-1, 1]) set.add(G.box(3.4, 6.6, 0.16), { pos: [x, 3.2, z + s * 1.0], rot: [s * 0.3, 0.5, 0], color: 0xf2c21c, rough: 0.4, paint: (px, py, pz, nx, ny, nz, c) => { if (py > 0.2 && py < 2.4 && Math.abs(px) < 1.1 && Math.abs(Math.abs(px) * 1.9 + py - 2.3) < 0.28) c.setRGB(0.05, 0.05, 0.05); } });
+    { const cs = new FacetBuilder(); cs.put('caution', { pos: [x, 0, z], rot: [0, 0.5, 0], seed: 3 }); const m = cs.mesh(VFACET); m.castShadow = true; scene.add(m); }
   }
   const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; scene.add(setMesh);
 
@@ -227,11 +228,7 @@ export function buildCrowd(game) {
   // 6) the cleaner: mops the floor by the store shelves in long S-strokes, wrings, shuffles on
   {
     const w = make('cleaner', S.mop.x, S.mop.z, 1.9, 'mop');
-    const mop = mk((b) => {
-      b.add(G.cyl(0.17, 0.17, 19, 8), { pos: [0, 9.5, 0], color: C.woodLight, rough: 0.6 });
-      b.add(G.rbox(4.2, 0.7, 1.4, 0.3, 2), { pos: [0, 0.35, 0], color: 0xb9b5aa, rough: 0.95 });
-      for (let i = 0; i < 9; i++) b.add(G.capsule(0.17, 1.5, 5, 2), { pos: [-1.8 + i * 0.45, 0.2, 0.9], rot: [H - 0.1, 0, (i - 4) * 0.08], color: i % 2 ? 0xc9c5ba : 0xa9a59a, rough: 0.95 });
-    });
+    const mop = (() => { const b = new FacetBuilder(); b.put('mop', {}); const m = b.mesh(VFACET); m.castShadow = true; m.userData.tool = true; return m; })();
     scene.add(mop); w.prop = mop;      // (round 3: the story sends him off for clean water - his mop goes with him)
     w.update = (dt, g) => {
       const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;

@@ -19,7 +19,7 @@ const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.
 
 // how strongly the painted detail and the relief of each surface show (stone and copper are calm: the facets do the talking)
 //             plain stone plaster wood paint copper iron clay cotto cloth sack leaf skin glaze cheese brush
-const DETAIL = [1, 0.55, 0.6, 0.9, 0.95, 0.42, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.75, 0.8, 0.3, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
+const DETAIL = [1, 0.55, 0.6, 0.62, 0.95, 0.42, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.55, 0.8, 0.3, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
 
 const blank = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array(v), 1, 1, 1); t.needsUpdate = true; return t; };
 export const PAINT = {
@@ -53,7 +53,8 @@ export const isKind = (kind, ...cols) => { for (const c of cols.flat()) NAMED.se
 isKind('paint', 0x3f8a80, 0x2c6a66, 0x6f6a50, 0x4a7a6e, 0x5a6a52, 0x4a968a);
 isKind('wood', 0x7a5232, 0x4a2f1c, 0xa07a52, 0x4a3020, 0x8a6238);
 /** c: hex or THREE.Color; r roughness, m metal, e glow */
-export function kindOf(c, r, m, e) {
+export function kindOf(c, r, m, e) { const k = kindOf_(c, r, m, e); if (typeof window !== 'undefined' && window.__kindc) { const h = typeof c === 'number' ? c.toString(16).padStart(6, '0') : c && c.isColor ? c.getHexString() + '*' : '?', q = window.__kindc, w = h + ' ' + k; q[w] = (q[w] || 0) + 1; } return k; }
+function kindOf_(c, r, m, e) {
   if (e > 1.2) return 0;
   if (typeof c === 'number') { const n = NAMED.get(c); if (n !== undefined) return n; }
   let R, G, B; if (c && c.isColor) { R = Math.sqrt(c.r); G = Math.sqrt(c.g); B = Math.sqrt(c.b); } else { R = ((c >> 16) & 255) / 255; G = ((c >> 8) & 255) / 255; B = (c & 255) / 255; }
@@ -101,7 +102,7 @@ const fr = (v) => v - Math.floor(v), hs = (x, y) => fr(Math.sin(x * 127.1 + y * 
 export class Lay {
   constructor() { this.uv = new Float32Array(6); }
   start(geo, kind, sx, sy, sz, seed, o) {
-    const T = (o.tile ?? 1) * (TILE[kind] || 8); this.kind = kind; this.T = T; this.sx = sx; this.sy = sy; this.sz = sz; this.du = hs(seed, 1.3); this.dv = hs(seed, 7.7); this.round = 0; this.up = !!o.upright;
+    const T = (o.tile ?? 1) * (TILE[kind] || 8); this.kind = kind; this.T = T; this.sx = sx; this.sy = sy; this.sz = sz; this.du = hs(seed, 1.3); this.dv = hs(seed, 7.7); this.round = 0; this.up = !!o.upright; this.gl = kind === KIND.wood ? 0.5 : 1;          // (gl: boards - the grain runs long and calm)
     if (!geo) return this;
     if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox; this.ex = (b.max.x - b.min.x) * sx; this.ey = (b.max.y - b.min.y) * sy; this.ez = (b.max.z - b.min.z) * sz;
     const p = geo.parameters, ty = geo.type; this.gu = null;
@@ -119,14 +120,14 @@ export class Lay {
     const o = this.uv, sx = this.sx, sy = this.sy, sz = this.sz, ax = P[i] * sx, ay = P[i + 1] * sy, az = P[i + 2] * sz, bx = P[j] * sx, by = P[j + 1] * sy, bz = P[j + 2] * sz, cx = P[k] * sx, cy = P[k + 1] * sy, cz = P[k + 2] * sz;
     const nx = Math.abs((by - ay) * (cz - az) - (bz - az) * (cy - ay)), ny = Math.abs((bz - az) * (cx - ax) - (bx - ax) * (cz - az)), nz = Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
     if (this.round && U && !(this.caps && ny > 3 * (nx + nz))) {
-      const s = this.round === 2; for (let q = 0; q < 3; q++) { const w = (q === 0 ? ui : q === 1 ? uj : uk), u = U[w] * this.ku, v = U[w + 1] * this.kv; o[q * 2] = (s ? v : u) + this.du; o[q * 2 + 1] = (s ? u : v) + this.dv; }
+      const s = this.round === 2; for (let q = 0; q < 3; q++) { const w = (q === 0 ? ui : q === 1 ? uj : uk), u = U[w] * this.ku, v = U[w + 1] * this.kv; o[q * 2] = (s ? v * this.gl : u) + this.du; o[q * 2 + 1] = (s ? u : v) + this.dv; }
     } else {
       // the box round the piece: look at it from the side it faces; the grain runs along the piece
       let U0, V0, U1, V1, U2, V2; const g = GRAIN[this.kind], X = this.ex, Y = this.ey, Z = this.ez; let sw;
       if (nx >= ny && nx >= nz) { U0 = az; V0 = ay; U1 = bz; V1 = by; U2 = cz; V2 = cy; sw = g ? Y > Z || (this.kind === KIND.paint && Y > 4) || this.up : 0; }
       else if (ny >= nz) { U0 = ax; V0 = az; U1 = bx; V1 = bz; U2 = cx; V2 = cz; sw = g ? Z > X : 0; }
       else { U0 = ax; V0 = ay; U1 = bx; V1 = by; U2 = cx; V2 = cy; sw = g ? Y > X || (this.kind === KIND.paint && Y > 4) || this.up : 0; }
-      if (sw) { let t = U0; U0 = V0; V0 = t; t = U1; U1 = V1; V1 = t; t = U2; U2 = V2; V2 = t; }
+      if (sw) { let t = U0; U0 = V0; V0 = t; t = U1; U1 = V1; V1 = t; t = U2; U2 = V2; V2 = t; } if (this.gl !== 1) { U0 *= this.gl; U1 *= this.gl; U2 *= this.gl; }
       const T = 1 / this.T; o[0] = U0 * T + this.du; o[1] = V0 * T + this.dv; o[2] = U1 * T + this.du; o[3] = V1 * T + this.dv; o[4] = U2 * T + this.du; o[5] = V2 * T + this.dv;
     }
     const fu = Math.floor((o[0] + o[2] + o[4]) / 3), fv = Math.floor((o[1] + o[3] + o[5]) / 3); o[0] -= fu; o[2] -= fu; o[4] -= fu; o[1] -= fv; o[3] -= fv; o[5] -= fv; return o;
@@ -140,7 +141,8 @@ export class Lay {
     vx = ny * uz - nz * uy; vy = nz * ux - nx * uz; vz = nx * uy - ny * ux; if (vy < -0.3 || (Math.abs(vy) <= 0.3 && vx + vz < 0)) { vx = -vx; vy = -vy; vz = -vz; }
     let mx = 0, my = 0, mz = 0; for (const p of W) { mx += p[0]; my += p[1]; mz += p[2]; } mx /= n; my /= n; mz /= n;
     if (GRAIN[kind]) { const w = Math.round((mx * vx + my * vy + mz * vz) * 4); du = hs(w, 3.1); dv = hs(w, 9.4); } else if (kind !== KIND.plaster && !o.run) { du = hs(seed, 2.3); dv = hs(seed, 5.9); }
-    const fu = Math.floor((mx * ux + my * uy + mz * uz) * T + du), fv = Math.floor((mx * vx + my * vy + mz * vz) * T + dv); uvs.length = 0; for (const p of W) uvs.push((p[0] * ux + p[1] * uy + p[2] * uz) * T + du - fu, (p[0] * vx + p[1] * vy + p[2] * vz) * T + dv - fv); return uvs;
+    const fu = Math.floor((mx * ux + my * uy + mz * uz) * T + du), fv = Math.floor((mx * vx + my * vy + mz * vz) * T + dv); if (kind === KIND.wood) { const g = 0.5, fu2 = Math.floor((mx * ux + my * uy + mz * uz) * T * g + du); uvs.length = 0; for (const p of W) uvs.push((p[0] * ux + p[1] * uy + p[2] * uz) * T * g + du - fu2, (p[0] * vx + p[1] * vy + p[2] * vz) * T + dv - fv); return uvs; }
+    uvs.length = 0; for (const p of W) uvs.push((p[0] * ux + p[1] * uy + p[2] * uz) * T + du - fu, (p[0] * vx + p[1] * vy + p[2] * vz) * T + dv - fv); return uvs;
   }
 }
 /** a place on the picture as a 16-bit number (-16 .. 16 pictures) */
@@ -176,6 +178,8 @@ vec3 paintNormal(vec3 N) {
 /** for whoever moves (people): no places in the corners; the picture lies on him as he stood when he was made: seen from the side the facet faces. Run PAINT_REST before paintColour; needs varying vRest (his resting place), and kindF (GLSL float) = which surface */
 export const PAINT_FRAG_REST = PAINT_FRAG_PARS.replace('varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;', 'varying vec3 vRest; flat varying float vKind; vec2 vPuv; vec3 vEd; vec4 vSf; uniform float uPTile[16];').replace('pM = un.a > 1.5 ? 0.0 :', 'pM = un.a < 0.5 ? 0.0 : un.a > 1.5 ? 0.0 :');          // (nobody's clothes are worn through)
 export const PAINT_REST = /* glsl */`{ vec3 rn = abs(cross(dFdx(vRest), dFdy(vRest))); vSf = vec4(floor(vKind + 0.5), 0.0, 0.0, 0.0); vEd = vec3(1.0); vPuv = (rn.x > rn.y && rn.x > rn.z ? vRest.zy : rn.y > rn.z ? vRest.xz : vRest.xy) / uPTile[int(vSf.x)]; }`;
+/** glass (glazed, with a trace of glow): one sees the light that comes through from behind it - bright in the middle, dark along its outline. glow: the GLSL name of its glow. Goes in as probeLit's `paint` */
+export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { float gc = ndv * ndv; E = E * 0.12 + (lfE(-wv) * 0.6 + vL0 * 0.35) * mix(0.12, 1.35, gc); float le = dot(E, vec3(0.3, 0.59, 0.11)); E *= min(1.0, (0.5 + 0.1 * le) / max(le, 1e-4)); roughnessFactor = min(roughnessFactor, 0.09); }`;
 /** adds the painted surfaces to a standard material's shader. The caller's colour must already be in diffuseColor when color_fragment ends */
 export function paintInto(sh) {
   Object.assign(sh.uniforms, PAINT);

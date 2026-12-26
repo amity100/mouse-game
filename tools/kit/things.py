@@ -116,11 +116,11 @@ def label(prof, y0, y1, c=0xe8d8b4, wide=2.1, stripe=0x8a2a22):
     ys = np.linspace(y0, y1, 5); P0 = A(prof, float); r = np.interp(ys, P0[:, 1], P0[:, 0]) + .025; a = np.linspace(-wide / 2, wide / 2, 7); v = np.stack([np.outer(r, np.sin(a)), np.tile(ys[:, None], (1, 7)), np.outer(r, np.cos(a))], -1).reshape(-1, 3); f = quads(5, 7, flip=True); q = f // 7; band = ((q.min(1) == 0) | (q.max(1) == 4)); return [P((v, f[~band]), 'brush', c, tone=.06, r=.8, ao=.4), P((v, f[band]), 'brush', stripe, tone=.08, r=.8, ao=.4)]
 OIL = [(0, 0), (.7, 0), (.8, .1), (.82, .3), (.8, 2.5), (.72, 2.95), (.42, 3.4), (.3, 3.8), (.28, 4.6), (.38, 4.68), (.38, 4.84), (.27, 4.88)]
 @thing('oil')
-def oil(): return [*bottle(OIL, 100, 3.15, 0x7a4606, 0xe0a01c, 0x3c4a1a, 0x7a8438, 20, .16), *label(OIL[2:7], .8, 1.9), cork(4.85, .24)]
+def oil(): return [*bottle(OIL, 100, 3.15, 0xa86408, 0xf0b028, 0x55601e, 0x8a9440, 20, .02), *label(OIL[2:7], .8, 1.9), cork(4.85, .24)]
 @thing('green')
-def green(): return [*bottle(OIL, 96, 3.3, 0x061a0c, 0x1c5426, 0x24602e, 0x3c8a40, 21, .03), *label(OIL[2:7], .8, 2.1, 0xd9c69a, 2.4, 0x2a4a30), cork(4.85, .24)]
+def green(): return [*bottle(OIL, 96, 3.3, 0x0f3a18, 0x2f8a3c, 0x2a7034, 0x48a04c, 21, .02), *label(OIL[2:7], .8, 2.1, 0xd9c69a, 2.4, 0x2a4a30), cork(4.85, .24)]
 @thing('wine')
-def wine(): return [*bottle(OIL, 96, 3.3, 0x18040a, 0x4a1018, 0x20301c, 0x3a4a28, 22, .02), *label(OIL[2:7], .8, 2.2, 0xe4d6b8, 2.2, 0xb8862a), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
+def wine(): return [*bottle(OIL, 96, 3.3, 0x38060e, 0x8a1c28, 0x3c5028, 0x5a6c38, 22, .02), *label(OIL[2:7], .8, 2.2, 0xe4d6b8, 2.2, 0xb8862a), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
 FIA = [(0, 0), (.9, 0), (1.5, .5), (1.72, 1.4), (1.5, 2.3), (.9, 3.1), (.45, 3.8), (.34, 5.2), (.46, 5.3), (.46, 5.5), (.3, 5.54)]
 @thing('fiasco')
 def fiasco():
@@ -243,13 +243,14 @@ def stool():
 
 # ------------------------------------------------------------------------------------------------------------------------- leaves and flowers
 WID = {'basil': [(0, .08), (.18, .62), (.46, .74), (.74, .50), (1, .0)], 'ivy': [(0, .14), (.16, .66), (.45, .64), (.74, .34), (1, 0)], 'olive': [(0, .04), (.25, .17), (.55, .2), (.82, .12), (1, 0)], 'petal': [(0, 0), (.52, .62), (1, 0)]}
-def leafs(places, kind='basil', c=0x2f7a22, c2=0x86c23c, cup=.22, bend=.35, seg=None, glow=0.0, hue=.5, seed=0, r=.38, mat='leaf', rib=True, tone=.2):
+def leafs(places, kind='basil', c=0x2f7a22, c2=0x86c23c, cup=.22, bend=.35, seg=None, glow=0.0, hue=.5, seed=0, r=.38, mat='leaf', rib=True, tone=.2, two=False):
     """many leaves as one piece. places: [(stalk end, direction it grows, up, length), ...]; every leaf: two halves folded along the rib, bent over towards its tip"""
     rs = np.random.default_rng(seed); w = WID[kind]; w = w if seg is None else [w[i] for i in seg]; n = len(w); V, F, U, C = [], [], [], []; o = 0; c, c2 = lin(c), lin(c2)
     for at, d, up, L in places:
         d = nrm(A(d, float)); s = np.cross(d, up); s = nrm(s if np.linalg.norm(s) > .05 else np.cross(d, [1, 0, .2])); u = np.cross(s, d); cu, be, tw = cup * rs.uniform(.5, 1.5), bend * rs.uniform(.4, 1.7), rs.normal(0, .15); k = rs.uniform(.68, 1.25); q = rs.random(); base = c + (c2 - c) * q
         for i, (t, b) in enumerate(w):
             m = A(at) + d * L * (t - .12 * be * t * t) + u * L * (.10 * np.sin(t * PI) - be * t * t * .55); su = s + u * tw * t; V += [m - su * b * L * .62 + u * cu * b * L * .8, m, m + su * b * L * .62 + u * cu * b * L * .8]; g = .5 + .5 * b / max(x[1] for x in w); U += [(.5 - .5 * g * (b > 0), t), (.5, t), (.5 + .5 * g * (b > 0), t)]; sh = k * (.72 + .5 * t); C += [base * sh * rs.uniform(.85, 1.15), base * sh * (1.25 if rib else .8), base * sh * rs.uniform(.6, .9)]
+        if two: F += [(o + 3, o + 1, o + 7), (o + 1, o + 5, o + 7)]; o += n * 3; continue          # a petal far off: two halves folded along the middle
         for i in range(n - 1):
             a = o + i * 3; last = w[i + 1][1] == 0; first = w[i][1] == 0
             for h in (0, 1):
@@ -281,7 +282,7 @@ def vine():
     """a hanging strand of leaves, from 0 down to -11, about 3 wide"""
     rs = np.random.default_rng(11); path = spline([(0, 0, 0), (.5, -2.2, .4), (-.3, -4.6, .2), (.5, -7.2, .5), (.1, -9.4, .3), (.3, -11, .4)], 30); o = []
     for i in range(30): p = path[i]; s = 1 if i % 2 else -1; o.append((p, (s * rs.uniform(.5, 1.1), rs.uniform(-.7, .15), rs.uniform(-.1, .7)), (0, .35, 1), rs.uniform(1.3, 2.3) * (1 - .3 * i / 30)))
-    return [leafs(o, 'ivy', 0x1f5a1c, 0x74ac30, seed=5, cup=.15, bend=.45, glow=.04), stalks([path[::6]], .1, 0x5a4424)]
+    return [leafs(o, 'ivy', 0x1f5a1c, 0x74ac30, seed=5, seg=(0, 1, 3, 4), cup=.15, bend=.45, glow=.04), stalks([path[::6]], .1, 0x5a4424)]
 @thing('ivy')
 def ivy():
     """a thick mat of leaves on a wall (looking to +z): 7 wide, 6 high round 0"""
@@ -295,21 +296,28 @@ def blossoms(pts, s=1.0, seed=0, glow=.12):
     for p, n in pts:
         n = nrm(A(n) + rs.normal(0, .35, 3)); x = nrm(np.cross(n, [0, 1, .1])); y = np.cross(n, x); a0 = rs.random() * 6; q = g[rs.integers(len(PINKS))]
         for k in range(3): a = a0 + k * TAU / 3; d = np.cos(a) * x + np.sin(a) * y; q.append((A(p), d + n * .55, n, s * rs.uniform(.75, 1.2)))
-    return [leafs(q, 'petal', PINKS[i], [0xff6fb8, 0xff86c8, 0xe83a98, 0xffa0d4, 0xff70b8][i], cup=.35, bend=.2, seed=seed + i, glow=glow, hue=.6, r=.55, tone=.16) for i, q in enumerate(g) if q]
+    return [leafs(q, 'petal', PINKS[i], [0xff6fb8, 0xff86c8, 0xe83a98, 0xffa0d4, 0xff70b8][i], cup=.35, bend=.2, seed=seed + i, glow=glow, hue=.6, r=.55, tone=.16, two=True) for i, q in enumerate(g) if q]
 @thing('bougain')
 def bougain():
     """a cascade of bougainvillea hanging from 0: 7 wide, 12 long"""
     rs = np.random.default_rng(21); pts, lv = [], []
     for i in range(88): t = rs.random() ** .8; w = 3.4 * (1 - .62 * t); a = rs.normal(0, .5); pts.append(((np.clip(a, -1, 1) * w, -11.5 * t * (1 - .15 * abs(a)) + rs.normal(0, .3), .9 * (1 - .5 * t) * rs.uniform(.2, 1.4)), (a * .8, .15, 1)))
     for i in range(16): t = rs.random(); lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -10 * t + .6, .3 + rs.random() * .6), (rs.normal(0, 1), rs.uniform(-.8, .2), .5), (0, .2, 1), rs.uniform(1.2, 2.1)))
-    return [*blossoms(pts, 1.34, 3), leafs(lv, 'basil', 0x2a6a1c, 0x88bc3a, seed=9, glow=.03, seg=(0, 1, 2, 4))]
+    return [*blossoms(pts, 1.34, 3), leafs(lv, 'basil', 0x245c1c, 0x74ac34, seed=9, glow=.03, seg=(0, 1, 2, 4))]
+@thing('bougainS')
+def bougainS():
+    """the same, for up high: fewer and larger flowers"""
+    rs = np.random.default_rng(23); pts, lv = [], []
+    for i in range(46): t = rs.random() ** .8; w = 3.3 * (1 - .62 * t); a = rs.normal(0, .5); pts.append(((np.clip(a, -1, 1) * w, -11 * t * (1 - .15 * abs(a)) + rs.normal(0, .3), .9 * (1 - .5 * t) * rs.uniform(.2, 1.4)), (a * .8, .15, 1)))
+    for i in range(7): t = rs.random(); lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -10 * t + .6, .3 + rs.random() * .6), (rs.normal(0, 1), rs.uniform(-.8, .2), .5), (0, .2, 1), rs.uniform(1.6, 2.4)))
+    return [*blossoms(pts, 1.85, 5), leafs(lv, 'basil', 0x245c1c, 0x6ca430, seed=9, glow=.03, seg=(0, 2, 4))]
 @thing('bougaintop')
 def bougaintop():
     """a thick cushion of bougainvillea (over an arch, on a beam): 9 wide, 4 high round 0"""
     rs = np.random.default_rng(22); pts, lv = [], []
     for i in range(104): a = rs.random() * TAU; q = np.sqrt(rs.random()); x, y = np.cos(a) * q * 4.4, np.sin(a) * q * 1.9; pts.append(((x, y - .05 * x * x, .4 + 1.3 * (1 - q * q) * rs.uniform(.6, 1.2)), (x * .14, y * .3 + .1, 1)))
     for i in range(18): lv.append(((rs.normal(0, 2.4), rs.normal(-.2, 1.2), .3 + rs.random()), (rs.normal(0, 1), rs.uniform(-.8, .5), .5), (0, .2, 1), rs.uniform(1.3, 2.2)))
-    return [*blossoms(pts, 1.34, 13), leafs(lv, 'basil', 0x2a6a1c, 0x88bc3a, seed=19, glow=.03, seg=(0, 1, 2, 4))]
+    return [*blossoms(pts, 1.34, 13), leafs(lv, 'basil', 0x245c1c, 0x74ac34, seed=19, glow=.03, seg=(0, 1, 2, 4))]
 
 
 # ------------------------------------------------------------------------------------------------------------------------- food
@@ -341,14 +349,14 @@ def garlic(): return [P(lump(1.0, n=150, amp=.012, seed=71, form=clove), 'skin',
 @thing('braid')
 def braid():
     """a string of garlic, hanging from 0 to -8.6"""
-    rs = np.random.default_rng(31); o = [P(join([tube(spline([(np.sin(k * 2.1) * .16, 0, np.cos(k * 2.1) * .16)] + [(np.sin(k * 2.1 + y * 1.3) * .26, -y, np.cos(k * 2.1 + y * 1.3) * .26) for y in np.linspace(.5, 7.6, 9)], 11), .17, 3) for k in range(3)]), 'sack', 0xc8a866, tone=.16, r=.9, tile=.5)]; B = [lump(.86, n=50, amp=.012, seed=80 + i, form=clove) for i in range(3)]
+    rs = np.random.default_rng(31); o = [P(join([tube(spline([(np.sin(k * 2.1) * .16, 0, np.cos(k * 2.1) * .16)] + [(np.sin(k * 2.1 + y * 1.3) * .26, -y, np.cos(k * 2.1 + y * 1.3) * .26) for y in np.linspace(.5, 7.6, 9)], 11), .17, 3) for k in range(3)]), 'sack', 0xc8a866, tone=.16, r=.9, tile=.5)]; B = [lump(.86, n=38, amp=.012, seed=80 + i, form=clove) for i in range(3)]
     for i in range(12): a = i * 2.25 + rs.normal(0, .2); y = -1.5 - i * .58; d = A([np.sin(a), -.55, np.cos(a)]); m = B[i % 3]; o.append(P(move((aim(m[0], -d), m[1]), A([np.sin(a), 0, np.cos(a)]) * 1.35 + [0, y - .75, 0]), 'skin', 0xd8c2ce, 0xf8f0e4, tone=.09, soft=.18, r=.42))
     return o
 @thing('chillies')
 def chillies():
     """a string of red chillies, hanging from 0 to -7.5"""
     rs = np.random.default_rng(32); g = [[], []]
-    for i in range(22): a = i * 2.4; y = -.9 - i * .22; L = rs.uniform(1.6, 2.3); d = nrm(A([np.sin(a) * .55, -1, np.cos(a) * .55])); p = A([np.sin(a) * .18, y, np.cos(a) * .18]); s = nrm(np.cross(d, [0, 1, 0])) * rs.normal(0, .3); g[i % 2].append(tube(spline([p, p + d * L * .4 + [np.sin(a) * .22, 0, np.cos(a) * .22], p + d * L * .75 + s * .5, p + d * L + s], 4), [.17, .26, .18, .02], 4))
+    for i in range(22): a = i * 2.4; y = -.9 - i * .22; L = rs.uniform(1.6, 2.3); d = nrm(A([np.sin(a) * .55, -1, np.cos(a) * .55])); p = A([np.sin(a) * .18, y, np.cos(a) * .18]); s = nrm(np.cross(d, [0, 1, 0])) * rs.normal(0, .3); g[i % 2].append(tube(spline([p, p + d * L * .4 + [np.sin(a) * .22, 0, np.cos(a) * .22], p + d * L * .75 + s * .5, p + d * L + s], 4), [.18, .27, .19, .02], 3))
     return [P(join(g[0]), 'skin', 0xa8100c, 0xe03018, tone=.2, r=.2), P(join(g[1]), 'skin', 0xc8200e, 0xf05a20, tone=.2, r=.2), P(tube([(0, 0, 0), (0, -6, 0)], .07, 4), 'sack', 0x9a8a50, r=.9), P(join([tube([(np.sin(i * 2.4) * .1, -.75 - i * .22, np.cos(i * 2.4) * .1), (np.sin(i * 2.4) * .22, -.98 - i * .22, np.cos(i * 2.4) * .22)], [.06, .14], 3, close=False) for i in range(22)]), 'leaf', 0x4a7a28, r=.6, uv='box', ao=0)]
 @thing('lemon')
 def lemon(): return [P(lump(.86, n=90, amp=.02, seed=72, form=lambda v: np.stack([v[:, 0] * (1 + .32 * np.exp(-((1 - np.abs(v[:, 0])) / .16) ** 2)) * 1.2, v[:, 1] * .95 + .95, v[:, 2] * .95], -1)), 'skin', 0xd8940e, 0xffd83a, tone=.1, soft=.18, r=.3)]
@@ -388,6 +396,35 @@ def cheese():
     c = mix(0xf2b32e, 0xffe08a, ss(.0, 1, mid[:, 1] / H)); dep = np.zeros(len(m[1])); col = np.repeat(np.where(rind[:, None], lin(0xc07a2a), c)[:, None], 3, 1); v, f = m; pp = lambda k, mat, r, tn: P((v, f[k]), mat, 0xffffff, tone=tn, soft=.10, r=r, col=col[k], ao=1.1); return [pp(~rind, 'skin', .5, .06), pp(rind, 'cheese', .7, .1)]
 @thing('cheesewheel')
 def cheesewheel(): return [P(cut(lathe([(0, 0), (2.7, 0), (2.95, .3), (3.0, 1.0), (2.9, 1.7), (2.6, 1.95), (0, 2.0)], 34, 24), 170, .035, .9, 77), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
+@thing('cheesewheelcut')
+def cheesewheelcut():
+    """a wheel of cheese, 3 in radius, 2 high, a piece (a third) cut out of it towards +z: pale and full of holes inside"""
+    a = 1.0; m = fix(*lathe([(0, 0), (2.7, 0), (2.95, .3), (3.0, 1.0), (2.9, 1.7), (2.6, 1.95), (0, 2.0)], 40, 14)); R = 4.2
+    q = A([(0, -1, .0), (R * np.sin(a), -1, R * np.cos(a)), (0, -1, R * 1.2), (-R * np.sin(a), -1, R * np.cos(a))]); w = (np.concatenate([q, q + [0, 4, 0]]), A([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]))
+    m = boolean(m, w); n1, n2 = A([np.cos(a), 0, -np.sin(a)]), A([-np.cos(a), 0, -np.sin(a)]); at = lambda s, r, y: (s * r * np.sin(a), y, r * np.cos(a))
+    m = holes(m, [(at(1, .9, 1.2), .26), (at(1, 1.6, .7), .34), (at(1, 2.2, 1.35), .28), (at(-1, 1.0, .7), .3), (at(-1, 1.7, 1.3), .34), (at(-1, 2.3, .65), .24), (at(1, 2.45, .5), .16)]); m = cut(m, 260, 0, 1, 79); q = m[0][m[1]]; mid = q.mean(1); ins = (np.abs(mid @ n1) < .36) & (mid[:, 0] > -.05) | (np.abs(mid @ n2) < .36) & (mid[:, 0] < .05); ins &= (np.hypot(mid[:, 0], mid[:, 2]) < 2.86) & (mid[:, 1] > .06) & (mid[:, 1] < 1.93)
+    v, f = m; return [P((v, f[ins]), 'skin', 0xf0b434, 0xffe49a, tone=.07, soft=.1, r=.5), P((v, f[~ins]), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
+@thing('choppingboard')
+def choppingboard():
+    """a thick old board with a handle and a hole in it, 5.6 along x (the handle goes on to x 4.6), 3.6 deep, its top at .42"""
+    m = move(box(5.6, .42, 3.6, .12, 2), (0, .21, 0)); h = move(box(2.0, .36, 1.1, .16, 2), (3.6, .21, 0)); m = boolean(m, h, 'UNION'); m = boolean(m, move(lathe([(0, -1), (.27, -1), (.27, 1), (0, 1)], 12), (4.15, .2, 0))); return [P(cut(m, 130, .02, .8, 90), 'wood', 0x9a6232, 0xd8a868, tone=.12, soft=.12, r=.6, uv='box', tile=.6)]
+@thing('caution')
+def caution():
+    """a folding board, hand painted: a red triangle on cream (mind, it is wet), 3.6 wide, 6.8 high, open along z"""
+    o = []; th = .27
+    for s in (1, -1):
+        T = lambda m, s=s: (rot(m[0], (-s * th, 0, 0)) + [0, 0, s * .06], m[1]); H = 6.9
+        fr = [move(box(.42, H, .3, .05, 1), (x, -H / 2, 0)) for x in (-1.6, 1.6)] + [move(box(3.3, .5, .28, .05, 1), (0, y, 0)) for y in (-.35, -5.6)]; up = lambda m: (m[0] + [0, 6.65, 0], m[1])
+        o.append(P(up(T(join(fr))), 'wood', 0x6a3c1e, 0xa06c3c, tone=.14, r=.6, uv='box', tile=.5)); o.append(P(up(T(move(box(2.9, 4.9, .12, .02, 1), (0, -2.95, 0)))), 'paint', 0xd8bc7a, 0xf0dca4, tone=.08, r=.55, uv='box'))
+        z = s * .085; tri = lambda k, c=(0, -2.9): A([(c[0] - 1.05 * k, c[1] - .85 * k, z), (c[0] + 1.05 * k, c[1] - .85 * k, z), (c[0], c[1] + 1.05 * k, z)]); F = A([(0, 1, 2)]) if s > 0 else A([(0, 2, 1)])
+        o.append(P(up(T((tri(1.0), F))), 'brush', 0xb01c1c, tone=.05, r=.5, two=True, ao=0)); z = s * .1; o.append(P(up(T((tri(.62, (0, -2.92)), F))), 'brush', 0xf0dca4, tone=.04, r=.5, two=True, ao=0)); z = s * .115; o.append(P(up(T((A([(-.09, -2.62, z), (.09, -2.62, z), (.05, -3.02, z), (-.05, -3.02, z), (-.07, -3.1, z), (.07, -3.1, z), (.07, -3.24, z), (-.07, -3.24, z)]), A([(0, 2, 1), (0, 3, 2), (4, 6, 5), (4, 7, 6)]) if s > 0 else A([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)])))), 'plain', 0x2a1414, r=.6, two=True, ao=0))
+    o.append(iron(move((lambda m: (rot(m[0], (0, 0, PI / 2)), m[1]))(lathe([(0, -1.5), (.12, -1.5), (.12, 1.5), (0, 1.5)], 6)), (0, 6.62, 0)))); return o
+@thing('mop')
+def mop():
+    """a string mop standing on y 0: the stick 19 long, the strands spread on the floor"""
+    rs = np.random.default_rng(91); st = P(tube([(0, .8, 0), (.05, 6, .03), (-.04, 12, 0), (0, 19, 0)], [.2, .19, .18, .17], 7), 'wood', 0xa86a34, 0xe0ac70, tone=.1, r=.5, uv='round', tile=.5); g = [[], []]
+    for i in range(30): a = i / 30 * TAU + rs.normal(0, .08); r = rs.uniform(1.5, 2.5); d = A([np.sin(a), 0, np.cos(a)]); g[i % 2].append(tube(spline([(d * .1 + [0, 1.3, 0]), (d * .55 + [0, 1.15, 0]), (d * (r * .72) + [0, .3, 0]), (d * r + [rs.normal(0, .15), .14, rs.normal(0, .15)])], 5), [.17, .2, .21, .2, .13], 4))
+    return [st, P(join(g[0]), 'cloth', 0xa89c8c, 0xe8e0d0, tone=.12, r=.95, uv='box'), P(join(g[1]), 'cloth', 0x8a7e72, 0xd0c6b6, tone=.12, r=.95, uv='box'), iron(lathe([(.2, 1.0), (.42, 1.05), (.44, 1.5), (.24, 2.1), (.2, 2.1)], 9))]
 @thing('ham')
 def ham(): v, f = ball(1, (1, 1, 1), 30); t = v[:, 1]; k = np.interp(t, [-1, -.4, .3, .75, 1], [1, 1.25, .95, .52, .5]); v = np.stack([v[:, 0] * 1.5 * k, t * 3.4 - 4.2, v[:, 2] * 1.2 * k], -1); m = cut((v, f), 180, .05, .9, 78); q = m[0][m[1]]; col = mix(0xa84a30, 0x6a2c1c, noise(q.reshape(-1, 3), .9, 3).reshape(-1, 3) * .5 + .5); col = col + (lin(0xe8c89a) - col) * ss(.2, .6, noise(q.reshape(-1, 3), .7, 8).reshape(-1, 3))[..., None]; return [P(m, 'skin', 0xffffff, tone=.1, r=.4, col=col), P(join([tube([(0, 0, 0), (0, -1.1, 0)], .08, 4), tube([(np.sin(a) * .8, -1.35, np.cos(a) * .66) for a in np.linspace(0, TAU, 11)], .1, 4, close=False)]), 'sack', 0xd0b480, r=.9, ao=0)]
 

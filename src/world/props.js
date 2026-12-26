@@ -146,9 +146,8 @@ export function knife(b, { len = 3.1, handle = 1.5, cleaver = false } = {}) {
 /** a rolling pin along X, centred: a slightly barrelled body, turned handles */
 export function rollingPin(b, { len = 4.6, r = 0.42 } = {}) { b.put('rollingpin', { scale: [len / 4.6, r / 0.42, r / 0.42], seed: len }); }
 export function cuttingBoard(b, x, y, z, { w = 5, d = 3.4, ry = 0, color = C.woodLight } = {}) {
-  b.push([x, y, z], [0, ry, 0]);
-  b.fadd(F.tbox(w, 0.32, d, 0.03, 0.04), { pos: [0, 0.16, 0], color: shadeHex(color, 0.85), color2: color, rough: 0.6, tone: 0.14, jit: 0.03 });
-  b.pop();
+  if (Math.min(w, d) > 2 && w < 8) { b.push([x, y, z], [0, ry, 0]); b.put('choppingboard', { scale: [w / 6.4, 0.78, d / 3.6], pos: [-w * 0.06, 0, 0], seed: x + z }); b.pop(); return; }
+  b.push([x, y, z], [0, ry, 0]); b.fadd(F.tbox(w, 0.32, d, 0.03, 0.04), { pos: [0, 0.16, 0], color: shadeHex(color, 0.85), color2: color, rough: 0.6, tone: 0.14, jit: 0.03, mat: 'wood' }); b.pop();
 }
 
 // ---------- bakery, cheese, charcuterie ----------
@@ -161,11 +160,7 @@ export function baguette(b, x, y, z, { len = 6, ry = 0, s = 1 } = {}) {
 export function loaf(b, x, y, z, { ry = 0, s = 1 } = {}) { kit(b, 'bread', x, y, z, [0, ry, 0], [0.74 * s, 0.82 * s, 0.58 * s]); }
 export function cheeseWheel(b, x, y, z, { r = 2.2, h = 1.3, s = 1, cut = false } = {}) {
   if (!cut) { kit(b, 'cheesewheel', x, y, z, [0, x, 0], [r / 3 * s, h / 2 * s, r / 3 * s]); return; }
-  const arc = Math.PI * 1.62, n = 20, o = { color: 0xb88a4a, color2: 0xcfa25e, rough: 0.66, tone: 0.16 };
-  b.push([x, y, z], [0, x, 0], s);
-  b.fadd(F.lathe([[0, 0], [r * 0.93, 0], [r, h * 0.16], [r, h * 0.84], [r * 0.93, h], [0, h]], n, 0, arc), o);
-  if (cut) for (const a of [0, arc]) poly(b, [[0, 0, 0], [r * 0.93 * Math.sin(a), 0, r * 0.93 * Math.cos(a)], [r * Math.sin(a), h * 0.16, r * Math.cos(a)], [r * Math.sin(a), h * 0.84, r * Math.cos(a)], [r * 0.93 * Math.sin(a), h, r * 0.93 * Math.cos(a)], [0, h, 0]], { color: 0xf2dc9c, rough: 0.7, tone: 0.1, out: [Math.sin(arc / 2) * r * 0.5, h / 2, Math.cos(arc / 2) * r * 0.5] });
-  b.pop();
+  b.push([x, y, z], [0, x, 0], s); b.put('cheesewheelcut', { rot: [0, Math.PI * 1.81, 0], scale: [r / 3, h / 2, r / 3], seed: r }); b.pop();
 }
 /** a wedge of pale, crumbly cheese with holes, a darker rind and a broken tip; tip towards +Z, sits on y = 0 */
 export function cheeseWedge(b, { len = 1.5, w = 1.2, h = 0.85, seed = 1 } = {}) { b.put('cheese', { pos: [0, 0, len / 2], rot: [0, H, 0], scale: [len / 5, h / 3, w / 4.9], seed }); }

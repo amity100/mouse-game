@@ -47,7 +47,7 @@ const vaultY = (x) => { for (let i = 0; i < BAYS.length - 1; i++) if (x >= BAYS[
 const OCC = [[BC.x0, BC.x1, BC.z0, BC.z1], [HOT.x0, HOT.x1, HOT.z0, HOT.z1], [PS.x0, PS.x1, PS.z0, PS.z1], [77, 88, -34, 6], [OVEN.x, 88, OVEN.z0, OVEN.z1], [CAUL.x - 6, CAUL.x + 6, CAUL.z - 6, CAUL.z + 6], [-100, -76, -80, -73]];
 // what stops the baked sun (boxes: x0, x1, y0, y1, z0, z1)
 const BOX = [[A.x0, A.x1, 11.6, 13, A.z0, A.z1], [BC.x0, BC.x1, 0, 13, BC.z0, BC.z1], [HOT.x0, HOT.x1, 0, 13, HOT.z0, HOT.z1], [PS.x0, PS.x1, 0, 13, PS.z0, PS.z1 + 2]];
-const FLOOR_K = [0xa4482c, 0x8a3a28, 0xb85c38, 0x702f26];               // the big glazed clay tiles
+const FLOOR_K = [0xa2563c, 0x8a4836, 0xb66a4a, 0x6e3c32];               // the big glazed clay tiles
 const STN = [0x7f7772, 0x736c69, 0x887f79, 0x6b6563, 0x7a726e];              // worn pale stone: the tops things stand on
 const BLOCK = [0x7c4f36, 0x6b4230, 0x8b5c40, 0x5e3a2b, 0x986849, 0x744a34];     // the big table's top: thick old butcher's-block planks
 
@@ -158,8 +158,8 @@ export function buildSet(M = MOOD) {
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
-    blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.78), rowH: 4.4, minW: 6, maxW: 11, pal: STONE, relief: 0.5, seed });
-    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.78), rowH: 3.9, minW: 5.5, maxW: 10.5, pal: MASON, relief: 0.4, seed: seed + 1 });
+    blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.78), rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
+    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.78), rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
   wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
@@ -372,7 +372,9 @@ export function buildSet(M = MOOD) {
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
-    big.add(GEO.cbox(24, 11.6, 6.6, 0.5), { pos: [-88, 5.8, R.z0 + 3.4], c: 0x6f6a74, c2: 0x8d8279, r: 0.85, tone: 0.16, jit: 0.22 }); slabs(big, -100.4, -75.6, R.z0, R.z0 + 7.2, 12.6, 1.2, 4, 1);
+    big.add(GEO.box(23.4, 11.2, 6.3), { pos: [-88, 5.6, R.z0 + 3.2], c: 0x57483f, r: 0.95, tone: 0.1, jit: 0, mat: 'plaster' }); for (let i = 0; i < 24; i++) rd();
+    blocks(big, (u, v, d) => [u, v, R.z0 + 6.55 + d], -100, -76, 0, 11.3, { rowH: 3.6, minW: 4, maxW: 7.5, pal: STONE, relief: 0.3, seed: 611 }); for (const s of [-1, 1]) blocks(big, (u, v, d) => [-88 + s * (12 + d), v, u], R.z0, R.z0 + 6.6, 0, 11.3, { rowH: 3.6, minW: 2.6, maxW: 4, pal: STONE, relief: 0.3, seed: 612 + s });
+    big.boards(-101, -75, R.z0, R.z0 + 7.6, 12.6, { pal: BLOCK, rows: 3, rd: rng(6023), cuts: 2, th: 1.25, r: 0.42, lip: [0, 1, 1, 1] });
     pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
     crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1, null); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);
     barrel(big, -70, 0, R.z0 + 5.2, 0.9);

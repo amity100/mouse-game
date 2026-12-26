@@ -63,7 +63,7 @@ function glintTex() {
 class Pickups {
   constructor(scene, fx, max = 460) {
     const fb = new FacetBuilder(); PR.cheeseCrumb(fb); const g = fb.build();
-    const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.3;      // a little self-light: a crumb is found even in a dark aisle
+    const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.1;      // a little self-light: a crumb is found even in a dark aisle
     this.mesh = new THREE.InstancedMesh(g, VFACET, max);
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
     this.glint = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glintTex(), color: 0xfff0c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), max);

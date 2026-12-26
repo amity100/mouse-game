@@ -66,12 +66,19 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
   const mt = o.mat ?? 'stone', rd = rng(o.seed || 7), pal = o.pal.map((h) => new THREE.Color(h)), rl = o.relief ?? 0.3, col = new THREE.Color();
   let v = V0, row = 0;
   while (v < V1 - 0.05) {
-    const h = Math.min(V1 - v, o.rowH * (0.85 + 0.3 * rd())); let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();
+    const up = v > (o.fine ?? 14), sc = up ? 0.8 : 1, h = Math.min(V1 - v, o.rowH * sc * (0.85 + 0.3 * rd())); let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();          // (higher up, further from his eyes: smaller and simpler stones)
     while (u < U1 - 0.05) {
-      const w = o.minW + (o.maxW - o.minW) * rd(), ul = Math.max(u, U0), ur = Math.min(u + w, U1); u += w;
+      const w = (o.minW + (o.maxW - o.minW) * rd()) * sc, ul = Math.max(u, U0), ur = Math.min(u + w, U1); u += w;
       let ua = ul, ub = ur; if (o.keep) { const n = Math.max(3, Math.ceil((ur - ul) / 0.45)), vm = v + h * 0.5; let s0 = -1, best = 0; for (let i = 0; i <= n; i++) { const ok = i < n && o.keep(ul + (ur - ul) * (i + 0.5) / n, vm); if (ok && s0 < 0) s0 = i; if (!ok && s0 >= 0) { if (i - s0 > best) { best = i - s0; ua = ul + (ur - ul) * s0 / n; ub = ul + (ur - ul) * i / n; } s0 = -1; } } if (!best) continue; }
       if (ub - ua < 0.7) continue;
       const g = 0.05 + 0.07 * rd(), x0 = ua + g, x1 = ub - g, y0 = v + g, y1 = v + h - g, W = x1 - x0, Hh = y1 - y0, m = Math.min(W, Hh), cut = () => m * (0.06 + 0.2 * rd() * rd()), bv = Math.min(0.42, m * 0.13) * (0.75 + 0.5 * rd()), d0 = (rd() - 0.3) * rl, tu = (rd() - 0.5) * rl * 0.7, tv = (rd() - 0.5) * rl * 0.7;
+      if (up) {
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, j = () => (rd() - 0.5) * 0.24, R = [[x0 + rd() * 0.16, y0 + rd() * 0.16], [x1 - rd() * 0.16, y0 + rd() * 0.16], [x1 - rd() * 0.16, y1 - rd() * 0.16], [x0 + rd() * 0.16, y1 - rd() * 0.16]], at = (p, q) => d0 + tu * (p - cx) / W * 2 + tv * (q - cy) / Hh * 2;
+        const F = R.map(([p, q]) => { const a = p + Math.sign(cx - p) * bv * 1.2 + j() * bv, c = q + Math.sign(cy - q) * bv * 1.2 + j() * bv; return map(a, c, at(a, c)); }), E = R.map((q) => map(q[0], q[1], -0.24)), mid = map(cx + j() * W, cy + j() * Hh, d0 + 0.1 * rl + 0.1 * rd());
+        col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt };
+        for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; b.poly([mid, F[i], F[k]], { ...op, edge: 0, split: 0.05 }); b.poly([F[i], F[k], E[k], E[i]], { ...op, tone: 0.16, edge: 0, split: 0.02 }); }
+        continue;
+      }
       const C = [cut(), cut(), cut(), cut(), cut(), cut(), cut(), cut()], R = [[x0 + C[0], y0], [x1 - C[1], y0], [x1, y0 + C[2]], [x1, y1 - C[3]], [x1 - C[4], y1], [x0 + C[5], y1], [x0, y1 - C[6]], [x0, y0 + C[7]]];
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, I = R.map(([p, q]) => { const a = Math.sign(p - cx), c = Math.sign(q - cy), ip = p - a * bv * (Math.abs(p - cx) > W / 2 - 0.01 ? 1 : 0.45), iq = q - c * bv * (Math.abs(q - cy) > Hh / 2 - 0.01 ? 1 : 0.45); return [ip, iq, d0 + tu * (ip - cx) / W * 2 + tv * (iq - cy) / Hh * 2]; });
       col.copy(pal[(rd() * pal.length) | 0]).multiplyScalar(0.88 + 0.24 * rd()); const op = { c: col, r: o.r ?? 0.9, tone: 0.1, mat: mt }, lo = -0.24;
@@ -91,13 +98,18 @@ export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0x57483f) {
 export const inArch = (u, v, A, m = 0) => Math.abs(u - A.uc) < A.hw + m && v > A.sill - m && (v < A.vA || (u - A.uc) ** 2 + (v - A.vA) ** 2 < (A.hw + m) ** 2);
 /** an arched opening with its stone surround (voussoirs), the reveal through the wall and optionally a back. */
 export function arch(b, map, A, o) {
-  const rd = rng(o.seed || 3), pal = o.pal.map((h) => new THREE.Color(h)), n = o.n || 9, P = [], nj = Math.max(1, Math.round((A.vA - A.sill) / (o.block || 4.6)));
+  const rd = rng(o.seed || 3), pal = o.pal.map((h) => new THREE.Color(h)), n = o.n || 9, P = [], nj = Math.max(1, Math.round((A.vA - A.sill) / (o.block || 4.2)));
   for (let i = 0; i <= nj; i++) P.push([A.uc - A.hw, A.sill + (A.vA - A.sill) * i / nj, -1, 0]);
   for (let i = 1; i < n; i++) { const a = Math.PI - i / n * Math.PI; P.push([A.uc + Math.cos(a) * A.hw, A.vA + Math.sin(a) * A.hw, Math.cos(a), Math.sin(a)]); }
   for (let i = nj; i >= 0; i--) P.push([A.uc + A.hw, A.sill + (A.vA - A.sill) * i / nj, 1, 0]);
-  const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face;
+  const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face, mo = { c: 0x57483f, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
+  for (let i = 0; i < P.length - 1; i++) {          // the mortar behind the voussoirs, out into the wall, and in the reveal: nowhere does one see through between two stones
+    const a = P[i], c = P[i + 1], q = (p, w, d) => map(p[0] + p[2] * w, p[1] + p[3] * w, d);
+    b.quad(q(a, 0.06, pr * 0.42), q(c, 0.06, pr * 0.42), q(c, o.ring * 0.8, pr * 0.42), q(a, o.ring * 0.8, pr * 0.42), mo); b.quad(q(a, 0.06, -0.17), q(c, 0.06, -0.17), q(c, o.ring * 1.5, -0.17), q(a, o.ring * 1.5, -0.17), mo);
+    b.quad(q(a, 0.09, pr * 0.42), q(c, 0.09, pr * 0.42), q(c, 0.09, -o.depth), q(a, 0.09, -o.depth), { ...mo, face: mid });
+  }
   for (let i = 0; i < P.length - 1; i++) {
-    const a = P[i], c = P[i + 1], rw = o.ring * (0.85 + 0.35 * rd()), p = pr * (0.7 + 0.6 * rd()), col = pal[(rd() * pal.length) | 0], s = 0.06;
+    const a = P[i], c = P[i + 1], rw = o.ring * (0.85 + 0.35 * rd()), p = pr * (0.7 + 0.6 * rd()), col = pal[(rd() * pal.length) | 0], s = 0.016;
     const ia = [a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s], ic = [c[0] + (a[0] - c[0]) * s, c[1] + (a[1] - c[1]) * s];
     const oa = [ia[0] + a[2] * rw, ia[1] + a[3] * rw], oc = [ic[0] + c[2] * rw, ic[1] + c[3] * rw];
     const op = { c: col, r: 0.9, tone: 0.12, mat: 'stone' }, Q = [ia, ic, oc, oa], mx = (ia[0] + ic[0] + oc[0] + oa[0]) / 4, my = (ia[1] + ic[1] + oc[1] + oa[1]) / 4, bv = Math.min(0.36, pr * 0.5 + 0.12), lo = p - bv * 0.9;
