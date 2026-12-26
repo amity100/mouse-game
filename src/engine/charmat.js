@@ -5,6 +5,7 @@
 //  * optional shell fur: the mesh is drawn several times, pushed out along its normals, with strands cut out
 import * as THREE from 'three';
 import { probeLit } from './lightfield.js';
+import { PAINT, PAINT_FRAG_REST, PAINT_REST } from './paint.js';
 
 export const CHAR = {
   keyDirV: { value: new THREE.Vector3(0, 1, 0) },     // key light direction in view space
@@ -130,6 +131,8 @@ ${fur ? '' : `
 //  * painterly light: the lit side is warmed and saturated, the shadow side falls towards blue-violet (never grey),
 //    creases go deep and cool, thin flesh (ears) glows when lit from behind, and a soft warm rim lifts the silhouette.
 export const FACET_LOOK = {
+  /** from where the light on a person is held back, and how much more there can be */
+  top: { value: new THREE.Vector2(0.62, 0.5) },
   vary: { value: 0.09 },           // how much the tone of a facet may differ from its neighbour
   soft: { value: 0.14 },           // how much of the smooth normal is mixed into the flat one
   violet: { value: 1.0 },          // strength of the blue-violet shadow side
@@ -149,33 +152,38 @@ export function facetAttr(g, model = null, seed = 7) {
 /** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives), pop (light gain: 1; the hero a little more), rim (gain of the rim light) } */
 export function makeFacetMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true, side: o.side ?? THREE.FrontSide });
-  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 }, uPop: { value: o.pop ?? 1 }, uRimK: { value: o.rim ?? 1 } };
-  m.userData.uniforms = uni;
+  const uni = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uVaryK: { value: o.vary ?? 1 }, uGloss: { value: o.gloss ?? 0.5 }, uPop: { value: o.pop ?? 1 }, uRimK: { value: o.rim ?? 1 }, uTop: FACET_LOOK.top };
+  m.userData.uniforms = uni; const P = !!o.person;
   m.onBeforeCompile = (sh) => {
+    if (P) { Object.assign(sh.uniforms, PAINT); }
     Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;' + (P ? ' varying vec3 vRest; flat varying float vKind;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;' + (P ? ' vRest = position; vKind = aMisc.y * 255.0; vMisc.y = 0.0;' : ''))
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uGloss; uniform float uPop;
+uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uGloss; uniform float uPop; uniform vec2 uTop;
 varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;`)
+      .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>' + (P ? '\n' + PAINT_FRAG_REST : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= uTint;
 { // one brush stroke per facet: a little lighter or darker, a little warmer or cooler than the next
   float a = vFacet - 0.5, b = fract(vFacet * 7.31 + 0.17) - 0.5, v = uVary * uVaryK;
   diffuseColor.rgb *= (1.0 + 2.0 * v * a) * vec3(1.0 + 0.9 * v * b, 1.0, 1.0 - 1.3 * v * b);
-}`)
+}${P ? '\n' + PAINT_REST + `
+if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run down the strand)
+{ vec3 before = diffuseColor.rgb; diffuseColor.rgb = paintColour(diffuseColor.rgb); diffuseColor.rgb = mix(before, diffuseColor.rgb, vMisc.w > 0.5 ? 0.35 : vMisc.z > 0.5 ? 1.35 : 1.0); }
+{ float w = vMisc.w; vec3 d = diffuseColor.rgb; diffuseColor.rgb = mix(d, d * vec3(1.02, 0.70, 0.50), 0.72 * w); }          // (painted skin: peach and orange, never chalk)` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vPbr.x, 0.3, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, uSoft)); }`);
+{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? 0.80 : 0.26' : 'uSoft'})); }${P ? ' if (vMisc.w < 0.5) normal = paintNormal(normal);' : ''}`);
     probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)',
       fill: 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
       // skin: the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
-      paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.12, 0.97, 0.90), 0.4 * vMisc.w); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);',
+      paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.12, 0.97, 0.90), 0.4 * vMisc.w); E *= mix(mix(vec3(0.90, 0.93, 1.16), vec3(1.20, 0.86, 0.84), vMisc.w), vec3(1.0), lit); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);' + (o.person ? ' { float ye = dot(E, vec3(0.3, 0.59, 0.11)), t0 = uTop.x * mix(1.0, 0.86, vMisc.w); if (ye > t0) E *= (t0 + uTop.y * (1.0 - exp(-(ye - t0) / uTop.y))) / ye; }' : ''),          // (nobody burns out under a lamp: painted, never white)
       after: `{ float skin = vMisc.w;
   // light through thin flesh: an ear held against the light glows
   float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * keyC * back * 0.42;
@@ -189,6 +197,6 @@ diffuseColor.rgb *= uTint;
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
 }` });
   };
-  m.customProgramCacheKey = () => 'facet1' + (o.side || 0);
+  m.customProgramCacheKey = () => 'facet4' + (o.side || 0) + (P ? 'p' : '');
   return m;
 }

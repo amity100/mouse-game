@@ -38,6 +38,8 @@ function normals(P, F, nv, nf) {
 }
 
 const SKIN = 1, HAIR = 2;
+/** what the clothes are made of (src/engine/paint.js: KIND) */
+const STUFF = (name, kind, metal) => (kind === SKIN ? 12 : kind === HAIR ? 15 : metal > 0.5 ? 0 : /straw|basket/.test(name) ? 10 : /shoe|clog|sole|belt|button|petal|leaf|gold|pearl|mouth|tooth|teeth|tongue|lash|lip|glass|bow$/.test(name) ? 15 : 9);
 /** a part's materials with the colours this person wears: palette { material: 0xrrggbb | { color, rough, metal } } */
 function dress(part, palette) {
   return part.mats.map(([name, hex, rough, metal, kind]) => { const o = palette[name], c = o === undefined ? parseInt(hex, 16) : typeof o === 'object' ? o.color ?? parseInt(hex, 16) : o; _c.set(c); return { name, r: _c.r, g: _c.g, b: _c.b, rough: (typeof o === 'object' && o.rough) || rough, metal: (typeof o === 'object' && o.metal) ?? metal, kind }; });
@@ -60,7 +62,7 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
         for (let c = 0; c < 3; c++, o++) {
           const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = l.N[v * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }
-          const a = l.ao ? l.ao[v] / 63 : 1; misc[o * 4] = 255 * (kind === HAIR || m[0] === 'mouth' ? 0.55 + 0.45 * a : 0.72 + 0.28 * a); misc[o * 4 + 2] = kind === HAIR ? 204 : 0; misc[o * 4 + 3] = kind === SKIN ? 255 : 0; fac[o] = tone;
+          const a = l.ao ? l.ao[v] / 63 : 1; misc[o * 4] = 255 * (kind === HAIR || m[0] === 'mouth' ? 0.55 + 0.45 * a : 0.72 + 0.28 * a); misc[o * 4 + 1] = STUFF(m[0], kind, m[3]); misc[o * 4 + 2] = kind === HAIR ? 204 : 0; misc[o * 4 + 3] = kind === SKIN ? 255 : 0; fac[o] = tone;
         }
       }
     }

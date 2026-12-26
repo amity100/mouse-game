@@ -21,8 +21,8 @@ const blank = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array(v), 1
 export const PAINT = {
   uPa: { value: blank([128, 128, 128, 0]) }, uPb: { value: blank([128, 128, 128, 128]) },
   uPOn: { value: 0 },                                   // 1 once the pictures are there
-  uPK: { value: new THREE.Vector4(1, 1, 1, 1) },        // dials: painted detail, relief, worn edges, dark corners
-  uPUnder: { value: UNDER.map((u) => new THREE.Vector4(...u)) }, uPWear: { value: WEAR }, uPSoft: { value: SOFT },
+  uPDbg: { value: typeof location !== 'undefined' && location.search.includes('kinds=1') ? 1 : 0 }, uPK: { value: new THREE.Vector4(1, 1, 1, 1) },        // dials: painted detail, relief, worn edges, dark corners
+  uPUnder: { value: UNDER.map((u) => new THREE.Vector4(...u)) }, uPWear: { value: WEAR }, uPSoft: { value: SOFT }, uPTile: { value: TILE.map((v, i) => (i === 9 ? 4.5 : i === 15 ? 7 : v || 8)) },
 };
 
 // ------------------------------------------------------------------ the files
@@ -149,7 +149,7 @@ export const PAINT_VERT = /* glsl */`
 { float ly = floor(aSf.x * 255.0 + 0.5), fl = floor(aSf.z * 255.0 + 0.5), al = exp2(aSf.y * 14.0 - 6.0); int k = gl_VertexID % 3;
   vSf = vec4(ly, mod(fl, 4.0), mod(floor(fl * 0.25), 4.0), floor(fl * 0.0625)); vEd = vec3(k == 0 ? al : 0.0, k == 1 ? al : 0.0, k == 2 ? al : 0.0); vPuv = aUv * 16.0; }`;
 export const PAINT_FRAG_PARS = /* glsl */`
-uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform vec4 uPK; uniform vec4 uPUnder[16]; uniform float uPWear[16]; uniform float uPSoft[16];
+uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uPDbg; uniform vec4 uPK; uniform vec4 uPUnder[16]; uniform float uPWear[16]; uniform float uPSoft[16];
 varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;
 vec4 pA, pB; float pW, pC, pM; vec3 pG;        // the two pictures; how much this is a worn edge (0..1), an inner corner; the mask; which of the three edges
 /** the colour of the surface: painted detail, what shows through, worn edges, dark corners */
@@ -161,6 +161,7 @@ vec3 paintColour(vec3 col) {
   float wr = uPWear[ly] * uPK.z; pM = un.a > 1.5 ? 0.0 : un.a > 0.5 ? smoothstep(0.5, 0.56, pA.a + (ly == 4 ? pW * 0.42 : 0.0)) : pA.a;
   vec3 det = pA.rgb * pA.rgb * 4.0; col = mix(col, un.rgb, pM * uPOn) * mix(vec3(1.0), det, uPK.x * uPOn);
   col *= 1.0 + pW * wr * 0.95; col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.92), pW * wr * 0.22);
+  if (uPDbg > 0.5) { float h = vSf.x / 16.0 * 6.2832 * 2.0; return vSf.x < 0.5 ? vec3(0.02) : (0.5 + 0.5 * cos(vec3(h, h + 2.1, h + 4.2))) * (vSf.x < 8.5 ? 0.9 : 0.35); }
   return col * (1.0 - 0.55 * pC * uPK.w); }
 float paintRough(float r) { return clamp(mix(r, r * (0.4 + 1.2 * pB.w) + pM * 0.12, uPOn), 0.05, 1.0); }
 /** the relief, and the rounded-off edge that turns towards the light */
@@ -168,6 +169,9 @@ vec3 paintNormal(vec3 N) {
   vec3 p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition), a = cross(p2, N), b = cross(N, p1); vec2 u1 = dFdx(vPuv), u2 = dFdy(vPuv);
   vec3 T = a * u1.x + b * u2.x, B = a * u1.y + b * u2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 s = (pB.xy * 2.0 - 1.0) * uPK.y * uPOn;
   float w = dot(vEd, pG); vec3 g = a * dFdx(w) + b * dFdy(w); float gl = dot(g, g); vec3 R = N * sqrt(max(1.0 - dot(s, s), 0.05)) + (T * s.x + B * s.y) * im; if (gl > 1e-20) R -= g * inversesqrt(gl) * pW * 0.55 * uPK.z; return normalize(R); }`;
+/** for whoever moves (people): no places in the corners; the picture lies on him as he stood when he was made: seen from the side the facet faces. Run PAINT_REST before paintColour; needs varying vRest (his resting place), and kindF (GLSL float) = which surface */
+export const PAINT_FRAG_REST = PAINT_FRAG_PARS.replace('varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;', 'varying vec3 vRest; flat varying float vKind; vec2 vPuv; vec3 vEd; vec4 vSf; uniform float uPTile[16];').replace('pM = un.a > 1.5 ? 0.0 :', 'pM = un.a < 0.5 ? 0.0 : un.a > 1.5 ? 0.0 :');          // (nobody's clothes are worn through)
+export const PAINT_REST = /* glsl */`{ vec3 rn = abs(cross(dFdx(vRest), dFdy(vRest))); vSf = vec4(floor(vKind + 0.5), 0.0, 0.0, 0.0); vEd = vec3(1.0); vPuv = (rn.x > rn.y && rn.x > rn.z ? vRest.zy : rn.y > rn.z ? vRest.xz : vRest.xy) / uPTile[int(vSf.x)]; }`;
 /** adds the painted surfaces to a standard material's shader. The caller's colour must already be in diffuseColor when color_fragment ends */
 export function paintInto(sh) {
   Object.assign(sh.uniforms, PAINT);

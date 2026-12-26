@@ -16,12 +16,14 @@ export function makeLut(p, N = 33) {
   for (let k = 0, o = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
     let r = i / (N - 1), g = j / (N - 1), b = k / (N - 1); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx > 0 ? (mx - mn) / mx : 0;
     // a green or a blue under warm lamps is nearly grey: give it its own colour back
-    const cold = mx > 0 ? clamp((Math.max(b, g) - r) / mx * 5 + 0.22) : 0, S = (sat + (p.coolSat ?? 0.45) * cold) * (1 - 0.3 * clamp((c - 0.74) / 0.26)), l = lum(r, g, b); r = l + (r - l) * S; g = l + (g - l) * S; b = l + (b - l) * S;
+    const cold = mx > 0 ? clamp((Math.max(b, g) - r) / mx * 5 + 0.22) : 0, green = cold * clamp((g - b) / (mx + 1e-4) * 6 + 0.9), S = (sat + (p.coolSat ?? 0.45) * green - (p.blueCalm ?? 0.18) * (cold - green)) * (1 - 0.3 * clamp((c - 0.74) / 0.26)), l0 = lum(r, g, b); r = l0 + (r - l0) * S; g = l0 + (g - l0) * S; b = l0 + (b - l0) * S;
+    // yellow lamps: their light in the pictures is orange turning to peach, never lemon
+    if (r > g && g > b) { const h = (g - b) / (r - b + 1e-5), h2 = h - (p.peach ?? 0.12) * clamp(h * 1.6) * (1 - clamp((h - 0.92) / 0.08) * 0.4), lift = (p.cream ?? 0.13) * clamp((r - 0.35) / 0.5); b += (r - b) * lift; g = b + (r - b) * h2; }
     // how bright it looks: a strong colour looks brighter than its grey
-    const m = l + (mx - l) * 0.5 * c, y = f(m), kk = m > 1e-4 ? y / m : 0; let R = r * kk, G = g * kk, B = b * kk; const Y = l * kk;
+    const l = lum(r, g, b), m = l + (mx - l) * 0.5 * c, y = f(m), kk = m > 1e-4 ? y / m : 0; let R = r * kk, G = g * kk, B = b * kk; const Y = l * kk;
     // greys lean the way the pictures do; what has a colour of its own keeps it
     let q = 0; while (q < L.length - 2 && Y > L[q + 1][0]) q++; const t = clamp((Y - L[q][0]) / (L[q + 1][0] - L[q][0])), s = t * t * (3 - 2 * t), lr = L[q][1] + (L[q + 1][1] - L[q][1]) * s, lg = L[q][2] + (L[q + 1][2] - L[q][2]) * s, lb = L[q][3] + (L[q + 1][3] - L[q][3]) * s;
-    const w = pull * (1 - cold * (1 - cool)) * (1 - 0.8 * clamp((c - 0.3) / 0.5)); R += (Y * lr - R) * w; G += (Y * lg - G) * w; B += (Y * lb - B) * w;
+    const w = pull * (1 - (green + (cold - green) * clamp(c * 1.8)) * (1 - cool)) * (1 - 0.8 * clamp((c - 0.3) / 0.5)); R += (Y * lr - R) * w; G += (Y * lg - G) * w; B += (Y * lb - B) * w;
     const top = Math.max(R, G, B), y2 = lum(R, G, B); if (top > 1) { const u = Math.min(1, (top - 1) / (top - y2 + 1e-4)); R += (y2 - R) * u; G += (y2 - G) * u; B += (y2 - B) * u; }                                // too bright for the screen: towards white, not into a flat colour
     D[o] = Math.round(clamp(R) * 255); D[o + 1] = Math.round(clamp(G) * 255); D[o + 2] = Math.round(clamp(B) * 255); D[o + 3] = 255;
   }

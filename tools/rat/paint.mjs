@@ -5,11 +5,11 @@ export const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 export const C = {
-  steel: [0.54, 0.592, 0.668], slate: [0.428, 0.466, 0.54], deep: [0.328, 0.35, 0.42], dark: [0.24, 0.247, 0.3], black: [0.085, 0.08, 0.105],
-  ash: [0.575, 0.565, 0.585], dusk: [0.44, 0.415, 0.44], sand: [0.74, 0.66, 0.59], cream: [0.97, 0.9, 0.79], white: [0.99, 0.965, 0.93],
-  skin: [0.97, 0.63, 0.57], skinLow: [0.78, 0.43, 0.42], skinRed: [0.93, 0.5, 0.46], tail: [0.93, 0.57, 0.54], tailLow: [0.7, 0.34, 0.37], tailBand: [1.0, 0.74, 0.68],
-  earOut: [0.94, 0.58, 0.555], earIn: [0.98, 0.62, 0.575], earMid: [0.93, 0.47, 0.44], earDeep: [0.66, 0.24, 0.24], earRim: [1.0, 0.86, 0.77], vein: [0.86, 0.4, 0.37],
-  scarf: [0.74, 0.055, 0.08], scarfLit: [0.9, 0.14, 0.11], scarfFold: [0.47, 0.025, 0.065], nose: [0.97, 0.53, 0.51], tongue: [0.93, 0.46, 0.48], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.36, 0.35, 0.4], lash: [0.06, 0.05, 0.07],
+  steel: [0.485, 0.482, 0.512], slate: [0.378, 0.372, 0.398], deep: [0.292, 0.283, 0.305], dark: [0.236, 0.226, 0.246], black: [0.085, 0.08, 0.105],
+  ash: [0.462, 0.442, 0.446], dusk: [0.366, 0.342, 0.35], sand: [0.6, 0.515, 0.452], cream: [0.88, 0.785, 0.665], white: [0.97, 0.925, 0.86], tip: [0.93, 0.85, 0.74],
+  skin: [0.98, 0.55, 0.47], skinLow: [0.8, 0.35, 0.325], skinRed: [0.94, 0.43, 0.38], tail: [0.96, 0.5, 0.455], tailLow: [0.72, 0.275, 0.29], tailBand: [1.0, 0.66, 0.585],
+  earOut: [0.97, 0.5, 0.43], earIn: [1.0, 0.56, 0.47], earMid: [0.95, 0.4, 0.33], earDeep: [0.6, 0.145, 0.13], earRim: [1.0, 0.85, 0.72], vein: [0.86, 0.32, 0.275],
+  scarf: [0.8, 0.045, 0.06], scarfLit: [0.95, 0.125, 0.085], scarfFold: [0.5, 0.016, 0.045], nose: [0.98, 0.47, 0.43], tongue: [0.93, 0.42, 0.42], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.3, 0.285, 0.32], lash: [0.06, 0.05, 0.07],
 };
 const spot = (p, c, r) => { const d = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return ss(1.25, 0.6, d); };
 
@@ -25,24 +25,24 @@ export function coat(p, n, r) {
   // the dark diamond on the haunch
   c = mix(c, C.dark, 0.9 * spot([x, y, z], [0.285, 0.3, -0.3], [0.1, 0.17, 0.155]));
   // the edge of the thigh catches the light: sand, almost cream
-  c = mix(c, C.sand, 0.85 * ss(-0.115, -0.045, z) * ss(0.05, 0.0, z) * ss(0.19, 0.23, x) * ss(0.52, 0.36, y));
+  c = mix(c, C.sand, 0.5 * ss(-0.115, -0.045, z) * ss(0.05, 0.0, z) * ss(0.19, 0.23, x) * ss(0.46, 0.3, y));
   c = mix(c, C.ash, 0.7 * spot([x, y, z], [0.24, 0.13, -0.16], [0.09, 0.07, 0.16]));
   // shoulder blade and shoulder
   c = mix(c, C.ash, 0.55 * spot([x, y, z], [0.17, 0.55, 0.08], [0.08, 0.1, 0.1])); c = mix(c, C.deep, 0.6 * spot([x, y, z], [0.19, 0.4, 0.05], [0.06, 0.12, 0.05]));
   // sleeve: grey at the shoulder, sand at the elbow, cream at the cuff
-  const sl = ss(0.05, 0.11, z) * ss(0.36, 0.2, y) * ss(0.07, 0.11, x); c = mix(c, C.sand, sl * 0.75); c = mix(c, C.cream, sl * ss(0.2, 0.11, y) * 0.8);
+  const sl = ss(0.05, 0.11, z) * ss(0.36, 0.2, y) * ss(0.07, 0.11, x); c = mix(c, C.ash, sl * 0.75); c = mix(c, C.sand, sl * ss(0.2, 0.11, y) * 0.8);
   // belly, breast and throat: cream, reaching up between the arms and in front of the thigh
   const under = Math.max(ss(-0.1, -0.62, n[1]) * ss(0.36, 0.2, y) * ss(-0.5, -0.4, z) * (1 - ss(0.125, 0.17, x) * ss(0.02, -0.05, z)), ss(0.24, 0.3, z) * ss(0.5, 0.42, y) * ss(0.16, 0.1, x), ss(0.27, 0.17, y) * ss(-0.06, 0.02, z) * ss(0.24, 0.2, x) * ss(0.16, 0.05, z)); c = mix(c, C.cream, cl(under));
   // the cleft under the tail and the inside of the legs
   c = mix(c, C.dark, 0.7 * Math.max(ss(-0.44, -0.53, z) * ss(0.2, 0.12, x), ss(-0.2, -0.4, z) * ss(0.115, 0.14, x) * ss(0.2, 0.16, x)) * ss(0.33, 0.22, y));
-  return luck(c, r, 0.18, 0.5);
+  return luck(c, r, 0.13, 0.5);
 }
 /** the coat of the head, in head units */
 export function coatHead(h, n, r) {
   const x = Math.abs(h[0]), y = h[1], z = h[2], nx = Math.abs(n[0]);
   let c = mix(mix(C.ash, C.slate, 0.35), C.steel, 0.3 + 0.35 * ss(0.05, -0.08, z));
   c = mix(c, C.slate, ss(0.0, -0.1, z) * 0.75);
-  c = mix(c, [0.62, 0.62, 0.655], ss(0.55, 0.9, n[1]) * ss(0.02, 0.1, z));                                   // the forehead
+  c = mix(c, [0.53, 0.52, 0.545], ss(0.55, 0.9, n[1]) * ss(0.02, 0.1, z));                                   // the forehead
   c = mix(c, C.sand, ss(0.125, 0.22, z) * 0.9);                                                              // the bridge of the nose goes sandy
   c = mix(c, C.dusk, 0.85 * ss(0.075, 0.1, x) * ss(0.028, -0.005, y) * ss(-0.075, -0.03, y) * ss(0.19, 0.12, z));          // the shadow under the cheekbone, from the ear to below the eye
   c = mix(c, C.cream, ss(-0.035, -0.085, y) * ss(0.4, 0.05, n[1]));                                                 // jowls

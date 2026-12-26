@@ -53,7 +53,7 @@ export function makeFacetMaterial(opts = {}) {
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;
   float shd = lfShadow(); vec3 keyV = normalize((viewMatrix * vec4(uKeyW, 0.0)).xyz), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dN = normal - nGeo;
-  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); E += uAmb + lfFlare(-vViewPosition, normal);          // the relief: what turns towards the light takes more of it
+  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.80, 0.84, 1.42), vec3(1.0), smoothstep(0.02, 0.42, lm)); } E += uAmb + lfFlare(-vViewPosition, normal);          // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
   reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);

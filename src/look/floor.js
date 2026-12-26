@@ -108,7 +108,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
   c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
   float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
-  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y); fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.3, 0.62, n2.x * 0.55 + pb.z * 0.6); }          // ...and the light on it
+  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y); fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it
   c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - 0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d)) * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
   fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
   fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
@@ -120,7 +120,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   // the light map is for a flat floor: an edge that turns towards the light takes more of it, one that turns away less
   E *= 1.0 + clamp(dot(fN - vec3(0.0, 1.0, 0.0), uKeyW), -0.5, 0.6) * 1.1;
   E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);
-  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * vec3(1.0, 0.86, 0.68) * fRim * 0.55;
+  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * vec3(1.0, 0.86, 0.68) * fRim * 0.4;
   // the mirror
   float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;

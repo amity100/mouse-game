@@ -26,7 +26,8 @@ export function blade(S, { p, n, d, L, W, c0, c1, w, bend = null, ao = 1, tone =
 /** a lock: one long blade and its shorter neighbours, fanned out from one root (k: how many) */
 export function lock(S, R, o, k = 3, fan = 0.34) {
   const sd = norm3(cross3(norm3(o.d), o.n)); const dir = R() < 0.5 ? -1 : 1;
-  blade(S, o); for (let i = 1; i < k; i++) { const s = (i & 1 ? 1 : -1) * dir, q = 0.78 - 0.13 * i + R.r(-0.06, 0.06), a = fan * (0.55 + 0.35 * i) * s * R.r(0.85, 1.15); blade(S, { ...o, p: add(o.p, sd, s * o.W * 0.9), d: add(norm3(o.d), sd, a), L: o.L * q, W: o.W * 0.86, bend: o.bend ? o.bend.map((x) => x * q) : null, segs: 1, tone: R(), c1: mix(o.c1, o.c0, 0.25) }); }
+  k = k + 3; fan *= 0.36; o = { ...o, W: o.W * 0.42, L: o.L * 1.1, c1: mix(o.c1, C.tip, o.tipK ?? 0.12), thin: Math.max(o.thin ?? 0.4, 0.55) };
+  blade(S, o); for (let i = 1; i < k; i++) { const s = (i & 1 ? 1 : -1) * dir, q = 0.92 - 0.09 * i + R.r(-0.08, 0.08), a = fan * (0.4 + 0.26 * i) * s * R.r(0.8, 1.2); blade(S, { ...o, p: add(add(o.p, sd, s * o.W * (2.6 + 2.8 * ((i - 1) >> 1)) * R.r(0.8, 1.2)), norm3(o.d), o.L * R.r(-0.22, 0.22)), d: add(norm3(o.d), sd, a), L: o.L * q, W: o.W * R.r(0.7, 0.95), bend: o.bend ? o.bend.map((x) => x * q) : null, segs: 1, tone: R(), c1: mix(o.c1, o.c0, 0.25) }); }
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
@@ -60,22 +61,22 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   for (const s of [1, -1]) {
     const at = (list) => list.map(([x, y, z]) => spot(body, [s * x, y, z]));
     // ---- the rear edge of the rump, from the small of the back round to the root of the thigh: long locks that run out over the outline
-    run(at([[0.1, 0.69, -0.5], [0.17, 0.62, -0.5], [0.21, 0.52, -0.55], [0.228, 0.42, -0.58], [0.225, 0.31, -0.575], [0.21, 0.2, -0.55]]), (t) => { const c = coatAt(t), L = R.r(0.105, 0.15); return { d: lay(t.n, [s * 0.3, -0.8, -0.75], 0.17, 0.05), L, W: 0.0165, c0: c, c1: lift(c, 0.55, R() < 0.5 ? C.steel : C.ash), bend: [0, -0.16 * L, -0.02 * L], segs: seg, thin: 0.5, fan: 0.3 }; }, 3);
+    run(at([[0.1, 0.69, -0.5], [0.17, 0.62, -0.5], [0.21, 0.52, -0.55], [0.228, 0.42, -0.58], [0.225, 0.31, -0.575], [0.21, 0.2, -0.55]]), (t) => { const c = coatAt(t), L = R.r(0.105, 0.15); return { d: lay(t.n, [s * 0.3, -0.8, -0.75], 0.17, 0.05), L, W: 0.0165, tipK: 0.75, c0: c, c1: lift(c, 0.55, R() < 0.5 ? C.steel : C.ash), bend: [0, -0.16 * L, -0.02 * L], segs: seg, thin: 0.6, fan: 0.3 }; }, 4);
     run(at([[0.13, 0.6, -0.56], [0.165, 0.46, -0.6], [0.16, 0.34, -0.61]]), (t) => { const c = coatAt(t), L = R.r(0.08, 0.11); return { d: lay(t.n, [s * 0.15, -1, -0.3], 0.1, 0.05), L, W: 0.014, c0: c, c1: lift(c, 0.35), bend: [0, -0.1 * L, 0], thin: 0.2 }; }, 3);
     // ---- the front edge of the thigh: pale locks from the waist to the knee
-    run(at([[0.215, 0.5, -0.06], [0.236, 0.42, -0.04], [0.238, 0.33, -0.02], [0.232, 0.24, -0.02], [0.215, 0.165, -0.04]]), (t) => ({ d: lay(t.n, [s * 0.05, -1, 0.02], 0.13, 0.07), L: R.r(0.085, 0.12), W: 0.0135, c0: mix(C.ash, C.sand, 0.5), c1: C.cream, segs: 1, thin: 0.5, fan: 0.24 }), 3);
+    run(at([[0.215, 0.5, -0.06], [0.236, 0.42, -0.04], [0.238, 0.33, -0.02], [0.232, 0.24, -0.02], [0.215, 0.165, -0.04]]), (t) => ({ d: lay(t.n, [s * 0.05, -1, 0.02], 0.13, 0.07), L: R.r(0.085, 0.12), W: 0.0135, c0: mix(C.slate, C.ash, 0.6), c1: mix(C.ash, C.sand, 0.55), segs: 1, thin: 0.45, fan: 0.24 }), 3);
     // ---- behind the shoulder and on the shoulder blade: three locks lying flat
     run(at([[0.15, 0.6, -0.01], [0.19, 0.48, -0.01], [0.185, 0.36, 0.05]]), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, -0.55, -1], 0.1, 0.06), L: R.r(0.08, 0.11), W: 0.015, c0: c, c1: mix(c, R() < 0.5 ? C.steel : C.deep, 0.4), thin: 0.1 }; }, 3);
     // ---- the breast: cream, in two rows under the scarf
-    run(at([[0.035, 0.45, 0.36], [0.085, 0.4, 0.34], [0.04, 0.35, 0.365], [0.095, 0.3, 0.32], [0.045, 0.25, 0.33]]), (t) => { const L = R.r(0.095, 0.135); return { d: lay(t.n, [s * 0.14, -1, -0.12], 0.16, 0.06), L, W: 0.018, c0: mix(C.sand, C.cream, 0.55), c1: C.white, bend: [0, -0.14 * L, -0.1 * L], segs: seg, thin: 0.55 }; }, 3);
+    run(at([[0.035, 0.45, 0.36], [0.085, 0.4, 0.34], [0.04, 0.35, 0.365], [0.095, 0.3, 0.32], [0.045, 0.25, 0.33]]), (t) => { const L = R.r(0.095, 0.135); return { d: lay(t.n, [s * 0.14, -1, -0.12], 0.16, 0.06), L, W: 0.018, c0: mix(C.sand, C.cream, 0.55), c1: C.white, tipK: 0.3, bend: [0, -0.14 * L, -0.1 * L], segs: seg, thin: 0.55 }; }, 4);
     // ---- cheeks and jowls (weights: the cheek bone, so they shake)
     const ch = (list) => list.map(([x, y, z]) => { const m = S.rig.world('head'); return spot(head, mPoint(m, [s * x * 1.22, y * 1.22, z * 1.22])); });
-    run(ch([[0.152, -0.015, 0.0], [0.148, -0.055, 0.03], [0.128, -0.095, 0.045], [0.14, -0.05, -0.05]]), (t) => { const L = R.r(0.085, 0.125); return { d: lay(t.n, [s * 0.35, -0.55, -1], 0.3, 0.06), L, W: 0.0145, c0: mix(C.dusk, C.sand, 0.6 + 0.4 * R()), c1: mix(C.cream, C.white, R()), bend: [0, -0.14 * L, 0], segs: seg, thin: 0.55 }; }, 3);
+    run(ch([[0.152, -0.015, 0.0], [0.148, -0.055, 0.03], [0.128, -0.095, 0.045], [0.14, -0.05, -0.05]]), (t) => { const L = R.r(0.085, 0.125); return { d: lay(t.n, [s * 0.35, -0.55, -1], 0.3, 0.06), L, W: 0.0145, c0: mix(C.dusk, C.sand, 0.6 + 0.4 * R()), c1: mix(C.cream, C.white, R()), tipK: 0.4, bend: [0, -0.14 * L, 0], segs: seg, thin: 0.55 }; }, 4);
     // ---- before the ear, and behind it
     run(ch([[0.09, 0.14, 0.05], [0.06, 0.155, 0.01], [0.13, 0.07, -0.06]]), (t) => { const h = toHead(t.p); return { d: lay(t.n, [s * 0.25, 0.1, -1], 0.4, 0.08), L: R.r(0.06, 0.09), W: 0.0095, c0: mix(C.ash, C.slate, h[2] < 0 ? 0.6 : 0.2), c1: mix(C.steel, C.cream, h[2] < 0 ? 0.2 : 0.6), thin: 0.45 }; }, 3);
   }
   // ---- the ridge of the back: low, pointing backwards; they only show against the light
-  run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.075, 0.1), W: 0.012, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.12 }; }, 3);
+  run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.085, 0.12), W: 0.012, tipK: 0.7, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.5 }; }, 4);
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
   run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
   // ---- where the cream of the belly runs out into the blue of the flank: a ragged border from the armpit to the thigh
@@ -83,7 +84,7 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   // ---- the mane: from the back of the skull down to the scarf
   run([[0.0, 0.11, -0.125], [0.05, 0.1, -0.12], [-0.052, 0.098, -0.12], [0.095, 0.06, -0.105], [-0.095, 0.062, -0.105], [0.028, 0.115, -0.15], [-0.03, 0.115, -0.15], [0.115, 0.01, -0.09], [-0.115, 0.012, -0.09]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => { const L = R.r(0.085, 0.12); return { d: lay(t.n, [t.p[0] * 0.5, -0.35, -1], 0.08, 0.06), L, W: 0.0165, c0: mix(C.slate, C.deep, 0.4), c1: mix(C.slate, R() < 0.5 ? C.steel : C.ash, 0.7), bend: [0, -0.12 * L, 0], thin: 0.2, fan: 0.3 }; }, 3);
   // ---- nape and crown
-  run([[0.0, 0.158, -0.02], [0.032, 0.15, -0.05], [-0.034, 0.148, -0.055]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => ({ d: lay(t.n, [t.p[0] * 3, 0.12, -1], 0.42, 0.08), L: R.r(0.06, 0.09), W: 0.0105, c0: C.slate, c1: mix(C.steel, C.ash, R()), thin: 0.3 }), 3);
+  run([[0.0, 0.158, -0.02], [0.032, 0.15, -0.05], [-0.034, 0.148, -0.055]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => ({ d: lay(t.n, [t.p[0] * 3, 0.12, -1], 0.42, 0.08), L: R.r(0.06, 0.09), W: 0.0105, c0: C.slate, c1: mix(C.steel, C.ash, R()), tipK: 0.6, thin: 0.5 }), 3);
   // ---- the hem of the coat: under the thigh dark, along the belly cream. One ragged row
   run(scatter(body, (p) => box(Math.abs(p[0]), 0.15, 0.32) * box(p[1], 0.07, 0.15) * box(p[2], -0.57, -0.06), 30, 0.04), (t) => ({ d: lay(t.n, [0, -1, -0.5], 0.12, 0.12), L: R.r(0.055, 0.095), W: R.r(0.013, 0.018), c0: C.deep, c1: mix(C.deep, C.ash, R()), thin: 0.35 }));
   run(scatter(body, (p) => box(Math.abs(p[0]), 0.07, 0.21) * box(p[1], 0.08, 0.24) * box(p[2], -0.05, 0.2), 22, 0.042), (t) => ({ d: lay(t.n, [0, -1, -0.6], 0.2, 0.1), L: R.r(0.055, 0.09), W: R.r(0.011, 0.015), c0: C.sand, c1: C.cream, thin: 0.5 }));

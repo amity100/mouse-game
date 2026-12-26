@@ -22,7 +22,7 @@ export const LF = {
   uLfA: { value: blankA() }, uLfB: { value: blankB() }, uLfC: { value: blankC() }, uLfLo: { value: new THREE.Vector3() }, uLfInv: { value: new THREE.Vector3(1, 1, 1) }, uLfN: { value: new THREE.Vector3(1, 1, 1) },
   uLfGain: { value: 1 },                               // gain of the probes (the people against the room)
   uSetGain: { value: new THREE.Vector3(1, 1, 1) },     // gain of the set (a lamp that goes out, a door that opens on the night)
-  uAmb: { value: new THREE.Vector3(0.012, 0.012, 0.02) },      // a floor of cool light: nothing in the picture is ever pure black
+  uAmb: { value: new THREE.Vector3(0.016, 0.014, 0.034) },      // a floor of cool light: nothing in the picture is ever pure black
   uShK: { value: 0.75 },                               // how much of the light a moving shadow takes away
   uFlP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlC: { value: new THREE.Vector3() },      // one light that moves (a flare-up, a lamp that swings): view space, w = 1 / r^2; colour
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
