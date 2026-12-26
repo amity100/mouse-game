@@ -12,7 +12,7 @@ export function curve(pts) {
 }
 /** p: { curve: [[in, out]...] (brightness, as seen), lean: [[brightness, r, g, b]...] (the colour a grey of that brightness leans to, 0..255), pull (0..1: how far), sat, cool (0..1: how much of the pull blues and greens feel) } */
 export function makeLut(p, N = 33) {
-  const f = curve(p.curve), L = p.lean.map(([l, r, g, b]) => { const y = lum(r, g, b) || 1; return [l, r / y, g / y, b / y]; }), D = new Uint8Array(N * N * N * 4), pull = p.pull ?? 0.4, sat = p.sat ?? 1, cool = p.cool ?? 0.35;
+  const f = curve(p.curve), F = (p.fin || []).map((q) => (q ? curve(q) : (x) => x)), L = p.lean.map(([l, r, g, b]) => { const y = lum(r, g, b) || 1; return [l, r / y, g / y, b / y]; }), D = new Uint8Array(N * N * N * 4), pull = p.pull ?? 0.4, sat = p.sat ?? 1, cool = p.cool ?? 0.35;
   for (let k = 0, o = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
     let r = i / (N - 1), g = j / (N - 1), b = k / (N - 1); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx > 0 ? (mx - mn) / mx : 0;
     // a green or a blue under warm lamps is nearly grey: give it its own colour back
@@ -28,6 +28,7 @@ export function makeLut(p, N = 33) {
     let q = 0; while (q < L.length - 2 && Y > L[q + 1][0]) q++; const t = clamp((Y - L[q][0]) / (L[q + 1][0] - L[q][0])), s = t * t * (3 - 2 * t), lr = L[q][1] + (L[q + 1][1] - L[q][1]) * s, lg = L[q][2] + (L[q + 1][2] - L[q][2]) * s, lb = L[q][3] + (L[q + 1][3] - L[q][3]) * s;
     const w = pull * (1 - (green + (cold - green) * clamp(c * 1.8)) * (1 - cool)) * (1 - 0.8 * clamp((c - 0.3) / 0.5)); R += (Y * lr - R) * w; G += (Y * lg - G) * w; B += (Y * lb - B) * w;
     const top = Math.max(R, G, B), y2 = lum(R, G, B); if (top > 1) { const u = Math.min(1, (top - 1) / (top - y2 + 1e-4)); R += (y2 - R) * u; G += (y2 - G) * u; B += (y2 - B) * u; }                                // too bright for the screen: towards white, not into a flat colour
+    if (F.length) { R = F[0](clamp(R)); G = F[1](clamp(G)); B = F[2](clamp(B)); }
     D[o] = Math.round(clamp(R) * 255); D[o + 1] = Math.round(clamp(G) * 255); D[o + 2] = Math.round(clamp(B) * 255); D[o + 3] = 255;
   }
   const t = new THREE.Data3DTexture(D, N, N, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
@@ -39,5 +40,13 @@ export const LUTS = {
 };
 // the hall by candle light (measured on the two pictures of the hall): the reds are terracotta and wine, not crimson; the middle tones sit higher
 LUTS.candle = { curve: [[0, 0], [0.09, 0.022], [0.135, 0.055], [0.178, 0.135], [0.225, 0.235], [0.33, 0.395], [0.53, 0.60], [0.74, 0.82], [1, 1]], lean: [[0.02, 29, 4, 6], [0.10, 63, 18, 24], [0.22, 103, 43, 48], [0.40, 166, 82, 77], [0.62, 225, 137, 100], [0.88, 248, 213, 157], [1, 255, 246, 232]], pull: 0.42, sat: 1.0, cool: 0.2, coolSat: 0.5, rust: 0.62 };
+// the last step, colour by colour (measured: our frames against the pictures of the same place): the darks are deep and warm - no violet veil over them -
+// while a real blue, a night window, a shadow in moonlight, keeps its place higher up
+const DEEP_G = [[0, 0], [0.05, 0.01], [0.075, 0.05], [0.11, 0.1], [0.16, 0.166], [0.24, 0.262], [0.36, 0.38], [0.6, 0.6], [1, 1]], DEEP_B = [[0, 0], [0.08, 0.014], [0.11, 0.045], [0.15, 0.098], [0.185, 0.16], [0.23, 0.236], [0.34, 0.36], [0.6, 0.605], [1, 1]];
+LUTS.candle.fin = [[[0, 0], [0.08, 0.085], [0.15, 0.178], [0.35, 0.36], [0.6, 0.6], [1, 1]], DEEP_G, DEEP_B];
+LUTS.golden.fin = [[[0, 0], [0.1, 0.09], [0.21, 0.212], [0.34, 0.325], [0.53, 0.49], [0.7, 0.655], [0.85, 0.83], [1, 1]], [[0, 0], [0.06, 0.018], [0.09, 0.066], [0.13, 0.123], [0.2, 0.2], [1, 1]], [[0, 0], [0.1, 0.025], [0.13, 0.058], [0.15, 0.09], [0.175, 0.148], [0.21, 0.215], [0.3, 0.315], [1, 1]]];
+// the alley at night: the same warm lamps, a cooler dark
+LUTS.moon = { ...LUTS.candle, curve: [[0, 0], [0.09, 0.04], [0.135, 0.09], [0.178, 0.165], [0.225, 0.262], [0.33, 0.43], [0.53, 0.65], [0.74, 0.85], [1, 1]], pull: 0.34, cool: 0.12, coolSat: 0.6, blueCalm: 0, rust: 0.4,
+  fin: [[[0, 0], [0.08, 0.08], [0.15, 0.17], [0.35, 0.37], [0.6, 0.62], [1, 1]], [[0, 0], [0.05, 0.02], [0.08, 0.062], [0.12, 0.118], [0.2, 0.215], [0.36, 0.38], [1, 1]], [[0, 0], [0.08, 0.035], [0.11, 0.07], [0.15, 0.125], [0.19, 0.185], [0.3, 0.32], [1, 1]]] };
 const made = {};
 export const lut = (name) => made[name] || (made[name] = makeLut(LUTS[name] || LUTS.golden));

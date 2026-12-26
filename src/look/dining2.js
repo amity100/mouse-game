@@ -34,6 +34,7 @@ import './kit.js';
 import { Rays, Flames, Blobs, backdrops, paintings, lampCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { FACET_LOOK } from '../engine/charmat.js';
+import { houseOpposite } from './frontage.js';
 import { buildDiners } from './diners2.js';
 import { MOOD } from './set.js';
 import { ST } from './storeroom.js';
@@ -83,7 +84,7 @@ const TABLES = [
   // outer lanes and their chairs round the far side, so the way from the hole is a slalom of red cloth and not a clear corridor)
   { id: 'F1', x: 26.5, z: 345, a: [3.76, 4.71, 5.66], who: ['d', 'a.elder', 'd'] },                         // the old man with his glass of red, facing the aisle
   { id: 'A1', x: 51.5, z: 357.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the arcade's second arch
-  { id: 'F2', x: 26.5, z: 366, a: [3.76, 5.66], who: ['d', 'd'] },
+  { id: 'F2', x: 26.5, z: 366, a: [4.4, 5.66], who: ['d', 'd'] },
   { id: 'A2', x: 51.5, z: 396.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the third arch: he turns west round it
   { id: 'W1', x: -32, z: 322, a: [0.9, 2.5, 4.05, 5.6], who: ['d', 'd', '', 'd'] },
   { id: 'W2', x: -34, z: 352, a: [0.2, 1.8, 3.35, 4.9], who: ['d', '', 'd', 'd'] },
@@ -91,7 +92,7 @@ const TABLES = [
   // the way west (z 404): a row either side of it, each with a chair backing onto his way
   { id: 'N1', x: -3, z: 385.2, a: [0, PI], who: ['a.push', 'd'] },                                           // (v39) THE MAN WHO GETS UP: one either side of his way, back to back across it (N1 and S1). Whichever is on the rat's side is the one
   { id: 'N3', x: 14, z: 391, a: [PI], who: ['d'] },                                                           // (v36) between the two that shove their chairs out: its skirt is the north side of his way
-  { id: 'S0', x: 20, z: 417, a: [0.9, 5.38], who: ['d', 'd'] },                                               // (v36) close on his left as he turns in between the rows
+  { id: 'S0', x: 20, z: 417, a: [0.9, 5.95], who: ['d', 'd'] },                                               // (v36) close on his left as he turns in between the rows
   { id: 'S1', x: -3, z: 422.8, a: [PI, 1.5, 0.05, 4.75], who: ['a.push', 'd', '', 'd'] },
   { id: 'N2', x: -20, z: 383.0, a: [0, PI + 0.1, 4.7], who: ['d', 'd', 'd'] },
   // the middle of the floor
@@ -484,24 +485,8 @@ export function buildDiningSet(game, X = {}) {
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
   const street = { facadeZ: Z1 + 76, people: [], lamps: [] };
-  { const ab = new FB(881), ard = rng(4407), FZ = street.facadeZ, F = (u, v, d) => [DOOR.uc + u, v, FZ - d], see = [DOOR.uc, 20, Z0], RED = [0x8e3430, 0x9a3c36, 0x822e2c, 0xa24640, 0x883632], BRK = [0x7a4436, 0x8a5040, 0x6a3a30];
-    const inWin = (u, v) => (Math.abs(u + 9) < 7 && v > 17 && v < 39) || (Math.abs(u - 40) < 7 && v > 52 && v < 74) || (Math.abs(u + 52) < 7 && v > 52 && v < 74);
-    for (let u = -160; u < 160; u += 5.5) for (let v = 0; v < 112; v += 5.5) { if (inWin(u + 2.75, v + 2.75)) continue; const n = hash(Math.floor(u / 16), Math.floor(v / 13), 5) + 0.5 * hash(u, v, 2), old = n > 1.18 || v < 5 + 6 * hash(Math.floor(u / 11), 3); ab.quad(F(u, v, 0), F(u + 5.5, v, 0), F(u + 5.5, v + 5.5, 0), F(u, v + 5.5, 0), { c: old ? BRK[(ard() * 3) | 0] : RED[(hash(Math.floor(u / 33), Math.floor(v / 28)) * 5) | 0], r: 0.95, tone: 0.1, face: see }); }
-    const win = (u, v, w, h, lit) => {
-      ab.quad(F(u - w / 2, v, -0.6), F(u + w / 2, v, -0.6), F(u + w / 2, v + h, -0.6), F(u - w / 2, v + h, -0.6), { c: lit ? 0xffb860 : 0x1a2040, e: lit ? 2.2 : 0.15, r: 0.4, tone: 0.1, face: see });
-      for (const du of [-w / 2 - 0.5, 0, w / 2 + 0.5]) ab.add(GEO.box(0.9, h + 1.6, 1.4), { pos: F(u + du, v + h / 2, 0.3), c: 0xd8c8a8, r: 0.8, tone: 0.1 }); for (const dv of [-0.6, h * 0.55, h + 0.6]) ab.add(GEO.box(w + 1.8, dv < 0 ? 1.6 : 0.8, dv < 0 ? 3 : 1.2), { pos: F(u, v + dv, 0.6), c: 0xd8c8a8, r: 0.8, tone: 0.1 });
-      for (const sd of [-1, 1]) { ab.push(F(u + sd * (w / 2 + 1), v + h / 2, 0.7), [0, sd * 0.35, 0]); ab.add(GEO.box(w * 0.5, h, 0.7), { pos: [sd * w * 0.27, 0, 0], c: 0x2f6a4a, c2: 0x3a7c58, r: 0.7, tone: 0.12 }); for (let k = 0; k < 9; k++) ab.add(GEO.box(w * 0.4, 0.5, 0.35), { pos: [sd * w * 0.27, -h * 0.42 + k * h * 0.105, -0.45], c: 0x265a3e, r: 0.7, tone: 0.08 }); ab.pop(); }
-      if (lit) oven(S1, 'swin', F(u, v + h * 0.5, 1.6), w * h / 300, { r: 4, d: [0, 0, -1, 0] });
-    };
-    win(-9, 18, 12, 20, true); win(40, 53, 12, 20, false); win(-52, 53, 12, 20, true);
-    // the awning (left of the axis as he sees it), its striped cloth
-    for (let i = 0; i < 9; i++) { const u0 = 22 + i * 3.6; ab.quad(F(u0, 45, 0.3), F(u0 + 3.6, 45, 0.3), F(u0 + 3.6, 36, 16), F(u0, 36, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: [DOOR.uc, 200, Z1] }); ab.quad(F(u0, 36, 16), F(u0 + 3.6, 36, 16), F(u0 + 3.6, 33.6, 16), F(u0, 33.6, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: see }); }
-    // pipes, a lantern, washing, a crate of empties and a bin under the wall
-    for (const [u, c, r] of [[61, 0xa8623a, 0.8], [64.4, 0x9aa0a8, 1.2], [67.8, 0xc8a030, 0.7], [-78, 0x9aa0a8, 1.2]]) { ab.add(GEO.cyl(r, r, 110, 6), { pos: F(u, 55, 1.6), c, m: c === 0xc8a030 ? 0 : 0.8, r: 0.45, tone: 0.12 }); for (let v = 10; v < 108; v += 19) ab.add(GEO.box(r * 3.2, 0.9, 1.2), { pos: F(u, v, 0.9), c: 0x2a2a30, m: 0.5, r: 0.5, tone: 0.1 }); }
-    for (const [u, v] of [[-30, 40], [96, 42]]) { const q = F(u, v, 5); ab.add(GEO.box(0.5, 0.5, 5.2), { pos: F(u, v + 3, 2.4), ...IRON }); ab.add(GEO.cyl(1.4, 1.0, 3.6, 6, true), { pos: q, c: 0xffc070, e: 3, r: 0.6, tone: 0.2 }); ab.add(GEO.ico(0.6, 0), { pos: q, c: 0xffe0a8, e: 12, tone: 0.05 }); ab.add(GEO.cone(2.2, 1.8, 6), { pos: [q[0], q[1] + 2.6, q[2]], ...IRON }); oven(S1, 'street', q, 1, { r: 1.2 }); rays.glow(q, 16, wc, 0.24); rays.glow(q, 4, lin(0xffd090), 0.4); }
-    { const y = 66, n = 11; for (let i = 0; i < n; i++) { const u = -44 + i * 8, sag = 3 * Math.sin(i / (n - 1) * PI), w = 3 + 3 * hash(i, 9), h = 7 + 5 * hash(i, 4), z = Z1 + 40; ab.quad([DOOR.uc + u, y - sag, z], [DOOR.uc + u + w, y - sag, z], [DOOR.uc + u + w, y - sag - h, z + 0.6], [DOOR.uc + u, y - sag - h, z + 0.4], { c: [0xe8e0d4, 0x9ab0c8, 0xd89a8a, 0xf0e8d8][i % 4], r: 0.9, tone: 0.08, face: see }); } ab.add(GEO.box(100, 0.16, 0.16), { pos: [DOOR.uc, 65.4, Z1 + 40], c: 0x1c1a20, tone: 0 }); }
-    ab.add(GEO.cbox(9, 6, 7, 0.3), { pos: F(20, 3, 5), rot: [0, 0.2, 0], c: 0x2a6a3a, r: 0.6, tone: 0.15 }); ab.add(GEO.cyl(4, 3.6, 10, 10), { pos: F(-34, 5, 6), c: 0x3a4a3a, r: 0.5, tone: 0.12 }); ab.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: F(-34, 10.3, 6), c: 0x2a3a2a, r: 0.5 });
-    const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(mirrored(sMesh)); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
+  { const ab = new FB(881); houseOpposite(ab, { x: DOOR.uc, z0: Z1 + 6, z: street.facadeZ, place: S1, rays, glowC: wc });
+    const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(sMesh); if (!BAKE.raw) thrifty(sMesh, { cell: 2.4 }); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
   }
   const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, mirrored(fl2.mesh));
   root.add(lampCards([...flames.map((f) => ({ x: f.x, y: f.y - 0.6, z: f.z, w: 1.5, h: 2.6, c: [6.4, 3.0, 0.8] })), ...LANT.filter(([x, , , dx]) => !(dx < 0 && x < ARC.x)).map(([x, y, z, dx, dz]) => ({ x: x + dx * 2.1, y: y - 1.6, z: z + dz * 2.1, w: 1.5, h: 3.2, c: [7, 3.4, 0.95] }))]));

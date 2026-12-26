@@ -74,8 +74,11 @@ export class Mouse {
     this.tO = { x: 0, y: 0, z: 0, back: this.back, up: this.up, side: this.side, S: 1, ground: 0, up0: 0, curl: 0, swing: 0, whip: 0, phase: 0, wag: 0, stiff: 1, speed: 0, time: 0, held: null }; this.sO = { back: this.back, up: this.up, side: this.side, S: 1, ground: 0, body: this.body, speed: 0, time: 0, wind: this.windS, held: null };
     // ---- THE GHOST: where something stands between him and the lens he is drawn THROUGH it, pale - the player never loses him. Twins of body and scarf with
     // the depth test turned round, drawn after the set and before his own meshes, a little towards the lens. Off (0) unless a scene asks for it.
-    this._ghost = 0; this.ghosts = []; const gm = this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfe4f6, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    gm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.z += 0.8; gl_Position = projectionMatrix * mvPosition;'); };
+    this._ghost = 0; this.ghosts = []; const gm = this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe9eefc, opacity: 0.8, transparent: true, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    gm.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'varying float vRim;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  #if defined( USE_SKINNING )\n  vRim = 1.0 - abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)));\n  #else\n  vRim = 0.55;\n  #endif\n  mvPosition.z += 0.8; gl_Position = projectionMatrix * mvPosition;');
+      sh.fragmentShader = 'varying float vRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '  diffuseColor.a *= 0.16 + 0.84 * smoothstep(0.35, 0.95, vRim);\n#include <opaque_fragment>');
+    };
     root.traverse((o) => { if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 2); }); this.scarf.mesh.renderOrder = 2;
     for (const o of [this.lodHi, this.lodLo]) { const t = new THREE.SkinnedMesh(o.geometry, gm); t.bind(this.skeleton, new THREE.Matrix4()); o.add(t); this.ghosts.push(t); } { const t = new THREE.Mesh(this.scarf.mesh.geometry, gm); this.scarf.mesh.add(t); this.ghosts.push(t); }
     for (const t of this.ghosts) { t.frustumCulled = false; t.renderOrder = 1; t.visible = false; }
@@ -88,7 +91,7 @@ export class Mouse {
   }
   get ghost() { return this._ghost; }
   /** 0: he is hidden by whatever is in front of him, as things are; > 0: he shows through it, this strongly */
-  set ghost(k) { if (k === this._ghost) return; this._ghost = k; for (const t of this.ghosts) t.visible = k > 0; this.ghostMat.opacity = 0.5 * k; }
+  set ghost(k) { if (k === this._ghost) return; this._ghost = k; for (const t of this.ghosts) t.visible = k > 0; this.ghostMat.opacity = 0.8 * k; }
   /** where he is in his stride, radians (0 = the leading forepaw strikes) */
   get phase() { return (this.gait.u + 0.4) % 1 * TAU; }
   set phase(a) { const u = a / TAU + 0.6; this.gait.u = u - Math.floor(u); }

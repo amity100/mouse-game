@@ -30,9 +30,10 @@ export const LF = {
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.12 },                             // how much harder than measured the light on people and things leans to its side: relief
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
-  uKnee: { value: new THREE.Vector2(1.7, 1.5) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
+  uKnee: { value: new THREE.Vector2(1.0, 0.7) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
   uViol: { value: 1 },                                 // how far the side away from the light goes towards blue-violet
 };
+{ const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
 export const GLSL_VERT_PARS = /* glsl */`
 uniform highp sampler3D uLfA; uniform highp sampler3D uLfB; uniform highp sampler3D uLfC; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain; uniform float uLfLift;

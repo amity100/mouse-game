@@ -67,26 +67,27 @@ export const NIGHT = {
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.22, leafGlow: 0.08,
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { ...MOOD.grade, exposure: 1.36, bloom: 0.38, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
+  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.5, bloom: 0.38, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
 // palettes
 const OCHRE = [0xc8945e, 0xd2a06c, 0xbd8a58, 0xd8ac78, 0xc49064];
 const SALMON = [0xc8867a, 0xd09484, 0xb97a6c, 0xd8a28e, 0xc28070];
-const ROSSO = [0xa65844, 0xb26450, 0x984e3e, 0xbc7058], PESCA = [0xc98c66, 0xd59a76, 0xbc7e5a, 0xdca884, 0xc48460];
+const ROSSO = [0xa65844, 0xb26450, 0x984e3e, 0xbc7058];
+export const PESCA = [0xc98c66, 0xd59a76, 0xbc7e5a, 0xdca884, 0xc48460];
 const ROSE = [0xc97c78, 0xd48a84, 0xbd706e, 0xdc9a90];
 const CREAM = [0xd8c4a0, 0xe0ceac, 0xccb892, 0xe6d6b6];
 const TERRA = [0xc0704a, 0xcc7c54, 0xb46642, 0xd48a60];
-const GREENS = [0x2f5a3a, 0x355f40, 0x2a5236, 0x3a6646];                 // the persiane
-const TRAV = [0xd4c6aa, 0xcabb9e, 0xdccfb4];                            // travertine sills and surrounds
+export const GREENS = [0x2f5a3a, 0x355f40, 0x2a5236, 0x3a6646];                 // the persiane
+export const TRAV = [0xd4c6aa, 0xcabb9e, 0xdccfb4];                            // travertine sills and surrounds
 const GALV = { c: 0x7c7e88, m: 0.75, r: 0.38, tone: 0.12, hue: 0.1, mat: 'iron' }, COPPERP = { c: 0xb86a3e, m: 0.85, r: 0.36, tone: 0.16, hue: 0.12, pair: false, mat: 'copper' };
 const TIMBER = [0x8a6440, 0x7a5636, 0x966e48, 0x6c4a2e];
 
 // ================================================================================================ walls
 /** a wall plane. side 'L': x = k, faces -x (the alley's left) | 'R': x = k, faces +x | 'S': z = k, faces -z | 'N': z = k, faces +z.
  *  map(u, v, d): u along the wall (z for L / R, x for S / N), v = height, d = out of the wall */
-function wall(side, k) {
+export function wall(side, k) {
   const F = { side, k };
   if (side === 'L') { F.map = (u, v, d) => [k - d, v, u]; F.yaw = -PI / 2; }
   if (side === 'R') { F.map = (u, v, d) => [k + d, v, u]; F.yaw = PI / 2; }
@@ -100,10 +101,10 @@ function wall(side, k) {
 }
 
 /** the outline of an arch, from the foot on the left over the top */
-const archLine = (Ar, n = 11) => { const P = [[Ar.uc - Ar.hw, Ar.sill]]; for (let i = 0; i <= n; i++) { const a = PI - i / n * PI; P.push([Ar.uc + Math.cos(a) * Ar.hw, Ar.vA + Math.sin(a) * Ar.hw]); } P.push([Ar.uc + Ar.hw, Ar.sill]); return P; };
+export const archLine = (Ar, n = 11) => { const P = [[Ar.uc - Ar.hw, Ar.sill]]; for (let i = 0; i <= n; i++) { const a = PI - i / n * PI; P.push([Ar.uc + Math.cos(a) * Ar.hw, Ar.vA + Math.sin(a) * Ar.hw]); } P.push([Ar.uc + Ar.hw, Ar.sill]); return P; };
 
 /** green persiane: one leaf hinged at u = hu (s = +1: it closes towards +u), height v0..v0 + H, wide w, opened by th (0 shut, ~2.9 flat back on the wall) */
-function shutter(b, F, hu, s, v0, w, H, th, d0, col) {
+export function shutter(b, F, hu, s, v0, w, H, th, d0, col) {
   const ct = Math.cos(th), st = Math.sin(th), m = F.map;
   const P = (t, v, n) => m(hu + s * (t * ct - n * st), v, d0 + t * st + n * ct);
   const fc = P(w / 2, v0 + H / 2, 60), C = new THREE.Color(col), Cl = C.clone().multiplyScalar(1.22), Cd = C.clone().multiplyScalar(0.72);
@@ -117,7 +118,7 @@ function shutter(b, F, hu, s, v0, w, H, th, d0, col) {
 }
 
 /** a flower pot at world p (tools/kit/street.py): geraniums, or something green; big ones hold a lemon tree. s: 1 = 3.4 across */
-function potPlant(b, f, p, s, rd, kind = 'red') {
+export function potPlant(b, f, p, s, rd, kind = 'red') {
   const ry = rd() * TAU, q = { pos: p, rot: [0, ry, 0], leaves: f };
   if (kind === 'green' && s >= 1.9) { b.put('floristpot', { ...q, scale: s * 0.44 }); b.put('lemontree', { ...q, pos: [p[0], p[1] + s * 2.3, p[2]], scale: s * 0.34 }); return; }
   if (kind === 'green') { b.put('basil', { ...q, scale: s * 0.72 }); return; }

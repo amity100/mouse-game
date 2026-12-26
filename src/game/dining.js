@@ -85,7 +85,7 @@ export function buildDining(game, X = {}) {
     pan2: add('pan2', dress(0x46c2a8, 0x3aa690, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
-  const cloche = clocheTray(); cloche.castShadow = false; G.add(cloche);
+  const cloche = fmesh((b) => b.put('cloche', { seed: 3, metal: 0.6, tint: 0xffffff }), { shadow: false }); G.add(cloche);
   const BX = 20, BZ = 520;      // (where the small things are built: their baked light is the uproar's corner)
   const tray1 = SET.dyn.tray(AN.aisle.x, 0, 370), tray2 = SET.dyn.tray(BX, 0, BZ);
   const trayG = SET.dyn.tray(AN.aisle.x, 0, 372), wineG = [SET.dyn.glass(AN.aisle.x, 0, 372, true), SET.dyn.glass(AN.aisle.x, 0, 374, true)];
@@ -245,10 +245,9 @@ export function buildDining(game, X = {}) {
   // (a side step: his head) - the mop (over it). Slower than the hall's run: there is a lot to read.
   const SP_U = 14, UCUT = 14, BRY = 2.6, sDK = S_T1 + 87, sMP = S_T1 + 105.5, MOPL = 15;      // (v73: each far enough past the one before it that a rewind has a clear place to pick up between them)
   const breadM = fmesh((b) => PR.baguette(b, 0, -0.5, 0, { len: 7.4 }), { shadow: false });
-  const mopM = fmesh((b) => { b.fadd(FP.cyl(0.3, 0.3, MOPL, 5), { pos: [0, MOPL / 2 + 0.8, 0], color: 0xb08a50, rough: 0.7, tone: 0.15 }); }, { shadow: false });
-  const mopH = fmesh((b) => { b.fadd(FP.tbox(2.0, 1.5, 8.4, 0.25, 0.1), { pos: [0, 0.75, 0], color: 0xe6e2d6, rough: 0.9, tone: 0.25 }); b.fadd(FP.tbox(2.6, 0.05, 9.0, 0.3, 0.02), { pos: [0, 0.03, 0], color: 0x1a0c08, rough: 1, tone: 0 }); }, { shadow: false }), _mq = new THREE.Quaternion(), _my = V(0, 1, 0);      // (v73: its head apart from its shaft - it lies flat on the tiles whatever the shaft's lean)
-  const brdSh = fmesh((b) => { b.fadd(FP.tbox(1.3, 0.05, 7.0, 0.3, 0.02), { pos: [0, 0.03, 0], color: 0x1a0c08, rough: 1, tone: 0 }); }, { shadow: false });      // (v41: the bread's shadow on the floor - it is plainly in the air above it)
-  for (const m of [breadM, mopM, mopH, brdSh]) { m.visible = false; m.frustumCulled = false; G.add(m); }
+  const mopM = fmesh((b) => b.put('mopstick', {}), { shadow: false });
+  const mopH = fmesh((b) => b.put('dustmop', {}), { shadow: false }), _mq = new THREE.Quaternion(), _my = V(0, 1, 0);      // (v73: its head apart from its shaft - it lies flat on the tiles whatever the shaft's lean)
+  for (const m of [breadM, mopM, mopH]) { m.visible = false; m.frustumCulled = false; G.add(m); }
   { const cA = tableM.geometry.attributes.color; if (cA) { for (let i = 0; i < cA.count; i++) if (cA.getX(i) > 0.7 && cA.getY(i) > 0.7 && cA.getZ(i) > 0.6) cA.setXYZ(i, cA.getX(i) * 0.62, cA.getY(i) * 0.6, cA.getZ(i) * 0.56); cA.needsUpdate = true; } }      // (v41: the cloth of the table that goes over stays under white - its folds show as it comes round)
   const BR = { rel: V(), has: false, fly: false }, MOP = { p: V(0, 9, 0) };
   const _ac = V(), _al = V();
@@ -313,7 +312,7 @@ export function buildDining(game, X = {}) {
   // THE BALL: the little one's, from the long table ahead on the left - it comes rolling out into the way and stops on the middle lane
   const BALL = lie({ type: 'ball', s: 176.5, kind: 'lane', lanes: [0], al: 1.4, mesh: fm((b) => KIT.ball(b, 0, 0)),
     anim(tti) { const m = this.mesh; if (!m) return; const k = clamp((1.75 - tti) / 0.95), d = 22 * (1 - ease.outCubic(k)), wob = k >= 1 ? 0.06 * Math.sin(time * 6) * clamp(1 - (1.1 - tti) / 1.2) : 0;      // (it comes rolling in from under the tables on the left, slows, rocks to a stop)
-      m.position.set(d, 0, 0); m.rotation.set(0, 0, (22 - d) / 1.5 + wob); m.visible = tti < 1.75; } });      // (v73: it comes out as the chair is behind him - one thing at a time)
+      const th = (22 - d) / 1.5 + wob; m.position.set(d + 1.5 * Math.sin(th), 1.5 * (1 - Math.cos(th)), 0); m.rotation.set(0, 0, th); m.visible = tti < 1.75; } });      // (v73: it comes out as the chair is behind him - one thing at a time)
   /** the things of the run's dice: the walkers' spots, the chair, the bucket's side */
   function place() {
     for (const f of FT) f.fix(); CH.fix();
@@ -670,7 +669,7 @@ export function buildDining(game, X = {}) {
         else { const k2 = smooth((-0.1 - tti) / 0.25); W(DK.sHit + 37.5 * Math.max(tti, -0.1) - 2.75 * k2, 0, m.position); m.position.y = lerp(BRY, 0.5, smooth((-0.1 - tti) / 0.12)); if (tti < -0.2) once('brdT', () => sfx('thud', 0.8)); }
         m.rotation.set(Math.max(tti, -0.3) * 22, hd + 0.12 * Math.sin(Math.max(tti, -0.3) * 9), 0);
       } }
-    { const m = breadM; brdSh.visible = m.visible && m.position.y > 0.9 && tOf(DK) < 1.0; if (brdSh.visible) { brdSh.position.set(m.position.x, 0.04, m.position.z); brdSh.rotation.y = m.rotation.y; const k = clamp(1.25 - m.position.y * 0.12, 0.5, 1.1); brdSh.scale.set(k, 1, k); } }
+    { const m = breadM; if (m.visible && m.position.y > 0.9 && tOf(DK) < 1.0) for (const q of [-2, 0, 2]) game.markers.shade(m.position.x + q * Math.cos(m.rotation.y), m.position.y, m.position.z - q * Math.sin(m.rotation.y), 0.9, 0, 12); }      // (its own soft shadow: it is plainly in the air)
     // ---- THE TWO WITH THE PLATES: each lets his load go as it has to leave to come down on its beat
     for (const T of VTH) { if (!T) continue; const tti = tOf(VO[T.w]), tau = tti - VFLY[T.w];
       throwPose(T.a.h, tau, -1, T.hand, { t: time, dt, look: lookRat, seed: T.a.seed });

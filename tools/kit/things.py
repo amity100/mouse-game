@@ -453,7 +453,7 @@ def mop():
 @thing('broom')
 def broom():
     """a birch broom standing on y 0: a pale ash stick with a red grip, 17.2 long; a flat head of straw, 5.2 wide along z, sewn twice"""
-    rs = np.random.default_rng(93); st = P(tube([(0, 3.0, 0), (.06, 7, .02), (-.05, 11.4, 0), (0, 13.2, 0)], [.46, .44, .43, .43], 9), 'wood', 0xb07a40, 0xeec084, tone=.10, r=.42, uv='round', tile=.5); gr = P(tube([(0, 13.2, 0), (0, 16.6, 0)], [.47, .47], 9), 'paint', 0x8e1a18, 0xc02c24, tone=.10, r=.4, uv='round'); cap = P(move(ball(.5, (1, .8, 1), 10), (0, 16.8, 0)), 'plain', 0xe8d4a8, r=.4)
+    rs = np.random.default_rng(93); st = P(tube([(0, 3.0, 0), (.06, 7, .02), (-.05, 11.4, 0), (0, 13.2, 0)], [.46, .44, .43, .43], 9), 'wood', 0x9a6630, 0xc8924e, tone=.10, r=.42, uv='round', tile=.5); gr = P(tube([(0, 13.2, 0), (0, 16.6, 0)], [.47, .47], 9), 'paint', 0x8e1a18, 0xc02c24, tone=.10, r=.4, uv='round'); cap = P(move(ball(.5, (1, .8, 1), 10), (0, 16.8, 0)), 'plain', 0xe8d4a8, r=.4)
     g = [[], [], []]
     for i in range(34):
         z = (i % 17 - 8) / 8; lay = -1 if i < 17 else 1; x = lay * .26; top = (x * .8 + rs.normal(0, .03), 3.3 - .25 * z * z, z * 1.25); bot = (x * 1.8 + rs.normal(0, .09), rs.uniform(0, .22), z * 2.55 + rs.normal(0, .06)); mid = (x * 1.9, 1.5, z * 1.95); g[rs.integers(3)].append(tube([top, mid, bot], [.2, .32, .24], 4))
@@ -495,3 +495,21 @@ def cheesebit(): m = cut(boolean(move(box(1.6, 1.0, 1.2, .0, 1), (0, .5, 0), (0,
 @thing('crumbs')
 def crumbs():
     rs = np.random.default_rng(48); return [P(join([move((ball(1, (1, .8, 1), 6)[0] * r + rs.normal(0, r * .12, ball(1, (1, .8, 1), 6)[0].shape), ball(1, (1, .8, 1), 6)[1]), (x, r * .6, z), rs.random(3) * 3) for x, z, r in zip(rs.normal(0, .9, 11), rs.normal(0, .8, 11), rs.uniform(.07, .24, 11))]), 'skin', 0xf2c050, 0xffe8a4, tone=.12, r=.6, ao=.3)]
+@thing('baguette')
+def baguette():
+    """a long thin loaf lying along z round the origin, 7.6 long, five slanting cuts burst open"""
+    v, f = ball(1, (1, 1, 1), 40); z = v[:, 2]; w = np.sqrt(np.maximum(1 - z ** 2, 0)); v = np.stack([v[:, 0] * .86 * (.75 + .25 * w), np.maximum(v[:, 1], -.66) * .78, z * 3.8 + .12 * np.sin(z * 3)], -1); s = v[:, 2] - v[:, 0] * 1.1; C = (-2.5, -1.25, 0, 1.25, 2.5); d = np.min([np.abs(s - c) for c in C], 0); up = ss(.22, .55, v[:, 1]); v[:, 1] += (-ss(.24, .04, d) * .13 + ss(.14, .3, d) * ss(.5, .34, d) * .1) * up; m = cut((v, f), 230, .025, 1.3, 75)
+    q = m[0][m[1]]; s = q[..., 2] - q[..., 0] * 1.1; d = np.min([np.abs(s - c) for c in C], 0); col = mix(0x8a4818, 0xd8943e, ss(-.45, .7, q[..., 1])); tip = ss(3.0, 3.8, np.abs(q[..., 2])); col = col + (lin(0x7a3c14) - col) * (tip * .6)[..., None]; col = col + (lin(0xf6e4bc) - col) * (ss(.26, .08, d) * ss(.2, .5, q[..., 1]))[..., None]; return [P(m, 'cheese', 0xffffff, tone=.12, soft=.22, r=.72, col=col)]
+@thing('dustmop')
+def dustmop():
+    """the head of a wide cotton mop on y 0, 8.6 long (z), its fringe spread on the floor all round; the socket for the stick in the middle"""
+    rs = np.random.default_rng(97); g = [[], [], []]; n = 36
+    for i in range(n):
+        t = i / n * TAU; ex, ez = np.sin(t), np.cos(t); base = A([np.sign(ex) * min(abs(ex) * 2.2, .62), .72, np.clip(ez * 4.6, -3.5, 3.5) + rs.normal(0, .05)]); d = nrm(A([ex * 1.5 + np.sign(ex) * .25, 0, ez * .7 if abs(ez) > .8 else rs.normal(0, .18)])); r = rs.uniform(.95, 1.45)
+        g[rs.integers(3)].append(tube(spline([base, base + d * r * .5 + [0, -.08, 0], base + d * r * .9 + [0, -.46, 0], base + d * (r * 1.12) + [rs.normal(0, .08), -.6, rs.normal(0, .1)]], 4), [.22, .28, .26, .1], 4))
+    top = cut(move(box(1.5, .5, 7.4, .2), (0, .78, 0)), 60, .03, 1, 5)
+    return [P(top, 'cloth', 0xb8ac9a, 0xefe8da, tone=.12, r=.95), *[P(join(q), 'cloth', c, c2, tone=.12, soft=.2, r=.95) for q, c, c2 in zip(g, (0xa89c8c, 0x948878, 0xbcb09e), (0xece4d4, 0xd8cebe, 0xf6f0e4))], P(tube([(0, .9, -2.7), (0, 1.24, -1.4), (0, 1.36, 0), (0, 1.24, 1.4), (0, .9, 2.7)], .1, 5), 'iron', 0x3a3a40, 0x7a7a84, r=.4, metal=.7), iron(lathe([(.36, 1.1), (.44, 1.2), (.4, 2.2), (.33, 2.25)], 9))]
+@thing('mopstick')
+def mopstick():
+    """its stick: a pale round of wood from y .9 up, 15 long, a painted grip"""
+    return [P(tube([(0, .9, 0), (.04, 5, .03), (-.04, 10, 0), (0, 13.6, 0)], [.3, .29, .28, .28], 8), 'wood', 0x9a6630, 0xd09a56, tone=.1, r=.45, uv='round', tile=.5), P(tube([(0, 13.6, 0), (0, 15.8, 0)], [.31, .28], 8), 'paint', 0x274a5a, 0x3a6a7c, tone=.08, r=.4, uv='round')]

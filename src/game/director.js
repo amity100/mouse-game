@@ -130,6 +130,8 @@ export class Director {
     if (c.aspect > 1) {
       const h = this.app.game?.mouse?.root; let want = 0;
       if (h?.visible) { _hp.set(h.position.x, h.position.y + 0.9, h.position.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5 && Math.abs(_hp.x) < -_hp.z * Math.tan(c.fov * 0.5 * D2R) * c.aspect * 1.15) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, lim = -0.52 * T; if (y < lim && y > -1.6) want = Math.atan(lim) - Math.atan(y); } }
+      { const hd = this.app.game?.mouse?.B?.head;      // (nor above: a close shot of him never cuts his head off)
+        if (hd && h.visible) { hd.getWorldPosition(_hp); _hp.y += 0.62; _hp.applyMatrix4(_iv.copy(c.matrixWorld).invert()); const T = Math.tan(c.fov * 0.5 * D2R); if (_hp.z < -1 && _hp.z > -9 && Math.abs(_hp.x) < -_hp.z * T * c.aspect) { const y = _hp.y / -_hp.z, lim = 0.84 * T; if (y > lim && y < 1.4) want = Math.atan(lim) - Math.atan(y); } } }
       if (this.wideK > 0.01 && this.foot) {      // (look up as far as his place on the floor stays well inside the picture)
         _hp.set(this.foot.x, this.foot.y + 0.9, this.foot.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, a = Math.atan(-0.6 * T) - Math.atan(y); want = lerp(want, clamp(a, -0.45, 0.6), this.wideK); } }
       this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (Math.abs(this.tip) > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }

@@ -23,6 +23,7 @@ export class Rays {
         varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
         void main(){
           vUv = position.xy; vCol = iC.rgb; vK = iD; vec3 p;
+          { float t = clamp(dot(cameraPosition - iA, iB.xyz) / max(dot(iB.xyz, iB.xyz), 1e-3), 0.0, 1.0), w = max(iB.w, 1.0) * (iD.y > 0.5 ? 0.5 : 1.0); if (iD.y < 0.5) w = mix(iB.w, iC.a, t); vCol *= 0.12 + 0.88 * smoothstep(0.3, 1.25, length(cameraPosition - iA - (iD.y > 0.5 ? vec3(0.0) : iB.xyz * t)) / w); }      // (the lens inside a shaft sees the room, not a white-out)
           if (iD.y > 0.5) { vec4 mv = viewMatrix * vec4(iA, 1.0); mv.xy += (position.xy - 0.5) * iB.w; gl_Position = projectionMatrix * mv; return; }
           vec3 c = iA + iB.xyz * position.y, side = normalize(cross(iB.xyz, cameraPosition - c));
           p = c + side * (position.x - 0.5) * mix(iB.w, iC.a, position.y);

@@ -413,8 +413,8 @@ export const HP = {
     if (k <= 0) return p;
     const a = noise1(t * 1.3 + n * 7.1), b = noise1(t * 1.05 + n * 3.3 + 3.7), tr = 0.045 * Math.sin(t * 29 + n), tr2 = 0.045 * Math.sin(t * 33.5 + n * 2);
     // (the elbows low and a little forward, the forearms up: the hands come to the chest - never over the face)
-    p.aRp = lerp(p.aRp, 0.42 + 0.24 * hi + 0.08 * a, k); p.aRa = lerp(p.aRa, 0.32 + 0.06 * b, k); p.aRe = lerp(p.aRe, 1.62 + 0.22 * hi + 0.12 * b + tr, k); p.aRt = lerp(p.aRt, 0.12, k);
-    p.aLp = lerp(p.aLp, 0.38 + 0.26 * hi - 0.08 * b, k); p.aLa = lerp(p.aLa, 0.3 - 0.05 * a, k); p.aLe = lerp(p.aLe, 1.7 + 0.18 * hi - 0.1 * a + tr2, k); p.aLt = lerp(p.aLt, -0.12, k);
+    p.aRp = lerp(p.aRp, 0.26 + 0.2 * hi + 0.08 * a, k); p.aRa = lerp(p.aRa, 0.46 + 0.06 * b, k); p.aRe = lerp(p.aRe, 1.36 + 0.24 * hi + 0.12 * b + tr, k); p.aRt = lerp(p.aRt, 0.12, k);
+    p.aLp = lerp(p.aLp, 0.22 + 0.22 * hi - 0.08 * b, k); p.aLa = lerp(p.aLa, 0.44 - 0.05 * a, k); p.aLe = lerp(p.aLe, 1.44 + 0.2 * hi - 0.1 * a + tr2, k); p.aLt = lerp(p.aLt, -0.12, k);
     p.gripL = lerp(p.gripL, 0.12, k); p.gripR = lerp(p.gripR, 0.12, k);
     return p;
   },

@@ -47,7 +47,7 @@ export class App {
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
-    const painted = P.has('oven') || P.has('nopaint') ? null : loadPaint(new URL(window.__paintUrl || 'paint/' + (this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512) + '/*.webp', document.baseURI).href, this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512, this.quality.tier === 'low' ? 2 : 4).catch((e) => console.warn(e.message));
+    const painted = P.has('oven') || P.has('nopaint') ? null : loadPaint(new URL(window.__paintUrl || 'paint/' + (this.quality.fine ? 1024 : 512) + '/*.webp', document.baseURI).href, this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512, this.quality.tier === 'low' ? 2 : 4).catch((e) => console.warn(e.message));
     const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL((window.__lightUrl || 'light/*.bin').replace('*', n), document.baseURI).href).catch((e) => console.warn(e.message))));
     // everything there is to load, all at once: the models, the hero (tools/rat), the people (tools/people), how people move (recorded: world/motion.js), the light
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));

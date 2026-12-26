@@ -143,7 +143,7 @@ export const POSES = {
     stand(p); const q = Math.sin(t * 13) * 0.02; p.hipY = 0.5 - 0.05 * k; p.hipZ = 0.1 * k; p.pelvis = 0.06 * k; p.lean = -0.14 * k; p.headP = 0.12 + 0.14 * k + q; p.headY = 0.1 * Math.sin(t * 2.3) * (1 - k); p.pLz = 0.13 * k; p.pRz = 0.03 * k; p.fLz = -0.05 * k; p.fRz = 0.04 * k; p.fLp = 0.25 * k;
     carry(p, 0); p.eye = 1.15; p.brow = -0.2; p.mouth = 0.5 * smooth((k - 0.6) / 0.4); p.earB = -0.15; p.lookY = -0.1; p.tailUp = 0.16; p.nose = 1;
   },
-  grab(p, t, k = 1) { const e = smooth(k); stand(p); rear(p, 0.82 * e); carry(p, 0); p.headP -= 0.22 * e; p.headR = 0.05 * Math.sin(t * 9) * e; p.eye = 1.2; p.brow = -0.2; p.earB = -0.12; p.lookY = 0.1; p.tailUp = 0.12; },
+  grab(p, t, k = 1) { const e = smooth(k); stand(p); rear(p, 0.82 * e); carry(p, 0); p.aLp = p.aRp = lerp(p.aLp, -0.2, e); p.aLe = p.aRe = lerp(p.aLe, 1.7, e); p.aLa = p.aRa = 0.05; p.wristL = p.wristR = 1.2 * e; p.headP -= 0.22 * e; p.headR = 0.05 * Math.sin(t * 9) * e; p.eye = 1.2; p.brow = -0.2; p.earB = -0.12; p.lookY = 0.1; p.tailUp = 0.12; },
   tumble(p, t) {
     stand(p); p.lean = 0.55; p.pelvis = -0.3; p.twist = 0.3 * Math.sin(t * 9); p.headP = 0.2 * Math.sin(t * 11); p.headY = 0.4 * Math.sin(t * 7); p.fs = 1;
     p.fLz = 0.2 + 0.16 * Math.sin(t * 14); p.fLy = 0.12; p.fLp = 0.8; p.fRz = 0.2 + 0.16 * Math.cos(t * 13); p.fRy = 0.12; p.fRp = 0.8; p.pLz = 0.1 * Math.sin(t * 15); p.pLy = 0.1; p.pLp = 0.6; p.pRz = 0.1 * Math.cos(t * 12); p.pRy = 0.1; p.pRp = 0.6;

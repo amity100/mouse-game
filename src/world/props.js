@@ -152,10 +152,7 @@ export function cuttingBoard(b, x, y, z, { w = 5, d = 3.4, ry = 0, color = C.woo
 
 // ---------- bakery, cheese, charcuterie ----------
 export function baguette(b, x, y, z, { len = 6, ry = 0, s = 1 } = {}) {
-  const L = len / 2;
-  b.push([x, y + 0.5 * s, z], [0, ry, 0], s);
-  b.fadd(F.lathe([[0, -L], [0.3, -L + 0.35], [0.5, -L * 0.5], [0.52, L * 0.4], [0.32, L - 0.35], [0, L]], 6), { rot: [0, 0, -H], scale: [1, 1, 0.88], color: C.bread, rough: 0.8, tone: 0.2, fleck: [0xf2e2bc, 0.14], jit: 0.03 });
-  b.pop();
+  kit(b, 'baguette', x, y + 0.5 * s, z, [0, ry + H, 0], [0.7 * s, 0.7 * s, s * len / 7.6]);
 }
 export function loaf(b, x, y, z, { ry = 0, s = 1 } = {}) { kit(b, 'bread', x, y, z, [0, ry, 0], [0.74 * s, 0.82 * s, 0.58 * s]); }
 export function cheeseWheel(b, x, y, z, { r = 2.2, h = 1.3, s = 1, cut = false } = {}) {
