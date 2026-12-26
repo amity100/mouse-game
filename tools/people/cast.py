@@ -237,6 +237,6 @@ person('baby', head=dict(base=lambda: mh.macro('female', age=(('baby', .85), ('c
                   scalp=dict(pts=((0, 46), (30, 44), (46, 37), (58, 25), (68, 13), (80, 13), (90, 20), (104, 16), (116, 0), (130, -14), (150, -22), (180, -24)), vol=.10, edge=18, groove=.3), brow=brow([(-20, 45, .8, .8), (-4, 50, 1.0, .95), (15, 52.5, .9, .85), (33, 50, .4, .45)], .085, .055), lash=dict(size=.42, wing=.0, thick=.45), locks=ST.sprout), mien=dict(smile=.25, browUp=.2)),
     rig=dict(thigh=2.15, shin=1.8, ankle=.45, hipx=.8, hipd=.3, spine=.85, chest=1.35, neck=1.62, neckL=.62, neckz=.1, headz=.1, clavx=.35, off=.02, shx=1.30, shy=1.22, up=1.75, fore=1.45, hand=.58, toez=1.0, toey=.26, apron=(.8, .3, .9), belly=(0, .25, .95)),
     look=dict(torso=((-.25, .85, .87), (0, .90, .94), (.45, .90, .98), (.8, .88, .88), (1, .84, .82)), arm=.86, elbow=.86, fore=.92, delt=.86, wrist=.86, thigh=.88, knee=.86, calf=.90, ank=.90, foot=.80, handK=1.58, handW=1.14, fingerW=1.42, fingerL=.86, thumbL=.9), grown=2.0, wear=wear_baby, budget=(8600, 3300, 1096),
-    col=dict(skin=0xeec2aa, lip=0xdf9d8e, hair=0x5e3c2c, hair2=0x7a5038, brow=0x6e4a34, lash=0x3c2822, ribbon=0xc22c34, romper=0x8fc4b8, collar=0xf2ece0, button=0xc8323a), iris=dict(iris=0x4a2a16, irisR=.76, pupil=.5))
+    col=dict(skin=0xeec2aa, lip=0xdf9d8e, hair=0x5e3c2c, hair2=0x7a5038, brow=0x6e4a34, lash=0x3c2822, ribbon=0xc22c34, romper=0x8fc4b8, collar=0xf2ece0, button=0xc8323a), iris=dict(iris=0x5a341c, irisR=.68, pupil=.46))
 
 import guests  # noqa: E402,F401  (the hall's people: they use the helpers above)

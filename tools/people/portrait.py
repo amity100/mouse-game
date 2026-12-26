@@ -116,12 +116,12 @@ class Portrait:
         only: these vertices of t (the walls of the mouth, which are part of the skin itself)"""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); I = np.arange(len(t.V)) if only is None else only; F = skin.F[(skin.M != mat('mouth')) & (True if only is None else ~np.isin(skin.F, I).any(1))]; c = t.V[I, 2].min() - .25; V0 = t.V.copy()
+        t = t.copy(); ns = len(NAMES); S = t.A['S'].reshape(len(t.V), ns, 3).copy(); K = skin.A['S'].reshape(len(skin.V), ns, 3); I = np.arange(len(t.V)) if only is None else only; F = skin.F[(skin.M != mat('mouth')) & (True if only is None else ~np.isin(skin.F, I).any(1))]; c = t.V[I, 2].min() - .25; V0 = t.V.copy(); low = V0[:, 1] < min(s.v0[LM['stomU'], 1], s.v0[LM['stomL'], 1])          # (only what lies under the line of the mouth can come out through the chin)
         def fix(P, V):
             b = BVHTree.FromPolygons(V.tolist(), F.tolist()); o = np.zeros_like(P)
             for i in I:
                 p = P[i]
-                for d in (nrm(np.array([p[0] * 1.1, 0, p[2] - c])), np.array([0, -1.0, 0]))[:1 if only is None else 2]:            # out through the cheek, and down through the chin
+                for d in (nrm(np.array([p[0] * 1.1, 0, p[2] - c])), np.array([0, -1.0, 0]))[:1 if only is None or not low[i] else 2]:            # out through the cheek, and down through the chin
                     q, n, _, k = b.ray_cast(Vector(p + d * 1.2), Vector(-d), 2.4)
                     if q is not None and np.array(n) @ d > .05:
                         g = (np.array(q) - p) @ d
@@ -240,7 +240,7 @@ class Portrait:
             elif x.A['W'][:, kb].min() > .9: pile.append(x)
             elif 4 <= m <= 8 and n % m == 0 and len(x.F) == 2 * n - 4: tubes.append((x, x.V.reshape(-1, m, 3)))
             else: lumps.append(x)
-        if len(pile) > 6: out.append(far.heap(pile, 96))
+        if len(pile) > 6 and not getattr(s, 'palm', 0): out.append(far.heap(pile, 96))
         else: lumps += pile
         fl = sorted((pet[i:i + 15] for i in range(0, len(pet) - 14, 15)), key=lambda q: -np.ptp(np.concatenate([x.V for x in q]), 0).max()); out += [far.bloom(q) if i < 3 else far.blossom(q) for i, q in enumerate(fl)]
         out += [thin(join(v), max(10, min(44, int(.4 * sum(len(x.F) for x in v))))) for v in bits.values()] + [thin(x, max(12, int(.3 * len(x.F)))) for x in lumps]; left -= sum(len(x.F) for x in out); T = []
@@ -271,7 +271,7 @@ class Portrait:
             if m is None: continue
             if k != 'hat': d = np.linalg.norm(m.V[:, None] - join(g).V[None], axis=2).argmin(1); m.A = {a: x[d] for a, x in join(g).A.items()}
             ms[k] = m
-        o += [far.heap(own, 30)] if len(own) > 6 else [thin(x, max(8, min(24, len(x.F) // 5))) for x in own]
+        o += [far.heap(own, 30)] if len(own) > 6 and not getattr(s, 'palm', 0) else [thin(x, max(8, min(24, len(x.F) // 5))) for x in own]
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
         for l in s.farhat or (): B.pop(mat(l[2]), None)                                    # (spectacles have a far model of their own)

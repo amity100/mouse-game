@@ -197,7 +197,7 @@ class Tailor:
         S = s.S; V = s.soft(16, .5); az, y = S.az, S.y; b = s.belt - .3 if low is None else low; top = s.W0['shL'][1, 3] - 1.05 if top is None else top; H = np.zeros(len(V)); T = lambda path, w, h, lean=0: ridge(-y, az * .030, [(-a, c * .030, d) for a, c, d in path], w, h, lean, wrap=360 * .030)
         for sg in (1, -1):
             H = np.maximum(H, T([(top - 1.7, 26 * sg, .5), (b + 1.2, 12 * sg, 1), (b, 6 * sg, .6)], .40, .13, .3 * sg)); H = np.maximum(H, T([(top - 1.3, 60 * sg, .5), (top - 2.6, 40 * sg, 1), (b + .4, 26 * sg, .5)], .42, .13, .3 * sg)); H = np.maximum(H, T([(top - .8, 84 * sg, .6), (b + 1.4, 70 * sg, 1), (b, 58 * sg, .4)], .42, .10)); H = np.maximum(H, T([(top - 1.2, 120 * sg, .4), (b + .9, 150 * sg, 1), (b, 160 * sg, .4)], .5, .10))
-        f = np.cos(np.radians(az)); fr = smooth(.1, .8, f); V = V + S.N * (ease + H)[:, None]; heart = top - dip * np.exp(-(V[:, 0] / .42) ** 2) * fr + .22 * np.exp(-((np.abs(V[:, 0]) - 1.0) / .55) ** 2) * fr - back * smooth(.1, -.7, f); s.bodF = [y - b, heart - y, .5 - S.arm]; m = s.cloth(V, name, s.bodF, rim=.10); s.lastB = V; s.heart = heart; return m
+        f = np.cos(np.radians(az)); fr = smooth(.1, .8, f); V = V + S.N * (ease + H)[:, None]; heart = top - dip * np.exp(-(V[:, 0] / .42) ** 2) * fr + .22 * np.exp(-((np.abs(V[:, 0]) - 1.0) / .55) ** 2) * fr - back * smooth(.1, -.7, f); s.bodF = [y - b, heart - y, .5 - S.arm]; m = s.cloth(V, name, s.bodF, rim=0); s.lastB = V; s.heart = heart; return m
 
     def flounce(s, S, name='dress', t0=.20, t1=.60, r=.70, out=.42, n=15, seed=0, layers=2):
         """an off-the-shoulder frill round the upper arm"""
@@ -258,8 +258,8 @@ class Tailor:
 
     def sash(s, over, name, y, h=.9, gap=.12, n=22, cen=(0, -.1), thick=.12, sink=0.0, bones=None):
         """a band round the waist: apron string, belt, sash"""
-        T = [BVHTree.FromPolygons(m.V.tolist(), m.F.tolist()) for m in over]; A = np.linspace(0, 2 * np.pi, n, endpoint=False); rows = []; ys = (h / 2, h / 2 - .03, 0, -h / 2 + .03, -h / 2); R = np.array([max(s.outer(T, y + q, a, cen, .8) for q in (h / 2, 0, -h / 2)) for a in A]); R = np.maximum(R, (np.roll(R, 1) + R * 2 + np.roll(R, -1)) / 4)
-        for q, g in zip(ys, (-.10, gap, gap + thick * .4, gap, -.10)): rows.append([(cen[0] + np.sin(a) * (r + g), y + q + sink * (1 - np.cos(a)) / 2, cen[1] + np.cos(a) * (r + g)) for a, r in zip(A, R)])
+        T = [BVHTree.FromPolygons(m.V.tolist(), m.F.tolist()) for m in over]; A = np.linspace(0, 2 * np.pi, n, endpoint=False); rows = []; ys = (h / 2, h / 2 - .03, 0, -h / 2 + .03, -h / 2); Q = np.array([[s.outer(T, y + q, a, cen, .8) for a in A] for q in (h / 2, 0, -h / 2)]); Q = np.maximum(Q, (np.roll(Q, 1, 1) + Q * 2 + np.roll(Q, -1, 1)) / 4); Q[1] = np.maximum(Q[1], (Q[0] + Q[2]) / 2); R = Q[1]          # (it lies on what is above the waist and on what is below: no hoop)
+        for q, g, k in zip(ys, (-.10, gap, gap + thick * .4, gap, -.10), (0, 0, 1, 2, 2)): rows.append([(cen[0] + np.sin(a) * (r + g), y + q + sink * (1 - np.cos(a)) / 2, cen[1] + np.cos(a) * (r + g)) for a, r in zip(A, Q[k])])
         V, F = grid(np.array(rows), True, flip=True); m = Mesh(V, F, mat(name)); m.A['W'] = s.near(V, bones or ('hips', 'spine')); s.sashR = lambda a: float(np.interp(a % (2 * np.pi), np.append(A, 2 * np.pi), np.append(R, R[0]))) + gap; return m
 
     def bow(s, name, c, k=1.0, d=(0, 0, -1), tails=(2.6, 2.1), bone='hips'):
@@ -313,7 +313,7 @@ class Tailor:
                 h = t.ray_cast(Vector(v - q * .12), Vector(q), d)
                 if h[0] is not None: c[i] = True; break
         E = np.unique(np.sort(np.concatenate([m.F[:, [0, 1]], m.F[:, [1, 2]], m.F[:, [2, 0]]]), 1), axis=0); u = ~c                     # grow the open part by one ring: the edge stays under the cloth
-        for _ in range(rings): g = u.copy(); g[E[:, 0]] |= u[E[:, 1]]; g[E[:, 1]] |= u[E[:, 0]]; u = g
+        for _ in range(rings): g = u.copy(); np.logical_or.at(g, E[:, 0], u[E[:, 1]]); np.logical_or.at(g, E[:, 1], u[E[:, 0]]); u = g
         m.V = m.V - n * (tuck * c)[:, None]; return m.keep(u[m.F].all(1))
 
     def armt(s, V=None):
