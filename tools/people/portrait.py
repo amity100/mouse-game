@@ -3,7 +3,8 @@ lashes, moustache, locks. Lives in the bind pose of a body (rig.py), stored rela
 
 Expressions are morph shapes: every vertex carries A['S'] (shapes, 3), its way from the calm face to each full expression."""
 import numpy as np
-import mh, hair as H, tool
+import inspect
+import mh, hair as H, tool, far
 from face import Skin, brow, lashes, mirrored
 from head import NB, LM, topo, smooth, nrm
 from mesh import Mesh, normals, join
@@ -45,14 +46,18 @@ class Portrait:
         # ---- teeth and tongue
         s.inner = s.milk(**spec['milk']) if 'milk' in spec else [s.teeth('helper-upper-teeth', 1, dy=-.05 - spec.get('teeth', 0)), s.teeth('helper-lower-teeth', -1, dy=-.17), s.tongue()]
         # ---- brows, lashes, moustache, locks
-        s.lids = {}; s.parts = []
+        s.lids = {}; s.parts = []; s.slips = []; s.bits = []                                 # (slips: the brows of the far model, bits: what else rides on its skin)
         if callable(spec['brow']):
             for v, f in spec['brow'](s): s.bound(*mirrored(v, f), 'brow', still=LIDS, ring=5)
-        else: s.bound(*mirrored(*brow(sk, **spec['brow'])), 'brow', still=LIDS, ring=spec['brow'].get('sides', 5))
+            for v, f in spec['brow'](s, far=True): s.slips.append((s.bound(*mirrored(v, f), 'brow', still=LIDS, ring=4), 4)); s.parts.pop()
+        else: r = spec['brow'].get('sides', 5); s.slips.append((s.bound(*mirrored(*brow(sk, **spec['brow'])), 'brow', still=LIDS, ring=r), r))
         if spec.get('lash') is not None: s.lash(spec['lash'])
-        if spec.get('mous'): s.bound(*mirrored(*H.moustache(sk, **spec['mous'])), 'beard', upper=True)
+        if spec.get('mous'): s.bits.append((s.bound(*mirrored(*H.moustache(sk, **spec['mous'])), 'beard', upper=True), 28))
         s.lm_nose = LM['nosetip']; s.hair_pivot = None
-        for b in spec.get('bound', ()): s.bound(*(b(s) if callable(b) else b))
+        for b in spec.get('bound', ()):
+            m = s.bound(*(b(s) if callable(b) else b))
+            if callable(b) and 'far' in inspect.signature(b).parameters: m = s.bound(*b(s, far=True)); s.parts.pop(); s.bits.append((m, 44))
+            else: s.bits.append((m, max(8, int(len(m.F) * .25))))
         from mathutils.bvhtree import BVHTree
         s.sc = H.Scalp(BVHTree.FromPolygons((v0 + D).tolist(), sk.f.tolist())); s.locks = []
         if spec.get('locks'):
@@ -193,21 +198,45 @@ class Portrait:
         for r, k in ((10, 4.0), (9, 2.0), (11, 1.0), (5, 1.6)): w[L[r]] = np.maximum(w[L[r]], k); w[mir[L[r]]] = np.maximum(w[mir[L[r]]], k)
         w[(s.hairF > 3)] = .16; w[(s.beardF > .06)] = .5; return w
 
-    def reduced(s, faces=(2400, 800, 270), locks=(1.0, .45, .16), small=(1.0, .5, 0.0), total=(4500, 1450, 400)):
+    def reduced(s, faces=(2400, 800, 260), locks=(1.0, .45, .16), small=(1.0, .5, 0.0), total=(4500, 1500, 430)):
         """-> one Mesh per level of detail. total: what does not fit is taken from the locks"""
         m = s.skin; ns = len(NAMES); imp = np.interp(np.arange(1), [0], [1]); w = s.importance(); wi = w[np.clip(m.A['id'][:, 0].round().astype(int), 0, NB - 1)]; S = m.A['S'].reshape(-1, ns, 3); used = [i for i in range(ns) if SHAPES[NAMES[i]][2] > 0]; at = np.concatenate([m.A['W'][:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]], m.A['blush'], m.A['stub']], 1)
-        R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
+        cut = lambda m, at, wi, S, n: tool.decimate(m.V, m.F, n, m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); R = cut(m, at, wi, S, list(faces[:2])); out = []
+        m2 = m.copy(); m2.mir = m.mir.copy(); m2.keep(m.M != mat('mouth')); u = m2.last; m2.M[m2.M == mat('lip')] = mat('skin'); R += cut(m2, at[u], wi[u], S[u], [faces[2]])          # (far away nobody opens his mouth: no hollow behind the lips)
         for l, r in enumerate(R):
             n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(o, o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o, (.045, .14)[i], np.arange(len(q.V)) if 'milk' in s.spec or i else None) for i, q in enumerate(s.inner[:2])] + [s.behind(q, o, .07, np.arange(len(q.V))) for q in s.inner[2:]]
-            for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
-            if l == 2: o.keep(o.V[o.F].mean(1)[:, 1] > .35 - (s.hb[1] - s.bm.rig.world()['neck'][1, 3]))          # (far away the neck ends at the collar)
-            if s.locks:
+            if l == 2: far.refit(o, m, 3, .12); s.neckend(o); ps += [far.slip(p, o, r) for p, r in s.slips] + ([s.flat(far.lidline(s.h, o, s.spec['lash'], s.one('head')), 'lash')] if s.spec.get('lash') is not None else []) + [s.flat(far.mouth(m, o, (s.v0[LM['stomU']] + s.v0[LM['stomL']]) / 2, mat('lip'), mat('mouth'), s.one('head'), .95 if s.spec.get('lipk', 1) > 1.05 else .66))] + [far.refit(thin(p, n), p, 3, .08) for p, n in s.bits]          # (far away the neck ends at the collar)
+            else: ps += [p if small[l] == 1 else thin(p, max(8, int(len(p.F) * small[l]))) for p in s.parts]
+            if s.locks and l == 2: ps += s.farhair(o, total[2] - sum(len(x.F) for x in ps))
+            elif s.locks:
                 hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)
                 for g, n in ((hat, nh), (hair, na)):
                     if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else .5 if l == 2 else n / (nh + na)))); q = max(q, 80) if l == 2 and g is hat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))
             out.append(join(ps))
         return out
+
+    def flat(s, m, name=None): m.A['S'] = np.zeros((len(m.V), len(NAMES) * 3)); m.M = m.M if name is None else np.full(len(m.F), mat(name)); return m
+
+    def neckend(s, o):
+        """far away the neck ends at the collar, and its last ring reaches down into the body"""
+        y0 = s.bm.rig.world()['neck'][1, 3] - s.hb[1]; o.keep(o.split(o.V[:, 1] - .10 - y0)); e = np.unique(o.borders()); e = e[o.V[e, 1] < y0 + 1.0]; z = s.bm.rig.world()['neck'][2, 3] - s.hb[2]; o.V[e] = (o.V[e] - [0, 0, z]) * [.95, 1, .95] + [0, -.35, z]
+
+    def farhair(s, skin, left):
+        """hair, beard and headgear of the far model in `left` triangles: closed shells"""
+        G = {}
+        for x in s.locks: k = int(x.M[0]); G.setdefault('hat' if any(k == mat(h) for h in HATS) else k if k in (mat('hair'), mat('beard')) else 'bits', []).append(x)
+        ms = {}
+        for k, g in G.items():
+            if k == 'bits': continue
+            m = join(g) if k == 'hat' else far.shell(g, skin, c=(0, 1.75, -.15) if k == mat('hair') else (0, .7, .1))
+            if m is None: continue
+            if k != 'hat': d = np.linalg.norm(m.V[:, None] - join(g).V[None], axis=2).argmin(1); m.A = {a: x[d] for a, x in join(g).A.items()}
+            ms[k] = m
+        B = {}
+        for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
+        o = [thin(join(x), max(8, min(26, sum(len(y.F) for y in x)))) for x in B.values()]; left = max(80, left - sum(len(x.F) for x in o)); n = far.share(ms, left, 30) if ms else {}
+        return o + [far.refit(thin(m, n[k], borderw=6), m, 3, .10) for k, m in ms.items()]
 
 
 def thin(m, n, lenw=1e-3, borderw=1.0):

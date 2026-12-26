@@ -3,7 +3,7 @@ import os, time
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-import mh, tool
+import mh, tool, far
 import rig as R, garments as G, portrait as PT
 from head import Head
 from mesh import Mesh, join, normals
@@ -17,7 +17,7 @@ MAT = dict(
     shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), lace=(0x8c8074, .8, 0, 'cloth'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
-BUDGET = (9000, 3400, 1000)                    # triangles of a whole person: near the lens, across the room, in the crowd
+BUDGET = (10000, 3570, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
 
 
 def lift(m, under, gap=.03, whole=False, up=.8, soft=3):
@@ -43,6 +43,13 @@ def lift(m, under, gap=.03, whole=False, up=.8, soft=3):
     m.V = m.V + D * L[:, None]; return m
 
 
+THIN = ('apron', 'bib', 'tail', 'straps', 'kerchief', 'towel', 'frill', 'frills', 'bow at the back', 'buttons')      # cloth with two sides: nothing to push out
+FAR = ('collar', 'chest', 'bow', 'straps', 'towel', 'neck')                    # small pieces the far model must not lose
+WEIGH = {'collar': 3, 'shoes': 3, 'clogs': 3, 'trousers': .35, 'trunk': 2, 'apron': 3, 'bib': 2, 'kerchief': 5, 'bow at the back': 4, 'skirt': 2, 'bodice': 2}
+OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls'), 'trousers': ('vest', 'apron'), 'vest': ('apron', 'sash')}                   # what lies on what, where nobody has said so
+LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 30, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
+
+
 class Outfit:
     """what somebody wears, piece by piece, each with its own number of triangles per level"""
     def __init__(s, T): s.T, s.P, s.n, s.on = T, {}, {}, []
@@ -58,24 +65,45 @@ class Outfit:
         if os.environ.get('PEOPLE_CHECK'):                                                 # do the faces look away from the skin? (1: all of them; two-sided things: .5)
             for name, m in s.P.items(): t = m.V[m.F]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); q = np.array([s.T.bvh.find_nearest(Vector(c))[1] for c in t.mean(1)]); w = np.linalg.norm(n, axis=1); d = (n * q).sum(1); print('   ', name, round(float(w[d > 0].sum() / w.sum()), 2))
         out = []
-        for k in range(3):
-            n = {a: float(c[k]) for a, c in s.n.items() if c[k]}; keep = (200, 70, 24)[k]
+        for k in range(2):
+            n = {a: float(c[k]) for a, c in s.n.items() if c[k]}; keep = (200, 70)[k]
             if budget[k] and sum(n.values()) > budget[k]:
-                fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}
+                fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}; f = min(1, (budget[k] - 4) / sum(n.values())); n = {a: v * f for a, v in n.items()}
             l = {}
-            for a, c in n.items(): l[a] = PT.thin(s.P[a].copy().plain(k < 2), int(c), borderw=(1, 3, 12)[k]); s.n[a][k] = len(l[a].F)
-            for name, on, gap, whole in s.on:
-                if name in l and any(u in l for u in on): l[name] = lift(l[name].copy(), [l[u] for u in on if u in l], gap, whole)
-            out.append(join(list(l.values())))
-        return out
+            for a, c in n.items():
+                m = s.P[a].copy().plain(); l[a] = PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
+                if k and a not in THIN: far.refit(l[a], m, 3, .12)
+            out.append(s.dressed(l))
+        out.append(s.dressed(s.distant(budget[2]), 2, .03)); return out
+
+    def dressed(s, l, k=1, more=0):
+        for name, on, gap, whole in s.on:
+            if name in l and any(u in l for u in on): l[name] = lift(l[name].copy(), [l[u] for u in on if u in l], gap * k + more, whole)
+        return join(list(l.values()))
+
+    def distant(s, budget):
+        """the pieces of the far model: arms and hands from rings, every other piece as many triangles as its shape needs"""
+        P = {a: s.P[a].copy().plain(False) for a, c in s.n.items() if c[2] or a in FAR}; l = {}
+        for a in ('gloves', 'hands', 'arms', 'skin'):
+            if a not in P or s.T.rig.size != 1 or (a == 'arms' and 'gloves' in P): continue
+            m = P.pop(a); t = far.along(s.T, m); t0 = float(np.quantile(t[t > -.5], .02)) if a != 'skin' else .34; l[a] = far.arms(s.T, m, t0, fat=.05 if a == 'gloves' else 0)
+            if a == 'skin': P['trunk'] = m.keep(~(t[m.F] > .46).all(1))
+        n = far.share(P, budget - sum(len(m.F) for m in l.values()), LEAST, weigh=WEIGH)
+        for a, m in P.items(): l[a] = PT.thin(m, n[a], borderw=6); l[a] = l[a] if a in THIN else far.refit(l[a], m, 4, .25)
+        for a in s.n: s.n[a][2] = len(l[a].F) if a in l else 0
+        for a in l:
+            up = [l[b] for b in {b for b, on, *_ in s.on if a in on} | set(OVER.get(a, ())) if b in l and b != 'buttons']
+            if up and a not in ('trunk',): far.sink(l[a], up)
+        return l
 
 
 def eyecaps(p, sides=7):
-    """painted eyes for the people far away: a white cap with a dark middle in each socket"""
-    out = []
+    """painted eyes for the people far away: a white cap with a dark middle and a spark of light in each socket"""
+    out = []; w, i = G.mat('white'), G.mat('iris')
     for e in p.h.eyes:
-        rows = []; yaw = e['yaw']; B = R.Ry(yaw); c = np.asarray(e['pos'], float); a = np.linspace(0, 2 * np.pi, sides, endpoint=False) + .2; th = (.62, 1.25); P = [c + B @ np.array([0, 0, e['r'] * 1.01])] + [c + B @ (np.array([np.sin(t) * np.cos(x), np.sin(t) * np.sin(x), np.cos(t)]) * e['r'] * 1.01) for t in th for x in a]; F, M = [], []; w, i = G.mat('white'), G.mat('iris')
+        B = R.Ry(e['yaw']); c = np.asarray(e['pos'], float); r = e['r']; a = np.linspace(0, 2 * np.pi, sides, endpoint=False) + .2; at = lambda t, x, k=1.01: c + B @ (np.array([np.sin(t) * np.cos(x), np.sin(t) * np.sin(x), np.cos(t)]) * r * k); P = [at(0, 0)] + [at(t, x) for t in (.60, 1.25) for x in a]; F, M = [], []
         for j in range(sides): k = (j + 1) % sides; F += [(0, 1 + j, 1 + k), (1 + j, 1 + sides + j, 1 + sides + k), (1 + j, 1 + sides + k, 1 + k)]; M += [i, w, w]
+        o = len(P); P += [at(.50, 1.9, 1.05), at(.16, 2.6, 1.06), at(.42, 1.1, 1.05)]; F.append((o, o + 1, o + 2)); M.append(w)
         V = np.array(P); out.append(Mesh(V, np.array(F), np.array(M), W=np.tile(p.one('head'), (len(V), 1)), S=np.zeros((len(V), len(PT.NAMES) * 3)), blush=np.zeros((len(V), 1)), stub=np.zeros((len(V), 1))))
     return join(out)
 
@@ -84,6 +112,8 @@ def make(q, log=print):
     """q: a recipe of cast.py -> dict(body, head): lods, contact shadow, bones, colours"""
     t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p)      # (grown: a child's clothes are cut that many times too large and shrunk)
     head = p.reduced(**h.get('faces', {})); head[2] = join([head[2], eyecaps(p)]); body = O.body([b - len(x.F) for b, x in zip(q.get('budget', BUDGET), head)])
+    f = head[2]; S = f.A['S'].reshape(len(f.V), -1, 3)
+    for k, v in h.get('mien', {}).items(): sd = {'L': 1, 'R': -1}.get(k[-1], 0); f.V = f.V + S[:, PT.NAMES.index(k[:-1] if sd else k)] * (v * (np.clip(.5 + f.V[:, :1] * sd * 2.5, 0, 1) if sd else 1))                                                                 # (the far model has no shapes: his usual look is built in)
     for m in body:
         m.V = m.V / z
         for k in ('blush', 'stub'):
@@ -98,6 +128,7 @@ def make(q, log=print):
     for k, v in q.get('col', {}).items():
         if isinstance(v, int): col.setdefault(k, list(MAT['shirt']))[0] = v
         else: col[k] = list(v)
+    if 'iris' not in q.get('col', {}): a = q.get('iris', {}).get('iris', 0x4a2d16); col['iris'][0] = sum(int(((a >> b) & 255) * .5 + 10) << b for b in (16, 8, 0))
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
-    log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: v[0] for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)
+    log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: (v[0], v[2]) for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)
     return dict(name=q['name'], body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0))
