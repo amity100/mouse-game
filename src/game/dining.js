@@ -85,7 +85,7 @@ export function buildDining(game, X = {}) {
     pan2: add('pan2', dress(0x46c2a8, 0x3aa690, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
-  const cloche = clocheTray(); cloche.castShadow = false; G.add(cloche);
+  const cloche = fmesh((b) => b.put('cloche', { seed: 3, metal: 0.6, tint: 0xffffff }), { shadow: false }); G.add(cloche);
   const BX = 20, BZ = 520;      // (where the small things are built: their baked light is the uproar's corner)
   const tray1 = SET.dyn.tray(AN.aisle.x, 0, 370), tray2 = SET.dyn.tray(BX, 0, BZ);
   const trayG = SET.dyn.tray(AN.aisle.x, 0, 372), wineG = [SET.dyn.glass(AN.aisle.x, 0, 372, true), SET.dyn.glass(AN.aisle.x, 0, 374, true)];
@@ -313,7 +313,7 @@ export function buildDining(game, X = {}) {
   // THE BALL: the little one's, from the long table ahead on the left - it comes rolling out into the way and stops on the middle lane
   const BALL = lie({ type: 'ball', s: 176.5, kind: 'lane', lanes: [0], al: 1.4, mesh: fm((b) => KIT.ball(b, 0, 0)),
     anim(tti) { const m = this.mesh; if (!m) return; const k = clamp((1.75 - tti) / 0.95), d = 22 * (1 - ease.outCubic(k)), wob = k >= 1 ? 0.06 * Math.sin(time * 6) * clamp(1 - (1.1 - tti) / 1.2) : 0;      // (it comes rolling in from under the tables on the left, slows, rocks to a stop)
-      m.position.set(d, 0, 0); m.rotation.set(0, 0, (22 - d) / 1.5 + wob); m.visible = tti < 1.75; } });      // (v73: it comes out as the chair is behind him - one thing at a time)
+      const th = (22 - d) / 1.5 + wob; m.position.set(d + 1.5 * Math.sin(th), 1.5 * (1 - Math.cos(th)), 0); m.rotation.set(0, 0, th); m.visible = tti < 1.75; } });      // (v73: it comes out as the chair is behind him - one thing at a time)
   /** the things of the run's dice: the walkers' spots, the chair, the bucket's side */
   function place() {
     for (const f of FT) f.fix(); CH.fix();

@@ -67,7 +67,7 @@ export const NIGHT = {
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.22, leafGlow: 0.08,
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { ...MOOD.grade, exposure: 1.36, bloom: 0.38, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
+  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.5, bloom: 0.38, threshold: 1.5, vig: 0.66, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
