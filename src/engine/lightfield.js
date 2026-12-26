@@ -103,7 +103,8 @@ export const LIGHT = { places: {}, now: null };
 /** one place's file (tools/light/pack.mjs): gzip( u32 length, json, bytes ) */
 export async function loadLight(url) {
   const res = await fetch(url); if (!res.ok) throw new Error('no light ' + url);
-  let bytes = new Uint8Array(await res.arrayBuffer()); if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes);
+  let bytes; if (url.split('?')[0].endsWith('.txt')) { const t = atob((await res.text()).trim()); bytes = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) bytes[i] = t.charCodeAt(i); } else bytes = new Uint8Array(await res.arrayBuffer());      // (.txt: base64, for a host that only serves text)
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes);
   const jl = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + jl))), base = 4 + jl;
   /** 4 planes (g, r - g, b - g, key), each stored as differences */
   const planes = (off, n, row = 0) => {

@@ -28,6 +28,7 @@ import { buildStoreroom } from './storeroom.js';      // STOREROOM HOOK (1/5)
 import { buildDining } from './dining.js';      // DINING HOOK (1/5)
 import { buildAlley } from './alley.js';      // ALLEY HOOK (1/4)
 import { buildKitchenFilm } from '../film/kitchen.js';
+import { buildCake } from '../film/cake.js';
 import { buildLap } from './lap.js';      // LAP HOOK (1/6): the lap of the kitchen, between the bowl and the traffic
 const { C } = PR;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -383,7 +384,7 @@ export function buildChaos(game, X) {
   const VS = VEG.map((v, i) => ({ ...v, p: V(), vel: V(), spin: 3 + (i % 4) * 2 }));
 
   // ================================================================== 2. the bowl fling: off the table, over its end, onto the floor
-  let LAP = null, KF = null;
+  let LAP = null, KF = null, CF = null;
   const PX = new Path([{ x: 71, z: -44 }, { x: 64.5, z: -31, r: 8 }, { x: 64, z: 13 }]);
   const FL = { hit: 0.12, land: 0.95, dur: 1.42 };
   const P1 = V(), LA = V(), P2 = V(), fdir = V(), camA = {}, camB = {}, fF = {};
@@ -581,10 +582,11 @@ export function buildChaos(game, X) {
   // ================================================================== per frame (called by the story after its clip)
   LAP = !game.app.params?.has('oldlap') ? null : buildLap(game, { PX, SP, CAM, traffic, FIRST, chef, crowd, CH, sideRng, inView, VEG, LESSON_PROPS: X.LESSON_PROPS, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // LAP HOOK (4/6) (?nolap=1: the film as it was, straight from the bowl to the traffic)
   if (!LAP) KF = buildKitchenFilm(game, { PX, SP, CAM, chef, crowd, CH, VEG, bowl, broom: X.broom, climbCrate: X.climbCrate, k1Crates: X.k1Crates });      // THE KITCHEN'S SECOND HALF (film/kitchen.js)
-  const SR = buildStoreroom(game, { path: PX, s: END_X, speed: SP, cam: CAM, traffic, LESSON_PROPS: X.LESSON_PROPS, seen: [fling1, traffic, ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
+  if (KF) CF = buildCake(game, { PX, SP, CAM, CAM0: CAM, CH, crowd, kitchen: KF });      // ... and its end: the suds, the kick, the wedding cake (film/cake.js)
+  const SR = buildStoreroom(game, { path: CF ? CF.path : PX, s: CF ? CF.path.nearest(CF.END.x, CF.END.z) : END_X, speed: SP, cam: CAM, traffic: CF ? null : traffic, LESSON_PROPS: X.LESSON_PROPS, seen: [fling1, traffic, ...(CF ? CF.clips : []), ...(LAP ? [LAP.clip] : [])] });      // STOREROOM HOOK (2/5): the section after the traffic
   const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
   const AL = buildAlley(game, { speed: SP, cam: CAM });      // ALLEY HOOK (2/4): out of the back door, up the scaffold, over the roofs
-  const clips = [table, fling1, ...(KF ? KF.clips : []), ...(LAP ? [LAP.clip] : []), traffic, ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
+  const clips = [table, fling1, ...(KF ? KF.clips : []), ...(LAP ? [LAP.clip] : []), ...(CF ? CF.clips : [traffic]), ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
   const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
@@ -594,20 +596,20 @@ export function buildChaos(game, X) {
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
     // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
-    const down = c === fling1 || c === traffic || (LAP && c === LAP.clip); if (X.dishW) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
+    const down = c === fling1 || c === traffic || (LAP && c === LAP.clip); if (X.dishW && !X.dishW.h._film) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
     LAP?.update(g, dt);      // LAP HOOK (6/6)
-    KF?.update(g, dt);
+    CF?.update(g, dt); KF?.update(g, dt);
     SR.update(g, dt);      // STOREROOM HOOK (3/5)
     DN.update(g, dt);      // DINING HOOK (3/5)
     AL.update(g, dt);      // ALLEY HOOK (3/4)
   };
   return {
     lapWine: LAP ? LAP.wine : KF ? KF.wine : null,
-    clips, update, chefPerform, hazards: [...TH, ...(KF ? KF.hazards : []), ...(LAP ? LAP.hazards : []), ...XH, ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
+    clips, update, chefPerform, hazards: [...TH, ...(KF ? KF.hazards : []), ...(LAP ? LAP.hazards : []), ...(CF ? CF.hazards : XH), ...SR.hazards, ...DN.hazards, ...AL.hazards], lensPeople: CF ? [] : XH.map((x) => x.w), owns: (c) => clips.includes(c), END_X, cookInRun: () => PN.cookInRun(),
     onRunA(g) { CH.mode = 'work'; },
-    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; LAP?.reset(); KF?.reset(); SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
+    reset() { CH.mode = 'work'; CH.said = 0; CH.x = XC; bowlAt.rang = false; for (const h of TH) h.reset(-999, game); PN.reset(); place(); resetBowl(); for (const x of XH) x.shove = 0; LAP?.reset(); CF?.reset(); KF?.reset(); SR.reset(); DN.reset(); AL.reset(); },      // ALLEY HOOK (4/4)      // STOREROOM HOOK (4/5), DINING HOOK (4/5)
     /** a restart (one hit = back to the start): nothing of the last attempt stays on the floor - every one of them back off-stage */
-    restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } LAP?.restart(g); KF?.restart(g); this.reset(); },
+    restart(g) { for (const h of [...TH, ...XH]) { h.reset(-999, g); h.active = false; h.onHide?.(g); h.preSaid = 0; } LAP?.restart(g); CF?.restart(g); KF?.restart(g); this.reset(); },
     reroll(g) {
       const rng = g.rng, used = new Set();
       // the table (chef.js rolls the panic from these: the same six draws as ever, so the traffic's dice do not move)

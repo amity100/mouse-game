@@ -32,9 +32,9 @@ export function coat(p, n, r) {
   // sleeve: grey at the shoulder, sand at the elbow, cream at the cuff
   const sl = ss(0.05, 0.11, z) * ss(0.36, 0.2, y) * ss(0.07, 0.11, x); c = mix(c, C.sand, sl * 0.75); c = mix(c, C.cream, sl * ss(0.2, 0.11, y) * 0.8);
   // belly, breast and throat: cream, reaching up between the arms and in front of the thigh
-  const under = Math.max(ss(-0.1, -0.62, n[1]) * ss(0.36, 0.2, y) * ss(-0.38, -0.2, z) * (1 - ss(0.12, 0.17, x) * ss(0.02, -0.05, z)), ss(0.24, 0.3, z) * ss(0.5, 0.42, y) * ss(0.16, 0.1, x), ss(0.27, 0.17, y) * ss(-0.06, 0.02, z) * ss(0.24, 0.2, x) * ss(0.16, 0.05, z)); c = mix(c, C.cream, cl(under));
+  const under = Math.max(ss(-0.1, -0.62, n[1]) * ss(0.36, 0.2, y) * ss(-0.5, -0.4, z) * (1 - ss(0.125, 0.17, x) * ss(0.02, -0.05, z)), ss(0.24, 0.3, z) * ss(0.5, 0.42, y) * ss(0.16, 0.1, x), ss(0.27, 0.17, y) * ss(-0.06, 0.02, z) * ss(0.24, 0.2, x) * ss(0.16, 0.05, z)); c = mix(c, C.cream, cl(under));
   // the cleft under the tail and the inside of the legs
-  c = mix(c, C.dark, 0.7 * ss(-0.2, -0.4, z) * ss(0.33, 0.22, y) * ss(0.2, 0.12, x));
+  c = mix(c, C.dark, 0.7 * Math.max(ss(-0.44, -0.53, z) * ss(0.2, 0.12, x), ss(-0.2, -0.4, z) * ss(0.115, 0.14, x) * ss(0.2, 0.16, x)) * ss(0.33, 0.22, y));
   return luck(c, r, 0.18, 0.5);
 }
 /** the coat of the head, in head units */

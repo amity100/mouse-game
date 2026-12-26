@@ -30,26 +30,26 @@ export function lock(S, R, o, k = 3, fan = 0.34) {
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
-  if (planes) { const h = planes(p, n); if (!h) return; p = h.p; n = h.n; }
+  if (planes) { const h = planes(p, n); if (!h) return; p = h.p; n = h.n; w = h.w; }
   const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), s = cross3(t, n), o = add(p, n, 0.0028), k = (q) => ({ p: q, n, c, w, ao: 1, ...FUR, thin: 0 });
   S.poly([k(add(o, t, -L * 0.42)), k(add(o, s, W)), k(add(o, t, L * 0.58)), k(add(o, s, -W))], { tone, n });
 }
 /** which way the coat lies: backwards, down over the flanks, straight down behind */
 const flow = (n) => { const a = Math.abs(n[0]), b = cl(-n[2] * 1.3); return norm3([0, -0.85 * a - 1.5 * b, -(1 - 0.75 * b)]); };
 
-export function tufts(S, { body, head, wOf, toHead, rows = [], lo }) {
+export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo }) {
   const cloth = rows.flat().map((r) => r.p), under = (p, d) => cloth.some((c) => (c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2 < d * d);          // (nothing grows through the scarf)
   const T0 = S.tri.slice(), nT = T0.length;          // the planes that are there already: where does a line through p along n cross one?
-  const planes = (p, n) => { let best = null, bd = 0.045; for (let i = 0; i < nT; i += 3) { const a = S.v[T0[i]].p; if (Math.abs(a[0] - p[0]) > 0.2 || Math.abs(a[1] - p[1]) > 0.2 || Math.abs(a[2] - p[2]) > 0.2) continue; const b = S.v[T0[i + 1]].p, c = S.v[T0[i + 2]].p, e1 = sub(b, a), e2 = sub(c, a), m = norm3(cross3(e1, e2)), dn = dot3(m, n); if (dn < 0.4) continue; const t = dot3(sub(a, p), m) / dn; if (Math.abs(t) > bd) continue; const q = add(p, n, t), g = (u, v, w) => dot3(cross3(sub(v, u), sub(w, u)), m); if (g(a, b, q) < 0 || g(b, c, q) < 0 || g(c, a, q) < 0) continue; bd = Math.abs(t); best = { p: q, n: m }; } return best; };
+  const planes = (p, n) => { let best = null, bd = 0.045; for (let i = 0; i < nT; i += 3) { const a = S.v[T0[i]].p; if (Math.abs(a[0] - p[0]) > 0.2 || Math.abs(a[1] - p[1]) > 0.2 || Math.abs(a[2] - p[2]) > 0.2) continue; const b = S.v[T0[i + 1]].p, c = S.v[T0[i + 2]].p, e1 = sub(b, a), e2 = sub(c, a), m = norm3(cross3(e1, e2)), dn = dot3(m, n); if (dn < 0.4) continue; const t = dot3(sub(a, p), m) / dn; if (Math.abs(t) > bd) continue; const q = add(p, n, t), g = (u, v, w) => dot3(cross3(sub(v, u), sub(w, u)), m); const wc = g(a, b, q), wa = g(b, c, q), wb = g(c, a, q); if (wa < 0 || wb < 0 || wc < 0) continue; bd = Math.abs(t); best = { p: q, n: m, i, b: [wa, wb, wc].map((x) => x / (wa + wb + wc || 1)) }; } if (best) { const W = new Map(); for (let k = 0; k < 3; k++) { const l = S.v[T0[best.i + k]].w; for (const [bn, x] of Array.isArray(l) ? l : Object.entries(l).map(([nm, y]) => [S.rig.index(nm), y])) W.set(bn, (W.get(bn) || 0) + x * best.b[k]); } best.w = [...W]; } return best; };          // (its weights: those of the triangle it stands on, so that it never leaves the coat)
   const R = rng(191), V = (m, v) => [m.position[v * 3], m.position[v * 3 + 1], m.position[v * 3 + 2]], N = (m, v) => [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2]], q = lo ? 0.42 : 1, seg = lo ? 1 : 2, fat = lo ? 1.5 : 1;
   /** scatter: up to `count` places on mesh m where mask(p, n) > a random number, at least `gap` apart */
-  const scatter = (m, mask, count, gap) => {
+  const scatter = (m, mask, count, gap, side = 1) => {
     count = Math.max(1, Math.round(count * q)); if (lo) gap *= 1.5; const out = [], ord = Array.from({ length: m.nv }, (_, i) => i); for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
-    for (const v of ord) { if (out.length >= count) break; const p = V(m, v), n = N(m, v); if (R() > mask(p, n)) continue; if (under(p, 0.062)) continue; if (out.some((o) => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < gap)) continue; const h = planes(p, n); out.push({ p: h ? h.p : p, n: h ? norm3(add(n, h.n, 0.6)) : n, w: wOf(m, v) }); }
+    for (const v of ord) { if (out.length >= count) break; const p = V(m, v), n = N(m, v); p[0] *= side; n[0] *= side; if (R() > mask(p, n)) continue; if (under(p, 0.062)) continue; if (out.some((o) => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < gap)) continue; const h = planes(p, n); out.push({ p: h ? h.p : p, n: h ? norm3(add(n, h.n, 0.6)) : n, w: h ? h.w : side > 0 ? wOf(m, v) : mirrorW(wOf(m, v)) }); }
     return out;
   };
   /** the place on the mesh nearest to a point */
-  const spot = (m, a) => { let b = -1, bd = 1e9; for (let v = 0; v < m.nv; v++) { const d = (m.position[v * 3] - a[0]) ** 2 + (m.position[v * 3 + 1] - a[1]) ** 2 + (m.position[v * 3 + 2] - a[2]) ** 2; if (d < bd) { bd = d; b = v; } } const p = V(m, b), n = N(m, b), h = planes(p, n); return { p: h ? h.p : p, n: h ? norm3(add(n, h.n, 0.6)) : n, w: wOf(m, b) }; };
+  const spot = (m, a) => { let b = -1, bd = 1e9; for (let v = 0; v < m.nv; v++) { const d = (m.position[v * 3] - a[0]) ** 2 + (m.position[v * 3 + 1] - a[1]) ** 2 + (m.position[v * 3 + 2] - a[2]) ** 2; if (d < bd) { bd = d; b = v; } } const p = V(m, b), n = N(m, b), h = planes(p, n); return { p: h ? h.p : p, n: h ? norm3(add(n, h.n, 0.6)) : n, w: h ? h.w : wOf(m, b) }; };
   /** direction: mostly along `f` in the skin, lifted by `up` */
   const lay = (n, f, up, wob = 0.1) => { const t = norm3(sub(f, n.map((x) => x * dot3(f, n)))); return norm3([t[0] + n[0] * up + R.r(-wob, wob), t[1] + n[1] * up + R.r(-wob, wob), t[2] + n[2] * up + R.r(-wob, wob)]); };
   const box = (v, a, b, s = 0.02) => cl((v - a) / s + 0.5) * cl((b - v) / s + 0.5);
@@ -76,6 +76,12 @@ export function tufts(S, { body, head, wOf, toHead, rows = [], lo }) {
   }
   // ---- the ridge of the back: low, pointing backwards; they only show against the light
   run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.075, 0.1), W: 0.012, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.12 }; }, 3);
+  // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
+  run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
+  // ---- where the cream of the belly runs out into the blue of the flank: a ragged border from the armpit to the thigh
+  for (const s of [1, -1]) run([[0.15, 0.27, 0.16], [0.165, 0.24, 0.1], [0.172, 0.22, 0.05], [0.178, 0.2, -0.01], [0.17, 0.33, 0.02], [0.16, 0.36, 0.13]].map(([x, y, z]) => spot(body, [s * x, y, z])), (t) => { const L = R.r(0.08, 0.115); return { d: lay(t.n, [0, 0.2, -1], 0.03, 0.05), L, W: 0.0145, c0: mix(coatAt(t), C.sand, 0.35), c1: mix(C.sand, C.ash, 0.25 + 0.6 * R()), thin: 0.3, fan: 0.26 }; }, 3);
+  // ---- the mane: from the back of the skull down to the scarf
+  run([[0.0, 0.11, -0.125], [0.05, 0.1, -0.12], [-0.052, 0.098, -0.12], [0.095, 0.06, -0.105], [-0.095, 0.062, -0.105], [0.028, 0.115, -0.15], [-0.03, 0.115, -0.15], [0.115, 0.01, -0.09], [-0.115, 0.012, -0.09]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => { const L = R.r(0.085, 0.12); return { d: lay(t.n, [t.p[0] * 0.5, -0.35, -1], 0.08, 0.06), L, W: 0.0165, c0: mix(C.slate, C.deep, 0.4), c1: mix(C.slate, R() < 0.5 ? C.steel : C.ash, 0.7), bend: [0, -0.12 * L, 0], thin: 0.2, fan: 0.3 }; }, 3);
   // ---- nape and crown
   run([[0.0, 0.158, -0.02], [0.032, 0.15, -0.05], [-0.034, 0.148, -0.055]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => ({ d: lay(t.n, [t.p[0] * 3, 0.12, -1], 0.42, 0.08), L: R.r(0.06, 0.09), W: 0.0105, c0: C.slate, c1: mix(C.steel, C.ash, R()), thin: 0.3 }), 3);
   // ---- the hem of the coat: under the thigh dark, along the belly cream. One ragged row
@@ -85,7 +91,7 @@ export function tufts(S, { body, head, wOf, toHead, rows = [], lo }) {
   // ---- elbows: a lock that points back; cuffs of the sleeves; the hocks
   for (const [L, s] of [['L', 1], ['R', -1]]) {
     const E = S.rig.world('el' + L), K = S.rig.world('knee' + L);
-    run(scatter(body, (p, n) => box(p[0] * s, 0.09, 0.24) * box(p[1], 0.16, 0.28) * box(p[2], 0.05, 0.16) * box(n[2], -1.2, -0.25), 3, 0.045), (t) => { const l = R.r(0.085, 0.12); return { d: lay(t.n, [0, -0.75, -0.9], 0.22, 0.06), L: l, W: 0.015, c0: mix(C.ash, C.sand, 0.4), c1: mix(C.sand, C.cream, 0.4 + 0.6 * R()), bend: [0, -0.18 * l, 0], segs: seg, thin: 0.5 }; }, 3);
+    run(scatter(arm, (p, n) => box(p[0] * s, 0.09, 0.24) * box(p[1], 0.16, 0.28) * box(p[2], 0.05, 0.16) * box(n[2], -1.2, -0.25), 3, 0.045, s), (t) => { const l = R.r(0.085, 0.12); return { d: lay(t.n, [0, -0.75, -0.9], 0.22, 0.06), L: l, W: 0.015, c0: mix(C.ash, C.sand, 0.4), c1: mix(C.sand, C.cream, 0.4 + 0.6 * R()), bend: [0, -0.18 * l, 0], segs: seg, thin: 0.5 }; }, 3);
     const cuff = (M, y, r, k, c0, c1, l0, l1, bone) => { const cnt = Math.max(5, Math.round(k * (lo ? 0.6 : 1))); for (let i = 0; i < cnt; i++) { const a = (i / cnt) * Math.PI * 2 + R.r(-0.15, 0.15), n0 = [Math.sin(a), 0, Math.cos(a)], o = mPoint(M, [0, 0, 0]), at = (x) => mPoint(M, x), n = norm3(sub(at(n0), o)), dn = norm3(sub(at([0, -1, 0]), o)); blade(S, { p: at([n0[0] * r, y + R.r(-0.008, 0.012), n0[2] * r * 1.04]), n, d: add(dn, n, 0.2), L: R.r(l0, l1), W: R.r(0.012, 0.016) * fat, c0, c1: mix(c1, C.white, R() * 0.4), w: { [bone + L]: 1 }, tone: R(), thin: 0.45 }); } };
     cuff(E, -0.078, 0.032, 8, mix(C.sand, C.cream, 0.4), C.cream, 0.036, 0.052, 'el'); cuff(K, -0.194, 0.036, 9, C.deep, mix(C.deep, C.ash, 0.6), 0.04, 0.06, 'knee');
   }

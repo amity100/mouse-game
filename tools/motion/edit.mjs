@@ -220,9 +220,9 @@ export function armTo(m, f, side, X, W, q, push = null) {
 }
 /** after all edits: hands near the floor lie on it, not in it (where the wrist cannot bend that far back he leans on his fingers) */
 export function handsDown(m) {
-  for (let f = 0; f < m.n; f++) for (let s = 0; s < 2; s++) {
-    const b = s ? 12 : 8; let X = m.fk(f), W = X.P[b], up = 0; if (W[1] > 3.2) continue; const q0 = X.Q[b];
-    for (let i = 0; i < 4; i++) { const w = [W[0], Math.max(W[1], 0.6) + up, W[2]], q = flatHand(w, q0); if (i || q !== q0 || w[1] !== W[1]) { armTo(m, f, s, X, w, q); X = m.fk(f); } const tip = add(X.P[b], qrot(X.Q[b], [0, -2.5, 0]))[1]; if (tip > 0.1) break; up += 0.2 - tip; }
+  const k = m.rig.big ?? 1; for (let f = 0; f < m.n; f++) for (let s = 0; s < 2; s++) {
+    const b = s ? 12 : 8; let X = m.fk(f), W = X.P[b], up = 0; if (W[1] > 3.2 * k) continue; const q0 = X.Q[b];
+    for (let i = 0; i < 4; i++) { const w = [W[0], Math.max(W[1], 0.6 * k) + up, W[2]], q = flatHand(w, q0, 2.5 * k, 0.3 * k); if (i || q !== q0 || w[1] !== W[1]) { armTo(m, f, s, X, w, q); X = m.fk(f); } const tip = add(X.P[b], qrot(X.Q[b], [0, -2.5 * k, 0]))[1]; if (tip > 0.1 * k) break; up += 0.2 * k - tip; }
   }
   return m;
 }
@@ -255,6 +255,19 @@ export function calm(m, limit = 3000, bones = ARMS) {
 }
 
 /** marks */
+/**
+ * A blow that lands. Recorded people slow down before they touch what is not there: from its greatest speed on, the striking point (of: 'R' | 'L' | 'palms' | 'head') now keeps
+ * at least `keep` of that speed until second T, and the time saved is spent at second `at` (the top of the wind-up). Returns a new motion; T stays where it is.
+ */
+export function snap(m, T, { of = 'R', back = 0.3, keep = 0.9, at = T - back } = {}) {
+  const h = 1 / 240, N = Math.round(back / h), one = new Motion(1, m.rig, m.fps), t0 = T - N * h, P = [], where = { R: (X) => palmOf(m, X, 1), L: (X) => palmOf(m, X, 0), palms: (X) => mul(add(palmOf(m, X, 0), palmOf(m, X, 1)), 0.5), head: (X) => add(X.P[4], qrot(X.Q[4], [0, m.rig.head.c[1] ?? 2.35, 0])) }[of];
+  for (let i = 0; i <= N; i++) { m.sampleTo((t0 + i * h) * FPS, one, 0); P.push(where(one.fk(0))); } const v = P.map((p, i) => (i ? dist(p, P[i - 1]) / h : 0)); v[0] = v[1]; const top = Math.max(...v), i0 = v.lastIndexOf(top), nt = []; nt[N] = T;
+  for (let i = N; i > i0; i--) nt[i - 1] = nt[i] - h * clamp(v[i] / (keep * top), 0.02, 1); const saved = nt[i0] - (t0 + i0 * h);
+  const map = (u) => { if (u >= T) return u; if (u >= nt[i0]) { let i = i0; while (i < N - 1 && nt[i + 1] < u) i++; return t0 + h * (i + clamp((u - nt[i]) / (nt[i + 1] - nt[i]))); } return u >= at + saved ? u - saved : (u * at) / (at + saved); };
+  const r = m.retime(m.dur, map); r.meta.snap = [Math.round(top), +saved.toFixed(3)]; return r;
+}
+/** what strikes the floor jumps back off it a little, twice */
+export function bounce(m, T, high = 0.8, sides = [0, 1]) { const c = curve([[T, 0], [T + 0.05, high], [T + 0.13, high * 0.1], [T + 0.19, high * 0.32], [T + 0.28, 0]]); for (const s of sides) hand(m, s, (t, X) => (t <= T || t >= T + 0.28 ? null : { p: add(palmOf(m, X, s), [0, c(t), 0]) })); return m; }
 export function mark(m, o) { Object.assign(m.marks, o); return m; }
 /** the moment (seconds) where a measure is greatest between a and b; measure(X, f, m) */
 export function when(m, a, b, measure) { let best = -1e9, t = a; for (let f = m.frame(a); f <= m.frame(b); f++) { const v = measure(m.fk(f), f, m); if (v > best) { best = v; t = f / FPS; } } return t; }
