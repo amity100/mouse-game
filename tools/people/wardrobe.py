@@ -10,7 +10,7 @@ from mesh import Mesh, join, normals
 
 # colour, roughness, metal, kind (skin, hair, cloth, hard). A person's own colours come on top
 MAT = dict(
-    skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
+    skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), gum=(0xd07c78, .42, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
     hair=(0x3c2822, .5, 0, 'hair'), hair2=(0x5a3c2c, .5, 0, 'hair'), beard=(0x3c2822, .55, 0, 'hair'), brow=(0x32221e, .55, 0, 'hair'), lash=(0x221818, .6, 0, 'cloth'), white=(0xf4eee6, .3, 0, 'hard'), iris=(0x2a1810, .25, 0, 'hard'),
     shirt=(0xe6e0d6, .85, 0, 'cloth'), collar=(0xeee9e0, .85, 0, 'cloth'), cuff=(0xeee9e0, .85, 0, 'cloth'), jacket=(0xe6e0d6, .85, 0, 'cloth'), vest=(0x2a2a32, .8, 0, 'cloth'), trousers=(0x33333d, .85, 0, 'cloth'), apron=(0x8e1c2c, .85, 0, 'cloth'), string=(0x8e1c2c, .85, 0, 'cloth'),
     dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
@@ -82,9 +82,10 @@ def eyecaps(p, sides=7):
 
 def make(q, log=print):
     """q: a recipe of cast.py -> dict(body, head): lods, contact shadow, bones, colours"""
-    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); T = G.Tailor(bm, p.P + p.hb); O = Outfit(T); q['wear'](T, O, p)
+    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p)      # (grown: a child's clothes are cut that many times too large and shrunk)
     head = p.reduced(**h.get('faces', {})); head[2] = join([head[2], eyecaps(p)]); body = O.body([b - len(x.F) for b, x in zip(q.get('budget', BUDGET), head)])
     for m in body:
+        m.V = m.V / z
         for k in ('blush', 'stub'):
             if k not in m.A: m.A[k] = np.zeros((len(m.V), 1))
     # how open everything lies, against the whole person near the lens

@@ -34,7 +34,7 @@ class Portrait:
         if spec.get('scalp') is not None: s.hairF, d = H.grow_scalp(v0, n0, **spec['scalp']); D += d
         if spec.get('beard') is not None: b = dict(spec['beard']); s.beardF = H.beard_mask(**b.pop('mask', {})); D += H.grow_beard(v0, n0, s.beardF, **b)
         T = topo(); q = mh.group('body'); sock = np.zeros(NB, bool); sock[T['socket']] = True; keep = ~sock[q].any(1); keep &= s.P[q][:, :, 1].max(1) > -(s.hb[1] - bm.rig.world()['neck'][1, 3]) + cut - .8; cav = np.concatenate([M['cavity'][keep]] * 2); f = mh.tris(q[keep]); s.D = D
-        blush, stub = s.paint(); m = Mesh(s.P[:NB], f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] - 1.0, s.P[:NB, 1] + (s.hb[1] - bm.rig.world()['neck'][1, 3]) - cut, s.flour()], 1), id=np.arange(NB * 1.0)[:, None], D=D); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
+        blush, stub = s.paint(); m = Mesh(s.P[:NB], f, mat('skin'), W=s.W[:NB], S=s.shapes[:NB].reshape(NB, -1), blush=blush[:, None], stub=stub[:, None], fld=np.stack([s.hairF / 10, s.beardF * 6, M['lipv'] / spec.get('lipk', 1.0) - 1.0, s.collarline(cut), s.flour()], 1), id=np.arange(NB * 1.0)[:, None], D=D); m.mir = mh.mirror()[:NB].copy(); m.cav = None; m.M[cav] = mat('mouth')
         m.keep(m.split(m.A['fld'][:, 3]))
         if spec.get('flour'): side = m.split(m.A['fld'][:, 4], .1); m.M[side & (m.M != mat('mouth'))] = mat('flour')
         for k, name in ((2, 'lip'), (0, 'hair'), (1, 'beard')):
@@ -43,7 +43,7 @@ class Portrait:
         for _ in range(3): i = np.zeros(len(m.V), bool); i[np.unique(m.F[m.M == mat('lip')])] = True; m.M[(m.M == mat('mouth')) & i[m.F].any(1)] = mat('lip')      # the inside of the lips is lip, too
         hairy = np.zeros(len(m.V), bool); hairy[np.unique(m.F[np.isin(m.M, [mat('hair'), mat('beard')])])] = True; m.A['blush'][hairy] *= .0; s.skin = m
         # ---- teeth and tongue
-        s.inner = [s.teeth('helper-upper-teeth', 1, dy=-.05), s.teeth('helper-lower-teeth', -1, dy=-.17), s.tongue()]
+        s.inner = s.milk(**spec['milk']) if 'milk' in spec else [s.teeth('helper-upper-teeth', 1, dy=-.05), s.teeth('helper-lower-teeth', -1, dy=-.17), s.tongue()]
         # ---- brows, lashes, moustache, locks
         s.lids = {}; s.parts = []; bw = brow(sk, **spec['brow']); bw = mirrored(*bw); s.bound(*bw, 'brow', still=LIDS, ring=spec['brow'].get('sides', 5))
         if spec.get('lash') is not None: s.lash(spec['lash'])
@@ -54,6 +54,11 @@ class Portrait:
         s.sc = H.Scalp(BVHTree.FromPolygons((v0 + D).tolist(), sk.f.tolist())); s.locks = []
         if spec.get('locks'):
             for l in spec['locks'](s): s.locks.append(s.rigid(l[0], l[1], l[2] if len(l) > 2 else 'hair', l[3] if len(l) > 3 else 'head'))
+
+    def collarline(s, cut):
+        """over 0 where the head's mesh ends and the body's begins; spec neck: how wide it may be down there (a child's shoulders are high)"""
+        y = s.P[:NB, 1] + (s.hb[1] - s.bm.rig.world()['neck'][1, 3]); r = s.spec.get('neck')
+        return y - cut if r is None else np.minimum(y - cut, np.maximum(r - np.hypot(s.P[:NB, 0], s.P[:NB, 2] + s.hb[2] - s.bm.rig.world()['neck'][2, 3]), (y + .06) * 3))
 
     def inside(s, m):
         """the skin between the lips and the hollow of the mouth is lip: every face near the lips that is closer to the mouth than to the open face"""
@@ -75,6 +80,17 @@ class Portrait:
         from mesh import grid
         i = np.unique(mh.group(g)); v = s.P[i] + [0, dy, -.03]; hw = np.abs(v[:, 0]).max() * .90; y0, y1 = v[:, 1].min(), v[:, 1].max(); zf = v[:, 2].max(); zb = v[:, 2].min(); am = np.radians(74 if up > 0 else 38); a = np.linspace(-1, 1, n) * am; X = np.sin(a) / np.sin(np.radians(74)) * hw; Z = zf - (1 - np.cos(a)) / (1 - np.cos(np.radians(74))) * (zf - zb) * .92; cut, root = (y0, y1 + .24) if up > 0 else (y1 - .08, y0 - .10); bow = .05 * (a / am) ** 2
         rows = np.array([np.stack([X, np.full(n, root), Z], 1), np.stack([X, cut + bow, Z], 1), np.stack([X * .80, cut + bow + (root - cut) * .16, Z - .15], 1)]); V, F = grid(rows, False, flip=up > 0); d = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); return s.loose(V, F, 'teeth', s.shapes[i[d]])
+
+    def milk(s, up=.0, lo=.0, w=.075, h=.17, gap=.012, tilt=.05, gum=.10):
+        """a baby's mouth: smooth gums, and in the lower one the first two teeth"""
+        out = [s.teeth('helper-upper-teeth', 1, dy=.10 + up), s.teeth('helper-lower-teeth', -1), s.tongue()]; g = out[1]; i = np.unique(mh.group('helper-lower-teeth'))
+        for m in out[:2]: m.M[:] = mat('gum')
+        q = g.V[:, 1]; top = q.max(); g.V[:, 1] = s.P[LM['stomL']][1] - .09 + lo + (q - top) * .28                      # (it stays well above the chin, the teeth just show over the lip)
+        V, F = [], []; y = g.V[:, 1].max(); z = g.V[:, 2].max()
+        for k in (1, -1):
+            c = k * (w + gap); o = len(V); q = [(-.88, -gum, .0), (.88, -gum, .0), (-1.0, h * .45, .035), (1.0, h * .45, .035), (-.72, h * .93, .0), (.72, h * .93, .0), (0, h, .01), (-.7, h * .86, -.10), (.7, h * .86, -.10), (-.9, 0, -.12), (.9, 0, -.12)]
+            V += [(c + a * w * k + k * tilt * b, y + b, z + d) for a, b, d in q]; f = [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 6), (2, 6, 4), (4, 6, 7), (6, 8, 7), (6, 5, 8), (0, 2, 9), (2, 4, 9), (4, 7, 9), (1, 10, 3), (3, 10, 5), (5, 10, 8)]; F += [tuple(o + j for j in (t if k > 0 else t[::-1])) for t in f]
+        V = np.array(V); d = np.linalg.norm(V[:, None] - s.P[i][None], axis=2).argmin(1); S = np.broadcast_to(s.shapes[i[d]].mean(0), (len(V),) + s.shapes.shape[1:]).copy(); g.add(s.loose(V, np.array(F), 'teeth', S)); return out
 
     def tongue(s):
         """a soft mound behind the lower teeth; its tip goes down with the jaw, its root stays"""
@@ -175,7 +191,7 @@ class Portrait:
         R = tool.decimate(m.V, m.F, [n for n in faces], m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); out = []
         for l, r in enumerate(R):
             n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); o = s.behind(o, o, .10, walls) if len(walls) and l < 2 else o; ps = [o]
-            if l < 2: ps += [s.behind(q, o) for q in s.inner[:2]] + s.inner[2:]
+            if l < 2: ps += [s.behind(q, o, only=np.arange(len(q.V)) if 'milk' in s.spec else None) for q in s.inner[:2]] + [s.behind(q, o, .07, np.arange(len(q.V))) for q in s.inner[2:]]
             for p in s.parts: ps.append(p if small[l] == 1 else thin(p, max(8, int(len(p.F) * (small[l] or .22)))))
             if l == 2: o.keep(o.V[o.F].mean(1)[:, 1] > .35 - (s.hb[1] - s.bm.rig.world()['neck'][1, 3]))          # (far away the neck ends at the collar)
             if s.locks:

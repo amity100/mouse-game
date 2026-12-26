@@ -1,7 +1,7 @@
 """The recipes: who is who. Every person = a head (MakeHuman's features pushed to a character, eyes, hair, beard, brows) + a frame (rig, look) + what they wear."""
 import numpy as np
-import mh, hair as H, styles as ST, garments as G, trade as W
-from head import grow, level, squash
+import mh, hair as H, styles as ST, garments as G, trade as W, hall as S
+from head import grow, level, squash, seal
 from mesh import join
 
 CAST = {}
@@ -227,3 +227,23 @@ person('cleaner', head=dict(base=man(muscle=.4, weight=.4, age=OLD(.75)), soft=4
         spec=dict(scalp=dict(pts=UNDER, vol=.14, edge=12, groove=.2), brow=brow([(-34, 42, 1.0, 1.0), (-14, 50, 1.2, 1.15), (15, 55, 1.15, 1.1), (44, 52, .9, .9), (70, 38, .35, .4)], .20, .18), lash=LASH_M, mous=dict(w=.23, t=.22, span=.60, drop=.30, gap=.0, tip=.35), stubble=.3, blushk=1.2, amp=dict(smile=1.4), locks=lambda p: W.beanie(p, 50, 6) + W.below(p, 18, -14, n=5, w=.34, t=.22, seed=7)), mien=dict(smile=.2, browSad=.2)),
     rig=dict(shx=2.65, hipx=1.45, neckL=1.3), look=dict(torso=((-.25, .96, 1), (0, .98, 1), (.42, .95, 1.0), (.8, .95, 1), (1, .92, 1)), arm=.92, fore=.98), wear=wear_cleaner,
     col=dict(skin=0xd8a68c, lip=0xb06a5e, hair=0xb4aca4, beard=0xbcb4aa, brow=0xa8a098, hat=0x2f6b6e, band=0x2a5c60, shirt=0xc8bca8, collar=0xc8bca8, trousers=0x3f5f86, button=0xd0a850, stubble=0x9a948e), iris=dict(iris=0x50707a))
+
+
+# ------------------------------------------------------------------------------------------------------------------------- the baby
+def wear_baby(T, O, p):
+    S.chubby(T); y = T.P[:, 1]; at = T.armt(); rp = S.romper(T); V = T.last; hy = T.W0['hipL'][1, 3]; nk = T.W0['neck'][1, 3]
+    O.add('romper', rp, 1500, 560, 170); O.add('frills', [S.frill(T, [rp], k, l, t, name='romper', out=o, h=h) for k in 'LR' for l, t, o, h in (('arm', .43, .24, .34), ('leg', .41, .28, .40))], None, 150, 50); O.add('collar', S.peter(T, [rp]), None, 70, 24, on=('romper',), gap=.03)
+    O.small('buttons', T.buttons(V, [nk - 2.2, nk - 3.7, nk - 5.2], r=.24, h=.12), 12, on=('romper',), gap=0, whole=True); sk = T.skin([np.maximum(np.where(at > .2, at - .34, -1), (hy - y) / T.rig.p['thigh'] - .32)]); k = np.zeros(len(sk.V))
+    for q in 'LR': k = np.maximum(k, .5 * np.exp(-(np.linalg.norm(sk.V - T.W0['knee' + q][:3, 3] - [0, 0, 1.1], axis=1) / .8) ** 2))
+    sk.A['blush'] = np.maximum(sk.A['blush'], k[:, None]); O.add('skin', sk, 3800, 1150, 330)
+
+person('baby', head=dict(base=lambda: mh.macro('female', age=(('baby', .85), ('child', .15)), weight=.9), zoom=1.56, soft=26, size=3.9, chin=-.62,
+        feat={'eyes/eye-bag-decr': 1.0, 'cheek/cheek-volume-incr': 1.0, 'nose/nose-point-up': .2, 'nose/nose-scale-vert-decr': .8, 'nose/nose-scale-depth-decr': .8, 'nose/nose-hump-decr': .6, 'nose/nose-flaring-decr': .6, 'nose/nose-scale-horiz-decr': 1.0, 'nose/nose-point-width-incr': .2, 'mouth/mouth-scale-horiz-decr': 1.0, 'mouth/mouth-upperlip-volume-decr': .25, 'mouth/mouth-lowerlip-volume-decr': .2, 'mouth/mouth-angles-up': .6, 'neck/neck-double-incr': .6, 'ears/ear-scale-decr': .8},
+        eye=eye(1.60, dx=.09, dy=-.05, dz=-.10, up=36, lo=28, tilt=-2, bag=0, inn=45, out=47, plain=60, broad=.07, fold=.12, lid=.022, soft=30),
+        ops=[level('brow', 'crown', 1.05, 1.04), squash('menton', 'sulcus', 1.3), squash('subnasale', 'nosetip', .8), level('nasion', 'stomU', 1.22, 1.03), grow((.52, 'subnasale', .60), (.55, .50, .62), (1.24, 1.15, 1.2), (.08, -.05, .10), both=True), grow((.66, 'lolip', .40), (.50, .46, .65), (1.25, 1.15, 1.2), (.12, -.04, .05), both=True), grow((.85, 'stomU', .35), (.55, .5, .75), (1.2, 1.1, 1.1), (.10, .02, .04), both=True),
+             grow('nosetip', (.24, .20, .30), (1.0, 1.35, 1.0), (0, .0, .02)), grow((0, 'stomU', 'stomU'), (.75, .44, .8), (.94, 1, 1), (0, .045, -.045)), grow((0, 'sulcus', 'sulcus'), (.5, .22, .6), (1, 1, 1), (0, 0, .03)), seal()],
+        spec=dict(cut=-.45, neck=1.0, milk=dict(), lipk=1.45, blush=(((1.12, .50, 1.5), (.55, .46, .9), .85), ((0, .74, 2.5), (.26, .20, .4), .55), ((0, -.42, 2.1), (.4, .2, .5), .25)), blushk=1.0,
+                  scalp=dict(pts=((0, 46), (30, 44), (46, 37), (58, 25), (68, 13), (80, 13), (90, 20), (104, 16), (116, 0), (130, -14), (150, -22), (180, -24)), vol=.10, edge=18, groove=.3), brow=brow([(-20, 45, .8, .8), (-4, 50, 1.0, .95), (15, 52.5, .9, .85), (33, 50, .4, .45)], .085, .055), lash=dict(size=.42, wing=.0, thick=.45), locks=ST.sprout), mien=dict(smile=.25, browUp=.2)),
+    rig=dict(thigh=2.15, shin=1.8, ankle=.45, hipx=.8, hipd=.3, spine=.85, chest=1.35, neck=1.62, neckL=.62, neckz=.1, headz=.1, clavx=.35, off=.02, shx=1.30, shy=1.22, up=1.75, fore=1.45, hand=.58, toez=1.0, toey=.26, apron=(.8, .3, .9), belly=(0, .25, .95)),
+    look=dict(torso=((-.25, .85, .87), (0, .90, .94), (.45, .90, .98), (.8, .88, .88), (1, .84, .82)), arm=.86, elbow=.86, fore=.92, delt=.86, wrist=.86, thigh=.88, knee=.86, calf=.90, ank=.90, foot=.80, handK=1.58, handW=1.14, fingerW=1.42, fingerL=.86, thumbL=.9), grown=2.0, wear=wear_baby, budget=(8600, 3200, 950),
+    col=dict(skin=0xeec2aa, lip=0xdf9d8e, hair=0x5e3c2c, hair2=0x7a5038, brow=0x6e4a34, lash=0x3c2822, ribbon=0xc22c34, romper=0x8fc4b8, collar=0xf2ece0, button=0xc8323a), iris=dict(iris=0x4a2a16, irisR=.76, pupil=.5))

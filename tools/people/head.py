@@ -50,13 +50,14 @@ def eyeball(v, side='l'):
 def ry(a): c, s = np.cos(a), np.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
-EYE = dict(bag=0.5, clearU=15, clearL=9, flat=(1.4, 2.4, 3.8, 6.0), soft=16, k=1.4, dx=0.03, dy=0.0, dz=0.0, yaw=9, up=30, lo=20, inn=47, out=52, tilt=4, apexU=0.0, apexL=0.12, pU=2.1, qU=1.5, pL=2.2, qL=1.4, lid=0.030, fold=0.35, reach=0.62)
+EYE = dict(bag=0.5, clearU=15, clearL=9, flat=(1.4, 2.4, 3.8, 6.0), soft=16, k=1.4, dx=0.03, dy=0.0, dz=0.0, yaw=9, up=30, lo=20, inn=47, out=52, tilt=4, apexU=0.0, apexL=0.12, pU=2.1, qU=1.5, pL=2.2, qL=1.4, lid=0.030, fold=0.35, reach=0.62, plain=0, broad=0.0)      # plain: that much smoother round the eyes, on the bridge of the nose and under the eyes (a child); broad: the bridge filled up
 
 
 class Head:
-    def __init__(s, macro, feat=None, eye=None, ops=(), soft=0, size=3.9, ezoff=1.25, chin=-0.3):
+    def __init__(s, macro, feat=None, eye=None, ops=(), soft=0, size=3.9, ezoff=1.25, chin=-0.3, zoom=1.0):
+        """size: chin to crown in the game; chin: its height over the head bone; zoom: a child is first brought to a grown-up's size (all numbers here are meant for that)"""
         s.eye = {**EYE, **(eye or {})}; s.ops = list(ops); T = topo(); s.T = T
-        s.raw = mh.base()['v'] + mh.dense(macro) + mh.dense(feat or {}); v = s.raw; s.E0, s.r0 = eyeball(v); s.lm = {k: v[i].copy() for k, i in LM.items()}
+        s.raw = (mh.base()['v'] + mh.dense(macro)) * zoom + mh.dense(feat or {}); v = s.raw; s.E0, s.r0 = eyeball(v); s.lm = {k: v[i].copy() for k, i in LM.items()}
         s.near = s.mask_near(); s.softness = s.mask_face() if soft else None; s.soft = soft; s.E0, s.r0 = eyeball(s.carve(v)); e = s.eye; s.r1 = s.r0 * e['k']
         s.E1 = s.E0 + [e['dx'], e['dy'], s.r0 - s.r1 + e['dz']]                     # the bigger ball grows back into the head, its front stays
         s.neutral = s.warp(v); n = s.neutral
@@ -149,18 +150,30 @@ class Head:
         old = v.copy()
         for j in range(12): v[L[j]] = P[j]; v[mir[L[j]]] = P[j] * [-1, 1, 1]
         v = s.relax(v, s.near, e['soft'])
+        if e['plain']: v = s.child(v, e)
         # 3. nothing of the skin may dip into the eyeball
         for k in (1, -1):
             E = s.E1 * [k, 1, 1]; d = v[:NB] - E; r = np.linalg.norm(d, axis=1); m = (r < s.r1 * 1.004) & (d[:, 2] > 0); m[L[11]] = False; m[mir[L[11]]] = False; m[T['socket']] = False
             v[:NB][m] = E + d[m] / r[m][:, None] * s.r1 * 1.006
         return v
 
+    def child(s, v, e):
+        """no hollows, no lines: the skin round the eyes and over the bridge of the nose as taut and full as a one-year-old's"""
+        if not hasattr(s, 'wchild'):
+            n = v[:NB]; tip, br = n[LM['nosetip']], n[LM['brow']]; L = s.T['loops']; g = lambda c, r: np.exp(-(((np.abs(n[:, 0]) - c[0]) / r[0]) ** 2 + ((n[:, 1] - c[1]) / r[1]) ** 2 + ((n[:, 2] - c[2]) / r[2]) ** 2)); ey = s.E1
+            w = np.maximum(g((0, (ey[1] + br[1]) / 2, tip[2] - .1), (.26, .34, .5)), np.maximum(g((ey[0] + .04, ey[1] - .34, ey[2] + .1), (.50, .30, .5)), g((ey[0], ey[1] + .36, ey[2] + .15), (.45, .20, .45)))); w = np.clip(w * 1.6, 0, 1); w *= smooth(.08, .24, np.linalg.norm((n - tip) / [1.1, 1, 1], axis=1)); w[n[:, 2] < ey[2] - .35] = 0; mo = (n[LM['uplip']] + n[LM['lolip']]) / 2; w *= smooth(.7, 1.3, np.linalg.norm((n - mo + [0, 0, .1]) / [.42, .19, .45], axis=1))
+            for j in range(3, 12):                                                          # the plate of the lower lid melts into the cheek, the upper one stays a lid
+                k = np.where(s.rim_up, (.5, .2, 0, 0, 0, 0, 0, 0, 0)[j - 3], (1, 1, .9, .7, .4, .15, 0, 0, 0)[j - 3]); w[L[j]] = k; w[s.T['mir'][L[j]]] = k
+            w[s.T['socket']] = 0; s.wchild = np.clip(w, 0, 1); s.wbroad = g((0, ey[1] + .02, tip[2] - .12), (.17, .26, .4)) * smooth(tip[1] + .02, tip[1] + .20, n[:, 1])
+        v = v.copy(); v[:NB, 2] += e['broad'] * s.wbroad; return s.relax(v, s.wchild, e['plain'])
+
     def morph(s, spec=None, **eye): return s.warp(s.raw + mh.dense(spec or {}), **eye) - s.neutral
 
 
 # ---- the little chisels: ops for Head(ops=[...]); each returns a function (vertices, head) -> vertices. Places are landmark names or points
 def _at(v, s, at, side):
-    p = s.lm[at] if isinstance(at, str) else np.asarray(at, float); return p * [side, 1, 1]
+    """a landmark, or a point whose numbers may be landmarks' names: (.5, 'stomU', .7) = at the height of the mouth"""
+    p = s.lm[at] if isinstance(at, str) else np.array([s.lm[q][k] if isinstance(q, str) else q for k, q in enumerate(at)], float); return p * [side, 1, 1]
 
 
 def grow(at, r, sc=(1, 1, 1), mv=(0, 0, 0), both=False, inner=0.0):
@@ -188,4 +201,13 @@ def squash(y0, y1, k):
         a = s.lm[y0][1] if isinstance(y0, str) else y0; b = s.lm[y1][1] if isinstance(y1, str) else y1; lo, hi = min(a, b), max(a, b); o = v.copy(); y = v[:, 1]
         # a smooth ramp instead of two kinks
         t = np.clip((y - lo) / (hi - lo), 0, 1); o[:, 1] = y + (k - 1) * (hi - lo) * (t * t * (3 - 2 * t)); return o
+    return f
+
+
+def seal(k=1.0, r=(.42, .26)):
+    """closes lips that other chisels have pulled apart (the same step for every expression: an open mouth stays open)"""
+    def f(v, s):
+        if not hasattr(s, '_seal'):
+            a, b = v[LM['stomU']], v[LM['stomL']]; m = (a + b) / 2; d = v - m; w = (1 - smooth(.35, 1, np.abs(d[:, 0]) / r[0])) * (1 - smooth(.15, 1, np.abs(d[:, 1]) / r[1])) * (d[:, 2] > -.6); s._seal = np.stack([0 * w, -np.sign(d[:, 1]) * w * max(0, a[1] - b[1] + .002) / 2 * k, -np.sign(d[:, 1]) * w * (a[2] - b[2]) * .35 * k], 1)
+        return v + s._seal
     return f

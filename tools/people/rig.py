@@ -21,24 +21,25 @@ def smooth(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2
 
 
 # ---------------------------------------------------------------------------------------------------------------- the bones
-DEF = dict(thigh=5.75, shin=5.55, ankle=0.72, hipx=1.55, hipd=0.5, spine=1.45, chest=3.45, neck=3.62, neckL=1.45, shx=3.05, shy=3.0, up=4.35, fore=4.05, hand=1.0, toez=1.7, apron=(1.5, 0.6, 1.2), belly=(0, 0.6, 1.9))
+DEF = dict(thigh=5.75, shin=5.55, ankle=0.72, hipx=1.55, hipd=0.5, spine=1.45, chest=3.45, neck=3.62, neckL=1.45, neckz=0.2, headz=0.2, clavx=0.95, off=0.1, shx=3.05, shy=3.0, up=4.35, fore=4.05, hand=1.0, toez=1.7, toey=0.45, apron=(1.5, 0.6, 1.2), belly=(0, 0.6, 1.9))
 
 
 class Rig:
-    def __init__(s, **k):
-        s.p = p = {**DEF, **k}; s.HIP = p['hipd'] + p['thigh'] + p['shin'] + p['ankle']; h = p['hand']; B = []
+    def __init__(s, size=1.0, **k):
+        """size: all lengths times this (the baby's clothes are cut on a dummy twice her size)"""
+        s.p = p = {n: tuple(x * size for x in v) if isinstance(v, tuple) else v * size for n, v in {**DEF, **k}.items()}; s.size = size; s.given = k; s.HIP = p['hipd'] + p['thigh'] + p['shin'] + p['ankle']; h = p['hand']; B = []
         add = lambda n, par, pos, rot=(0, 0, 0): B.append((n, par, tuple(float(x) for x in pos), tuple(float(x) for x in rot)))
-        add('hips', None, (0, s.HIP, 0)); add('spine', 'hips', (0, p['spine'], 0)); add('chest', 'spine', (0, p['chest'], 0)); add('neck', 'chest', (0, p['neck'], 0.2)); add('head', 'neck', (0, p['neckL'], 0.2)); add('hairB', 'head', (0, 2.6, -0.9)); add('belly', 'spine', p['belly'])
+        add('hips', None, (0, s.HIP, 0)); add('spine', 'hips', (0, p['spine'], 0)); add('chest', 'spine', (0, p['chest'], 0)); add('neck', 'chest', (0, p['neck'], p['neckz'])); add('head', 'neck', (0, p['neckL'], p['headz'])); add('hairB', 'head', (0, 2.6, -0.9)); add('belly', 'spine', p['belly'])
         for S, k in (('L', 1), ('R', -1)):
-            r = (0, 0, ARM * k); e = (-ELB, 0, 0); add('clav' + S, 'chest', (0.95 * k, p['shy'], 0.1))
-            add('shH' + S, 'clav' + S, ((p['shx'] - 0.95) * k, -0.1, -0.1), r); add('sh' + S, 'clav' + S, ((p['shx'] - 0.95) * k, -0.1, -0.1), r)
+            r = (0, 0, ARM * k); e = (-ELB, 0, 0); cx, d = p['clavx'], p['off']; add('clav' + S, 'chest', (cx * k, p['shy'], d))
+            add('shH' + S, 'clav' + S, ((p['shx'] - cx) * k, -d, -d), r); add('sh' + S, 'clav' + S, ((p['shx'] - cx) * k, -d, -d), r)
             add('elH' + S, 'sh' + S, (0, -p['up'], 0), e); add('el' + S, 'sh' + S, (0, -p['up'], 0), e)
             add('foA' + S, 'el' + S, (0, -p['fore'] * 0.35, 0)); add('foB' + S, 'el' + S, (0, -p['fore'] * 0.7, 0)); add('hand' + S, 'el' + S, (0, -p['fore'], 0))      # foA, foB: the forearm turns with the hand, a third and two thirds
             add('i1' + S, 'hand' + S, (0.42 * h * k, -1.42 * h, 0.02), (-0.16, 0, 0)); add('i2' + S, 'i1' + S, (0, -0.72 * h, 0), (-0.22, 0, 0))
             add('f1' + S, 'hand' + S, (-0.18 * h * k, -1.42 * h, 0.02), (-0.2, 0, 0)); add('f2' + S, 'f1' + S, (0, -0.74 * h, 0), (-0.26, 0, 0))
             add('thumb' + S, 'hand' + S, (0.42 * h * k, -0.42 * h, 0.16 * h), (-0.3, 0, 0.62 * k)); add('thumb2' + S, 'thumb' + S, (0, -0.95 * h, 0), (-0.18, 0, 0))
         for S, k in (('L', 1), ('R', -1)):
-            add('hipH' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('hip' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('kneeH' + S, 'hip' + S, (0, -p['thigh'], 0)); add('knee' + S, 'hip' + S, (0, -p['thigh'], 0)); add('ankle' + S, 'knee' + S, (0, -p['shin'], 0)); add('toe' + S, 'ankle' + S, (0, -0.45, p['toez']))
+            add('hipH' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('hip' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('kneeH' + S, 'hip' + S, (0, -p['thigh'], 0)); add('knee' + S, 'hip' + S, (0, -p['thigh'], 0)); add('ankle' + S, 'knee' + S, (0, -p['shin'], 0)); add('toe' + S, 'ankle' + S, (0, -p['toey'], p['toez']))
             add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -(p['thigh'] + p['hipd'] + p['apron'][1]), 0))
         for n, q in (('jaw', (0, .76, -.1)), ('browL', (.62, 2.45, 1.3)), ('browR', (-.62, 2.45, 1.3)), ('lidUL', (.7, 1.86, .9)), ('lidUR', (-.7, 1.86, .9)), ('lidDL', (.7, 1.86, .9)), ('lidDR', (-.7, 1.86, .9))): add(n, 'head', q)            # kept as nodes for the old code: nothing is skinned to them
         s.bones = B; s.idx = {b[0]: i for i, b in enumerate(B)}; s.names = [b[0] for b in B]
@@ -198,5 +199,10 @@ class BodyMap:
             h, k, a = G['hip' + S], G['knee' + S], G['ankle' + S] + G['toe' + S]; hips = W[:, I['hips']].copy(); side = V[:, 0] * (1 if S == 'L' else -1) > 0; near = np.where(side, hips, 0) * (h > 1e-6)
             x, y, z = split(None, None, None, near, h); W[:, I['hips']] += x - near; put('hipH' + S, y); th = z
             x, y, z = split(None, None, None, th, k); put('hip' + S, x); put('kneeH' + S, y); put('knee' + S, z)
-            M = np.linalg.inv(s.W0['ankle' + S]); zz = V @ M[2, :3] + M[2, 3]; t = smooth(rig.p['toez'] - .45, rig.p['toez'] + .35, zz); put('ankle' + S, a * (1 - t)); put('toe' + S, a * t)
+            M = np.linalg.inv(s.W0['ankle' + S]); zz = V @ M[2, :3] + M[2, 3]; t = smooth(rig.p['toez'] - .26 * rig.p['toez'], rig.p['toez'] + .2 * rig.p['toez'], zz); put('ankle' + S, a * (1 - t)); put('toe' + S, a * t)
         return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+    def times(s, k):
+        """the same body k times as large, for the tailor: a small child's clothes are cut at a grown-up's size and then shrunk"""
+        import copy
+        o = copy.copy(s); o.rig = Rig(**{**s.rig.given, 'size': s.rig.size * k}); o.W0 = o.rig.world(); o.knuck = {i: q * k for i, q in s.knuck.items()}; return o

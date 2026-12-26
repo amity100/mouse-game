@@ -81,3 +81,17 @@ def curls(p, seed=5, r=1.0, front=True, rows=((86, 3, .62), (68, 8, .66), (48, 1
     if front:                                                                              # the hairline: curls that fall into the forehead
         for a in (-47, -34, -20, -6, 9, 23, 36, 48): h = H.hairline(pts, a); c = s.at(a + g.normal(0, 2), h + 3 + g.normal(0, 2), -.02)[0]; nn = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + nn * (nn @ [0, 1, 0])); side = np.cross(nn, down); t = g.normal(0, .5); u = H.nrm(down * np.cos(t) + side * np.sin(t)); curl(c, nn, u, 1 if g.rand() < .5 else -1, .40 * r * (1 + g.normal(0, .15)), pick(), turn=230)
     p.hair_pivot = (H.C + [0, .5, 0]).tolist(); return out
+
+
+def sprout(p, at=(0, 80), n=6, k=1.0, seed=3):
+    """a baby's hair: a soft fringe swept to one side, short locks round the ears, and on the crown a little palm tree tied with a red bow"""
+    from hall import tied
+    s = p.sc; g = np.random.RandomState(seed); L = []; hl = lambda a: H.hairline(p.spec['scalp']['pts'], a)
+    L += tag([s.lock([(a0, 82, .02), ((a0 + a1) / 2 - 4, 68, .16), (a1 - 3, hl(a1) + 8, .19), (a1 + 5, hl(a1) - 4, .13), (a1 + 13, hl(a1) - e, .07)], w, .17, 7, base=.7, tip=.30) for a0, a1, w, e in ((-90, -50, .42, 13), (-60, -30, .46, 15), (-30, -11, .50, 18), (10, 11, .48, 15), (50, 33, .42, 11))], 'hair')
+    for sd in (1, -1): L += tag([s.lock([(sd * a0, 76, .02), (sd * (a0 * .4 + a1 * .6), 54, .16), (sd * a1, 30, .17), (sd * (a1 + d), e, .12), (sd * (a1 + 1.8 * d), e - 8, f)], w, .18, 7, base=.7, tip=.30) for a0, a1, e, d, w, f in ((72, 58, 13, -3, .42, .08), (100, 84, 15, 4, .46, .12), (124, 112, 2, 7, .50, .18), (152, 142, -12, 5, .52, .18))], 'hair')
+    L += tag([s.lock([(180, 76, .02), (180, 50, .17), (178, 24, .18), (176, -6, .12), (174, -18, .20)], .56, .18, 7, base=.7, tip=.30)], 'hair')
+    c = s.at(at[0], at[1], -.02)[0]; up = nrm(c - H.C + [0, .5, .12]); x = nrm(np.cross(up, [0, 0, 1.0])); y = np.cross(x, up); fz = y if y[2] > 0 else -y; x = x if x[0] > 0 else -x; stem = np.array([c - up * .08, c + up * .12 * k, c + up * .24 * k, c + up * .36 * k]); L.append((*tube(stem, np.tile(fz, (4, 1)), np.array([.34, .20, .17, .22]) * k, np.array([.34, .20, .17, .22]) * k, 7), 'hair', 'hairB'))
+    for i in range(n):                                                                     # the palm's leaves
+        a = 2 * np.pi * (i + .5) / n + g.normal(0, .10); d = np.cos(a) * x + np.sin(a) * fz; l = (1.0 + g.normal(0, .10)) * k; b = c + up * .28 * k; P = np.array([b, b + up * .34 * l + d * .12 * l, b + up * .54 * l + d * .38 * l, b + up * .48 * l + d * .72 * l, b + up * .22 * l + d * .98 * l]); P = curve(P, 6); L.append((*tube(P, nrm(P - b + up * .5), np.array([.10, .20, .25, .22, .15, .05]) * k, np.array([.08, .12, .13, .11, .08, .03]) * k, 5), 'hair2' if i % 3 == 1 else 'hair', 'hairB'))
+    L.append((*tube(np.array([c + up * .30 * k, c + up * .62 * k, c + up * .92 * k, c + up * 1.12 * k + fz * .10]), np.tile(fz, (4, 1)), np.array([.10, .20, .16, .04]) * k, np.array([.09, .15, .12, .03]) * k, 5), 'hair', 'hairB'))
+    L.append(tied(c + up * .20 * k + fz * .26 * k, x, nrm(up - fz * .15), fz, .84 * k, 'ribbon', 'hairB')); p.hair_pivot = c.tolist(); return L
