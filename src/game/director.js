@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3();
 export const CLOSER = 0.8; const D2R = Math.PI / 180;
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 
@@ -123,6 +123,12 @@ export class Director {
     this.vmax = damp(this.vmax ?? 72, this.wantVmax ?? 72, 4, realDt);
     this.app.setFov(fov + this.kick, this.vmax);
     c.updateMatrixWorld();
+    // a wide screen cuts the picture off below: tip the lens down until the hero stands well inside the frame
+    if (c.aspect > 1) {
+      const h = this.app.game?.mouse?.root; let want = 0;
+      if (h?.visible) { _hp.set(h.position.x, h.position.y + 0.9, h.position.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5 && Math.abs(_hp.x) < -_hp.z * Math.tan(c.fov * 0.5 * D2R) * c.aspect * 1.15) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, lim = -0.52 * T; if (y < lim && y > -1.6) want = Math.atan(lim) - Math.atan(y); } }
+      this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (this.tip > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }
+    } else this.tip = 0;
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }
 }

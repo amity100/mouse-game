@@ -46,7 +46,7 @@ const vaultY = (x) => { for (let i = 0; i < BAYS.length - 1; i++) if (x >= BAYS[
 const OCC = [[BC.x0, BC.x1, BC.z0, BC.z1], [HOT.x0, HOT.x1, HOT.z0, HOT.z1], [PS.x0, PS.x1, PS.z0, PS.z1], [77, 88, -34, 6], [OVEN.x, 88, OVEN.z0, OVEN.z1], [CAUL.x - 6, CAUL.x + 6, CAUL.z - 6, CAUL.z + 6], [-100, -76, -80, -73]];
 // what stops the baked sun (boxes: x0, x1, y0, y1, z0, z1)
 const BOX = [[A.x0, A.x1, 11.6, 13, A.z0, A.z1], [BC.x0, BC.x1, 0, 13, BC.z0, BC.z1], [HOT.x0, HOT.x1, 0, 13, HOT.z0, HOT.z1], [PS.x0, PS.x1, 0, 13, PS.z0, PS.z1 + 2]];
-const FLOOR_K = [0x985840, 0x7e4937, 0xab6c4b, 0x6a4033];               // the big glazed clay tiles
+const FLOOR_K = [0xa4482c, 0x8a3a28, 0xb85c38, 0x702f26];               // the big glazed clay tiles
 const STN = [0x7f7772, 0x736c69, 0x887f79, 0x6b6563, 0x7a726e];              // worn pale stone: the tops things stand on
 const BLOCK = [0x7c4f36, 0x6b4230, 0x8b5c40, 0x5e3a2b, 0x986849, 0x744a34];     // the big table's top: thick old butcher's-block planks
 

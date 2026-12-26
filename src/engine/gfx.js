@@ -1,6 +1,7 @@
 // Renderer + cinematic post pipeline:
 //   scene (HDR, MSAA) -> bloom pyramid -> grade / filmic tone map / vignette / grain / iris -> screen
 import * as THREE from 'three';
+import { lut } from './grade.js';
 
 const VERT = /* glsl */`
 in vec3 position;
@@ -59,6 +60,7 @@ uniform vec2 res; uniform float time;
 uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed;
 uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
 uniform vec3 shadowTint, highTint, flashColor, lift;
+uniform highp sampler3D tLut; uniform float lutK;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 in vec2 vUv; out vec4 o;
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -108,7 +110,8 @@ void main(){
   col *= mix(shadowTint, highTint, smoothstep(0.0, 0.75, l));
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
-  col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  if (lutK > 0.0) col = mix(col, texture(tLut, col * (32.0 / 33.0) + 0.5 / 33.0).rgb, lutK);          // the grade (src/engine/grade.js)
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
   if (iris.z < 2.0) {
     float r = length((uv - iris.xy) * vec2(asp, 1.0));
@@ -186,7 +189,7 @@ export class Gfx {
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
       shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
-      iris: { value: new THREE.Vector3(0.5, 0.5, 9) },
+      iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, tLut: { value: lut('golden') }, lutK: { value: 1 },
     });
     // the "look" the game animates every frame
     this.look = { bloom: 0.4, exposure: 0.94, vig: 0.62, grain: 0.028, sat: 1.12, contrast: 1.11, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
@@ -309,6 +312,7 @@ export class Gfx {
     u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash; u.speed.value = L.speed ?? 0; u.edge.value.set(L.edgeL ?? 0, L.edgeR ?? 0);
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
     if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
+    u.lutK.value = L.lutK ?? 1; if (L.lut) u.tLut.value = lut(L.lut);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);
     this._draw(this.mFinal, null);
   }

@@ -627,7 +627,7 @@ export class Game {
       const run = this.state === 'play' && this.clip.type === 'run', m = this.mouse, grounded = run && !this.player.air && !this.player.sliding && m.state === 'run' && !this.onWall;
       this.burst = Math.max(0, this.burst - dtReal * 1.4); this.flowT -= dtReal; if (this.flowT < 0) this.flow = Math.max(0, this.flow - dtReal * 0.22);
       this.flowK = damp(this.flowK, run ? 0.06 * this.flow + 0.08 * this.burst : 0, 8, dtReal);
-      const want = run ? 0.4 + 0.25 * this.flow + 0.35 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
+      const want = run ? 0.1 + 0.12 * this.flow + 0.3 * this.burst : this.state === 'play' ? (this.clip.streaks ?? 0) : 0;
       look.speed = damp(look.speed ?? 0, want, 5, dtReal);
       look.edgeL = Math.max(0, (look.edgeL ?? 0) - dtReal * 3.5); look.edgeR = Math.max(0, (look.edgeR ?? 0) - dtReal * 3.5);
       if (grounded && dt > 0) {

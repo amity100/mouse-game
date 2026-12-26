@@ -1,0 +1,14 @@
+# show.py <dir of layer pngs> <out.png> [layer ...] : how the surfaces look in the game's light (warm lamp from one side, blue from the other), in plausible colours
+import sys, numpy as np
+from PIL import Image
+COL = dict(stone=(0.33, 0.27, 0.22), plaster=(0.42, 0.35, 0.27), wood=(0.24, 0.12, 0.055), paint=(0.055, 0.19, 0.17), copper=(0.75, 0.30, 0.14), iron=(0.05, 0.045, 0.06), clay=(0.42, 0.14, 0.06), cotto=(0.24, 0.08, 0.04), cloth=(0.75, 0.66, 0.54), sack=(0.42, 0.29, 0.15), leaf=(0.08, 0.25, 0.04), skin=(0.6, 0.04, 0.02), glaze=(0.7, 0.62, 0.5), cheese=(0.85, 0.56, 0.18), brush=(0.35, 0.08, 0.06))
+UND = dict(stone=(0.13, 0.10, 0.09), plaster=(0.22, 0.15, 0.11), wood=(0.10, 0.05, 0.03), paint=(0.24, 0.11, 0.05), copper=(0.09, 0.035, 0.03), iron=(0.10, 0.045, 0.03), clay=(0.5, 0.26, 0.16), cotto=(0.36, 0.16, 0.09), cloth=(0.5, 0.4, 0.3), sack=(0.3, 0.2, 0.1), leaf=(0.3, 0.5, 0.1), skin=(0.9, 0.5, 0.2), glaze=(0.5, 0.36, 0.22), cheese=(0.6, 0.32, 0.07), brush=(0.2, 0.08, 0.06))
+d, out = sys.argv[1:3]; names = sys.argv[3:] or list(COL); T = []
+for n in names:
+    im = np.asarray(Image.open(f'{d}/{n}.png').convert('RGB')).astype(np.float32) / 255; N = im.shape[0] // 2; rgb = (im[:N, :N] * 2) ** 2; nx, ny = im[:N, N:2 * N, 0] * 2 - 1, im[:N, 2 * N:, 0] * 2 - 1; m, r = im[N:, N:2 * N, 0], im[N:, 2 * N:, 0]; m = np.clip((m - 0.5) / 0.08, 0, 1) if n in ('stone', 'plaster', 'paint') else m; m = m * 0 if n == 'stone' else m; nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0.05, 1)); nr = np.stack([nx, ny, nz], -1)
+    c = np.array(COL[n]) * (1 - m[..., None]) + np.array(UND[n]) * m[..., None]; alb = c * rgb; L1 = np.array([-0.62, -0.52, 0.58]); L2 = np.array([0.75, 0.3, 0.5]); L1 /= np.linalg.norm(L1); L2 /= np.linalg.norm(L2); E = np.clip(nr @ L1, 0, 1)[..., None] * np.array([3.1, 2.1, 1.25]) + np.clip(nr @ L2, 0, 1)[..., None] * np.array([0.25, 0.3, 0.75]) + np.array([0.16, 0.14, 0.2])
+    me = 1.0 if n in ('copper', 'iron') else 0.0; H = L1 + np.array([0, 0, 1]); H /= np.linalg.norm(H); a = np.clip((0.3 if me else 0.45 if n in ('cotto', 'skin', 'glaze', 'leaf') else 0.75) * (0.4 + 1.2 * r), 0.1, 1) ** 2; nh = np.clip(nr @ H, 0, 1); sp = (a * a / (np.pi * ((nh * nh * (a * a - 1) + 1) ** 2)))[..., None]; F = alb * me + 0.05 * (1 - me); env = (0.5 + 0.5 * nr[..., 1:2] * -1) ** 2
+    col = alb * E * (1 - 0.6 * me) + sp * F * np.array([2.6, 1.9, 1.2]) * 0.6 + F * env * np.array([1.0, 0.7, 0.45]) * (1.2 if me else 0.8) * (1 - r[..., None]); col = col * 1.1; col = np.clip((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0, 1) ** (1 / 2.2); T.append((n, (col * 255).astype(np.uint8)))
+s = 420; w = 5 if len(T) > 4 else len(T); hh = (len(T) + w - 1) // w; I = Image.new('RGB', (w * s, hh * s))
+for k, (n, a) in enumerate(T): I.paste(Image.fromarray(a).resize((s, s), Image.LANCZOS), ((k % w) * s, (k // w) * s))
+I.save(out)

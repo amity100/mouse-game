@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LF, LIGHT, GLSL_DEC, GLSL_FRAG_PARS, noSceneLights } from '../engine/lightfield.js';
 import { rng } from './facet.js';
+import { PAINT } from '../engine/paint.js';
 
 export const MIRROR_LAYER = 3;
 /** show this in the floors' mirror */
@@ -68,7 +69,7 @@ export function makeFloor(o) {
   const uni = m.userData.uniforms = {
     uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uMirG: { value: o.mirror ?? 1 },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uMirG: { value: o.mirror ?? 1 }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
@@ -77,8 +78,8 @@ export function makeFloor(o) {
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${GLSL_DEC}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
-uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod;
-vec3 fN; float fGl; float fWet;`)
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
+vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
   vec2 g = (vW.xz - uOrg) / uTile; ${sett ? 'float row = floor(g.y); g.x += 0.5 * mod(row, 2.0) + 0.23 * texture2D(uRnd, vec2(0.5, row + 0.5) / 64.0).r;' : ''}
@@ -87,6 +88,10 @@ vec3 fN; float fGl; float fWet;`)
   float px = length(fwidth(vW.xz));
   ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = min(f, 1.0 - f) * uTile; float d = min(e.x, e.y);
   ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : 'float gw = 0.03 + 0.022 * n2.z, bw = 0.13;'}
+  // the painted surface of this one: its own part of the picture, turned its own way
+  vec2 tv = f * uTile, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
+  vec4 pa = textureGrad(uPa, pu, gx, gy), pb = textureGrad(uPb, pu, gx, gy); vec2 ps = (pb.xy * 2.0 - 1.0) * uPOn * uRel * 0.5; ps = r.y < 0.25 ? ps : r.y < 0.5 ? vec2(ps.y, -ps.x) : r.y < 0.75 ? -ps : vec2(-ps.y, ps.x);
+  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : '0.10 * smoothstep(0.45, 0.8, n2.y)'}; d -= chip;                                  // bites out of the edges
   float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
   vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;            // the softened edge
   // the tile's own tilt, and the fold across it
@@ -94,14 +99,19 @@ vec3 fN; float fGl; float fWet;`)
   vec2 tl = (r.xy - 0.5) * 0.034 * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);
   ${sett ? 'tl = (r.xy - 0.5) * 0.16 * uTilt; vec2 dome = (f - 0.5) * 0.34; tl += dome;' : ''}
   tl += (n2.xy - 0.5) * 0.02 * uTilt; tl *= 1.0 - 0.75 * far;
+  vec2 lo = textureLod(uPb, vec3(pu.xy * 0.5 + 0.31, pu.z), ${sett ? '5.0' : '4.6'}).xy * 2.0 - 1.0; fM = vec3(tl + lo * 0.10 * uPOn * (1.0 - far) + ps * 0.05, 0.0);          // what the mirror sees: only the slow waves of the glaze
+  tl += ps * (1.0 - jt);
   fN = normalize(vec3(tl.x + b.x * ${sett ? '0.75' : '0.2'} * (1.0 - far), 1.0, tl.y + b.y * ${sett ? '0.75' : '0.2'} * (1.0 - far)));
   // colour: one of four clays, lighter or darker, a stain, the wear of a thousand shoes
   float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
   c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
   c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
-  c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); diffuseColor.rgb = c;
-  fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9));
-  fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
+  c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
+  float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
+  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y); fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.3, 0.62, n2.x * 0.55 + pb.z * 0.6); }          // ...and the light on it
+  c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - 0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d)) * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
+  fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
+  fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
 }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', `{
@@ -110,9 +120,9 @@ vec3 fN; float fGl; float fWet;`)
   // the light map is for a flat floor: an edge that turns towards the light takes more of it, one that turns away less
   E *= 1.0 + clamp(dot(fN - vec3(0.0, 1.0, 0.0), uKeyW), -0.5, 0.6) * 1.1;
   E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);
-  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E;
+  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * vec3(1.0, 0.86, 0.68) * fRim * 0.55;
   // the mirror
-  float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normal - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
+  float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
   if (uMirOn > 0.5) {
     vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;

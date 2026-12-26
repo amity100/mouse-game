@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { xform } from '../engine/pbr.js';
 import { LF, LIGHT, enc, GLSL_DEC, GLSL_FRAG_PARS, probeLit, noSceneLights } from '../engine/lightfield.js';
+import { KIND, kindOf, edgeFlags, geoKey, altitudes, Lay, uv16, paintInto } from '../engine/paint.js';
 
-const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], _lay = new Lay(), _uvs = [];
+const matOf = (b, o, c, r, m, e) => { const k = o.mat ?? b.mat; return k !== undefined ? (typeof k === 'string' ? KIND[k] : k) : kindOf(c, r, m, e); };
 export const hash = (x, y = 0, z = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 export function rng(seed = 1) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 export const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,15 +43,17 @@ export function makeFacetMaterial(opts = {}) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCol = vec4(aCol.rgb * aCol.rgb, aCol.a); vMg = vec2(aMg.x, aMg.y * aMg.y * 16.0);${probe ? '' : ' vLit = vec4(lfDec(aLit.rgb) * uSetGain, aLit.a);'}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vCol; varying vec2 vMg;${probe ? '' : ' varying vec4 vLit;'}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCol.rgb;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vCol.a, 0.06, 1.0);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = paintColour(diffuseColor.rgb * vCol.rgb);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = paintRough(clamp(vCol.a, 0.06, 1.0));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 nGeo = normal; normal = paintNormal(normal);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMg.x;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMg.y;');
-    if (probe) return probeLit(sh);
+    paintInto(sh); if (probe) return probeLit(sh);
     sh.fragmentShader = noSceneLights(sh.fragmentShader).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;
-  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - lfShadow())) + uAmb + lfFlare(-vViewPosition, normal);
+  float shd = lfShadow(); vec3 keyV = normalize((viewMatrix * vec4(uKeyW, 0.0)).xyz), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dN = normal - nGeo;
+  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); E += uAmb + lfFlare(-vViewPosition, normal);          // the relief: what turns towards the light takes more of it
   reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);
@@ -57,6 +61,7 @@ export function makeFacetMaterial(opts = {}) {
     env = getIBLRadiance(vd, normal, roughnessFactor);
   #endif
   reflectedLight.indirectSpecular += env * F * clamp(dot(E, vec3(0.3, 0.59, 0.11)) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;
+  { vec3 h = normalize(keyV + vd); float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2; float nh = clamp(dot(normal, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; reflectedLight.indirectSpecular += vLit.rgb * F * min(a2 / (dd * dd), 12.0) * 0.16 * vLit.a * shd * clamp(dot(normal, keyV) * 3.0, 0.0, 1.0); }          // the glint of the strongest light
 }`);
   };
   m.customProgramCacheKey = () => 'facetL' + (tex ? 't' : '') + (probe ? 'p' : 'b') + m.side;
@@ -74,7 +79,7 @@ export const oven = (set, k, p, i = 1, o = {}) => { OVEN.lights.push({ set, k, p
 export const ovenWin = (set, k, a, b) => { OVEN.portals.push({ set, k, lo: a.map((v, i) => Math.min(v, b[i])), hi: a.map((v, i) => Math.max(v, b[i])) }); };
 
 export class FB {
-  constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
+  constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.tu = []; this.sf = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
   get top() { return this.stack[this.stack.length - 1]; }
   push(pos, rot, scale) { this.stack.push(this.top.clone().multiply(xform(pos, rot, scale))); return this; }
   pop() { this.stack.pop(); return this; }
@@ -90,6 +95,7 @@ export class FB {
     let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < a.length; i += 3) { if (a[i] < y0) y0 = a[i]; if (a[i] > y1) y1 = a[i]; }
     _c.set(o.c ?? 0xffffff); const grad = o.c2 !== undefined; if (grad) _c2.set(o.c2);
     const r = o.r ?? 0.8, m = o.m ?? 0, e = o.e ?? 0, sd = this.seed + this.tris * 0.0131;
+    const kind = matOf(this, o, o.c ?? 0xffffff, r, m, e), M = _m.elements, fl = o.edge === 0 ? null : edgeFlags(a, n, geoKey(geo)), U = g.attributes.uv?.array, lay = _lay.start(geo, kind, Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6]), Math.hypot(M[8], M[9], M[10]), sd * 7.31 + this.tris * 0.37, o);
     for (let t = 0; t < n; t++) {
       const k = 1 + tone * (hash((pair ? t >> 1 : t) + 0.5, sd) * 2 - 1), w = tone * 0.6 * (o.hue ?? 1) * (hash(t * 1.7 + 0.3, sd + 3.1) * 2 - 1);      // hue: 0 = the facets differ in value only (metal)
       for (let v = 0; v < 3; v++) {
@@ -99,10 +105,12 @@ export class FB {
           const qx = Math.round(_v.x * 16), qy = Math.round(_v.y * 16), qz = Math.round(_v.z * 16);
           _v.x += (hash(qx, qy, qz) - 0.5) * 2 * jit; _v.y += (hash(qy, qz, qx + 7) - 0.5) * 2 * jit; _v.z += (hash(qz, qx, qy + 13) - 0.5) * 2 * jit;
         }
-        this.pos.push(_v.x, _v.y, _v.z);
+        this.pos.push(_v.x, _v.y, _v.z); _w[v].copy(_v);
         let cr = _c.r, cg = _c.g, cb = _c.b; if (grad) { cr += (_c2.r - cr) * ty; cg += (_c2.g - cg) * ty; cb += (_c2.b - cb) * ty; }
         this.col.push(cr * k * (1 + w), cg * k, cb * k * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) this.uv.push(0, 0);
       }
+      altitudes(_w[0], _w[1], _w[2], _al); const q = t * 9, uv = lay.tri(a, q, q + 3, q + 6, U, t * 6, t * 6 + 2, t * 6 + 4); let f = fl ? fl[t] : 0; if (flip) f = ((f & 3) << 4) | (f & 12) | (f >> 4);
+      for (let v = 0; v < 3; v++) { const s = flip ? 2 - v : v; this.tu.push(uv16(uv[s * 2]), uv16(uv[s * 2 + 1])); this.sf.push(kind, _al[v], f, 0); }
     }
     this.tris += n; if (g !== geo) g.dispose(); geo.dispose();
     return this;
@@ -122,8 +130,10 @@ export class FB {
     }
     if (o.c && o.c.isColor) _c.copy(o.c); else _c.set(o.c ?? 0xffffff);
     const r = o.r ?? 0.8, m = o.m ?? 0, e = o.e ?? 0, tone = o.tone ?? 0.1, sd = this.seed + this.tris * 0.0131;
-    const k = 1 + tone * (hash(0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(1.3, sd + 3.1) * 2 - 1);
-    for (let i = 1; i < W.length - 1; i++) {
+    const k = 1 + tone * (hash(0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(1.3, sd + 3.1) * 2 - 1), nW = W.length, kind = matOf(this, o, o.c ?? 0xffffff, r, m, e), pu = o.puv || _lay.poly(W, kind, o, sd * 5.17 + this.tris * 0.73, _uvs), rim = o.edge ?? (kind === KIND.plaster ? 0 : 2);
+    for (let i = 1; i < nW - 1; i++) {
+      _w[0].set(W[0][0], W[0][1], W[0][2]); _w[1].set(W[i][0], W[i][1], W[i][2]); _w[2].set(W[i + 1][0], W[i + 1][1], W[i + 1][2]); altitudes(_w[0], _w[1], _w[2], _al); const f = rim | (i === nW - 2 ? rim << 2 : 0) | (i === 1 ? rim << 4 : 0); let q = 0;
+      for (const j of [0, i, i + 1]) { this.tu.push(uv16(pu[j * 2]), uv16(pu[j * 2 + 1])); this.sf.push(kind, _al[q++], f, 0); }
       const k2 = k * (1 + (o.split ?? 0.035) * (i % 2 ? 1 : -1));                // the two halves of a quad differ a touch: the triangulation shows, as in a paper model
       for (const j of [0, i, i + 1]) { this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(_c.r * k2 * (1 + w), _c.g * k2, _c.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
       this.tris++;
@@ -159,9 +169,10 @@ export class FB {
     for (let i = 0; i < n; i++) { const a = i * 3, o = i * 4; Cb[o] = b8(Math.sqrt(C[a])); Cb[o + 1] = b8(Math.sqrt(C[a + 1])); Cb[o + 2] = b8(Math.sqrt(C[a + 2])); Cb[o + 3] = b8(R[a]); Mg[o] = b8(R[a + 1]); Mg[o + 1] = b8(Math.sqrt(R[a + 2] / 16)); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
     g.setAttribute('aCol', new THREE.BufferAttribute(Cb, 4, true)); g.setAttribute('aMg', new THREE.BufferAttribute(Mg, 4, true)); g.setAttribute('aLit', new THREE.BufferAttribute(L, 4, true));
+    g.setAttribute('aUv', new THREE.BufferAttribute(new Int16Array(this.tu), 2, true)); g.setAttribute('aSf', new THREE.BufferAttribute(new Uint8Array(this.sf), 4, true));
     if (this.uv.length) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
     g.computeBoundingSphere(); g.computeBoundingBox();
-    this.pos = this.col = this.pbr = this.uv = null;
+    this.pos = this.col = this.pbr = this.uv = this.tu = this.sf = null;
     return g;
   }
   /** o.set: which place it belongs to (its light is baked under 'set:name'); o.kind: 'leaf' lets some light through */

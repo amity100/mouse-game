@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { probeLit } from './lightfield.js';
+import { KIND, kindOf, edgeFlags, geoKey, altitudes, Lay, uv16 } from './paint.js';
 
 // Global knobs shared by every surface in the game.
 //  envDiffuse: how much of the reflection environment is allowed to act as flat ambient light.
@@ -140,7 +141,7 @@ export class Builder {
       pbr[i * 3] = rough; pbr[i * 3 + 1] = metal; pbr[i * 3 + 2] = emit;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3));
+    g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3)); g.setAttribute('aUv', new THREE.BufferAttribute(new Int16Array(n * 2), 2, true)); g.setAttribute('aSf', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true));
 
     _m.copy(this.top);
     if (o.matrix) _m.multiply(o.matrix);
@@ -180,6 +181,7 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 //   jit (random corner offset, object units; shared corners move together), dent (normal tilt of metal facets), fleck [colour, share].
 // It lives on Builder itself, so a prop builder (world/props.js) makes facets whatever builder it is handed.
 const fhash = (x, y = 0, z = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+const _lay = new Lay(), _al = [0, 0, 0];
 const _fl = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _fw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _fk = new THREE.Color();
 Builder.prototype.fadd = function (geo, o = {}) {
   const P = geo.attributes.position, ix = geo.index, nT = ((ix ? ix.count : P.count) / 3) | 0;
@@ -189,7 +191,10 @@ Builder.prototype.fadd = function (geo, o = {}) {
   const pair = o.pair ?? !/hedron|Cone/.test(geo.type), mono = !!o.mono, fleck = o.fleck || null;
   let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; } if (y1 - y0 < 1e-5) y1 = y0 + 1;
   _c1.set(o.color ?? 0xffffff); const grad = o.color2 !== undefined; if (grad) _c2.set(o.color2); if (fleck) _fk.set(fleck[0]);
-  const sd = this.fseed = (this.fseed ?? 0.37) + 1.618, pos = [], nor = [], col = [], pbr = [];
+  const sd = this.fseed = (this.fseed ?? 0.37) + 1.618, pos = [], nor = [], col = [], pbr = [], tu = [], sf = [];
+  const mk = o.mat ?? this.mat, kind = mk !== undefined ? (typeof mk === 'string' ? KIND[mk] : mk) : kindOf(o.color ?? 0xffffff, rough, metal, emit), M = _m.elements, UV = geo.attributes.uv?.array, La = new Float32Array(nT * 9);
+  for (let i = 0; i < nT * 3; i++) { const q = ix ? ix.getX(i) : i; La[i * 3] = P.getX(q); La[i * 3 + 1] = P.getY(q); La[i * 3 + 2] = P.getZ(q); }
+  const efl = o.edge === 0 ? null : edgeFlags(La, nT, geoKey(geo), mono ? 2 : 2), lay = _lay.start(geo, kind, Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6]), Math.hypot(M[8], M[9], M[10]), sd * 3.77, o);
   for (let t = 0; t < nT; t++) {
     for (let v = 0; v < 3; v++) {
       const i = ix ? ix.getX(t * 3 + v) : t * 3 + v, l = _fl[v].fromBufferAttribute(P, i), w = _fw[flip ? 2 - v : v].copy(l).applyMatrix4(_m);
@@ -202,8 +207,9 @@ Builder.prototype.fadd = function (geo, o = {}) {
     const tk = mono ? 0 : pair ? t >> 1 : t, k = (1 + tone * (fhash(tk + 0.5, sd) * 2 - 1)) * (1 + split * (t & 1 ? 1 : -1)), wv = tone * 0.6 * hue * (fhash(tk * 1.7 + 0.3, sd + 3.1) * 2 - 1), fk = fleck && fhash(tk * 3.3 + 0.7, sd + 7.7) < fleck[1];
     let sx = nx, sy = ny, sz = nz;
     if (dent) { sx += (fhash(t, sd + 1.7) - 0.5) * 2 * dent; sy += (fhash(t, sd + 5.3) - 0.5) * 2 * dent; sz += (fhash(t, sd + 9.1) - 0.5) * 2 * dent; const l2 = Math.hypot(sx, sy, sz) || 1; sx /= l2; sy /= l2; sz /= l2; }
+    altitudes(A, B, Cc, _al); const iq = (v) => (ix ? ix.getX(t * 3 + v) : t * 3 + v) * 2, puv = lay.tri(La, t * 9, t * 9 + 3, t * 9 + 6, UV, iq(0), iq(1), iq(2)); let ef = efl ? efl[t] : 0; if (flip) ef = ((ef & 3) << 4) | (ef & 12) | (ef >> 4);
     for (let v = 0; v < 3; v++) {
-      const w = _fw[v], l = _fl[flip ? 2 - v : v], ty = (l.y - y0) / (y1 - y0);
+      const w = _fw[v], l = _fl[flip ? 2 - v : v], ty = (l.y - y0) / (y1 - y0), qv = (flip ? 2 - v : v) * 2; tu.push(uv16(puv[qv]), uv16(puv[qv + 1])); sf.push(kind, _al[v], ef, 0);
       if (fk) _out.copy(_fk); else { _out.copy(_c1); if (grad) _out.lerp(_c2, ty); }
       if (o.ao) _out.multiplyScalar(1 - o.ao * (1 - Math.sqrt(clamp01(ty))));
       if (o.paint) o.paint(l.x, l.y, l.z, nx, ny, nz, _out);
@@ -213,6 +219,7 @@ Builder.prototype.fadd = function (geo, o = {}) {
   const g = new THREE.BufferGeometry(), n = pos.length / 3, idx = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) idx[i] = i;
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setAttribute('aPbr', new THREE.BufferAttribute(new Float32Array(pbr), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('aUv', new THREE.BufferAttribute(new Int16Array(tu), 2, true)); g.setAttribute('aSf', new THREE.BufferAttribute(new Uint8Array(sf), 4, true));
   if (n) this.geos.push(g);
   return this;
 };

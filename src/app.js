@@ -12,6 +12,7 @@ import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
 import { loadLight, useProbes } from './engine/lightfield.js';
+import { loadPaint } from './engine/paint.js';
 import { MotionLibrary } from './world/motion.js';
 import { Mirror, MIRROR_LAYER } from './look/floor.js';
 import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
@@ -44,10 +45,11 @@ export class App {
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
+    const painted = P.has('oven') || P.has('nopaint') ? null : loadPaint(new URL(window.__paintUrl || 'paint/' + (this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512) + '/*.webp', document.baseURI).href, this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512, this.quality.tier === 'low' ? 2 : 4).catch((e) => console.warn(e.message));
     const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL((window.__lightUrl || 'light/*.bin').replace('*', n), document.baseURI).href).catch((e) => console.warn(e.message))));
     // everything there is to load, all at once: the models, the hero (tools/rat), the people (tools/people), how people move (recorded: world/motion.js), the light
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));
-    this.models = new Models(); await Promise.all(['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))); await lit; this.motion = await moves; useProbes('kitchen');
+    this.models = new Models(); await Promise.all(['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))); await lit; await painted; this.motion = await moves; useProbes('kitchen');
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -109,7 +111,7 @@ export class App {
   }
   // keeps the horizontal field of view sensible in portrait and landscape
   setFov(hDeg = 40, vMax = 72, vMin = 36) {
-    const a = this.camera.aspect;
+    const a = this.camera.aspect; if (a > 1) vMin = Math.max(vMin, Math.min(50, hDeg * 1.02));          // a wide screen: as much of the room above and below him as the phone shows at his sides
     let v = 2 * Math.atan(Math.tan((hDeg * Math.PI) / 360) / a) * 180 / Math.PI;
     v = Math.min(vMax, Math.max(vMin, v));
     if (Math.abs(v - this.camera.fov) > 0.01) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }

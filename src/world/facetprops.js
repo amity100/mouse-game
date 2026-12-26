@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FacetBuilder } from '../engine/pbr.js';
 import { probeLit } from '../engine/lightfield.js';
+import { paintInto } from '../engine/paint.js';
 
 export const TAU = Math.PI * 2;
 export const rnd = (seed) => { const s = Math.sin(seed * 91.17 + 13.7) * 43758.5453; return s - Math.floor(s); };
@@ -37,10 +38,12 @@ export function makeFacetDyn(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uFPop; uniform float uFSat; uniform float uFLift; uniform float uFRim; uniform float uFMRim; varying vec3 vPbr;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = max(mix(vec3(l), diffuseColor.rgb, uFSat), 0.0) * uFPop; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
+{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = paintColour(max(mix(vec3(l), diffuseColor.rgb, uFSat), 0.0) * uFPop); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = paintRough(roughnessFactor * vPbr.x);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = paintNormal(normal);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
+    paintInto(sh);
     // a threat never sinks into the dark: a floor of its own colour, and a warm rim on the side the light comes from
     probeLit(sh, { paint: 'E += vec3(1.0, 0.92, 0.86) * uFLift;', after: `{ float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); vec3 rc = (alb * 0.75 + 0.05) * keyC * rim * sh * 0.5;
   reflectedLight.directDiffuse += rc * (1.0 - me) * uFRim; reflectedLight.directSpecular += rc * me * uFMRim; }` });
