@@ -58,52 +58,49 @@ const SVC = { uc: -6, hw: 7.5, sill: 0, vA: 22 };                               
 const BEAMZ = []; for (let z = HALL.z0 + 11.25; z < HALL.z1 - 5; z += 22.5) BEAMZ.push(z);
 const NBAND = PIERZ.length + 1, band = (z) => PIERZ.filter((p) => z >= p).length;     // the hall in six bands along z, one per bay (the tables, chairs, their dressing and the crowd are split so what is out of view is skipped: update())
 
-/** THE GAME'S PLAN (src/game/dining.js): the aisle from the hole (the feet), a right turn west between two rows of tables (the
- *  chairs), a left turn south UNDER the long banquet table by the west wall (the baby), out at its far end, a left turn east between
- *  the tables again (the uproar), a right turn onto the aisle and out of the front door. */
-export const PLAN = { zB: 404, xT: -30, zD: 508, xE: 12, long: { x: -30, z0: 416, z1: 494, hw: 7.2, seatOut: 10.8, n: 8 } };
-/** the rat's way (Path keys: { x, z, r = corner radius }) */
-export const ROUTE = [{ x: GAP.x, z: HALL.z0 + 0.6 }, { x: GAP.x, z: 304, r: 8 }, { x: AISLE, z: 322, r: 14 }, { x: AISLE, z: PLAN.zB, r: 10 }, { x: PLAN.xT, z: PLAN.zB, r: 10 }, { x: PLAN.xT, z: PLAN.zD, r: 10 }, { x: PLAN.xE, z: PLAN.zD, r: 14 }, { x: AISLE, z: 552, r: 14 }, { x: AISLE, z: HALL.z1 + 18 }];
-/** the tables: id, centre, seats (angles of the chairs round it, 0 = +z), who sits there ('d' a baked diner, '' empty, 'a' / 'a.<role>'
- *  a LIVE actor of the game's: its chair is a separate object that can be pushed back, nobody is baked on it). dyn: the table itself
+/** THE FILM'S PLAN (src/film/hall.js): from the hole down the main aisle (the evening), round the south end of the long banquet table that stands
+ *  beside it - and north UNDER it (the tent, the baby); up at its north end and south again ON TOP of it (the uproar), towards the front door that
+ *  stands open on the moon at the end of his way; down off its south end and out. The floor south of the table is kept clear for that.
+ *  long: the banquet table. NOTHING of it is in the baked set but its trestles and the dark under it: its top, cloths, crockery and chairs move. */
+export const PLAN = { zB: 404, xT: -30, zD: 508, xE: 12, long: { x: 18, z0: 370, z1: 466, hw: 8, seatOut: 11.6, n: 9, hinge: 439 } };
+/** the rat's way (Path keys: { x, z, r = corner radius }): the film's own paths are in film/hall.js; this one is the way across the floor from the hole to the door */
+export const ROUTE = [{ x: GAP.x, z: HALL.z0 + 0.6 }, { x: GAP.x, z: 304, r: 8 }, { x: AISLE, z: 322, r: 14 }, { x: AISLE, z: HALL.z1 + 18 }];
+/** the tables: id, centre, seats (angles of the chairs round it, 0 = +z), who sits there ('d' a diner of the crowd, '' empty, 'a' / 'a.<role>'
+ *  a LIVE actor of the film's: its chair is a separate object that can be pushed back, nobody of the crowd is on it). dyn: the table itself
  *  is a separate object (it is knocked over) */
 const TABLES = [
   // the window aisle (his left, behind the arcade): one per bay
   { id: 'E1', x: 67, z: 324, a: [0.12, PI + 0.12, PI / 2 + 0.2], who: ['a.lady', 'a.gent', ''] },            // the couple by the first window: she faces back up the hall (towards the hole), he has his back to it
-  { id: 'E2', x: 73, z: 357.5, a: [0.3, 3.4, 4.85], who: ['d', 'd', ''] },
-  { id: 'E3', x: 75, z: 402.5, a: [0.2, 1.75, 3.3, 4.85], who: ['d', '', 'd', 'd'] },
-  { id: 'E4', x: 73, z: 447.5, a: [0.1, 3.3, 4.8], who: ['d', 'd', 'd'] },
+  { id: 'E2', x: 74, z: 357.5, a: [0.3, 3.4, 1.75], who: ['d', 'd', ''] },
+  { id: 'E3', x: 74.5, z: 402.5, a: [0.2, 3.3, 1.75], who: ['d', 'd', 'd'] },
+  { id: 'E4', x: 74, z: 447.5, a: [0.1, 3.1], who: ['d', 'd'] },
   { id: 'E5', x: 72, z: 492.5, a: [0.4, 2.0, 3.55, 5.1], who: ['d', 'd', '', 'd'] },
-  { id: 'E6', x: 73, z: 536, a: [3.0, 4.6, 1.5], who: ['d', 'd', ''] },
-  // by the aisle, his right (the feet)
-  // (v36: HE THREADS THE TABLES. Four stand right ON the aisle, staggered right / left / right / left, their skirts a stride from his
-  // outer lanes and their chairs round the far side, so the way from the hole is a slalom of red cloth and not a clear corridor)
-  { id: 'F1', x: 26.5, z: 345, a: [3.76, 4.71, 5.66], who: ['d', 'a.elder', 'd'] },                         // the old man with his glass of red, facing the aisle
+  { id: 'E6', x: 74, z: 538, a: [3.0, 1.4], who: ['d', 'd'] },
+  // by the aisle
+  { id: 'F1', x: 26.5, z: 345, a: [3.76, 4.71, 5.66], who: ['d', 'd', 'd'] },                                // close on his right
   { id: 'A1', x: 51.5, z: 357.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the arcade's second arch
-  { id: 'F2', x: 26.5, z: 366, a: [3.76, 5.66], who: ['d', 'd'] },
-  { id: 'A2', x: 51.5, z: 396.5, a: [0.62, 2.52], who: ['d', 'd'] },                                          // in the third arch: he turns west round it
+  { id: 'A2', x: 51.5, z: 396.5, a: [0.75, 2.3], who: ['d', 'd'] },                                           // in the third arch
+  { id: 'A3', x: 51.5, z: 449, a: [-0.12], who: ['a.elder'] },                                                // in the fourth: the old gentleman, alone with his glass of red, where the napkin comes past
+  // the main floor west of the long table: two staggered columns
   { id: 'W1', x: -32, z: 322, a: [0.9, 2.5, 4.05, 5.6], who: ['d', 'd', '', 'd'] },
-  { id: 'W2', x: -34, z: 352, a: [0.2, 1.8, 3.35, 4.9], who: ['d', '', 'd', 'd'] },
-  { id: 'W6', x: -6, z: 347, a: [0.3, 1.9, 3.45, 5.0], who: ['d', 'd', 'd', ''] },
-  // the way west (z 404): a row either side of it, each with a chair backing onto his way
-  { id: 'N1', x: -3, z: 385.2, a: [0, PI], who: ['a.push', 'd'] },                                           // (v39) THE MAN WHO GETS UP: one either side of his way, back to back across it (N1 and S1). Whichever is on the rat's side is the one
-  { id: 'N3', x: 14, z: 391, a: [PI], who: ['d'] },                                                           // (v36) between the two that shove their chairs out: its skirt is the north side of his way
-  { id: 'S0', x: 20, z: 417, a: [0.9, 5.38], who: ['d', 'd'] },                                               // (v36) close on his left as he turns in between the rows
-  { id: 'S1', x: -3, z: 422.8, a: [PI, 1.5, 0.05, 4.75], who: ['a.push', 'd', '', 'd'] },
-  { id: 'N2', x: -20, z: 383.0, a: [0, PI + 0.1, 4.7], who: ['d', 'd', 'd'] },
-  // the middle of the floor
-  { id: 'M1', x: 2, z: 456, a: [0.4, 2.0, 3.55, 5.1], who: ['d', 'd', '', 'd'] },
-  { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
-  { id: 'M3', x: 26, z: 474, a: [0.6, 2.2, 3.75, 5.3], who: ['d', 'd', 'd', ''] },
-  // the way back east (z 508) and then slantwise through the tables to the front door: the uproar
-  { id: 'DN', x: 17, z: 491.5, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
-  { id: 'S2', x: -18, z: 521.5, a: [0.0, 5.1], who: ['d', 'd'] },
-  { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['d', 'd'] },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
-  { id: 'R3', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['d', 'd'] },
-  { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6], who: ['d', 'd'] },
-  { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5, 3.9], who: ['d', 'd', ''] },
-  { id: 'W4', x: -34, z: 540, a: [1.6, 3.15, 4.7], who: ['d', 'd', 'd'] },
-  { id: 'W5', x: -8, z: 550, a: [PI, 1.5, 4.7], who: ['d', 'd', 'd'] },
+  { id: 'W2', x: -33, z: 353, a: [1.0, 2.5, 4.7], who: ['d', '', 'd'] },
+  { id: 'W6', x: -5, z: 343, a: [0.3, 1.9, 3.45], who: ['d', 'd', 'd'] },
+  { id: 'C1', x: -15, z: 376, a: [0.55, 2.0, 3.9], who: ['d', 'd', 'd'] },
+  { id: 'C2', x: -16, z: 406, a: [0.6, 2.6], who: ['d', 'd'] },
+  { id: 'C3', x: -16, z: 436, a: [0.6, 2.1, 3.7], who: ['d', '', 'd'] },
+  { id: 'C4', x: -15, z: 466, a: [1.5, 2.7, 3.7], who: ['d', 'd', 'd'] },
+  { id: 'D1', x: -36, z: 390, a: [0.6, 2.6], who: ['d', 'd'] },
+  { id: 'D2', x: -36, z: 421, a: [0.5, 2.5], who: ['d', 'd'] },
+  { id: 'D3', x: -36, z: 452, a: [0.6, 2.4, 3.7], who: ['d', 'd', 'd'] },
+  { id: 'D4', x: -36, z: 484, a: [0.4, 2.6], who: ['d', 'd'] },
+  // either side of his last stretch to the door
+  { id: 'S2', x: -14, z: 500, a: [0.2, 1.7, 3.6], who: ['d', 'd', 'd'] },
+  { id: 'R1', x: 47.5, z: 493, a: [0.5, 2.0], who: ['d', 'd'] },
+  { id: 'R3', x: 7, z: 528, a: [1.9, 3.4, 5.0], who: ['d', 'd', 'd'] },
+  { id: 'L2', x: 51, z: 538, a: [0.9, 2.1], who: ['d', 'd'] },
+  { id: 'R2', x: 7, z: 550.5, a: [1.45, 4.8], who: ['d', 'd'] },
+  { id: 'W4', x: -36, z: 524, a: [0.5, 2.7], who: ['d', 'd'] },
+  { id: 'W5', x: -18, z: 546, a: [1.6, 3.0], who: ['d', 'd'] },
 ];
 // the chandeliers (iron rings of candles hung from the beams): x, z, ring radius, bottom height (low over the aisle: the run's lens sees them)
 const CHAND = [[AISLE, 357.5, 6.8, 40], [AISLE, 447.5, 6.8, 40], [AISLE, 537.8, 6.5, 41], [1, 335, 6, 45], [1, 425, 6, 45], [1, 515, 6, 45], [-23, 380, 5.5, 47], [-23, 470, 5.5, 47], [73, 425, 4.6, 44]];
@@ -126,6 +123,32 @@ const FLOOR_D = [0x7a4a3c, 0x6a4034, 0x845040, 0x5e3a32, 0x744638, 0x8a5644, 0x5
 const GILT = { c: 0xc8962e, m: 0.9, r: 0.32, tone: 0.18, hue: 0.15, pair: false }, BRASS = { c: 0xb8862e, m: 0.9, r: 0.3, tone: 0.2, hue: 0.12, pair: false };
 const VELVET = 0x8a1622, VELVET_L = 0xb0283a, LINEN = 0xf2ece2, SKIRT = 0x7e1420, SKIRT_L = 0xa82030;
 const PINK = [0xe0218a, 0xff3fa0, 0xc0147a, 0xf06ac0, 0xd81c6a];
+
+/** the picture in the front door: a hill with its lit town and the castle on top, the full moon beside it. A small model close behind the alley's low wall (not a painting at
+ *  infinity: from everywhere on his way down the hall the moon stands in the arch). Unlit facets: what shines in it shines by itself */
+function moonTown(cx, Z1) {
+  const P = [], C = [], rd = rng(2207), c = new THREE.Color(), z0 = Z1 + 138, tri = (a, b, d, col, k = 1) => { c.set(col); for (const p of [a, b, d]) { P.push(p[0], p[1], p[2]); C.push(c.r * k, c.g * k, c.b * k); } }, quad = (a, b, d, e, col, k) => { const f = 0.94 + 0.12 * rd(); tri(a, b, d, col, k * f); tri(a, d, e, col, k * f * 0.95); };
+  const Q = (x, y, w, h, z, col, k = 1) => quad([x + w, y, z], [x, y, z], [x, y + h, z], [x + w, y + h, z], col, k);      // (seen from the hall: looking +z, x to the left)
+  const mx = cx + 5, my = 52, mr = 6.4, hill = (x) => { const d = (x - cx + 20) / 30; return 9 + 27 * Math.exp(-d * d) + 7 * Math.exp(-(((x - cx - 46) / 16) ** 2)) + 6 * Math.exp(-(((x - cx + 84) / 22) ** 2)); };
+  // the sky behind it: bands of deep blue, lighter and rosy down at the horizon
+  const SKY = [[4, 0x5a4a92], [20, 0x3c4494], [34, 0x283c90], [50, 0x1c2f7c], [68, 0x14235f], [104, 0x0c1644]];
+  for (let j = 0; j < SKY.length - 1; j++) for (let i = 0; i < 26; i++) { const x0 = cx - 170 + i * 13, x1 = x0 + 13, [ya, ca] = SKY[j], [yb, cb] = SKY[j + 1], a = [x1, ya, z0 + 42], b = [x0, ya, z0 + 42], d = [x0, yb, z0 + 42], e = [x1, yb, z0 + 42], f = 0.9 + 0.2 * rd(); for (const [p, q] of [[a, ca], [b, ca], [d, cb], [a, ca], [d, cb], [e, cb]]) { c.set(q); P.push(...p); C.push(c.r * f, c.g * f, c.b * f); } }
+  // stars, the moon's halo (rings of facets), the moon
+  for (let i = 0; i < 90; i++) { const x = cx - 90 + rd() * 180, y = 30 + rd() * 62, s = 0.16 + rd() * 0.2; if (Math.hypot(x - mx, y - my) < mr * 2.2) continue; Q(x, y, s, s, z0 + 41, 0xdfe8ff, 0.7 + rd() * 0.9); }
+  const ring = (r0, r1, z, c0, c1, n) => { for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, p = (r, a) => [mx + Math.cos(a) * r, my + Math.sin(a) * r, z]; for (const [q, w] of [[p(r0, a0), c0], [p(r1, a0), c1], [p(r1, a1), c1], [p(r0, a0), c0], [p(r1, a1), c1], [p(r0, a1), c0]]) { P.push(...q); C.push(...w); } } };
+  const H0 = [0.42, 0.55, 1.0], H1 = [0.14, 0.2, 0.52], H2 = [0.06, 0.1, 0.32]; ring(mr, mr * 1.7, z0 + 40.4, H0, H1, 16); ring(mr * 1.7, mr * 3.0, z0 + 40.4, H1, H2, 16);
+  for (let i = 0; i < 16; i++) { const a0 = i / 16 * TAU, a1 = (i + 1) / 16 * TAU, k = 1.9 + 0.5 * rd(); for (const q of [[mx, my, z0 + 40], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr, z0 + 40], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr, z0 + 40]]) { P.push(...q); C.push(0.95 * k, 0.97 * k, 1.0 * k); } }
+  for (const [dx, dy, r] of [[-2.0, 1.4, 1.5], [1.8, -1.2, 1.9], [-0.4, -3.2, 1.0], [2.8, 2.4, 0.9]]) for (let i = 0; i < 7; i++) { const a0 = i / 7 * TAU, a1 = (i + 1) / 7 * TAU; for (const q of [[mx + dx, my + dy, z0 + 39.8], [mx + dx + Math.cos(a0) * r, my + dy + Math.sin(a0) * r, z0 + 39.8], [mx + dx + Math.cos(a1) * r, my + dy + Math.sin(a1) * r, z0 + 39.8]]) { P.push(...q); C.push(1.35, 1.5, 1.85); } }
+  // the hill and its houses, row over row; their windows
+  for (let i = 0; i < 40; i++) { const xa = cx - 150 + i * 7.5, xb = xa + 7.5; quad([xb, -10, z0 + 30], [xa, -10, z0 + 30], [xa, hill(xa), z0 + 30], [xb, hill(xb), z0 + 30], 0x1a1c4e, 0.9); }
+  const WALLS = [0x3c3a7a, 0x4a448a, 0x33346e, 0x544a86, 0x5e4c80], LAMP = [0xffc050, 0xffa030, 0xffdc90, 0xff8a28];
+  for (let k = 0; k < 150; k++) { const x = cx - 88 + rd() * 160, u = Math.pow(rd(), 0.8), y = (hill(x) - 3) * (1 - u) + 1, z = z0 + 28 - u * 16, w = 2.2 + rd() * 2.6, h = 2.4 + rd() * 3.4; Q(x, y, w, h, z, WALLS[(rd() * 5) | 0], 0.95); quad([x + w + 0.3, y + h, z - 0.1], [x - 0.3, y + h, z - 0.1], [x + w * 0.3, y + h + 1.3, z - 0.1], [x + w * 0.7, y + h + 1.3, z - 0.1], 0x52305e, 0.9);
+    const n = 1 + ((rd() * 3) | 0); for (let q = 0; q < n; q++) if (rd() < 0.86) Q(x + 0.35 + rd() * (w - 1.1), y + 0.5 + rd() * (h - 1.5), 0.5, 0.7, z - 0.2, LAMP[(rd() * 4) | 0], 2.6 + rd() * 1.6); }
+  // the castle, gold in its lamps
+  { const x = cx - 20, y = hill(x) - 1.6, z = z0 + 26, G = 0xe8a860, D = 0xa86a44, w = (u, wd, h, col, k = 1.25) => { Q(x + u, y, wd, h, z, col, k); for (let i = 0; i < wd - 0.4; i += 1.1) Q(x + u + i, y + h, 0.6, 0.7, z, col, k); }; w(-9, 18, 5, D); w(-6.5, 13, 7.4, G); w(-9.6, 2.4, 10, G, 1.4); w(7.6, 2.4, 9.4, D); w(-1.6, 3.4, 14, G, 1.5); w(4, 1.8, 11, G, 1.35); for (let i = 0; i < 9; i++) Q(x - 6 + rd() * 12, y + 1 + rd() * 5, 0.5, 0.9, z - 0.2, 0xffe0a0, 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.name = 'd2moon'; return m;
+}
 
 // ================================================================================================ small builders
 /** an arched opening with its stone ring (like room.js arch(), but the arch may be a flattened ellipse: A.rise = its height above the springing) */
@@ -480,36 +503,26 @@ export function buildDiningSet(game, X = {}) {
     bake.push({ p: [x + 0.8, top + 4.5, z - 0.6], c: candle, k: 0.8, rad: 7 }); if (!t.dyn) oven('dining', 'candle', [x + 0.8, top + 4.6, z - 0.6], t.a.length > 3 ? 1.4 : 0.8, { r: 0.8 });
     tables.push(tt);
   }
-  // the long banquet table by the west wall (a family party): trestles, a white cloth hanging half way down its long sides (open
-  // at the ends: the rat runs in under it at one end and out at the other, the whole length between two rows of shoes)
-  { const { x, z0, z1, hw, seatOut, n } = PLAN.long, top = T.TABLE_H, zc = (z0 + z1) / 2, len = z1 - z0, fb = fu[band(zc)], cl = tb[band(zc)], sm = cl;
-    fb.add(GEO.box(hw * 2, 0.7, len), { pos: [x, top - 0.38, zc], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2 });
-    for (let i = 0; i < 6; i++) { const z = z0 + 4 + i * (len - 8) / 5; for (const s of [-1, 1]) fb.add(GEO.cbox(1.0, top - 0.7, 1.0, 0.2), { pos: [x + s * (hw - 0.8), (top - 0.7) / 2, z], c: WOOD_D, c2: WOOD, r: 0.75, tone: 0.2 }); fb.add(GEO.box(hw * 2 - 1.6, 0.9, 0.7), { pos: [x, top - 1.2, z], c: WOOD_D, r: 0.8, tone: 0.2 }); }
-    for (const s of [-1, 1]) fb.add(GEO.box(0.6, 1.3, len - 6), { pos: [x + s * (hw - 0.8), top - 1.35, zc], c: WOOD_D, r: 0.8, tone: 0.2 });
-    const nseg = 30, hem = (i, s) => top - 3.6 - 0.7 * Math.sin(i * 1.3 + s) - 0.4 * Math.sin(i * 0.37 + 2 * s), out = (i, s) => hw + 0.55 + 0.4 * Math.sin(i * 2.1 + s * 1.7);
-    for (let i = 0; i < nseg; i++) {
-      const za = z0 - 0.8 + i * (len + 1.6) / nseg, zb = z0 - 0.8 + (i + 1) * (len + 1.6) / nseg;
-      cl.quad([x - hw - 0.2, top + 0.14, za], [x + hw + 0.2, top + 0.14, za], [x + hw + 0.2, top + 0.14, zb], [x - hw - 0.2, top + 0.14, zb], { c: LINEN, r: 0.8, tone: 0.05, face: [x, 100, zc] });
-      for (const s of [-1, 1]) cl.quad([x + s * (hw + 0.2), top + 0.14, za], [x + s * (hw + 0.2), top + 0.14, zb], [x + s * out(i + 1, s), hem(i + 1, s), zb], [x + s * out(i, s), hem(i, s), za], { c: i % 2 ? LINEN : 0xe6dfd2, r: 0.85, tone: 0.08, split: 0.05, face: [x + s * 100, 8, zc] });
-    }
-    for (const [ze, s] of [[z0 - 0.8, -1], [z1 + 0.8, 1]]) cl.quad([x - hw - 0.2, top + 0.14, ze], [x + hw + 0.2, top + 0.14, ze], [x + hw + 0.3, top - 1.5, ze + s * 0.3], [x - hw - 0.3, top - 1.5, ze + s * 0.3], { c: 0xe6dfd2, r: 0.85, tone: 0.06, face: [x, 8, ze + s * 100] });
-    cl.quad([x - 1.6, top + 0.2, z0 - 0.6], [x + 1.6, top + 0.2, z0 - 0.6], [x + 1.6, top + 0.2, z1 + 0.6], [x - 1.6, top + 0.2, z1 + 0.6], { c: SKIRT, r: 0.85, tone: 0.1, face: [x, 100, zc] });      // a red runner down the middle
-    const tt = { id: 'L', x, z: zc, r: hw, long: true, x0: x - hw, x1: x + hw, z0, z1, rot: 0, dyn: false, seats: [] };
-    for (const s of [1, -1]) for (let i = 0; i < n; i++) {
-      const cz = z0 + 5 + i * (len - 10) / (n - 1), cx = x + s * seatOut, h = -s * PI / 2, who = s > 0 && i === n - 1 ? 'a.mother' : s > 0 && i === n - 2 ? 'a.father' : hash(cx * 0.7, cz * 0.3) < 0.85 ? 'd' : '';
-      if (isActor(who)) dynJobs.push({ id: `L.${tt.seats.length + 1}`, x: cx, z: cz, h }); else chair(fb, cx, cz, h);
-      plateAt(sm, x + s * (hw - 2.2), top + 0.16, cz, i + (s > 0 ? 2 : 0)); glass(sm, x + s * (hw - 1.5), top + 0.16, cz + 2.2, (i + (s > 0 ? 1 : 0)) % 3 !== 0);
-      tt.seats.push({ id: `L.${tt.seats.length + 1}`, x: cx, z: +cz.toFixed(2), a: s > 0 ? PI / 2 : -PI / 2, heading: h, seatY: T.SEAT_TOP, who, actor: isActor(who), role: isActor(who) ? who.slice(2) : '', side: s });
-    }
-    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; candleAt(x, top + 0.2, z, 3, sm); flowers(sm, x + (i % 2 ? 0.6 : -0.6), top + 0.2, z + 7, 1.0); bottleAt(sm, x - 0.5, top + 0.2, z - 6, i); bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); oven('dining', 'under', [x, 7.4, z], 1, { r: 3 }); oven('dining', 'candle', [x, top + 4.6, z], 1.4, { r: 0.8 }); }
+  // the long banquet table beside the aisle (a family party: film/hall.js). Of all this only the trestles stand still, and only they are baked (with the dark
+  // under a table that is not there: the oven sees its cloth, the game never does). The top, the cloths, what is on them and the chairs are the film's.
+  { const { x, z0, z1, hw, seatOut, n, hinge } = PLAN.long, top = T.TABLE_H, zc = (z0 + z1) / 2, len = z1 - z0;
+    for (const z of [z0 + 4, z0 + 26, z0 + 48, hinge - 4]) { const fb = fu[band(z)];
+      for (const s of [-1, 1]) fb.add(GEO.cbox(1.0, top - 0.7, 1.0, 0.2), { pos: [x + s * (hw - 1.1), (top - 0.7) / 2, z], c: WOOD_D, c2: WOOD, r: 0.75, tone: 0.2 });
+      fb.add(GEO.box(hw * 2 - 2.2, 0.9, 0.7), { pos: [x, top - 1.2, z], c: WOOD_D, r: 0.8, tone: 0.2 }); }
+    if (BAKE.raw) { const b = new FB(8); b.add(GEO.box(hw * 2, 0.7, len), { pos: [x, top - 0.38, zc], c: WOOD_D });
+      for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const za = z0 + i * len / 16, zb = z0 + (i + 1) * len / 16; b.quad([x + s * (hw + 0.4), top, za], [x + s * (hw + 0.4), top, zb], [x + s * (hw + 0.9), 1.4, zb], [x + s * (hw + 0.9), 1.4, za], { c: SKIRT, r: 0.9, face: [x + s * 100, 8, zc] }); }
+      b.mesh(makeFacetMaterial({ side: THREE.DoubleSide }), null, { name: 'longGhost', set: 'dining', kind: 'leaf' }); }
+    const tt = { id: 'L', x, z: zc, r: hw, long: true, x0: x - hw, x1: x + hw, z0, z1, rot: 0, dyn: true, seats: [] };
+    for (const s of [1, -1]) for (let i = 0; i < n; i++) { const cz = z0 + 5 + i * (len - 10) / (n - 1), cx = x + s * seatOut; tt.seats.push({ id: `L.${tt.seats.length + 1}`, x: cx, z: +cz.toFixed(2), a: s > 0 ? PI / 2 : -PI / 2, heading: -s * PI / 2, seatY: T.SEAT_TOP, who: 'a', actor: true, role: '', side: s }); }
+    for (let i = 0; i < 3; i++) { const z = z0 + 11 + i * (len - 22) / 2; bake.push({ p: [x, top + 4.5, z], c: candle, k: 0.9, rad: 9 }); oven('dining', 'under', [x, 7.4, z], 1, { r: 3 }); oven('dining', 'candle', [x, top + 4.6, z], 1.4, { r: 0.8 }); }
     for (let z = z0 + 4; z < z1; z += 9) OCC.push([x, z, hw + 1.5]);
     for (let z = z0 + 3; z < z1; z += 9) bake.push({ p: [x, 2.6, z], c: candle, k: 0.8, rad: 12 });      // (v36) the floor's warm bounce under the cloth: the rat and the baby are READ in there
-    blobs.push({ x, y: 0, z: zc, rx: hw + 2.6, rz: len / 2 + 2.5, k: 0.6 });
+    blobs.push({ x, y: 0, z: zc, rx: hw + 2.6, rz: len / 2 + 2.5, k: 0.5 });
     tables.push(tt);
   }
   // ---- along his way: what a busy room leaves about (all static, baked with the rest)
   const napkin = (x, z, a, k = 1) => { cl.push([x, 0.06, z], [0, a, 0], k); cl.quad([-1.3, 0, -1.1], [1.2, 0.02, -1.3], [1.4, 0.3, 0.2], [-1.1, 0.02, 0.9], { c: LINEN, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.quad([-1.1, 0.03, 0.9], [1.4, 0.32, 0.2], [0.9, 0.05, 1.5], [-0.4, 0.04, 1.6], { c: 0xe2dbd0, r: 0.85, tone: 0.1, split: 0.1, face: [0, 100, 0] }); cl.pop(); };
-  for (const [x, z, a] of [[AISLE + 10.5, 348, 0.4], [AISLE - 10, 377, 2.1], [12, PLAN.zB + 10.5, 1.2], [-9, PLAN.zB - 10.2, 4.0], [-24, PLAN.zB + 11, 0.3], [-10, PLAN.zD + 10.5, 2.6], [14, PLAN.zD - 10.4, 5.1], [35, 524, 1.0], [20, 543, 3.3]]) napkin(x, z, a);      // (v73: by the tables' feet, where they were dropped - none of them out beside his lanes, where a white thing on the tiles reads as something in his way)
+  for (const [x, z, a] of [[AISLE + 10.5, 348, 0.4], [-4, 412, 1.2], [-24, 418, 0.3], [-27, 470, 2.6], [44, 505, 5.1], [15, 541, 3.3]]) napkin(x, z, a);      // (v73: by the tables' feet, where they were dropped - none of them out beside his lanes, where a white thing on the tiles reads as something in his way)
   /** a wine cooler on its stand: a silver bucket, ice, the neck of a bottle */
   const cooler = (x, z) => {
     const b = fu[band(z)];
@@ -521,7 +534,7 @@ export function buildDiningSet(game, X = {}) {
     OCC.push([x, z, 2.2]); blobs.push({ x, y: 0, z, rx: 2.6, rz: 2.6, k: 0.5 }); props.coolers.push({ x, z, r: 2.2 });
   };
   const props = { coolers: [], pots: [] };
-  cooler(AISLE - 8.2, 346); cooler(-12, PLAN.zB + 8.5); cooler(PLAN.long.x + 13.5, PLAN.long.z1 + 4); cooler(AISLE + 9.5, 512);
+  cooler(AISLE - 8.2, 335.5); cooler(-19, 338); cooler(-26, 437); cooler(AISLE + 9.5, 512);
   /** a big terracotta pot of bougainvillea */
   const pot = (x, z, s = 1) => {
     const b = fu[band(z)];
@@ -530,10 +543,10 @@ export function buildDiningSet(game, X = {}) {
     for (let i = 0; i < 22; i++) { const a = rd() * TAU, rr = rd() * 3.8 * s, h = (7 + rd() * 6) * s; fo.push([x + Math.cos(a) * rr, h, z + Math.sin(a) * rr], [rd() * 6, rd() * 6, rd() * 6], (0.9 + 0.6 * rd()) * s); fo.quad([0, 0, 0], [0.9, 0.25, 0.5], [0.35, 0.2, 1.3], [-0.6, 0.3, 0.6], { c: PINK[(rd() * 5) | 0], e: 0.3, r: 0.6, tone: 0.25, split: 0.12, face: [0, 10, 0] }); fo.pop(); }
     OCC.push([x, z, 4 * s]); blobs.push({ x, y: 0, z, rx: 4.4 * s, rz: 4.4 * s, k: 0.6 }); props.pots.push({ x, z, r: 4 * s });
   };
-  for (const z of [PIERZ[1], PIERZ[3]]) pot(ARC.x - ARC.hw - 3.2, z, 0.8);
-  pot(X0 + 5, PLAN.zB - 2, 1); pot(X0 + 5, PLAN.zD + 6, 1); pot(AISLE + 19, Z1 - 5, 0.9); pot(AISLE - 24, Z1 - 4.5, 0.8);
-  // the waiters' station on the arcade side, where he turns off the aisle: a dresser with stacked plates, glasses upside down, bottles, folded cloths
-  { const x = ARC.x - ARC.hw - 3.4, z = PLAN.zB - 1.5, b = fu[band(z)];
+  for (const z of [PIERZ[1], PIERZ[4]]) pot(ARC.x - ARC.hw - 3.2, z, 0.8);
+  pot(X0 + 5, 404.5, 1); pot(X0 + 5, 503, 1); pot(AISLE + 19, Z1 - 5, 0.9); pot(AISLE - 21, Z1 - 4.2, 0.75);
+  // the waiters' station against the third pier: a dresser with stacked plates, glasses upside down, bottles, folded cloths
+  { const x = ARC.x - ARC.hw - 3.4, z = PIERZ[2], b = fu[band(z)];
     b.add(GEO.cbox(5.6, 9.6, 17, 0.35), { pos: [x, 4.8, z], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2, jit: 0.06 }); b.add(GEO.box(6.2, 0.6, 17.6), { pos: [x, 9.9, z], c: WOOD, r: 0.6, tone: 0.15 });
     for (let i = 0; i < 3; i++) b.add(GEO.box(0.2, 7.4, 4.9), { pos: [x - 2.85, 4.6, z - 5.6 + i * 5.6], c: 0x3a2416, tone: 0.2 });
     for (let k = 0; k < 2; k++) for (let i = 0; i < 6 - k * 2; i++) sm.add(GEO.cyl(1.7, 1.2, 0.22, 9), { pos: [x - 0.4, 10.3 + i * 0.26, z - 6 + k * 3.9], c: 0xf4efe6, r: 0.25, tone: 0.06 });
@@ -609,11 +622,12 @@ export function buildDiningSet(game, X = {}) {
     { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, rep: 2.2 },
     { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, rep: 3 },
 ]); skyM.name = 'd2sky'; root.add(mirrored(skyM));
-  // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
+  // ------------------------------------------------------------------ OUTSIDE THE DOOR: straight ahead, over a low wall, the full moon beside the lit town on its hill (the owner's picture
+  // of this hall: his way out is in the picture from the first look on). Either side of that the alley he will run out into (src/look/alley.js has the real one): the red house,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
   const street = { facadeZ: Z1 + 76, people: [], lamps: [] };
   { const ab = new FB(881), ard = rng(4407), FZ = street.facadeZ, F = (u, v, d) => [DOOR.uc + u, v, FZ - d], see = [DOOR.uc, 20, Z0], RED = [0x8e3430, 0x9a3c36, 0x822e2c, 0xa24640, 0x883632], BRK = [0x7a4436, 0x8a5040, 0x6a3a30];
-    const inWin = (u, v) => (Math.abs(u + 9) < 7 && v > 17 && v < 39) || (Math.abs(u - 40) < 7 && v > 52 && v < 74) || (Math.abs(u + 52) < 7 && v > 52 && v < 74);
+    const OPEN = [-46, 37], inWin = (u, v) => (u > OPEN[0] && u < OPEN[1]) || (Math.abs(u + 66) < 7 && v > 17 && v < 39) || (Math.abs(u - 52) < 7 && v > 52 && v < 74) || (Math.abs(u + 66) < 7 && v > 52 && v < 74);
     for (let u = -160; u < 160; u += 5.5) for (let v = 0; v < 112; v += 5.5) { if (inWin(u + 2.75, v + 2.75)) continue; const n = hash(Math.floor(u / 16), Math.floor(v / 13), 5) + 0.5 * hash(u, v, 2), old = n > 1.18 || v < 5 + 6 * hash(Math.floor(u / 11), 3); ab.quad(F(u, v, 0), F(u + 5.5, v, 0), F(u + 5.5, v + 5.5, 0), F(u, v + 5.5, 0), { c: old ? BRK[(ard() * 3) | 0] : RED[(hash(Math.floor(u / 33), Math.floor(v / 28)) * 5) | 0], r: 0.95, tone: 0.1, face: see }); }
     const win = (u, v, w, h, lit) => {
       ab.quad(F(u - w / 2, v, -0.6), F(u + w / 2, v, -0.6), F(u + w / 2, v + h, -0.6), F(u - w / 2, v + h, -0.6), { c: lit ? 0xffb860 : 0x1a2040, e: lit ? 2.2 : 0.15, r: 0.4, tone: 0.1, face: see });
@@ -621,16 +635,19 @@ export function buildDiningSet(game, X = {}) {
       for (const sd of [-1, 1]) { ab.push(F(u + sd * (w / 2 + 1), v + h / 2, 0.7), [0, sd * 0.35, 0]); ab.add(GEO.box(w * 0.5, h, 0.7), { pos: [sd * w * 0.27, 0, 0], c: 0x2f6a4a, c2: 0x3a7c58, r: 0.7, tone: 0.12 }); for (let k = 0; k < 9; k++) ab.add(GEO.box(w * 0.4, 0.5, 0.35), { pos: [sd * w * 0.27, -h * 0.42 + k * h * 0.105, -0.45], c: 0x265a3e, r: 0.7, tone: 0.08 }); ab.pop(); }
       if (lit) oven(S1, 'swin', F(u, v + h * 0.5, 1.6), w * h / 300, { r: 4, d: [0, 0, -1, 0] });
     };
-    win(-9, 18, 12, 20, true); win(40, 53, 12, 20, false); win(-52, 53, 12, 20, true);
+    win(-66, 18, 12, 20, true); win(52, 53, 12, 20, false); win(-66, 53, 12, 20, true);
     // the awning (left of the axis as he sees it), its striped cloth
-    for (let i = 0; i < 9; i++) { const u0 = 22 + i * 3.6; ab.quad(F(u0, 45, 0.3), F(u0 + 3.6, 45, 0.3), F(u0 + 3.6, 36, 16), F(u0, 36, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: [DOOR.uc, 200, Z1] }); ab.quad(F(u0, 36, 16), F(u0 + 3.6, 36, 16), F(u0 + 3.6, 33.6, 16), F(u0, 33.6, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: see }); }
+    for (let i = 0; i < 9; i++) { const u0 = 40 + i * 3.6; ab.quad(F(u0, 45, 0.3), F(u0 + 3.6, 45, 0.3), F(u0 + 3.6, 36, 16), F(u0, 36, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: [DOOR.uc, 200, Z1] }); ab.quad(F(u0, 36, 16), F(u0 + 3.6, 36, 16), F(u0 + 3.6, 33.6, 16), F(u0, 33.6, 16), { c: i % 2 ? 0xe8dcc8 : 0xa82a26, r: 0.9, tone: 0.06, face: see }); }
     // pipes, a lantern, washing, a crate of empties and a bin under the wall
-    for (const [u, c, r] of [[61, 0xa8623a, 0.8], [64.4, 0x9aa0a8, 1.2], [67.8, 0xc8a030, 0.7], [-78, 0x9aa0a8, 1.2]]) { ab.add(GEO.cyl(r, r, 110, 6), { pos: F(u, 55, 1.6), c, m: c === 0xc8a030 ? 0 : 0.8, r: 0.45, tone: 0.12 }); for (let v = 10; v < 108; v += 19) ab.add(GEO.box(r * 3.2, 0.9, 1.2), { pos: F(u, v, 0.9), c: 0x2a2a30, m: 0.5, r: 0.5, tone: 0.1 }); }
-    for (const [u, v] of [[-30, 40], [96, 42]]) { const q = F(u, v, 5); ab.add(GEO.box(0.5, 0.5, 5.2), { pos: F(u, v + 3, 2.4), ...IRON }); ab.add(GEO.cyl(1.4, 1.0, 3.6, 6, true), { pos: q, c: 0xffc070, e: 3, r: 0.6, tone: 0.2 }); ab.add(GEO.ico(0.6, 0), { pos: q, c: 0xffe0a8, e: 12, tone: 0.05 }); ab.add(GEO.cone(2.2, 1.8, 6), { pos: [q[0], q[1] + 2.6, q[2]], ...IRON }); oven(S1, 'street', q, 1, { r: 1.2 }); rays.glow(q, 16, wc, 0.24); rays.glow(q, 4, lin(0xffd090), 0.4); }
+    for (const [u, c, r] of [[78, 0xa8623a, 0.8], [81.4, 0x9aa0a8, 1.2], [84.8, 0xc8a030, 0.7], [-88, 0x9aa0a8, 1.2]]) { ab.add(GEO.cyl(r, r, 110, 6), { pos: F(u, 55, 1.6), c, m: c === 0xc8a030 ? 0 : 0.8, r: 0.45, tone: 0.12 }); for (let v = 10; v < 108; v += 19) ab.add(GEO.box(r * 3.2, 0.9, 1.2), { pos: F(u, v, 0.9), c: 0x2a2a30, m: 0.5, r: 0.5, tone: 0.1 }); }
+    for (const [u, v] of [[-50, 40], [41, 42]]) { const q = F(u, v, 5); ab.add(GEO.box(0.5, 0.5, 5.2), { pos: F(u, v + 3, 2.4), ...IRON }); ab.add(GEO.cyl(1.4, 1.0, 3.6, 6, true), { pos: q, c: 0xffc070, e: 3, r: 0.6, tone: 0.2 }); ab.add(GEO.ico(0.6, 0), { pos: q, c: 0xffe0a8, e: 12, tone: 0.05 }); ab.add(GEO.cone(2.2, 1.8, 6), { pos: [q[0], q[1] + 2.6, q[2]], ...IRON }); oven(S1, 'street', q, 1, { r: 1.2 }); rays.glow(q, 16, wc, 0.24); rays.glow(q, 4, lin(0xffd090), 0.4); }
     { const y = 66, n = 11; for (let i = 0; i < n; i++) { const u = -44 + i * 8, sag = 3 * Math.sin(i / (n - 1) * PI), w = 3 + 3 * hash(i, 9), h = 7 + 5 * hash(i, 4), z = Z1 + 40; ab.quad([DOOR.uc + u, y - sag, z], [DOOR.uc + u + w, y - sag, z], [DOOR.uc + u + w, y - sag - h, z + 0.6], [DOOR.uc + u, y - sag - h, z + 0.4], { c: [0xe8e0d4, 0x9ab0c8, 0xd89a8a, 0xf0e8d8][i % 4], r: 0.9, tone: 0.08, face: see }); } ab.add(GEO.box(100, 0.16, 0.16), { pos: [DOOR.uc, 65.4, Z1 + 40], c: 0x1c1a20, tone: 0 }); }
-    ab.add(GEO.cbox(9, 6, 7, 0.3), { pos: F(20, 3, 5), rot: [0, 0.2, 0], c: 0x2a6a3a, r: 0.6, tone: 0.15 }); ab.add(GEO.cyl(4, 3.6, 10, 10), { pos: F(-34, 5, 6), c: 0x3a4a3a, r: 0.5, tone: 0.12 }); ab.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: F(-34, 10.3, 6), c: 0x2a3a2a, r: 0.5 });
+    for (let u = OPEN[0]; u < OPEN[1]; u += 8.3) { ab.add(GEO.cbox(8.2, 7.4, 3.2, 0.5), { pos: F(u + 4.15, 3.7, 1.6), c: STONE[(ard() * 5) | 0], r: 0.95, tone: 0.16, jit: 0.2 }); ab.add(GEO.cbox(8.3, 1.2, 4.2, 0.3), { pos: F(u + 4.15, 7.9, 1.6), c: STONE[(ard() * 5) | 0], r: 0.9, tone: 0.14, jit: 0.15 }); }
+    for (const s of [-1, 1]) { const u = s < 0 ? OPEN[0] : OPEN[1]; for (let v = 0; v < 112; v += 5.5) ab.quad(F(u, v, 0), F(u, v, -14), F(u, v + 5.5, -14), F(u, v + 5.5, 0), { c: RED[(ard() * 5) | 0], r: 0.95, tone: 0.1, face: [DOOR.uc, v, FZ + 7] }); }
+    ab.add(GEO.cbox(9, 6, 7, 0.3), { pos: F(46, 3, 5), rot: [0, 0.2, 0], c: 0x2a6a3a, r: 0.6, tone: 0.15 }); ab.add(GEO.cyl(4, 3.6, 10, 10), { pos: F(-52, 5, 6), c: 0x3a4a3a, r: 0.5, tone: 0.12 }); ab.add(GEO.cyl(4.3, 4.3, 0.8, 10), { pos: F(-52, 10.3, 6), c: 0x2a3a2a, r: 0.5 });
     const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(mirrored(sMesh)); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
   }
+  root.add(mirrored(moonTown(DOOR.uc, Z1)));
   const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, mirrored(fl2.mesh));
   const bl = new Blobs(blobs); bl.mesh.name = 'd2blobs'; root.add(bl.mesh);
   rays.mesh.name = 'd2rays';
@@ -647,6 +664,8 @@ export function buildDiningSet(game, X = {}) {
     m.position.set(x, o.y || 0, z); m.rotation.y = h; m.userData.home = { x, y: o.y || 0, z, h }; root.add(m); return m;
   };
   const dyn = {
+    /** fn(b, kit): anything, built at world (x, z) turned h -> a mesh of its own with its origin there. o: { ds: both sides, cast, y, name } */
+    of: (fn, x = 0, z = 0, h = 0, o = {}) => dynOf((b) => fn(b, { chair, glass, flowers, plateAt, bottleAt, drape, hash, GEO, WOOD, WOOD_D, WOOD_L, LINEN, SKIRT, SKIRT_L, GILT, BRASS, VELVET, VELVET_L, IRON, PINK, leaf }), x, z, h, o),
     chairs: Object.fromEntries(dynJobs.map((j) => [j.id, dynOf((b) => chair(b, j.x, j.z, j.h), j.x, j.z, j.h, { cast: true, name: 'd2chair' })])),
     /** a loose chair anywhere (x, z, heading) */
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h), x, z, h, { cast: true, name: 'd2chair' }),
