@@ -17,6 +17,11 @@ def one(name):
     r = wardrobe.make({**cast.CAST[name], 'name': name}); os.makedirs(PARTS, exist_ok=True); pickle.dump(r, open(os.path.join(PARTS, name + '.tmp'), 'wb')); os.replace(os.path.join(PARTS, name + '.tmp'), os.path.join(PARTS, name + '.pkl'))
 
 
+def pal(r):
+    """the colours of the clothes somebody wears on a shared body, where they differ from the owner's"""
+    o = pickle.load(open(os.path.join(PARTS, r['share'] + '.pkl'), 'rb')); used = {o['mats'][int(m)] for l in o['body']['lods'] for m in l.M}; return {m: '%06x' % r['col'][m][0] for m in sorted(used) if m in r['col'] and r['col'][m][0] != o['col'][m][0]}
+
+
 def write(names, out):
     from pack import Pack, four
     import numpy as np, portrait as PT
@@ -25,16 +30,17 @@ def write(names, out):
         f = os.path.join(PARTS, n + '.pkl')
         if not os.path.exists(f): print('missing:', n); continue
         r = pickle.load(open(f, 'rb')); I = {b: i for i, b in enumerate(r['names'])}; tri = []
-        for kind in ('body', 'head'):
+        for kind in ('body', 'head') if not r.get('share') else ('head',):                    # (share: this head sits on somebody else's body)
             a = r[kind]; L = a['lods']; used = sorted({int(m) for l in L for m in np.unique(l.M)}); new = {m: i for i, m in enumerate(used)}; bones = r['bones'] if kind == 'body' else [(b, None, [0, 0, 0], [0, 0, 0]) for b in ('chest', 'neck', 'head', 'hairB')]
             for l in L:
                 l.M = np.array([new[int(m)] for m in l.M]); 
                 if kind == 'head': l.A['W'] = l.A['W'][:, [I[b[0]] for b in bones]]
             kinds = dict(skin=1, hair=2, cloth=0, hard=3); mats = [[r['mats'][m], '%06x' % r['col'][r['mats'][m]][0], r['col'][r['mats'][m]][1], r['col'][r['mats'][m]][2], kinds[r['col'][r['mats'][m]][3]]] for m in used]
-            ao = [np.clip(x, 0, 1) for x in a['ao']]; extra = dict(eyes=a['eyes'], iris=r['eye'], **({'mien': r['mien']} if r.get('mien') else {}), **({'stub': r['stub']} if r.get('stub') else {}), hb=[round(x, 4) for x in a['hb']], **({'hair': [round(float(x), 3) for x in a['hair']]} if a.get('hair') is not None else {})) if kind == 'head' else dict(scale=r['scale'], **({'stub': r['stub']} if r.get('stub') else {})); lods = L
+            ao = [np.clip(x, 0, 1) for x in a['ao']]; extra = dict(eyes=a['eyes'], iris=r['eye'], **({'mien': r['mien']} if r.get('mien') else {}), **({'stub': r['stub']} if r.get('stub') else {}), hb=[round(x, 4) for x in a['hb']], **({'on': r['share'], 'pal': pal(r), **({'off': r['off']} if r.get('off') else {})} if r.get('share') else {}), **({'hair': [round(float(x), 3) for x in a['hair']]} if a.get('hair') is not None else {})) if kind == 'head' else dict(scale=r['scale'], **({'stub': r['stub']} if r.get('stub') else {})); lods = L
             if kind == 'head': L[2].A['S'] = np.zeros_like(L[2].A['S'])
             s0 = P.off; P.part(kind + '.' + n, bones, mats, lods, PT.NAMES if kind == 'head' else (), ao, **extra); tri.append([len(l.F) for l in L]); tot[kind + '.' + n] = P.off - s0
-        print(f'{n:12s} hi {tri[0][0] + tri[1][0]:5d}  mid {tri[0][1] + tri[1][1]:5d}  lo {tri[0][2] + tri[1][2]:5d}   raw {(tot["body." + n] + tot["head." + n]) / 1000:.0f} kB')
+        if r.get('share'): tri.insert(0, [len(l.F) for l in pickle.load(open(os.path.join(PARTS, r['share'] + '.pkl'), 'rb'))['body']['lods']])
+        print(f'{n:12s} hi {tri[0][0] + tri[1][0]:5d}  mid {tri[0][1] + tri[1][1]:5d}  lo {tri[0][2] + tri[1][2]:5d}   raw {(tot.get("body." + n, 0) + tot["head." + n]) / 1000:.0f} kB' + (f"   (body: {r['share']})" if r.get('share') else ''))
     a, b = P.save(out); print(f'{out}: {a / 1e6:.2f} MB, gzip {b / 1e6:.3f} MB, {len(P.parts)} parts')
 
 

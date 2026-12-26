@@ -97,18 +97,6 @@ person('handB', head=dict(base=man(muscle=.35, weight=.25, age=(('young', .85), 
 
 
 # ------------------------------------------------------------------------------------------------------------------------- the hall
-def wear_lady(T, O, p):
-    y = T.P[:, 1]; nk = T.W0['neck'][1, 3]; at = T.armt(); bo = T.bodice(); legs = T.skin([T.HIP - 4.4 - y]); sk = T.hang([T.skin([T.HIP + 1.2 - y, .4 - np.where(at > 0, 1, 0)])], 'dress', T.belt - .25, T.HIP - 7.6, 0, 360, cols=48, wrap=True, folds=[(a, .7 + .3 * (i % 2)) for i, a in enumerate(range(8, 360, 33))], depth=.8, width=.85, flare=1.2, cen=(0, 0))
-    O.add('bodice', bo, 600, 200, 60); O.add('skirt', sk, 700, 300, 110); O.add('sash', T.sash([bo], 'ruffle', T.belt - .2, .6, gap=.08), None, 50, 0); O.add('frill', [T.flounce(S, 'ruffle') for S in 'LR'], None, 130, 40); O.small('chain', T.necklace()); shoes = join(both(lambda S: T.shoe(S, upper='shoe', lace=None, W=.86, L=.95, heel=.3))); O.add('shoes', shoes, None, 220, 60)
-    O.add('skin', T.hide(T.skin([nk + .45 - y, np.where(at > .3, 1.0, y - (T.W0['shL'][1, 3] - 2.6))]), [bo]), 1700, 520, 170); O.add('legs', T.hide(legs, [shoes], .5), 380, 140, 40)
-
-person('lady', head=dict(base=woman(), soft=8, size=4.35, faces=dict(locks=(.72, .3, .12)),
-        feat={'head/head-invertedtriangular': .5, 'head/head-oval': .3, 'eyebrows/eyebrows-trans-up': 1.6, 'eyes/eye-bag-decr': 1, 'nose/nose-scale-vert-decr': .5, 'nose/nose-point-up': .4, 'nose/nose-base-up': .1, 'nose/nose-scale-horiz-decr': .1, 'nose/nose-point-width-incr': .9, 'nose/nose-scale-depth-decr': .5, 'nose/nose-curve-concave': .3, 'nose/nose-flaring-decr': .5, 'cheek/cheek-volume-incr': .8, 'cheek/cheek-trans-up': .3, 'chin/chin-width-decr': .8, 'chin/chin-height-decr': .5, 'mouth/mouth-lowerlip-volume-incr': .5, 'mouth/mouth-upperlip-volume-incr': .4, 'mouth/mouth-angles-up': 1.0, 'mouth/mouth-scale-horiz-incr': .5, 'ears/ear-scale-decr': .4},
-        eye=dict(bag=0, k=1.58, dx=.055, dy=-.01, dz=.03, up=35, lo=23, inn=44, out=50, tilt=5, apexU=.1), ops=[level('brow', 'crown', 1.08, 1.05), squash('subnasale', 'nasion', .84), grow('nosetip', (.2, .16, .25), (1.2, 1.15, 1.0))],
-        spec=dict(scalp=dict(pts=((0, 43), (25, 41), (42, 34), (54, 22), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.2, edge=10, groove=.2), brow=brow([(-33, 44, .85, .85), (-13, 52, 1.0, 1.0), (15, 58.5, 1.0, .95), (43, 57, .7, .7), (69, 44, .18, .2)], .15, .11), lash=LASH_W, locks=ST.lady, blushk=1.0, amp=dict(smile=1.45, ee=1.15)), mien=dict(smile=.4, browUpL=.15)),
-    rig=dict(shx=2.35, up=3.95, fore=3.7, hipx=1.5, hand=.88), look=dict(torso=((-.25, .98, 1), (0, 1, 1), (.42, .84, .9), (.75, .95, 1), (1, .95, .95))), wear=wear_lady,
-    col=dict(skin=0xe8bca4, lip=0xc44648, hair=0x4e2e22, hair2=0x70442e, brow=0x38221c, petal=0xc42232, dress=0xb01c30, ruffle=0xba1828, shoe=0x78101c), iris=dict(iris=0x2c1a10))
-
 
 # ------------------------------------------------------------------------------------------------------------------------- the kitchen
 OLD = lambda k: (('young', 1 - k), ('old', k))

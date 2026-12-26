@@ -13,8 +13,8 @@ MAT = dict(
     skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), gum=(0xd07c78, .42, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
     hair=(0x3c2822, .5, 0, 'hair'), hair2=(0x5a3c2c, .5, 0, 'hair'), beard=(0x3c2822, .55, 0, 'hair'), brow=(0x32221e, .55, 0, 'hair'), lash=(0x221818, .6, 0, 'cloth'), white=(0xf4eee6, .3, 0, 'hard'), iris=(0x2a1810, .25, 0, 'hard'),
     shirt=(0xe6e0d6, .85, 0, 'cloth'), collar=(0xeee9e0, .85, 0, 'cloth'), cuff=(0xeee9e0, .85, 0, 'cloth'), jacket=(0xe6e0d6, .85, 0, 'cloth'), vest=(0x2a2a32, .8, 0, 'cloth'), trousers=(0x33333d, .85, 0, 'cloth'), apron=(0x8e1c2c, .85, 0, 'cloth'), string=(0x8e1c2c, .85, 0, 'cloth'),
-    dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), ribbon=(0xa02438, .7, 0, 'cloth'), skirt=(0x5c3050, .85, 0, 'cloth'), stocking=(0x4a3440, .7, 0, 'cloth'), lapel=(0x2a2c38, .8, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
-    shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), lace=(0x8c8074, .8, 0, 'cloth'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
+    dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), ribbon=(0xa02438, .7, 0, 'cloth'), skirt=(0x5c3050, .85, 0, 'cloth'), stocking=(0x4a3440, .7, 0, 'cloth'), lapel=(0x2a2c38, .8, 0, 'cloth'), linen=(0xece5da, .85, 0, 'cloth'), shawl=(0x6a4a5a, .9, 0, 'cloth'), napkin=(0xf0eae0, .85, 0, 'cloth'), lace=(0x8c8074, .8, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
+    shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
 BUDGET = (10000, 3570, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
@@ -43,11 +43,11 @@ def lift(m, under, gap=.03, whole=False, up=.8, soft=3):
     m.V = m.V + D * L[:, None]; return m
 
 
-THIN = ('apron', 'bib', 'tail', 'straps', 'kerchief', 'towel', 'frill', 'frills', 'bow at the back', 'buttons')      # cloth with two sides: nothing to push out
+THIN = ('shawl', 'napkin', 'apron', 'bib', 'tail', 'straps', 'kerchief', 'towel', 'frill', 'frills', 'bow at the back', 'buttons')      # cloth with two sides: nothing to push out
 FAR = ('collar', 'chest', 'bow', 'straps', 'towel', 'neck')                    # small pieces the far model must not lose
-WEIGH = {'collar': 3, 'shoes': 3, 'clogs': 3, 'trousers': .35, 'trunk': 2, 'apron': 3, 'bib': 2, 'kerchief': 5, 'bow at the back': 4, 'turnups': 2, 'skirt': 2, 'bodice': 2}
-OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls'), 'trousers': ('vest', 'apron'), 'vest': ('apron', 'sash')}                   # what lies on what, where nobody has said so
-LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 60, 'turnups': 32, 'rolls': 40, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
+WEIGH = {'collar': 3, 'shoes': 3, 'clogs': 3, 'trousers': .35, 'trunk': 2, 'apron': 3, 'bib': 2, 'kerchief': 5, 'bow at the back': 4, 'turnups': 2, 'skirt': 2, 'bodice': 2, 'tie': 3}
+OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls', 'napkin'), 'dress': ('shawl', 'sash'), 'jacket': ('collar', 'tie'), 'trousers': ('vest', 'apron'), 'vest': ('apron', 'sash')}                   # what lies on what, where nobody has said so
+LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 60, 'turnups': 32, 'rolls': 40, 'tie': 8, 'napkin': 20, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
 
 
 class Outfit:
@@ -133,4 +133,4 @@ def make(q, log=print):
     if 'iris' not in q.get('col', {}): a = q.get('iris', {}).get('iris', 0x4a2d16); col['iris'][0] = sum(int(((a >> b) & 255) * .5 + 10) << b for b in (16, 8, 0))
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
     log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: (v[0], v[2]) for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)
-    return dict(name=q['name'], body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0))
+    return dict(name=q['name'], body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0), share=q.get('share'), off=list(q.get('off', ())))

@@ -238,6 +238,7 @@ class Portrait:
             ms[k] = m
         B = {}
         for x in G.get('bits', ()): B.setdefault(int(x.M[0]), []).append(x)
+        for l in s.farhat or (): B.pop(mat(l[2]), None)                                    # (spectacles have a far model of their own)
         fl = B.pop(mat('petal'), []); o += sorted((far.blossom(fl[i:i + 15]) for i in range(0, len(fl) - 14, 15)), key=lambda q: -np.ptp(q.V, 0).max())[:3]          # (the three largest flowers)
         o += [thin(join(x), max(8, min(26, sum(len(y.F) for y in x)))) for x in B.values()]; left = max(36 if s.farhat else 80, left - sum(len(x.F) for x in o)); n = far.share(ms, left, 30) if ms else {}
         return o + [far.refit(thin(m, n[k], borderw=6), m, 3, .10) for k, m in ms.items()]
