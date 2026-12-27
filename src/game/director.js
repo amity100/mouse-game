@@ -145,6 +145,7 @@ export class Director {
     // A WIDE SCREEN (a computer): the chase is shot lower and from a little farther back, and the lens looks ahead instead of down, so that the whole room stands over him: arches, lamps, people
     { const w = c.aspect > 1 ? smooth((c.aspect - 1) / 0.45) * (this.chase ? 1 : 0) : 0; this.wideK = this.cutFrame || this.wideK === undefined ? w : damp(this.wideK, w, 5, realDt);
       if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); py = Math.max(py, fy + this.over(px, pz) * q); const m = this.overMen(px, pz); this.menY = this.cutFrame || this.menY === undefined ? m : damp(this.menY, m, m > this.menY ? 14 : 3.5, realDt); py = Math.max(py, this.menY * q); } else this.menY = 0; }      // (lift: where the scene takes the lens over something, it goes over it here too)
+    if (this.wallZ !== undefined) pz = Math.max(pz, this.wallZ);          // (a wall behind him: the lens never goes back into it)
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);

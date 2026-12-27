@@ -282,7 +282,7 @@ def full(under=.10, thick=.24, chin=.26, k=8, line=((0, .52), (.2, .50), (.32, .
 
 
 SUITED = dict(rig=dict(shx=2.95, hipx=1.42, thigh=5.95, shin=5.75, spine=1.38, chest=3.45, neck=3.6, neckL=1.4, up=4.4, fore=4.1, hand=1.04), look=dict(torso=((-.25, .92, .96), (0, .90, .95), (.42, .88, .94), (.8, 1.04, 1.04), (1, 1.05, 1.02))), wear=wear_suit)
-SUIT_COL = dict(jacket=0x4a4e78, lapel=0x5c618e, linen=0xece5da, tie=0x6a2c4a, trousers=0x5a5c76, sock=0x6a3044, button=0x1c1c26, **LEATHER)
+SUIT_COL = dict(jacket=0x423c46, lapel=0x534a56, linen=0xece5da, tie=0x7a2436, trousers=0x4c4448, sock=0x6a3044, button=0x1c1c26, **LEATHER)
 
 
 person('gent', head=dict(base=man(muscle=.5, weight=.42), soft=4, size=4.35, faces=dict(faces=(2300, 720, 250), total=(4200, 1330, 400)),
@@ -302,13 +302,13 @@ person('elder', share='gent', head=dict(base=man(muscle=.5, weight=.55, age=OLD(
         feat={'head/head-rectangular': .3, 'head/head-square': .3, 'eyebrows/eyebrows-trans-up': .3, 'nose/nose-scale-vert-incr': .2, 'nose/nose-scale-depth-incr': .9, 'nose/nose-hump-incr': .7, 'nose/nose-point-width-incr': .7, 'nose/nose-volume-incr': .3, 'chin/chin-prominent-incr': .4, 'chin/chin-width-incr': .4, 'cheek/cheek-bones-incr': .7, 'cheek/cheek-volume-incr': .3, 'eyes/eye-bag-incr': .3, 'ears/ear-scale-incr': .7},
         eye=eye(1.32, dx=.045, up=25, lo=16, tilt=-3, bag=.7), ops=[level('brow', 'crown', 1.02, 1.0)],
         spec=dict(scalp=dict(pts=((0, 58), (14, 60), (28, 55), (42, 42), (54, 24), (62, 6), (72, -8), (82, -6), (88, 8), (98, 12), (108, 0), (118, -20), (150, -31), (180, -33)), vol=.16, edge=11, groove=.18), brow=brow([(-40, 38, 1.0, 1.1), (-15, 46, 1.25, 1.35), (16, 52, 1.2, 1.3), (45, 51, .95, 1.0), (72, 38, .35, .4)], .22, .20), lash=LASH_M, locks=silver, beard=full(), bound=[tache(x=.80, k=1.12, up=.02, y=-.02)], blushk=1.35, amp=dict(smile=1.4)), mien=dict(smile=.40, squint=.12, browUp=.12)),
-    **SUITED, col=dict(skin=0xdba88a, lip=0xb4685a, hair=0xd6d0ca, hair2=0xa9a19e, beard=0xdedad4, brow=0x5c5452, **{**SUIT_COL, 'jacket': 0x524b5e, 'lapel': 0x655d70, 'tie': 0xa02434, 'trousers': 0x5a3640}), iris=dict(iris=0x4a3a28))
+    **SUITED, col=dict(skin=0xdba88a, lip=0xb4685a, hair=0xd6d0ca, hair2=0xa9a19e, beard=0xdedad4, brow=0x5c5452, **{**SUIT_COL, 'jacket': 0x4a4246, 'lapel': 0x5c5254, 'tie': 0xa02434, 'trousers': 0x4c3a3c}), iris=dict(iris=0x4a3a28))
 
 person('manHat', share='gent', head=dict(base=man(muscle=.45, weight=.40, age=OLD(.28)), soft=4, size=4.35, faces=dict(faces=(2200, 700, 240), total=(4100, 1270, 400)),
         feat={'head/head-oval': .5, 'head/head-scale-horiz-decr': .5, 'eyebrows/eyebrows-trans-up': .5, 'nose/nose-scale-vert-incr': .8, 'nose/nose-scale-depth-incr': 1.1, 'nose/nose-hump-incr': 1.1, 'nose/nose-point-down': .5, 'nose/nose-width1-decr': .3, 'chin/chin-prominent-decr': .1, 'chin/chin-width-decr': .5, 'chin/chin-height-incr': .3, 'cheek/cheek-bones-incr': .8, 'cheek/cheek-volume-decr': .8, 'ears/ear-scale-incr': .7},
         eye=eye(1.34, dx=.04, up=24, lo=18, tilt=0, bag=.7), ops=[level('brow', 'crown', 1.0, .98)],
         spec=dict(scalp=dict(pts=UNDER, vol=.14, edge=10, groove=.12), brow=brow([(-38, 41, 1.0, 1.0), (-14, 50, 1.2, 1.1), (17, 55, 1.05, 1.0), (45, 51, .8, .8), (70, 38, .25, .3)], .18, .15), lash=LASH_M, locks=lambda p: W.below(p, top=22, bottom=-14, n=6, w=.40, t=.26, lift=.20, flick=.22, seed=4) + W.fore(p, el=40, n=3, span=(-34, 24), w=.26, l=10) + fedora(p), bound=[CHEVRON], stubble=.8, blushk=.9, amp=dict(smile=1.4)), mien=dict(smile=.20, browUpL=.35)),
-    **SUITED, col=dict(skin=0xd6a486, lip=0xae6858, hair=0x2c1f1e, hair2=0x43302a, beard=0x3a2a26, brow=0x2a1d1b, stubble=0x2c3448, hat=0x6a5a4e, band=0x3a2430, **{**SUIT_COL, 'jacket': 0x5a657e, 'lapel': 0x6a758e, 'tie': 0xb0803a, 'trousers': 0x4a4650}), iris=dict(iris=0x44301c))
+    **SUITED, col=dict(skin=0xd6a486, lip=0xae6858, hair=0x2c1f1e, hair2=0x43302a, beard=0x3a2a26, brow=0x2a1d1b, stubble=0x2c3448, hat=0x6a5a4e, band=0x3a2430, **{**SUIT_COL, 'jacket': 0x66564c, 'lapel': 0x786658, 'tie': 0xb0803a, 'trousers': 0x4a4244}), iris=dict(iris=0x44301c))
 
 
 # ------------------------------------------------------------------------------------------------------------------ the ladies
@@ -414,7 +414,7 @@ person('youth', share='waiterT', off=('apron', 'string', 'bow'), head=dict(base=
         eye=eye(1.46, dx=.045, up=31, lo=20, tilt=3, bag=.1), ops=[level('brow', 'crown', 1.02, 1.0)],
         spec=dict(scalp=dict(pts=((0, 46), (16, 47), (32, 45), (46, 36), (55, 21), (62, 4), (72, -4), (82, -4), (88, 8), (98, 12), (108, 2), (118, -18), (150, -28), (180, -30)), vol=.18, edge=12, groove=.15), brow=brow([(-36, 41, 1.0, .95), (-13, 49, 1.15, 1.05), (16, 55, 1.05, 1.0), (45, 53, .75, .75), (69, 41, .2, .25)], .17, .13), lash=dict(size=.5, wing=.0, thick=.7), locks=quiff, blushk=1.2, stubble=.12, amp=dict(smile=1.5)), mien=dict(smile=.35, browUpL=.25)),
     rig=CAST['waiterT']['rig'], look=CAST['waiterT']['look'], wear=wear_tray,
-    col=dict(CAST['waiterT']['col'], skin=0xddae90, lip=0xb8705f, hair=0x3a2620, hair2=0x5c3c2e, brow=0x2c1c18, stubble=0x3a4252, vest=0x505a7a, trousers=0x665e6c, shirt=0xe8e1d6), iris=dict(iris=0x46301c))
+    col=dict(CAST['waiterT']['col'], skin=0xddae90, lip=0xb8705f, hair=0x3a2620, hair2=0x5c3c2e, brow=0x2c1c18, stubble=0x3a4252, vest=0x5e3a4c, trousers=0x5a5054, shirt=0xe8e1d6), iris=dict(iris=0x46301c))
 
 
 # ------------------------------------------------------------------------------------------------------------------ the round uncle
@@ -502,4 +502,4 @@ person('nonna', head=dict(base=woman(age=OLD(.80), weight=.8), soft=6, size=4.3,
         eye=dict(bag=.5, k=1.34, dx=.05, dy=-.01, dz=.03, up=27, lo=18, inn=44, out=50, tilt=-3, apexU=.05), ops=[level('brow', 'crown', 1.02, 1.0), grow('nosetip', (.24, .20, .28), (1.2, 1.15, 1.05))],
         spec=dict(scalp=dict(pts=((0, 48), (25, 46), (42, 38), (54, 24), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.16, edge=10, groove=.2), brow=brow([(-34, 43, .8, .85), (-13, 51, 1.0, 1.0), (15, 57, .95, .95), (43, 54, .7, .7), (68, 42, .2, .22)], .13, .11), lash=dict(size=.6, wing=.4), blushk=1.7, amp=dict(smile=1.4), locks=silverbun), mien=dict(smile=.50, squint=.12, browUp=.15)),
     rig=dict(shx=2.50, hipx=1.55, thigh=4.95, shin=4.75, spine=1.3, chest=3.1, neck=3.25, neckL=1.15, up=3.8, fore=3.5, hand=.88, belly=(0, .3, 1.7)), look=dict(torso=((-.25, 1.18, 1.14), (0, 1.16, 1.18), (.42, 1.08, 1.18), (.75, 1.10, 1.18), (1, 1.0, 1.0)), arm=1.04), wear=wear_nonna,
-    col=dict(skin=0xe0b098, lip=0xb8605a, hair=0xc9c3bd, hair2=0xa39c98, brow=0x8a827e, dress=0x624468, shawl=0x56747a, linen=0xeee7dc, steel=(0xd2a850, .30, .85, 'hard'), stocking=0x6a5660, shoe=(0x34262a, .34, 0, 'hard'), sole=(0x2a2020, .55, 0, 'hard'), welt=(0x4a342c, .5, 0, 'hard')), iris=dict(iris=0x5a4028))
+    col=dict(skin=0xe0b098, lip=0xb8605a, hair=0xc9c3bd, hair2=0xa39c98, brow=0x8a827e, dress=0x54384a, shawl=0x8c5a50, linen=0xeee7dc, steel=(0xd2a850, .30, .85, 'hard'), stocking=0x6a5660, shoe=(0x34262a, .34, 0, 'hard'), sole=(0x2a2020, .55, 0, 'hard'), welt=(0x4a342c, .5, 0, 'hard')), iris=dict(iris=0x5a4028))

@@ -2,7 +2,7 @@
 // and the painted view through the window. Everything is additive cards + a few shader lines: cheap enough for a phone.
 import * as THREE from 'three';
 import { rng } from './facet.js';
-import { MIRROR_LAYER } from './floor.js';
+import { MIRROR_LAYER, FLOOR } from './floor.js';
 
 const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -230,15 +230,29 @@ export const townTexture = (n) => TOWN[n] || null;
 export async function loadTown(url) { await Promise.all(['gold', 'night', 'art', 'hill'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
 /** what the floors' mirror sees of every flame and lamp: a bright upright card (nobody else sees it). A flame itself is a thread two pixels wide in the small mirror; in the pictures every candle draws a long
  *  yellow streak on the glazed floor. list = [{ x, y, z, w, h, c }] (y: the foot of the light) */
-export const LAMP_PAST = { value: 0.42 };
 export function lampCards(list) {
   const P = [], C = [], I = []; let n = 0; for (const q of list) { const w = (q.w ?? 0.9) / 2, h = q.h ?? 2.6, c = q.c || [9, 4.3, 1.15]; for (const [dx, dz] of [[w, 0], [0, w]]) { P.push(q.x - dx, q.y, q.z - dz, q.x + dx, q.y, q.z + dz, q.x + dx, q.y + h, q.z + dz, q.x - dx, q.y + h, q.z - dz); for (let i = 0; i < 4; i++) C.push(...c); I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide });
-  // The table a candle stands on, and whatever else is beyond `past` of the way to it, does not hide it from the floor: in the pictures (art/targets/p1, p2) the whole floor is full of their gold.
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uPast = LAMP_PAST; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPast;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q = projectionMatrix * vec4(mvPosition.xyz * uPast, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }'); };
-  mat.customProgramCacheKey = () => 'lampCards';
-  const m = new THREE.Mesh(g, mat); m.layers.set(MIRROR_LAYER); m.name = 'lampCards'; m.userData.mirrorOnly = true; return m;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.layers.set(MIRROR_LAYER); m.name = 'lampCards'; m.userData.mirrorOnly = true; return m;
+}
+/** THE GOLD IN THE FLOOR. In the pictures (art/targets/p1, p2) every candle, near and far, draws its own thin column of golden dashes on the glazed tiles, right to the far end of the hall. That is not left to chance: the
+ *  lights are written into the fourth channel of the mirror (nobody else uses it), and the tiles' shader draws the columns from it (src/look/floor.js: uL1..uL3). list = [{ x, y, z, k, w, lo }]: a flame at y; k: how strong; w: how wide; lo: how far down its
+ *  strip reaches (default 2: a dull floor draws a light out towards its foot). past: what is nearer than this part of the way hides a light from the floor, a table's edge beyond it does not */
+export const GOLD = { size: { value: new THREE.Vector4(0.9, 0.003, 2.0, 0.5) } };          // half a strip's width, what it grows by with the distance; how far it reaches over the flame (in widths); how strong it is at its foot
+if (typeof window !== 'undefined') window.__GOLD = GOLD;
+const ALPHA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor };
+export function goldCards(list, past = 0.42) {
+  const P = [], O = [], K = [], I = []; let n = 0; for (const q of list) { const lo = Math.min(q.y - 1, q.lo ?? 2); O.push(-1, 0, 1, 0, 1, 1, -1, 1); for (let i = 0; i < 4; i++) { P.push(q.x, i < 2 ? lo : q.y, q.z); K.push(q.k ?? 1, q.w ?? 1); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aOff', new THREE.Float32BufferAttribute(O, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ALPHA, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide, uniforms: { uPast: { value: past }, uSize: GOLD.size },
+    vertexShader: 'attribute vec2 aOff; attribute vec2 aK; uniform float uPast; uniform vec4 uSize; varying vec2 vO; varying float vK; void main(){ vO = aOff; vK = aK.x; vec4 v = modelViewMatrix * vec4(position, 1.0); float w = (uSize.x - v.z * uSize.y) * aK.y; v.x += aOff.x * w; v.y += (modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * aOff.y * w * uSize.z; gl_Position = projectionMatrix * v; vec4 q = projectionMatrix * vec4(v.xyz * uPast, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }',
+    fragmentShader: 'varying vec2 vO; varying float vK; uniform vec4 uSize; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, vK * (1.0 - vO.x * vO.x) * mix(uSize.w, 1.0, vO.y * vO.y) * smoothstep(0.0, 0.12, vO.y) * smoothstep(1.0, 0.9, vO.y)); }' }));
+  m.layers.set(MIRROR_LAYER); m.name = 'goldCards'; m.userData.mirrorOnly = true; m.renderOrder = 1001;
+  // (before them, the channel is wiped: whatever is solid has written a one into it)
+  const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const wipe = new THREE.Mesh(w, new THREE.ShaderMaterial({ ...ALPHA, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor, depthTest: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }' }));
+  wipe.frustumCulled = false; wipe.layers.set(MIRROR_LAYER); wipe.name = 'goldWipe'; wipe.userData.mirrorOnly = true; wipe.renderOrder = 1000; wipe.onBeforeRender = () => { FLOOR.uGold.value = 1; }; m.add(wipe);
+  return m;
 }
 /** the paintings on the walls (tools/kit/art.py), as one mesh: list = [{ p: four corners from the bottom left, k: which of the three }]; light: how brightly they hang */
 export function paintings(list, light = [0.62, 0.5, 0.42]) {

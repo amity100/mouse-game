@@ -198,9 +198,16 @@ export async function loadLight(url) {
 }
 /** light everything that moves with this place's probes */
 const ACTORS = { kitchen: [0.24, 0.16], dining: [0.28, 0.2], alley: [0.2, 0.2] };      // (how much light the people get in the dark, and from the lens)
+/** how skin and linen take the light, place by place: by the hall's hundred candles a face is salmon and orange, never cream, a tablecloth old rose, and every coat has its one bright edge (art/targets/p1, p2) */
+export const PEOPLE_AT = {
+  any: { uPale: [1.1, 1.4, 1.5, 0.6], uSkinC: [1.0, 1.0, 0.82, 0.8], uSkinH: [0.9, 0.992, 0.36, 0.2], uDeep: [1.08, 0.75, 0.68, 0.37], uAdapt: [0.45, 0.6, 0.6, 1.1], uLinen: [1.12, 0.63, 0.66, 0.78], uFilm: [0.9, 1.5, 0.6, 0.25] },
+  dining: { uPale: [0.98, 0.90, 0.86, 0.6], uSkinC: [0.86, 0.76, 0.66, 0.85], uSkinH: [0.9, 0.992, 0.2, 0.2], uDeep: [1.0, 0.74, 0.68, 0.37], uAdapt: [0.38, 0.75, 0.75, 1.3], uLinen: [1.10, 0.57, 0.53, 0.92], uFilm: [1.6, 2.8, 0.6, 0.25] },
+  now: null,
+};
 export function useProbes(name) {
   if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
   if (name === 'alley') LF.uBurn.value.set(0.08, 0.2, 0.22, 0.9); else LF.uBurn.value.set(0.5, 0.5, 0.26, 0.4);          // (a white shirt under the moon is lavender: art/targets/p3)
+  { const o = PEOPLE_AT[name] || PEOPLE_AT.any; if (o !== PEOPLE_AT.now) { PEOPLE_AT.now = o; for (const k in o) LF[k].value.set(...o[k]); } }
   const p = LIGHT.places[name]?.probe; if (LIGHT.now === name || !p) return !!p; LIGHT.now = name;
   LF.uLfA.value = p.tex[0]; LF.uLfB.value = p.tex[1]; LF.uLfC.value = p.tex[2]; LF.uLfLo.value.fromArray(p.lo); LF.uLfInv.value.set(1 / (p.hi[0] - p.lo[0]), 1 / (p.hi[1] - p.lo[1]), 1 / (p.hi[2] - p.lo[2])); LF.uLfN.value.fromArray(p.n);
   return true;

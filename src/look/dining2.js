@@ -31,7 +31,7 @@ import { useProbes } from '../engine/lightfield.js';
 import { blocks, backing, inArch, arch, facing, crumbs, IRON, STONE, MASON, WOOD, WOOD_D } from './room.js';
 import { bougainvillea, vine, leaf, cheeseWedge, plates, lantern, crate, ROOM } from './things.js';
 import './kit.js';
-import { Rays, Flames, Blobs, backdrops, paintings, lampCards } from './fx.js';
+import { Rays, Flames, Blobs, backdrops, paintings, goldCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { FACET_LOOK } from '../engine/charmat.js';
 import { houseOpposite } from './frontage.js';
@@ -121,7 +121,7 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 /** the hall's evening: candle light against the blue hour. (Both ends of the old rig's blend are the hall's own.) */
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
-  fog: [0x3a2745, 0.0024], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  fog: [0x3a2745, 0.0024], rayCol: lin(0xb4a4e0), rayK: 0.24, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
   grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
@@ -507,7 +507,7 @@ export function buildDiningSet(game, X = {}) {
     const sMesh = ab.mesh(matDS, shade, { name: 'd2alley', set: S1 }); root.add(sMesh); if (!BAKE.raw) thrifty(sMesh, { cell: 2.4 }); meshes.street = sMesh; stats.street = sMesh.geometry.attributes.position.count / 3; stats.total += stats.street;
   }
   const fl2 = new Flames(flames); fl2.mesh.name = 'd2flames'; root.add(rays.mesh, mirrored(fl2.mesh));
-  root.add(lampCards([...flames.map((f) => ({ x: f.x, y: f.y - 0.6, z: f.z, w: 1.5, h: 2.6, c: [6.4, 3.0, 0.8] })), ...LANT.filter(([x, , , dx]) => !(dx < 0 && x < ARC.x)).map(([x, y, z, dx, dz]) => ({ x: x + dx * 2.1, y: y - 1.6, z: z + dz * 2.1, w: 1.5, h: 3.2, c: [7, 3.4, 0.95] }))]));
+  root.add(goldCards([...flames.filter((f, i) => f.y < 34 || i % 3 === 0).map((f) => ({ x: f.x, y: f.y + 0.7, z: f.z, k: f.y < 34 ? 1 : 0.8, lo: f.y < 34 ? 2 : f.y - 16 })), ...LANT.filter(([x, , , dx]) => !(dx < 0 && x < ARC.x)).map(([x, y, z, dx, dz]) => ({ x: x + dx * 2.1, y, z: z + dz * 2.1, k: 1.3 }))]));
   const bl = new Blobs(blobs); bl.mesh.name = 'd2blobs'; root.add(bl.mesh);
   rays.mesh.name = 'd2rays';
   scene.add(root);

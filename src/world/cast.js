@@ -7,7 +7,7 @@ export const handOf = (models) => models;
 export const clothOf = (models) => models;
 
 export function makeCast(models, people = []) {
-  const DARK = 0x453239;          // (the waiters' trousers: in the pictures a warm red-brown black, never navy)
+  const DARK = 0x4a4241;          // (the waiters' trousers: in the pictures a warm grey-brown, almost black in the shade: never navy, never plum)
   const H = (body, o = {}) => { const h = new Human(models, { body, ...o }); people.push(h); return h; };
   return {
     // ---- the kitchen

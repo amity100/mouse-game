@@ -66,14 +66,14 @@ export function buildDining(game, X = {}) {
     elder: add('elder', C.elder(), { seat: seatsBy('elder')[0], vis: [-1, 130] }),
     wCross: add('wCross', C.waiterR(), { vis: [-1, 60], full: [-1, 40] }),
     // (v39) the feet: people on errands of their own. cplM and stepL are the two who nearly tread on him
-    cplM: add('cplM', suit('gent', 0x23324f, 0x2e2123, 0x2a1e18, 0xe6b494, 1.02), { vis: [-1, 125], full: [-1, 110] }), cplN: add('cplN', C.nonna(), { vis: [-1, 110], full: [-1, 90] }),
+    cplM: add('cplM', suit('gent', 0x3a3438, 0x332a2a, 0x2a1e18, 0xe6b494, 1.02), { vis: [-1, 125], full: [-1, 110] }), cplN: add('cplN', C.nonna(), { vis: [-1, 110], full: [-1, 90] }),
     wTray: add('wTray', C.waiterT(), { vis: [-1, 105], full: [-1, 100] }), wGirl: add('wGirl', C.waitress(), { vis: [-1, 118], full: [-1, 100] }),
-    stepL: add('stepL', dress(0x2e5a5c, 0x274e50, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
+    stepL: add('stepL', dress(0x64323e, 0x562a36, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
     push1: add('push1', suit('waiter', 0x5a3a26, 0x2b2622, 0x15100d, 0xcc9773, 0.98), { seat: push[0], vis: [40, 260], full: [95, 195] }),
-    push2: add('push2', suit('cookC', 0x4a4e58, 0x322628, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
+    push2: add('push2', suit('cookC', 0x564a46, 0x352a2a, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
     baby: add('baby', Object.assign(C.baby(), { near: 2.4 }), { baby: true, vis: [100, 1e9], full: [100, 1e9] }),
     mother: add('mother', dress(0xd8a030, 0xc89028, 0x1d1310, 0xedc2a2, 0.94), { seat: seatsBy('mother')[0], vis: [150, 1e9], full: [S_T1 - 12, 1e9] }),
-    father: add('father', suit('gent', 0x2a2c34, 0x2e2123, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
+    father: add('father', suit('gent', 0x352f34, 0x2e2424, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
     stA: add('stA', suit('handA', 0x3a4a3a, 0x2a2622, 0x1b1310, 0xcf9a78, 1.06, { headScale: 1.12 }), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     wDrop: add('wDrop', C.waiterS(), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     sit1: add('sit1', dress(0x6a2a5a, 0x5a224c, 0x23150e, 0xe6b494, 0.92), { seat: sit[0], vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }), sit2: add('sit2', suit('elder', 0x8a7a5a, 0x4a3a2c, 0xb4b1ac, 0xd9a58c, 0.98), { seat: sit[1], vis: [S_T1 - 2, 1e9] }),
@@ -81,8 +81,8 @@ export function buildDining(game, X = {}) {
     stC: add('stC', suit('handB', 0x5a3a26, 0x2b2622, 0x8a3d14, 0xf5d0b6, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 30, 1e9] }),
     runL: add('runL', dress(0xe6dcc4, 0xd6ccb4, 0x8a5a2a, 0xf5d0b6, 0.94), { vis: [S_T1 - 2, 1e9] }),
     // (v40) the two who are on their feet at the long table's end when he comes out from under it: the panic shot's faces
-    pan1: add('pan1', suit('cookC', 0xb9c6dc, 0x4a5266, 0x3a2a1a, 0xe6b494, 1.0), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
-    pan2: add('pan2', dress(0x46c2a8, 0x3aa690, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
+    pan1: add('pan1', suit('cookC', 0xcfc4b8, 0x4e4648, 0x3a2a1a, 0xe6b494, 1.0), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
+    pan2: add('pan2', dress(0xc06a5c, 0xa8564c, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
   const cloche = fmesh((b) => b.put('cloche', { seed: 3, k: 0.86 }), { shadow: false }); G.add(cloche);
@@ -414,7 +414,7 @@ export function buildDining(game, X = {}) {
       mouse.setState(t > 1.0 && t < 1.75 ? 'idle' : 'run', 0.1); g.mparams.runRate = 20; g.groundY = 0;
       if (t > 1.1 && !this.squeak) { this.squeak = true; sfx('squeak', 0.6); }
       const k = smooth((t - 1.5) / 0.8);
-      dir.free(HERO.px, HERO.py + 0.5 * k, HERO.pz, lerp(HERO.tx, f.x, 0.3 * k), HERO.ty - 2 * k, HERO.tz, 58, 0, 80); g.dofScale = 5; g.focusAt(mouse.root.position.x, 1.2, Math.max(HALL.z0 + 7, mouse.root.position.z));      // (sharp on HIM, and gently softer with distance: the waiter who crosses and the room behind are still read)
+      dir.free(HERO.px, HERO.py + 0.5 * k, HERO.pz + 1.7 * k, lerp(HERO.tx, f.x, 0.3 * k), HERO.ty - 2 * k, HERO.tz, 58, 0, 80); g.dofScale = 5; g.focusAt(mouse.root.position.x, 1.2, Math.max(HALL.z0 + 7, mouse.root.position.z));      // (sharp on HIM, and gently softer with distance: the waiter who crosses and the room behind are still read)
     },
     onExit(g) { app.gfx.iris.r = 9; g.dofScale = 1; dir.blend(0.75); },
   });
@@ -528,6 +528,7 @@ export function buildDining(game, X = {}) {
     if (!on) { if (entered) leaveHall(); return; }
     if (!entered) { enterHall(g); stageFor(c); }
     game.markers.fadeNear = c === baby ? NEARF : null;      // (v73: under the table the lens runs ahead of him - her next spot is lit as it comes into the picture, never as a glare right under the lens)
+    dir.wallZ = c === feet && c.s < S_OUT + 18 ? HALL.z0 + 2.6 : undefined;          // (on a tall screen the chase starts so far behind him that the lens rose through the stone over the hole)
     time += dt; const run = c.type === 'run', S = run ? c.s : c === emerge ? Math.min(S_OUT, c.t * 4) : S_END + 1, rat = mouse.root.position, tier = app.quality?.tier || 'high';
     lookRat.set(rat.x, 0.8, rat.z);
     underL.intensity = 0; if (app.lights) app.lights.lamp = c === baby || (c === chairs && S > S_T0 - 30) ? LAMP : null;

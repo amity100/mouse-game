@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
-import { Rays, Flames, Steam, emberWall, backdrops } from './fx.js';
+import { Rays, Flames, Steam, emberWall, backdrops, goldCards } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { drawers, door, bay, gable, frame as posts } from './cabinet.js';
 import { feet } from './feet.js';
@@ -504,6 +504,7 @@ export function buildSet(M = MOOD) {
   // the view through the windows: one painting behind each window wall
   root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: -5, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: -5, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
   const flames = new Flames(fires), steam = new Steam(fx.steam); root.add(rays.mesh, flames.mesh, steam.mesh, fx.embers); mirrored(flames.mesh);
+  root.add(goldCards(wet.filter((q) => q.c[0] > q.c[2]).map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 4 ? 0.8 : 1.3, w: r > 4 ? 2.4 : 1, lo: y > 24 ? y - 14 : 2 })), 0.8));          // (the lamps', fires' and windows' gold in the floor)
   fx.rays = rays; fx.fire = flames; fx.vapour = steam; fx.steam = []; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };
 }
