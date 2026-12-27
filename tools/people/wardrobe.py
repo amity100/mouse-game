@@ -50,14 +50,14 @@ OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls', 'napkin'), 'dress': ('shawl',
 LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 60, 'turnups': 32, 'rolls': 40, 'tie': 8, 'napkin': 20, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
 
 
-# cloth cut the way a painter lays it down: (triangles per plane, how far a corner may move). Everything large that hangs or is worn; what is designed plane by plane (hats, bows, buttons, shoes) stays as it is
-FLAT = {**{k: (3.1, .24) for k in ('shirt', 'jacket', 'dress', 'gown', 'skirt', 'trousers', 'romper', 'coat', 'overall', 'body', 'sleeves')}, **{k: (3.3, .16) for k in ('vest', 'bodice', 'trunk', 'tail', 'apron', 'bib', 'shawl', 'napkin')}, 'arms': (3.9, .10), 'gloves': (3.9, .10), 'hands': (3.6, .08), 'skin': (3.6, .08)}
+# cloth cut the way a painter lays it down: (triangles per plane, how far a corner may move, how compact a plane is: near 0 it may run all the way down a leg). Everything large that hangs or is worn; what is designed plane by plane (hats, bows, buttons, shoes) stays as it is
+FLAT = {**{k: (8.0, .36, .008) for k in ('trousers', 'romper', 'overall')}, **{k: (6.0, .32, .012) for k in ('shirt', 'jacket', 'dress', 'gown', 'skirt', 'coat', 'body', 'sleeves')}, **{k: (6.5, .24, .012) for k in ('vest', 'bodice', 'trunk', 'tail', 'apron', 'bib', 'shawl', 'napkin')}, 'arms': (4.6, .12, .03), 'gloves': (4.2, .10, .04), 'hands': (3.8, .08, .04), 'skin': (3.8, .08, .04)}
 
 
 def flat(a, m, n):
     """a piece of n triangles laid into planes"""
     if a not in FLAT or n < 60 or os.environ.get('PEOPLE_FLAT') == '0': return m
-    q, most = FLAT[a]; m.V, _ = tool.planes(m.V, m.F, max(12, int(n / q)), m.M, most=most); return m
+    q, most, tog = FLAT[a]; m.V, _ = tool.planes(m.V, m.F, max(12, int(n / q)), m.M, together=tog, most=most); return m
 
 
 class Outfit:
