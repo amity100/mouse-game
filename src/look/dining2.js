@@ -130,7 +130,7 @@ GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr 
 // palettes
 const FLOOR_D = [0x7a4a3c, 0x6a4034, 0x845040, 0x5e3a32, 0x744638, 0x8a5644, 0x5a3a30, 0x76483a, 0x6e4436];          // the kitchen's flags (FLOOR_T), a touch rosier
 /** the hall's masonry: sand and tan with a violet stone here and there; the mortar nearly the colour of the stone (as in the two pictures of the hall) */
-const HSTONE = [0x8a705c, 0x7c665c, 0x947860, 0x746470, 0x866a58], HMASON = [0x9a7860, 0x8a6c5a, 0xa8846a, 0x7e6666, 0x92725c, 0xa28672, 0x86686a, 0x967456], MORTAR = 0x8a705a, LAID = { relief: 0.2, gap: 0.5, deep: 0.13, fine: 9 };
+const HSTONE = [0x8a705c, 0x7c665c, 0x947860, 0x746470, 0x866a58], HMASON = [0x9a7860, 0x8a6c5a, 0xa8846a, 0x7e6666, 0x92725c, 0xa28672, 0x86686a, 0x967456], MORTAR = 0x8a705a, HPLASTER = [0x5e4e60, 0x6c5058, 0x745458, 0x6a4c54, 0x826468, 0x605064], LAID = { relief: 0.2, gap: 0.5, deep: 0.13, fine: 9 };
 const BRASS = { c: 0xb8862e, m: 0.9, r: 0.3, tone: 0.2, hue: 0.12, pair: false }, BEAMS = [0x4a2f1e, 0x3e2718, 0x563823, 0x48301f];
 
 // ================================================================================================ small builders
@@ -187,7 +187,7 @@ export function buildDiningSet(game, X = {}) {
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const SB = 13;
   /** old plaster in ochre and rose; the stones show at the foot of the wall, round every opening and where it has come off. Gives back where stones are laid */
-  const render = (map, U0, U1, keep, seed, top = WH, V0 = 0) => facing(sh, map, U0, U1, V0, top, keep, { seed });
+  const render = (map, U0, U1, keep, seed, top = WH, V0 = 0) => facing(sh, map, U0, U1, V0, top, keep, { seed, pal: HPLASTER });          // (by a hundred candles ochre goes egg-yellow: art/targets/p1, p2 have old rose and brown)
   const wall = (map, U0, U1, keep, seed, top = WH, V0 = 0) => {      // (the voussoirs of an opening sit half in, half on the wall)
     const K = render(map, U0, U1, keep, seed, top, V0);
     if (V0 < SB) blocks(sh, map, U0, U1, V0, SB, { keep: K, rowH: 3.5, minW: 4.8, maxW: 9.2, pal: HSTONE, ...LAID, seed });

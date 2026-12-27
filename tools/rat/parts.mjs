@@ -120,8 +120,8 @@ export function feet(S, P, { sides = 4, lo = false } = {}) {
 export function tail(S, P, { sides = 6, rings = 15 } = {}) {
   const R = rng(5), M = S.rig.world('tail0'), L = TAIL.len, rad = (t) => lerp(TAIL.r0, TAIL.r1, 1 - (1 - t) ** 1.16);
   const at = (t) => { if (t < 0.004) return { hips: 1 }; const g = cl(t) * TAIL.n, i = Math.min(TAIL.n - 1, Math.floor(g)), f = g - i; return f < 0.5 && i > 0 ? { ['tail' + i]: 0.5 + f, ['tail' + (i - 1)]: 0.5 - f } : i < TAIL.n - 1 && f >= 0.5 ? { ['tail' + i]: 1.5 - f, ['tail' + (i + 1)]: f - 0.5 } : { ['tail' + i]: 1 }; };          // (what is under the coat goes with the hips)
-  const rows = [[-0.045, 0.9, 0, 0], [0.02, 0.98, 0, 0]]; for (let i = 1; i <= rings; i++) { const u = lerp(0.02, 1, (i / rings) ** 0.94); rows.push([u - 0.007, 1.045, 1, i]); if (i < rings) rows.push([u, 0.965, 0, i]); }
-  const ring = ([u, k], i) => { const r = rad(cl(u)) * k, tw = (i >> 1) * 0.05 + (i & 1 ? 0 : R.r(-0.05, 0.05)); return Array.from({ length: sides }, (_, j) => { const a = (j / sides) * TAU + tw + Math.PI / sides, x = Math.sin(a) * r, y = Math.cos(a) * r * 0.94; return { p: mPoint(M, [x, y, -u * L]), w: at(u), u, up: Math.cos(a) }; }); };
+  const rows = [[-0.045, 0.9, 0, 0], [0.02, 0.98, 0, 0]]; for (let i = 1; i <= rings; i++) { const u = lerp(0.02, 1, (i / rings) ** 0.94); rows.push([u - 0.012, 1.022, 1, i]); if (i < rings) rows.push([u, 0.984, 0, i]); }          // (a shallow step: steeper ones turned black in the raking light of the hall, like cracks)
+  const ring = ([u, k], i) => { const r = rad(cl(u)) * k, tw = (i >> 1) * 0.05 + (i & 1 ? 0 : R.r(-0.05, 0.05)); return Array.from({ length: sides }, (_, j) => { const a = (j / sides) * TAU + tw + Math.PI / sides, x = Math.sin(a) * r, y = Math.cos(a) * r * 0.94; const p = mPoint(M, [x, y, -u * L]); return { p, n: norm3(sub(mPoint(M, [x * 2, y * 2, -u * L]), p)), w: at(u), u, up: Math.cos(a) }; }); };
   const RR = rows.map(ring);
   for (let i = 0; i + 1 < RR.length; i++) { const lip = rows[i][2] === 1, tn = R(), lk = R(); for (let k = 0; k < sides; k++) { const q = [RR[i][k], RR[i][(k + 1) % sides], RR[i + 1][(k + 1) % sides], RR[i + 1][k]].map((c, j) => ({ ...c, ...P.tail(c.u, c.up, lip ? 0.55 : j > 1 ? 0.3 : 0, lk) })); quad(S, q, cl(tn * 0.6 + 0.4 * R())); } }
   const tip = { p: mPoint(M, [0, 0, -L * 1.015]), w: at(1) }, last = RR[RR.length - 1]; for (let k = 0; k < sides; k++) S.poly([last[k], last[(k + 1) % sides], tip].map((c) => ({ ...c, ...P.tail(1, 0.5, 0, 0.5) })), { tone: 0.5 });
@@ -181,7 +181,7 @@ export function whiskers(S, P, { n = 7, segs = 3 } = {}) {
       const t = i / (n - 1), el = lerp(0.72, -0.62, t) + R.r(-0.05, 0.05), az = lerp(0.62, 1.34, ((i * 5) % n) / (n - 1)) + R.r(-0.05, 0.05), l = lerp(0.34, 0.56, Math.sin(t * Math.PI * 0.9 + 0.25)) * R.r(0.9, 1.08);          // (a fan before and beside his nose, art/targets/p3, p4)
       const o = [s * (PAD[0] + 0.034), PAD[1] + lerp(0.022, -0.02, t), PAD[2] + lerp(0.012, -0.01, (i % 3) / 2)], d = [Math.sin(az) * Math.cos(el) * s, Math.sin(el), Math.cos(az) * Math.cos(el)], pts = [];
       for (let k = 0; k <= segs; k++) { const u = k / segs, q = add(o, d, u * l / HS); q[0] += s * u * u * 0.03; q[1] += (0.05 * u - 0.12 * u * u) * l / 0.45; q[2] -= u * u * 0.05; pts.push(mPoint(H, [q[0] * HS, q[1] * HS, q[2] * HS])); }
-      hair(S, pts, 0.003, P.whisker, { ['whisk' + L]: 1 });
+      hair(S, pts, 0.0021, P.whisker, { ['whisk' + L]: 1 });
     }
     for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.136, z], pts = [0, 0.3, 0.65, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.1 - u * u * 0.015) * HS, (o[2] - 0.02 * u - u * u * 0.055) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
   }

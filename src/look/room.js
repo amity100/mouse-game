@@ -203,7 +203,7 @@ export function planks(b, x0, x1, z0, z1, y, rd, tint, cx) {
 // ------------------------------------------------------------------ props (all written into a builder at a position)
 export * from './things.js';
 import { pan, lamp, jar, plates, bottle, tomato, garlic, leaf, bougainvillea, vine, basilPot, cheeseWedge, JARC } from './things.js';
-export function crumbs(b, x, y, z, n, spread, rd, c = 0xf6e2a4) { for (let i = 0; i < n; i++) { const s = 0.06 + 0.16 * rd() * rd(); b.add(new THREE.TetrahedronGeometry(s), { pos: [x + (rd() - 0.5) * 2 * spread, y + s * 0.4, z + (rd() - 0.5) * 2 * spread], rot: [rd() * 6, rd() * 6, 0], c, r: 0.7, tone: 0.2, pair: false }); } }
+export function crumbs(b, x, y, z, n, spread, rd, c = 0xd89a4c) { for (let i = 0; i < n; i++) { const s = 0.06 + 0.16 * rd() * rd(); b.add(new THREE.TetrahedronGeometry(s), { pos: [x + (rd() - 0.5) * 2 * spread, y + s * 0.4, z + (rd() - 0.5) * 2 * spread], rot: [rd() * 6, rd() * 6, 0], c, r: 0.7, tone: 0.2, pair: false }); } }
 
 // ------------------------------------------------------------------ the room
 export function buildRoom(M) {

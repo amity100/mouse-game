@@ -22,9 +22,9 @@ export const RAT = {
   uEdge: { value: new THREE.Vector3(0.84, 0.98, 0.6) },            // the bright line along his outline: where it begins and is full (0 = a plane that looks at us, 1 = one we see from the side); how much of the lamps' own rim his coat takes
   uFur: { value: new THREE.Vector3(1.6, 0.55, 0.8) },              // where he is soft fur (breast, belly, throat, cheeks, arms): how much stronger the hairs are painted, how dark the flecks on neck and shoulder, how far the planes melt into the smooth form
   uCoatM: { value: new THREE.Vector4(0.28, 0.2, 0.56, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
-  uCloak: { value: new THREE.Vector4(0.17, 0.05, 3.2, 0.02) },     // the scarf: a deeper crimson than its paint; how much light comes through it
+  uCloak: { value: new THREE.Vector4(0.25, 1.05, 1.45, 0.07) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uLock: { value: new THREE.Vector4(95, 17, 0.45, 0) },      // (the soft fur's locks: how many across, how many along, how strong)
-  uWhisk: { value: new THREE.Vector2(0.62, 0) },          // (his whiskers: at least this many pixels from the middle to the edge)
+  uWhisk: { value: new THREE.Vector2(0.52, 0) },          // (his whiskers: at least this many pixels from the middle to the edge)
   uStandK: { value: 1 },          // (1: sitting up he has his sitting shape; 0: the plain bones)
   uSkinR: { value: new THREE.Vector4(0.62, 1.7, 1.2, 0.95) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
@@ -68,7 +68,7 @@ float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 float ratLock(vec2 p) { float c = floor(p.x), y = p.y + ratHash(vec2(c, 5.3)), r = floor(y), f = y - r, h = ratHash(vec2(c + 0.5, r)), d = abs(p.x - c - 0.5) * 2.0, w = 1.0 - 0.9 * f * f; return mix(-0.3, (f - 0.45) * 0.8 + (h - 0.5) * 0.55, 1.0 - smoothstep(w - 0.4, w + 0.02, d)); }`)
       .replace('#include <color_fragment>', `${cloth ? '' : `
 // (fur is an edge: a tuft shows where the coat turns away from the eye - over the outline, against the light. One that points at the lens would be a scratch on a clean plane)
-if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPosition))); if (fc > uHair.y) discard; }`}
+if (vMisc.z > 0.88 && vMisc.y < 0.985) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPosition))); if (fc > uHair.y) discard; }`}
 #include <color_fragment>
  vFlour = vRest.w;
 { float a = vPbr.z - 0.5, b = fract(vPbr.z * 7.31 + 0.17) - 0.5, v = uVary;          // one brush stroke per facet
@@ -112,6 +112,6 @@ ${cloth ? '' : `{ vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0
   { float nds = max(abs(dot(normalize(vSmoothN + 1e-5), vd)), (ndv - 0.1) * (1.0 - hair)), fw = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - hair) * (1.0 - skin)'}, gl0 = smoothstep(mix(uEdge.x, 0.86, fw), mix(uEdge.y, 1.0, fw), 1.0 - nds) * (1.0 - step(0.43, vMisc.z) * step(vMisc.z, 0.45)) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.008)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat22' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat23' + side + gloss + cloth;
   return m;
 }
