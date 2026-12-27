@@ -154,7 +154,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ floors: wet terracotta in the kitchen, cool stone flags in the corridor
   const solidAt = (x, z) => OCC.some((o, i) => i < 5 && x > o[0] && x < o[1] && z > o[2] && z < o[3]);
-  const FT = { rects: [[R.x0, R.z0, R.x1, R.z1], [K.x0, R.z1, K.x1, K.z1 + 2]], y: 0, place: 'kitchen', map: 0, tile: 4.75, org: [L.corrX - 2.375, L.aisleN - 2.375], pal: FLOOR_K, joint: 0x3a2219, vary: 0.34, tilt: 1, polish: 0.92, wet: 0.5, name: 'floor' };
+  const FT = { rects: [[R.x0, R.z0, R.x1, R.z1], [K.x0, R.z1, K.x1, K.z1 + 2]], y: 0, place: 'kitchen', map: 0, tile: 4.75, org: [L.corrX - 2.375, L.aisleN - 2.375], pal: FLOOR_K, joint: 0x2c1812, vary: 0.34, tilt: 1, polish: 0.92, wet: 0.5, deep: 0.76, name: 'floor' };
   { const n = (a, b, s) => { let k = 0; for (let x = a; x < b - 0.05; x += s) k++; return k; }; for (let i = 9 * (n(R.x0, R.x1, 4) * n(R.z0, R.z1, 4) + n(K.x0, K.x1, 5.2) * n(R.z1, K.z1 + 2, 5.2)); i > 0; i--) rd(); }     // (...and the rest of the set is dressed exactly as before)
 
   // ------------------------------------------------------------------ walls: a stone base course, dressed stone above (warm grey / beige: the light brings the colour), arched openings

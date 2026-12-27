@@ -98,8 +98,8 @@ void main(){
   } else col = texture(tScene, uv).rgb;
   // SPEED: the edges of the frame smear away from the point he runs to, as they do in a real lens (never the middle, where he and the threats are)
   if (speed > 0.01) {
-    vec2 fo = uv - vec2(0.5, 0.62); float k = speed * smoothstep(0.24, 0.66, length(fo * vec2(asp * 1.35, 1.0))) * 0.085;
-    if (k > 0.002) { vec3 acc = safe(col); float j = hash(uv * res) * 0.2; for (int i = 1; i < 6; i++) acc += min(safe(texture(tScene, uv - fo * k * (float(i) * 0.2 + j)).rgb), vec3(12.0)); col = acc / 6.0; }
+    vec2 fo = uv - vec2(0.5, 0.62); float k = speed * smoothstep(0.24, 0.66, length(fo * vec2(asp * 1.35, 1.0))) * 0.06;
+    if (k > 0.002) { vec3 acc = vec3(0.0); float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); for (int i = 0; i < 7; i++) acc += min(safe(texture(tScene, uv - fo * k * (float(i) + j) / 7.0).rgb), vec3(12.0)); col = acc / 7.0; }          // (no sharp copy in it: a bright thin line would show as a comb)
   }
   if (!okv(col)) {            // a broken pixel: take what its finite neighbours show instead
     vec2 t = 2.0 / res; vec3 acc = vec3(0.0); float n = 0.0, k;

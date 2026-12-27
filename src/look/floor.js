@@ -15,8 +15,11 @@ export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const FLOOR = {
   uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
+  uF1: { value: new THREE.Vector4(1.05, 1.15, 1, 1.1) },          // the clay tiles: how wide the gaps are, how bright the worn lips, how crumbly the lights in the glaze, how much every tile goes from light to dark
   planeY: 0,          // the height of the floor that mirrors (the roofs of the alley lie high up)
 };
+
+if (typeof window !== 'undefined') window.__FLOOR = FLOOR;
 
 const STREAK_V = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const STREAK_F = `precision highp float; uniform sampler2D tSrc; uniform vec2 px; in vec2 vUv; out vec4 o;
@@ -98,7 +101,7 @@ function mosaic() {
 
 /**
  * o: { rects: [[x0, z0, x1, z1]...], y, place: which light file, map: which of its light maps, tile: size of a tile, org: [x, z] a corner of the grid, kind: 'tile' | 'sett' | 'slab' (irregular; regions: rectangles that are cut up separately, size) | 'mosaic',
- *      pal: [four colours], joint: colour, vary (0..1), tilt, polish (0..1), wet (0..1: puddles), worn }
+ *      pal: [four colours], clay: [r, g, b, worn] a gain on the colour of the clay and how pale its worn patches are, joint: colour, vary (0..1), tilt, polish (0..1), wet (0..1: puddles), worn }
  */
 export function makeFloor(o) {
   textures(); const y = o.y ?? 0, P = [], I = [], slab = o.kind === 'slab', mos = o.kind === 'mosaic', g = new THREE.BufferGeometry();
@@ -117,7 +120,7 @@ export function makeFloor(o) {
   const uni = m.userData.uniforms = {
     uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : mos ? [o.tile ?? 5.76, (o.tile ?? 5.76) * 1.25] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(deep)) }, uDeep: { value: deep }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uSetCurve: LF.uSetCurve, uPat: { value: mos ? mosaic() : null }, uMirG: { value: (o.mirror ?? 1) * shine }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uSetCurve: LF.uSetCurve, uPat: { value: mos ? mosaic() : null }, uMirG: { value: (o.mirror ?? 1) * shine }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uF2: { value: new THREE.Vector4(...(o.clay || [1, 1.34, 1.8, 1.1])) }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
@@ -126,8 +129,8 @@ export function makeFloor(o) {
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC} ${GLSL_CURVE}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uDeep; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
-uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
-vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform vec4 uF1; uniform vec4 uF2; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
+vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
   vec2 g = (vW.xz - uOrg) / uTile; ${sett ? 'float row = floor(g.y); g.x += 0.5 * mod(row, 2.0) + 0.23 * texture2D(uRnd, vec2(0.5, row + 0.5) / 64.0).r;' : ''}
@@ -135,16 +138,17 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   vec4 n1 = texture2D(uNoi, vW.xz * 0.021), n2 = texture2D(uNoi, vW.xz * 0.13 + 0.37);
   float px = length(fwidth(vW.xz));
   ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = ${slab ? 'vec2(vD, 9.0)' : 'min(f, 1.0 - f) * uTile'}; float d = min(e.x, e.y);
-  ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : mos ? 'float gw = 0.02, bw = 0.06;' : slab ? 'float gw = 0.028 + 0.03 * n2.z, bw = 0.17;' : 'float gw = 0.02 + 0.018 * n2.z, bw = 0.12;'}
+  ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : mos ? 'float gw = 0.02, bw = 0.06;' : slab ? 'float gw = 0.028 + 0.03 * n2.z, bw = 0.17;' : 'float gw = (0.062 + 0.03 * n2.z) * uF1.x, bw = 0.13;'}
+  vec4 n3 = texture2D(uNoi, vW.xz * 0.83); fNo = n3; fCr = (texture(uPb, vec3(vW.xz / 8.0, 7.0)).xy * 2.0 - 1.0) * uPOn;          // two finer grains: chips; the crumbs of light in the glaze
   // the painted surface of this one: its own part of the picture, turned its own way
   vec2 tv = ${slab ? 'vW.xz - vCe.xy' : 'f * uTile'}, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
   vec4 pa = textureGrad(uPa, pu, gx, gy), pb = textureGrad(uPb, pu, gx, gy); vec2 ps = (pb.xy * 2.0 - 1.0) * uPOn * uRel * 0.5; ps = r.y < 0.25 ? ps : r.y < 0.5 ? vec2(ps.y, -ps.x) : r.y < 0.75 ? -ps : vec2(-ps.y, ps.x);
-  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '0.10 * smoothstep(0.45, 0.8, n2.y)'}; d -= chip;                                  // bites out of the edges
+  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '(0.09 * smoothstep(0.45, 0.8, n2.y) + 0.10 * smoothstep(0.56, 0.86, n3.x))'}; d -= chip;                                  // bites out of the edges
   float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
   ${slab ? 'vec2 s = vCe.zw, b = (1.0 - smoothstep(gw, gw + bw, d)) * vCe.zw;' : 'vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;'}            // the softened edge
   // the tile's own tilt, and the fold across it
   ${slab ? 'vec2 fo = normalize(q.xy - 0.48); float side = step(0.0, dot(tv, fo) + (q.z - 0.5) * 1.6), dg = 1.0; vec2 tl = (r.xy - 0.5) * 0.04 * uTilt + (side - 0.5) * fo * 0.018 * uTilt * (0.4 + q.w);' : `float side = q.x < 0.5 ? step(f.x, f.y) : step(1.0 - f.x, f.y), dg = q.x < 0.5 ? 1.0 : -1.0;
-  vec2 tl = (r.xy - 0.5) * ${mos ? '0.012' : '0.034'} * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);`}
+  vec2 tl = (r.xy - 0.5) * ${mos ? '0.012' : '0.05'} * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);`}
   ${sett ? 'tl = (r.xy - 0.5) * 0.16 * uTilt; vec2 dome = (f - 0.5) * 0.34; tl += dome;' : ''}
   tl += (n2.xy - 0.5) * 0.02 * uTilt; tl *= 1.0 - 0.75 * far;
   vec2 lo = textureLod(uPb, vec3(pu.xy * 0.5 + 0.31, pu.z), ${sett ? '5.0' : '4.6'}).xy * 2.0 - 1.0; fM = vec3(tl + lo * 0.10 * uPOn * (1.0 - far) + ps * 0.05, 0.0);          // what the mirror sees: only the slow waves of the glaze
@@ -154,13 +158,18 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
   c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
   ${mos ? 'c = texture2D(uPat, (vW.xz - uOrg) / uTile).rgb * uDeep * (0.80 + 0.36 * n1.x) * (0.92 + 0.16 * n2.w);' : ''}
+  ${sett || slab || mos ? '' : `c *= uF2.rgb; { vec2 gd = normalize(q.zw - 0.5 + 1e-3); c *= 1.0 + uF1.w * (0.62 * dot(f - 0.5, gd) + 0.30 * (n3.y - 0.5));          // every tile goes from light to dark, and is painted in patches: peach, brick, a plum shade
+    c = mix(c, c * vec3(1.28, 1.62, 1.7) + vec3(0.012, 0.008, 0.006), smoothstep(0.50, 0.78, n2.x * 0.7 + n3.z * 0.3) * 0.62 * uF2.w); c = mix(c, c * vec3(0.62, 0.52, 0.72), smoothstep(0.56, 0.80, n2.y * 0.65 + r.x * 0.35) * 0.55); }`}
   c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
   c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
-  float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
-  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = ${slab ? 's' : 'e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y)'}; fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it
+  ${sett || slab || mos ? `float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
+  { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = ${slab ? 's' : 'e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y)'}; fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it`
+  : `float lw = 0.035 + 0.10 * smoothstep(0.30, 0.75, n3.w * 0.6 + n2.x * 0.4), rimw = (1.0 - smoothstep(gw + 0.035 + lw * 0.55, gw + 0.045 + lw, d)) * (1.0 - jt) * clamp(0.16 / px, 0.0, 1.0) * uPOn; c = mix(c, c * 1.45 + vec3(0.03, 0.02, 0.014), 0.42 * rimw);          // the worn lip: paler, broken, of uneven width
+  { vec2 en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y), lu = (vW.xz - uLmR.xy) * uLmR.zw; vec3 W3 = vec3(0.4, 0.45, 0.15); float l0 = dot(lfDec(texture2D(uLm, lu).rgb), W3), lx = dot(lfDec(texture2D(uLm, lu + vec2(2.5 * uLmR.z, 0.0)).rgb), W3), lz = dot(lfDec(texture2D(uLm, lu + vec2(0.0, 2.5 * uLmR.w)).rgb), W3);
+    vec2 kl = vec2(lx - l0, lz - l0) / (l0 + 0.05) * 6.0 + uKeyW.xz * 0.25; kl /= max(1.0, length(kl)); fRim = rimw * (0.05 + 1.6 * max(0.0, dot(en, kl)) + 0.35 * max(0.0, dot(en, normalize(vW.xz - cameraPosition.xz)))) * smoothstep(0.30, 0.52, n3.x * 0.55 + n2.z * 0.45) * uF1.y; }`}          // ...and the light on it: on the side the light comes from
   c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - 0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d)) * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
   fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
-  fGl = uPolish * (0.62 + 0.5 * q.w) * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
+  fGl = uPolish * ${sett || slab || mos ? '(0.62 + 0.5 * q.w)' : '(0.46 + 0.82 * q.w)'} * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
 }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', `{
@@ -178,7 +187,8 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
     float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
     { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(0.26, 1.45, smoothstep(0.12, 0.85, lb)); }          // the mirror's darks sink into the clay, its lights burn
-    { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz))))); }
+    { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz)))));
+      ${sett || slab || mos ? '' : `vec2 ve = normalize(cameraPosition.xz - vW.xz); float px = length(fwidth(vW.xz)), cr = dot(fCr, ve) * 1.4 + (fNo.y - 0.5) * 0.9, ck = uF1.z * clamp(la * 1.3, 0.0, 1.0) * (1.0 - smoothstep(0.05, 0.16, px)) * (1.0 - fWet); a *= mix(1.0, mix(0.22, 2.5, smoothstep(0.02, 0.42, cr)), clamp(ck, 0.0, 0.9));`} }
     reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
   }
   #if defined( USE_ENVMAP )
