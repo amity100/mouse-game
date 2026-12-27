@@ -1,8 +1,10 @@
 // What a finished mesh of a set costs, brought down without anybody seeing it:
 //   chunks()  the mesh in pieces that are culled one by one (all pieces draw from the same buffers: the triangles are only put in order)
+//   only()    (sight.js) without the triangles no lens ever sees
 //   lumps()   the same surfaces in big lumps, for the floors' mirror alone: that picture is a third as high as the screen and drawn out into streaks, nobody can count its facets
 import * as THREE from 'three';
 import { MIRROR_LAYER } from './floor.js';
+import { eyes, only } from './sight.js';
 
 /** bounding box and sphere of the triangles a..b (first and last + 1) */
 function bounds(g, a, b) {
@@ -27,7 +29,7 @@ export function chunks(mesh, cuts) {
 
 /** what the mirror sees of a mesh: its corners drawn together on a grid of `cell` units, whatever falls flat left out */
 export function lumps(mesh, cell = 2) {
-  const g = mesh.geometry, P = g.attributes.position.array, n = P.length / 3; if (!g.boundingBox) g.computeBoundingBox(); const lo = g.boundingBox.min, k = 1 / cell;
+  const eye = eyes(mesh, 'mirror'), g = eye ? only(mesh.geometry, eye, new THREE.BufferGeometry()) : mesh.geometry, P = g.attributes.position.array, n = P.length / 3; if (!g.boundingBox) g.computeBoundingBox(); const lo = g.boundingBox.min, k = 1 / cell;
   let cap = 1 << 12; while (cap < n * 1.4) cap <<= 1; const key = new Int32Array(cap).fill(-1), slot = new Int32Array(cap), id = new Int32Array(n), S = []; let m = 0;
   for (let i = 0, o = 0; i < n; i++, o += 3) {
     const q = Math.floor((P[o] - lo.x) * k + 0.37) | (Math.floor((P[o + 1] - lo.y) * k + 0.37) << 10) | (Math.floor((P[o + 2] - lo.z) * k + 0.37) << 20); let h = (Math.imul(q, 0x9e3779b1) >>> 0) & (cap - 1);
@@ -45,5 +47,8 @@ export function lumps(mesh, cell = 2) {
   out.computeBoundingBox(); out.computeBoundingSphere(); const r = new THREE.Mesh(out, mesh.material); r.name = mesh.name + '~'; r.layers.set(MIRROR_LAYER); r.userData.set = mesh.userData.set; r.receiveShadow = mesh.receiveShadow; return r;
 }
 
-/** both: the mesh in pieces, and in the mirror only its lumps (cell 0: not at all) */
-export function thrifty(mesh, { cuts = null, cell = 2 } = {}) { const l = cell ? lumps(mesh, cell) : null; mesh.layers.disable(MIRROR_LAYER); if (cuts) chunks(mesh, cuts); if (l) mesh.add(l); return mesh; }
+/** all of it: the mesh without what is never seen, in pieces, and in the mirror only its lumps (cell 0: not at all) */
+export function thrifty(mesh, { cuts = null, cell = 2 } = {}) {
+  const l = cell ? lumps(mesh, cell) : null, eye = eyes(mesh, 'view'), g = mesh.geometry; mesh.layers.disable(MIRROR_LAYER); if (eye) { only(g, eye); g.computeBoundingBox(); g.computeBoundingSphere(); }
+  if (cuts) chunks(mesh, cuts); if (l) mesh.add(l); return mesh;
+}

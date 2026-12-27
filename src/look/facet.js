@@ -77,7 +77,7 @@ export function makeFacetMaterial(opts = {}) {
  *  as docs/light/<place>.bin (src/engine/lightfield.js).
  *  a light: { set, k: 'lamp' | 'lantern' | 'fire' | 'candle' | ..., p: [x, y, z], i: strength (1 = a usual one of its kind), r: size, d: direction + cone (a spot) } */
 export const OVEN = { raw: typeof window !== 'undefined' && /[?&]oven=/.test(window.location.search), lights: [], meshes: [], portals: [], bakes: { kitchen: ['kitchen', 'corridor', 'storeroom'], dining: ['dining'], alley: ['alley'] } };
-if (OVEN.raw) window.__oven = OVEN;
+if (OVEN.raw) { window.__oven = OVEN; window.__three = THREE; }
 const PLACE = {}; for (const [k, l] of Object.entries(OVEN.bakes)) for (const q of l) PLACE[q] = k;
 export const oven = (set, k, p, i = 1, o = {}) => { OVEN.lights.push({ set, k, p, i, ...o }); };
 /** a window: the box between two corner points (what comes in through it is the oven's business) */

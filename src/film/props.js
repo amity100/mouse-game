@@ -27,7 +27,15 @@ export function board(b, { w = 3.6, len = 8.6, rise = 2.6, seed = 1 } = {}) {
   const a = Math.asin(rise / len), run = len * Math.cos(a); b.push([0, 0, 0], [-a, 0, 0]);
   const n = 4, pw = w / n; for (let i = 0; i < n; i++) b.fadd(F.tbox(pw - 0.05, 0.34, len, 0.02), { pos: [-w / 2 + pw * (i + 0.5), 0.02, len / 2], color: [0x7d5733, 0x6f4b2a, 0x87603a, 0x765130][(i + seed) % 4], color2: 0x9a7348, rough: 0.9, tone: 0.16, jit: 0.03 });
   for (const z of [len * 0.18, len * 0.8]) b.fadd(F.box(w * 0.96, 0.3, 0.7), { pos: [0, -0.28, z], color: 0x8a5e30, rough: 0.9, tone: 0.1 });
-  for (const [x, z, s, r] of [[-0.6, len * 0.35, 1, 0.4], [0.9, len * 0.62, 0.8, 1.9], [-1.0, len * 0.78, 0.55, 2.8]]) b.fadd(F.rock(1, 1, z, 0.3), { pos: [x, 0.2, z], rot: [0, r, 0], scale: [s, 0.05, s * 1.35], color: 0xe6dfcf, color2: C.flour, rough: 1, tone: 0.05, pair: false });
+  // the flour on it: a low heap of real facets where it was tipped out, thinning into dabs, a cloud of specks and the smear of the baker's hand
+  let q = seed * 7919 + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) >>> 0; return (q >>> 8) / 16777216; }, top = 0.2;
+  for (const [x, z, s] of [[-0.55, len * 0.36, 1.0], [0.85, len * 0.63, 0.72], [-0.95, len * 0.8, 0.5]]) {
+    const m = 9, P = (k, r, h, o) => { const a = -(k + o) / m * TAU, w = 0.78 + 0.44 * Math.sin(k * 2.3 + z) * Math.sin(k * 1.1 + x * 3); return [x + Math.cos(a) * r * s * w, top + h * s, z + Math.sin(a) * r * s * w * 1.35]; }, T = [], c = [x + 0.08 * s, top + 0.3 * s, z - 0.1 * s];
+    for (let k = 0; k < m; k++) { const A = P(k, 1.05, 0, 0), B = P(k + 1, 1.05, 0, 0), D = P(k, 0.52, 0.2 + 0.05 * Math.sin(k * 3.1), 0.5), E = P(k + 1, 0.52, 0.2 + 0.05 * Math.sin((k + 1) * 3.1), 0.5); T.push(A, B, D, B, E, D, D, E, c); }
+    b.fadd(F.tris(T), { color: 0xd9c9b4, color2: 0xf1e6d6, rough: 1, tone: 0.16, jit: 0.02 });
+    for (let i = 0; i < 26; i++) { const a = R() * TAU, r = s * (0.95 + 1.5 * R() * R()), d = (0.05 + 0.13 * R()) * (1.4 - Math.min(1, r / (2.4 * s))), n = 4 + (R() * 2 | 0), X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r * 1.45, ph = R() * 6, Q = []; if (Math.abs(X) > w / 2 - 0.12 || Z < 0.2 || Z > len - 0.2) continue;
+      const V = (k) => [X + Math.cos(ph - k / n * TAU) * d * (0.7 + 0.6 * Math.abs(Math.sin(k * 5 + i))), top + 0.012, Z + Math.sin(ph - k / n * TAU) * d * 1.3]; for (let k = 1; k < n - 1; k++) Q.push(V(0), V(k), V(k + 1)); b.fadd(F.tris(Q), { color: 0xe4d7c4, color2: 0xf1e6d6, rough: 1, tone: 0.1, pair: false }); }
+  }
   b.pop(); return run;
 }
 

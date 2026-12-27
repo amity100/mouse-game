@@ -490,7 +490,7 @@ export function buildDiningSet(game, X = {}) {
   const stats = { shell: meshes.shell.geometry.attributes.position.count / 3, floor: meshes.floor.geometry.attributes.position.count / 3, furniture: furn.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0), tables: tabl.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0),
     small: meshes.small.geometry.attributes.position.count / 3, foliage: meshes.foliage.geometry.attributes.position.count / 3, cloth: meshes.cloth.geometry.attributes.position.count / 3 };
   stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
-  if (!BAKE.raw) { const cuts = { x: [20], z: [352, 420, 490] }; thrifty(meshes.shell, { cuts, cell: 3 }); thrifty(meshes.small, { cuts, cell: 2 }); thrifty(meshes.foliage, { cuts, cell: 0 }); for (const m of furn) thrifty(m, { cell: 1.7 }); for (const m of tabl) thrifty(m, { cell: 2.2 }); }
+  if (!BAKE.raw) { const cuts = { x: [20], z: [352, 420, 490] }; thrifty(meshes.shell, { cuts, cell: 3 }); thrifty(meshes.small, { cuts, cell: 2 }); thrifty(meshes.foliage, { cuts, cell: 0 }); thrifty(meshes.cloth, { cell: 0 }); for (const m of furn) thrifty(m, { cell: 1.7 }); for (const m of tabl) thrifty(m, { cell: 2.2 }); }
   // the evening through the windows and the door: the kitchen's own painting (fx.js backdropTex, golden-hour variant) behind the east
   // wall, beyond the terrace, and high behind the west wall
   const skyM = backdrops(M, [
@@ -600,7 +600,7 @@ export function buildDiningSet(game, X = {}) {
   let tier = app.quality?.tier || 'high';
   const setLodTier = (t) => {
     tier = t;
-    for (const m of furn) m.castShadow = t === 'high';      // (v36: med too - the tables and chairs stand on their painted blobs; a second pass of 30k triangles for shadows nobody misses)
+    for (const m of furn) m.castShadow = t === 'high' && !app.quality?.touch;      // (the tables and chairs stand on their baked shade: on a phone the second pass of 30 to 60k triangles is for shadows nobody misses)
     people?.setLodTier(t);
   };
   setLodTier(tier);

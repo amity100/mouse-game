@@ -12,6 +12,7 @@ import { UI } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
 import { loadLight, useProbes } from './engine/lightfield.js';
+import { loadSight } from './look/sight.js';
 import { loadPaint } from './engine/paint.js';
 import { loadKit } from './look/kit.js';
 import { loadTown } from './look/fx.js';
@@ -49,7 +50,7 @@ export class App {
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
     const painted = P.has('oven') || P.has('nopaint') ? null : loadPaint(new URL(window.__paintUrl || 'paint/' + (this.quality.fine ? 1024 : 512) + '/*.webp', document.baseURI).href, this.quality.tier === 'high' && !matchMedia('(pointer: coarse)').matches ? 1024 : 512, this.quality.tier === 'low' ? 2 : 4).catch((e) => console.warn(e.message));
-    const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley'].map((n) => loadLight(new URL((window.__lightUrl || 'light/*.bin').replace('*', n), document.baseURI).href).catch((e) => console.warn(e.message))));
+    const lit = P.has('oven') ? null : Promise.all(['kitchen', 'dining', 'alley', 'sight'].map((n) => (n === 'sight' ? loadSight : loadLight)(new URL((window.__lightUrl || 'light/*.bin').replace('*', n), document.baseURI).href).catch((e) => console.warn(e.message))));
     // everything there is to load, all at once: the models, the hero (tools/rat), the people (tools/people), how people move (recorded: world/motion.js), the light
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));
     this.models = new Models(); await Promise.all([loadKit(pack('kit')), loadTown(new URL(window.__townUrl || 'town/*.webp', document.baseURI).href), ...['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))]); await lit; await painted; this.motion = await moves; useProbes('kitchen');
