@@ -159,6 +159,7 @@ export function buildKitchenFilm(game, X) {
 
   // ================================================================== II. THE GHOST
   // Into the sacks: everything is white. Two eyes open in it. The pastry cook, whose flour it is, bends down to look - nose to nose. Neither of them has ever seen anything like it
+  const wideH = (A, v) => Math.atan(Math.tan(v * Math.PI / 360) * Math.min(A, 1.9)) * 360 / Math.PI;          // (how wide the lens has to open on a wide screen to see `v` degrees from top to bottom)
   const GH = { dur: 3.85, rev: 1.42, cut: 2.82, x: -93.6, z: AS, ev: {} }, once = (k, on) => { if (on && !GH.ev[k]) { GH.ev[k] = true; return true; } return false; };
   const cloud = (x, y, z, n, spread) => game.fx.flour(x, y, z, n, spread), BAKER = { x: -82, z: AS - 0.3 }, face = V();
   const ghost = new CineClip(game, {
@@ -186,12 +187,12 @@ export function buildKitchenFilm(game, X) {
         if (once('scream', t > 2.12)) { baker.say('MAMMA MIA!', { key: 'gh', power: 1.8, at: [0.36, 0.145] }); au()?.sfx('squeak', 1.2); au()?.sfx('sting', 0.7); dir.impact(0.3, 1, 0.1); } if (once('sit', t > 2.3)) { baker.play(['recoil_sit', 'startle_back', 'startle_a'], { fade: 0.2 }); m.lookAt(null); }
         // (his eyes open, close by; then what they see, over his shoulder: a face as big as a door, coming down to him)
         if (t < GH.rev) { const a = -0.3 + 0.1 * t, d = 4.6; dir.free(gx + Math.cos(a) * d, 1.6, gz + Math.sin(a) * d, gx - 0.4, 1.35, gz, 40, 0.03, 90); if (t < 0.12) dir.cut(); g.focusAt(gx, 1.3, gz); }
-        else { const u = (t - GH.rev) / (GH.cut - GH.rev), k = smooth((t - 2.28) / 0.35); if (once('rev', true)) dir.cut(); dir.free(gx - 4.4 + 0.5 * u, 2.5, gz + 2.5, lerp(gx + 4.4, gx + 7, k), lerp(4.2, 7.5, k), gz - 0.4, lerp(47, 52, k), 0.02, 90); g.focusAt(gx + 4.8, 4.3, gz); }
+        else { const u = (t - GH.rev) / (GH.cut - GH.rev), k = smooth((t - 2.28) / 0.35); if (once('rev', true)) dir.cut(); const A = g.app.camera.aspect, w = clamp((A - 1.2) / 0.3); dir.free(gx - 4.4 + 0.5 * u, lerp(2.5, 1.5, w), gz + 2.5, lerp(gx + 4.4, gx + 7, k), lerp(lerp(4.2, 7.5, k), lerp(4.3, 6.4, k), w), gz - 0.4, lerp(lerp(47, 52, k), wideH(A, 67), w), 0.02, 90); dir.lim = lerp(0.52, 0.9, w); g.focusAt(gx + 4.8, 4.3, gz); }
       } else {
         // --- and behind him: the chef, who knows a rat when he sees one
         const u = t - GH.cut, f = PC.at(0, _g); if (once('cut', true)) { dir.cut(); chef.enter(-81.5, -16.5, Math.atan2(-91 + 81.5, -26.4 + 16.5), 'idle_hips'); panIn(); slam0.T = V(-91.2, 0.35, -26.2); slam0.b = chef.m.hit('smash_a', { target: slam0.T, time: GH.dur - GH.cut + 0.12, tool: { tip: PAN.tool.tip() }, step: 9, onHit: () => { slammed(g, slam0.T.x, slam0.T.z, 1.1); pileSide.burst(V(FLX + 3, 2, AS), V(4, 0, 0), 0.35); for (let i = 0; i < 6; i++) cloud(-91 + 3 * Math.sin(i * 2), 1 + i * 0.7, -26 + 3 * Math.cos(i * 2), 9, 7); } }); chef.say('TOPO!!!', { key: 'gh', power: 2 }); }
         r.position.set(f.x, 0, f.z); r.rotation.set(0, lerp(0.15, f.heading, ease.inOutCubic(clamp((u - 0.62) / 0.3))), 0); mouse.setState(u < 0.62 ? 'freeze' : 'run', 0.1); g.mparams.runRate = 9; mouse.override = (p) => { p.eye = 1.5; p.brow = -1; p.mouth = 0.5; }; chef.look(rat);
-        dir.free(-89.6, 1.7, -37.6, -90.0, lerp(8.6, 7.6, u), -20, 52, 0.02, 90); g.focusAt(f.x, 1.3, f.z);
+        { const A = g.app.camera.aspect, w = clamp((A - 1.2) / 0.3); dir.free(-89.6, lerp(1.7, 1.5, w), lerp(-37.6, -42.6, w), -90.0, lerp(8.6, 7.6, u) + 1.7 * w, -20, lerp(52, wideH(A, 62), w), 0.02, 90); dir.lim = lerp(0.52, 0.86, w); } g.focusAt(f.x, 1.3, f.z);
       }
       if (slam0.b && !slam0.b.hit) slam0.b.time = Math.max(0.001, GH.dur + 0.12 - t);
     },
@@ -254,6 +255,14 @@ export function buildKitchenFilm(game, X) {
     const ang = (x, z) => Math.atan2((z - oz) * ux - (x - ox) * uz, (x - ox) * ux + (z - oz) * uz), H = Math.tan(cam.fovH * Math.PI / 360), h = chef.m.headPos(_oh), tc = ang(h.x, h.z), tr = ang(rat.x, rat.z), i1 = Math.atan(0.62 * H), i2 = Math.atan(0.56 * H);
     const p = Math.abs(tc) > 1.1 ? 0 : tc < 0 ? Math.max(Math.min(0, tc + i1), Math.min(0, tr - i2)) : Math.min(Math.max(0, tc - i1), Math.max(0, tr + i2)); ORB.p = lerp(ORB.p, p, e); cam.yaw += ORB.a * up; cam.aim = L * Math.tan(ORB.p) * up;
   };
+  // (a wide screen would cut the man off at the belt: there the lens lies low and opens as wide as it takes, the rat at the foot of the picture, the chef towering over him with his whole figure and his face: art/targets/p3, p5)
+  const TOW = { v: 57, c: 14, s: -99 }, _th = V(), tower = (g, s, cam, k) => {
+    const A = g.app.camera.aspect, w = clamp((A - 1.2) / 0.3) * (1 - k); cam.lim = 0; if (w <= 0) { TOW.s = -99; return; }
+    const f = PC.at(s, _g), dist = 16.4, D = dist * 0.8, ly = 2.24, lx = pl.x * cam.follow, ox = f.x + f.rx * lx + f.fx * D, oz = f.z + f.rz * lx + f.fz * D, R = 180 / Math.PI, foot = -Math.atan(ly / D) * R - 5.5; let v = 57, c = foot + 28.5;
+    if (chef.on) { const h = chef.m.headPos(_th), dx = h.x - ox, dz = h.z - oz, d = Math.hypot(dx, dz); if (dx * f.fx + dz * f.fz < -6) { const top = Math.atan((h.y + 6.4 - ly) / d) * R + 1; v = clamp(top - foot, 53, 64); c = foot + v / 2; } }
+    const ds = s - TOW.s, e = ds < 0 || ds > 6 ? 1 : 1 - Math.exp(-ds * 0.16); TOW.v = lerp(TOW.v, v, e); TOW.c = lerp(TOW.c, c, e); TOW.s = s;
+    cam.dist = lerp(cam.dist, dist, w); cam.height = lerp(cam.height, ly / 0.64, w); cam.lookY = lerp(cam.lookY, ly + Math.tan(TOW.c / R) * (D + cam.ahead) - 0.38, w); cam.fovH = lerp(cam.fovH, wideH(A, TOW.v), w); cam.lim = 0.9 * w;
+  };
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
     camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52, lag: 30 }, { s: 14, ...FRONT, lag: 24 }, { s: 34, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
@@ -262,7 +271,7 @@ export function buildKitchenFilm(game, X) {
     onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.03 + c.s * 0.0012; const p = mouse.root.position, h = mouse.root.rotation.y; g.fx.wisp(p.x - Math.sin(h), p.y + 0.6, p.z - Math.cos(h), -Math.sin(h), -Math.cos(h)); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
     leave() { mouse.fear = 0; },
-    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); orbit(g, c.s, cam, k); if (k > 0 && k < 1) { const q = Math.sin(Math.PI * k); cam.dist *= 1 - 0.36 * q; cam.ahead *= 1 - 0.92 * q; cam.lookY = lerp(cam.lookY, 3, q); cam.lag = lerp(cam.lag, 46, Math.min(1, 2 * q)); } },
+    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); orbit(g, c.s, cam, k); tower(g, c.s, cam, k); if (k > 0 && k < 1) { const q = Math.sin(Math.PI * k); cam.dist *= 1 - 0.36 * q; cam.ahead *= 1 - 0.92 * q; cam.lookY = lerp(cam.lookY, 3, q); cam.lag = lerp(cam.lag, 46, Math.min(1, 2 * q)); } },
   });
   chase.hazards.push(run1, run2, run3, run4);
   RX.forEach(([x, lat, name, sc], i) => {

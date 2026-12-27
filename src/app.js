@@ -115,7 +115,7 @@ export class App {
   }
   // keeps the horizontal field of view sensible in portrait and landscape
   setFov(hDeg = 40, vMax = 72, vMin = 36) {
-    const a = this.camera.aspect; if (a > 1) vMin = Math.max(vMin, Math.min(50, hDeg * 1.02));          // a wide screen: as much of the room above and below him as the phone shows at his sides
+    const a = this.camera.aspect; if (a > 1) vMin = Math.max(vMin, Math.min(55, hDeg * 1.14));          // a wide screen: as much of the room above and below him as the phone shows at his sides
     let v = 2 * Math.atan(Math.tan((hDeg * Math.PI) / 360) / a) * 180 / Math.PI;
     v = Math.min(vMax, Math.max(vMin, v));
     if (Math.abs(v - this.camera.fov) > 0.01) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
