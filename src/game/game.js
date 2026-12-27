@@ -1,7 +1,7 @@
 // The film runner: plays the level's clips in order (interactive "run" clips and scripted "cine" clips),
 // owns the hero, the player input, pickups, slow-motion, failing and check-pointing.
 import * as THREE from 'three';
-import { HUMANS } from '../world/human.js';
+import { HUMANS, LENS } from '../world/human.js';
 import { Mouse } from '../world/mouse.js';
 import { Player } from './player.js';
 import { Director, RIG_DEFAULT } from './director.js';
@@ -284,7 +284,7 @@ export class Game {
     this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null; this.ui.faces = (W, H) => this.faces(W, H);
     this.fx = new Fx(app.particles);
     this.people = []; this.cast = makeCast(app.models, this.people);
-    const tier = app.quality.tier; this.lodDist = tier === 'high' ? 44 : tier === 'med' ? 34 : 24; this.shadowDist = tier === 'low' ? 30 : 42;
+    const tier = app.quality.tier; this.lodDist = tier === 'high' ? 44 : tier === 'med' ? 34 : 24; this.shadowDist = tier === 'low' ? 30 : 42; [LENS.hi, LENS.mid, LENS.most, LENS.some] = tier === 'high' ? [21, 50, 6, 12] : tier === 'med' ? [16, 42, 5, 9] : [11, 32, 3, 7];      // (how near people keep their finest models)
     this.director = new Director(app);
     this.mouse = new Mouse(app.models, { tier: app.quality.tier }); this.mouse.addTo(this.scene);
     this.player = new Player();

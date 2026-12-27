@@ -11,7 +11,7 @@ export function makeCast(models, people = []) {
   const H = (body, o = {}) => { const h = new Human(models, { body, ...o }); people.push(h); return h; };
   return {
     // ---- the kitchen
-    chef: (o) => H('chef', o),
+    chef: (o) => { const h = H('chef', { skin: 0xd99d80, ...o }); h.near = 1.5; return h; },      // (a man who stands over fires: ruddy; the picture is about him: he keeps his finest model longest)
     cookA: (o) => H('cookA', o),            // the round one with the red moustache
     cookB: (o) => H('cookB', o),            // the long thin one
     cookC: (o) => H('cookC', o),            // broad, dark, a blue kerchief
@@ -33,7 +33,7 @@ export function makeCast(models, people = []) {
     waiterT: (o) => H('waiterT', { palette: { trousers: DARK }, ...o }),        // the man with the tray: black waves, a moustache, a cream apron
     waitress: (o) => H('waitress', o),      // aubergine waistcoat and long skirt, a cream apron with a great bow, curls pinned up with a red flower
     // ---- the hall
-    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, ...o }),
+    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, bounce: 2, ...o }),
     ladyHat: (o) => H('ladyHat', o), manHat: (o) => H('manHat', o), uncle: (o) => H('uncle', o), youth: (o) => H('youth', o),
   };
 }

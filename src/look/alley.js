@@ -22,7 +22,7 @@ import { thrifty } from './proxy.js';
 import { LF, useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
-import { townImage, Rays, lampCards } from './fx.js';
+import { townImage, townTexture, Rays, lampCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { PAINT } from '../engine/paint.js';
 import { FACET_LOOK } from '../engine/charmat.js';
@@ -119,11 +119,11 @@ export function shutter(b, F, hu, s, v0, w, H, th, d0, col) {
 }
 
 /** a flower pot at world p (tools/kit/street.py): geraniums, or something green; big ones hold a lemon tree. s: 1 = 3.4 across */
-export function potPlant(b, f, p, s, rd, kind = 'red') {
+export function potPlant(b, f, p, s, rd, kind = 'red', near = false) {
   const ry = rd() * TAU, q = { pos: p, rot: [0, ry, 0], leaves: f };
   if (kind === 'green' && s >= 1.9) { b.put('floristpot', { ...q, scale: s * 0.44 }); b.put('lemontree', { ...q, pos: [p[0], p[1] + s * 2.3, p[2]], scale: s * 0.34 }); return; }
   if (kind === 'green') { b.put('basil', { ...q, scale: s * 0.72 }); return; }
-  b.put(s >= 1.5 ? 'geranium' : 'geraniumS', { ...q, scale: s });
+  b.put(near || s >= 1.5 ? 'geranium' : 'geraniumS', { ...q, scale: s });
 }
 
 // ================================================================================================ the sky (painted once: at infinity, it rides with the lens)
@@ -138,22 +138,13 @@ function skyTex() {
   for (let i = 0; i < 160; i++) { const px = rd() * W, py = rd() * yOf(8), s = 80 + rd() * 220; poly([[px, py], [px + s, py + (rd() - 0.5) * s * 0.5], [px + (rd() - 0.5) * s, py + s * 0.4]], `rgba(${40 + rd() * 50},${70 + rd() * 70},255,0.016)`); }
   // stars
   for (let i = 0; i < 2600; i++) { const px = rd() * W, py = rd() * yOf(12), s = rd() < 0.06 ? 2.6 : rd() < 0.3 ? 1.6 : 1.1; x.fillStyle = `rgba(${200 + rd() * 55},${215 + rd() * 40},255,${0.25 + rd() * 0.75 * (1 - py / H)})`; x.fillRect(px, py, s, s); }
-  // the moon: high over the end of the alley, a little to the right
-  const mphi = 95, me = 50, mx = xOf(mphi), my = yOf(me), mr = 12, sx = 1 / Math.cos(me * PI / 180);
-  const halo = x.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 12); halo.addColorStop(0, 'rgba(190,215,255,0.65)'); halo.addColorStop(0.12, 'rgba(120,160,255,0.3)'); halo.addColorStop(0.45, 'rgba(70,110,240,0.08)'); halo.addColorStop(1, 'rgba(40,80,220,0)');
-  x.save(); x.translate(mx, my); x.scale(sx, 1); x.translate(-mx, -my); x.fillStyle = halo; x.fillRect(mx - mr * 13, my - mr * 13, mr * 26, mr * 26);
-  for (let i = 0; i < 16; i++) { const a0 = i / 16 * TAU, a1 = (i + 1) / 16 * TAU; poly([[mx, my], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr]], `rgb(${226 + rd() * 26},${234 + rd() * 20},255)`); }
-  for (const [dx, dy, r] of [[-9, -7, 7], [8, 5, 9], [-3, 12, 5], [12, -11, 4.5], [-14, 7, 4], [2, -2, 3]]) { x.fillStyle = 'rgba(160,184,230,0.45)'; x.beginPath(); x.arc(mx + dx, my + dy, r, 0, TAU); x.fill(); }
-  x.restore();
+  // the moon stands over the valley between the two hills of the town: here only its light on the air (the disc is a card of its own: moonTex)
+  { const mx = xOf(MOON.phi), my = yOf(MOON.e), R = 300, halo = x.createRadialGradient(mx, my, 10, mx, my, R); halo.addColorStop(0, 'rgba(150,190,255,0.62)'); halo.addColorStop(0.2, 'rgba(104,146,255,0.30)'); halo.addColorStop(0.55, 'rgba(74,104,230,0.10)'); halo.addColorStop(1, 'rgba(40,70,210,0)'); x.fillStyle = halo; x.fillRect(mx - R, my - R, R * 2, R * 2); }
   // clouds lit by the moon: soft banks with bright edges
   const cloud = (cx, cy, w, h, k) => { for (let i = 0; i < 14; i++) { const px = cx + (rd() - 0.5) * w, py = cy + (rd() - 0.5) * h, r = h * (0.35 + rd() * 0.5); const gg = x.createRadialGradient(px, py - r * 0.3, r * 0.1, px, py, r); gg.addColorStop(0, `rgba(150,170,230,${0.22 * k})`); gg.addColorStop(0.6, `rgba(70,90,170,${0.12 * k})`); gg.addColorStop(1, 'rgba(30,40,110,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); } };
-  cloud(xOf(64), yOf(46), 260, 50, 1); cloud(xOf(98), yOf(52), 330, 46, 0.8); cloud(xOf(72), yOf(33), 380, 40, 0.6); cloud(xOf(118), yOf(40), 300, 50, 0.7); cloud(xOf(250), yOf(45), 600, 60, 0.6); cloud(xOf(330), yOf(30), 500, 50, 0.5);
+  cloud(xOf(64), yOf(48), 260, 44, 0.9); cloud(xOf(108), yOf(38), 330, 34, 1); cloud(xOf(80), yOf(27), 300, 26, 0.9); cloud(xOf(132), yOf(47), 300, 50, 0.7); cloud(xOf(250), yOf(45), 600, 60, 0.6); cloud(xOf(330), yOf(30), 500, 50, 0.5);
   // the hill: the town in its lamplight, modelled and rendered in Blender (tools/kit/town.py), climbing up behind the end of the alley
-  const pic = townImage('hill'); if (pic) {
-    const w = 112 / 360 * W, h = 112 * 7 / 16 / TH * H, y1 = yOf(-8);
-    x.save(); x.translate(xOf(86), 0); x.scale(-1, 1); x.drawImage(pic, -w / 2, y1 - h, w, h); x.restore();
-    { const gg = x.createRadialGradient(xOf(86), yOf(4), 20, xOf(86), yOf(4), 640); gg.addColorStop(0, 'rgba(255,120,70,0.20)'); gg.addColorStop(0.5, 'rgba(230,90,110,0.08)'); gg.addColorStop(1, 'rgba(200,80,140,0)'); x.fillStyle = gg; x.fillRect(xOf(86) - 700, yOf(38), 1400, H); }
-  }
+  const pic = townImage('hill'); if (pic) { const gg = x.createRadialGradient(xOf(86), yOf(4), 20, xOf(86), yOf(4), 640); gg.addColorStop(0, 'rgba(255,150,90,0.16)'); gg.addColorStop(0.5, 'rgba(200,110,150,0.08)'); gg.addColorStop(1, 'rgba(160,80,160,0)'); x.fillStyle = gg; x.fillRect(xOf(86) - 700, yOf(38), 1400, H); }      // (the town itself is a band of its own before the dome: its light on the air here)
   // (without the picture: a painted hill with a castle on top, lit gold from below)
   if (!pic) {
   const hill = (phi) => { const d = ((phi - 86 + 540) % 360) - 180; return 4 + 32 * Math.exp(-((d / 21) ** 2)) + 4 * Math.exp(-(((d + 36) / 16) ** 2)); };
@@ -186,6 +177,19 @@ function skyTex() {
   const gl = x.createLinearGradient(0, yOf(14), 0, yOf(-2)); gl.addColorStop(0, 'rgba(255,140,80,0)'); gl.addColorStop(1, 'rgba(255,130,80,0.16)'); x.fillStyle = gl; x.fillRect(0, yOf(14), W, yOf(-2) - yOf(14));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
   return t;
+}
+
+/** where the moon stands (phi: the dome's; 90 = the alley's end, more = towards screen-left) and how high, in degrees */
+const MOON = { phi: 97, e: 32, r: 2.3 };
+/** the moon: a cut stone of light, its seas, its ring of haze */
+function moonTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), rd = rng(31), R = 112;
+  const h = x.createRadialGradient(256, 256, R * 0.9, 256, 256, 254); h.addColorStop(0, 'rgba(190,216,255,0.62)'); h.addColorStop(0.22, 'rgba(140,178,255,0.26)'); h.addColorStop(0.6, 'rgba(110,146,255,0.07)'); h.addColorStop(1, 'rgba(90,120,255,0)'); x.fillStyle = h; x.fillRect(0, 0, 512, 512);
+  x.save(); x.beginPath(); x.arc(256, 256, R, 0, TAU); x.clip(); x.fillStyle = '#eef4ff'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 90; i++) { const a = rd() * TAU, q = Math.sqrt(rd()) * R, px = 256 + Math.cos(a) * q, py = 256 + Math.sin(a) * q, s = 14 + rd() * 30, v = rd(); x.fillStyle = v < 0.5 ? `rgba(255,255,255,${0.10 + rd() * 0.2})` : `rgba(196,212,246,${0.10 + rd() * 0.2})`; x.beginPath(); for (let k = 0; k < 3; k++) { const b = a + k * 2.1 + rd(); x[k ? 'lineTo' : 'moveTo'](px + Math.cos(b) * s, py + Math.sin(b) * s); } x.fill(); }
+  for (const [px, py, s, k] of [[-44, -34, 40, 0.5], [-8, -52, 28, 0.42], [-62, 14, 32, 0.42], [34, -20, 26, 0.38], [48, 20, 20, 0.36], [-14, 40, 24, 0.3], [18, 66, 15, 0.26], [66, -48, 12, 0.3]]) { x.fillStyle = `rgba(136,164,222,${k})`; x.beginPath(); const n = 8; for (let i = 0; i < n; i++) { const a = i / n * TAU, q = s * (0.72 + rd() * 0.5); x[i ? 'lineTo' : 'moveTo'](256 + px + Math.cos(a) * q, 256 + py + Math.sin(a) * q * 0.8); } x.fill(); }
+  { const g = x.createRadialGradient(236, 236, R * 0.5, 256, 256, R); g.addColorStop(0, 'rgba(120,150,230,0)'); g.addColorStop(1, 'rgba(120,150,230,0.34)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); }
+  x.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 /** canvas pictures: the street sign, the builder's tarp (the bay at night with the volcano), the trattoria's painted sign */
@@ -555,9 +559,10 @@ export function buildAlleySet(game) {
     pendant([AR.uc, AR.vA + AR.hw - 8, (z0 + z1) / 2], 6, 1.8);
   }
   // B's roof: the rats' terrace (parapet low on the gap side), its chimneys, laundry, plants, a little string of lights
-  terrace(A.roofB.x0, A.roofB.x1, A.roofB.z0, A.roofB.z1, A.roofB.y, [[A.roofB.x0, A.roofB.z0 + 1.2, 35, A.roofB.z0 + 1.2, 4], [35, A.roofB.z0 + 1.2, A.roofB.x1, A.roofB.z0 + 1.2, 1.0], [A.roofB.x0 + 1.2, A.roofB.z0, A.roofB.x0 + 1.2, A.roofB.z1, 4]], rng(78));
-  chimney(-20, 126, 250, 13, true); chimney(80, 126, 252, 11); aerial(8, 126, 254, 18);
-  for (const [x, z, k] of [[-28, 236, 'red'], [-14, 230, 'green'], [74, 232, 'pink'], [90, 240, 'green']]) potPlant(sm, fo, [x, A.roofB.y, z], 2.2, rd, k);
+  terrace(A.roofB.x0, A.roofB.x1, A.roofB.z0, A.roofB.z1, A.roofB.y, [[A.roofB.x0, A.roofB.z0 + 1.2, 35, A.roofB.z0 + 1.2, 4], [35, A.roofB.z0 + 1.2, A.roofB.x1, A.roofB.z0 + 1.2, 1.0], [A.roofB.x0 + 1.2, A.roofB.z0, A.roofB.x0 + 1.2, A.roofB.z1, 4], [36, A.roofB.z1 - 1.2, A.roofB.x1, A.roofB.z1 - 1.2, 2.2]], rng(78));
+  chimney(-20, 126, 250, 13, true); chimney(88, 126, 254, 11); aerial(8, 126, 254, 18);
+  for (const [x, z, k] of [[-28, 236, 'red'], [-14, 230, 'green'], [78, 236, 'pink'], [90, 244, 'green']]) potPlant(sm, fo, [x, A.roofB.y, z], 2.2, rd, k);
+  party();
   // the courtyard: lit, a table with a checked cloth, a barrel, crates of tomatoes, pans on a rack, a pendant, a lemon tree in a pot
   { const z0 = A.roofB.z1, z1 = 320, X0 = -36, X1 = 40;
     plaster(sh, wall('R', X0), z0, z1, 0, 120, { pal: OCHRE, seed: 91, cell: 5 }); plaster(sh, wall('L', X1), z0, z1, 0, 110, { pal: SALMON, seed: 92, cell: 5 });
@@ -581,16 +586,16 @@ export function buildAlleySet(game) {
   { const C = wall('S', 320), D = wall('S', 400);
     front(C, -90, -20, 176, { pal: CREAM, seed: 101, flake: 0.5, cols: [-72, -40], G: 46, wins: (i, j) => (j === 1 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : {}) });
     front(C, -20, 40, 196, { pal: SALMON, seed: 102, flake: 0.5, cols: [-6, 26], G: 46, wins: (i, j) => (j === 0 && i === 0 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : j === 2 ? { kind: 'lit', shut: 'open', bal: true } : {}) });
-    front(C, 40, 110, 164, { pal: TERRA, seed: 103, flake: 0.5, cols: [58, 90], G: 46, wins: (i, j) => (j === 1 && i === 0 ? { kind: 'lit', shut: 'half', bal: true } : {}) });
-    tileRoof(C, -90, -20, 176, 36, 14, 6, 11); tileRoof(C, -20, 40, 196, 36, 14, 6, 12); tileRoof(C, 40, 110, 164, 36, 14, 6, 13);
-    chimney(-60, 186, 350, 14, true); chimney(10, 206, 346, 13, true); chimney(76, 174, 352, 12); aerial(-36, 190, 344, 22); aerial(24, 210, 350, 18); dish(-10, 200, 332, 0.4, 3.8); dish(60, 170, 334, 0.6, 3.4);
+    front(C, 40, 110, 108, { pal: TERRA, seed: 103, flake: 0.5, cols: [58, 90], G: 46, wins: (i, j) => (j === 1 && i === 0 ? { kind: 'lit', shut: 'half', bal: true } : {}) });
+    tileRoof(C, -90, -20, 176, 36, 14, 6, 11); tileRoof(C, -20, 40, 196, 36, 14, 6, 12); tileRoof(C, 40, 110, 108, 36, 14, 6, 13);
+    chimney(-60, 186, 350, 14, true); chimney(10, 206, 346, 13, true); chimney(96, 118, 350, 10, true); aerial(-36, 190, 344, 22); aerial(24, 210, 350, 18); dish(-10, 200, 332, 0.4, 3.8); 
     front(D, -140, -50, 224, { pal: OCHRE, seed: 111, cols: [-124, -96, -68], G: 70, cell: 7, cornice: true, wins: () => ({ kind: rd() < 0.55 ? 'lit' : 'dark', pots: 0, sill: true }) });
     front(D, -50, 30, 246, { pal: ROSE, seed: 112, cols: [-34, -8, 16], G: 80, cell: 7, wins: () => ({ kind: rd() < 0.55 ? 'lit' : 'dark', pots: 0, sill: true, bal: rd() < 0.3 }) });
-    front(D, 30, 130, 216, { pal: CREAM, seed: 113, cols: [46, 76, 106], G: 70, cell: 7, wins: () => ({ kind: rd() < 0.5 ? 'lit' : 'dark', pots: 0, sill: true }) });
-    tileRoof(D, -140, -50, 224, 34, 12, 6, 14); tileRoof(D, -50, 30, 246, 34, 12, 6, 15); tileRoof(D, 30, 130, 216, 34, 12, 6, 16);
-    chimney(-100, 232, 430, 14); chimney(-14, 254, 426, 13, true); chimney(70, 224, 430, 12); aerial(-70, 232, 424, 20); aerial(50, 224, 424, 18);
+    front(D, 30, 130, 104, { pal: CREAM, seed: 113, cols: [46, 76, 106], G: 46, cell: 7, wins: () => ({ kind: rd() < 0.5 ? 'lit' : 'dark', pots: 0, sill: true }) });
+    tileRoof(D, -140, -50, 224, 34, 12, 6, 14); tileRoof(D, -50, 30, 246, 34, 12, 6, 15); tileRoof(D, 30, 130, 104, 34, 12, 6, 16);
+    chimney(-100, 232, 430, 14); chimney(-14, 254, 426, 13, true); chimney(112, 112, 424, 10); aerial(-70, 232, 424, 20); 
     // the side walls of the rows that show between them
-    sideWall(wall('L', 40), 320, 360, 196, SALMON, 104); sideWall(wall('R', -20), 320, 360, 196, SALMON, 105); sideWall(wall('L', 110), 320, 360, 164, TERRA, 106);
+    sideWall(wall('L', 40), 320, 360, 196, SALMON, 104); sideWall(wall('R', -20), 320, 360, 196, SALMON, 105); sideWall(wall('L', 110), 320, 360, 108, TERRA, 106); sideWall(wall('L', 30), 400, 440, 246, ROSE, 107);
   }
   // the back rows either side, over the alley's roofs (they close the skyline): plain fronts, tiled roofs
   { /** a plain block with a gable roof along z, its wall towards the alley plastered with a few windows */
@@ -606,6 +611,22 @@ export function buildAlleySet(game) {
     block(-160, -78, -130, 0, 168, OCHRE, 124); block(-170, -86, 0, 140, 176, CREAM, 125); block(-170, -90, 140, 300, 184, TERRA, 126);
     // the dead end behind the door: a house across the alley
     front(wall('N', -200), -40, 40, 150, { pal: OCHRE, seed: 131, stone: 13, cols: [-20, 20], G: 46 });
+  }
+
+  /** THE RATS' PARTY on B's terrace: strings of bulbs from pole to pole, a wine crate with a wheel of cheese on it, candles in jars, the parapet with its pots - and over it the town and the moon */
+  function party() {
+    const Y = A.roofB.y, bulbs = (a, c, sag, n) => { let p0 = a; for (let i = 1; i <= n * 2; i++) { const t = i / (n * 2), p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t]; tube(sm, p0, p, 0.08, 0x141216, 3); p0 = p; if (!(i & 1)) continue;
+      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffd08a, e: 9 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 2.6, lin(0xffb860), 0.4); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
+    const pole = (x, z, h) => { sm.add(GEO.cyl(0.34, 0.42, h, 6), { pos: [x, Y + h / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(2.2, 1.1, 2.2, 0.15), { pos: [x, Y + 0.55, z], c: TRAV[0], mat: 'stone' }); return [x, Y + h - 0.4, z]; };
+    const a = pole(38.6, 258.6, 15.5), b = pole(68, 258.8, 17), c = pole(97, 256, 15), d = pole(39, 223.4, 15.5), e = pole(97, 224, 15);
+    bulbs(a, b, 2.6, 7); bulbs(b, c, 2.4, 6); bulbs(a, d, 2.4, 7); bulbs(b, e, 3, 8);
+    // the feast: a wheel of cheese on a wine crate, grapes, a candle in a jar; more candles along the parapet
+    sm.put('crate', { pos: [64.5, Y, 256.6], rot: [0, 0.35, 0], scale: [1.25, 1.0, 1.15] }); sm.add(GEO.cbox(8.2, 0.3, 6.6, 0.08), { pos: [64.5, Y + 4.0, 256.6], rot: [0, 0.35, 0], c: 0x8a6440, r: 0.85, tone: 0.16, mat: 'wood' });
+    sm.put('cheesewheelcut', { pos: [64.9, Y + 4.15, 256.8], rot: [0, 2.5, 0], scale: 0.92 }); sm.put('grapes', { pos: [62.2, Y + 4.15, 254.9], rot: [0, 0.8, 0], scale: 0.62, leaves: fo });
+    const cand = (x, y, z, s) => { sm.put('candlejar', { pos: [x, y, z], scale: s, e: 2.2 }); glow([x, y + 1.6 * s, z], 5 * s, lin(0xffa448), 0.34); ov('bulb', [x, y + 1.7 * s, z], 1.6, { r: 0.4 }); bake.push({ p: [x, y + 2.4, z - 2], c: lampC, k: 0.7, rad: 9 }); };
+    cand(66.9, Y + 4.15, 254.4, 0.8); cand(43.4, Y, 257.8, 0.95); cand(45.6, Y, 258.5, 0.75); cand(57.4, Y + 3.1, 260.8, 0.85); cand(83, Y + 3.1, 260.8, 0.85);
+    sm.put('basket', { pos: [41.2, Y, 254.6], rot: [0, 0.7, 0], scale: 0.86 }); sm.put('bread', { pos: [41.2, Y + 1.1, 254.6], rot: [0, 0.3, 0], scale: 0.74 }); sm.put('fiasco', { pos: [73.4, Y, 257.4], rot: [0, 1.2, 0], scale: 0.9 });
+    for (const [x, k, s] of [[47.6, 'red', 1.25], [52.6, 'green', 1.1], [75.6, 'pink', 1.35], [79.4, 'red', 1.1]]) potPlant(sm, fo, [x, Y + 3.1, 260.8], s, rd, k, true);
   }
 
   // ================================================================== THE SCAFFOLD on L2: standards, ledgers, transoms, braces, couplers;
@@ -723,7 +744,11 @@ export function buildAlleySet(game) {
   const rays = new Rays(glows.length + 8); for (const [p, s, c, k] of glows) rays.glow(W(p), s, c, k); rays.mesh.name = 'alRays'; root.add(rays.mesh);
   // the sky: a dome that rides with the lens (the moon, the stars, the castle on its hill are at infinity)
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(), fog: false, toneMapped: false, side: THREE.BackSide, depthWrite: false });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 16, 0, TAU, 0, 105 * PI / 180), skyMat); sky.name = 'alSky'; sky.renderOrder = -10; sky.frustumCulled = false; root.add(mirrored(sky));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 16, 0, TAU, 0, 105 * PI / 180), skyMat); sky.name = 'alSky'; sky.renderOrder = -10; sky.frustumCulled = false;
+  { const far_ = (g, map, k, n) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, toneMapped: false, depthWrite: false, side: THREE.DoubleSide })); m.material.color.setScalar(k); m.name = n; m.frustumCulled = false; sky.add(m); return m; };
+    { const e = MOON.e * PI / 180, p = MOON.phi * PI / 180, d = [-Math.cos(p) * Math.cos(e), Math.sin(e), Math.sin(p) * Math.cos(e)], w = 2 * 590 * Math.tan(MOON.r * 256 / 112 * PI / 180), m = far_(new THREE.PlaneGeometry(w, w), moonTex(), 1.5, 'alMoon'); m.position.set(d[0] * 590, d[1] * 590, d[2] * 590); m.lookAt(0, 0, 0); m.renderOrder = -9; }
+    if (townTexture('hill')) { const D2 = PI / 180, g = new THREE.SphereGeometry(585, 44, 14, 30 * D2, 112 * D2, 49 * D2, 49 * D2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); far_(g, townTexture('hill'), 1, 'alTown').renderOrder = -8; } }      // the town in its lamplight, modelled and rendered in Blender (tools/kit/town.py), climbing up behind the end of the alley
+  root.add(mirrored(sky));
   sky.onBeforeRender = (r, sc, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
   // smoke from the chimneys: a few soft cards that rise, drift and fade
   const smoke = makeSmoke(smokes.map(W)); root.add(smoke.mesh);
@@ -747,7 +772,8 @@ export function buildAlleySet(game) {
     saved = { mood: L?.mood, amood: Am?.mood, fogA: Am?.fogA, fogB: Am?.fogB, bg: scene.background?.clone?.(), env: scene.environment, envI: scene.environmentIntensity, envD: SHADE.envDiffuse.value, setKey: SET.key.value, wg: WET.gain.value, wa: WET.amb.value,
       facet: Object.fromEntries(Object.keys(M.facet).map((k) => [k, FACET_LOOK[k].value])), look: g ? Object.fromEntries(Object.keys(M.grade).map((k) => [k, g.look[k]])) : null, fog: scene.fog ? [scene.fog.color.clone(), scene.fog.density] : null,
       wet: kfx?.wet, prac: L ? L.practicals.slice() : null, far: cam?.far };
-    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.curve = LF.uSetCurve.value.clone(); LF.uSetCurve.value.set(...M.curve); saved.coat = PAINT.uPUnder.value[2].clone(); PAINT.uPUnder.value[2].set(0.30, 0.215, 0.165, 1);      // (what shows where the paint has flaked: an older, paler coat - in the kitchen it is dark)
+    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.curve = LF.uSetCurve.value.clone(); LF.uSetCurve.value.set(...M.curve); saved.rim = LF.uFilmC.value.clone(); LF.uFilmC.value.set(0.5, 0.68, 1.12);      // (out here it is the moon that edges them)
+    saved.coat = PAINT.uPUnder.value[2].clone(); PAINT.uPUnder.value[2].set(0.30, 0.215, 0.165, 1);      // (what shows where the paint has flaked: an older, paler coat - in the kitchen it is dark)
     if (L?.setMood) L.setMood(M);
     if (L) { L.practicals.length = 0; L.practicals.push(...rigPracticals); }
     if (kfx) { kfx.wet = wet; if (Am) Am.wetT = 0; }
@@ -762,7 +788,7 @@ export function buildAlleySet(game) {
   };
   const leave = () => {
     if (!saved) return; const Sv = saved, L = app.lights, Am = app.ambient, g = app.gfx, kfx = app.kitchen?.fx, cam = app.camera; saved = null;
-    root.visible = false; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); PAINT.uPUnder.value[2].copy(Sv.coat);
+    root.visible = false; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); LF.uFilmC.value.copy(Sv.rim); PAINT.uPUnder.value[2].copy(Sv.coat);
     if (L?.setMood && Sv.mood) L.setMood(Sv.mood);
     if (L && Sv.prac) { L.practicals.length = 0; L.practicals.push(...Sv.prac); }
     if (kfx && Sv.wet) { kfx.wet = Sv.wet; if (Am) Am.wetT = 0; }

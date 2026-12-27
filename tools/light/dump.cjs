@@ -26,7 +26,7 @@ const { chromium } = require('playwright'); const http = require('node:http'), f
         for (let i = 0; i < k; i++) { const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; P[(at + i) * 3] = m[0] * x + m[4] * y + m[8] * z + m[12]; P[(at + i) * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; P[(at + i) * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
         for (let t = 0; t < k / 3; t++) { const c = [0, 1, 2].map((q) => (raw[t * 9 + q] + raw[t * 9 + 3 + q] + raw[t * 9 + 6 + q]) / 3), gl = pb[t * 9 + 2], me = pb[t * 9 + 1], T = at / 3 + t;
           for (let q = 0; q < 3; q++) { C[T * 3 + q] = me > 0.5 ? c[q] * 0.8 : c[q]; E[T * 3 + q] = c[q] * gl; }          // (metal throws its reflection back, coloured: treated as a coloured wall)
-          F[T] = (gl > 0.95 ? 1 : 0) | (two ? 2 : 0) | (leaf ? 4 : 0); }
+          F[T] = (gl > 0.95 ? 1 : 0) | (two ? 2 : 0) | (leaf ? 4 : 0) | (Math.abs(pb[t * 9] - 0.949) < 2e-4 ? 8 : 0); }          // (8: mortar - it takes the light that falls before the stones, not the dark behind them: room.js)
         at += k;
       }
       await send(bake + '/tri.pos', P); await send(bake + '/tri.col', C); await send(bake + '/tri.emi', E); await send(bake + '/tri.fl', F);

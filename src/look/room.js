@@ -91,7 +91,7 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
 }
 /** the mortar behind the stones */
 export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0xb09684, dp = 0.115) {
-  const o = { c, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
+  const o = { c, tone: 0.1, r: 0.949, mat: 'plaster', edge: 0 };          // (0.949: the light oven knows it for mortar)
   if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); for (let i = 0; i < n; i++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n; b.quad(map(p, V0, -dp), map(q, V0, -dp), map(q, V1, -dp), map(p, V1, -dp), o); } return; }
   for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -dp), map(u + cell, v, -dp), map(u + cell, v + cell, -dp), map(u, v + cell, -dp), o);
 }
@@ -126,7 +126,7 @@ export function arch(b, map, A, o) {
   for (let i = 0; i <= nj; i++) P.push([A.uc - A.hw, A.sill + (A.vA - A.sill) * i / nj, -1, 0]);
   for (let i = 1; i < n; i++) { const a = Math.PI - i / n * Math.PI; P.push([A.uc + Math.cos(a) * A.hw, A.vA + Math.sin(a) * A.hw, Math.cos(a), Math.sin(a)]); }
   for (let i = nj; i >= 0; i--) P.push([A.uc + A.hw, A.sill + (A.vA - A.sill) * i / nj, 1, 0]);
-  const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face, mo = { c: 0x57483f, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
+  const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face, mo = { c: 0x8c7666, tone: 0.1, r: 0.949, mat: 'plaster', edge: 0 };
   for (let i = 0; i < P.length - 1; i++) {          // the mortar behind the voussoirs, out into the wall, and in the reveal: nowhere does one see through between two stones
     const a = P[i], c = P[i + 1], q = (p, w, d) => map(p[0] + p[2] * w, p[1] + p[3] * w, d);
     b.quad(q(a, 0.06, pr * 0.42), q(c, 0.06, pr * 0.42), q(c, o.ring * 0.8, pr * 0.42), q(a, o.ring * 0.8, pr * 0.42), mo); if (!o.free) b.quad(q(a, 0.06, -0.17), q(c, 0.06, -0.17), q(c, o.ring * 1.5, -0.17), q(a, o.ring * 1.5, -0.17), mo);

@@ -72,7 +72,7 @@ const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THR
 const ONLY_VIEW = 1, ONLY_MIRROR = 1 << MIRROR_LAYER;
 
 let MAT = null;
-function material() { return MAT || (MAT = makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide })); }
+const SOFT = {}; function material(k = 1) { if (k !== 1) return SOFT[k] ||= makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide, bounce: k }); return MAT || (MAT = makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide })); }
 const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
 
@@ -97,7 +97,7 @@ let SEED = 1;
 
 /**
  * o: { body, head (names in the pack), scale, skin, iris (colours), palette: { material: colour | { color, rough, metal } }, hide: [materials left out],
- *      headScale, handScale, cloth: false (no apron) }
+ *      headScale, handScale, cloth: false (no apron), bounce: how much of the floor's light her skin takes (a baby's face has no hard shadows) }
  */
 /** everybody there is (who wants to know where the faces are: src/game/game.js) */
 export const HUMANS = [];
@@ -132,7 +132,7 @@ export class Human {
     for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
 
     // ---- one mesh per level, filled when it is first wanted
-    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material()); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
+    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
     const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
 

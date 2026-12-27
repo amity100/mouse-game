@@ -768,13 +768,13 @@ export function buildAlley(game, X = {}) {
     },
     onUpdate(g, c, t, dt) {
       const u = Math.min(t, 0.5), f = ROOF.at(m.end + SP * (u - u * u), _f); mouse.root.position.set(f.x, f.y, f.z); g.groundY = f.y;
-      mouse.root.rotation.set(0, f.heading + PI * 0.8 * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'victory' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20;
+      mouse.root.rotation.set(0, f.heading + PI * 0.96 * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'victory' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20;
       peek(t > 3.2); cheerRats(dt, smooth(t / 0.4), g.playTime); armTick(dt); chef.update(dt, 0); xfade(dt);
       if (t > 0.9 && !this.said) { this.said = 1; const p = mouse.root.position; g.say('BRAVO TOPO!', p.x + 4, p.y + 8, p.z + 4, { life: 2.2, size: 1.1, kind: 'shout' }); au()?.sfx('squeak', 1); }
       if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); g.say('MALEDETTO!', hp.x - 6, hp.y + 10, hp.z, { life: 1.8, size: 1.0, kind: 'shout' }); }
-      // the lens: low over the slot's edge, in front of him: he turns, up on his hind legs with the cheese, the rats leaping about him,
-      // the moon and the hill town behind; then the cut: down in the slot, looking up at the chef on the line, the rats peering over
-      if (t < 3.2) { const k = smooth(t / 3.2); dir.free(OX + R.rx - 5 + 3 * k, OY + YB + 4.2 - 1.0 * k, OZ + 229 + 4 * k, f.x, f.y + 3.6 + 0.4 * k, f.z + 2, 42 - 7 * k, 0, 76); g.focusAt(f.x, f.y + 2, f.z); }
+      // the lens: low on the tiles, coming in: he turns, up on his hind legs with the cheese, the rats leaping about him under their strings of bulbs,
+      // the moon and the hill town over the parapet; then the cut: down in the slot, looking up at the chef on the line, the rats peering over
+      if (t < 3.2) { const k = smooth(t / 3.2); dir.free(OX + R.rx - 6.2 + 3.0 * k, OY + YB + 3.0 - 1.2 * k, OZ + 234 + 7 * k, OX + R.rx + 1.2, OY + YB + 4.4 + 0.9 * k, OZ + 254, 44 - 5 * k, 0, 76); g.focusAt(f.x, f.y + 2, f.z); }
       else { if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6), hp = chef.h.root.position; dir.free(OX + R.line.x - 44 + 4 * k, OY + R.line.y - 50 + 3 * k, OZ + (A.gap.z0 + A.gap.z1) / 2 + 1, hp.x, hp.y + 17 + 7 * k, hp.z, 60 - 4 * k, 0, 76); g.focusAt(hp.x, hp.y + 20, hp.z); }
     },
   });

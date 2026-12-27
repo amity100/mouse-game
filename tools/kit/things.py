@@ -212,14 +212,44 @@ def basket():
     H = [tube(spline([(s * 3.4, 2.2, -.9), (s * 3.9, 3.2, -.6), (s * 3.95, 3.45, .1), (s * 3.9, 3.2, .7), (s * 3.4, 2.2, .9)], 8), .17, 4) for s in (1, -1)]; bot = lathe([(0, .08), (2.3, .08)], 14); return [P((v, f[:, ::-1]), 'sack', 0x8a5c28, 0xcc984c, tone=.22, soft=.2, r=.8, uv='round', tile=.5), P((inn, f), 'sack', 0x6a4420, 0xa87838, tone=.2, r=.85, uv='round', tile=.5), P(join(rim + H), 'wood', 0xa8743a, tone=.2, r=.75), P((bot[0], bot[1][:, ::-1]) if np.cross(*(bot[0][bot[1][0]][1:] - bot[0][bot[1][0]][0]))[1] < 0 else bot, 'sack', 0x6a4822, r=.9)]
 def sackshape(h=6.0, w=2.7, d=2.2, seed=0, open_=False):
     t = np.linspace(0, 1, 26); pr = [(np.interp(q, [0, .04, .14, .35, .6, .78, .86, .90, .95, 1], [0, .72, .97, 1.04, .98, .72, .36, .22, .34, .46]), q * h) for q in t]; v, f = lathe(pr, 44); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / h; fold = (.10 * np.sin(a * 5 + 1.3 + seed) + .07 * np.sin(a * 9 + seed * 2)) * ss(.45, .86, y) + .05 * np.sin(a * 3 + y * 7 + seed); k = 1 + fold; sq = .5 + .5 * np.minimum(1, 1 / np.maximum(np.abs(np.sin(a)), np.abs(np.cos(a)))); v = np.stack([v[:, 0] * w * k * sq, v[:, 1] - .12 * np.sin(a * 2 + seed) * (1 - y), v[:, 2] * d * k * sq], -1); return v + noise3(v, .5, seed) * A([.25, .12, .25]) * ss(0, .1, y)[:, None], f
+def mark(m, x0, y0, R, c=0xb0281e, blue=0x2c4f96):
+    """the mill's mark printed on the front (z+) of a sack: a ring with four sails in it, a blue band above and below"""
+    q = m[0][m[1]]; q = q[nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]))[:, 2] > .05]
+    def on(x, y):          # the front face there: along the ray towards the sack
+        a, b, d = q[:, 0], q[:, 1], q[:, 2]; den = (b[:, 1] - d[:, 1]) * (a[:, 0] - d[:, 0]) + (d[:, 0] - b[:, 0]) * (a[:, 1] - d[:, 1]); den = np.where(np.abs(den) < 1e-9, 1e-9, den); l1 = ((b[:, 1] - d[:, 1]) * (x - d[:, 0]) + (d[:, 0] - b[:, 0]) * (y - d[:, 1])) / den; l2 = ((d[:, 1] - a[:, 1]) * (x - d[:, 0]) + (a[:, 0] - d[:, 0]) * (y - d[:, 1])) / den; l3 = 1 - l1 - l2; ok = (l1 > -1e-3) & (l2 > -1e-3) & (l3 > -1e-3)
+        return (np.where(ok, l1 * a[:, 2] + l2 * b[:, 2] + l3 * d[:, 2], -9)).max() + .05 if ok.any() else 0.
+    dr = lambda pts: A([(x, y, on(x, y)) for x, y in pts]); o = []; n = 25; th = np.linspace(0, TAU, n); g = np.concatenate([dr([(x0 + np.sin(t) * r, y0 + np.cos(t) * r) for t in th]) for r in (R * .8, R)]); o.append(P((g, quads(2, n)), 'brush', c, tone=.06, r=.92, ao=0, two=True))
+    for i in range(4):
+        b = i * PI / 2 + .4; d, e = np.array([np.sin(b), np.cos(b)]), np.array([np.cos(b), -np.sin(b)]); p = dr([np.array([x0, y0]) + R * k for k in (d * .10 - e * .04, d * .22 + e * .22, d * .66 + e * .26, d * .66 - e * .02)]) + [0, 0, .01]; o.append(P((p, A([(0, 2, 1), (0, 3, 2)])), 'brush', c, tone=.06, r=.92, ao=0, two=True))
+    for y1, y2 in ((y0 + R * 1.22, y0 + R * 1.36), (y0 - R * 1.36, y0 - R * 1.22), (y0 - R * 1.62, y0 - R * 1.44)): xs = np.linspace(x0 - R * 1.5, x0 + R * 1.5, 21); g = np.concatenate([dr([(x, y + .04 * np.sin(x * 3)) for x in xs]) for y in (y1, y2)]); o.append(P((g, quads(2, 21)), 'brush', blue, tone=.06, r=.92, ao=0, two=True))
+    return o
 @thing('sack')
 def sack():
     """a flour sack, tied at the neck, 6 high"""
-    return [P(cut(sackshape(seed=1), 250), 'sack', 0xb09a72, 0xe8dcbc, tone=.12, soft=.18, r=.92), P(tube([(np.sin(a) * .66, 5.38 + .05 * np.sin(a * 2), np.cos(a) * .56) for a in np.linspace(0, TAU, 13)], .11, 5, close=False), 'sack', 0x7a5a34, r=.9), P(cut((lambda v, f: (v, f))(*move(box(2.3, 1.5, .02, 0, 2), (0, 2.9, 2.36), (-.08, 0, 0))), 20), 'brush', 0x7a2c24, tone=.1, r=.9, ao=0)]
+    return [P(cut(sackshape(seed=1), 250), 'sack', 0xb09a72, 0xe8dcbc, tone=.12, soft=.18, r=.92), P(tube([(np.sin(a) * .66, 5.38 + .05 * np.sin(a * 2), np.cos(a) * .56) for a in np.linspace(0, TAU, 13)], .11, 5, close=False), 'sack', 0x7a5a34, r=.9), *mark(cut(sackshape(seed=1), 250), 0, 2.75, 1.0)]
 @thing('opensack')
 def opensack():
     """an open sack of flour, its mouth rolled down, 4.6 high"""
     v, f = lathe([(0, 0), (1.9, 0), (2.4, .5), (2.6, 1.8), (2.35, 3.4), (2.3, 4.0), (2.6, 4.35), (2.85, 4.1), (2.72, 3.75)], 44, 30); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / 4.4; v = v * np.stack([1 + .05 * np.sin(a * 6 + y * 3), np.ones(len(v)), 1 + .05 * np.sin(a * 5 + 1 - y * 4)], -1) + noise3(v, .6, 3) * .12; fl = lathe([(2.3, 3.55), (1.7, 3.85), (.8, 4.35), (0, 4.6)], 30, 14); fl = (fl[0] + noise3(fl[0], 1.2, 9) * .16, fl[1]); return [P(cut((v, f), 260), 'sack', 0xa88e64, 0xe0d0aa, tone=.12, soft=.18, r=.92), P(cut(fl, 70), 'brush', 0xf6efe2, tone=.05, soft=.05, r=.95)]
+@thing('floursack')
+def floursack():
+    """a full sack of flour lying flat: 6.4 long (z), 4 wide, 2.24 high, sewn at both ends, two blue bands and the mill's red mark printed on it"""
+    HZ, HW, HH, p = 2.92, 1.98, 1.13, .74; nu, na = 45, 52; rs = np.random.default_rng(12)
+    def half(q): q = np.abs(q); return HW * (1 - .10 * ss(.7, 1, q)), HH * np.maximum(0, 1 - q ** 3.2) ** .55 + .035
+    def crease(x, q): return (.10 * np.sin(x * 4.6 + 1.4 * np.sin(q * 2.6)) + .05 * np.sin(x * 9.4 + q * 3)) * ss(.42, .9, np.abs(q)) * ss(1.02, .9, np.abs(q)) + .035 * np.sin(q * 5.2 + x * 1.3)
+    V = []
+    for q in np.linspace(-1, 1, nu):
+        a = np.linspace(0, TAU, na, endpoint=False); w, h = half(q); ca, sa = np.cos(a), np.sin(a); x = np.sign(ca) * np.abs(ca) ** p * w; y = np.sign(sa) * np.abs(sa) ** p * h; up = ss(-.1, .5, sa); y = y * np.where(y < 0, .97, 1) + crease(x, q) * up; z = np.full(na, q * HZ) + np.sign(q) * .30 * ss(.72, 1, np.abs(x) / w) * ss(.86, 1, abs(q)); V.append(np.stack([x, y + HH, z], -1))
+    v = np.concatenate(V); f = quads(nu, na, wrap=True, flip=True); m = cut((v, f), 330, .02, .9, 91); mid = m[0][m[1]].mean(1); t = ss(.35, 2.1, mid[:, 1]); col = np.repeat((mix(0x9c835c, 0xf0e4c6, t) * (1 + .10 * noise(mid, .8, 5))[:, None])[:, None], 3, 1)
+    top = lambda x, z: (lambda w, h: HH + h * np.maximum(0, 1 - np.minimum(1, np.abs(x) / w) ** (2 / p)) ** (p / 2) + crease(x, z / HZ))(*half(z / HZ)) + .045
+    def band(z0, z1, c, X=1.86, n=17): xs = np.linspace(-X, X, n); g = np.concatenate([np.stack([xs, top(xs, np.full(n, z)), np.full(n, z)], -1) for z in (z0, z1)]); return P((g, quads(2, n)), 'brush', c, tone=.08, r=.92, ao=0)
+    def patch(pts, c): pts = A(pts); g = np.stack([pts[:, 0], top(pts[:, 0], pts[:, 1]) + .012, pts[:, 1]], -1); k = len(g); return P((g, A([(0, i + 1, i) for i in range(1, k - 1)])), 'brush', c, tone=.06, r=.92, ao=0, two=True)
+    o = [P(m, 'sack', 0xffffff, col=col, tone=.10, soft=.12, r=.93, uv='box', tile=.8), band(-1.98, -1.58, 0x2c4f96), band(-1.40, -1.26, 0x2c4f96), band(1.26, 1.40, 0x2c4f96), band(1.58, 1.98, 0x2c4f96)]
+    th = np.linspace(0, TAU, 19); R0, R1 = .78, 1.0; ringv = np.concatenate([np.stack([np.sin(th) * r, top(np.sin(th) * r, np.cos(th) * r), np.cos(th) * r], -1) for r in (R0, R1)]); o.append(P((ringv, quads(2, 19)), 'brush', 0xb0281e, tone=.06, r=.92, ao=0, two=True))
+    for i in range(4): b = i * PI / 2 + .4; d, e = np.array([np.sin(b), np.cos(b)]), np.array([np.cos(b), -np.sin(b)]); o.append(patch([d * .10 - e * .04, d * .22 + e * .22, d * .66 + e * .26, d * .66 - e * .02], 0xb0281e))      # the sails of the mill
+    for s in (1, -1):      # the seam: a folded hem and its red thread
+        xs = np.linspace(-1.76, 1.76, 9); h = np.stack([xs, HH + .03 * np.sin(xs * 5), np.full(9, s * (HZ + .06))], -1); h[[0, -1], 2] += s * .26; o.append(P(tube(h, .17, 6, flat=.42), 'sack', 0xe6d8b4, tone=.12, r=.93)); zz = np.linspace(-1.7, 1.7, 23); o.append(P(tube(np.stack([zz, HH + .10 + .05 * (np.arange(23) % 2), s * (HZ + .06 + .10 * ((np.arange(23) % 2) - .5))], -1), .03, 3), 'cloth', 0xb0281e, r=.9, ao=0))
+    return o
 @thing('bucket')
 def bucket():
     """a wooden pail with two hoops and a rope, 5 across, 4.4 high"""

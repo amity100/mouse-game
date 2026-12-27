@@ -12,7 +12,7 @@ const P = f32('tri.pos'), FL = u32('tri.fl'), meshes = JSON.parse(fs.readFileSyn
 const pts = [], list = [];
 const triN = (t) => { const o = t * 9, ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2], bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2]; const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], l = Math.hypot(...n) || 1; return n.map((v) => v / l); };
 for (const m of meshes) {
-  if (m.kind === 'floor') continue; const tri = PL.perTri.test(m.name), t0 = m.at / 3, nt = m.n / 3, rec = { key: m.set + ':' + m.name, n: m.n, tri, idx: new Uint32Array(tri ? nt : m.n) };
+  if (m.kind === 'floor') continue; const tri = PL.perTri.test(m.name), t0 = m.at / 3, nt = m.n / 3, rec = { key: m.set + ':' + m.name, n: m.n, t0, tri, idx: new Uint32Array(tri ? nt : m.n) };
   const seen = new Map();
   for (let t = 0; t < nt; t++) {
     const T = t0 + t, n = triN(T), two = (FL[T] & 2) ? 2 : 1, o = T * 9, c = [(P[o] + P[o + 3] + P[o + 6]) / 3, (P[o + 1] + P[o + 4] + P[o + 7]) / 3, (P[o + 2] + P[o + 5] + P[o + 8]) / 3];
@@ -20,7 +20,7 @@ for (const m of meshes) {
     for (let k = 0; k < 3; k++) {
       const x = P[o + k * 3], y = P[o + k * 3 + 1], z = P[o + k * 3 + 2], id = Math.round(x * 20) + ',' + Math.round(y * 20) + ',' + Math.round(z * 20) + ',' + Math.round(n[0] * 6) + ',' + Math.round(n[1] * 6) + ',' + Math.round(n[2] * 6);
       let i = seen.get(id);
-      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d; pts.push(x + (c[0] - x) * s, y + (c[1] - y) * s, z + (c[2] - z) * s, n[0] * two, n[1] * two, n[2] * two); }          // (a little towards the middle: a corner that touches the next wall is not black)
+      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d, f = FL[T] & 8 ? 0.6 : 0; pts.push(x + (c[0] - x) * s + n[0] * f, y + (c[1] - y) * s + n[1] * f, z + (c[2] - z) * s + n[2] * f, n[0] * two, n[1] * two, n[2] * two); }          // (a little towards the middle: a corner that touches the next wall is not black)
       rec.idx[t * 3 + k] = i;
     }
   }
@@ -38,7 +38,7 @@ for (const p of portals) { const K = PL.windows[p.k]; if (!K) { console.log('? w
 const maps = (PL.maps || []).map((m) => ({ ...m, w: Math.round(m.w * k), h: Math.round(m.h * k) })); for (const m of maps) L.push(`map ${m.x0} ${m.z0} ${m.x1} ${m.z1} ${m.y ?? 0} ${m.w} ${m.h}`);
 L.push(`grid ${v(G.lo)} ${v(G.hi)} ${gn.join(' ')}`); fs.writeFileSync(dir + 'scene.txt', L.join('\n') + '\n');
 console.log(`${place}: ${FL.length} triangles, ${pts.length / 6} receivers, ${lights.length} lamps, probes ${gn.join('x')}, maps ${maps.map((m) => m.w + 'x' + m.h).join(' ')}`);
-if (spawnSync(baker, [dir + 'scene.txt'], { stdio: 'inherit' }).status !== 0) process.exit(1);
+if (!process.env.PACK_ONLY && spawnSync(baker, [dir + 'scene.txt'], { stdio: 'inherit' }).status !== 0) process.exit(1);          // (PACK_ONLY=1: the light is there already, only pack it again)
 
 // ---------------------------------------------------------------- pack: light as its logarithm (14 stops), hot spots rolled off, stored as differences
 const STOPS = 14, LO = -8, lg = (x) => Math.max(0, Math.min(255, Math.round((Math.log2(Math.max(1e-6, x)) - LO) / STOPS * 255))), knee = PL.knee ?? 2.4, soft = (x) => (x < knee ? x : knee + knee * Math.log(1 + (x - knee) / knee)), PI = Math.PI, gain = PL.gain ?? 1;
@@ -51,6 +51,16 @@ const code = (bytes, n, row = 0) => {          // bytes: n x (r, g, b, key) -> p
   return out;
 };
 const meta = { name: place, meshes: {}, maps: [], probe: null }, V = f32('vtx.f32');
+// one corner of a big wall that alone catches a lamp through a gap would show as a bright diamond: a corner much lighter than all but one of its neighbours is calmed down to them
+{ let calmed = 0; const lum = (i) => V[i * 4] * 0.3 + V[i * 4 + 1] * 0.59 + V[i * 4 + 2] * 0.11;
+  for (const m of list) {
+    if (m.tri) continue; const at = m.t0, nb = new Map(), join = (a, b) => { if (a === b) return; let s = nb.get(a); if (!s) nb.set(a, s = new Set()); s.add(b); }, same = new Map();
+    for (let t = 0; t < m.n / 3; t++) { if (FL[at + t] & 1) continue; const q = [m.idx[t * 3], m.idx[t * 3 + 1], m.idx[t * 3 + 2]]; for (let k = 0; k < 3; k++) { join(q[k], q[(k + 1) % 3]); join(q[k], q[(k + 2) % 3]); const o = (at + t) * 9 + k * 3, id = Math.round(P[o] * 20) + ',' + Math.round(P[o + 1] * 20) + ',' + Math.round(P[o + 2] * 20); let s = same.get(id); if (!s) same.set(id, s = new Set()); s.add(q[k]); } }
+    for (const s of same.values()) if (s.size > 1 && s.size < 12) for (const a of s) for (const b of s) join(a, b);
+    const fix = []; for (const [i, s] of nb) { if (s.size < 3) continue; const y = lum(i); if (y < 0.06) continue; const ys = [...s].map(lum).sort((a, b) => b - a), top = (ys[1] + ys[Math.min(2, ys.length - 1)]) / 2; if (y > top * 2.1 + 0.05) fix.push([i, (top * 1.5 + 0.05) / y]); }
+    for (const [i, k] of fix) for (let c = 0; c < 3; c++) V[i * 4 + c] *= k; calmed += fix.length;
+  }
+  console.log('calmed ' + calmed + ' corners'); }
 let hist = [];
 for (const m of list) {
   const n = m.idx.length, b = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const o = m.idx[i] * 4, c = conv(V[o], V[o + 1], V[o + 2]); b[i * 4] = lg(c[0]); b[i * 4 + 1] = lg(c[1]); b[i * 4 + 2] = lg(c[2]); b[i * 4 + 3] = Math.round(Math.min(1, V[o + 3]) * 31) * 8; if (!(i % 97)) hist.push(c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11); }

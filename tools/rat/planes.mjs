@@ -166,7 +166,8 @@ export function chisel(mesh, { planes: K = 200, weight = null, cls = null, compa
   { const edges = []; const seen = new Set();
     for (const p of polys) for (const l of p.loops) for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length], key = a < b ? a * nv + b : b * nv + a; if (a === b || seen.has(key)) continue; seen.add(key); const w = Math.sqrt(weight ? weight(P[a * 3], P[a * 3 + 1], P[a * 3 + 2], a) : 1); edges.push([dist(a, b) * w, a, b]); }
     edges.sort((x, y) => x[0] - y[0]);
-    for (const [d, a, b] of edges) { if (d > minEdge) break; const x = find(a), y = find(b); if (x === y || dist(x, y) > minEdge * 1.6) continue; if (anchor[x] >= anchor[y]) par.set(y, x); else par.set(x, y); } }
+    for (const [d, a, b] of edges) { if (d > minEdge) break; const x = find(a), y = find(b); if (x === y || dist(x, y) > minEdge * 1.6) continue; const mx = sym && Math.abs(P[x * 3]) < 1e-4, my = sym && Math.abs(P[y * 3]) < 1e-4;      // (a corner on the mirror's line stays on it: welded into one beside it, it would leave a slit down the middle)
+      if (mx !== my ? mx : anchor[x] >= anchor[y]) par.set(y, x); else par.set(x, y); } }
   const clean = (l) => { let o = []; for (const v of l) { const f = find(v); if (o[o.length - 1] !== f) o.push(f); } while (o.length > 1 && o[0] === o[o.length - 1]) o.pop(); for (let i = 0; i < o.length && o.length >= 3;) { const a = o[(i + o.length - 1) % o.length], b = o[(i + 1) % o.length]; if (a === b) { o.splice(i, 1); const j = i % o.length; if (o[j] === o[(j + o.length - 1) % o.length]) o.splice(j, 1); i = Math.max(0, i - 2); } else i++; } return o; };
   for (const p of polys) p.loops = p.loops.map(clean).filter((l) => l.length >= 3);
   polys = polys.filter((p) => p.loops.length);

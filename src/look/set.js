@@ -158,9 +158,9 @@ export function buildSet(M = MOOD) {
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
-  const RENDER_K = [0x5a5662, 0x7a625a, 0x927058, 0x66586a, 0xa07c5a, 0x545a6a], RENDER_C = [0x7a5a58, 0x9a6c52, 0xac7a54, 0x6e5660, 0xb4845c];          // the old plaster: slate and umber in the kitchen, warmer in the passage
+  const RENDER_K = [0x5a5662, 0x7a625a, 0x927058, 0x66586a, 0xa07c5a, 0x545a6a], RENDER_C = [0x7c6264, 0x94705c, 0xa47c60, 0x6c5a68, 0xa88668];          // the old plaster: slate and umber in the kitchen, warmer in the passage
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
-    const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, patch: 0.6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, cell: 5, pal: seed > 80 ? RENDER_C : RENDER_K });
+    const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, ...(seed > 80 ? { cell: 3.2, patch: 0.64, proud: 0.24, relief: 0.24, pal: RENDER_C } : { cell: 5, patch: 0.6, pal: RENDER_K }) });
     blocks(b, map, U0, U1, 0, base, { keep: K2, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
     blocks(b, map, U0, U1, base, top, { keep: K2, rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
@@ -223,15 +223,15 @@ export function buildSet(M = MOOD) {
   for (let i = 0; i < 11; i++) {
     const x = HOT.x0 + 6 + i * 12.2;
     if (STOVES.includes(i)) {
-      big.add(GEO.cbox(11.8, 11.6, 11.4, 0.4), { pos: [x, 6.0, HC], c: 0x3a1614, c2: 0x5a221c, r: 0.35, m: 0.3, tone: 0.16, jit: 0.1 });
+      big.add(GEO.cbox(11.8, 11.6, 11.4, 0.4), { pos: [x, 6.0, HC], c: 0x4e1c18, c2: 0x7a2c22, r: 0.35, m: 0.25, tone: 0.2, jit: 0.12, mat: 'iron' });
       big.add(GEO.cbox(12.3, 1.0, 12.2, 0.3), { pos: [x, T - 0.5, HC + 0.1], c: 0x2a2630, m: 0.8, r: 0.4, tone: 0.2, jit: 0 });
-      sm.add(GEO.cbox(8.6, 5.6, 0.5, 0.2), { pos: [x, 5, HZ1 + 0.15], c: 0x2a1210, m: 0.4, r: 0.3, tone: 0.15 });
-      sm.add(GEO.box(7.2, 3.4, 0.2), { pos: [x, 5.2, HZ1 + 0.36], c: 0x3c0c04, c2: 0x160402, e: 15, tone: 0.25, pair: false, mat: 'plain', edge: 0 });                // the firebox: a dark red glow, a bed of embers, small flames behind iron bars
-      for (let k = 0; k < 7; k++) sm.add(GEO.ico(0.5 + 0.25 * rd(), 0), { pos: [x - 3 + k * 1.0 + 0.3 * rd(), 3.85 + 0.35 * rd(), HZ1 + 0.42], rot: [rd() * 3, rd() * 3, 0], scale: [1.2, 0.8, 0.5], c: k % 3 === 1 ? 0x1c0c0a : 0x8a2408, e: k % 3 === 1 ? 0 : 5, tone: 0.4, mat: 'plain', edge: 0 });
-      for (let k = 0; k < 3; k++) fires.push({ x: x - 2 + k * 2, y: 3.9, z: HZ1 + 0.46, s: 0.95 + 0.3 * rd(), h: 1.2 });
+      sm.add(GEO.cbox(8.6, 5.6, 0.5, 0.2), { pos: [x, 5, HZ1 + 0.15], c: 0x2a1614, m: 0.4, r: 0.3, tone: 0.18, mat: 'iron' });
+      sm.add(GEO.box(7.2, 3.4, 0.2), { pos: [x, 5.2, HZ1 + 0.36], c: 0x5c3810, c2: 0x2c0c04, e: 14, tone: 0.3, pair: false, mat: 'plain', edge: 0 });                // the firebox: a glow, golden below and dark red above, a bed of coals, flames behind iron bars
+      for (let k = 0; k < 11; k++) { const hot = k % 3 === 1, r1 = rd(), r2 = rd(), r3 = rd(); sm.add(GEO.ico(hot ? 0.3 : 0.42 + 0.16 * r1, 0), { pos: [x - 3.2 + k * 0.64, 3.66 + 0.26 * r2 + (hot ? 0.2 : 0), HZ1 + 0.44], rot: [r1 * 3, r2 * 3, r3 * 3], scale: [1.15, 0.8, 0.6], c: hot ? 0x7a3c0c : 0x3a120a, c2: hot ? 0x9a5a16 : 0x140808, e: hot ? 9 : 1.2, tone: 0.5, mat: 'plain', edge: 0 }); }
+      for (let k = 0; k < 6; k++) fires.push({ x: x - 2.75 + k * 1.1, y: 3.7, z: HZ1 + 0.48, s: 0.8 + 0.5 * rd(), h: 1.5 + 0.9 * rd() });
       for (let k = 0; k < 5; k++) sm.add(GEO.box(0.6, 3.6, 0.3), { pos: [x - 3 + k * 1.5, 5.2, HZ1 + 0.6], ...IRON });
-      sm.add(GEO.box(9, 0.5, 0.8), { pos: [x, 8.9, HZ1 + 0.7], c: 0xb89a5a, m: 1, r: 0.3 });
-      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.42, 0.5, 0.55, 9), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.3], rot: [1.57, 0, 0], c: 0xa8823e, m: 1, r: 0.3, tone: 0.1, jit: 0.02 });
+      sm.add(GEO.cyl(0.3, 0.3, 9.4, 8), { pos: [x, 8.9, HZ1 + 0.95], rot: [0, 0, Math.PI / 2], c: 0xd8a848, m: 1, r: 0.26, tone: 0.14, mat: 'copper' }); for (const s of [-1, 1]) sm.add(GEO.box(0.4, 0.4, 0.8), { pos: [x + s * 4.1, 8.9, HZ1 + 0.6], c: 0xb8862e, m: 1, r: 0.3, mat: 'copper' });          // the brass rail for the cloths
+      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.42, 0.5, 0.55, 9), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.3], rot: [1.57, 0, 0], c: 0xcf9c3c, m: 1, r: 0.28, tone: 0.14, jit: 0.02, mat: 'copper' });
       bake.push({ p: [x, 4.5, HZ1 + 3.5], c: fire, k: 1.0, rad: 7 }); wet.push({ p: [x, 5.2, HZ1 + 0.6], r: 2.6, c: lin(0xff6a20, 3) }); oven('kitchen', 'embers', [x, 5.2, HZ1 + 2.0], 1, { r: 1.8 }); rays.glow([x, 5.2, HZ1 + 1], 13, lin(0xff6a20), 0.1);
       for (const [dx, dz] of [[-2.9, 2.9], [2.9, 2.9], [-2.9, -2.8], [2.9, -2.8]]) sm.add(GEO.cyl(2.0, 2.2, 0.4, 8), { pos: [x + dx, T + 0.2, HC + dz], ...IRON, c: 0x16141a });
       pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 4.4, z: HC + 2.9, rate: 1.6, size: 2.2 });

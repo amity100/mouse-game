@@ -108,7 +108,7 @@ const BELLY = [], LOBELLY = []; { const both = (l, x, y, z) => { l.push([x, y, z
   for (const [x, y, z] of [[0.19, 0.34, -0.03], [0.19, 0.22, 0.02], [0.2, 0.52, -0.08], [0.17, 0.5, 0.06]]) both(BELLY, x, y, z);
   for (const [x, z] of [[0.06, 0.24], [0.07, 0.08], [0.07, -0.08], [0.06, -0.24]]) both(LOBELLY, x, 0.09, z); }
 
-const near = model('rat', { body: 256, arm: 34, head: 150, jaw: 22, knot: 26, weld: 0.03, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
+const near = model('rat', { body: 500, arm: 84, head: 236, jaw: 34, knot: 40, weld: 0.02, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
 const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 118, arm: 15, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }

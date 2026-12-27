@@ -72,7 +72,7 @@ export function tuna(b) {
 // ---- the same things as bodies that fall (debris.js)
 const steel = { metal: 1, rough: 0.26, tone: 0.16 };
 export const FILM_KINDS = {
-  flourSack: { build: (b) => sackLying(b, 0, -1.12, 0, { color: 0xe4dac0 }), box: [2.0, 1.1, 2.9], e: 0.03, mu: 0.9, m: 7, snd: 'thud' },
+  flourSack: { build: (b) => b.put('floursack', { pos: [0, -1.12, 0] }), box: [2.0, 1.1, 2.9], e: 0.03, mu: 0.9, m: 7, snd: 'thud' },
   silver: { build: (b) => { b.push([0, -0.28, 0]); tray(b); b.pop(); }, round: 'disc', r: 2.5, h: 0.5, e: 0.34, mu: 0.22, m: 1.6, snd: 'clang' },
   stockpot: { build: (b) => PR.pot(b, 0, -1.7, 0, { r: 1.75, h: 3.4, color: 0xb9bec6, seg: 14, ...steel }), round: 'disc', r: 1.8, h: 3.4, e: 0.3, mu: 0.3, m: 4, snd: 'clang' },
 };

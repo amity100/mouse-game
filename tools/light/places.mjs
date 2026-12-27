@@ -8,7 +8,7 @@ export const PLACES = {
     void: [0.024, 0.032, 0.048], fill: [0.046, 0.036, 0.086, 15],
     sun: { d: [-0.8, 0.55, 0.22], c: [3.4, 3.3, 5.4], a: 0.04, portal: 1 },
     lamps: {
-      lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 620, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 4700, c: LAMP, cone: 0.5 },
+      lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 4700, c: LAMP, cone: 0.5 },
       fire: { i: 260, c: FIRE }, embers: { i: 110, c: FIRE }, oven: { i: 1100, c: FIRE }, cauldron: { i: 110, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] },
     },
     windows: { west: [[2.0, 1.45, 1.75], [0.85, 1.3, 2.5]], east: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], cwest: [[2.6, 1.8, 2.1], [1.1, 1.6, 3.0]], ceast: [[1.1, 1.2, 2.2], [0.8, 1.3, 3.0]], north: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], store: [[4.4, 4.0, 6.6], [2.6, 4.2, 9.4]] },
