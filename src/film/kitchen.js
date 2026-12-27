@@ -243,6 +243,17 @@ export function buildKitchenFilm(game, X) {
     // (and at the end of the range two of them see everything that hangs there come down, one after the other, towards them)
     ends.forEach(([a, x, z, h], i) => { if (!a.on && s < C_END - 6) { a.enter(x, z, h, 'idle_a'); } if (!a.on) return; const d = cx(58) - s; a.look(rat); a.h.feel?.(d > 60 ? 'surprise' : 'fear', 1, 0.3); if (d < 58 - 9 * i && !a.jumped) { a.jumped = true; a.play('startle_a', { fade: 0.15, root: 'stay' }); if (!i) a.say('AIUTO!', { key: 'jump' }); } if (d < 34 - 13 * i && !a.ducked) { a.ducked = true; a.play('cover_head', { fade: 0.18 }); } });
   };
+  // (a picture held upright is too narrow for the two of them side by side: there the lens goes round the rat until the chef is right behind him - as far as there is room on that side)
+  const ORB = { a: 0, p: 0, s: -99 }, _oh = V(), orbit = (g, s, cam, k) => {
+    cam.aim = 0; const up = clamp((1.2 - g.app.camera.aspect) / 0.4) * (1 - k); if (up <= 0 || !chef.on) { ORB.s = -99; ORB.a = ORB.p = 0; return; }
+    const f = PC.at(s, _g), dx = chef.pos.x - rat.x, dz = chef.pos.z - rat.z, side = dx * f.rx + dz * f.rz, back = -(dx * f.fx + dz * f.fz), D = cam.dist * 0.8, lx = pl.x * cam.follow, room = f.x + f.fx * D > -67 ? 4.4 : 8.5;
+    let a = back > 0 ? 0.74 * Math.atan2(side, Math.max(10, back)) : ORB.a; a = clamp(a, -Math.asin(clamp((room - lx) / D, 0, 0.42)), Math.asin(clamp((room + lx) / D, 0, 0.42)));
+    const ds = s - ORB.s, e = ds < 0 || ds > 6 ? 1 : 1 - Math.exp(-ds * 0.2); ORB.a = lerp(ORB.a, a, e); ORB.s = s;
+    // (where there is not room enough it looks a little towards him as well: his face just inside the picture, the rat well inside it on the other side)
+    const c = Math.cos(ORB.a), q = Math.sin(ORB.a), bx = f.x + f.rx * lx, bz = f.z + f.rz * lx, ox = bx + D * (c * f.fx - q * f.rx), oz = bz + D * (c * f.fz - q * f.rz), A = cam.ahead * c, tx = bx - f.fx * A - ox, tz = bz - f.fz * A - oz, L = Math.hypot(tx, tz), ux = tx / L, uz = tz / L;
+    const ang = (x, z) => Math.atan2((z - oz) * ux - (x - ox) * uz, (x - ox) * ux + (z - oz) * uz), H = Math.tan(cam.fovH * Math.PI / 360), h = chef.m.headPos(_oh), tc = ang(h.x, h.z), tr = ang(rat.x, rat.z), i1 = Math.atan(0.62 * H), i2 = Math.atan(0.56 * H);
+    const p = Math.abs(tc) > 1.1 ? 0 : tc < 0 ? Math.max(Math.min(0, tc + i1), Math.min(0, tr - i2)) : Math.min(Math.max(0, tc - i1), Math.max(0, tr + i2)); ORB.p = lerp(ORB.p, p, e); cam.yaw += ORB.a * up; cam.aim = L * Math.tan(ORB.p) * up;
+  };
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
     camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52, lag: 30 }, { s: 14, ...FRONT, lag: 24 }, { s: 34, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
@@ -251,7 +262,7 @@ export function buildKitchenFilm(game, X) {
     onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.03 + c.s * 0.0012; const p = mouse.root.position, h = mouse.root.rotation.y; g.fx.wisp(p.x - Math.sin(h), p.y + 0.6, p.z - Math.cos(h), -Math.sin(h), -Math.cos(h)); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
     leave() { mouse.fear = 0; },
-    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); if (k > 0 && k < 1) { const q = Math.sin(Math.PI * k); cam.dist *= 1 - 0.36 * q; cam.ahead *= 1 - 0.92 * q; cam.lookY = lerp(cam.lookY, 3, q); cam.lag = lerp(cam.lag, 46, Math.min(1, 2 * q)); } },
+    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); orbit(g, c.s, cam, k); if (k > 0 && k < 1) { const q = Math.sin(Math.PI * k); cam.dist *= 1 - 0.36 * q; cam.ahead *= 1 - 0.92 * q; cam.lookY = lerp(cam.lookY, 3, q); cam.lag = lerp(cam.lag, 46, Math.min(1, 2 * q)); } },
   });
   chase.hazards.push(run1, run2, run3, run4);
   RX.forEach(([x, lat, name, sc], i) => {

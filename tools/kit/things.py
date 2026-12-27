@@ -173,18 +173,19 @@ def crock():
     top = cut((lambda m: (m[0] * np.stack([1 + .09 * np.sin(np.arctan2(m[0][:, 0], m[0][:, 2]) * 9) * ss(2.5, 2.1, m[0][:, 1]), np.ones(len(m[0])), 1 + .09 * np.sin(np.arctan2(m[0][:, 0], m[0][:, 2]) * 9) * ss(2.5, 2.1, m[0][:, 1])], -1), m[1]))(lathe([(1.1, 1.95), (.95, 2.2), (.78, 2.42), (.82, 2.62), (.6, 2.78), (0, 2.82)], 36, 14)), 110); return [P(cut(lathe([(0, 0), (.86, 0), (1.02, .2), (1.1, 1.0), (1.0, 1.9), (.74, 2.3), (.7, 2.5)], 22, 18), 100, .018, 1.4, 26), 'glaze', 0xffffff, tone=.12, r=.22, uv='round', tag='body'), P(top, 'cloth', 0xb8302a, 0xd84a38, tone=.14, r=.9), P(tube([(np.sin(a) * .8, 2.42, np.cos(a) * .8) for a in np.linspace(0, TAU, 13)], .07, 4, close=False), 'sack', 0xd8c090, r=.9)]
 def ware(r, lower=False, seg=17):
     """a plate as thrown on the wheel: a foot, a hollow, a lip that catches the light. lower: one that stands under others in a stack (what nobody sees is left out)"""
-    lip = [(r * .66, .03), (r * .985, .13), (r, .27)]          # (a thick lip, upright: from the floor one sees a stack from the side, light bands with dark between them)
-    return lathe(lip if lower else lip + [(r * .93, .3), (r * .64, .12), (0, .09)], seg)
-def core(r, h): return P(lathe([(r, .02), (r, h)], 10), 'glaze', 0xb09a86, tone=.05, r=.4, ao=.35)          # (what one sees between the plates of a stack: more plate, in the shade)
+    lip = [(r * .86, .0), (r * .955, .11), (r, .27)]          # (seen from the floor a stack is all undersides, dusky and close together, each with a bright rim; from above the rims lie on each other: no black slots between them)
+    return lathe(lip + [(r * .8, .305)], seg) if lower else lathe(lip + [(r * .93, .3), (r * .64, .12), (0, .09)], seg)
+CHINA = dict(tone=.05, soft=.5, r=.2, uv='round', ao=.3, grad=(.12, .92))
+def china(i): return [(0x93604e, 0xf2e2cc), (0x885848, 0xeadac4), (0x9a6a58, 0xf6e8d6), (0x8e5e4c, 0xe8d4be)][i % 4]          # (dusky rose below, cream at the rim)
 def plate(r=2.0, seed=0, n=66): return cut(lathe([(0, .0), (r * .55, .0), (r * .62, .05), (r * .98, .27), (r, .33), (r * .95, .35), (r * .62, .13), (r * .5, .1), (0, .1)], 26, 0), n, 0, 1, seed)
 @thing('plates')
 def plates():
     """a stack of eight"""
-    rs = np.random.default_rng(3); o = [core(1.4, 7 * .29 + .1)]
-    for i in range(8): o.append(P(move(ware(2.0 * (1 - .012 * i), i < 7), (rs.normal(0, .045), i * .29, rs.normal(0, .045)), (0, rs.random() * 6, 0)), 'glaze', [0xf2e8d8, 0xe9dcc6, 0xf4ece0, 0xe6dccc][i % 4], tone=.03, soft=.7, r=.2, uv='round', ao=.35))
+    rs = np.random.default_rng(3); o = []
+    for i in range(8): o.append(P(move(ware(2.0 * (1 - .012 * i), i < 7, 15), (rs.normal(0, .045), i * .29, rs.normal(0, .045)), (0, rs.random() * 6, 0)), 'glaze', *china(i), **CHINA))
     return o
 @thing('plates4')
-def plates4(): return [core(1.4, 3 * .29 + .1)] + [P(move(ware(2.0, i < 3), (.05 * np.sin(i * 2), i * .29, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xe6dccc, 0xf4ece0][i], tone=.03, soft=.7, r=.2, uv='round', ao=.35) for i in range(4)]
+def plates4(): return [P(move(ware(2.0, i < 3, 15), (.05 * np.sin(i * 2), i * .29, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', *china(i + 1), **CHINA) for i in range(4)]
 @thing('plate')
 def plate1(): return [P(plate(2.0, 1, 100), 'glaze', 0xf4ecde, tone=.06, r=.18, uv='round', ao=.25), P(tube([(np.sin(a) * 1.72, .27, np.cos(a) * 1.72) for a in np.linspace(0, TAU, 27)], .07, 3, close=False, flat=.5), 'glaze', 0x2f5f9a, tone=.12, r=.2, ao=0)]
 @thing('bowl')

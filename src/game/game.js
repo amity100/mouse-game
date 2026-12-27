@@ -620,7 +620,7 @@ export class Game {
     if (this.pend && this.state === 'play' && this.clip.type === 'run') { const p = this.pend; this.pend = null; if (p.open || this.clockT - p.t <= IN_BUF) this.onInput(p.type); }
     this.level.update?.(this, dt, dtReal);
     this.mouse.groundY = this.onWall && this.state === 'play' && this.clip?.type === 'run' ? -1e9 : this.groundY;      // (on a wall his tail hangs free)
-    this.mouse.setDetail(this.state === 'play' && !!this.clip.closeup);
+    this.mouse.setDetail(this.state !== 'play' || !!this.clip.closeup);      // (the title and the results are close shots of him: the fine model on every phone)
     this.mparams.stretch = this.state === 'play' && this.clip.type === 'run' ? 0.07 + 0.08 * this.burst : 0;      // (at full gallop he stretches out long)
     this.mouse.update(dt, this.mparams);
     // contact shadow

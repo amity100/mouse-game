@@ -482,12 +482,13 @@ export class AudioSys {
   // the decoder: the game's context once it exists, before the tap an OfflineAudioContext (AudioBuffers are not tied to the
   // context that decoded them); without one (a very old browser) the decoding waits for the tap
   async _decoder() {
-    if (this.ctx) return this.ctx;
+    // (decoded at 32 kHz: these mp3s hold nothing above 16 kHz, and 12 minutes of sound at 44.1 or 48 kHz would take 130 MB of the phone's memory, not 95)
     if (this._oc === undefined) {
       this._oc = null;
-      try { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) this._oc = new OAC(1, 1, (this.man && this.man.sr) || 44100); } catch { this._oc = null; }
+      try { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) this._oc = new OAC(1, 1, 32000); } catch { this._oc = null; }
     }
     if (this._oc) return this._oc;
+    if (this.ctx) return this.ctx;
     if (this._gateLeft > 0) { this._gateLeft = 0; this._gateDone(false); }      // (nothing to wait for at the boot)
     await this._whenCtx; return this.ctx;
   }

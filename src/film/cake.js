@@ -73,15 +73,21 @@ export function buildCake(game, X) {
   const setUp = (s) => {
     for (const k in ST) delete ST[k]; for (const a of men) a.leave(); suds.set(-1); tub.visible = false; TB.t = -1; TB.spill = false; cartReset();
     cart.visible = true; trayMan.enter(cartX(9) - T.back, CT.z, H2, 'idle_a');
-    if (s < SUD.s + 4) { dish.enter(SUD.x, -5.5, Math.PI, 'carry_pot'); dish.m.walkTo(SUD.x, SUD.at.z + 4.2, { style: 'carry_pot', speed: 4.4, face: Math.PI }); tub.visible = true; foam.visible = true; } else { suds.set(3); tub.visible = true; foam.visible = false; tub.position.copy(SUD.at); tub.rotation.set(0, 0, 0); TB.t = 9; TB.spill = true; dish.enter(SUD.x + 0.6, SUD.at.z + 7, Math.PI + 0.4, 'idle_a'); ST.see = ST.drop = true; }
+    if (s < SUD.s + 4) { dish.enter(SUD.x, -5.5, Math.PI, 'carry_pot'); dish.m.walkTo(SUD.x, SUD.at.z + 4.2, { style: 'carry_pot', speed: 4.4, face: Math.PI, then: 'stand_stack' }); tub.visible = true; foam.visible = true; } else { suds.set(3); tub.visible = true; foam.visible = false; tub.position.copy(SUD.at); tub.rotation.set(0, 0, 0); TB.t = 9; TB.spill = true; dish.enter(SUD.x + 0.6, SUD.at.z + 7, Math.PI + 0.4, 'idle_a'); ST.see = ST.drop = true; }
     plateMan.enter(54.4, KICK.z - 6, 0.95, 'idle_a'); ST.on = true;
   };
+  /** the tub against his belt, a hand through each of its handles: it goes where his hips go, the arms follow it */
+  const dl = V(), dr = V(), hug = (s) => {
+    const m = dish.m, B = m.P, r = P.TUB.r * 1.02 + 0.42, y = P.TUB.h * 0.78 + 0.1, tilt = 0.05 * Math.sin(s * 0.9), roll = 0.04 * Math.sin(s * 1.3);
+    m.toWorld(B[0] * 0.8, B[1] - 2.7, B[2] + 4.65, tub.position); tub.rotation.set(tilt, m.yaw, roll); tub.updateMatrixWorld(true); dl.set(r, y, 0).applyMatrix4(tub.matrixWorld); dr.set(-r, y, 0).applyMatrix4(tub.matrixWorld);
+    m.handTo('L', dl, { rate: 30 }); m.handTo('R', dr, { rate: 30 }); m.shape('L', 'grip'); m.shape('R', 'grip');
+  }, free = () => { const m = dish.m; m.handTo('L', null); m.handTo('R', null); m.shape('L', null); m.shape('R', null); };
   const cartReset = () => { CT.lurch = CT.rock = CT.rockV = 0; cakeG.visible = true; cakeG.position.set(1.6, T.top, 0); cakeG.rotation.set(0, 0, 0); [...tiers, pair].forEach((m) => { m.visible = true; m.position.set(0, m.userData.y, 0); m.rotation.set(0, 0, 0); }); cakeG.attach && pair.parent !== cakeG && cakeG.add(pair); wreck.visible = false; head.visible = false; plug.visible = lidL.visible = lidR.visible = true; CK.fell = false; cart.rotation.set(0, 0, 0); };
   const cast = (g, c, dt) => {
     const s = c.s, tS = (SUD.s - s) / SP, tC = (CT.s - s) / SP, m = dish.m;
     // --- the dish man: the tub in his arms, his eyes on the water - then on what is coming at his feet
-    dish.look(tS < 1.35 ? rat : null); if (once('see', tS < 1.15)) { dish.h.feel?.('fear', 1, 0.08); dish.say('UN TOPO!', { key: 'dish' }); } if (once('drop', tS < SUD.burst + SUD.fall + 0.06)) { dish.play('startle_a', { fade: 0.1, root: 'stay' }); TB.t = 0; TB.p.copy(tub.position); TB.y0 = tub.position.y; }
-    if (TB.t < 0) { const a = m.handPos('L', hl), b = m.handPos('R', hr); tub.position.set((a.x + b.x) / 2, Math.max(5, (a.y + b.y) / 2 - 1.9), (a.z + b.z) / 2 - 0.5); tub.rotation.set(0.05 * Math.sin(s * 0.9), m.yaw, 0.04 * Math.sin(s * 1.3)); }
+    dish.look(tS < 1.35 ? rat : null); if (once('see', tS < 1.15)) { dish.h.feel?.('fear', 1, 0.08); dish.say('UN TOPO!', { key: 'dish' }); } if (once('drop', tS < SUD.burst + SUD.fall + 0.06)) { free(); dish.play('startle_a', { fade: 0.1, root: 'stay' }); TB.t = 0; TB.p.copy(tub.position); TB.y0 = tub.position.y; }
+    if (TB.t < 0) hug(s);
     // --- the waiter who has just swept up eleven plates: he hops back - and kicks
     plateMan.look(s < KICK.s + 3 ? rat : dish.pos); if (once('gasp', (KICK.s - s) / SP < 1.3)) plateMan.h.feel?.('fear', 1, 0.08); if (once('ouch', kick.b?.hit && s > KICK.s + 5)) { au()?.sfx('thud', 0.9); plateMan.h.feel?.('disgust', 0.7, 0.2); }
     // --- the cake: he is bringing it in, very slowly, both hands on the bar, his eyes on the top tier. And then he looks down

@@ -62,7 +62,7 @@ const A = ALLEY, S = A.scaf;
 // ================================================================================================ the mood: night, the moon up, the alley lit by its lamps
 export const NIGHT = {
   ...MOOD, name: 'alley-night', night: true,
-  bg: 0x050a26, fog: [0x2d3861, 0.0034], sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
+  bg: 0x050a26, fog: [0x2d3861, 0.0034], haze: [[-0.22, 0.62, 0.75], 4, [0.055, 0.066, 0.165]], hazeCorr: 0, sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
   hemi: [0x4a58b0, 0x3a2230, 0.52], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
   amb: [0.05, 0.038, 0.075], setKey: 0.55, sunPatch: 0.6,
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
@@ -467,6 +467,17 @@ export function buildAlleySet(game) {
     for (const dx of [-1.6, 1.6]) sm.add(GEO.box(3.1, 0.6, L2p), { pos: [R.rx + dx, y0 + 1.6, (R.p0 + R.p1) / 2], rot: [-a, 0, 0], c: dx < 0 ? 0x966e48 : 0x8a6440, r: 0.85, tone: 0.2, mat: 'wood' });
     sm.add(GEO.box(6.6, 0.7, 0.9), { pos: [R.rx, y0 + 0.5, R.p0 + 1.2], c: 0x7a5a38 }); }
   chimney(70, 135, 90, 14, true); chimney(84, 135, 178, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
+  // what people keep on a roof, all of it by the walls, well away from the way across: the week's washing on its line, pots, a crate of tomatoes set out to dry, a stool
+  { const y = A.roofL2.y, r = rng(6143), X = 39.4, za = 161, zb = 189.4, H = 12.6, sag = 0.9, at = (z) => y + H - 0.35 - 4 * sag * ((z - za) / (zb - za)) * (1 - (z - za) / (zb - za));
+    for (const z of [za, zb]) { sm.add(GEO.cyl(0.3, 0.38, H, 6), { pos: [X, y + H / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.box(3.2, 0.4, 0.4), { pos: [X, y + H - 0.2, z], c: 0x6a4a2e, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(1.9, 0.9, 1.9, 0.14), { pos: [X, y + 0.45, z], c: TRAV[0], mat: 'stone' }); }
+    cable([X, y + H - 0.2, za], [X, y + H - 0.2, zb], sag, 1, 0.09);
+    for (const [z0, z1, h, col, what] of [[162.6, 168.2, 7.4, 0xe8dfd0, 'sheet'], [169.4, 172.8, 5.8, 0xdcd0c0, 'shirt'], [174.0, 177.0, 6.4, 0xe8dfd0, 'towel'], [178.2, 183.8, 7.8, 0xe0c4b8, 'sheet'], [184.8, 187.8, 6.8, 0xe8dfd0, 'johns']]) wash([X, at(z0), z0], [X, at(z1), z1], h, col, r(), what);
+    sm.put('basket', { pos: [42.4, y, 176.2], rot: [0, 0.8, 0], scale: 0.95 }); sm.add(GEO.ico(1.5, 1), { pos: [42.4, y + 1.7, 176.2], scale: [1.15, 0.5, 0.95], c: 0xe8dfd0, r: 0.9, tone: 0.16, jit: 0.1, mat: 'cloth' });
+    potPlant(sm, fo, [44.0, y, 190.2], 1.12, r, 'red', true); potPlant(sm, fo, [41.6, y, 187.4], 1.35, r, 'green');
+    sm.put('crate', { pos: [60.6, y, 188.8], rot: [0, 0.22, 0], scale: [1.15, 0.82, 1.0] }); sm.put('tomatoes', { pos: [59.6, y + 2.5, 188.9], rot: [0, 1.1, 0], scale: 0.9, leaves: fo }); sm.put('tomatoes', { pos: [61.9, y + 2.5, 188.4], rot: [0, 2.6, 0], scale: 0.8, leaves: fo });
+    potPlant(sm, fo, [75.6, y, 189.8], 1.2, r, 'pink', true); potPlant(sm, fo, [84.6, y, 190.2], 0.95, r, 'red', true); potPlant(sm, fo, [79.8, y, 190.4], 1.25, r, 'green');      // (none nearer: the lens leaves the roof between them and the crate)
+    potPlant(sm, fo, [79.4, y, 174.2], 1.3, r, 'red', true); potPlant(sm, fo, [80.6, y, 180.6], 2.1, r, 'green'); sm.put('stool', { pos: [75.4, y, 182.6], rot: [0, 0.5, 0], scale: 0.95 }); sm.put('bucket', { pos: [76.6, y, 177.6], rot: [0, 1.2, 0], scale: 0.9 });
+  }
   drainpipe(L2, 191, 135, { r: 1.1 });
   // the slot between L2 and B (its walls, seen from the roofs)
   { const z0 = A.gap.z0, z1 = A.gap.z1, N = wall('N', z0); plaster(sh, N, 35, 100, 0, 135, { pal: [0x5e4e52, 0x54454a, 0x68575a, 0x5a4a50], seed: 43, cell: 6, flake: 1 }); fl.quad([35, 0.1, z0], [100, 0.1, z0], [100, 0.1, z1], [35, 0.1, z1], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] });
