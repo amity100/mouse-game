@@ -153,6 +153,10 @@ export class FB {
   /** a hand-made polygon (fan) from local-space points [[x,y,z]...]. o as in add(), plus face: [x,y,z] a world point the front must look at, uv: [[u,v]...], cs: a THREE.Color per corner instead of c */
   poly(pts, o = {}) {
     const W = pts.map((p) => { _v.set(p[0], p[1], p[2]).applyMatrix4(this.top); return [_v.x, _v.y, _v.z]; });
+    if (W.length === 4) {   // a dented quad has only one diagonal that does not fold it over (the folded half would look away: a black hole in the wall)
+      const n = (a, b, c) => [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])], p = n(W[0], W[1], W[2]), q = n(W[0], W[2], W[3]);
+      if (p[0] * q[0] + p[1] * q[1] + p[2] * q[2] < -0.7 * Math.hypot(...p) * Math.hypot(...q)) { const t = (A) => [...A.slice(1), A[0]]; W.push(W.shift()); o = { ...o, ...(o.uv && { uv: t(o.uv) }), ...(o.cs && { cs: t(o.cs) }), ...(o.edges && { edges: t(o.edges) }), ...(o.puv && { puv: [...o.puv.slice(2), o.puv[0], o.puv[1]] }) }; }
+    }
     let f = o.face || this.face;
     if (o.out) {            // a face of a closed solid: look away from its centre (o.out, local space)
       _v.set(o.out[0], o.out[1], o.out[2]).applyMatrix4(this.top); let cx = 0, cy = 0, cz = 0; for (const p of W) { cx += p[0]; cy += p[1]; cz += p[2]; } cx /= W.length; cy /= W.length; cz /= W.length;

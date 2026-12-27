@@ -36,6 +36,8 @@ export const MOOD = {
 };
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
+// the stone of this kitchen: rose, umber and peach, every block its own tone (light ones beside dark ones - an even grey wall is a backdrop, not a wall)
+const KSTONE = [0x8c6a5a, 0x6c5254, 0xa8826a, 0x5a464c, 0x7e6052], KMASON = [0x9c7862, 0x775a52, 0xba947a, 0x625050, 0x8c6a5a, 0xc8a284, 0x6e5456, 0xa8826c], KARCH = [0xae8a72, 0x947060, 0xc4a084, 0x866660, 0xa27e68], KSILL = 0xa8856e, KSILL_D = 0x80624f;
 const WWIN = [-59.5, -42.5, -25, -8, 9].map((z) => ({ uc: z, hw: 6.2, sill: 19, vA: 36.5 }));
 const EWIN = [-25, 4].map((z) => ({ uc: z, hw: 7, sill: 20, vA: 34.5 }));
 const NWIN = [{ uc: -88, hw: 8, sill: 20, vA: 33 }];
@@ -162,11 +164,11 @@ export function buildSet(M = MOOD) {
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
-  const RENDER_K = [0x7c7480, 0x9c8272, 0xb08e70, 0x86788a, 0xbc9a76, 0x767c90], RENDER_C = [0x7c6264, 0x94705c, 0xa47c60, 0x6c5a68, 0xa88668];          // the old plaster: slate and umber in the kitchen, warmer in the passage
+  const RENDER_K = [0x745c64, 0x9c7a68, 0xb48c6c, 0x826872, 0xc09872, 0x6c5866], RENDER_C = [0x7c6264, 0x94705c, 0xa47c60, 0x6c5a68, 0xa88668];          // the old plaster: slate and umber in the kitchen, warmer in the passage
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
     const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, ...(seed > 80 ? { cell: 3.2, patch: 0.64, proud: 0.24, relief: 0.24, pal: RENDER_C } : { cell: 4, patch: 0.6, proud: 0.28, relief: 0.26, pal: RENDER_K }) });
-    blocks(b, map, U0, U1, 0, base, { keep: K2, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
-    blocks(b, map, U0, U1, base, top, { keep: K2, rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
+    blocks(b, map, U0, U1, 0, base, { keep: K2, rowH: 3.9, minW: 5, maxW: 9.5, pal: KSTONE, relief: 0.24, seed });
+    blocks(b, map, U0, U1, base, top, { keep: K2, rowH: 3.6, minW: 4.6, maxW: 9, pal: KMASON, relief: 0.22, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
   wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
@@ -181,9 +183,9 @@ export function buildSet(M = MOOD) {
     for (let i = 1; i < 6; i++) { const a = i / 6 * Math.PI, r0 = i === 3 ? 0 : w.hw * 0.5; bar(w.uc + Math.cos(a) * r0, w.vA + Math.sin(a) * r0, w.uc + Math.cos(a) * w.hw, w.vA + Math.sin(a) * w.hw, 0.17); }
   };
   const win = (map, w, seed, alongZ, sun) => {
-    arch(sh, map, w, { ring: 3.4, depth: 5, proud: 0.8, pal: STONE, n: 9, seed }); frame(map, w);
-    sm.add(GEO.cbox(alongZ ? 7.5 : w.hw * 2 + 6, 1.4, alongZ ? w.hw * 2 + 6 : 7.5, 0.4), { pos: map(w.uc, w.sill - 0.7, -1.6), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.15 });
-    sm.add(GEO.cbox(alongZ ? 5.4 : w.hw * 2 + 4.6, 2.2, alongZ ? w.hw * 2 + 4.6 : 5.4, 0.35), { pos: map(w.uc, w.sill - 2.4, -1.3), c: 0x7e7268, r: 0.85, tone: 0.12, jit: 0.12, mat: 'stone' });      // (the course under it: no light comes through below a sill)
+    arch(sh, map, w, { ring: 3.4, depth: 5, proud: 0.8, pal: KARCH, n: 9, seed }); frame(map, w);
+    sm.add(GEO.cbox(alongZ ? 7.5 : w.hw * 2 + 6, 1.4, alongZ ? w.hw * 2 + 6 : 7.5, 0.4), { pos: map(w.uc, w.sill - 0.7, -1.6), c: KSILL, r: 0.7, tone: 0.12, jit: 0.15 });
+    sm.add(GEO.cbox(alongZ ? 5.4 : w.hw * 2 + 4.6, 2.2, alongZ ? w.hw * 2 + 4.6 : 5.4, 0.35), { pos: map(w.uc, w.sill - 2.4, -1.3), c: KSILL_D, r: 0.85, tone: 0.12, jit: 0.12, mat: 'stone' });      // (the course under it: no light comes through below a sill)
     bake.push({ p: map(w.uc, w.vA, 6), c: lin(0xffc488), k: sun ? 1.0 : 0.6, rad: 15 });
     for (const dv of [-9, 2]) wet.push({ p: map(w.uc, w.vA + dv, -3), r: 6, c: lin(0xffc890, sun ? 1.5 : 1.2) });
     const tp = map(w.uc - w.hw - 1.5, w.vA + w.hw + 2, 1.5), tq = map(w.uc + w.hw + 1.5, w.vA + w.hw + 1, 1.5), sx = alongZ ? 1.3 : 4.5, sz = alongZ ? 4.5 : 1.3;
@@ -192,8 +194,8 @@ export function buildSet(M = MOOD) {
   };
   for (const [m, l, k] of [[west, WWIN, 'west'], [east, EWIN, 'east'], [north, NWIN, 'north']]) for (const w of l) ovenWin('kitchen', k, m(w.uc - w.hw, w.sill, -5.2), m(w.uc + w.hw, w.vA + w.hw, -4.2));
   WWIN.forEach((w, i) => win(west, w, 5 + i, true, true)); EWIN.forEach((w, i) => win(east, w, 12 + i, true, false)); NWIN.forEach((w, i) => win(north, w, 17 + i, false, false));
-  PASSA.forEach((w, i) => arch(sh, south, w, { ring: 3.2, depth: 2.6, proud: 0.7, pal: STONE, n: 11, seed: 61 + i }));
-  arch(sh, south, DOORA, { ring: 3.2, depth: 0.15, proud: 1.7, pal: STONE, n: 9, seed: 66 });            // the wall is thin here (the corridor side keeps its old plane): the stone surround stands proud instead
+  PASSA.forEach((w, i) => arch(sh, south, w, { ring: 3.2, depth: 2.6, proud: 0.7, pal: KARCH, n: 11, seed: 61 + i }));
+  arch(sh, south, DOORA, { ring: 3.2, depth: 0.15, proud: 1.7, pal: KARCH, n: 9, seed: 66 });            // the wall is thin here (the corridor side keeps its old plane): the stone surround stands proud instead
   // the sun shafts of the five west windows
   { const S = M.sun, sl = Math.hypot(S[0], S[1], S[2]), T = [-S[0] / sl, -S[1] / sl, -S[2] / sl];
     WWIN.forEach((w, i) => { for (let j = 0; j < 2; j++) { const y0 = w.sill + 7 + j * 13, len = y0 / -T[1] * 0.96; rays.ray([R.x0 + 0.5, y0, w.uc + (j ? 2.2 : -2.2)], T.map((c, k) => (c + (k === 1 ? (j - 0.5) * 0.05 : 0)) * len), 4.2, 8.5 + j * 2, M.rayCol, M.rayK * (1.25 - 0.35 * j) * (i % 2 ? 0.85 : 1), true); } }); }
@@ -503,7 +505,7 @@ export function buildSet(M = MOOD) {
   if (!BAKE.raw) { for (const m of smalls) thrifty(m, { cuts: { z: [-34, 2] }, cell: 1.8 }); for (const m of leaves) thrifty(m, { cell: 0 }); thrifty(shell, { cuts: { x: [-40, 22], z: [-30] }, cell: 3 }); thrifty(bigM, { cuts: { x: [-40, 22] }, cell: 2.4 }); thrifty(lamps, { cuts: { x: [-40, 22] }, cell: 1.5 }); thrifty(corr, { cell: 2 }); thrifty(corrBig, { cell: 2.4 }); thrifty(cloth, { cell: 0 }); }
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
-  root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: -5, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: -5, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
+  root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 40, lo: 11, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 40, lo: 11, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 40, lo: 14, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 40, lo: 14, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 40, lo: 14, at: 0.5 }])));
   const [touch, touchC] = [ground, groundC].map((G, i) => { const t = new Blobs(G.list); t.mesh.name = 'touch' + i; t.mesh.visible = !BAKE.raw; return t; });          // (the soft dark where things stand on the tiles)
   const flames = new Flames(fires), steam = new Steam(fx.steam); root.add(touch.mesh, touchC.mesh, rays.mesh, flames.mesh, steam.mesh, fx.embers); mirrored(flames.mesh);
   root.add(goldCards(wet.filter((q) => q.c[0] > q.c[2]).map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 4 ? 0.8 : 1.3, w: r > 4 ? 2.4 : 1, lo: y > 24 ? y - 14 : 2 })), 0.8));          // (the lamps', fires' and windows' gold in the floor)
