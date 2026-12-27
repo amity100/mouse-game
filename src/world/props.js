@@ -29,7 +29,7 @@ const WOODO = (color, tone = 0.2) => ({ color, rough: 0.75, tone });
 // ---------- the things modelled in Blender (tools/kit, src/look/kit.js) ----------
 /** puts one down; metal: undefined = copper, else the colour of the other metal */
 const kit = (b, name, x, y, z, rot, scale, o) => b.put(name, { pos: [x, y, z], rot, scale, seed: x * 0.71 + y * 1.37 + z * 0.93 + 0.37, ...o });
-const metalOf = (c) => { const r = c >> 16, bl = c & 255; return r - bl > 60 ? undefined : r > 110 ? 0xa2a2ae : 0x47424c; };
+const STEEL = 0xa2a2ae, metalOf = (c) => { const r = c >> 16, bl = c & 255; return r - bl > 60 ? undefined : r > 110 ? STEEL : 0x47424c; };
 /** a pan with its handle along +x, standing on y 0 (in the kit it hangs from its hook) */
 function panFlat(b, r, h, metal) { const s = r / 1.7, d = h / 1.25; b.push([0, 0, 0], [0, -H, 0]); b.push([0, 0, 0], [-H, 0, 0]); b.put('saucepan', { pos: [0, 4.36 * s, 0.58 * d], scale: [s, s, d], metal, seed: r + h }); b.pop(); b.pop(); }
 
@@ -101,9 +101,9 @@ export function cardboardBox(b, x, y, z, { w = 5, h = 4, d = 5, ry = 0 } = {}) {
 // ---------- cookware ----------
 export function pot(b, x, y, z, { r = 2.2, h = 3, color = C.steel, lid = false, s = 1, inside = null } = {}) {
   const k = r / 2.26, metal = metalOf(color);
-  b.push([x, y, z], [0, x * 0.7, 0], s); b.put(r * s > 1.3 ? 'pot' : 'potS', { scale: [k, (h + 0.18) / 3.62, k], metal, seed: x + z + r });
+  b.push([x, y, z], [0, x * 0.7, 0], s); if (metal === STEEL) b.put('steelpot', { scale: [k, (h + 0.18) / 3.62, k], seed: x + z + r }); else b.put(r * s > 1.3 ? 'pot' : 'potS', { scale: [k, (h + 0.18) / 3.62, k], metal, seed: x + z + r });
   if (inside !== null) b.fadd(F.cyl(r * 0.96, r * 0.96, 0.05, 14), { pos: [0, h * 0.82, 0], color: inside, rough: 0.25, tone: 0.14 });
-  if (lid) b.put('lid', { pos: [0, h + 0.2, 0], scale: k, metal, seed: x + z });
+  if (lid) b.put(metal === STEEL ? 'steellid' : 'lid', { pos: [0, h + 0.2, 0], scale: k, metal: metal === STEEL ? undefined : metal, seed: x + z });
   b.pop();
 }
 export function saucepan(b, x, y, z, { r = 1.4, h = 1.5, color = C.steel, ry = 0, s = 1, inside = null } = {}) {

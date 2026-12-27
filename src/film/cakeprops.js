@@ -6,7 +6,7 @@ import { KINDS } from '../game/debris.js';
 import { lerp } from '../engine/util.js';
 
 const C = PR.C, TAU = Math.PI * 2, H2 = Math.PI / 2;
-export const CREAM = { color: 0xfff1dc, color2: 0xfffaf2, rough: 0.5, tone: 0.07, jit: 0.02 }, PINK = { color: 0xe58a96, color2: 0xf6b7bd, rough: 0.5, tone: 0.1 }, SPONGE = { color: 0xe0a850, color2: 0xf0c878, rough: 0.95, tone: 0.16, jit: 0.04 };
+export const CREAM = { color: 0xf0dccb, color2: 0xfff4e6, rough: 0.5, tone: 0.16, jit: 0.02 }, PINK = { color: 0xe58a96, color2: 0xf6b7bd, rough: 0.5, tone: 0.1 }, SPONGE = { color: 0xe0a850, color2: 0xf0c878, rough: 0.95, tone: 0.16, jit: 0.04 };
 const BRASS = { color: C.brass ?? 0xb98a3a, metal: 1, rough: 0.3, tone: 0.2 }, WOOD = { color: 0x4a2c1c, color2: 0x6a4228, rough: 0.7, tone: 0.18, jit: 0.02 }, LINEN = { color: 0xf3ead9, color2: 0xfffaf0, rough: 0.9, tone: 0.08, mat: 'cloth' };
 
 export function strawberry(b, x, y, z, k = 1, rx = 0, rz = 0) {

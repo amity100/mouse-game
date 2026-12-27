@@ -48,23 +48,23 @@ export function makeFacetMaterial(opts = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 nGeo = normal; normal = paintNormal(normal);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMg.x;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMg.y;');
-    paintInto(sh); if (probe) return probeLit(sh, { white: '1.0', paint: paintGlass('vMg.y') });
+    paintInto(sh); if (probe) return probeLit(sh, { kind: 'vSf.x', white: '(abs(vSf.x - 9.0) < 0.5 ? 0.0 : 1.0)', paint: 'E = lfLinen(E, alb, vSf.x); ' + paintGlass('vMg.y') });
     sh.fragmentShader = noSceneLights(sh.fragmentShader).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;
   float shd = lfShadow(); vec3 keyV = normalize((viewMatrix * vec4(uKeyW, 0.0)).xyz), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dN = normal - nGeo;
   vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.84, 0.86, 1.32), vec3(1.0), smoothstep(0.02, 0.3, lm)); }
-  { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E += uAmb + lfFlare(-vViewPosition, normal);
+  { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E = lfLinen(E, alb, vSf.x); E += uAmb + lfFlare(-vViewPosition, normal);
   if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { vec3 sp; vec3 gls = glassLook(nGeo, ndv, alb, dot(E, vec3(0.3, 0.59, 0.11)) * 1.2, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
-  reflectedLight.indirectDiffuse += alb * (1.0 - me) * lfOchre(alb, E);
+  float stl = lfIsSteel(alb, me, vSf.x); reflectedLight.indirectDiffuse += alb * (1.0 - me) * (1.0 - stl) * lfOchre(alb, E);
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);
   #if defined( USE_ENVMAP )
     env = getIBLRadiance(vd, normal, roughnessFactor);
   #endif
-  if (me > 0.02) { vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz; env = mix(env, lfRoom(rw, roughnessFactor), me * 0.85) + lfSilver(rw, alb, me) * 0.6; }
-  reflectedLight.indirectSpecular += lfCopper(env * F * clamp(max(dot(E, vec3(0.3, 0.59, 0.11)), me * 0.3) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35, alb, me);
+  float lE = dot(E, vec3(0.3, 0.59, 0.11)); if (me > 0.02) { vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz; env = mix(mix(env, lfRoom(rw, roughnessFactor), me * 0.85) + lfSilver(rw, alb, me) * 0.6, lfSteel(rw) * uSteel.x, stl); }
+  reflectedLight.indirectSpecular += lfCopper(env * F * mix(clamp(max(lE, me * 0.3) * uSpecK, 0.03, 1.6), uSteel.y + uSteel.z * min(lE, 1.2), stl) + alb * me * E * mix(0.35, uSteel.w, stl), alb, me);
   { vec3 h = normalize(keyV + vd); float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2; float nh = clamp(dot(normal, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; reflectedLight.indirectSpecular += vLit.rgb * F * min(a2 / (dd * dd), 12.0) * 0.16 * vLit.a * shd * clamp(dot(normal, keyV) * 3.0, 0.0, 1.0); }          // the glint of the strongest light
 }`);
   };

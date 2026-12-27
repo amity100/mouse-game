@@ -149,6 +149,29 @@ def cooler():
 def cloche():
     """a silver tray with its dome, 6.6 across"""
     a = np.linspace(0, TAU, 21); return [silver(cut(lathe([(0, 0), (2.9, 0), (3.3, .22), (3.34, .34), (3.1, .3), (2.8, .16), (0, .16)], 24), 130), 0x7a8090, 0xc8ced8), silver(cut(lathe([(2.55, .2), (2.62, .34), (2.5, 1.1), (2.05, 2.15), (1.25, 2.95), (.45, 3.3), (0, 3.34)], 26, 18), 170, .015, 1.2, 4), 0x767c8c, 0xf2f4fa), silver(tube([(np.sin(q) * 2.62, .3, np.cos(q) * 2.62) for q in a], .09, 4, close=False), ao=0), silver(move(cut(lathe([(0, 0), (.3, 0), (.16, .22), (.4, .5), (.34, .78), (0, .9)], 10), 50), (0, 3.3, 0)))]
+@thing('salver')
+def salver():
+    """the silver tray he rides on, seen from close by: a bed of turned metal (every sector leans a little, so each mirrors another piece of the room), two engraved rings, a beaded rim, two handles. 5 across, its bed at y .2"""
+    n = 26; rs = np.random.default_rng(4); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.025, .075, n); v, f = lathe([(0, .02), (1.9, .02), (2.2, .07), (2.44, .36), (2.5, .46), (2.42, .52), (2.34, .44), (2.14, .2), (1.6, .2), (1.5, .2), (.74, .2), (.64, .2), (0, .2)], n)
+    r = np.hypot(v[:, 0], v[:, 2]); k = np.round(np.arctan2(v[:, 0], v[:, 2]) / TAU * n).astype(int) % n; up = (v[:, 1] > .15) & (r < 2.4); v = v.copy(); v[:, 1] += np.where(up, H[k] * r / 2.14, 0); q = v[f].mean(1); rr = np.hypot(q[:, 0], q[:, 2]); top = q[:, 1] > .13; ring_ = top & (((rr > 1.5) & (rr < 1.6)) | ((rr > .64) & (rr < .74))); bed = top & ~ring_
+    b = 40; bead = tube([(np.sin(t) * 2.46, .5, np.cos(t) * 2.46) for t in np.linspace(0, TAU, b + 1)], [.105 if i % 2 else .06 for i in range(b + 1)], 4, close=False)
+    return [silver((v, f[bed]), 0xb4bac8, 0xd8dee8, flat=True, ao=.3), silver((v, f[ring_]), 0x3c3e48, 0x50525e, ao=0), silver((v, f[~top]), 0x6a707e, 0x9aa0ae, flat=True), silver(bead, 0xd0d6e2, 0xf6f8ff, ao=0)] + [silver(tube(spline([(s * 2.36, .46, -.66), (s * 2.78, .62, -.5), (s * 3.02, .68, 0), (s * 2.78, .62, .5), (s * 2.36, .46, .66)], 9), .115, 5), 0xa0a6b4, 0xe6eaf4, ao=.2) for s in (-1, 1)]
+@thing('steelpot')
+def steelpot():
+    """a cook's big steel pot, as large as 'pot': upright polished panels, a turned bottom, a rolled rim, welded handles"""
+    n = 20; rs = np.random.default_rng(9); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.03, .08, n); v, f = lathe([(0, .16), (.9, .1), (1.96, .03), (2.2, .2), (2.25, .56), (2.25, 1.9), (2.25, 3.2), (2.38, 3.42), (2.4, 3.54), (2.26, 3.56)], n)
+    r = np.hypot(v[:, 0], v[:, 2]); k = np.round(np.arctan2(v[:, 0], v[:, 2]) / TAU * n).astype(int) % n; v = v.copy(); v[:, 1] += np.where((v[:, 1] < .15) & (r > .1), H[k] * r / 1.96, 0)
+    i = lathe([(2.26, 3.56), (2.15, 3.2), (2.1, .5), (1.86, .24), (0, .22)], 16)
+    return [silver((v, f), 0x848a98, 0xdfe4ee, flat=True), silver(i, 0x5a5e6a, 0xa4aab8, flat=True)] + [silver(tube(spline([(s * 2.2, 2.62, -.72), (s * 2.62, 2.72, -.66), (s * 2.9, 2.76, 0), (s * 2.62, 2.72, .66), (s * 2.2, 2.62, .72)], 8), .12, 5), 0x9aa0ae, 0xe6eaf4, ao=.3) for s in (-1, 1)]
+@thing('steellid')
+def steellid():
+    """its lid, polished in sectors; the rim at y 0, 4.6 across"""
+    return [silver(lathe([(2.02, -.02), (2.32, .0), (2.34, .1), (2.1, .2), (1.5, .44), (.7, .62), (0, .66)], 20), 0x868c9a, 0xe4e8f2, flat=True), silver(tube(spline([(-.62, .5, 0), (-.5, .98, 0), (0, 1.12, 0), (.5, .98, 0), (.62, .5, 0)], 8), .11, 5), 0x9aa0ae, 0xe6eaf4, ao=.3), silver((lathe([(2.02, -.02), (1.4, .3), (0, .5)], 12)[0], lathe([(2.02, -.02), (1.4, .3), (0, .5)], 12)[1][:, ::-1]), 0x3a3c46, 0x6a6e7c, flat=True)]
+@thing('dome')
+def dome():
+    """the bell of a waiter's cloche on its own (it falls and rolls): upright polished panels as in art/targets/p1, 4 across"""
+    n = 18; v, f = lathe([(1.98, .02), (2.08, .0), (2.1, .1), (1.99, .2), (1.95, .76), (1.72, 1.42), (1.2, 1.95), (.5, 2.22), (0, 2.27)], n); iv, jf = lathe([(1.98, .02), (1.86, .76), (1.62, 1.38), (1.1, 1.86), (0, 2.14)], 12)
+    return [silver((v, f), 0x767c8c, 0xf2f4fa, flat=True), silver((iv, jf[:, ::-1]), 0x3a3c46, 0x6a6e7c, flat=True), silver(lathe([(0, 2.2), (.14, 2.24), (.1, 2.36), (.3, 2.56), (.26, 2.78), (0, 2.88)], 9), 0xc8a060, 0xffe8b0, ao=.2)]
 @thing('tray')
 def tray(): return [silver(cut(lathe([(0, 0), (2.9, 0), (3.36, .24), (3.42, .38), (3.16, .34), (2.8, .16), (0, .16)], 24), 150), 0x7a8090, 0xd8dee8), silver(tube([(np.sin(q) * 3.4, .36, np.cos(q) * 3.4) for q in np.linspace(0, TAU, 19)], .1, 4, close=False), ao=0)]
 
