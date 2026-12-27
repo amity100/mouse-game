@@ -23,12 +23,18 @@ export const RAT = {
   uCoatM: { value: new THREE.Vector4(0.28, 0.2, 0.56, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
   uCloak: { value: new THREE.Vector4(0.17, 0.05, 3.2, 0.02) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uLock: { value: new THREE.Vector4(95, 17, 0.45, 0) },      // (the soft fur's locks: how many across, how many along, how strong)
+  uStandK: { value: 1 },          // (1: sitting up he has his sitting shape; 0: the plain bones)
   uSkinR: { value: new THREE.Vector4(0.62, 1.7, 1.2, 0.95) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
 if (typeof window !== 'undefined') window.__RAT = RAT;          // (for trials: tools/lab)
 /** the dials that body, scarf and ghost of one rat share */
 export function ratUniforms() {
-  return { uTint: { value: new THREE.Color(0xffffff) }, uPop: { value: 1.12 }, uRimK: { value: 1.25 }, uWetK: { value: 0 }, uMess: { value: new THREE.Vector4(0.62, 0.07, 0.03, 0) }, uFlour: { value: new THREE.Vector4(0.44, 0.39, 0.35, 0) }, uGlow: { value: 1 }, uKeep: { value: new THREE.Vector2(0.3, 0.72) }, uShade: { value: new THREE.Color(0.95, 0.97, 1.12) }, ...RAT };
+  return { uStand: { value: 0 }, uTint: { value: new THREE.Color(0xffffff) }, uPop: { value: 1.12 }, uRimK: { value: 1.25 }, uWetK: { value: 0 }, uMess: { value: new THREE.Vector4(0.62, 0.07, 0.03, 0) }, uFlour: { value: new THREE.Vector4(0.44, 0.39, 0.35, 0) }, uGlow: { value: 1 }, uKeep: { value: new THREE.Vector2(0.3, 0.72) }, uShade: { value: new THREE.Color(0.95, 0.97, 1.12) }, ...RAT };
+}
+/** a plain material (his shadow, his ghost) that knows his sitting shape too */
+export function sits(m, uni) {
+  const was = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); sh.uniforms.uStand = uni.uStand; sh.uniforms.uStandK = RAT.uStandK; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aStand; uniform float uStand; uniform float uStandK;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += aStand * (0.3 * uStand * uStandK);'); };
+  m.customProgramCacheKey = () => 'ratsits' + m.type; return m;
 }
 export function makeRatMaterial(uni, { side = THREE.FrontSide, gloss = 0.4, cloth = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side });
@@ -37,9 +43,10 @@ export function makeRatMaterial(uni, { side = THREE.FrontSide, gloss = 0.4, clot
     Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest;${cloth ? '' : ' varying vec2 vSu;'} uniform vec4 uMess; uniform vec4 uFlour;`)
+attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest;${cloth ? '' : ' varying vec2 vSu; attribute vec3 aStand; attribute vec3 aStandN; uniform float uStand; uniform float uStandK;'} uniform vec4 uMess; uniform vec4 uFlour;`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${cloth ? '' : '\n  objectNormal = normalize(objectNormal + aStandN * (2.0 * uStand * uStandK) + 1e-5);'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-{ ${cloth ? 'float n = (aFacet - 0.5) * 4.4, up = 0.45;' : 'vec3 q = position; float n = sin(q.x * 23.0 + 1.3) * sin(q.y * 19.0 + q.z * 7.0) + sin(q.z * 17.0 - q.x * 11.0 + 2.1) * 0.8 + (aFacet - 0.5) * 1.7, up = normal.y;'}          // (cloth: its points move, so the pattern hangs on its facets)
+${cloth ? '' : '  transformed += aStand * (0.3 * uStand * uStandK);          // sitting up he is a pear between two haunches (tools/rat/stand.mjs)\n'}{ ${cloth ? 'float n = (aFacet - 0.5) * 4.4, up = 0.45;' : 'vec3 q = position; float n = sin(q.x * 23.0 + 1.3) * sin(q.y * 19.0 + q.z * 7.0) + sin(q.z * 17.0 - q.x * 11.0 + 2.1) * 0.8 + (aFacet - 0.5) * 1.7, up = normal.y;'}          // (cloth: its points move, so the pattern hangs on its facets)
   vPbr = vec3(aPbr.x, uMess.w > 0.001 ? smoothstep(1.9 - uMess.w * 2.9, 2.1 - uMess.w * 2.9, n) * (1.0 - aPbr.y) : 0.0, aFacet); vMisc = aMisc;
   // (it falls from above: what faces up is white first; the floor side last)
   vRest.xyz = position;${cloth ? '' : `          // which way the coat lies, as two lengths: across the hairs and along them. Round the trunk and back to the tail; round the arm and down it (part 1); round the head and back from the nose (part 2)
@@ -103,6 +110,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = max(abs(dot(normalize(vSmoothN + 1e-5), vd)), (ndv - 0.1) * (1.0 - hair)), fw = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - hair) * (1.0 - skin)'}, gl0 = smoothstep(mix(uEdge.x, 0.86, fw), mix(uEdge.y, 1.0, fw), 1.0 - nds) * (1.0 - step(0.43, vMisc.z) * step(vMisc.z, 0.45)) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.008)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat16' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat18' + side + gloss + cloth;
   return m;
 }

@@ -17,7 +17,7 @@ import { FACE_KEYS, FACES, wear } from './face.js';
 import { Gait } from './gait.js';
 import { Tail } from './tail.js';
 import { Scarf } from './scarf.js';
-import { ratUniforms, makeRatMaterial } from './skin.js';
+import { ratUniforms, makeRatMaterial, sits } from './skin.js';
 import { STATES } from './states.js';
 
 const NK = POSE_KEYS.length, CS = 0.27, max = Math.max;          // CS: the wedge he carries, against the sculpted cheese
@@ -39,7 +39,7 @@ export class Mouse {
     this.sole(hi, sk.list);          // how high the balls of paw and foot are above their soles
     BACK.hip = this.HIP.y; { const v = BACK.v, a = B.loin.position, b = B.spine.position, c = B.chest.position, sh = at(B.shL), ch = at(B.chest); v[0] = a.y; v[1] = a.z; v[2] = b.y; v[3] = b.z; v[4] = c.y; v[5] = c.z; v[6] = sh.y - ch.y; v[7] = sh.z - ch.z; BACK.sh = sh.y; BACK.neck[0] = B.neck.position.y; BACK.neck[1] = B.neck.position.z; BACK.nz0 = ch.z + B.neck.position.z - this.HIP.z; }
     const uni = this.uni = ratUniforms(); this.facetMat = makeRatMaterial(uni);
-    const skin = (model) => { const m = new THREE.SkinnedMesh(facetAttr(model.geometry(), model), this.facetMat); m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; pivot.add(m); return m; };
+    const shade = sits(new THREE.MeshDepthMaterial(), uni), skin = (model) => { const m = new THREE.SkinnedMesh(facetAttr(model.geometry(), model), this.facetMat); m.customDepthMaterial = shade; m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; pivot.add(m); return m; };
     this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo';
     // the tail hangs from the root, not from the squashed and stretched body: its links are moved by the chain, in his size
     this.tailRoot = N(root); this.tailRoot.add(B.tail0); this.tb = []; for (let i = 0; i < X.tail.n; i++) this.tb.push(B['tail' + i]);
@@ -79,7 +79,7 @@ export class Mouse {
       sh.vertexShader = 'varying float vRim;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  #if defined( USE_SKINNING )\n  vRim = 1.0 - abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)));\n  #else\n  vRim = 0.55;\n  #endif\n  mvPosition.z += 0.8; gl_Position = projectionMatrix * mvPosition;');
       sh.fragmentShader = 'varying float vRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '  diffuseColor.a *= 0.05 + 0.95 * smoothstep(0.42, 1.0, vRim);          // (a warm outline, not a white cut-out)\n#include <opaque_fragment>');
     };
-    root.traverse((o) => { if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 2); }); this.scarf.mesh.renderOrder = 2;
+    sits(gm, uni); root.traverse((o) => { if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 2); }); this.scarf.mesh.renderOrder = 2;
     for (const o of [this.lodHi, this.lodLo]) { const t = new THREE.SkinnedMesh(o.geometry, gm); t.bind(this.skeleton, new THREE.Matrix4()); o.add(t); this.ghosts.push(t); } { const t = new THREE.Mesh(this.scarf.mesh.geometry, gm); this.scarf.mesh.add(t); this.ghosts.push(t); }
     for (const t of this.ghosts) { t.frustumCulled = false; t.renderOrder = 1; t.visible = false; }
     STATES.idle(this.pose, this, 0, 0, NONE); for (let i = 0; i < NK; i++) this.last[i] = this.pose[POSE_KEYS[i]]; this.apply(0);
@@ -195,6 +195,7 @@ export class Mouse {
     const steer = STEER[this.state] ?? 0.35, go = clamp(I.v / 2.5), want = Math.atan2(I.vx, Math.max(Math.abs(I.v), 3.2)) * 0.62 * steer;
     this.yawB.target = want + clamp(I.w * 0.05, -0.35, 0.35) * go; this.yawB.step(dt); this.yawH.target = want; this.yawH.step(dt); this.bank.target = clamp(I.vx * 0.048 + I.ax * 0.0016 + I.w * I.v * 0.022 + I.bank, -0.55, 0.55) * steer; this.bank.step(dt); const scr = this.scrab * Math.sin(this.time * 38) * 0.12, drift = clamp((this.yawB.x - this.yawH.x) * 1.05, -0.6, 0.6) + scr, bank = this.bank.x;
     this.sq.step(dt); this.nod.step(dt); this.dip.step(dt); this.chSp.step(dt); this.jig.step(dt); this.bel.step(dt);
+    this.uni.uStand.value = ss(0.4, 1.15, -p.pelvis);          // (how much he sits: his other shape, tools/rat/stand.mjs)
     const sqv = clamp(p.squash * (1 + this.sq.x) * this.squashExtra, 0.05, 1.8), inv = 1 / Math.sqrt(Math.max(0.2, sqv)); this.pivot.scale.set(inv, sqv, inv * p.long * (1 + I.stretch * R0(this.gait.u))); this.pivot.scale.x *= p.wide; this.pivot.rotation.set(p.pitch - I.slope, p.yaw, p.roll, 'YXZ');
     { const a = p.pitch - Math.round(p.pitch / TAU) * TAU, big = this.state === 'climb' || this.state === 'wall' ? 0 : ss(0.75, 1.7, Math.abs(a)); if (big > 0) { _w.copy(MID).multiply(this.pivot.scale); this.pivot.position.copy(_w).sub(_v.copy(_w).applyQuaternion(this.pivot.quaternion)).multiplyScalar(big); } else this.pivot.position.set(0, 0, 0); }
     // (lying flat, the ribs give, the skull does not: the head keeps more of its shape)

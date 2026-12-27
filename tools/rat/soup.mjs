@@ -66,16 +66,16 @@ export function packSoup(S, extra = null) {
     if (pal.size <= 250) break;
   }
   const mats = [...pal.values()].map((e) => ({ name: 'c' + e.i, color: e.c.map((x) => +x.toFixed(3)), rough: +e.rough.toFixed(1), skin: e.skin, fur: e.fur, ...(e.clean ? { metal: e.clean } : null) }));
-  const pos = new Uint16Array(nv * 3), nor = new Int8Array(nv * 3), mat = new Uint8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4);
+  const pos = new Uint16Array(nv * 3), nor = new Int8Array(nv * 3), mat = new Uint8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), sk = S.v.some((v) => v.st) ? 0.3 : 0, st = new Int8Array(nv * 8);          // (st: how far a corner moves when he sits up, stand.mjs, 0.3 = the most; then how its normal changes, 2 = the most)
   for (let i = 0; i < nv; i++) {
     const v = S.v[i], l = Math.hypot(v.n[0], v.n[1], v.n[2]) || 1;
     for (let c = 0; c < 3; c++) { pos[i * 3 + c] = Math.round(65535 * (v.p[c] - mn[c]) / (mx[c] - mn[c] || 1)); nor[i * 3 + c] = Math.max(-127, Math.min(127, Math.round(127 * v.n[c] / l))); }
-    mat[i * 4] = ids[i]; mat[i * 4 + 1] = ids[i]; mat[i * 4 + 3] = v.tone;
+    mat[i * 4] = ids[i]; mat[i * 4 + 1] = ids[i]; mat[i * 4 + 3] = v.tone; if (v.st && sk) for (let c = 0; c < 3; c++) { st[i * 8 + c] = Math.round(127 * Math.max(-1, Math.min(1, v.st[c] / sk))); st[i * 8 + 4 + c] = v.sn ? Math.round(63.5 * Math.max(-2, Math.min(2, v.sn[c]))) : 0; }
     let acc = 0; const w = weights(S.rig, v.w); for (let t = 0; t < 4; t++) { const e = w[t]; si[i * 4 + t] = e ? e[0] : 0; const q = t === 0 ? 0 : e ? Math.round(255 * e[1]) : 0; sw[i * 4 + t] = q; acc += q; } sw[i * 4] = 255 - acc;
     misc[i * 4] = Math.round(255 * (0.75 + 0.25 * Math.max(0, Math.min(1, v.ao))));          // (the light of the place does the shading: never darker than 0.75)
     misc[i * 4 + 1] = Math.round(255 * Math.max(0, Math.min(1, v.thin))); misc[i * 4 + 2] = Math.round(255 * v.fur);
   }
-  return { nv, ni, bmin: mn, bmax: mx, wide: nv > 65535, flow: false, mats, bones: S.rig.export(), extra, buffers: [pos, nor, mat, si, sw, misc, nv > 65535 ? new Uint32Array(S.tri) : new Uint16Array(S.tri)], step };
+  return { nv, ni, bmin: mn, bmax: mx, wide: nv > 65535, flow: false, mats, bones: S.rig.export(), extra, ...(sk ? { stand: sk } : null), buffers: [pos, nor, mat, si, sw, misc, nv > 65535 ? new Uint32Array(S.tri) : new Uint16Array(S.tri), ...(sk ? [st] : [])], step };
 }
 
 /** { name: packed } -> the bytes of a .pack file */
@@ -84,7 +84,7 @@ export function writePack(models) {
   for (const [name, p] of Object.entries(models)) {
     const off = [];
     for (const b of p.buffers) { const u8 = Buffer.from(b.buffer, b.byteOffset, b.byteLength), pad = (4 - (offset % 4)) % 4; if (pad) { blobs.push(Buffer.alloc(pad)); offset += pad; } off.push(offset); blobs.push(u8); offset += u8.length; }
-    out[name] = { nv: p.nv, ni: p.ni, bmin: p.bmin, bmax: p.bmax, wide: p.wide, flow: false, off, mats: p.mats, bones: p.bones, extra: p.extra };
+    out[name] = { nv: p.nv, ni: p.ni, bmin: p.bmin, bmax: p.bmax, wide: p.wide, flow: false, off, mats: p.mats, bones: p.bones, extra: p.extra, ...(p.stand ? { stand: p.stand } : null) };
   }
   const json = Buffer.from(JSON.stringify({ models: out })), head = Buffer.alloc(4); head.writeUInt32LE(json.length, 0);
   const raw = Buffer.concat([head, json, Buffer.alloc((4 - ((4 + json.length) % 4)) % 4), ...blobs]);

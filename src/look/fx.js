@@ -157,7 +157,7 @@ export class Blobs {
     const g = new THREE.CircleGeometry(1, 12); g.rotateX(-Math.PI / 2);
     const mat = new THREE.ShaderMaterial({
       vertexShader: /* glsl */`varying vec2 vP; varying float vK; void main(){ vP = position.xz; vK = instanceColor.r; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`varying vec2 vP; varying float vK; void main(){ float a = pow(max(0.0, 1.0 - length(vP)), 1.6) * vK; gl_FragColor = vec4(0.012, 0.008, 0.03, a); }`,
+      fragmentShader: /* glsl */`varying vec2 vP; varying float vK; void main(){ float a = pow(max(0.0, 1.0 - length(vP)), 1.6) * vK; gl_FragColor = vec4(0.02, 0.0085, 0.009, a); }`,          // (a warm dark: a blue one glows in the picture)
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();

@@ -467,7 +467,7 @@ export function buildStory(game) {
       b.push([bx + 0.8, top + 0.32, bz + 0.3], [0, 2.2, 0]); PR.cheeseWheel(b, 0, 0, 0, { r: 1.75, h: 1.25, cut: true }); b.pop();
       b.push([bx - 1.5, top + 0.36, bz - 0.55], [0, -1.35, 0]); b.push([0, 0, 0], [-Math.PI / 2, 0, 0]); PR.knife(b, { len: 3.1, handle: 1.5 }); b.pop(); b.pop();
       for (const [x, z, r] of [[bx - 1.9, bz - 1.25, 0.4], [bx + 0.2, bz - 1.35, 2.1]]) { b.push([x, top + 0.32, z], [0, r, 0], 0.8); PR.cheeseCrumb(b); b.pop(); }      // (the bits the knife made)
-      for (const [x, z, r] of [[36.2, 13.0, 0.09], [35.6, 12.6, 0.07], [36.8, 12.7, 0.06], [35.3, 12.2, 0.06]]) b.fadd(new THREE.TetrahedronGeometry(r), { pos: [x, r * 0.5, z], rot: [x, z, 0], color: 0xe9dcae, rough: 0.8, tone: 0.2, pair: false });      // (and what broke off it on the tiles, below the edge)
+      for (const [x, z, r] of [[36.2, 13.0, 0.09], [35.6, 12.6, 0.07], [36.8, 12.7, 0.06], [35.3, 12.2, 0.06]]) b.put('cheesebit', { pos: [x, 0, z], rot: [0, x * 7 + z, 0], scale: r * 1.7, k: 0.62 });      // (and what broke off it on the tiles, below the edge)
     }); opBoard.name = 'opBoard'; scene.add(opBoard);
   }
   // the wedge on the tiles: the very cheese he carries (the same model), lying on its side where it came to rest

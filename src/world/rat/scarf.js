@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import { clamp, lerp, noise1, mulberry32 } from '../../engine/util.js';
 
 const ROWS = 10, COLS = 3, PER = ROWS * COLS, LEN = [0.66, 0.5];
-const WIDE = [0.036, 0.064, 0.09, 0.11, 0.124, 0.132, 0.134, 0.13, 0.12, 0.1];          // half width, row by row
+const WIDE = [0.036, 0.066, 0.096, 0.12, 0.134, 0.138, 0.13, 0.108, 0.072, 0.03];          // half width, row by row: a ribbon that runs out to a point (art/targets/p1, p2)
 export class Scarf {
   constructor(material, colors) {
     const n = PER * 2; this.n = n; this.x = new Float64Array(n * 3); this.p = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.pin = new Float64Array(COLS * 2 * 3); this.pin0 = new Float64Array(COLS * 2 * 3); this.ready = false;
     // threads
-    const A = [], B = [], L = [], K = [], at = (s, r, c) => s * PER + r * COLS + c, rest = (s, r, c) => { const l = LEN[s] / (ROWS - 1); return [(c - 1) * WIDE[r], r * l * (1 + (c - 1) * (s ? -0.2 : 0.2) * (r / (ROWS - 1)) ** 2)]; };          // (cut off at a slant)
+    const A = [], B = [], L = [], K = [], at = (s, r, c) => s * PER + r * COLS + c, rest = (s, r, c) => { const l = LEN[s] / (ROWS - 1); return [(c - 1) * WIDE[r], r * l * (1 + (c - 1) * (s ? -0.12 : 0.12) * (r / (ROWS - 1)) ** 2)]; };          // (cut off at a slant)
     const tie = (s, r0, c0, r1, c1, k, f = 1) => { const a = rest(s, r0, c0), b = rest(s, r1, c1); A.push(at(s, r0, c0)); B.push(at(s, r1, c1)); L.push(Math.hypot(a[0] - b[0], a[1] - b[1]) * f); K.push(k); };
     for (let s = 0; s < 2; s++) { for (let r = 0; r + 1 < ROWS; r++) for (let c = 0; c < COLS; c++) tie(s, r, c, r + 1, c, 1); for (let r = 1; r < ROWS; r++) { tie(s, r, 0, r, 1, 0.9); tie(s, r, 1, r, 2, 0.9); tie(s, r, 0, r, 2, 0.35, 0.86); }
       for (let r = 0; r + 1 < ROWS; r++) { tie(s, r, 0, r + 1, 1, 0.5); tie(s, r, 1, r + 1, 0, 0.5); tie(s, r, 1, r + 1, 2, 0.5); tie(s, r, 2, r + 1, 1, 0.5); } for (let r = 0; r + 2 < ROWS; r++) for (let c = 0; c < COLS; c++) tie(s, r, c, r + 2, c, r === 0 ? 0.3 : 0.07); }

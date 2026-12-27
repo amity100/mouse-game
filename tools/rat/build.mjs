@@ -19,6 +19,7 @@ import { BOX, C, coat, coatHead, coatNeck, luck, mix, softBody, softHead, calm, 
 import { tufts } from './fur.mjs';
 import { mirrorBone, EYE, TAIL } from './rig.mjs';
 import { LID } from './parts.mjs';
+import { standField, carryAlong } from './stand.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => (process.argv.find((a) => a.startsWith('--' + n + '=')) || '').slice(n.length + 3) || d;
 const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}`);
@@ -65,15 +66,17 @@ function nape(m) {
 }
 const wOf = (m, v) => { const o = []; for (let b = 0; b < m.nb; b++) { const w = m.W[v * m.nb + b]; if (w > 0.01) o.push([b, w]); } return o; };
 
+/** the underside of a thigh is its front when he sits: coat, not belly */
+const haunch = (c, p, th, r) => mix(c, mix(C.deep, C.slate, 0.2 + 0.8 * r[0]), 0.85 * th * sst(0.0, -0.5, p.n[1]));
 const mirrorW = (w) => w.map(([b, x]) => [rig.index(mirrorBone(rig.bones[b].name)), x]);
 
 const solids = {};
 function model(name, o) {
   const S = new Soup(rig), R = rng(77), luck2 = () => [R(), R()];
   // ---------------------------------------------------------------- trunk
-  const mb = trunkSkin(clay('body', clayBody, cageBody, 0.0165)), cb = chisel(mb, { planes: o.body, cls: (a, b, c, x) => (x >= 0 ? 1 : 0), compact: 0.03, minEdge: o.weld, move: 0.04, log: name + ' body', seeds: o.lo ? LOBELLY : BELLY, weight: (x, y, z) => (Math.abs(x) < 0.13 && y < 0.24 ? 1 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders; none crosses the middle line: the spine is an edge)
+  const mb = trunkSkin(clay('body', clayBody, cageBody, 0.0165)), ST = standField(mb, rig), cb = chisel(mb, { planes: o.body, cls: (a, b, c, x) => (x >= 0 ? 1 : 0) + (ST.thigh[a] + ST.thigh[b] + ST.thigh[c] > 1.5 ? 2 : 0), compact: 0.03, minEdge: o.weld, move: 0.04, log: name + ' body', seeds: o.lo ? LOBELLY : BELLY, weight: (x, y, z) => (Math.abs(x) < 0.13 && y < 0.24 ? 1 : z > 0.05 ? 1.35 : z < -0.08 && y > 0.16 ? 0.62 : 0.9) });          // (big planes on rump and haunch, smaller ones towards the shoulders; none crosses the middle line: the spine is an edge)
   S.name('body');
-  for (const p of cb.polys) { const k = softBody(p.c, p.n), r = calm(luck2(), 0.75 * k), cc = coat(p.c, p.n, r); S.poly(p.loop.map((v) => { const q = cb.pos.get(v), n = [mb.normal[v * 3], mb.normal[v * 3 + 1], mb.normal[v * 3 + 2]]; return { p: q, n, w: wOf(mb, v), c: mix(cc, coat(q, k > 0.5 ? n : p.n, r), 0.3 + 0.6 * k), ao: mb.misc[v * 4] / 255, rough: 0.9, fur: FURV(softBody(q, n)) }; }), { n: p.n, tone: 0.5 + (R() - 0.5) * (1 - 0.72 * k) }); }
+  for (const p of cb.polys) { const th = p.loop.reduce((a, v) => a + ST.thigh[v], 0) / p.loop.length, k = softBody(p.c, p.n) * (1 - 0.85 * th), r = calm(luck2(), 0.75 * k), cc = haunch(coat(p.c, p.n, r), p, th, r); S.poly(p.loop.map((v) => { const q = cb.pos.get(v), n = [mb.normal[v * 3], mb.normal[v * 3 + 1], mb.normal[v * 3 + 2]]; return { p: q, n, w: wOf(mb, v), st: [ST.D[v * 3], ST.D[v * 3 + 1], ST.D[v * 3 + 2]], sn: [ST.N[v * 3], ST.N[v * 3 + 1], ST.N[v * 3 + 2]], c: mix(cc, haunch(coat(q, k > 0.5 ? n : p.n, r), p, th, r), 0.3 + 0.6 * k), ao: mb.misc[v * 4] / 255, rough: 0.9, fur: FURV(softBody(q, n) * (1 - 0.85 * th)) }; }), { n: p.n, tone: 0.5 + (R() - 0.5) * (1 - 0.72 * k) }); }
   // ---------------------------------------------------------------- arms (the left one, mirrored)
   const ma = clay('arm', clayArm, cageArm, 0.0125, 3), ca = chisel(ma, { planes: o.arm, compact: 0.04, minEdge: o.weld * 0.75, move: 0.03, log: name + ' arm', weight: (x, y, z) => (x < 0.1 ? 0.6 : 1) }); S.name('arms');
   for (const p of ca.polys) for (const s of [1, -1]) { const r = calm(luck2(), 0.6), cc = coat(p.c, p.n, r), n = [s * p.n[0], p.n[1], p.n[2]], cs = p.loop.map((v) => { const q = ca.pos.get(v), w = wOf(ma, v); return { p: [s * q[0], q[1], q[2]], n: [s * ma.normal[v * 3], ma.normal[v * 3 + 1], ma.normal[v * 3 + 2]], w: s > 0 ? w : mirrorW(w), c: mix(cc, coat(q, p.n, r), 0.7), ao: ma.misc[v * 4] / 255, rough: 0.9, fur: FURV(0.85), thin: 1 / 255 }; }); S.poly(s > 0 ? cs : cs.reverse(), { n, tone: 0.5 + (R() - 0.5) * 0.45 }); }
@@ -98,6 +101,7 @@ function model(name, o) {
   S.name('lids'); lids(S, BOX, o.lids); S.name('mouth'); mouth(S, BOX, (x, y, z) => solids.h.dist(x, y, z)); if (o.whiskers) { S.name('whiskers'); whiskers(S, BOX, o.whiskers); }
   S.name('tufts'); tufts(S, { body: mb, arm: ma, mirrorW, head: nape(clay('head', clayHead, cageHead, 0.0105, 3)), wOf, toHead, solid, rows, lo: !!o.lo });
   { const b = {}; for (const [q, n] of insideOut(S)) { b[q] = b[q] || [0, 0]; b[q][0]++; b[q][1] += n; } for (const q in b) lap(`   INSIDE OUT? ${q}: ${b[q][0]} pieces, ${b[q][1]} triangles`); }
+  carryAlong(S, mb, rig);
   S.tidy(); lap(`${name}: ${S.tris} triangles   ` + Object.entries(S.count).map(([k, v]) => k + ' ' + v).join(', '));
   return S;
 }
@@ -108,7 +112,7 @@ const BELLY = [], LOBELLY = []; { const both = (l, x, y, z) => { l.push([x, y, z
   for (const [x, y, z] of [[0.19, 0.34, -0.03], [0.19, 0.22, 0.02], [0.2, 0.52, -0.08], [0.17, 0.5, 0.06]]) both(BELLY, x, y, z);
   for (const [x, z] of [[0.06, 0.24], [0.07, 0.08], [0.07, -0.08], [0.06, -0.24]]) both(LOBELLY, x, 0.09, z); }
 
-const near = model('rat', { body: 500, arm: 84, head: 236, jaw: 34, knot: 40, weld: 0.02, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 7, segs: 5 } });
+const near = model('rat', { body: 500, arm: 84, head: 236, jaw: 34, knot: 40, weld: 0.02, ears: { n: 16, m: 8 }, digits: { sides: 4 }, tail: { sides: 6, rings: 14 }, band: { n: 18, pleats: 6 }, lids: { seg: 8 }, whiskers: { n: 9, segs: 4 } });
 const far = arg('draft') && !process.argv.includes('--lo') ? null : model('rat.lo', { lo: true, body: 118, arm: 15, head: 48, jaw: 10, knot: 12, weld: 0.04, ears: { n: 10, m: 5, veins: false }, digits: { sides: 3, lo: true }, tail: { sides: 4, rings: 7 }, band: { n: 11, pleats: 2 }, lids: { seg: 4 }, whiskers: null });
 export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }

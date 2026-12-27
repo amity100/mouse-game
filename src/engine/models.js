@@ -20,6 +20,7 @@ class Model {
     this.misc = new Uint8Array(bytes.buffer, bytes.byteOffset + at(5), nv * 4).slice();
     this.index = new THREE.BufferAttribute(meta.wide ? new Uint32Array(bytes.buffer.slice(bytes.byteOffset + at(6), bytes.byteOffset + at(6) + meta.ni * 4)) : new Uint16Array(bytes.buffer.slice(bytes.byteOffset + at(6), bytes.byteOffset + at(6) + meta.ni * 2)), 1);
     this.flow = meta.flow ? new THREE.BufferAttribute(new Int8Array(bytes.buffer, bytes.byteOffset + at(7), nv * 3).slice(), 3, true) : null;   // which way the fur lies
+    this.stand = null; if (meta.stand) { const b = new THREE.InterleavedBuffer(new Int8Array(bytes.buffer, bytes.byteOffset + at(7), nv * 8).slice(), 8); this.stand = [new THREE.InterleavedBufferAttribute(b, 3, 0, true), new THREE.InterleavedBufferAttribute(b, 3, 4, true)]; }          // how far each corner moves when he sits up, and how its normal turns (tools/rat/stand.mjs)
     this.nv = nv; this.furBaked = name.startsWith('mouse');     // the mouse sculpt paints its own fur length
   }
   /**
@@ -48,7 +49,7 @@ class Model {
       for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; }
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setIndex(new THREE.BufferAttribute(ix, 1));
     } else { g.setAttribute('position', this.position); g.setAttribute('normal', this.normal); g.setIndex(this.index); }
-    if (this.flow && !mirror) g.setAttribute('aFlow', this.flow);
+    if (this.flow && !mirror) g.setAttribute('aFlow', this.flow); if (this.stand && !mirror) { g.setAttribute('aStand', this.stand[0]); g.setAttribute('aStandN', this.stand[1]); }
     g.setAttribute('skinIndex', this.skinIndex); g.setAttribute('skinWeight', this.skinWeight);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aPbr', new THREE.BufferAttribute(pbr, 3));
     g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4, true));
