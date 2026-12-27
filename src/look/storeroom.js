@@ -58,7 +58,7 @@ function makeShade(bake, M) {
 }
 
 export function buildStoreroomSet(M = MOOD) {
-  const rd = rng(77), bake = [], wet = [], practicals = [];
+  const rd = rng(77), bake = [], wet = [], practicals = [], little = [];          // (little: lanterns and candles, for their streaks in the floor)
   const sh = new FB(11), nf = new FB(12), wf = new FB(14);          // shell (no shadow), the middle's things (cast), floor (wet), the walls' dressing (cast)
   const ground = { ys: [0], list: [] }; nf.ground = wf.ground = ground;
   nf.dent = wf.dent = sh.dent = M.dent;
@@ -67,7 +67,7 @@ export function buildStoreroomSet(M = MOOD) {
   const RM = { ...ROOM }; ROOM.x = ST.cx; ROOM.z = (Z0 + Z1) / 2; ROOM.dir = null;
 
   // ------------------------------------------------------------------ floor: big worn terracotta flags (the kitchen's own tint)
-  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 3.1667, org: [ST.cx - 1.5833, 140], clay: [0.95, 1.4, 2.1, 1.1], pal: [0x985440, 0x82483a, 0xa8644a, 0x6a3c34], joint: 0x281713, vary: 0.36, tilt: 1.1, polish: 0.86, wet: 0.35, deep: 0.56, mirror: 1.4, name: 'storeFloor' };
+  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 3.1667, org: [ST.cx - 1.5833, 140], clay: [1.15, 1.7, 2.3, 1.1], pal: [0x985440, 0x82483a, 0xa8644a, 0x6a3c34], joint: 0x281713, vary: 0.36, tilt: 1.1, polish: 0.92, wet: 0.5, deep: 0.56, mirror: 1.75, name: 'storeFloor' };
   { const n = (a, b) => { let k = 0; for (let x = a; x < b - 0.05; x += 6.5) k++; return k; }; for (let i = 9 * (n(D.x0 - 3, D.x1 + 3) * n(140, Z1) + (n(X0, D.x0 - 3) + n(D.x1 + 3, X1)) * n(Z0, Z1)); i > 0; i--) rd(); }     // (the dressing keeps its random numbers)
 
   // ------------------------------------------------------------------ walls: a stone base course, warm plaster above (the kitchen's palette)
@@ -166,7 +166,7 @@ export function buildStoreroomSet(M = MOOD) {
       for (const [dx, dy] of q % 3 ? [[0, -0.7]] : [[-0.62, -0.62], [0.66, -0.55]]) { nf.push([x + dx, y + dy, Z1 - 0.5], [-Math.PI / 2, 0, 0]); nf.put(q % 4 === 1 ? 'wine' : 'green', { rot: [0, q * 1.7, 0], scale: 0.82, seed: i * 9 + j }); nf.pop(); } }
     nf.add(GEO.box(13.4, 0.36, 0.36), { pos: [61.6, 24.6, Z1 - 1.9], ...IRON }); for (const x of [55.6, 67.6]) nf.add(GEO.box(0.4, 0.4, 1.9), { pos: [x, 24.6, Z1 - 0.95], ...IRON }); for (const [x, r] of [[56.6, 1.7], [60.0, 2.1], [63.8, 1.8], [67.0, 1.5]]) pan(nf, x, 24.4, Z1 - 1.9, r, 0);
     lantern(nf, 95.6 - 0.2 - 1.6, 20, Z1 - 9, -1, 0, 0.9); oven('storeroom', 'lantern', [93.8, 20, Z1 - 9], 0.9, { r: 1 }); rays.glow([93.8, 20, Z1 - 9], 7, lin(0xffa24a), 0.16);
-    nf.put('candlejar', { pos: [80.6, y0 + R0 + 0.15, zh - 3.4], scale: 0.9, e: 2.2 }); oven('storeroom', 'lantern', [80.6, y0 + R0 + 2.4, zh - 3.9], 0.35, { r: 0.5 }); rays.glow([80.6, y0 + R0 + 1.3, zh - 3.6], 4.5, lin(0xffa24a), 0.24);
+    little.push([93.8, 20, Z1 - 9, 1], [80.6, y0 + R0 + 1.4, zh - 3.4, 0.7]); nf.put('candlejar', { pos: [80.6, y0 + R0 + 0.15, zh - 3.4], scale: 0.9, e: 2.2 }); oven('storeroom', 'lantern', [80.6, y0 + R0 + 2.4, zh - 3.9], 0.35, { r: 0.5 }); rays.glow([80.6, y0 + R0 + 1.3, zh - 3.6], 4.5, lin(0xffa24a), 0.24);
   }
   // the dough table by the west wall, under the window (flour on it, a lump of dough, the bread that came out this morning)
   { const T = 208; wf.add(GEO.cbox(6, 0.8, 16, 0.2), { pos: [X0 + 3.6, 9.6, T], c: WOOD_L, r: 0.6, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 }); for (const z of [T - 7, T + 7]) for (const x of [1.4, 5.6]) wf.add(GEO.box(0.8, 9.2, 0.8), { pos: [X0 + x, 4.6, z], c: WOOD_D, tone: 0.2, mat: 'wood', edge: 2 });
@@ -178,7 +178,7 @@ export function buildStoreroomSet(M = MOOD) {
     const q = rng(515), turn = () => q() * 6.28, put = (n, x, z, k = 1, o = {}) => wf.put(n, { pos: [x, o.y || 0, z], rot: [o.rx || 0, o.ry ?? turn(), o.rz || 0], scale: k, seed: x * 3 + z });
     const pile = (x, z, n, t = 0) => { put('floursack', x, z - 2.2, 1, { ry: 1.57 + t }); put('floursack', x + 0.4, z + 2.2, 1, { ry: 1.5 + t }); if (n > 2) put('floursack', x - 0.3, z + 0.2, 0.97, { y: 2.15, ry: 0.12 + t }); if (n > 3) put('floursack', x + 0.2, z - 0.1, 0.94, { y: 4.25, ry: 1.75 + t }); };
     const wheels = (x, z, n, top) => { for (let i = 0; i < n; i++) put('cheesewheel', x + 0.25 * Math.sin(i * 2.4 + z), z + 0.25 * Math.cos(i * 1.9 + z), 1, { y: i * 2.0 }); if (top) put('cheesewheelcut', x, z, 1, { y: n * 2.0, ry: top }); };
-    const demi = (x, z, k = 1.65) => put('fiasco', x, z, k), glow = (x, y, z) => { put('candlejar', x, z, 0.95, { y }); oven('storeroom', 'lantern', [x, y + 2.2, z], 0.3, { r: 0.5 }); rays.glow([x, y + 1.2, z], 4.4, lin(0xffa24a), 0.24); };
+    const demi = (x, z, k = 1.65) => put('fiasco', x, z, k), glow = (x, y, z) => { put('candlejar', x, z, 0.95, { y }); little.push([x, y + 1.2, z, 0.75]); oven('storeroom', 'lantern', [x, y + 2.2, z], 0.3, { r: 0.5 }); rays.glow([x, y + 1.2, z], 4.4, lin(0xffa24a), 0.24); };
     const box = (x, y, z, fill, ry = 0, w = 6, h = 4, d = 5.4) => crate(wf, x, y, z, w, h, d, ry, fill), few = (n, x, z, r, k, m) => { for (let i = 0; i < m; i++) { const a = turn(), d = r * (0.5 + 0.7 * q()); put(n, x + Math.cos(a) * d, z + Math.sin(a) * d, k * (0.85 + 0.3 * q()), { rz: q() < 0.4 ? 1.1 : 0.2 }); } };
     const full = (n, x, z, m, k, y = 1.05) => { for (let i = 0; i < m; i++) put(n, x + 1.35 * Math.cos(i * 6.28 / m + x), z + 1.25 * Math.sin(i * 6.28 / m + x), k, { y: y + 0.32 * (i % 2) }); };
     // --- the west side
@@ -196,6 +196,8 @@ export function buildStoreroomSet(M = MOOD) {
     wheels(86.2, 198.6, 4, 0); put('opensack', 84.6, 205.4, 0.95); box(86.2, 0, 212.4, 'lemon', 0.08);
     put('jug', 83.8, 217.6, 1.2); pile(85.6, 227.0, 4, -0.08); box(86.6, 0, 237.2, null, 0.05); box(86.3, 4, 237.4, 'aubergine', -0.13, 5.6, 3.6, 5.0); few('aubergine', 82.4, 234.2, 0.3, 0.8, 1);
     put('basket', 85.0, 245.2, 1.0); put('bread', 84.8, 245.0, 0.95, { y: 1.2 }); put('bread', 85.6, 246.0, 0.85, { y: 2.0, rx: 0.4 }); put('loaf', 84.0, 246.2, 0.8, { y: 1.8, rz: 0.3 }); demi(86.2, 252.6, 1.7); demi(83.6, 256.2, 1.5); put('opensack', 85.4, 262.8, 1.0); glow(91, 9.2, 266); wheels(84.6, 270.2, 2, 1.9);
+    // (candles where somebody was working a moment ago: on the kneading table and the stool before it, on the casks by the door and in the far corner, on the cheese)
+    glow(33.4, 10, 212.0); glow(38.2, 6.3, 209.5); glow(33, 9.85, 143); glow(33, 9.2, 283); glow(86.2, 8.0, 198.6);
     // --- bunches on the joists, over the way (their ends above every head)
     for (let k = 0; k < 9; k++) { const z = Z0 + 8 + 16 * k; if (z > Z1 - 4) break; for (const x0 of [51.5, 55.0, 58.4, 65.4, 68.8, 72.4]) { const t = q(), x = x0 + (q() - 0.5) * 1.8, w = q(), a = turn(); if (t < 0.34 || ST.lamps.some((l) => Math.abs(l[2] - z) < 6 && Math.abs(l[0] - x) < 5.4)) continue; const n = ['braid', 'chillies', 'salami', 'chillies', 'braid'][(w * 5) | 0]; nf.add(GEO.box(0.1, 0.9, 0.1), { pos: [x, 32.6, z], c: 0xb8a070, tone: 0.1, mat: 'cloth' }); nf.put(n, { pos: [x, 32.3, z], rot: [0, a, 0], scale: n === 'braid' ? 0.52 : 0.6, seed: x + z, k: n === 'braid' ? 0.58 : 0.8 }); } }
   }
@@ -228,11 +230,11 @@ export function buildStoreroomSet(M = MOOD) {
   }
   // wall lanterns between the shelving (a glow and a pool on the plaster)
   for (const [x, z, dx] of [[X0 + 0.2, 172, 1], [X1 - 0.2, 220, -1], [X0 + 0.2, 252, 1], [X1 - 0.2, 168, -1]]) {
-    const px = x + dx * 1.9; lantern(nf, px, 22, z, dx, 0); bake.push({ p: [px + dx * 1.2, 21.5, z], c: gold, k: 1.2, rad: 10 }); oven('storeroom', 'lantern', [px, 22, z], 1, { r: 1 }); rays.glow([px, 22, z], 7, lin(0xffa24a), 0.16);
+    const px = x + dx * 1.9; lantern(nf, px, 22, z, dx, 0); little.push([px, 21.5, z, 1]); bake.push({ p: [px + dx * 1.2, 21.5, z], c: gold, k: 1.2, rad: 10 }); oven('storeroom', 'lantern', [px, 22, z], 1, { r: 1 }); rays.glow([px, 22, z], 7, lin(0xffa24a), 0.16);
   }
   bake.push({ p: [ST.cx, 18, Z0 + 4], c: warm, k: 0.35, rad: 14 });            // the corridor's light spilling in through the door
   { // a lantern on the far wall, west of the middle: the old boards by the floor are just readable in its light (nothing more)
-    const x = G.x - 10, z = Z1 - 0.2; lantern(nf, x, 22, z - 1.7, 0, -1); bake.push({ p: [x, 20, z - 3], c: gold, k: 1.0, rad: 13 }); oven('storeroom', 'lantern', [x, 22, z - 1.7], 0.8, { r: 1 }); rays.glow([x, 22, z - 1.7], 7, lin(0xffa24a), 0.16);
+    const x = G.x - 10, z = Z1 - 0.2; lantern(nf, x, 22, z - 1.7, 0, -1); little.push([x, 21.5, z - 1.7, 1]); bake.push({ p: [x, 20, z - 3], c: gold, k: 1.0, rad: 13 }); oven('storeroom', 'lantern', [x, 22, z - 1.7], 0.8, { r: 1 }); rays.glow([x, 22, z - 1.7], 7, lin(0xffa24a), 0.16);
   }
 
   Object.assign(ROOM, RM);
@@ -247,6 +249,6 @@ export function buildStoreroomSet(M = MOOD) {
   const draught = new Rays(2); draught.glow([G.x, G.h * 0.4, Z1 + 1.2], 4.5, lin(0xffb870), 0.35); draught.mat.uniforms.gain.value = 0; draught.mesh.renderOrder = 6;
   const touch = new Blobs(ground.list); touch.mesh.name = 'touchS'; touch.mesh.visible = !OVEN.raw;
   root.add(floor, shell, middle, walls, touch.mesh, rays.mesh, draught.mesh);
-  root.add(goldCards(wet.map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 3 ? 0.7 : 1, w: r > 3 ? 2.2 : 1, lo: y > 24 ? y - 14 : 2 })), 0.8));
+  root.add(goldCards(wet.map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 3 ? 0.7 : 1, w: r > 3 ? 2.2 : 1, lo: y > 24 ? y - 14 : 2 })).concat(little.map(([x, y, z, k]) => ({ x, y: y + 0.8, z, k: 0.8 * k, w: 0.62 * k, lo: y > 15 ? y - 9 : 1.5 }))), 0.8));
   return { root, walls, rays, draught, wet, practicals, stats };
 }

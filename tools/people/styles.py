@@ -69,6 +69,29 @@ def curls(p, seed=5, r=1.0, front=True, rows=((85, 3, .60), (67, 9, .62), (47, 1
     p.hair_pivot = (H.C + [0, .5, 0]).tolist(); return out
 
 
+def mop(p, seed=5, k=1.0, second=.30):
+    """thick curly hair in big shapes: every lock leaves the scalp, swells, and rolls up at its end like a wave breaking; the rows lie over one another like tiles from the crown down, the ends stand out all round the head. (Few and large: across a room they still read as curls.)"""
+    s = p.sc; g = np.random.RandomState(seed); pts = p.spec['scalp']['pts']; out = []; p.ridges = True; p.midmop = []; hl = lambda a: H.hairline(pts, a); lay_ = lambda P, h: s.on(H.nrm(np.asarray(P) - H.C), h)
+    def share(c): e = H.polar(np.asarray(c)[None])[1][0]; return np.clip((e - 20) / 60, 0, 1) * .55
+    def wave(a, e, L, w, h, lean, name, wind=290):
+        """a, e: where it springs from; L: length down the head; w: half its width; h: how high its back stands; lean: degrees off straight down"""
+        c = s.at(a, e, 0)[0]; n = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + n * n[1] + 1e-3 * n); side = np.cross(n, down); t = np.radians(lean); d = H.nrm(down * np.cos(t) + side * np.sin(t)); x = np.cross(n, d)
+        q = np.linspace(0, 1, 5); P = lay_(c + d * (L * q)[:, None], h * np.interp(q, [0, .25, .7, 1], [-.10, .34, .54, .50])); e0 = P[-1]; f = H.nrm(e0 - P[-2]); m = H.nrm(e0 - H.C); m = H.nrm(m - f * (m @ f)); r = h * .36; o = e0 - m * r                      # the roll: round a centre under its back
+        P = np.concatenate([P, [o + (m * np.cos(b) + f * np.sin(b)) * r * (1 - .55 * b / 6.28) for b in np.radians(np.linspace(0, wind, 6)[1:])]]); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; N = np.cross(np.tile(H.nrm(np.cross(d, m)), (len(P), 1)), T); N /= np.linalg.norm(N, axis=1)[:, None]; N = N if N[2] @ n > 0 else -N
+        u = np.linspace(0, 1, len(P)); K = share(c); v, F = tube(P, N, w * np.interp(u, [0, .15, .4, .7, 1], [.40, .86, 1, .88, .46]), h * np.interp(u, [0, .15, .4, .6, 1], [.20, .42, .46, .36, .16]), 6); out.append((v, F, name, np.full(len(v), K)))
+        # from a distance: a cushion
+        b = lambda y, z, l: lay_((c + d * L * y + x * w * z)[None], l * h)[0]; V = np.array([b(-.12, 0, -.1), b(.35, 1.0, -.1), b(1.0, .95, -.05), b(1.42, 0, -.05), b(1.0, -.95, -.05), b(.35, -1.0, -.1), b(.30, .05, .74), b(1.0, .46, .92), b(1.0, -.46, .92)]); F = np.array([(0, 1, 6), (1, 7, 6), (1, 2, 7), (2, 3, 7), (3, 8, 7), (3, 4, 8), (4, 5, 8), (5, 6, 8), (5, 0, 6), (6, 7, 8)])
+        O = (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]) @ n).sum(); p.midmop.append((V, F if O > 0 else F[:, ::-1], name, np.full(9, K)))
+    pick = lambda: 'hair2' if g.rand() < second else 'hair'
+    rows = ((83, 3, .86, .56, .58), (64, 7, .98, .56, .60), (44, 11, 1.02, .58, .66), (24, 13, .95, .54, .60), (5, 12, .84, .48, .50), (-13, 9, .70, .42, .40))
+    for i, (el, n, L, w, h) in enumerate(rows):
+        for j in range(n):
+            a = 360 * (j + .5 * (i % 2)) / n + g.normal(0, 5); a = (a + 180) % 360 - 180; e = el + g.normal(0, 3); z = (1 + g.normal(0, .13)) * k
+            if el >= hl(a) + 5: wave(a, e, L * z, w * z, h * z, g.normal(0, 26), pick())
+    for a in (-52, -38, -25, -11, 3, 17, 31, 45, 56): z = (1 + g.normal(0, .14)) * k; wave(a + g.normal(0, 2), hl(a) + 17 + g.normal(0, 2), .78 * z, .42 * z, .52 * z, g.normal(0, 24), pick(), 270)
+    p.hair_pivot = (H.C + [0, .5, 0]).tolist(); return out
+
+
 def sprout(p, at=(0, 80), n=6, k=1.0, seed=3):
     """a baby's hair: a soft fringe swept to one side, short locks round the ears, and on the crown a little palm tree tied with a red bow"""
     from hall import tied
