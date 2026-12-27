@@ -22,7 +22,7 @@ function inject(sh, vertexAttrs) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
   }
-  probeLit(sh);          // the light of the place (src/engine/lightfield.js); three's own lights are not used anywhere
+  probeLit(sh, { film: '0.5' });          // the light of the place (src/engine/lightfield.js); three's own lights are not used anywhere
 }
 function patch(m) {
   m.onBeforeCompile = (sh) => inject(sh, true);

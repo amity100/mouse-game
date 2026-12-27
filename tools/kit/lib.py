@@ -52,6 +52,10 @@ def lathe(prof, seg=48, fine=None, wob=None):
     """a turned shape: prof = [(radius, y) ...], from the bottom outside to the top outside (then down inside, if it is hollow). fine: that many steps along the profile"""
     p = resample(prof, fine) if fine else A(prof, float); a = np.arange(seg) / seg * TAU; r = np.maximum(p[:, 0], 0)
     v = np.stack([np.outer(np.sin(a), r), np.tile(p[:, 1], (seg, 1)), np.outer(np.cos(a), r)], -1).reshape(-1, 3); f = quads(seg, len(p), wrap=True); return weld(v, f)
+def panels(prof, seg, amp=0.0, seed=0):
+    """a turned shape beaten out of upright panels: clean facets, every corner a hair out of true"""
+    v, f = lathe(prof, seg); rs = np.random.default_rng(seed); k = 1 + amp * (rs.random(len(v)) * 2 - 1) / np.maximum(np.hypot(v[:, 0], v[:, 2]), .5); return v * np.stack([k, np.ones(len(v)), k], -1), f
+def ring(r, y, w, seg=24, sides=4): return tube([(np.sin(a) * r, y, np.cos(a) * r) for a in np.linspace(0, TAU, seg + 1)], w, sides, close=False)
 def ball(r=1.0, s=(1, 1, 1), seg=28): return lathe([(np.sin(t) * r, -np.cos(t) * r) for t in np.linspace(0, PI, seg // 2 + 1)], seg)[0] * A(s), lathe([(np.sin(t) * r, -np.cos(t) * r) for t in np.linspace(0, PI, seg // 2 + 1)], seg)[1]
 def weld(v, f, eps=1e-5):
     """joins corners that lie on the same spot and drops what has no area"""
@@ -118,8 +122,8 @@ def boolean(a, b, op='DIFFERENCE'):
 class P:
     """triangles of one surface. c, c2: colour (c2 at the top); tone: how much the facets differ; soft: how much the colour wanders inside them; r, m, e: rough, metal, glow;
     uv: 'box' (each facet from the side it faces), 'round' (round the y axis), 'up' (box, the grain upright), 'x' / 'z' (box, the grain along x / z) or an array (n tris, 3, 2) in pictures; tag: a name whoever uses it can recolour"""
-    def __init__(s, m, mat, c, c2=None, tone=.1, soft=.10, hue=1.0, r=.8, metal=0.0, e=0.0, uv='box', tile=1.0, tag='', ao=1.0, col=None, seed=0, grad=(0, 1), two=False):
-        s.v, s.f = np.asarray(m[0], float), np.asarray(m[1], int); s.mat, s.c, s.c2, s.tone, s.soft, s.hue, s.r, s.metal, s.e, s.uv, s.tile, s.tag, s.ao, s.col, s.seed, s.grad, s.two = mat, c, c2, tone, soft, hue, r, metal, e, uv, tile, tag, ao, col, seed, grad, two
+    def __init__(s, m, mat, c, c2=None, tone=.1, soft=.10, hue=1.0, r=.8, metal=0.0, e=0.0, uv='box', tile=1.0, tag='', ao=1.0, col=None, seed=0, grad=(0, 1), two=False, flat=False):
+        s.v, s.f = np.asarray(m[0], float), np.asarray(m[1], int); s.mat, s.c, s.c2, s.tone, s.soft, s.hue, s.r, s.metal, s.e, s.uv, s.tile, s.tag, s.ao, s.col, s.seed, s.grad, s.two, s.flat = mat, c, c2, tone, soft, hue, r, metal, e, uv, tile, tag, ao, col, seed, grad, two, flat
 def placed(ps, t=(0, 0, 0), r=(0, 0, 0), s=1.0):
     """the pieces again, somewhere else"""
     o = []
@@ -147,7 +151,9 @@ def bake(pieces, rays=26, reach=3.0, ground=True, seed=1):
     for k, p in enumerate(pieces):
         t = p.v[p.f]; n = nrm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); m = len(t); c = np.broadcast_to(lin(p.c), (m, 3, 3)).copy() if p.col is None else np.asarray(p.col, float).copy()
         if p.c2 is not None: y = t[..., 1]; lo, hi = p.v[:, 1].min(), p.v[:, 1].max(); q = ss(p.grad[0], p.grad[1], (y - lo) / max(hi - lo, 1e-6)); c = c + (lin(p.c2) - lin(p.c)) * q[..., None]
-        a = 1 + p.tone * (rng.random(m) * 2 - 1); w = p.tone * .6 * p.hue * (rng.random(m) * 2 - 1); c *= np.stack([a * (1 + w), a, a * (1 - w)], -1)[:, None]
+        r1, r2 = rng.random(m), rng.random(m)
+        if p.flat: k8 = np.round(np.concatenate([n * 5, (n * t.mean(1)).sum(1, keepdims=True) * 2.5], 1)).astype(int); _, g8 = np.unique(k8, axis=0, return_inverse=True); g8 = g8.reshape(-1); r1, r2 = r1[g8], r2[g8]      # (flat: the two halves of a panel share one tone)
+        a = 1 + p.tone * (r1 * 2 - 1); w = p.tone * .6 * p.hue * (r2 * 2 - 1); c *= np.stack([a * (1 + w), a, a * (1 - w)], -1)[:, None]
         ext = max((p.v.max(0) - p.v.min(0)).max(), .1); c *= (1 + p.soft * noise(t.reshape(-1, 3), 3.2 / ext, 5 + k).reshape(m, 3))[..., None]
         if p.ao and rays:                                                                 # how much of the open each corner sees
             occ = np.zeros((m, 3)); B = np.cross(n, np.where(np.abs(n[:, 1:2]) < .9, [[0, 1., 0]], [[1., 0, 0]])); B = nrm(B); C = np.cross(n, B); mid = t.mean(1)

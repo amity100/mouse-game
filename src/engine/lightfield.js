@@ -34,6 +34,10 @@ export const LF = {
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
   uKnee: { value: new THREE.Vector2(1.0, 0.7) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
   uViol: { value: 1 },                                 // how far the side away from the light goes towards blue-violet
+  // THE FILM'S OWN LAMPS on whoever moves (LightRig sets them against the lens, on the side the real light comes from): a key from high on one side, a rim from behind on the other
+  uFilmK: { value: new THREE.Vector3(-0.6, 0.6, 0.5) }, uFilmR: { value: new THREE.Vector3(0.75, 0.4, -0.5) },
+  uFilm: { value: new THREE.Vector4(0.9, 1.5, 1.3, 0.5) },         // [how much the key shapes them, gain of the rim, light on people altogether, how smooth skin is]
+  uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
 };
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
@@ -65,16 +69,18 @@ float lfShadow() {
     return 1.0;
   #endif
 }
-/** the room as polished metal sees it: dark beams above, the warm band of lit walls at eye height, the red floor below, and three rows of lamps as crisp spots (r: world space, ro: roughness) */
+/** the room as polished metal sees it: a dark room, one side of it glowing with lamplight, a cool window on another, the red floor below - and the lamps themselves as tall crisp streaks (r: world space, ro: roughness) */
 vec3 lfRoom(vec3 r, float ro) {
-  float h = r.y, az = atan(r.z, r.x), s = clamp(1.0 / (ro * ro + 0.01), 3.0, 40.0), w = 0.1 + ro * 0.3;
-  vec3 c = mix(vec3(0.17, 0.055, 0.035), vec3(0.72, 0.40, 0.22), smoothstep(-0.55, 0.02, h)); c = mix(c, vec3(0.12, 0.07, 0.085), smoothstep(0.12, 0.6, h)); c *= 0.72 + 0.5 * (0.5 + 0.5 * cos(az * 2.0 + 0.7));
-  float g = pow(0.5 + 0.5 * cos(az * 3.0 + 1.3), s * 0.6) * exp(-pow((h - 0.42) / w, 2.0)) + 0.6 * pow(0.5 + 0.5 * cos(az * 2.0 - 0.9), s * 0.8) * exp(-pow((h - 0.7) / w, 2.0));
-  return c + vec3(3.3, 2.35, 1.4) * g; }
+  float h = r.y, az = atan(r.z, r.x), s = clamp(1.0 / (ro * ro + 0.01), 4.0, 34.0), w = 0.12 + ro * 0.35;
+  vec3 c = mix(vec3(0.20, 0.05, 0.03), vec3(0.24, 0.12, 0.09), smoothstep(-0.7, 0.05, h)); c = mix(c, vec3(0.07, 0.045, 0.06), smoothstep(0.12, 0.7, h));
+  float a1 = 0.5 + 0.5 * cos(az - 0.55), a2 = 0.5 + 0.5 * cos(az * 2.0 - 4.3), band = exp(-(h - 0.05) * (h - 0.05) * 3.2);
+  c += vec3(1.25, 0.66, 0.36) * a1 * a1 * a1 * band + vec3(0.62, 0.62, 0.92) * pow(a2, 9.0) * exp(-(h - 0.18) * (h - 0.18) * 5.0);
+  float g = pow(0.5 + 0.5 * cos(az * 3.0 + 1.3), s) * exp(-pow((h - 0.2) / (w + 0.22), 2.0)) + 0.7 * pow(0.5 + 0.5 * cos(az * 2.0 - 0.9), s) * exp(-pow((h - 0.62) / w, 2.0));
+  return c + vec3(3.6, 2.7, 1.8) * g; }
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol;
+varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC;
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
 void lfKey(out vec3 keyD, out vec3 keyC) { vec3 w = vL0 * vec3(0.3, 0.59, 0.11), rl = (vLR * w.r + vLG * w.g + vLB * w.b) / max(w.r + w.g + w.b, 1e-5); float k = min(length(rl), 1.0); keyD = rl / max(k, 1e-4); keyC = vL0 * 4.0 * k; }`;
@@ -84,6 +90,7 @@ export const noSceneLights = (f) => LIGHTS.reduce((q, k) => q.replace('#include 
   .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb = max(mix(vec3(0.0), gl_FragColor.rgb, lessThan(abs(gl_FragColor.rgb), vec3(200.0))), vec3(0.0));');      // (a sample at the edge of a triangle can come out broken: one such in a soft-focus shot is a white blot)
 /** Lights a standard material (not a clear-coated one) with the probes of the place, the one moving shadow and the reflections of the room.
  *  o.ao: GLSL float, how open the place on the surface is; o.paint: GLSL run with E (light arriving), alb, wn (world normal), wv (to the eye), ndv, sh (shadow), keyD, keyC, L0 before it is used;
+ *  o.film: GLSL float, how much of the film's own lamps (0..1); o.gain: 1 for people: they get the gain of uFilm.z
  *  o.after: GLSL run at the end (adds to reflectedLight); o.gloss: GLSL float, how much of the reflections stays; o.fill: GLSL float */
 export function probeLit(sh, o = {}) {
   Object.assign(sh.uniforms, LF);
@@ -94,6 +101,7 @@ export function probeLit(sh, o = {}) {
   vec3 wn = (vec4(normal, 0.0) * viewMatrix).xyz, wv = (vec4(vd, 0.0) * viewMatrix).xyz, keyD, keyC; lfKey(keyD, keyC);
   float L0 = dot(vL0, vec3(0.3, 0.59, 0.11)), ndl = dot(wn, keyD);
   vec3 E = lfE(wn); E *= 1.0 - uShK * clamp(ndl * 1.4 + 0.2, 0.0, 1.0) * (1.0 - sh);
+  float form = smoothstep(-0.55, 0.8, dot(wn, uFilmK)); E *= mix(1.0, uFilm.z, ${o.gain || '0.0'}) * mix(1.0, mix(0.34, 1.5, form) * (1.0 - 0.25 * (1.0 - sh) * form), uFilm.x * (${o.film || '1.0'}));
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);
@@ -108,6 +116,7 @@ export function probeLit(sh, o = {}) {
   float gl = ${o.gloss || '1.0'};
   { vec3 h = normalize(keyD + wv); float a2 = max(roughnessFactor * roughnessFactor, 0.02); a2 *= a2; float nh = clamp(dot(wn, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; env += keyC * min(a2 / (dd * dd), 14.0) * 0.18 * clamp(ndl * 3.0, 0.0, 1.0) * sh / clamp(lE * uSpecK, 0.03, 1.6); }          // the glint of the strongest light itself
   reflectedLight.indirectSpecular += env * F * gl * ao * clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
+  { float fr = smoothstep(0.42, 0.95, 1.0 - ndv) * smoothstep(0.05, 0.75, dot(wn, uFilmR)); reflectedLight.directDiffuse += (alb * 0.8 + 0.035) * uFilmC * fr * uFilm.y * (0.5 + 1.6 * min(L0, 1.0)) * mix(0.35, 1.0, ao) * (${o.film || '1.0'}); }
   ${o.after || ''}
 }`);
 }
@@ -136,7 +145,7 @@ export async function loadLight(url) {
   LIGHT.places[meta.name] = pl; return pl;
 }
 /** light everything that moves with this place's probes */
-const ACTORS = { kitchen: [0.16, 0.2], dining: [0.28, 0.26], alley: [0.2, 0.26] };      // (how much light the people get in the dark, and from the lens)
+const ACTORS = { kitchen: [0.24, 0.16], dining: [0.28, 0.2], alley: [0.2, 0.2] };      // (how much light the people get in the dark, and from the lens)
 export function useProbes(name) {
   if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
   const p = LIGHT.places[name]?.probe; if (LIGHT.now === name || !p) return !!p; LIGHT.now = name;

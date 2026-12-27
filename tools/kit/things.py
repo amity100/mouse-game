@@ -7,7 +7,8 @@ def thing(n): return lambda f: KIT.__setitem__(n, f) or f
 
 
 # ------------------------------------------------------------------------------------------------------------------------- metal
-def copper(m, c=COP, c2=None, **k): return P(m, 'copper', c, c2, tone=.13, hue=.35, soft=.22, r=k.pop('r', .30), metal=1, uv='round', **k)
+def copper(m, c=COP, c2=None, **k): return P(m, 'copper', c, c2, tone=k.pop('tone', .13), hue=.35, soft=k.pop('soft', .22), r=k.pop('r', .30), metal=1, uv='round', **k)
+def cu(m, c=COP, c2=None, **k): return copper(m, c, c2, tone=k.pop('tone', .09), soft=.12, r=k.pop('r', .22), flat=True, **k)          # (beaten in panels: polished)
 def iron(m, c=IRON_, **k): return P(m, 'iron', c, tone=.18, r=k.pop('r', .46), metal=.8, **k)
 def brass(m, **k): return P(m, 'copper', BRASS, tone=.2, hue=.4, r=.28, metal=1, **k)
 def rivets(pts, r=.085, d=(0, 0, 1)): return brass(join([move((aim(ball(r, (1, .6, 1), 8)[0], d), ball(r, (1, .6, 1), 8)[1]), p) for p in pts]), ao=.4)
@@ -18,12 +19,12 @@ def loop(at, out, w, h, r=.13, seg=6, n=11):
 @thing('pot')
 def pot():
     """a big hammered stockpot, 4.4 across, 3.6 high"""
-    o = cut(lathe([(0, 0), (1.95, 0), (2.18, .16), (2.24, .5), (2.2, 1.7), (2.22, 3.0), (2.34, 3.3), (2.5, 3.42), (2.52, 3.56), (2.4, 3.62)], 40, 30), 330, .05, 1.3, 1); i = cut(lathe([(2.4, 3.62), (2.2, 3.36), (2.1, 2.6), (2.08, .4), (1.7, .16), (0, .16)], 30, 16), 90, .02, 1.2, 2)
-    H = [iron(loop((s * 2.24, 2.75, 0), (s, 0, 0), 1.5, .75, .13), c=0x6a3a24) for s in (1, -1)]; R = [rivets([(s * 2.3, 2.78, z) for z in (-.78, .78)], .15, (s, 0, 0)) for s in (1, -1)]; return [copper(o, COPD, COP, grad=(0, .8)), P(i, 'copper', 0x7a6a62, tone=.2, hue=.3, r=.42, metal=1, uv='round'), *H, *R]
+    o = panels([(0, 0), (1.9, 0), (2.14, .12), (2.22, .5), (2.24, 1.7), (2.24, 2.9), (2.34, 3.24), (2.46, 3.4)], 22, .05, 1); i = panels([(2.42, 3.5), (2.2, 3.1), (2.1, .4), (1.8, .16), (0, .14)], 18, .02, 2)
+    H = [iron(loop((s * 2.24, 2.75, 0), (s, 0, 0), 1.5, .75, .13), c=0x6a3a24) for s in (1, -1)]; R = [rivets([(s * 2.3, 2.78, z) for z in (-.78, .78)], .15, (s, 0, 0)) for s in (1, -1)]; return [cu(o, COPD, COP, grad=(0, .5)), cu(i, 0x9a6a52, r=.36), cu(ring(2.46, 3.48, .11, 22), 0xf0a070, r=.2, ao=.2), *H, *R]
 @thing('potS')
 def potS():
     """the same pot for the shelves, light"""
-    o = cut(lathe([(0, 0), (2.05, 0), (2.24, .4), (2.22, 3.0), (2.5, 3.42), (2.44, 3.62)], 26, 14), 120, .045, 1.3, 1); i = lathe([(2.44, 3.62), (2.14, 3.1), (2.0, .3), (0, .2)], 11); return [copper(o, COPD, COP, grad=(0, .8)), P(i, 'copper', 0x7a6a62, tone=.2, hue=.3, r=.42, metal=1, uv='round'), *[iron(loop((s * 2.24, 2.75, 0), (s, 0, 0), 1.5, .75, .15, 4, 6), c=0x6a3a24) for s in (1, -1)]]
+    o = panels([(0, 0), (2.05, 0), (2.22, .3), (2.24, 2.9), (2.46, 3.4)], 14, .04, 1); i = panels([(2.44, 3.5), (2.14, 3.0), (2.0, .3), (0, .2)], 11, 0, 2); return [cu(o, COPD, COP, grad=(0, .5)), cu(i, 0x9a6a52, r=.36), cu(ring(2.46, 3.46, .11, 14, 3), 0xf0a070, r=.2, ao=.2), *[iron(loop((s * 2.24, 2.75, 0), (s, 0, 0), 1.5, .75, .15, 4, 6), c=0x6a3a24) for s in (1, -1)]]
 @thing('tureen')
 def tureen():
     """a green glazed pot with a band of golden leaves, and its lid"""
@@ -62,22 +63,23 @@ def gingham():
 @thing('cauldron')
 def cauldron():
     """the big one on the embers: 14.8 across, its bottom at 2.5, its rim at 10.9"""
-    o = cut(lathe([(0, 2.5), (4.0, 2.55), (6.0, 2.9), (6.9, 3.6), (7.25, 4.6), (7.4, 7.0), (7.36, 9.4), (7.3, 10.2)], 56, 40), 560, .12, .5, 91); i = cut(lathe([(7.0, 10.6), (6.8, 9.8), (6.75, 9.0)], 40, 0), 90, .06, .5, 92); so = cut(lathe([(6.8, 9.6), (3.5, 9.7), (0, 9.62)], 30, 10), 90, .05, .5, 93)
+    o = panels([(0, 2.5), (4.0, 2.55), (6.0, 2.9), (6.9, 3.6), (7.25, 4.6), (7.4, 6.4), (7.4, 8.3), (7.3, 10.2)], 34, .1, 91); i = cut(lathe([(7.0, 10.6), (6.8, 9.8), (6.75, 9.0)], 40, 0), 90, .06, .5, 92); so = cut(lathe([(6.8, 9.6), (3.5, 9.7), (0, 9.62)], 30, 10), 90, .05, .5, 93)
     rim = tube([(np.sin(a) * 7.35, 10.55 + .06 * np.sin(a * 5), np.cos(a) * 7.35) for a in np.linspace(0, TAU, 41)], .52, 7, close=False); H = [tube(spline([(s * 7.5, 8.2, -2.2), (s * 8.4, 8.5, -2.0), (s * 9.3, 9.0, -1.0), (s * 9.3, 9.0, 1.0), (s * 8.4, 8.5, 2.0), (s * 7.5, 8.2, 2.2)], 14), .42, 7) for s in (1, -1)]; pl = [move(cut(box(.3, 2.2, 1.6, .1, 1), 24, .02), (s * 7.5, 8.2, z)) for s in (1, -1) for z in (-2.3, 2.3)]
-    return [copper(o, 0x9a4e2a, 0xe09058, grad=(0, .8)), copper(i, 0x7a4a34), P(so, 'glaze', 0xa03a18, 0xc85a28, tone=.14, r=.25), copper(rim, 0xf0a878, r=.24), *[P(h, 'copper', 0xc8844e, tone=.2, r=.3, metal=1) for h in H], *[copper(q, 0x8a4c30) for q in pl], rivets([(s * 7.72, 8.2 + dy, z) for s in (1, -1) for z in (-2.3, 2.3) for dy in (-.7, .7)], .2, (1, 0, 0))]
+    return [cu(o, 0x9a4e2a, COP, grad=(0, .6), r=.26), copper(i, 0x7a4a34), P(so, 'glaze', 0xa03a18, 0xc85a28, tone=.14, r=.25), copper(rim, 0xf0a878, r=.24), *[P(h, 'copper', 0xc8844e, tone=.2, r=.3, metal=1) for h in H], *[copper(q, 0x8a4c30) for q in pl], rivets([(s * 7.72, 8.2 + dy, z) for s in (1, -1) for z in (-2.3, 2.3) for dy in (-.7, .7)], .2, (1, 0, 0))]
 @thing('lid')
 def lid():
-    o = cut(lathe([(2.46, -.1), (2.56, 0), (2.5, .16), (1.9, .52), (1.0, .84), (.3, .92), (.22, 1.05), (.4, 1.2), (.46, 1.36), (.3, 1.5), (0, 1.54)], 36, 30), 190, .03, 1.4, 3); return [copper(o)]
+    o = panels([(2.4, -.06), (2.52, .02), (2.3, .3), (1.5, .72), (.5, .94), (.2, 1.0)], 20, .03, 3); k = panels([(.2, .98), (.22, 1.1), (.42, 1.26), (.42, 1.42), (.24, 1.54), (0, 1.56)], 10); return [cu(o, COP), cu(k, 0xf0a878), cu(ring(2.5, .02, .07, 20, 3), 0xf0a070, r=.2, ao=.2)]
 @thing('saucepan')
 def saucepan():
     """hanging: the hook at 0, the pan below it, looking to +z. radius 1.7"""
-    r = 1.7; y = -3 - r * .8; o = lathe([(0, 0), (r * .86, 0), (r * .95, .12), (r * .99, .6), (r * 1.0, 1.15), (r * 1.06, 1.24), (r * 1.03, 1.3)], 36, 20); i = lathe([(r * 1.03, 1.3), (r * .93, 1.1), (r * .9, .2), (r * .75, .1), (0, .1)], 30, 12)
-    T = dict(r=(PI / 2, 0, 0), t=(0, y, -.55)); H = P(tube(spline([(0, y + r * .98, .5), (0, y + r + .9, .42), (0, -1.2, .1), (0, -.35, 0)], 7), [.22, .19, .16, .15, .15, .17, .2], 5, flat=.5), 'iron', 0x4a3530, tone=.18, r=.5, metal=.7)
-    ring = P(tube([(np.sin(a) * .24, -.2 + np.cos(a) * .26, 0) for a in np.linspace(0, TAU, 7)], .07, 3, close=False), 'iron', IRON_, r=.5, metal=.8); return [P(cut(move(o, **T), 150, .035, 1.5, 4), 'copper', COPD, COP, tone=.26, hue=.35, r=.28, metal=1), P(cut(move(i, **T), 60, .03, 1.4, 5), 'copper', 0xc09a86, tone=.24, hue=.3, r=.34, metal=1), H, ring]
+    r = 1.7; y = -3 - r * .8; T = dict(r=(PI / 2, 0, 0), t=(0, y, -.55)); o = panels([(0, -.05), (r * .88, 0), (r * .985, .13), (r, 1.2)], 18, .015, 4); i = panels([(r * .97, 1.22), (r * .95, .17), (r * .84, .08), (0, .02)], 18, 0, 5)
+    H = P(tube(spline([(0, y + r * .98, .5), (0, y + r + .9, .42), (0, -1.2, .1), (0, -.35, 0)], 7), [.22, .19, .16, .15, .15, .17, .2], 5, flat=.5), 'iron', 0x4a3530, tone=.18, r=.5, metal=.7)
+    eye = P(tube([(np.sin(a) * .24, -.2 + np.cos(a) * .26, 0) for a in np.linspace(0, TAU, 7)], .07, 3, close=False), 'iron', IRON_, r=.5, metal=.8); return [cu(move(o, **T), COP, ao=.6), cu(move(i, **T), 0xc8703e, r=.3, ao=.7), cu(move(ring(r * .99, 1.22, .085, 18, 3), **T), 0xf6b088, r=.2, ao=0), rivets([(-.2, y + r * .93, .62), (.2, y + r * .93, .62)], .1, (0, -1, 0)), H, eye]
 @thing('casserole')
 def casserole():
     """a wide low pan with its lid, 4.6 across"""
-    o = cut(lathe([(0, 0), (2.0, 0), (2.2, .2), (2.26, 1.1), (2.4, 1.22), (2.36, 1.34), (2.1, 1.3)], 38, 22), 180, .04, 1.4, 6); return [copper(o, COPD, COP), *placed(lid(), (0, 1.28, 0), (0, .7, 0), .9), *[P(loop((s * 2.24, .9, 0), (s, 0, 0), 1.3, .7, .12), 'copper', BRASS, r=.3, metal=1) for s in (1, -1)]]
+    o = panels([(0, 0), (2.0, 0), (2.2, .16), (2.26, 1.06), (2.36, 1.2)], 20, .02, 6)
+    return [cu(o, COPD, COP), cu(ring(2.36, 1.24, .09, 20, 3), 0xf0a070, r=.2, ao=.2), *placed(lid(), (0, 1.28, 0), (0, .7, 0), .9), *[P(loop((s * 2.24, .9, 0), (s, 0, 0), 1.3, .7, .12), 'copper', BRASS, r=.3, metal=1) for s in (1, -1)]]
 @thing('skillet')
 def skillet():
     """a black pan on the stove (or in somebody's hand): the middle of its bottom at 0, the handle along +z. radius 2.4"""

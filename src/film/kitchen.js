@@ -144,6 +144,8 @@ export function buildKitchenFilm(game, X) {
     onEnter(g, c) {
       g.quiet = true; pl.soft = 0.46; const yaw = sled.yaw; sled.reset(); sled.yaw = yaw; sled.h0 = PS.at(c.s, _g).heading; staging(true); dir.blend(c.s < 1 ? 0.2 : 0.01);
       if (c.s < 1) { sled.spin = 11; dir.heading = _g.heading; dir.headingInit = true; dir.latX = dir.latV = 0; }
+      // (back a moment after a hit: whoever he has yet to pass stands as he stood before it)
+      else { if (c.s < PLS.s - 3) { PLS.seen = PLS.stride = false; plateMan.leave(); } if (c.s < pot.sHit - 6) { PLS.pot = false; potMan.leave(); } if (c.s < tuna.sHit - 6) { PLS.tuna = PLS.tunaOff = false; tunaN.leave(); tunaS.leave(); } }
     },
     onCam(g, c, cam) { const q = win(c.s, PLS.s - 12, PLS.s + 13, 9, 7), qt = win(c.s, tuna.sHit - 13, tuna.sHit + 17, 9, 6); cam.height = lerp(lerp(cam.height, 5.2, q), 2.9, qt); cam.lookY = lerp(lerp(cam.lookY, 4.4, q), 3.4, qt); cam.follow = lerp(cam.follow, 0.35, q); cam.dist = lerp(cam.dist, 11.5, qt); cam.roll = -clamp(pl.vx * 0.0085, -0.12, 0.12) + sled.turn * 0.07; if (pl.air) cam.fovH += 4 * pl.jumpU; },
     onUpdate(g, c, dt) {
@@ -242,7 +244,8 @@ export function buildKitchenFilm(game, X) {
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
     camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52 }, { s: 12, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
-    onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true; },
+    onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true;
+      if (c.s > 1) { for (const [a] of ends) if (c.s < cx(58) - 20) { a.jumped = a.ducked = false; a.leave(); } for (const R of RK.list) if (R.h && c.s < R.h.sHit - 3) { R.t = -1; R.chL.visible = true; } } },          // (and so do the two at the end of the range, and the racks)
     onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.03 + c.s * 0.0012; const p = mouse.root.position, h = mouse.root.rotation.y; g.fx.wisp(p.x - Math.sin(h), p.y + 0.6, p.z - Math.cos(h), -Math.sin(h), -Math.cos(h)); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
     leave() { mouse.fear = 0; },

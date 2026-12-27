@@ -82,6 +82,9 @@ export class LightRig {
     const p = probeAt(focus.x, focus.y + 2.2, focus.z, PR); _d.set(p.d[0], p.d[1], p.d[2]); const h = Math.hypot(_d.x, _d.z) || 1e-4, y = Math.max(_d.y, 0.62 * h, 0.35); _d.y = y; this.goal.copy(_d.normalize());
     const e = jump ? 1 : 1 - Math.exp(-dt * 5); this.dir.lerp(this.goal, e).normalize(); this.k += (p.k - this.k) * e;
     LF.uShK.value = Math.min(0.9, 0.42 + 0.62 * this.k); LF.uKeyW.value.copy(this.dir);
+    // the film's lamps: against the lens, on the side the real light comes from (they change sides slowly, never at a step)
+    if (camera) { camera.getWorldDirection(_u); _r.crossVectors(_u, _v.set(0, 1, 0)); if (_r.lengthSq() > 1e-4) { _r.normalize(); const sd = Math.max(-1, Math.min(1, this.dir.dot(_r) * 2.6)); this.side = jump || this.side === undefined ? sd : this.side + (sd - this.side) * (1 - Math.exp(-dt * 2.2)); const q = this.side < 0 ? Math.min(-0.35, this.side) : Math.max(0.35, this.side), k = Math.abs(this.side) < 0.35 ? this.side : q;
+      LF.uFilmK.value.set(0, 0.66, 0).addScaledVector(_r, 0.66 * k).addScaledVector(_u, -0.46).normalize(); LF.uFilmR.value.set(0, 0.42, 0).addScaledVector(_r, -0.8 * k).addScaledVector(_u, 0.5).normalize(); } }
     // the shadow camera sits on the action, a little ahead of it in the picture; snapped to shadow texels so shadows never shimmer
     if (camera) { camera.getWorldDirection(_u); _u.y = 0; const l = _u.length(); _v.copy(focus); if (l > 0.05) _v.addScaledVector(_u, this.extent * 0.42 / l); } else _v.copy(focus); const ax = _v.x, ay = _v.y, az = _v.z;
     _f.copy(this.dir).negate(); _r.crossVectors(_v.set(0, 1, 0), _f); if (_r.lengthSq() < 1e-4) _r.set(1, 0, 0); _r.normalize(); _u.crossVectors(_f, _r).normalize(); _d.set(ax, ay, az);

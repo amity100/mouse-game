@@ -132,13 +132,14 @@ ${fur ? '' : `
 //    creases go deep and cool, thin flesh (ears) glows when lit from behind, and a soft warm rim lifts the silhouette.
 export const FACET_LOOK = {
   /** from where the light on a person is held back, and how much more there can be */
-  top: { value: new THREE.Vector2(0.62, 0.5) },
+  top: { value: new THREE.Vector2(0.85, 0.55) },
   vary: { value: 0.09 },           // how much the tone of a facet may differ from its neighbour
   soft: { value: 0.14 },           // how much of the smooth normal is mixed into the flat one
   violet: { value: 1.0 },          // strength of the blue-violet shadow side
   warm: { value: 1.0 },            // warmth of the lit side
   rim: { value: 0.55 },
 };
+if (typeof window !== 'undefined') window.__FACET = FACET_LOOK;          // (for trials: tools/lab)
 /** true when a model from the pack was built as facets (three vertices per triangle, nothing shared) */
 export function isFaceted(model) { return model.index.count === model.nv; }
 /** gives a geometry the per-facet tone attribute. With `model`: the byte baked by tools/sculpt/decimate.mjs; otherwise one random tone per triangle (geometry must be un-indexed) */
@@ -179,8 +180,8 @@ if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run do
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? 0.80 : 0.26' : 'uSoft'})); }${P ? ' if (vMisc.w < 0.5) normal = paintNormal(normal);' : ''}`);
-    probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)',
+{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? uFilm.w : 0.26' : 'uSoft'})); }${P ? ' if (vMisc.w < 0.5) normal = paintNormal(normal);' : ''}`);
+    probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)', gain: P ? '1.0' : '0.0',
       fill: 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
       // skin: the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
       paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.13, 0.96, 0.92), 0.74 * vMisc.w); E *= mix(mix(vec3(0.90, 0.93, 1.16), vec3(1.20, 0.86, 0.84), vMisc.w), vec3(1.0), lit); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);' + (o.person ? ' { float ye = dot(E, vec3(0.3, 0.59, 0.11)), t0 = uTop.x * mix(1.0, 0.72, vMisc.w); if (ye > t0) E *= (t0 + uTop.y * (1.0 - exp(-(ye - t0) / uTop.y))) / ye; }' : ''),          // (nobody burns out under a lamp: painted, never white)

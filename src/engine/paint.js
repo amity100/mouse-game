@@ -161,6 +161,7 @@ vec4 pA, pB; float pW, pC, pM; vec3 pG;        // the two pictures; how much thi
 /** the colour of the surface: painted detail, what shows through, worn edges, dark corners */
 vec3 paintColour(vec3 col) {
   int ly = int(vSf.x + 0.5); pA = texture(uPa, vec3(vPuv, vSf.x)); pB = texture(uPb, vec3(vPuv, vSf.x)); vec4 un = uPUnder[ly];
+  if (ly == 5) col *= mix(vec3(1.05, 0.60, 0.62), vec3(1.0), smoothstep(0.38, 0.5, col.g / max(col.r, 1e-4)));          // (copper is red: under yellow lamps it would turn to brass)
   vec3 f = vSf.yzw, pw = fwidth(vEd) + 1e-5, s1 = 1.0 - step(0.5, abs(f - 1.0)), s2 = 1.0 - step(0.5, abs(f - 2.0)), s3 = step(2.5, f);
   vec3 wc = (s1 * 0.05 + s2 * 0.13) * (0.3 + 1.5 * pB.z), cv = (1.0 - smoothstep(wc * 0.45, wc + pw * 1.2, vEd)) * clamp(wc / pw * 1.4, 0.0, 1.0) * (s1 * uPSoft[ly] + s2);
   pW = max(cv.x, max(cv.y, cv.z)); pG = step(vec3(pW), cv) * step(0.001, pW); vec3 cc = s3 * exp(-vEd * 1.6); pC = max(cc.x, max(cc.y, cc.z));
@@ -179,7 +180,7 @@ vec3 paintNormal(vec3 N) {
 export const PAINT_FRAG_REST = PAINT_FRAG_PARS.replace('varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;', 'varying vec3 vRest; flat varying float vKind; vec2 vPuv; vec3 vEd; vec4 vSf; uniform float uPTile[16];').replace('pM = un.a > 1.5 ? 0.0 :', 'pM = un.a < 0.5 ? 0.0 : un.a > 1.5 ? 0.0 :');          // (nobody's clothes are worn through)
 export const PAINT_REST = /* glsl */`{ vec3 rn = abs(cross(dFdx(vRest), dFdy(vRest))); vSf = vec4(floor(vKind + 0.5), 0.0, 0.0, 0.0); vEd = vec3(1.0); vPuv = (rn.x > rn.y && rn.x > rn.z ? vRest.zy : rn.y > rn.z ? vRest.xz : vRest.xy) / uPTile[int(vSf.x)]; }`;
 /** glass (glazed, with a trace of glow): one sees the light that comes through from behind it - bright in the middle, dark along its outline. glow: the GLSL name of its glow. Goes in as probeLit's `paint` */
-export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { float gc = ndv * ndv; E = E * 0.12 + (lfE(-wv) * 0.6 + vL0 * 0.35) * mix(0.12, 1.35, gc); float le = dot(E, vec3(0.3, 0.59, 0.11)); E *= min(1.0, (0.5 + 0.1 * le) / max(le, 1e-4)); roughnessFactor = min(roughnessFactor, 0.09); }`;
+export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { float gc = ndv * ndv; E = E * 0.12 + (lfE(-wv) * 0.6 + vL0 * 0.35) * mix(0.12, 1.35, gc); float le = dot(E, vec3(0.3, 0.59, 0.11)); E *= min(1.0, (0.5 + 0.1 * le) / max(le, 1e-4)); roughnessFactor = min(roughnessFactor, 0.09); reflectedLight.indirectSpecular += max(lfRoom((vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz, 0.2) - 0.3, 0.0) * (0.16 + 0.7 * pow(1.0 - ndv, 3.0)) * clamp(0.3 + L0 * 1.6, 0.3, 1.3); }`;
 /** adds the painted surfaces to a standard material's shader. The caller's colour must already be in diffuseColor when color_fragment ends */
 export function paintInto(sh) {
   Object.assign(sh.uniforms, PAINT);
