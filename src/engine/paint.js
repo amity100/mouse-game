@@ -187,7 +187,7 @@ export const PAINT_REST = /* glsl */`{ vec3 rn = abs(cross(dFdx(vRest), dFdy(vRe
 export const GLSL_GLASS = /* glsl */`
 vec3 glassLook(vec3 n, float ndv, vec3 alb, float le, out vec3 sp) {
   float u = dot(n, vec3(-0.8, 0.6, 0.0)), far = exp(-pow((u + 0.46) / 0.2, 2.0)), nearS = exp(-pow((u - 0.22) / 0.3, 2.0)), l = min(le, 0.55 + 0.1 * le) + 0.02;
-  sp = l * (vec3(0.8, 0.72, 0.6) * exp(-pow((u - 0.57) / 0.075, 2.0)) + vec3(0.9, 0.72, 0.46) * 0.3 * exp(-pow((u + 0.7) / 0.05, 2.0)) + vec3(0.42, 0.5, 0.8) * 0.16 * exp(-pow((u - 0.05) / 0.07, 2.0)));
+  sp = l * ((alb * 1.6 + vec3(0.17, 0.16, 0.14)) * exp(-pow((u - 0.57) / 0.075, 2.0)) + vec3(0.9, 0.72, 0.46) * 0.3 * exp(-pow((u + 0.7) / 0.05, 2.0)) + vec3(0.42, 0.5, 0.8) * 0.16 * exp(-pow((u - 0.05) / 0.07, 2.0)));
   return (alb * (0.22 + 0.5 * nearS + 2.3 * far) + sqrt(alb) * alb * far * 0.9) * l * vec3(1.08, 1.0, 0.86) * mix(0.3, 1.0, smoothstep(0.0, 0.34, ndv));
 }`;
 export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { vec3 sp; float le = dot(vL0, vec3(0.3, 0.59, 0.11)) * 1.5; vec3 gls = glassLook(normal, ndv, alb, le, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }`;

@@ -127,16 +127,20 @@ def bottle(prof, n, lvl, inside, inside2, wall, wall2, seed, glow=.12):
     P0 = [list(q) for q in prof]; r = float(np.interp(lvl, [q[1] for q in P0], [q[0] for q in P0])); lo = [q for q in P0 if q[1] < lvl] + [[r, lvl]]; up = [[r, lvl]] + [q for q in P0 if q[1] > lvl]
     return [glass(blown(lo), inside, inside2, tone=.03, e=glow, r=.06, grad=(.05, .95)), glass(blown(up), wall2, wall, tone=.03, r=.05, e=.015)]
 def cork(y, r, h=.5): return P(cut(lathe([(r, y), (r * 1.06, y + h * .7), (r * .8, y + h), (0, y + h)], 9), 22), 'wood', 0xb07a44, tone=.14, r=.8)
-def label(prof, y0, y1, c=0xe8d8b4, wide=2.1, stripe=0x8a2a22):
-    """a paper label on a turned bottle"""
-    ys = np.linspace(y0, y1, 5); P0 = A(prof, float); r = np.interp(ys, P0[:, 1], P0[:, 0]) + .025; a = np.linspace(-wide / 2, wide / 2, 7); v = np.stack([np.outer(r, np.sin(a)), np.tile(ys[:, None], (1, 7)), np.outer(r, np.cos(a))], -1).reshape(-1, 3); f = quads(5, 7, flip=True); q = f // 7; band = ((q.min(1) == 0) | (q.max(1) == 4)); return [P((v, f[~band]), 'brush', c, tone=.06, r=.8, ao=.4), P((v, f[band]), 'brush', stripe, tone=.08, r=.8, ao=.4)]
+def label(prof, y0, y1, c=0xc8a876, wide=2.1, stripe=0x8a2a22, ink=0x4a2c20):
+    """a paper label on a turned bottle: a thin coloured border, a diamond, two lines of print"""
+    P0 = A(prof, float); h = y1 - y0; at = lambda y, a, d=.025: np.stack([(np.interp(y, P0[:, 1], P0[:, 0]) + d) * np.sin(a), np.broadcast_to(y, np.shape(a)), (np.interp(y, P0[:, 1], P0[:, 0]) + d) * np.cos(a)], -1)
+    ys = A([y0, y0 + .08 * h, y0 + .5 * h, y1 - .08 * h, y1]); a = np.linspace(-wide / 2, wide / 2, 7); v = np.stack([at(y, a) for y in ys], 0).reshape(-1, 3); f = quads(5, 7, flip=True); q = f // 7; band = ((q.min(1) == 0) | (q.max(1) == 4)); o = [P((v, f[~band]), 'brush', c, tone=.05, r=.8, ao=.4), P((v, f[band]), 'brush', stripe, tone=.08, r=.8, ao=.4)]
+    w = a[1] - a[0]; d = np.concatenate([at(y0 + .64 * h, A([-.7 * w, 0, .7 * w]), .034), at(y0 + .84 * h, A([0.]), .034), at(y0 + .44 * h, A([0.]), .034)]); o.append(P((d, A([(0, 1, 3), (1, 2, 3), (1, 0, 4), (2, 1, 4)])), 'brush', stripe, tone=.16, r=.7, ao=0))
+    for y, k in ((.30, 2), (.17, 1)): b = a[3 - k:4 + k]; l = np.concatenate([at(y0 + y * h, b, .034), at(y0 + (y + .06) * h, b, .034)]); n = len(b); o.append(P((l, A([t for i in range(n - 1) for t in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))])), 'brush', ink, tone=.05, r=.8, ao=0))
+    return o
 OIL = [(0, 0), (.7, 0), (.81, .14), (.8, 2.5), (.68, 3.0), (.42, 3.4), (.3, 3.8), (.28, 4.6), (.38, 4.68), (.38, 4.84), (.27, 4.88)]
 @thing('oil')
-def oil(): return [*bottle(OIL, 100, 3.15, 0xa86408, 0xf0b028, 0x55601e, 0x8a9440, 20, .02), *label(OIL[2:6], .8, 1.9), cork(4.85, .24)]
+def oil(): return [*bottle(OIL, 100, 3.15, 0xa86408, 0xf0b028, 0x55601e, 0x8a9440, 20, .02), *label(OIL[2:6], .7, 2.1, 0xc9a56a), cork(4.85, .24)]
 @thing('green')
-def green(): return [*bottle(OIL, 96, 3.3, 0x0c3014, 0x2c7a34, 0x1c4a24, 0x3a7c40, 21, .02), *label(OIL[2:6], .8, 2.1, 0xd9c69a, 2.4, 0x2a4a30), cork(4.85, .24)]
+def green(): return [*bottle(OIL, 96, 3.3, 0x0c3014, 0x2c7a34, 0x1c4a24, 0x3a7c40, 21, .02), *label(OIL[2:6], .7, 2.2, 0xc4ab7c, 2.2, 0x2a4a30), cork(4.85, .24)]
 @thing('wine')
-def wine(): return [*bottle(OIL, 96, 3.3, 0x38060e, 0x8a1c28, 0x3c5028, 0x5a6c38, 22, .02), *label(OIL[2:6], .8, 2.2, 0xe4d6b8, 2.2, 0xb8862a), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
+def wine(): return [*bottle(OIL, 96, 3.3, 0x38060e, 0x8a1c28, 0x3c5028, 0x5a6c38, 22, .02), *label(OIL[2:6], .7, 2.2, 0xcbb48c, 2.2, 0x9a6a22), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
 FIA = [(0, 0), (.9, 0), (1.5, .5), (1.72, 1.4), (1.5, 2.3), (.9, 3.1), (.45, 3.8), (.34, 5.2), (.46, 5.3), (.46, 5.5), (.3, 5.54)]
 @thing('fiasco')
 def fiasco():
@@ -413,19 +417,29 @@ def bulb(rings, seg, bend=(0, 0), rib=0.0, cl=7, seed=0, amp=.012):
         for j, (r, y, k) in enumerate(rings):
             q = r * (1 - rib * k * (1 - np.abs(np.cos(t * cl / 2)))) * (1 + rs.normal(0, amp)); b = np.clip((y - y0) / (top - y0), 0, 1) ** 1.6; v.append((np.sin(t) * q + bend[0] * b, y, np.cos(t) * q + bend[1] * b)); an.append(t); rg.append(j)
     return A(v), quads(seg, len(rings), wrap=True), A(an), A(rg)
+def striped(R, an, tones, bend=(0, 0), rib=0.0, cl=7, amp=.01, seed=0):
+    """a bulb whose upright panels stand at the angles `an`, every panel painted in one of the tones [(colour low, colour high)] from the root to the tip. -> v, f, colours of the triangles' corners, the heights of those corners"""
+    n = len(an); rs = np.random.default_rng(seed); top = R[-1][1]; y0 = max(q[1] for q in R if q[0] > .5); wob = 1 + rs.normal(0, amp, (n, len(R))); v = []
+    for i, t in enumerate(an):
+        for j, (r, y, k) in enumerate(R): q = r * (1 - rib * k * (1 - np.abs(np.cos(t * cl / 2)) ** .7)) * wob[i, j]; b = np.clip((y - y0) / (top - y0), 0, 1) ** 1.6; v.append((np.sin(t) * q + bend[0] * b, y, np.cos(t) * q + bend[1] * b))
+    v = A(v); f = quads(n, len(R), wrap=True); col = f // len(R); lo = col.min(1); hi = col.max(1); pan = np.where(hi - lo > 1, n - 1, lo); y = v[f][..., 1]; a, b = A([lin(tones[p][0]) for p in pan]), A([lin(tones[p][1]) for p in pan]); g = ss(.1, y0 + .55, y)[..., None]; return v, f, a[:, None] + (b - a)[:, None] * g, y
 @thing('onion')
 def onion():
-    """a red onion: upright panels, streaked from the root to the dry tip"""
-    R = [(.1, .02, 0), (.5, .06, 0), (.93, .36, 0), (1.08, .78, 0), (1.0, 1.16, 0), (.68, 1.48, 0), (.3, 1.68, 0), (.17, 1.9, 0), (.13, 2.25, 0), (.03, 2.42, 0)]; seg = 15; v, f, an, rg = bulb(R, seg, (.22, .08), seed=70); rs = np.random.default_rng(7)
-    st = rs.random(seg); k = A([st[int(round((t - .2) / TAU * seg)) % seg] for t in an]); lo, hi, dry, pale = lin(0x5c0f42), lin(0xb23c86), lin(0xb87a48), lin(0xe0a0b8); y = v[:, 1]; c = lo + (hi - lo) * np.clip(k * .75 + ss(.2, 1.4, y) * .45, 0, 1)[:, None]; c = c + (pale - c) * (ss(.7, 1.0, k) * ss(.3, 1.0, y) * .4)[:, None]; c = c + (dry - c) * (ss(1.55, 1.85, y) * .9)[:, None]; c = c + (lin(0x8a5a34) - c) * (ss(.14, .02, y) * .8)[:, None]
-    return [P((v, f), 'skin', 0xffffff, tone=.13, soft=.12, r=.2, uv='round', col=c[f]), P(join([tube([(0, .1, 0), (np.sin(a) * .2, -.04, np.cos(a) * .2)], .04, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
+    """a red onion as in art/targets/p5: deep purple panels, thin pale lines running from the root to the dry tip"""
+    R = [(.1, .02, 0), (.52, .05, 0), (.92, .3, 0), (1.1, .7, 0), (1.05, 1.08, 0), (.76, 1.42, 0), (.38, 1.64, 0), (.18, 1.86, 0), (.13, 2.15, 0), (.03, 2.3, 0)]; rs = np.random.default_rng(7); an, tn = [], []
+    for i in range(9): t = (i + rs.uniform(-.12, .12)) / 9 * TAU; an += [t, t + .10, t + .40]; k = rs.random(); tn += [(0xa8487c, 0xe8a8b8), (0x3c0a34, 0x8c2468) if k < .5 else (0x4a0f3c, 0xa03078), (0x34082e, 0x7a1e5e) if k < .6 else (0x44103a, 0x92286e)]
+    v, f, c, y = striped(R, A(an), tn, (.2, .08), seed=70); c = c + (lin(0xa8683a) - c) * (ss(1.55, 1.85, y) * .9)[..., None]; c = c + (lin(0x7a4c2c) - c) * (ss(.14, .02, y) * .8)[..., None]
+    return [P((v, f), 'skin', 0xffffff, tone=.07, soft=.12, r=.2, uv='round', col=c), P(join([tube([(0, .1, 0), (np.sin(a) * .2, -.04, np.cos(a) * .2)], .04, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
 def clove(v): a = np.arctan2(v[:, 0], v[:, 2]); q = np.hypot(v[:, 0], v[:, 2]); k = 1 + .10 * np.abs(np.cos(a * 3.5)) * q - .08; return np.stack([v[:, 0] * k, v[:, 1] * .78 + .8 + 1.0 * np.exp(-(q / .23) ** 2) * (v[:, 1] > 0), v[:, 2] * k], -1)
 @thing('garlic')
 def garlic():
-    """a whole head: seven cloves standing round the thick dry stalk, cream with a breath of purple, the grooves between them in shadow"""
-    R = [(.2, .02, 0), (.7, .06, .4), (1.02, .34, 1), (1.1, .7, 1.1), (.98, 1.06, 1), (.68, 1.38, .9), (.36, 1.64, .5), (.24, 1.95, .1), (.2, 2.35, 0), (.23, 2.7, 0)]; seg, cl = 21, 7; v, f, an, rg = bulb(R, seg, (.3, -.12), rib=.17, cl=cl, seed=71, amp=.014)
-    g = np.abs(np.cos(an * cl / 2)); y = v[:, 1]; cream, deep, straw, pur = lin(0xfff0d8), lin(0xb88458), lin(0xd8b078), lin(0xc08a96); c = deep + (cream - deep) * np.clip(ss(0, .45, g) * .85 + .15 + ss(1.4, 1.7, y), 0, 1)[:, None]; c = c + (pur - c) * (ss(.9, .1, y) * ss(.4, .9, np.sin(an * 2.3) * .5 + .5) * .35)[:, None]; c = c + (straw - c) * (ss(1.7, 2.5, y) * .75)[:, None]; c = c + (lin(0x9a7048) - c) * (ss(.1, .02, y) * .7)[:, None]
-    return [P((v, f), 'skin', 0xffffff, tone=.07, soft=.1, r=.42, uv='round', col=c[f]), P(join([tube([(0, .1, 0), (np.sin(a) * .26, -.03, np.cos(a) * .26)], .05, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
+    """a whole head as in art/targets/p3: seven fat cloves under white paper with purple stripes, the dry stalk cut short"""
+    R = [(.2, .0, 0), (.66, .04, .4), (1.08, .28, 1), (1.22, .66, 1.1), (1.12, 1.0, 1.1), (.76, 1.30, 1), (.38, 1.52, .6), (.22, 1.8, .1), (.25, 2.1, 0), (0, 2.13, 0)]; rs = np.random.default_rng(12); an, tn = [], []
+    for i in range(7):
+        t = i / 7 * TAU + PI / 7; w = TAU / 7; k = rs.random(2); an += [t + w * q for q in (0, .22, .38, .66)]          # (a groove between two cloves lies at t)
+        tn += [(0x9a6a4a, 0xc8a480), (0xc0a090, 0xeedcc0) if k[0] < .5 else (0xa87890, 0xc898a4), (0xd0b4a0, 0xf4e6cc), (0x9c6484, 0xc48c9c) if k[1] < .6 else (0xc4a494, 0xeedcc4)]
+    v, f, c, y = striped(R, A(an), tn, (.22, -.1), rib=.24, cl=7, seed=71); c = c + (lin(0xc8a068) - c) * (ss(1.5, 2.1, y) * .8)[..., None]; c = c + (lin(0x8a6240) - c) * (ss(.1, .0, y) * .7)[..., None]
+    return [P((v, f), 'skin', 0xffffff, tone=.06, soft=.1, r=.42, uv='round', col=c), P(join([tube([(0, .1, 0), (np.sin(a) * .26, -.03, np.cos(a) * .26)], .05, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
 @thing('braid')
 def braid():
     """a string of garlic, hanging from 0 to -8.6"""
