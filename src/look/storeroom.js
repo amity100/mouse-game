@@ -13,7 +13,7 @@
 //                from the kitchen shows: those are in `walls`, switched on once the lens is through the kitchen door)
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
-import { blocks, backing, facing, MASON, STONE, WOOD, WOOD_D, WOOD_L, IRON, JARC } from './room.js';
+import { blocks, backing, facing, KMASON, KSTONE, WOOD, WOOD_D, WOOD_L, IRON, JARC } from './room.js';
 import { ROOM, pan, crate, sack, barrel, bottle, braid, chilli, lantern, shade as pendant, jar as jarOf } from './things.js';
 import './kit.js';
 import { Rays, Blobs, goldCards } from './fx.js';
@@ -76,27 +76,27 @@ export function buildStoreroomSet(M = MOOD) {
   const wall = (map, U0, U1, seed, V0 = 0) => {
     sh.face = C;
     const K = facing(sh, map, U0, U1, V0, H, null, { seed, foot: 5, patch: 0.62, cell: 5, pal: [0x6c5458, 0x86624e, 0xa07854, 0x74585a, 0x5e5460] });
-    if (V0 < 12) blocks(sh, map, U0, U1, V0, 12, { keep: K, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
-    blocks(sh, map, U0, U1, Math.max(12, V0), H, { keep: K, rowH: 3.7, minW: 4.8, maxW: 9.5, pal: MASON, relief: 0.22, fine: 12, seed: seed + 1 });
+    if (V0 < 12) blocks(sh, map, U0, U1, V0, 12, { keep: K, rowH: 3.9, minW: 5, maxW: 9.5, pal: KSTONE, relief: 0.24, seed });
+    blocks(sh, map, U0, U1, Math.max(12, V0), H, { keep: K, rowH: 3.7, minW: 4.8, maxW: 9.5, pal: KMASON, relief: 0.22, fine: 12, seed: seed + 1 });
     backing(sh, map, U0, U1, V0, H, null);
   };
   const west = (u, v, d) => [X0 + d, v, u], east = (u, v, d) => [X1 - d, v, u], north = (u, v, d) => [u, v, Z0 + d], south = (u, v, d) => [u, v, Z1 - d];
   const Wn = ST.window;
   wall(west, Z0, Wn.z - Wn.hw, 101); wall(west, Wn.z + Wn.hw, Z1, 102); wall(west, Wn.z - Wn.hw, Wn.z + Wn.hw, 103, Wn.y1);                // (the window's opening left out)
-  blocks(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 0, 12, { rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed: 104 }); blocks(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 12, Wn.y0, { rowH: 3.7, minW: 4.5, maxW: 9, pal: MASON, relief: 0.22, fine: 12, seed: 105 }); backing(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 0, Wn.y0, null);
+  blocks(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 0, 12, { rowH: 3.9, minW: 5, maxW: 9.5, pal: KSTONE, relief: 0.24, seed: 104 }); blocks(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 12, Wn.y0, { rowH: 3.7, minW: 4.5, maxW: 9, pal: KMASON, relief: 0.22, fine: 12, seed: 105 }); backing(sh, west, Wn.z - Wn.hw, Wn.z + Wn.hw, 0, Wn.y0, null);
   wall(east, Z0, Z1, 106);
   wall(north, X0, D.x0, 107); wall(north, D.x1, X1, 108); wall(north, D.x0, D.x1, 109, D.h);          // (in pieces: the doorway's edges are clean)
   const BX0 = G.x - 6, BX1 = G.x + 6, BY = 7.6;                                                     // the old patch of boards the gap is in
   wall(south, X0, BX0, 110); wall(south, BX1, X1, 111); wall(south, BX0, BX1, 112, BY);
   sh.face = C;
   // the window: a deep reveal, iron bars, the evening sky
-  { const z0 = Wn.z - Wn.hw, z1 = Wn.z + Wn.hw, a = Wn.y0, b = Wn.y1, o = { c: STONE[2], r: 0.9, tone: 0.16, face: C };
+  { const z0 = Wn.z - Wn.hw, z1 = Wn.z + Wn.hw, a = Wn.y0, b = Wn.y1, o = { c: KSTONE[2], r: 0.9, tone: 0.16, face: C };
     sh.quad([X0, a, z0], [X0 - 3, a, z0], [X0 - 3, a, z1], [X0, a, z1], { ...o, c: 0xb8a088, face: [X0, 100, Wn.z] }); sh.quad([X0, b, z0], [X0, b, z1], [X0 - 3, b, z1], [X0 - 3, b, z0], { ...o, face: [X0, -100, Wn.z] });
     sh.quad([X0, a, z0], [X0, b, z0], [X0 - 3, b, z0], [X0 - 3, a, z0], { ...o, face: [X0, 25, Wn.z] }); sh.quad([X0, a, z1], [X0 - 3, a, z1], [X0 - 3, b, z1], [X0, b, z1], { ...o, face: [X0, 25, Wn.z] });
     sh.quad([X0 - 3, a, z0], [X0 - 3, b, z0], [X0 - 3, b, z1], [X0 - 3, a, z1], { c: 0xffc890, c2: 0xffe2b0, e: 1.6, r: 1, tone: 0.05, face: C });
     for (let i = 1; i < 4; i++) nf.add(GEO.box(0.4, b - a, 0.4), { pos: [X0 - 1.2, (a + b) / 2, z0 + i * (z1 - z0) / 4], ...IRON }); }
   // the doorway's reveal through the thick wall, a timber lintel on this side
-  for (const x of [D.x0, D.x1]) sh.quad([x, 0, 137.4], [x, 0, Z0 + 0.4], [x, D.h, Z0 + 0.4], [x, D.h, 137.4], { c: STONE[1], r: 0.9, tone: 0.16, face: [ST.cx, 10, 138] });
+  for (const x of [D.x0, D.x1]) sh.quad([x, 0, 137.4], [x, 0, Z0 + 0.4], [x, D.h, Z0 + 0.4], [x, D.h, 137.4], { c: KSTONE[1], r: 0.9, tone: 0.16, face: [ST.cx, 10, 138] });
   sh.quad([D.x0, D.h, 137.4], [D.x1, D.h, 137.4], [D.x1, D.h, Z0 + 0.4], [D.x0, D.h, Z0 + 0.4], { c: 0x3a2a20, tone: 0.1, face: [ST.cx, 0, 138] });
   nf.add(GEO.cbox(D.x1 - D.x0 + 6, 2.6, 2.0, 0.4), { pos: [ST.cx, D.h + 1.3, Z0 + 1.0], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.15, mat: 'wood', edge: 2 });
 

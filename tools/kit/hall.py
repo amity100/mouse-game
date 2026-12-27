@@ -57,65 +57,69 @@ def draped(m, light, shade, hem, y0, y1, seed=0, wide=.30, side=None, plane=None
     n = nrm(mean(n * np.where((n * (out + [0, .5, 0])).sum(1, keepdims=True) < 0, -1, 1))); along = np.stack([out[:, 2], 0 * out[:, 0], -out[:, 0]], -1); rs = np.random.default_rng(seed); own = rs.random(k1)[pl]; u = (n * along).sum(1) + .2 * (own * 2 - 1); top = n[:, 1] > .8
     c = lin(shade) + (lin(light) - lin(shade)) * ss(-wide, wide, u)[:, None]; c[top] = lin(light); c = np.repeat(c[:, None], 3, 1); h = ss(y0, y1, t[..., 1])[..., None]; c = c * (lin(hem) + (1 - lin(hem)) * h) * (1 if deep is None else deep[f][..., None]) * (1 + k.pop('tone', .07) * 2.4 * (((own * 7.31) % 1) - .5))[:, None, None]
     return P(m, 'cloth', light, tone=0, soft=.12, hue=.5, r=k.pop('r', .86), two=True, col=c, **k)
-# A cloth over a round table falls in a dozen folds (art/targets/p1, p2). They begin right at the table's edge and run straight down to the hem: of every fold one broad flank, a narrow ridge that
-# catches the light, and a steep flank in the shade. Every flank is ONE flat plane: the ridges are drawn first (where they start, how far they lean out), and each valley is the line in which the
-# planes of its two neighbours meet. No two folds are alike. The white cloth is square: its four corners hang low; the crimson one under it follows the same lines a little further in, so
-# neither ever comes through the other.
-def folds(K, seed, corners=True):
-    """the creases round a table, three to a fold: [angle, how far it stands out 0..1, 0 valley | 1 ridge]"""
-    rs = np.random.default_rng(seed); w = rs.choice([.55, .75, 1.0, 1.35, 1.7], K); q = K // 4
-    if corners: w = np.concatenate([w[k * q:(k + 1) * q] / w[k * q:(k + 1) * q].sum() for k in range(4)]) * TAU / 4          # (a ridge stands at each of the four corners)
-    else: w = w / w.sum() * TAU
-    end = np.cumsum(w) + PI / 4; L = []
-    for i in range(K):
-        a1, a0 = end[i], end[i] - w[i]; corner = corners and i % q == q - 1; o = 1.0 if corner else rs.uniform(.45, .95) * min(1, .55 + .45 * w[i] * K / TAU); d = .02 + .012 * rs.random()          # the ridge stands at the end of its fold; the next fold's valley lies close behind it or far, by turns
-        wn = w[(i + 1) % K]; v = a1 + wn * (rs.uniform(.16, .30) if rs.random() < .62 else rs.uniform(.58, .74)); L += [(a1 - d, o, 1), (a1 + d, o, 1), (v, rs.uniform(0, .12), 0)]
+# A square cloth over a round table (art/targets/p1, p2). Its folds begin as nothing in the table's edge - which stays a clean round line - and open on the way down, so every flank is a tall narrow
+# triangle or a broad quiet plane. At each of its four corners one fold stands out and hangs down in a point; beside it, now left, now right, a second; near the middle of the side, where the
+# cloth is shortest, a shallow one. A ridge is a narrow strip that catches the light; the valley lies close behind it or far, so of every fold one flank is broad and the other steep. Under it a
+# crimson cloth, laid with its corners where the white one is shortest: white points and red ones by turns, and below them the dark under the table, with its legs in it.
+def pleats(seed, full=True):
+    """the creases all round: [angle, lean (how far out for every unit it falls), side of the strip, 1 ridge | 0 valley]"""
+    rs = np.random.default_rng(seed); G = []; u = rs.uniform
+    for k in range(4):
+        c = PI / 4 + k * PI / 2; G.append((c + u(-.03, .03), u(.115, .14)))
+        if not full: G.append((c + PI / 4 + u(-.1, .1), u(.05, .08)))
+        elif rs.random() < .5: G += [(c + u(.30, .42), u(.06, .09)), (c + PI / 4 + u(.02, .12), u(.045, .08))]
+        else: G += [(c + PI / 4 - u(.02, .12), u(.045, .08)), (c + PI / 2 - u(.30, .42), u(.06, .09))]
+    L = []
+    for i, (a, l) in enumerate(G):
+        b = G[(i + 1) % len(G)][0] + (TAU if i == len(G) - 1 else 0); d = .012 + .007 * rs.random(); f = u(.2, .34) if rs.random() < .6 else u(.66, .8); L += [(a - d, l, -1, 1), (a + d, l, 1, 1), (a + (b - a) * f, u(-.035, -.005), 0, 0)]
     return A(L)
-def valleys(P, D, up, wrap=True):
-    """P: where each crease starts (x, z), D: how far it goes out per unit it falls. A ridge keeps its own; a valley gets the direction in which its two flanks are flat"""
-    D = D.copy(); n = len(P)
-    for i in np.flatnonzero(up == 0):
-        if not wrap and (i == 0 or i == n - 1): D[i] = D[1 if i == 0 else n - 2]; continue
-        l, r = (i - 1) % n, (i + 1) % n; ea, eb = nrm(P[i] - P[l]), nrm(P[i] - P[r]); M = np.stack([ea, -eb], 1); t = np.linalg.solve(M.T @ M + 1e-2 * np.eye(2), M.T @ (D[r] - D[l])); D[i] = (D[l] + t[0] * ea + D[r] + t[1] * eb) / 2          # (where the two lie almost in one plane, any line will do: the least one)
-    return D
-def lines(K, seed, R):
-    C = folds(K, seed); a, o, up = C.T; rs = np.random.default_rng(seed + 90); n = np.stack([np.sin(a), np.cos(a)], -1); lean = .022 + .05 * o; lean[1::3] = lean[0::3]          # (both edges of a ridge lean alike)
-    P = n * (R + .10 + .55 * o)[:, None]; return a, o, up, P, valleys(P, n * lean[:, None], up), rs
-def planes_of(nu, nv, wrap, side, seed=0):
-    """which plane a triangle of the sheet belongs to: from edge to hem it is ONE for every flank (side: is this quad on a hanging part?)"""
+def around(C, step):
+    """the columns of the cloth: every crease, and what a round edge needs between them: [angle, lean (x, z), chord (x, z), ridge 0..1, whose flank]"""
+    n = len(C); a, lean, sp, up = C.T; at = lambda q: A([np.sin(q), np.cos(q)]); D = [at(q) * l + A([np.cos(q), -np.sin(q)]) * e * .016 for q, l, e in zip(a, lean, sp)]; o = []
+    for i in range(n):
+        j = (i + 1) % n; b = a[j] + (TAU if j == 0 else 0); m = max(1, int(np.ceil((b - a[i]) / step - .2)))
+        for q in range(m): u = q / m; o.append((a[i] + (b - a[i]) * u, *(D[i] * (1 - u) + D[j] * u), *(at(a[i]) * (1 - u) + at(b) * u), up[i] * (1 - u) + up[j] * u, i))
+    return A(o)
+def fall(W, R, d, H):
+    """the cloth at the depths d (columns, rows) under the edge: round where it begins, flat from fold to fold lower down"""
+    a = W[:, 0]; rim = np.stack([np.sin(a), np.cos(a)], -1); k = ss(0, 2.6, d)[..., None]; xz = (rim[:, None] * (1 - k) + W[:, None, 3:5] * k) * R + W[:, None, 1:3] * d[..., None]; return np.stack([xz[..., 0], H - d, xz[..., 1]], -1)
+def corner(a, S, q=0.0): return S / np.maximum(np.abs(np.cos(a + q)), np.abs(np.sin(a + q))) - S          # (a square of half width S: how much longer it is in the direction a than across its middle)
+def planes_of(nu, nv, wrap, side, seed=0, own=None):
+    """which plane a triangle of the sheet belongs to: from edge to hem it is ONE for every flank (side: is this quad on a hanging part? own: whose flank a column is in)"""
     q = []; free = 10000
     for i in range(nu if wrap else nu - 1):
         for j in range(nv - 1):
-            for h in (0, 1): free += 1; q.append(i if side(i, j) else free)
+            for h in (0, 1): free += 1; q.append((i if own is None else own[i]) if side(i, j) else free)
     return np.unique(q, return_inverse=True)[1].reshape(-1)
 def flat3(xz, y): return np.stack([xz[:, 0], np.broadcast_to(y, len(xz)), xz[:, 1]], -1)
-def topper(seed, K=12, S=12.3, R=7.0, H=10.9):
-    a, o, up, P, D, rs = lines(K, seed, R); ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.clip((ext - R) * 1.04, .6, 8.2) + np.where(up > 0, .2 + .55 * o, -.55 - .5 * rs.random(len(a))); n = np.stack([np.sin(a), np.cos(a)], -1)
-    return sheet(np.stack([flat3(n * .05, H + .17), flat3(n * (R * .97), H + .17), flat3(P * .996, H + .11), flat3(P + D * .1, H - .1), flat3(P + D * hang[:, None], H - hang)], 1), True, (0, -40, 0))
-def skirt(seed, K=12, R=7.0, H=10.9):
-    a, o, up, P, D, rs = lines(K, seed, R); k = 1 - .19 / (R + .3); return sheet(np.stack([flat3((P + D * .4) * k, H - .4), flat3((P + D * (H - .1)) * k, .1 + np.where(up > 0, 0, .28))], 1), True, (0, 0, 0))
 CREAM, DUSK, HEM = 0xfde2ae, 0xd49a80, 0xe0ac94          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
-def dusk(up, nv, j0=0): return np.where(np.arange(nv) < j0, 1, np.where(up[:, None] > 0, 1.06, .74)).reshape(-1)          # a fold is light at its ridge and sinks into dusk down in its valley
-def white(m, seed, fold): return draped(m, CREAM, DUSK, HEM, 1.6, 10.6, seed, plane=planes_of(len(m[0]) // 5, 5, True, lambda i, j: j == 3, seed), deep=dusk(fold[:, 2], 5, 3))
-def crimson(m, seed, fold): return draped(m, 0xe04a5c, 0x80183a, 0x9a5a70, .2, 7.5, seed, wide=.5, tone=.10, plane=planes_of(len(m[0]) // 2, 2, True, lambda i, j: True, seed), deep=dusk(fold[:, 2], 2))
-def laid(K, seed, tint): F = folds(K, seed); return [crimson(skirt(seed, K), seed, F), white(topper(seed, K), tint, F)]
+def laid(seed, tint, full=True, R=7.0, H=11.0):
+    W = around(pleats(seed, full), .23 if full else .40); a, up, own = W[:, 0], W[:, 5], W[:, 6].astype(int); n = len(W); rim = np.stack([np.sin(a), np.cos(a)], -1)
+    hang = 4.5 + corner(a, 11.5) * .62 + .22 * up - .12; hem = (1 - .13 / hang) if full else None; t = np.stack([0 * a, .36 + 0 * a, *([hem] if full else []), 1 + 0 * a], 1); G = np.concatenate([np.stack([flat3(rim * .05, H + .07), flat3(rim * (R * .968), H + .07)], 1), fall(W, R, t * hang[:, None], H)], 1); nv = G.shape[1]
+    dk = 1 + np.where(up[:, None] > .5, .06, -.30) * np.clip(t * 1.6, 0, 1); dk[:, 0] = 1.12; dk[:, -1] *= 1.32 if full else 1; white = draped(sheet(G, True, (0, -40, 0)), CREAM, DUSK, HEM, 1.6, 10.6, tint, wide=.2, plane=planes_of(n, nv, True, lambda i, j: j >= 2, tint, own), deep=np.concatenate([np.ones((n, 2)), dk], 1).reshape(-1))
+    fell = 6.7 + corner(a, 13.7, PI / 4) * .40 + .15 * up - .1; t = np.stack([.44 + 0 * a, .74 + 0 * a, 1 + 0 * a] if full else [.44 + 0 * a, 1 + 0 * a], 1); G = fall(W, R - .2, t * fell[:, None], H); nv = G.shape[1]
+    crimson = draped(sheet(G, True, (0, 0, 0)), 0xe04a5c, 0x80183a, 0x9a5a70, .6, 7.5, seed, wide=.32, tone=.10, plane=planes_of(n, nv, True, lambda i, j: True, seed, own), deep=np.repeat(np.where(up > .5, 1.06, .74), nv))
+    leg = lathe([(.30, 0), (.40, .3), (.24, .9), (.34, 6.4), (.5, 10.6)] if full else [(.36, 0), (.44, 10.6)], 5 if full else 3); legs = join([move(leg, (np.sin(q) * 4.7, 0, np.cos(q) * 4.7), (0, q, 0)) for q in np.arange(4) * PI / 2 + .4])
+    return [crimson, white, walnut(legs, 0x24100c, 0x4a2618)]
 @thing('rtable')
-def rtable(): return laid(12, 1, 1)
+def rtable(): return laid(1, 1)
 @thing('rtable2')
-def rtable2(): return laid(12, 4, 5)
+def rtable2(): return laid(4, 5)
 @thing('rtableS')
-def rtableS(): return laid(8, 2, 3)
+def rtableS(): return laid(2, 3, False)
 @thing('longcloth')
 def longcloth():
-    """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.4 to 5 down the long sides, open at the ends. Its folds as those of the round ones: a broad flank, a ridge, a steep flank"""
+    """the cloth of the long table: 14.4 wide, 79.6 long, 11 high; it hangs 3.6 to 5.4 down the long sides, open at the ends. Its folds as those of the round ones: nothing in the straight edge, open at the hem, every few of them a long point"""
     G = []; pl = []; dk = []
     for s in (-1, 1):
-        rs = np.random.default_rng(3 + s); K = 17; w = rs.choice([.6, .8, 1.0, 1.4, 1.8], K); w = w / w.sum() * 79.6; end = np.cumsum(w) - 39.8; L = [(-39.8, .3, 0)]
-        for i in range(K - 1): d = .13 + .08 * rs.random(); o = rs.uniform(.5, 1); L += [(end[i] - d, o, 1), (end[i] + d, o, 1), (end[i] + w[i + 1] * (rs.uniform(.16, .30) if rs.random() < .62 else rs.uniform(.58, .74)), rs.uniform(0, .12), 0)]
-        L.append((39.8, .3, 0)); z, o, up = A(L).T; hang = 4.0 + .5 * np.sin(z * .23 + s) + np.where(up > 0, .1 + .5 * o * rs.random(len(z)), -.1 - rs.uniform(0, .5, len(z))); lean = .022 + .05 * o; lean[2::3] = lean[1:-1:3]
-        P = np.stack([s * (7.2 + .10 + .50 * o), z], -1); D = valleys(P, np.stack([s * lean, 0 * z], -1), up, False)
-        G.append(sheet(np.stack([flat3(np.stack([0 * z, z], -1), 11.06), flat3(np.stack([s * 6.7 + 0 * z, z], -1), 11.06), flat3(P * [.997, 1], 11.0), flat3(P + D * .1, 10.8), flat3(P + D * hang[:, None], 11.0 - hang)], 1), out=(0, -400, 0))); pl.append(planes_of(len(z), 5, False, lambda i, j: j == 3, 7) + 100000 * (s > 0)); dk.append(dusk(up, 5, 3))
-    v = np.concatenate([G[0][0], G[1][0]]); f = np.concatenate([G[0][1], G[1][1] + len(G[0][0])]); return [draped((v, f), CREAM, DUSK, HEM, 6.4, 10.9, 7, side=1, plane=np.unique(np.concatenate(pl), return_inverse=True)[1].reshape(-1), deep=np.concatenate(dk))]
+        rs = np.random.default_rng(3 + s); K = 15; w = rs.choice([.7, .9, 1.1, 1.5, 1.9], K); w = w / w.sum() * 79.6; end = np.cumsum(w) - 39.8; L = [(-39.8, .02, 0, 0, 3.9)]
+        for i in range(K - 1):
+            big = i % 3 == 1; l = rs.uniform(.13, .17) if big else rs.uniform(.06, .10); h = rs.uniform(4.9, 5.4) if big else rs.uniform(4.0, 4.5); d = .10 + .05 * rs.random()
+            L += [(end[i] - d, l, -1, 1, h), (end[i] + d, l, 1, 1, h), (end[i] + w[i + 1] * (rs.uniform(.2, .34) if rs.random() < .6 else rs.uniform(.66, .8)), rs.uniform(-.03, 0), 0, 0, rs.uniform(3.6, 4.0))]
+        L.append((39.8, .02, 0, 0, 3.9)); z, lean, sp, up, hang = A(L).T; n = len(z); t = np.stack([0 * z, .36 + 0 * z, 1 - .13 / hang, 1 + 0 * z], 1); d = t * hang[:, None]
+        H = np.stack([s * (7.2 + lean[:, None] * d), 11.0 - d, z[:, None] + (sp * .03)[:, None] * d], -1); G.append(sheet(np.concatenate([np.stack([flat3(np.stack([0 * z, z], -1), 11.06), flat3(np.stack([s * 6.95 + 0 * z, z], -1), 11.06)], 1), H], 1), out=(0, -400, 0)))
+        pl.append(planes_of(n, 6, False, lambda i, j: j >= 2, 7) + 100000 * (s > 0)); k = 1 + np.where(up[:, None] > .5, .06, -.30) * np.clip(t * 1.6, 0, 1); k[:, 0] = 1.12; k[:, -1] *= 1.32; dk.append(np.concatenate([np.ones((n, 2)), k], 1).reshape(-1))
+    v = np.concatenate([G[0][0], G[1][0]]); f = np.concatenate([G[0][1], G[1][1] + len(G[0][0])]); return [draped((v, f), CREAM, DUSK, HEM, 6.0, 10.9, 7, wide=.2, side=1, plane=np.unique(np.concatenate(pl), return_inverse=True)[1].reshape(-1), deep=np.concatenate(dk))]
 @thing('runner')
 def runner():
     """a red runner down the long table, 3.4 wide, 79 long, gold along its edges"""

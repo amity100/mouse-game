@@ -661,7 +661,7 @@ export function buildStory(game) {
     },
     // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
     onCam(g, c, cam) {
-      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.lift = k; cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; }
+      if (LS.fromTut) { const k = 1 - smooth((c.s - (g.app.camera.aspect > 1 ? 4.5 : 12)) / 9); cam.lift = k; cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; }
       // (the climb: while he waits on a step the lens swings round to his right, low, so the step, the next one and the man coming
       // up behind him are all in the picture; it comes back as he lands on the table)
       const K = smooth(CL.lensK); if (K > 0.001) { const L = CL.LENS; cam.yaw += L.yaw * K; cam.dist = lerp(cam.dist, L.dist, K); cam.height = lerp(cam.height, L.height, K); cam.lookY = lerp(cam.lookY, L.lookY, K); cam.ahead = lerp(cam.ahead, L.ahead, K); cam.follow = lerp(cam.follow, 0, K); }

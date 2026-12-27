@@ -547,7 +547,8 @@ export function buildDiningSet(game, X = {}) {
     /** a loose chair anywhere (x, z, heading) */
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
-    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
+    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0);          // (its four legs are the cloth model's)
+      b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
       { // a checked cloth over it, laid askew: it lies in soft creases, its four corners hang down over the edge in a fold; small checks as they are woven, a pale hem all round
         const N = 24, w = 0.6, y0 = T.TABLE_H + 0.36, R1 = T.R + 0.05, ca = Math.cos(0.42), sa = Math.sin(0.42), at = (i, j) => {
           const p = (i - N / 2) * w, r = (j - N / 2) * w, u = p * ca - r * sa, v = p * sa + r * ca, q = Math.hypot(u, v), o = Math.max(0, q - R1), k = q > 1e-4 ? (Math.min(q, R1) + o * 0.2) / q : 1, in_ = 1 - Math.min(1, o * 2);

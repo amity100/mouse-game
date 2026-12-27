@@ -69,7 +69,8 @@ export class Director {
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.38, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     if (k.aim) { this.wantTgt.x += rxh * k.aim; this.wantTgt.z += rzh * k.aim; }          // (looks a little to one side: at somebody else who belongs in the picture)
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
-    this.lim = Math.max(0.52, k.lim || 0); this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
+    this.lim = Math.max(0.52, k.lim || 0); this.wantFov = k.fovH + (this.cam.aspect > 1 ? 14 * (k.lift || 0) : 0);          // (a wide screen, the lens high over something: it opens, so that one still sees where he runs and not only the floor)
+    this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
     this.lift = k.lift || 0; k.lift = 0; this.handWant = 1.25; this.rigged = true; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
   }
   /** a low lens would run through what he has just jumped or run round: how high above his floor it has to be here to pass over it (0: nothing in its way) */

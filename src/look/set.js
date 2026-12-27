@@ -9,7 +9,7 @@
 // furniture and characters), a violet sky fill and three roaming practicals, so the characters stand in the same light.
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
-import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
+import { KSTONE, KMASON, KARCH, blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, Steam, Blobs, emberWall, backdrops, goldCards } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { drawers, door, bay, gable, frame as posts } from './cabinet.js';
@@ -37,7 +37,7 @@ export const MOOD = {
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
 // the stone of this kitchen: rose, umber and peach, every block its own tone (light ones beside dark ones - an even grey wall is a backdrop, not a wall)
-const KSTONE = [0x8c6a5a, 0x6c5254, 0xa8826a, 0x5a464c, 0x7e6052], KMASON = [0x9c7862, 0x775a52, 0xba947a, 0x625050, 0x8c6a5a, 0xc8a284, 0x6e5456, 0xa8826c], KARCH = [0xae8a72, 0x947060, 0xc4a084, 0x866660, 0xa27e68], KSILL = 0xa8856e, KSILL_D = 0x80624f;
+const KSILL = 0xa8856e, KSILL_D = 0x80624f;
 const WWIN = [-59.5, -42.5, -25, -8, 9].map((z) => ({ uc: z, hw: 6.2, sill: 19, vA: 36.5 }));
 const EWIN = [-25, 4].map((z) => ({ uc: z, hw: 7, sill: 20, vA: 34.5 }));
 const NWIN = [{ uc: -88, hw: 8, sill: 20, vA: 33 }];
@@ -209,7 +209,7 @@ export function buildSet(M = MOOD) {
   }
   for (const x of BEAMS) {
     for (let j = 0; j < 6; j++) sh.add(GEO.cbox(4.4, 5.6, 17.4, 0.5), { pos: [x, 41.3 + 0.3 * Math.sin(x + j), R.z0 + 8.67 + j * 17.33], rot: [0, 0, 0.03 * Math.sin(x * 2 + j)], c: WOOD_D, c2: 0x5a3a22, r: 0.85, tone: 0.2, jit: 0.3 });
-    for (const z of [R.z0 + 1.1, R.z1 - 1.1]) sh.add(GEO.cbox(5.4, 4.2, 2.4, 0.4), { pos: [x, 36.6, z], c: STONE[(rd() * 5) | 0], r: 0.9, tone: 0.14, jit: 0.15 });      // stone corbels under the beam ends
+    for (const z of [R.z0 + 1.1, R.z1 - 1.1]) sh.add(GEO.cbox(5.4, 4.2, 2.4, 0.4), { pos: [x, 36.6, z], c: KSTONE[(rd() * 5) | 0], r: 0.9, tone: 0.14, jit: 0.15 });      // stone corbels under the beam ends
   }
   sh.face = IN;
 
@@ -268,7 +268,7 @@ export function buildSet(M = MOOD) {
     sh.quad([xa, 41, LZ - 4.6], [xb, 41, LZ - 4.6], [xb, 50, LZ - 10.4], [xa, 50, LZ - 10.4], { c: [0xaa9c88, 0x9e9080, 0xb4a690][(k + 1) % 3], r: 0.95, tone: 0.12, face: [0, 30, 200] });
     sh.quad([xa, 32.1, HZ0 + 0.6], [xb, 32.1, HZ0 + 0.6], [xb, 32.1, LZ + 1.2], [xa, 32.1, LZ + 1.2], { c: 0x3a2620, tone: 0.1, face: [0, -1e4, -70] });
   }
-  for (const [x, s] of [[hx0 - 1, -1], [hx1 + 0.75, 1]]) { sh.quad([x, 32.2, LZ + 1.2], [x, 50, LZ - 10.4], [x, 50, R.z0], [x, 32.2, R.z0], { c: 0x6f5a4a, r: 0.95, tone: 0.12, face: [x + s * 200, 40, -70] }); sm.add(GEO.cbox(2.4, 3.2, 12, 0.4), { pos: [x + s * 0.2, 28.2, HZ0 + 6], c: STONE[2], r: 0.9, tone: 0.16, jit: 0.2 }); }
+  for (const [x, s] of [[hx0 - 1, -1], [hx1 + 0.75, 1]]) { sh.quad([x, 32.2, LZ + 1.2], [x, 50, LZ - 10.4], [x, 50, R.z0], [x, 32.2, R.z0], { c: 0x6f5a4a, r: 0.95, tone: 0.12, face: [x + s * 200, 40, -70] }); sm.add(GEO.cbox(2.4, 3.2, 12, 0.4), { pos: [x + s * 0.2, 28.2, HZ0 + 6], c: KSTONE[2], r: 0.9, tone: 0.16, jit: 0.2 }); }
   for (let x = hx0 + 2; x < hx1 - 2; x += 3.3) { const k = rd(), xx = x + (rd() - 0.5) * 0.8; if (k < 0.45) pan(sm, xx, 29.7, LZ - 0.4, 1.3 + rd() * 0.5, (Math.sin(xx * 9.7) > 0 ? -0.75 : 0.75) + (rd() - 0.5) * 0.9, 2.0 + rd()); else if (k < 0.65) ladle(sm, xx, 29.7, LZ - 0.4); else if (k < 0.8) braid(sm, xx, 29.7, LZ - 0.4, 5); else if (k < 0.92) chilli(sm, xx, 29.7, LZ - 0.4, 10); }
   bake.push({ p: [-30, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [10, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [50, 24, HC + 3], c: warm, k: 0.5, rad: 22 });
 
@@ -400,7 +400,7 @@ export function buildSet(M = MOOD) {
   // ------------------------------------------------------------------ west end: the copper cauldron on its embers, barrels and sacks under the windows, the delivery corner
   {
     const C = CAUL; big.push([C.x, 0, C.z], null, C.k); sm.push([C.x, 0, C.z], null, C.k);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2; big.add(GEO.cbox(3.6, 2.0 + 0.5 * rd(), 2.2, 0.4), { pos: [Math.cos(a) * 6.0, 1.0, Math.sin(a) * 6.0], rot: [0, -a + 1.57, 0], c: STONE[(rd() * 5) | 0], r: 0.85, tone: 0.14, jit: 0.2 }); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2; big.add(GEO.cbox(3.6, 2.0 + 0.5 * rd(), 2.2, 0.4), { pos: [Math.cos(a) * 6.0, 1.0, Math.sin(a) * 6.0], rot: [0, -a + 1.57, 0], c: KSTONE[(rd() * 5) | 0], r: 0.85, tone: 0.14, jit: 0.2 }); }
     sm.add(GEO.cyl(5.0, 5.0, 0.5, 9), { pos: [0, 0.6, 0], c: 0xff5a1a, e: 2.2, tone: 0.5, pair: false, jit: 0.2 });
     big.put('cauldron', { rot: [0, 0.62, 0] });
     for (let i = 0; i < 3; i++) sm.add(GEO.box(0.9, 2.6, 0.9), { pos: [Math.cos(i * 2.09 + 0.5) * 4.6, 1.4, Math.sin(i * 2.09 + 0.5) * 4.6], ...IRON });
@@ -440,6 +440,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ pendant lamps over the aisles; garlic and chillies from the beams
   for (const [z, x0] of [[L.aisleN, -84], [L.aisleS, -70], [L.aisleP, -84]]) for (let i = 0; i < 6; i++) { const x = x0 + i * 28; lampAt(lp, x, 31, z, vaultY(x), { copper: (i + (z > -30 ? 1 : 0)) % 3 !== 0 }); }
+  lampAt(lp, -94, 31, -41.5, vaultY(-94), { copper: true });          // the aisle under the great windows: the chase comes up it straight at the lens - he and the man behind him stand in warm light there, on a floor that shines (art/targets/p5)
   for (let i = 0; i < 5; i++) { const x = -44 + i * 23; lampAt(lp, x, 32.5, L.tableZ + (i % 2 ? 1.2 : -0.8), vaultY(x), { copper: i % 2 === 0, k: 0.62, cone: 0.55 }); }          // over the big table
   for (const x of BEAMS) for (const z of [L.aisleP + 4.5, L.aisleS + 4.5, L.aisleN + 3.5, 12]) { const k = rd(); if (k < 0.4) braid(sm, x + 2.4, 38.2, z, 7); else if (k < 0.75) chilli(sm, x - 2.4, 38.2, z, 15); else { braid(sm, x + 2.4, 38.2, z, 6); chilli(sm, x + 2.4, 38.2, z + 2.5, 12); } }
 
@@ -455,12 +456,12 @@ export function buildSet(M = MOOD) {
     co.face = FC;
     wall(co, cw, Z0, K.z1, not(CWIN), 81, K.h, 3.2, 12); wall(co, ce, Z0, K.z1, not(CEIN), 83, K.h, 3.2, 12);
     for (const [m, l, k, sx] of [[cw, CWIN, 'cwest', 1], [ce, CEIN, 'ceast', -1]]) l.forEach((w, i) => {            // the last light falls across the corridor
-      arch(co, m, w, { ring: 3.0, depth: 4, proud: 0.7, pal: STONE, n: 9, seed: 91 + i + (sx < 0 ? 4 : 0) }); frame(m, w, co, -2.6); co.add(GEO.cbox(5.4, 1.2, w.hw * 2 + 4.4, 0.35), { pos: m(w.uc, w.sill - 0.6, -0.9), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
+      arch(co, m, w, { ring: 3.0, depth: 4, proud: 0.7, pal: KARCH, n: 9, seed: 91 + i + (sx < 0 ? 4 : 0) }); frame(m, w, co, -2.6); co.add(GEO.cbox(5.4, 1.2, w.hw * 2 + 4.4, 0.35), { pos: m(w.uc, w.sill - 0.6, -0.9), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
       ovenWin('corridor', k, m(w.uc - w.hw, w.sill, -4.2), m(w.uc + w.hw, w.vA + w.hw, -3.4)); wet.push({ p: m(w.uc, w.vA - 2, -2), r: 5, c: lin(sx > 0 ? 0xffb890 : 0xa8a4ff, 1.4) });
       const S = M.sun, sl = Math.hypot(...S), T = S.map((c) => -c / sl); if (sx > 0) for (let j = 0; j < 2; j++) { const y0 = w.sill + 5 + j * 7; rays.ray([K.x0 + 0.5, y0, w.uc + (j ? 1.6 : -1.6)], T.map((c) => c * Math.min(y0 / -T[1], 26 / T[0]) * 0.98), 3.6, 6 + j, M.rayCol, M.rayK * (1.3 - 0.3 * j), true); }
     });
     for (const [x, d] of [[DOORA.uc - 11.2, 0], [DOORA.uc + 11.2, 0]]) lanternAt(co, x, 20.5, Z0 + 0.4, d, 1, 1.15, 'corr');            // two lanterns by the kitchen's door
-    wall(co, cn, K.x0, K.x1, not([DOORA]), 85, K.h, 3.2, 12); arch(co, cn, DOORA, { ring: 3.2, depth: 0.3, proud: 0.3, pal: STONE, n: 9, seed: 67 });
+    wall(co, cn, K.x0, K.x1, not([DOORA]), 85, K.h, 3.2, 12); arch(co, cn, DOORA, { ring: 3.2, depth: 0.3, proud: 0.3, pal: KARCH, n: 9, seed: 67 });
     const keepS = () => (u, v) => !(u > K.x0 + 3 && u < K.x1 - 3 && v < 30.6); wall(co, cs, K.x0, K.x1, keepS, 87, K.h, 3.2, 12);
     co.add(GEO.cbox(22.6, 2.6, 2.4, 0.4), { pos: [62, 31.6, K.z1 - 0.6], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.2 });
     for (const x of [K.x0 + 2.2, K.x1 - 2.2]) co.add(GEO.cbox(1.8, 30.4, 2.2, 0.3), { pos: [x, 15.2, K.z1 - 0.6], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.15 });
