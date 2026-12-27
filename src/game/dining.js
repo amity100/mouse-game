@@ -66,14 +66,14 @@ export function buildDining(game, X = {}) {
     elder: add('elder', C.elder(), { seat: seatsBy('elder')[0], vis: [-1, 130] }),
     wCross: add('wCross', C.waiterR(), { vis: [-1, 60], full: [-1, 40] }),
     // (v39) the feet: people on errands of their own. cplM and stepL are the two who nearly tread on him
-    cplM: add('cplM', suit('gent', 0x23324f, 0x1b1d24, 0x2a1e18, 0xe6b494, 1.02), { vis: [-1, 125], full: [-1, 110] }), cplN: add('cplN', C.nonna(), { vis: [-1, 110], full: [-1, 90] }),
+    cplM: add('cplM', suit('gent', 0x23324f, 0x2e2123, 0x2a1e18, 0xe6b494, 1.02), { vis: [-1, 125], full: [-1, 110] }), cplN: add('cplN', C.nonna(), { vis: [-1, 110], full: [-1, 90] }),
     wTray: add('wTray', C.waiterT(), { vis: [-1, 105], full: [-1, 100] }), wGirl: add('wGirl', C.waitress(), { vis: [-1, 118], full: [-1, 100] }),
-    stepL: add('stepL', dress(0x2a4a8a, 0x243f76, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
+    stepL: add('stepL', dress(0x2e5a5c, 0x274e50, 0x4a2c16, 0xf0c9b0, 0.95), { vis: [-1, 110], full: [-1, 100] }),
     push1: add('push1', suit('waiter', 0x5a3a26, 0x2b2622, 0x15100d, 0xcc9773, 0.98), { seat: push[0], vis: [40, 260], full: [95, 195] }),
-    push2: add('push2', suit('cookC', 0x4a4e58, 0x2b2d35, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
+    push2: add('push2', suit('cookC', 0x4a4e58, 0x322628, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
     baby: add('baby', Object.assign(C.baby(), { near: 2.4 }), { baby: true, vis: [100, 1e9], full: [100, 1e9] }),
     mother: add('mother', dress(0xd8a030, 0xc89028, 0x1d1310, 0xedc2a2, 0.94), { seat: seatsBy('mother')[0], vis: [150, 1e9], full: [S_T1 - 12, 1e9] }),
-    father: add('father', suit('gent', 0x2a2c34, 0x1b1d24, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
+    father: add('father', suit('gent', 0x2a2c34, 0x2e2123, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
     stA: add('stA', suit('handA', 0x3a4a3a, 0x2a2622, 0x1b1310, 0xcf9a78, 1.06, { headScale: 1.12 }), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     wDrop: add('wDrop', C.waiterS(), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     sit1: add('sit1', dress(0x6a2a5a, 0x5a224c, 0x23150e, 0xe6b494, 0.92), { seat: sit[0], vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }), sit2: add('sit2', suit('elder', 0x8a7a5a, 0x4a3a2c, 0xb4b1ac, 0xd9a58c, 0.98), { seat: sit[1], vis: [S_T1 - 2, 1e9] }),
@@ -85,7 +85,7 @@ export function buildDining(game, X = {}) {
     pan2: add('pan2', dress(0x46c2a8, 0x3aa690, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
-  const cloche = fmesh((b) => b.put('cloche', { seed: 3, metal: 0.6, tint: 0xffffff }), { shadow: false }); G.add(cloche);
+  const cloche = fmesh((b) => b.put('cloche', { seed: 3, k: 0.86 }), { shadow: false }); G.add(cloche);
   const BX = 20, BZ = 520;      // (where the small things are built: their baked light is the uproar's corner)
   const tray1 = SET.dyn.tray(AN.aisle.x, 0, 370), tray2 = SET.dyn.tray(BX, 0, BZ);
   const trayG = SET.dyn.tray(AN.aisle.x, 0, 372), wineG = [SET.dyn.glass(AN.aisle.x, 0, 372, true), SET.dyn.glass(AN.aisle.x, 0, 374, true)];

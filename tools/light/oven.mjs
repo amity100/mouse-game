@@ -9,24 +9,25 @@ const f32 = (f) => { const b = fs.readFileSync(dir + f); return new Float32Array
 const P = f32('tri.pos'), FL = u32('tri.fl'), meshes = JSON.parse(fs.readFileSync(dir + 'meshes.json')), { lights, portals } = JSON.parse(fs.readFileSync(dir + 'lights.json'));
 
 // ---------------------------------------------------------------- who receives light: every corner of the big things, every facet of the small ones
-const pts = [], list = [];
+const pts = [], alt = [], list = [];          // (alt: three other places on the same facet, for a point that lies hidden under something: a hoop round a barrel)
 const triN = (t) => { const o = t * 9, ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2], bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2]; const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], l = Math.hypot(...n) || 1; return n.map((v) => v / l); };
 for (const m of meshes) {
   if (m.kind === 'floor') continue; const tri = PL.perTri.test(m.name), t0 = m.at / 3, nt = m.n / 3, rec = { key: m.set + ':' + m.name, n: m.n, t0, tri, idx: new Uint32Array(tri ? nt : m.n) };
   const seen = new Map();
   for (let t = 0; t < nt; t++) {
     const T = t0 + t, n = triN(T), two = (FL[T] & 2) ? 2 : 1, o = T * 9, c = [(P[o] + P[o + 3] + P[o + 6]) / 3, (P[o + 1] + P[o + 4] + P[o + 7]) / 3, (P[o + 2] + P[o + 5] + P[o + 8]) / 3];
-    if (tri) { rec.idx[t] = pts.length / 6; pts.push(...c, n[0] * two, n[1] * two, n[2] * two); continue; }
+    const mixTo = (k, w) => [0, 1, 2].map((q) => c[q] + (P[o + k * 3 + q] - c[q]) * w), f8 = FL[T] & 8 ? 0.6 : 0, offN = (q) => [q[0] + n[0] * f8, q[1] + n[1] * f8, q[2] + n[2] * f8];
+    if (tri) { rec.idx[t] = pts.length / 6; pts.push(...c, n[0] * two, n[1] * two, n[2] * two); for (let k = 0; k < 3; k++) alt.push(...mixTo(k, 0.55)); continue; }
     for (let k = 0; k < 3; k++) {
       const x = P[o + k * 3], y = P[o + k * 3 + 1], z = P[o + k * 3 + 2], id = Math.round(x * 20) + ',' + Math.round(y * 20) + ',' + Math.round(z * 20) + ',' + Math.round(n[0] * 6) + ',' + Math.round(n[1] * 6) + ',' + Math.round(n[2] * 6);
       let i = seen.get(id);
-      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d, f = FL[T] & 8 ? 0.6 : 0; pts.push(x + (c[0] - x) * s + n[0] * f, y + (c[1] - y) * s + n[1] * f, z + (c[2] - z) * s + n[2] * f, n[0] * two, n[1] * two, n[2] * two); }          // (a little towards the middle: a corner that touches the next wall is not black)
+      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d, f = FL[T] & 8 ? 0.6 : 0; pts.push(x + (c[0] - x) * s + n[0] * f, y + (c[1] - y) * s + n[1] * f, z + (c[2] - z) * s + n[2] * f, n[0] * two, n[1] * two, n[2] * two); alt.push(...offN(mixTo(k, 0.62)), ...offN(mixTo(k, 0.3)), ...offN(c)); }          // (a little towards the middle: a corner that touches the next wall is not black)
       rec.idx[t * 3 + k] = i;
     }
   }
   list.push(rec);
 }
-fs.writeFileSync(dir + 'pts', new Float32Array(pts));
+fs.writeFileSync(dir + 'pts', new Float32Array(pts)); fs.writeFileSync(dir + 'alt', new Float32Array(alt));
 
 // ---------------------------------------------------------------- the scene file
 const v = (a) => a.map((x) => (+x).toFixed(5)).join(' '), L = [], G = PL.grid, k = Q[4];

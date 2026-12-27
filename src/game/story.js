@@ -191,18 +191,20 @@ const LESSON_PROPS = {
   // before; low enough for the lens, which rises over it (LIFT), to pass well above it. Under it he shows through (the see-through rat).
   trolley: (b, load) => {
     const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 6.6, TOP = S2 + 0.8, P = 0.32;
-    const STEEL = { color: 0x666d75, metal: 0.8, rough: 0.5, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
+    const IRONW = { color: 0x2c2628, color2: 0x4c4244, metal: 0.7, rough: 0.42, tone: 0.14, mat: 'iron' }, BRASS = { color: 0x9a6a2c, color2: 0xd8a650, metal: 0.92, rough: 0.28, tone: 0.12, mat: 'plain' }, DARK = { color: 0x2a2426, rough: 0.6, tone: 0.15, mat: 'plain' }, STEEL = BRASS;
+    const WOODS = [[0x7a4524, 0x9c6236], [0x8a5230, 0xaa6e40], [0x6e3e20, 0x92582f]], board = (w, h, d, at, k, rot) => b.fadd(F.box(w, h, d), { pos: at, rot, color: WOODS[k % 3][0], color2: WOODS[k % 3][1], rough: 0.55, tone: 0.16, jit: 0.03, mat: 'wood' });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = sx * (LX - P), pz = sz * (WZ - P);
-      b.add(F.cyl(0.27, 0.27, TOP - 1.05, 8), { pos: [px, 1.05 + (TOP - 1.05) / 2, pz], ...STEEL });      // a post
-      b.add(F.cyl(0.44, 0.44, 0.44, 8), { pos: [px, TOP + 0.1, pz], ...DARK });      // (its round rubber bumper)
-      b.add(F.box(0.6, 0.42, 0.6), { pos: [px, 1.12, pz], ...STEEL });      // (the castor's swivel plate and fork)
+      b.fadd(F.box(0.56, TOP - 1.2, 0.56), { pos: [px, 1.2 + (TOP - 1.2) / 2, pz], color: 0x5c3218, color2: 0x86502a, rough: 0.6, tone: 0.18, mat: 'wood' });      // a post of old walnut ...
+      b.fadd(F.cyl(0.2, 0.34, 0.3, 8), { pos: [px, TOP + 0.12, pz], ...BRASS }); b.fadd(F.ico(0.3, 1), { pos: [px, TOP + 0.44, pz], ...BRASS });      // ... with a turned brass knob
+      for (const y of [S1 + 0.1, S2 + 0.1]) b.fadd(F.box(0.68, 0.5, 0.68), { pos: [px, y, pz], ...BRASS });      // (brass shoes where the shelves sit)
+      b.fadd(F.box(0.6, 0.34, 0.6), { pos: [px, 1.1, pz], ...IRONW });      // (the castor's fork)
       b.push([px, 0.62, pz], [0, 0.35 * sx * sz, 0]); PR.wheel(b, 0.62, 0.46); b.pop();
     }
-    for (const y of [S1, S2]) {      // each tray a sheet with its edges turned up
-      b.add(F.box(LX * 2, 0.16, WZ * 2), { pos: [0, y + 0.08, 0], ...STEEL });
-      for (const sz of [-1, 1]) b.add(F.box(LX * 2, 0.62, 0.12), { pos: [0, y + 0.39, sz * (WZ - 0.06)], ...STEEL });
-      for (const sx of [-1, 1]) b.add(F.box(0.12, 0.62, WZ * 2), { pos: [sx * (LX - 0.06), y + 0.39, 0], ...STEEL });
+    for (const y of [S1, S2]) {      // each shelf: worn boards in a frame, a brass rail round it so that nothing slides off
+      for (let i = 0; i < 4; i++) board(LX * 2 - 0.5, 0.2, WZ / 2 - 0.08, [0, y + 0.1, (i - 1.5) * WZ / 2], i + (y > 4 ? 1 : 0));
+      for (const sz of [-1, 1]) { board(LX * 2 - 0.9, 0.44, 0.26, [0, y + 0.12, sz * (WZ - 0.13)], 2); b.fadd(F.cyl(0.1, 0.1, LX * 2 - 1, 6), { pos: [0, y + 0.72, sz * (WZ - 0.16)], rot: [0, 0, Math.PI / 2], ...BRASS }); for (let i = -2; i <= 2; i++) b.fadd(F.cyl(0.07, 0.1, 0.42, 5), { pos: [i * 2.3, y + 0.52, sz * (WZ - 0.16)], ...BRASS }); }
+      for (const sx of [-1, 1]) { board(0.26, 0.44, WZ * 2 - 0.9, [sx * (LX - 0.13), y + 0.12, 0], 2); b.fadd(F.cyl(0.1, 0.1, WZ * 2 - 1, 6), { pos: [sx * (LX - 0.16), y + 0.72, 0], rot: [Math.PI / 2, 0, 0], ...BRASS }); }
     }
     // the push handle: two tubes bent up off the top tray's +x corners, the black grip across them
     for (const sz of [-1, 1]) PR.beam(b, [LX - P, S2 + 0.55, sz * (WZ - 0.62)], [LX + 0.7, TOP + 2.6, sz * (WZ - 0.62)], 0.24, STEEL);

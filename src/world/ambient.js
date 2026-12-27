@@ -1,6 +1,7 @@
 // Living details of the set: burner flames, light shafts, steam, the odd flambé flare.
 import * as THREE from 'three';
 import { P } from '../engine/particles.js';
+import { HAZE } from '../engine/gfx.js';
 import { WET } from '../look/facet.js';
 
 export class Ambient {
@@ -101,6 +102,7 @@ export class Ambient {
       const fx = this.fx, c = Math.min(1, Math.max(0, (cam.z - 28) / 30));
       fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time;
       this.scene.fog.color.lerpColors(this.fogA, this.fogB, c); this.scene.fog.density = M.fog[1] + (M.fogCorr[1] - M.fog[1]) * c;
+      if (M.haze) { const [d, w, h] = M.haze; HAZE.dir.set(d); HAZE.dir[3] = w; for (let i = 0; i < 3; i++) HAZE.col[i] = h[i] * (1 - c * (M.hazeCorr ?? 1)); } else HAZE.col.fill(0);
       // dust motes drifting in the light round the camera
       this.dustAcc += dt * 9 * k;
       while (this.dustAcc > 1) {

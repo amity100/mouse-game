@@ -1255,9 +1255,9 @@ export function buildStoreroom(game, X) {
       if (t > T_IN * 0.92 && !this.in) { this.in = true; g.audio?.sfx('scurry'); g.fx.dust(GAP.x, 0, GAP.z - 0.8, 4, 2.5, 0.5); }
       mouse.root.visible = t < T_IN + 0.08;
       SET.draught.mat.uniforms.gain.value = smooth((t - T_IN) / 0.4); SET.draught.mat.uniforms.time.value = g.playTime;
-      // the lens: from the room shot, down and round after him as he turns - the sack, and behind it the broken board
+      // the lens: from the room shot, down and round after him as he turns - the sack, and behind it the broken board (on a wide screen it starts low: it goes up over the man who lies there, never through him)
       const k = ease.inOutCubic(clamp(t / 1.2));
-      gA.px = lerp(this.c0.px, GAP.x + 17, k); gA.py = lerp(this.c0.py, 4.6, k); gA.pz = lerp(this.c0.pz, GAP.z - 5.5, k);      // (low by the wall, east of the sack: the boards and the slot past it)
+      gA.px = lerp(this.c0.px, GAP.x + 17, k); gA.py = lerp(this.c0.py, 4.6, k) + Math.max(0, 19 - this.c0.py) * Math.sin(Math.PI * Math.min(1, k * 1.25)); gA.pz = lerp(this.c0.pz, GAP.z - 5.5, k);      // (low by the wall, east of the sack: the boards and the slot past it)
       gA.tx = lerp(this.c0.tx, lerp(mp.x, GAP.x - 1, 0.6), k); gA.ty = lerp(this.c0.ty, 2.6, k); gA.tz = lerp(this.c0.tz, GAP.z - 0.5, k);
       dir.free(gA.px, gA.py, gA.pz, gA.tx, gA.ty, gA.tz, lerp(ROOM.fovH, 40, k), 0, 72);
       g.focusAt(lerp(mp.x, GAP.x, k), 1.5, lerp(mp.z, GAP.z, k));

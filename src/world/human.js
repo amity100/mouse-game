@@ -137,7 +137,7 @@ export class Human {
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
 
     // ---- the eyes: glossy caps; the shader paints iris and pupil where the person is looking
-    const ex = head.meta, ir = ex.iris || {}, iris = opt.iris ?? ir.iris ?? 0x4a2d16; this.eyeMat = makeEyeMaterial({ pair: true, iris, iris2: new THREE.Color(iris).lerp(new THREE.Color(0xb8763c), 0.16).getHex(), irisR: ir.irisR ?? 0.68, pupil: ir.pupil ?? 0.46, sclera: ir.sclera ?? 0xf4eee6, veins: 0.1, env: 0.2, catchSize: 2.8, catchGain: 1.4 });
+    const ex = head.meta, ir = ex.iris || {}, iris = opt.iris ?? ir.iris ?? 0x4a2d16; this.eyeMat = makeEyeMaterial({ pair: true, iris, iris2: new THREE.Color(iris).lerp(new THREE.Color(0xb8763c), 0.16).getHex(), irisR: opt.irisR ?? ir.irisR ?? 0.6, pupil: ir.pupil ?? 0.46, sclera: ir.sclera ?? 0xf4eee6, veins: 0.1, env: 0.2, catchSize: 2.8, catchGain: 1.4 });
     this.eyeMesh = new THREE.Mesh(eyePair(ex.eyes), this.eyeMat); this.eyeMesh.castShadow = false; this.eyeMesh.name = 'eyes'; B.head.add(this.eyeMesh); this.eyes = [{ mat: this.eyeMat, s: 1 }, { mat: this.eyeMat, s: -1 }];
 
     // ---- compatibility handles used by the actors

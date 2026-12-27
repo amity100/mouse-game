@@ -12,6 +12,16 @@ for (const k of ['color_pars_vertex', 'color_pars_fragment']) THREE.ShaderChunk[
   C.normal_pars_vertex += D; C.normal_pars_fragment += D; C.project_vertex += '\n#ifdef FLAT_SHADED\n vFacing = -mvPosition.xyz;\n#endif\n';
   C.normal_fragment_begin = C.normal_fragment_begin.replace('vec3 normal = normalize( cross( fdx, fdy ) );', 'vec3 normal = cross( fdx, fdy ); { float nl = length( normal ); normal = nl > 1e-20 ? normal / nl : normalize( vFacing ); if ( dot( normal, vFacing ) < 0.0 ) normal = -normal; }'); }
 
+// THE AIR (art/targets p3, p4, p5): far things sink into a cool haze, and looking towards the light the haze itself glows. three's one fog colour, plus a warm part round one direction.
+// The two arrays are shared by every material (three clones vectors, but hands arrays of floats on as they are): src/world/ambient.js sets them from the mood of the place.
+export const HAZE = { dir: new Float32Array([0, 0, 1, 4]), col: new Float32Array([0, 0, 0, 0]) };
+{ const C = THREE.ShaderChunk, sw = (k, a, b) => { if (!C[k].includes(a)) throw new Error('haze: ' + k); C[k] = C[k].replace(a, b); };
+  sw('fog_pars_vertex', 'varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogP;'); sw('fog_vertex', 'vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogP = mvPosition.xyz;');
+  sw('fog_pars_fragment', 'varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogP; uniform vec4 hazeDir, hazeCol;');
+  sw('fog_fragment', 'fogColor, fogFactor );', 'fogColor + hazeCol.rgb * pow( max( dot( normalize( vFogP ), ( viewMatrix * vec4( hazeDir.xyz, 0.0 ) ).xyz ), 0.0 ), hazeDir.w ), fogFactor );');
+  for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u?.fogColor) { u.hazeDir = { value: HAZE.dir }; u.hazeCol = { value: HAZE.col }; } }
+  if (typeof window !== 'undefined') window.__HAZE = HAZE; }
+
 const VERT = /* glsl */`
 in vec3 position;
 out vec2 vUv;

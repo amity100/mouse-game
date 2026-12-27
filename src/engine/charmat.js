@@ -175,7 +175,7 @@ diffuseColor.rgb *= uTint;
 }${P ? '\n' + PAINT_REST + `
 if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run down the strand)
 { vec3 before = diffuseColor.rgb; diffuseColor.rgb = paintColour(diffuseColor.rgb); diffuseColor.rgb = mix(before, diffuseColor.rgb, vMisc.w > 0.5 ? 0.35 : vMisc.z > 0.5 ? 1.35 : 1.0); }
-{ vec3 d = diffuseColor.rgb; diffuseColor.rgb = d + uDarkC.rgb * (1.0 - smoothstep(0.0, uDarkC.w, dot(d, vec3(0.3, 0.59, 0.11)))) * (vMisc.z > 0.5 ? 0.25 : 1.0) * (1.0 - vMisc.w); }          // (black cloth is never black: worn, it takes the light - a man's leg beside the lens is a leg, not a hole)
+{ vec3 d = diffuseColor.rgb; diffuseColor.rgb = d + uDarkC.rgb * (1.0 - smoothstep(0.0, uDarkC.w, dot(d, vec3(0.3, 0.59, 0.11)))) * (vMisc.z > 0.5 ? 0.25 : 1.0) * (1.0 - vMisc.w) * mix(1.0, 0.3, smoothstep(uDarkL.x, uDarkL.y, dot(vL0 + uFlC * 0.5 / (1.0 + dot(uFlP.xyz + vViewPosition, uFlP.xyz + vViewPosition) * uFlP.w), vec3(0.3, 0.59, 0.11)))); }          // (black cloth is never black: worn, it takes the light - a man's leg beside the lens is a leg, not a hole)
 { float w = vMisc.w; vec3 d = diffuseColor.rgb; diffuseColor.rgb = mix(d, d * uSkinC.rgb, uSkinC.w * w); }          // (painted skin: peach and orange, never chalk)` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vPbr.x, 0.3, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')

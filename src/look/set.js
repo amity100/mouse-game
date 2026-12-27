@@ -24,7 +24,8 @@ const WH = 50, SB = 15;                                                  // wall
 
 /** every knob of the game's mood in one place: golden hour in the kitchen, a dim cool lantern-lit corridor */
 export const MOOD = {
-  name: 'golden', night: false, bg: 0x2a1a22, fog: [0x3c2830, 0.0023], fogCorr: [0x241f3a, 0.0045],
+  name: 'golden', night: false, bg: 0x2a1a22, fog: [0x534b63, 0.0052], fogCorr: [0x423a55, 0.0058], haze: [[-0.96, 0.27, 0.1], 5, [0.28, 0.16, 0.05]],          // the air: cool and bluish with the distance, golden towards the west windows (p4, p5); the corridor and the storeroom violet (p3)
+ 
   sun: [-0.8, 0.55, 0.22], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
@@ -414,9 +415,16 @@ export function buildSet(M = MOOD) {
       ['veg', -88, 13.2, N], ['onions', -63, 13.2, N, -1], ['tureen', -37, 13.2, N], ['oil', 21, 13.2, N, -1],          // the pass
     ]);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
-    big.add(GEO.box(23.4, 11.2, 6.3), { pos: [-88, 5.6, R.z0 + 3.2], c: 0x57483f, r: 0.95, tone: 0.1, jit: 0, mat: 'plaster' }); for (let i = 0; i < 24; i++) rd();
-    blocks(big, (u, v, d) => [u, v, R.z0 + 6.55 + d], -100, -76, 0, 11.3, { rowH: 3.6, minW: 4, maxW: 7.5, pal: STONE, relief: 0.3, seed: 611 }); for (const s of [-1, 1]) blocks(big, (u, v, d) => [-88 + s * (12 + d), v, u], R.z0, R.z0 + 6.6, 0, 11.3, { rowH: 3.6, minW: 2.6, maxW: 4, pal: STONE, relief: 0.3, seed: 612 + s });
-    backing(big, (u, v, d) => [u, v, R.z0 + 6.55 + d], -100, -76, 0, 11.3, () => true, 4); for (const s of [-1, 1]) backing(big, (u, v, d) => [-88 + s * (12 + d), v, u], R.z0, R.z0 + 6.6, 0, 11.3, () => true, 3.3);          // (the mortar between them, in cells: lit where the light falls, not only at its corners)
+    for (let i = 0; i < 24; i++) rd();
+    {  // two brick-arched niches in it: the firewood for the cauldron, the big copper and the wine
+      const F = (u, v, d) => [u, v, R.z0 + 6.55 + d], N = [-94.1, -81.9].map((uc) => ({ uc, hw: 4.0, sill: 0, vA: 4.3 })), free = (m) => (u, v) => !N.some((a) => inArch(u, v, a, m)), qd = rng(6127), P0 = { rowH: 2.35, minW: 2.2, maxW: 4.6, gap: 0.42, relief: 0.26, pal: STONE };
+      blocks(big, F, -100, -76, 0, 11.3, { ...P0, keep: free(1.15), seed: 611 }); backing(big, F, -100, -76, 0, 11.3, free(0.95), 1.3, 0x7d6656, 0.1);
+      for (const s of [-1, 1]) { const side = (u, v, d) => [-88 + s * (12 + d), v, u]; blocks(big, side, R.z0, R.z0 + 6.6, 0, 11.3, { ...P0, seed: 612 + s }); backing(big, side, R.z0, R.z0 + 6.6, 0, 11.3, () => true, 3.3, 0x7d6656); }
+      N.forEach((a, k) => { arch(big, F, a, { ring: 1.35, depth: 5.8, proud: 0.34, pal: BRICK, n: 11, block: 1.5, seed: 621 + k, back: 0x2c211f }); oven('kitchen', 'bay', [a.uc, 5.4, R.z0 + 5.6], 2.4, { r: 0.8 }); });
+      const [A, B] = N; for (let r = 0, y = 0.72; r < 4; r++, y += 1.24) for (let k = 0, n = [5, 5, 4, 3][r]; k < n; k++) { const q = 0.56 + 0.14 * qd(); sm.add(GEO.cyl(q, q * 1.06, 4.4, 6), { pos: [A.uc + (k - (n - 1) / 2) * 1.46 + 0.16 * (qd() - 0.5), y, R.z0 + 3.9 + 0.7 * qd()], rot: [Math.PI / 2, (qd() - 0.5) * 0.06, 0], c: 0x5c3d28, c2: [0xd29a62, 0xc08850, 0xdcab74][(qd() * 3) | 0], r: 0.9, tone: 0.18, jit: 0.1, mat: 'wood' }); }
+      sm.put('pot', { pos: [B.uc - 1.1, 0, R.z0 + 3.9], rot: [0, 0.5, 0], scale: 0.82 }); sm.put('fiasco', { pos: [B.uc + 2.3, 0, R.z0 + 4.7], rot: [0, 1.1, 0], scale: 0.92 }); sm.put('crock', { pos: [B.uc + 2.2, 0, R.z0 + 2.6], rot: [0, 0.3, 0], scale: 0.9 });
+      feet(sm, fo, [['copper', -88.1, R.z0 + 6.9, 0], ['onions', -99.2, R.z0 + 6.9, 0]]);
+    }
     big.boards(-101, -75, R.z0, R.z0 + 7.6, 12.6, { pal: BLOCK, rows: 3, rd: rng(6023), cuts: 2, th: 1.25, r: 0.42, lip: [0, 1, 1, 1] });
     pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
     crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1, null); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);
@@ -433,7 +441,7 @@ export function buildSet(M = MOOD) {
   // wall lanterns on the piers between the windows and the arches (glow + baked pools only: the pendant lamps are the practicals)
   for (const z of [-51, -33.75, -16.5, 0.5]) lanternAt(lp, R.x0 + 0.2, 29, z, 1, 0); lanternAt(lp, R.x0 + 0.2, 25, -72.5, 1, 0); lanternAt(lp, R.x0 + 0.2, 27, 19, 1, 0);
   lanternAt(lp, R.x1 - 0.2, 28, -10.5, -1, 0); lanternAt(lp, R.x1 - 0.2, 28, 15, -1, 0); lanternAt(lp, -106, 27, R.z0 + 0.2, 0, 1); lanternAt(lp, -68, 27, R.z0 + 0.2, 0, 1);
-  for (const x of [-65, -30, 5, 46]) lanternAt(lp, x, 27, R.z1 - 0.2, 0, -1);
+  for (const x of [-65, -30, 5, 46]) lanternAt(lp, x, 27, R.z1 - 0.2, 0, -1); for (const q of [-1, 1]) lanternAt(lp, DOORA.uc + q * 11.6, 19, R.z1 - 0.2, 0, -1, 1.15);          // (a pair by the door to the corridor: the cake comes past under them)
   bougainvillea(fo, 53.5, 33, R.z1 - 2.4, 120, 3.5, 16, 1.0, rd, M.flowerGlow); vine(fo, 62, 34, R.z1 - 2.4, 26, 8, 6, 0.9, rd, M.leafGlow); vine(fo, 71, 32, R.z1 - 2.4, 16, 2, 16, 0.9, rd, M.leafGlow);
 
   // ------------------------------------------------------------------ the back corridor: stone and brick, low joists, wall lanterns, stores along the walls

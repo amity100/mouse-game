@@ -132,16 +132,17 @@ static V direct(V p, V n, int ns, Rng &r, V &keyE) {
   return acc;
 }
 /** light that arrives after bouncing (and from the sky through the windows, and from glowing things) */
-static V gather(V p, V n, int nr, float r1, float r2, bool final) {
-  V t, b, acc{0, 0, 0}; frame(n, t, b);
+static V gather(V p, V n, int nr, float r1, float r2, bool final, float *hid = nullptr) {          // hid: how much of what the point sees is the inside of something lying close over it
+  V t, b, acc{0, 0, 0}; frame(n, t, b); int back = 0;
   for (int i = 0; i < nr; i++) {
     float u = (i + 0.5f) / nr, v = rad2(i); u += r1; if (u >= 1) u -= 1; v += r2; if (v >= 1) v -= 1; float q = sqrtf(u), a = 6.2831853f * v;
     V d = t * (q * cosf(a)) + b * (q * sinf(a)) + n * sqrtf(fmaxf(0, 1 - u)); Hit h = trace(p, d, 1e9f);
     if (h.i < 0) { acc += sky(p, d); continue; }
     if (FILLD > 0) { float k = fminf(1, h.t / FILLD); acc += FILLC * (k * k * (3 - 2 * k)); }
-    const Tri &tr = S[h.i]; if (dot(tr.n, d) > 0 && !(tr.fl & 2)) continue;          // the back of a one-sided wall: nothing
+    const Tri &tr = S[h.i]; if (dot(tr.n, d) > 0 && !(tr.fl & 2)) { if (h.t < 1.6f) back++; continue; }          // the back of a one-sided wall: nothing
     acc += tr.alb * E[h.i] * 0.3183099f * BOUNCE; if (tr.fl & 1) acc += tr.emi;
   }
+  if (hid) *hid = (float)back / nr;
   return acc * (3.14159265f / nr);
 }
 static void par(int n, int chunk, std::function<void(int, int, int)> f) { std::atomic<int> at{0}; vector<std::thread> th; for (int k = 0; k < NT; k++) th.emplace_back([&, k] { for (;;) { int a = at.fetch_add(chunk); if (a >= n) return; f(a, std::min(n, a + chunk), k); } }); for (auto &t : th) t.join(); }
@@ -176,11 +177,11 @@ int main(int ac, char **av) {
   for (int bn = 0; bn < NB; bn++) { vector<V> E2(n); par((int)n, 128, [&](int a, int b, int) { for (int i = a; i < b; i++) { Rng r(i * 31 + bn * 977 + 5); V p = cenOf(i); V q = gather(p + S[i].n * 0.04f, S[i].n, RB, r.u(), r.u(), false); if (S[i].fl & 2) q = (q + gather(p - S[i].n * 0.04f, S[i].n * -1, RB, r.u(), r.u(), false)) * 0.5f; E2[i] = D[i] + q; } }); E.swap(E2); }
   double t3 = now(); fprintf(stderr, "bounces %.1fs\n", t3 - t2);
   // 2. the vertices: pos + normal per receiver
-  { vector<float> R = rd<float>(dir + "pts"); size_t m = R.size() / 6; vector<float> O(m * 4);
-    par((int)m, 256, [&](int a, int b, int) { for (int i = a; i < b; i++) { V p{R[i * 6], R[i * 6 + 1], R[i * 6 + 2]}, nn{R[i * 6 + 3], R[i * 6 + 4], R[i * 6 + 5]}; Rng r(i * 131 + 3); V k; bool two = len(nn) > 1.5f; nn = norm(nn); V q = p + nn * 0.05f; V e = direct(q, nn, SF, r, k); e += gather(q, nn, RF, r.u(), r.u(), true);
+  { vector<float> R = rd<float>(dir + "pts"), AL = rd<float>(dir + "alt"); std::atomic<int> nHid{0}, nBad{0}; size_t m = R.size() / 6; vector<float> O(m * 4);
+    par((int)m, 256, [&](int a, int b, int) { for (int i = a; i < b; i++) { V p{R[i * 6], R[i * 6 + 1], R[i * 6 + 2]}, nn{R[i * 6 + 3], R[i * 6 + 4], R[i * 6 + 5]}; Rng r(i * 131 + 3); V k; bool two = len(nn) > 1.5f; nn = norm(nn); V q = p + nn * 0.05f; float hid = 0; V g0 = gather(q, nn, RF, r.u(), r.u(), true, &hid); if (hid > 0.3f && i * 9 + 8 < (int)AL.size()) { nHid++; for (int j = 0; j < 3; j++) { V p2{AL[i * 9 + j * 3], AL[i * 9 + j * 3 + 1], AL[i * 9 + j * 3 + 2]}, q2 = p2 + nn * 0.05f; float h2 = 0; V g2 = gather(q2, nn, RF, r.u(), r.u(), true, &h2); if (h2 < hid - 0.05f) { hid = h2; g0 = g2; q = q2; p = p2; } if (hid <= 0.1f) break; } if (hid > 0.3f) nBad++; } V e = direct(q, nn, SF, r, k); e += g0;
       if (two) { V k2, q2 = p - nn * 0.05f, e2 = direct(q2, nn * -1, SF, r, k2) + gather(q2, nn * -1, RF / 2, r.u(), r.u(), true); e = e * 0.62f + e2 * 0.5f; k = k * 0.62f + k2 * 0.5f; }
       O[i * 4] = e.x; O[i * 4 + 1] = e.y; O[i * 4 + 2] = e.z; O[i * 4 + 3] = fminf(1, lum(k) / fmaxf(1e-4f, lum(e))); } });
-    wr(out + "vtx.f32", O.data(), O.size() * 4); double t4 = now(); fprintf(stderr, "%zu vertices %.1fs\n", m, t4 - t3); t3 = t4; }
+    wr(out + "vtx.f32", O.data(), O.size() * 4); double t4 = now(); fprintf(stderr, "%zu vertices %.1fs (%d under something, %d stay there)\n", m, t4 - t3, (int)nHid, (int)nBad); t3 = t4; }
   // 3. light maps of the ground
   for (size_t mi = 0; mi < maps.size(); mi++) { Map &m = maps[mi]; vector<float> O((size_t)m.w * m.h * 4);
     par(m.w * m.h, 256, [&](int a, int b, int) { for (int i = a; i < b; i++) { int px = i % m.w, py = i / m.w; Rng r(i * 17 + 11); V e{0, 0, 0}, ks{0, 0, 0}; const int AA = 2; for (int s = 0; s < AA; s++) { V p{m.x0 + (m.x1 - m.x0) * (px + (s + r.u()) / AA) / m.w, m.y + 0.06f, m.z0 + (m.z1 - m.z0) * (py + r.u()) / m.h}, k; e += direct(p, {0, 1, 0}, std::max(2, SF / 2), r, k) + gather(p, {0, 1, 0}, RF / 2, r.u(), r.u(), true); ks += k; } e = e * (1.f / AA); ks = ks * (1.f / AA); O[i * 4] = e.x; O[i * 4 + 1] = e.y; O[i * 4 + 2] = e.z; O[i * 4 + 3] = fminf(1, lum(ks) / fmaxf(1e-4f, lum(e))); } });

@@ -121,7 +121,7 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 /** the hall's evening: candle light against the blue hour. (Both ends of the old rig's blend are the hall's own.) */
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
-  fog: [0x2c2342, 0.0019], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  fog: [0x523d56, 0.0037], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
   grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
@@ -167,7 +167,9 @@ export function buildDiningSet(game, X = {}) {
   const near = (x, z) => { let m = 1e9; for (let i = 0; i < ROUTE.length - 1; i++) { const a = ROUTE[i], b = ROUTE[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - a.x - dx * t, z - a.z - dz * t)); } return m; };
   for (const b of [sh, sm, ...fu]) b.dent = M.dent;
   const bake = [], wet = [], practicals = [], flames = [], blobs = [], OCC = [];
-  const rays = new Rays(220), warm = lin(0xffb468), candle = lin(0xffa850), sky = lin(0xd8a8c4), sunC = lin(M.keyCol, M.sunPatch), wc = lin(0xffa24a);
+  const rays = new Rays(360), warm = lin(0xffb468), candle = lin(0xffa850), sky = lin(0xd8a8c4), sunC = lin(M.keyCol, M.sunPatch), wc = lin(0xffa24a);
+  // (p2: dozens of tiny lights in the leaves) a string of small bulbs wound through the flowers along at(t)
+  const fr = rng(7703), fairy = (at, n) => { for (let i = 0; i < n; i++) { const p = at((i + 0.5) / n).map((c) => c + (fr() - 0.5) * 1.2); sm.add(GEO.ico(0.22 + 0.1 * fr(), 0), { pos: p, c: 0xffb866, e: 9 }); rays.glow(p, 2.4, lin(0xffb058), 0.36); if (i % 3 === 1) oven('dining', 'fairy', p, 1, { r: 0.5 }); } };
   const { x0: X0, x1: X1, z0: Z0, z1: Z1, h: WH, ceil: CEIL } = HALL;
   const ZM = (Z0 + Z1) / 2, IN = [20, 24, ZM];
 
@@ -226,6 +228,7 @@ export function buildDiningSet(game, X = {}) {
     bougainvillea(fo, tp[0], tp[1], tp[2], 220, 1.8, 24, w.hw * 0.95, rd, M.flowerGlow, 1.35);
     if (k % 2) bougainvillea(fo, tq[0], tq[1], tq[2], 120, 1.5, 28, 2.8, rd, M.flowerGlow, 1.35); else vine(fo, tq[0], tq[1], tq[2], 22, 1.2, 28, 2.4, rd, M.leafGlow);
   }
+  EWIN.slice(0, 2).forEach((w) => fairy((t) => { const q = PI * (0.05 + 0.9 * t); return [HALL.x1 - 2.8, w.vA + Math.sin(q) * (w.hw + 2), w.uc + Math.cos(q) * (w.hw + 2)]; }, 11));
   // the west wall's blind arches: a recess with a gilded painting in each
   for (const [k, w] of WNICHE.entries()) {
     archE(sh, west, w, { ring: 3.0, depth: 2.4, proud: 0.8, pal: STONE, n: 11, seed: 470 + k, back: [0x6a3c34, 0x5c3640, 0x74483a][k % 3] });
@@ -280,6 +283,7 @@ export function buildDiningSet(game, X = {}) {
     rays.glow([DOOR.uc, DOOR.vA - 6, Z1 + 2], 46, lin(0x7c84e0), 0.05); for (const w of FARWIN) ovenWin('dining', 'east', south(w.uc - w.hw, w.sill, -6.2), south(w.uc + w.hw, w.vA + w.hw, -7.2));
     for (const s of [-1, 1]) bougainvillea(fo, DOOR.uc + s * 19.5, 67, Z1 - 1.8, 240, 5.4, 34, 1.6, rd, M.flowerGlow, 1.7);
     vine(fo, DOOR.uc - DOOR.hw - 3, DOOR.vA + 6, Z1 - 1.8, 24, 2, 30, 1.2, rd, M.leafGlow);
+    fairy((t) => { const q = PI * (-0.04 + 1.08 * t); return [DOOR.uc + Math.cos(q) * (DOOR.hw + 2.2), DOOR.vA + Math.sin(q) * (DOOR.hw + 2.2), Z1 - 3.4]; }, 22);
   }
 
   // ------------------------------------------------------------------ the arcade: stone arches on piers along x 52..60, the window aisle behind
@@ -307,6 +311,7 @@ export function buildDiningSet(game, X = {}) {
     for (const z of PIERZ) { sm.add(GEO.cbox(ARC.hw * 2 + 2.4, 1.6, PD * 2 + 2.4, 0.3), { pos: [ARC.x, ARC.spring - 0.2, z], c: STONE[2], r: 0.85, tone: 0.14, jit: 0.08 }); sm.add(GEO.cbox(ARC.hw * 2 + 1.6, 1.8, PD * 2 + 1.6, 0.3), { pos: [ARC.x, 0.9, z], c: STONE[3], r: 0.85, tone: 0.14, jit: 0.08 }); OCC.push([ARC.x, z, 5]); }
     for (let z = AZ0; z < Z1 - 0.1; z += 15) for (const s of [-1, 1]) sh.add(GEO.cbox(1.8, 1.8, Math.min(15, Z1 - z) - 0.1, 0.3), { pos: [ARC.x + s * (ARC.hw + 0.7), WH - 0.6, z + Math.min(15, Z1 - z) / 2], c: STONE[(rd() * 5) | 0], r: 0.88, tone: 0.12, jit: 0.1 });
     // bougainvillea spilling over every arch on the aisle side (the run sees these on his left all the way down), vines between
+    ARCS.forEach((a) => fairy((t) => { const q = PI * (0.06 + 0.88 * t); return [ARC.x - ARC.hw - 2.9, a.vA + Math.sin(q) * (a.hw + 1.4), a.uc + Math.cos(q) * (a.hw + 1.4)]; }, 15));
     ARCS.forEach((a, k) => {
       const side = k % 2 ? 1 : -1, top = a.vA + a.hw;
       bougainvillea(fo, ARC.x - ARC.hw - 1.4, top + 4, a.uc + side * a.hw * 0.25, 230, 1.5, 20, a.hw * 0.75, rd, M.flowerGlow, 1.5);

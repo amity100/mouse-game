@@ -160,10 +160,10 @@ def plate(r=2.0, seed=0, n=66): return cut(lathe([(0, .0), (r * .55, .0), (r * .
 def plates():
     """a stack of eight"""
     rs = np.random.default_rng(3); o = []
-    for i in range(8): o.append(P(move(plate(2.0 * (1 - .012 * i), i, 74 if i == 7 else 46), (rs.normal(0, .05), i * .27, rs.normal(0, .05)), (0, rs.random() * 6, 0)), 'glaze', [0xf2e8d8, 0xe9dcc6, 0xf4ece0, 0xdfe2de][i % 4], tone=.07, r=.2, uv='round'))
+    for i in range(8): o.append(P(move(plate(2.0 * (1 - .012 * i), i, 74 if i == 7 else 46), (rs.normal(0, .05), i * .27, rs.normal(0, .05)), (0, rs.random() * 6, 0)), 'glaze', [0xf2e8d8, 0xe9dcc6, 0xf4ece0, 0xdfe2de][i % 4], tone=.07, r=.2, uv='round', ao=.35))
     return o
 @thing('plates4')
-def plates4(): return [P(move(plate(2.0, i, 74 if i == 3 else 46), (.05 * np.sin(i * 2), i * .27, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xdfe2de, 0xf4ece0][i], tone=.07, r=.2, uv='round') for i in range(4)]
+def plates4(): return [P(move(plate(2.0, i, 74 if i == 3 else 46), (.05 * np.sin(i * 2), i * .27, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xdfe2de, 0xf4ece0][i], tone=.07, r=.2, uv='round', ao=.35) for i in range(4)]
 @thing('plate')
 def plate1(): return [P(plate(2.0, 1, 100), 'glaze', 0xf4ecde, tone=.06, r=.18, uv='round', ao=.25), P(tube([(np.sin(a) * 1.72, .27, np.cos(a) * 1.72) for a in np.linspace(0, TAU, 27)], .07, 3, close=False, flat=.5), 'glaze', 0x2f5f9a, tone=.12, r=.2, ao=0)]
 @thing('bowl')

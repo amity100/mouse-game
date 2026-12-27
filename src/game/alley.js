@@ -386,10 +386,24 @@ export function buildAlley(game, X = {}) {
   const LW = 2 * A.door.hw - 0.8, LH = A.door.vA + 3, leaf = new THREE.Group();
   leaf.position.set(OX + A.door.x + 0.35, OY, OZ + A.door.z + A.door.hw - 0.4); root.add(leaf);
   leaf.add(fmesh((b) => {
-    for (let i = 0; i < 5; i++) { const w = LW / 5; b.fadd(FP.tbox(0.7, LH, w - 0.14, 0, 0), { pos: [0, LH / 2 + 0.3, -(i + 0.5) * w], color: [0x4a2a1a, 0x552f1c, 0x3e2216][i % 3], rough: 0.85, tone: 0.14, mat: 'wood' }); }
-    for (const y of [4.5, LH - 4]) b.fadd(FP.box(0.6, 1.4, LW - 1.2), { pos: [-0.6, y, -LW / 2], color: 0x351c12, rough: 0.85, tone: 0.12, mat: 'wood' });
-    for (const y of [3.5, LH - 3]) b.fadd(FP.box(0.5, 0.9, 3.2), { pos: [-0.75, y, -1.6], color: 0x23211f, rough: 0.5, tone: 0.1 });
-    b.fadd(FP.box(0.5, 0.8, 1.6), { pos: [-0.8, 11, -LW + 1.6], color: 0x23211f, rough: 0.5, tone: 0.1 });
+    const IRONW = { color: 0x2b2826, color2: 0x4a4440, rough: 0.5, metal: 0.6, tone: 0.14, mat: 'iron' }, WY = LH * 0.7, WH = 5.2, WW = 5.6, wz = -LW / 2;
+    for (let i = 0; i < 6; i++) {      // six planks, the two in the middle cut out for the window; worn teal paint like the kitchen's cupboards
+      const w = LW / 6, z = -(i + 0.5) * w, o = { color: [0x2a4f4b, 0x31605a, 0x254642][i % 3], color2: [0x376a63, 0x2f5a55, 0x3d746b][i % 3], rough: 0.7, tone: 0.16, mat: 'paint', jit: 0.03 }, mid = Math.abs(z - wz) < WW / 2;
+      if (!mid) b.fadd(FP.tbox(0.7, LH, w - 0.12, 0, 0), { pos: [0, LH / 2 + 0.3, z], ...o }); else { const a = WY - WH / 2, c = LH - WY - WH / 2; b.fadd(FP.tbox(0.7, a, w - 0.12, 0, 0), { pos: [0, a / 2 + 0.3, z], ...o }); b.fadd(FP.tbox(0.7, c, w - 0.12, 0, 0), { pos: [0, LH + 0.3 - c / 2, z], ...o }); }
+    }
+    b.fadd(FP.box(0.12, WH + 0.6, WW + 0.6), { pos: [0.1, WY + 0.3, wz], color: 0xb06a28, emit: 1.6, rough: 0.6, tone: 0.2, mat: 'plain' });      // (the kitchen's light behind old glass)
+    for (const q of [-1, 1]) { b.fadd(FP.box(1.0, 0.7, WW + 1.6), { pos: [-0.1, WY + 0.3 + q * (WH / 2 + 0.1), wz], color: 0x24403d, color2: 0x33605a, rough: 0.7, tone: 0.12, mat: 'paint' }); b.fadd(FP.box(1.0, WH + 0.4, 0.7), { pos: [-0.1, WY + 0.3, wz + q * (WW / 2 + 0.2)], color: 0x24403d, color2: 0x33605a, rough: 0.7, tone: 0.12, mat: 'paint' }); }
+    for (const f of [-1, 1]) {      // iron bars on both faces: shut he sees the one, flung open the other
+      for (const q of [-1, 0, 1]) b.fadd(FP.cyl(0.17, 0.17, WH + 0.2, 5), { pos: [f * 0.42, WY + 0.3, wz + q * 1.42], ...IRONW }); for (const q of [-0.5, 0.5]) b.fadd(FP.box(0.24, 0.3, WW + 0.2), { pos: [f * 0.44, WY + 0.3 + q * 2.2, wz], ...IRONW });
+    }
+    // the inside: three ledges, two braces, their nails
+    for (const y of [2.6, LH * 0.47, LH - 2.2]) { b.fadd(FP.tbox(0.7, 1.7, LW - 0.9, 0, 0.02), { pos: [0.6, y, wz], color: 0x1f3c39, color2: 0x30574f, rough: 0.72, tone: 0.14, mat: 'paint', jit: 0.03 }); for (let i = 0; i < 6; i++) for (const q of [-0.4, 0.4]) b.fadd(FP.cyl(0.2, 0.13, 0.16, 5), { pos: [1.0, y + q, -(i + 0.5) * LW / 6], rot: [0, 0, PI / 2], ...IRONW }); }
+    { const y0 = 3.5, y1 = LH * 0.47 - 0.9, L1 = LW - 2.2, a = Math.atan2(y1 - y0, L1); b.fadd(FP.tbox(0.6, 1.4, Math.hypot(L1, y1 - y0) - 1.2, 0, 0), { pos: [0.56, (y0 + y1) / 2, wz], rot: [a, 0, 0], color: 0x24433f, color2: 0x356057, rough: 0.72, tone: 0.14, mat: 'paint', jit: 0.03 }); }
+    for (const y of [3.6, LH * 0.45, LH - 2.6]) {      // long strap hinges, studded
+      b.fadd(FP.box(0.34, 1.25, LW * 0.42), { pos: [-0.5, y, -LW * 0.21], ...IRONW }); b.fadd(FP.box(0.3, 0.8, LW * 0.3), { pos: [-0.5, y, -LW * 0.56], ...IRONW }); b.fadd(FP.cyl(0.62, 0.62, 2.1, 7), { pos: [-0.5, y, 0.05], ...IRONW });
+      for (let k = 0; k < 5; k++) b.fadd(FP.cyl(0.16, 0.3, 0.26, 6), { pos: [-0.78, y, -1.3 - k * LW * 0.13], rot: [0, 0, PI / 2], ...IRONW });
+    }
+    b.fadd(FP.box(0.3, 3.0, 1.7), { pos: [-0.5, 11.4, -LW + 1.9], ...IRONW }); b.fadd(FP.torus(0.95, 0.17, 5, 10), { pos: [-0.95, 10.9, -LW + 1.9], rot: [0, PI / 2 - 0.25, 0], color: 0xa87838, color2: 0xd8a858, metal: 0.9, rough: 0.3, tone: 0.14 });      // the plate and its brass ring
   }, { shadow: false }));
   const doorAng = (u) => { if (u < 0.16) return 2.95 * (u / 0.16) ** 1.6; const d = u - 0.16; return 2.95 - 0.45 * Math.exp(-6 * d) * Math.abs(Math.sin(d * PI / 0.22)); };
   const FK = SET.faceKey, _chd = new THREE.Vector3();

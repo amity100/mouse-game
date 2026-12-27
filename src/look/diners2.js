@@ -29,16 +29,16 @@ const WOMEN = [
 const VEST = ['apron', 'string', 'bow'];
 const MEN = [
   { b: 'gent', h: 'gent', k: 1, s: 1, w: {}, does: ['glass', 'talk', 'laugh'] },
-  { b: 'waiterT', h: 'youth', k: 0.99, s: 1, hair: 'brown', w: { vest: 0x434a62, trousers: 0x47424e, shirt: 0xe8e1d6 }, hide: VEST, does: ['lean', 'laugh', 'eat'] },
-  { b: 'gent', h: 'elder', k: 0.99, s: 0, w: suit(0x3a3644, 0x4a4658, 0x34323e, 0xa02434), does: ['listen', 'drink', 'talk'] },
+  { b: 'waiterT', h: 'youth', k: 0.99, s: 1, hair: 'brown', w: { vest: 0x434a62, trousers: 0x443437, shirt: 0xe8e1d6 }, hide: VEST, does: ['lean', 'laugh', 'eat'] },
+  { b: 'gent', h: 'elder', k: 0.99, s: 0, w: suit(0x3a3644, 0x4a4658, 0x3a2a2c, 0xa02434), does: ['listen', 'drink', 'talk'] },
   { b: 'uncle', h: 'uncle', k: 1, s: 1, w: {}, does: ['laugh', 'eat', 'glass'] },
   { b: 'gent', h: 'waiterT', k: 1.01, s: 2, hair: 'black', w: suit(0x573a2e, 0x6a4a3a, 0x3c302e, 0x35523e), does: ['talk', 'glass', 'lean'] },
-  { b: 'gent', h: 'manHat', k: 1.01, s: 3, w: suit(0x5a657e, 0x6c7892, 0x44485a, 0xb0803a), does: ['eat', 'lean', 'look'] },
-  { b: 'gent', h: 'waiterK', k: 1, s: 4, hair: 'dark', w: suit(0x33333e, 0x454552, 0x2f2f3a, 0x7a1c30), does: ['lean', 'listen', 'laugh'] },
+  { b: 'gent', h: 'manHat', k: 1.01, s: 3, w: suit(0x5a657e, 0x6c7892, 0x42363a, 0xb0803a), does: ['eat', 'lean', 'look'] },
+  { b: 'gent', h: 'waiterK', k: 1, s: 4, hair: 'dark', w: suit(0x33333e, 0x454552, 0x37282a, 0x7a1c30), does: ['lean', 'listen', 'laugh'] },
   { b: 'waiterT', h: 'handB', k: 1, s: 2, hair: 'dark', w: { vest: 0x55502f, trousers: 0x4a3c34, shirt: 0xd9cdb8 }, hide: VEST, does: ['laugh', 'talk', 'eat'] },
-  { b: 'uncle', h: 'uncle', k: 0.98, s: 2, w: { vest: 0x3f4f63, trousers: 0x3d3a44, shirt: 0xe6ded0, hat: 0x3a4152, hair: 0x4a3a34, beard: 0x5a443a, brow: 0x3a2c28 }, does: ['glass', 'listen', 'laugh'] },
+  { b: 'uncle', h: 'uncle', k: 0.98, s: 2, w: { vest: 0x3f4f63, trousers: 0x3e3032, shirt: 0xe6ded0, hat: 0x3a4152, hair: 0x4a3a34, beard: 0x5a443a, brow: 0x3a2c28 }, does: ['glass', 'listen', 'laugh'] },
   { b: 'gent', h: 'youth', k: 0.98, s: 4, hair: 'fair', w: suit(0x8e7a5c, 0xa08c6c, 0x6a5a48, 0x2f4a6a), does: ['chin', 'talk', 'glass'] },
-  { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x35493e, 0x45594c, 0x343a36, 0xb08a3a), does: ['listen', 'drink', 'look'] },
+  { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x35493e, 0x45594c, 0x3a3029, 0xb08a3a), does: ['listen', 'drink', 'look'] },
   { b: 'gent', h: 'manHat', k: 0.99, s: 1, w: suit(0x6a3038, 0x7c3e46, 0x3e3034, 0x35425a, { hat: 0x34343f, band: 0x7a2434 }), does: ['drink', 'laugh', 'listen'] },
 ];
 const SIT = { gent: [1.22, 1.75], waiterT: [1.22, 1.6], uncle: [1.42, 2.05], lady: [1.12, 1.55], nonna: [1.3, 1.95] };      // from the hip joint down to the seat, and back to the chair's back

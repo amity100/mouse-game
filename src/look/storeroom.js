@@ -21,6 +21,7 @@ import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
 import { OVEN, ovenWin } from './facet.js';
 import { MOOD } from './set.js';
+import { flour as dust } from './feet.js';
 
 /** the room's plan, shared with the game script (src/game/storeroom.js) and the layout tool */
 export const ST = {
@@ -113,7 +114,7 @@ export function buildStoreroomSet(M = MOOD) {
     for (const s of [-1, 1]) sh.quad([G.x + s * G.w / 2, 0, Z1 - 0.2], [G.x + s * G.w / 2, G.h, Z1 - 0.2], [G.x + s * G.w / 2, G.h, Z1 + 3], [G.x + s * G.w / 2, 0, Z1 + 3], { c: 0x1e1612, r: 0.95, tone: 0.1, face: [G.x, 1, Z1 + 1] });
     sh.quad([G.x - G.w / 2, G.h, Z1 - 0.2], [G.x + G.w / 2, G.h, Z1 - 0.2], [G.x + G.w / 2, G.h, Z1 + 3], [G.x - G.w / 2, G.h, Z1 + 3], { c: 0x1e1612, r: 0.95, tone: 0.1, face: [G.x, -10, Z1 + 1] });
     // the flour sack slumped half in front of it (from the middle of the room it hides the slot), a crate on the other side
-    sack(nf, ST.sack[0], -0.1, ST.sack[1], 0.94, 0.7, true); nf.add(GEO.ico(1.6, 1), { pos: [ST.sack[0] - 1.5, 0.12, ST.sack[1] - 2.2], scale: [1.6, 0.18, 1.3], c: 0xf0e8da, r: 1, tone: 0.06, mat: 'plain' });            // a little spilt flour
+    sack(nf, ST.sack[0], -0.1, ST.sack[1], 0.94, 0.7, true); { const q = [ST.sack[0] - 1.5, 0, ST.sack[1] - 2.1]; for (const [x, z, w, h, d, t] of [[0, 0, 1.15, 0.42, 0.8, 0.4], [0.9, 0.35, 0.75, 0.26, 0.6, 1.7], [-0.75, -0.3, 0.6, 0.18, 0.5, 2.6]]) nf.add(GEO.ico(1, 1), { pos: [q[0] + x, -0.05, q[2] + z], rot: [0, t, 0], scale: [w, h, d], c: 0xcbb9a2, c2: 0xf6ecdc, r: 1, tone: 0.1, jit: 0.24, mat: 'plain' }); nf.push(q); dust(nf, 3.0, 1.9, 70, 77); nf.pop(); }            // a little spilt flour
     crateAt(nf, G.x - 9, 0, Z1 - 3.5, 6, 4.4, 5, 0.08);
   }
   function crateAt(b, x, y, z, w, h, d, ry = 0) { crate(b, x, y, z, w, h, d, ry, w > 5 && y > 1 ? undefined : null); }

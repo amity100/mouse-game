@@ -7,7 +7,7 @@ export const handOf = (models) => models;
 export const clothOf = (models) => models;
 
 export function makeCast(models, people = []) {
-  const DARK = 0x37303c;          // (the waiters' trousers: in the pictures nearly black, only the lit planes show)
+  const DARK = 0x453239;          // (the waiters' trousers: in the pictures a warm red-brown black, never navy)
   const H = (body, o = {}) => { const h = new Human(models, { body, ...o }); people.push(h); return h; };
   return {
     // ---- the kitchen
@@ -33,7 +33,7 @@ export function makeCast(models, people = []) {
     waiterT: (o) => H('waiterT', { palette: { trousers: DARK }, ...o }),        // the man with the tray: black waves, a moustache, a cream apron
     waitress: (o) => H('waitress', o),      // aubergine waistcoat and long skirt, a cream apron with a great bow, curls pinned up with a red flower
     // ---- the hall
-    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, bounce: 2, ...o }),
+    lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, bounce: 1.2, irisR: 0.57, iris: 0x6c4222, ...o }),
     ladyHat: (o) => H('ladyHat', o), manHat: (o) => H('manHat', o), uncle: (o) => H('uncle', o), youth: (o) => H('youth', o),
   };
 }

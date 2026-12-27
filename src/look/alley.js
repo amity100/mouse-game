@@ -61,7 +61,7 @@ const A = ALLEY, S = A.scaf;
 // ================================================================================================ the mood: night, the moon up, the alley lit by its lamps
 export const NIGHT = {
   ...MOOD, name: 'alley-night', night: true,
-  bg: 0x050a26, fog: [0x1a1c4a, 0.0021], sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
+  bg: 0x050a26, fog: [0x2d3861, 0.0034], sun: [-0.22, 0.62, 0.75], keyCol: 0x8ea4ff, keyK: 0.55,
   hemi: [0x4a58b0, 0x3a2230, 0.52], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
   amb: [0.05, 0.038, 0.075], setKey: 0.55, sunPatch: 0.6,
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
@@ -774,7 +774,7 @@ export function buildAlleySet(game) {
     saved = { mood: L?.mood, amood: Am?.mood, fogA: Am?.fogA, fogB: Am?.fogB, bg: scene.background?.clone?.(), env: scene.environment, envI: scene.environmentIntensity, envD: SHADE.envDiffuse.value, setKey: SET.key.value, wg: WET.gain.value, wa: WET.amb.value,
       facet: Object.fromEntries(Object.keys(M.facet).map((k) => [k, FACET_LOOK[k].value])), look: g ? Object.fromEntries(Object.keys(M.grade).map((k) => [k, g.look[k]])) : null, fog: scene.fog ? [scene.fog.color.clone(), scene.fog.density] : null,
       wet: kfx?.wet, prac: L ? L.practicals.slice() : null, far: cam?.far };
-    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.curve = LF.uSetCurve.value.clone(); LF.uSetCurve.value.set(...M.curve); saved.rim = LF.uFilmC.value.clone(); LF.uFilmC.value.set(0.5, 0.68, 1.12);      // (out here it is the moon that edges them)
+    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.curve = LF.uSetCurve.value.clone(); LF.uSetCurve.value.set(...M.curve); saved.rim = LF.uFilmC.value.clone(); LF.uFilmC.value.set(0.5, 0.68, 1.12); saved.floor = LF.uFloorC.value.clone(); LF.uFloorC.value.set(0.34, 0.33, 0.55, 9);      // (out here it is the moon that edges them)
     saved.coat = PAINT.uPUnder.value[2].clone(); PAINT.uPUnder.value[2].set(0.30, 0.215, 0.165, 1);      // (what shows where the paint has flaked: an older, paler coat - in the kitchen it is dark)
     if (L?.setMood) L.setMood(M);
     if (L) { L.practicals.length = 0; L.practicals.push(...rigPracticals); }
@@ -790,7 +790,7 @@ export function buildAlleySet(game) {
   };
   const leave = () => {
     if (!saved) return; const Sv = saved, L = app.lights, Am = app.ambient, g = app.gfx, kfx = app.kitchen?.fx, cam = app.camera; saved = null;
-    root.visible = false; FLOOR.planeY = 0; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); LF.uFilmC.value.copy(Sv.rim); PAINT.uPUnder.value[2].copy(Sv.coat);
+    root.visible = false; FLOOR.planeY = 0; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); LF.uFilmC.value.copy(Sv.rim); LF.uFloorC.value.copy(Sv.floor); LF.uFloorY.value = 0; PAINT.uPUnder.value[2].copy(Sv.coat);
     if (L?.setMood && Sv.mood) L.setMood(Sv.mood);
     if (L && Sv.prac) { L.practicals.length = 0; L.practicals.push(...Sv.prac); }
     if (kfx && Sv.wet) { kfx.wet = Sv.wet; if (Am) Am.wetT = 0; }
@@ -805,7 +805,7 @@ export function buildAlleySet(game) {
   let time = 0;
   const update = (dt, cam = app.camera) => {
     time += dt; rays.mat.uniforms.time.value = time; smoke.update(dt, time);
-    if (cam) { sky.position.copy(cam.position); const y = cam.position.y - OY, z = cam.position.z - OZ; FLOOR.planeY = OY + (z < 206 ? (y > 135.3 ? 135 : 0) : y > 126.3 ? 126 : 0); }          // (which floor the lens stands over: the street, the scaffold house's roof, the rats' terrace)
+    if (cam) { sky.position.copy(cam.position); const y = cam.position.y - OY, z = cam.position.z - OZ; FLOOR.planeY = OY + (z < 206 ? (y > 135.3 ? 135 : 0) : y > 126.3 ? 126 : 0); LF.uFloorY.value = FLOOR.planeY; }          // (which floor the lens stands over: the street, the scaffold house's roof, the rats' terrace)
   };
   const reset = () => { time = 0; };
   const anchors = { ...A, O: [...A.O], W };

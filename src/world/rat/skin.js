@@ -52,7 +52,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(mix(mix(vPbr.x, 0.34, uWetK * 0.85), 0.3, vPbr.y), 1.0, vFlour), 0.25, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0.8, 0.95, vMisc.z); if (dot(sn, normal) < 0.0 && fur < 0.5) sn = -sn; normal = normalize(mix(normal, sn, max(max(uSoft, 0.34), fur * 0.86))); }          // (a blade of fur is lit like the coat it grows from: only its edge shows)`);
-    probeLit(sh, { ao: 'vMisc.x', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
+    probeLit(sh, { ao: 'vMisc.x', belly: '0.7', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
       paint: '{ float le = dot(E, vec3(0.3, 0.59, 0.11)); E = le * mix(uShade, E / max(le, 1e-4), mix(uKeep.x, uKeep.y, lit)); E *= 1.0 + vFlour * (1.0 - lit) * 0.2; E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm); }',
       after: `{ float skin = vMisc.w, thin = vMisc.y * (1.0 - vPbr.y) * (1.0 - 0.8 * vFlour), hair = smoothstep(0.8, 0.95, vMisc.z);
   // light through thin things: what the far side receives comes out here

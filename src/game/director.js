@@ -7,6 +7,7 @@ import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engin
 const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3();
 export const CLOSER = 0.8; const D2R = Math.PI / 180;
 /** the chase on a computer's screen: how much farther back, how low (a share of the phone's height, between min and max over his floor), and how far down the picture he runs */
+const BODY = [['hips', 3.9], ['chest', 4.2], ['head', 3.4], ['kneeL', 2.6], ['kneeR', 2.6], ['ankleL', 2.4], ['ankleR', 2.4], ['elL', 2.0], ['elR', 2.0]], _bp = new THREE.Vector3();
 export const WIDE = { back: -0.25, k: 0.62, min: 2.7, max: 4.0, foot: 0.75 };
 { const w = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wide'); if (w) { const [b, k, mn, mx, f] = w.split(',').map(Number); Object.assign(WIDE, { back: b, k, min: mn, max: mx, foot: f }); } }
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
@@ -83,6 +84,16 @@ export class Director {
     }
     return y;
   }
+  /** ... and a man who lies or kneels on the floor: how high (in the world) the lens has to be here to pass over him instead of through him */
+  overMen(px, pz) {
+    const g = this.app.game; let y = 0; if (!g?.people) return 0;
+    for (const h of g.people) {
+      if (!h.root.visible || !h.B?.hips || Math.hypot(h.root.position.x - px, h.root.position.z - pz) > 45) continue;
+      const hy = h.B.hips.getWorldPosition(_bp).y - (this.foot?.y ?? 0), down = 1 - smooth((hy - 7) / 3); if (down <= 0 || hy < -4) continue;
+      for (const [k, r] of BODY) { const b = h.B[k]; if (!b) continue; b.getWorldPosition(_bp); const d = Math.hypot(_bp.x - px, _bp.z - pz); if (d < r + 7) y = Math.max(y, (_bp.y + r + 0.9) * down * (1 - smooth((d - r) / 7))); }
+    }
+    return y;
+  }
   update(dt, realDt = dt) {
     this.time += realDt;
     this.cutFrame = this.doCut;
@@ -133,7 +144,7 @@ export class Director {
     const hx = noise1(t * 0.7) * 0.05 * hk + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 * hk + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 0.5 + 60) * 0.04 * hk + noise1(t * 29 + 40) * sh * 0.35;
     // A WIDE SCREEN (a computer): the chase is shot lower and from a little farther back, and the lens looks ahead instead of down, so that the whole room stands over him: arches, lamps, people
     { const w = c.aspect > 1 ? smooth((c.aspect - 1) / 0.45) * (this.chase ? 1 : 0) : 0; this.wideK = this.cutFrame || this.wideK === undefined ? w : damp(this.wideK, w, 5, realDt);
-      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); py = Math.max(py, fy + this.over(px, pz) * q); } }      // (lift: where the scene takes the lens over something, it goes over it here too)
+      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); py = Math.max(py, fy + this.over(px, pz) * q); const m = this.overMen(px, pz); this.menY = this.cutFrame || this.menY === undefined ? m : damp(this.menY, m, m > this.menY ? 14 : 3.5, realDt); py = Math.max(py, this.menY * q); } else this.menY = 0; }      // (lift: where the scene takes the lens over something, it goes over it here too)
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);
