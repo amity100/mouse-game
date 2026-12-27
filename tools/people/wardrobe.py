@@ -4,7 +4,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import mh, tool, far
-import rig as R, garments as G, portrait as PT
+import rig as R, garments as G, portrait as PT, paws
 from head import Head
 from mesh import Mesh, join, normals
 
@@ -62,11 +62,11 @@ def flat(a, m, n):
 
 class Outfit:
     """what somebody wears, piece by piece, each with its own number of triangles per level"""
-    def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least = T, {}, {}, [], {}, {}
+    def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least, s.mids = T, {}, {}, [], {}, {}, {}
     def add(s, name, m, hi=None, mid=None, lo=None, on=(), gap=.03, whole=False, far=None, least=None):
         """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level. on: the pieces it lies on (it is lifted out of them at every level). far: another mesh for the far model; least: its triangles there, at least"""
         if isinstance(m, (list, tuple)): m = join(list(m))
-        full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub')}; s.P[name] = m; s.n[name] = [min(hi, full), min(mid, full), min(lo, full)]
+        full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub', 'dim')}; s.P[name] = m; s.n[name] = [min(hi, full), min(mid, full), min(lo, full)]
         if on: s.on.append((name, on, gap, whole))
         if far is not None: far.A = {k: a for k, a in far.A.items() if k in ('W', 'blush', 'stub')}; s.far[name] = far
         if least: s.least[name] = least
@@ -83,8 +83,8 @@ class Outfit:
                 fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}; f = min(1, (budget[k] - 4) / sum(n.values())); n = {a: v * f for a, v in n.items()}
             l = {}
             for a, c in n.items():
-                m = flat(a, s.P[a].copy().plain(), int(c)); l[a] = PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
-                if k and a not in THIN: far.refit(l[a], m, 3, .12)
+                m = flat(a, (s.mids.get(a, s.P[a]) if k else s.P[a]).copy().plain(), int(c)); l[a] = m if a == 'paws' else PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
+                if k and a not in THIN and a != 'paws': far.refit(l[a], m, 3, .12)
             out.append(s.dressed(l))
         out.append(s.dressed(s.distant(budget[2]), 2, .03)); return out
 
@@ -122,24 +122,25 @@ def eyecaps(p, sides=7):
 
 def make(q, log=print):
     """q: a recipe of cast.py -> dict(body, head): lods, contact shadow, bones, colours"""
-    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p)      # (grown: a child's clothes are cut that many times too large and shrunk)
+    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p); paws.fit(T, O, **q.get('paws', {}))      # (grown: a child's clothes are cut that many times too large and shrunk)
     head = p.reduced(**h.get('faces', {})); head[2] = join([head[2], eyecaps(p)]); body = O.body([b - len(x.F) for b, x in zip(q.get('budget', BUDGET), head)])
     f = head[2]; S = f.A['S'].reshape(len(f.V), -1, 3)
     for k, v in h.get('mien', {}).items(): sd = {'L': 1, 'R': -1}.get(k[-1], 0); f.V = f.V + S[:, PT.NAMES.index(k[:-1] if sd else k)] * (v * (np.clip(.5 + f.V[:, :1] * sd * 2.5, 0, 1) if sd else 1))                                                                 # (the far model has no shapes: his usual look is built in)
     for m in body:
         m.V = m.V / z
-        for k in ('blush', 'stub'):
+        for k in ('blush', 'stub', 'dim'):
             if k not in m.A: m.A[k] = np.zeros((len(m.V), 1))
     # how open everything lies, against the whole person near the lens
     hv = head[0].V + p.hb; OV = np.concatenate([body[0].V, hv]); OF = np.concatenate([body[0].F, head[0].F + len(body[0].V)]); aos = []
     for ms, off in ((body, 0), (head, p.hb)):
         a = []
-        for m in ms: V = m.V + off; a.append(tool.ao(V + m.N * .02, m.N, OV, OF, 80, 2.2, .03))
+        for m in ms: V = m.V + off; a.append(tool.ao(V + m.N * .02, m.N, OV, OF, 80, 2.2, .03) * (1 - .55 * m.A['dim'][:, 0] if 'dim' in m.A else 1))
         aos.append(a)
     col = {**{k: list(v) for k, v in MAT.items()}}
     for k, v in q.get('col', {}).items():
         if isinstance(v, int): col.setdefault(k, list(MAT['shirt']))[0] = v
         else: col[k] = list(v)
+    if 'nail' not in q.get('col', {}): a, b = col['skin'][0], 0xffe6d8; col['nail'][0] = sum(int(((a >> i) & 255) * .62 + ((b >> i) & 255) * .38) << i for i in (16, 8, 0))
     if 'iris' not in q.get('col', {}): a = q.get('iris', {}).get('iris', 0x4a2d16); col['iris'][0] = sum(int(((a >> b) & 255) * .5 + 10) << b for b in (16, 8, 0))
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
     log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: (v[0], v[2]) for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)

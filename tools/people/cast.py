@@ -225,3 +225,8 @@ person('baby', head=dict(base=lambda: mh.macro('female', age=(('baby', .85), ('c
     col=dict(skin=0xeec2aa, lip=0xdf9d8e, hair=0x5e3c2c, hair2=0x7a5038, brow=0x6e4a34, lash=0x3c2822, ribbon=0xc22c34, romper=0x8fc4b8, collar=0xf2ece0, button=0xc8323a), iris=dict(iris=0x5a341c, irisR=.68, pupil=.46))
 
 import guests  # noqa: E402,F401  (the hall's people: they use the helpers above)
+
+# ------------------------------------------------------------------------------------------------------------------------- hands (paws.py): thick for the men, finer for the women, a baby's
+for _n, _p in dict(rosa=dict(fat=.86, wide=.92, long=1.03), waitress=dict(fat=.80, wide=.88, long=1.07), lady=dict(fat=.78, wide=.88, long=1.08), nonna=dict(fat=.95, wide=.95, long=.98), handB=dict(fat=.90, wide=.94, long=1.06), waiterT=dict(fat=.92, wide=.95, long=1.04),
+                   cookC=dict(fat=.92, wide=.95, long=1.04), baby=dict(fat=1.28, wide=1.06, long=.74)).items():
+    if _n in CAST: CAST[_n]['paws'] = _p

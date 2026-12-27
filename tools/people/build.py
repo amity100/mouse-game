@@ -9,7 +9,7 @@ python = one with numpy and bpy (Blender as a module). Needs PEOPLE_DATA (fetch.
 import os, pickle, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); ROOT = os.path.dirname(os.path.dirname(HERE))
 DATA = os.environ.get('PEOPLE_DATA') or os.path.join(HERE, '.data'); PARTS = os.path.join(DATA, 'parts'); JOBS = int(os.environ.get('PEOPLE_JOBS', 3))
-TOOLS = ('wardrobe', 'far', 'trade', 'portrait', 'garments', 'shell', 'rig', 'head', 'face', 'hair', 'styles', 'chef', 'hall', 'mesh', 'mh')
+TOOLS = ('wardrobe', 'paws', 'far', 'trade', 'portrait', 'garments', 'shell', 'rig', 'head', 'face', 'hair', 'styles', 'chef', 'hall', 'mesh', 'mh')
 
 
 def one(name):

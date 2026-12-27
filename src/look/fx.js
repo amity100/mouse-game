@@ -230,10 +230,15 @@ export const townTexture = (n) => TOWN[n] || null;
 export async function loadTown(url) { await Promise.all(['gold', 'night', 'art', 'hill'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
 /** what the floors' mirror sees of every flame and lamp: a bright upright card (nobody else sees it). A flame itself is a thread two pixels wide in the small mirror; in the pictures every candle draws a long
  *  yellow streak on the glazed floor. list = [{ x, y, z, w, h, c }] (y: the foot of the light) */
+export const LAMP_PAST = { value: 0.42 };
 export function lampCards(list) {
   const P = [], C = [], I = []; let n = 0; for (const q of list) { const w = (q.w ?? 0.9) / 2, h = q.h ?? 2.6, c = q.c || [9, 4.3, 1.15]; for (const [dx, dz] of [[w, 0], [0, w]]) { P.push(q.x - dx, q.y, q.z - dz, q.x + dx, q.y, q.z + dz, q.x + dx, q.y + h, q.z + dz, q.x - dx, q.y + h, q.z - dz); for (let i = 0; i < 4; i++) C.push(...c); I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.layers.set(MIRROR_LAYER); m.name = 'lampCards'; m.userData.mirrorOnly = true; return m;
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide });
+  // The table a candle stands on, and whatever else is beyond `past` of the way to it, does not hide it from the floor: in the pictures (art/targets/p1, p2) the whole floor is full of their gold.
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uPast = LAMP_PAST; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPast;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q = projectionMatrix * vec4(mvPosition.xyz * uPast, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }'); };
+  mat.customProgramCacheKey = () => 'lampCards';
+  const m = new THREE.Mesh(g, mat); m.layers.set(MIRROR_LAYER); m.name = 'lampCards'; m.userData.mirrorOnly = true; return m;
 }
 /** the paintings on the walls (tools/kit/art.py), as one mesh: list = [{ p: four corners from the bottom left, k: which of the three }]; light: how brightly they hang */
 export function paintings(list, light = [0.62, 0.5, 0.42]) {

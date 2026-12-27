@@ -87,9 +87,13 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.085, 0.12), W: 0.012, tipK: 0.7, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.5 }; }, 4);
   // ---- the mantle: locks all over back, flanks and haunches, standing off the coat against the way he runs. One sees only those on the outline (src/world/rat/skin.js), from
   // wherever one looks: there his fur is ragged and full of light
-  for (const t of scatter(body, (p, n) => box(p[1], 0.2, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 84, 0.066)) {
-    const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), L = R.r(0.15, 0.24) * (lo ? 1.15 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
-    for (let i = 0; i < k; i++) { const s = i ? (i & 1 ? 1 : -1) : 0, q = i ? R.r(0.55, 0.85) : 1; fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.05, 0.04) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.012, 0.024) * fat * (i ? 0.8 : 1), lift: R.r(0.1, 0.36), c0: c, ...((x) => ({ c1: x < 0.34 ? lift(c, 0.5, C.steel) : mix(x < 0.6 ? C.ash : C.sand, C.cream, R() * 0.6), thin: x < 0.34 ? 0.22 : R.r(0.5, 0.8) }))(R()), tone: R() }); }
+  // (short along back and flanks, in the colour of the coat; only at the haunches, beside the tail, a few long pale ones - as in p1 and p2)
+  for (const t of scatter(body, (p, n) => box(p[1], 0.2, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 78, 0.066)) {
+    const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), rump = cl((-0.38 - t.p[2]) / 0.12) * cl((0.66 - t.p[1]) / 0.1), L = lerp(R.r(0.06, 0.1), R.r(0.1, 0.165), rump * (R() < 0.6 ? 1 : 0.3)) * (lo ? 1.2 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
+    for (let i = 0; i < k; i++) {
+      const s = i ? (i & 1 ? 1 : -1) : 0, q = i ? R.r(0.55, 0.85) : 1, x = R() + 0.25 * rump, pale = x > 0.85;
+      fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.04, 0.03) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.011, 0.02) * fat * (i ? 0.8 : 1), lift: R.r(0.12, 0.38), c0: c, c1: pale ? mix(C.sand, C.cream, R() * 0.7) : x < 0.5 ? lift(c, 0.55, C.steel) : mix(c, C.ash, 0.8), thin: pale ? R.r(0.45, 0.75) : 0.22, tone: R() });
+    }
   }
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
   run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
