@@ -26,11 +26,11 @@ const WH = 50, SB = 15;                                                  // wall
 export const MOOD = {
   name: 'golden', night: false, bg: 0x2a1a22, fog: [0x534b63, 0.0052], fogCorr: [0x423a55, 0.0058], haze: [[-0.96, 0.27, 0.1], 5, [0.28, 0.16, 0.05]],          // the air: cool and bluish with the distance, golden towards the west windows (p4, p5); the corridor and the storeroom violet (p3)
  
-  sun: [-0.8, 0.55, 0.22], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
+  sun: [-0.9, 0.37, 0.05], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
   wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.05, envDiffuse: 0.35, envK: 0.9,
-  rayCol: lin(0xffd9a6), rayK: 0.36, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.2, skyGain: 0.7,
+  rayCol: lin(0xffc47c), rayK: 0.36, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.2, skyGain: 0.7,
   facet: { vary: 0.12, warm: 1.25, violet: 0.4, rim: 0.7 },
   grade: { lut: 'golden', exposure: 1.27, bloom: 0.36, veil: 0, threshold: 1.5, vig: 0.5, contrast: 1.17, grain: 0.018, satK: 0.98, shadowTint: [0.97, 0.95, 1.06], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.02] },
 };
@@ -100,11 +100,12 @@ function makeShade(bake, M) {
 }
 
 export function buildSet(M = MOOD) {
-  const rd = rng(31), fx = { flames: [], shafts: [], steam: [], practicals: [], mood: M }, bake = [], wet = [], fires = [], blobs = [];
+  const rd = rng(31), fx = { flames: [], shafts: [], steam: [], practicals: [], mood: M }, bake = [], wet = [], fires = [];
   const sh = new FB(1), big = new FB(2), sm = new FB(3), fo = new FB(4), cl = new FB(5, true), co = new FB(7), cb = new FB(8), lp = new FB(9);     // shell, big furniture (throws shadows), small dressing, foliage, cloth, wet floor, corridor shell + dressing, corridor furniture
+  const ground = { ys: [0], list: [] }, groundC = { ys: [0], list: [] }; sm.ground = big.ground = ground; co.ground = cb.ground = groundC;
   big.dent = sm.dent = co.dent = cb.dent = lp.dent = M.dent;
   const rays = new Rays(176), warm = lin(0xffbe78), fire = lin(0xff9a4e), wc = lin(0xffa24a);
-  const tl = (k) => ({ c: [0x274042, 0x2d4c50, 0x233a3e][k % 3], c2: [TEAL, TEAL_D, 0x43686e][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
+  const tl = (k) => ({ c: [0x2f584f, 0x366558, 0x2a4e47][k % 3], c2: [TEAL, TEAL_D, 0x4e8675][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
 
   // ------------------------------------------------------------------ small props
   ROOM.x = -12; ROOM.z = -28; ROOM.dir = null;
@@ -154,7 +155,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ floors: wet terracotta in the kitchen, cool stone flags in the corridor
   const solidAt = (x, z) => OCC.some((o, i) => i < 5 && x > o[0] && x < o[1] && z > o[2] && z < o[3]);
-  const FT = { rects: [[R.x0, R.z0, R.x1, R.z1], [K.x0, R.z1, K.x1, K.z1 + 2]], y: 0, place: 'kitchen', map: 0, tile: 3.1667, org: [L.corrX - 1.5833, L.aisleN - 1.5833], clay: [0.95, 1.5, 2.4, 1.1], pal: FLOOR_K, joint: 0x2c1812, vary: 0.34, tilt: 1, polish: 0.92, wet: 0.5, deep: 0.76, mirror: 1.6, name: 'floor' };
+  const FT = { rects: [[R.x0, R.z0, R.x1, R.z1], [K.x0, R.z1, K.x1, K.z1 + 2]], y: 0, place: 'kitchen', map: 0, tile: 3.1667, org: [L.corrX - 1.5833, L.aisleN - 1.5833], clay: [1.2, 1.75, 2.3, 1.1], bend: 0.3, pal: FLOOR_K, joint: 0x2c1812, vary: 0.34, tilt: 1, polish: 0.92, wet: 0.5, deep: 0.76, mirror: 1.6, name: 'floor' };
   { const n = (a, b, s) => { let k = 0; for (let x = a; x < b - 0.05; x += s) k++; return k; }; for (let i = 9 * (n(R.x0, R.x1, 4) * n(R.z0, R.z1, 4) + n(K.x0, K.x1, 5.2) * n(R.z1, K.z1 + 2, 5.2)); i > 0; i--) rd(); }     // (...and the rest of the set is dressed exactly as before)
 
   // ------------------------------------------------------------------ walls: a stone base course, dressed stone above (warm grey / beige: the light brings the colour), arched openings
@@ -408,7 +409,6 @@ export function buildSet(M = MOOD) {
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // what lies at the counters' feet (feet.js), clear of the lanes and of where the cooks stand (crowd.js STATIONS)
-    for (const [x, z, r] of [[-107, -34, 5.4], [-107.4, 17.5, 5.7], [-107.2, -50.5, 4.6], [-107.5, -16.5, 3.2], [-108, -11, 2.8], [-107.6, -25, 4.6]]) blobs.push({ x, y: -0.08, z, rx: r * 1.3, rz: r * 1.3, k: 1.7 });
     const N = Math.PI; feet(sm, fo, [
       ['copper', -46, -67.6, 0], ['onions', -31, -67.7, 0], ['oil', -2, -67.8, 0, -1], ['tureen', 34.5, -67.6, 0], ['veg', 50, -67.7, 0, -1], ['lemons', 63, -67.7, 0],          // the stoves
       ['tomatoes', -36, -51.3, N], ['cheese', -23, -51.2, N, -1], ['onions', 8, -51.2, N], ['veg', 45, -51.3, N],          // the long table, north side
@@ -416,7 +416,7 @@ export function buildSet(M = MOOD) {
       ['flour', -47, -16.9, N], ['lemons', -31, -16.9, N], ['tureen', -13, -16.9, N, -1], ['onions', 10, -16.9, N], ['oil', 27, -16.9, N], ['tomatoes', 42, -16.9, N, -1],          // the pasta counter, north side
       ['tomatoes', -11, -2.1, 0, -1], ['lemons', 39, -2.1, 0],          // ... and south: the first run, which has its own things there (story.js aisleDress)
       ['veg', -88, 13.2, N], ['onions', -63, 13.2, N, -1], ['tureen', -37, 13.2, N], ['oil', 21, 13.2, N, -1],          // the pass
-    ], blobs);
+    ]);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
     for (let i = 0; i < 24; i++) rd();
     {  // two brick-arched niches in it: the firewood for the cauldron, the big copper and the wine
@@ -426,7 +426,7 @@ export function buildSet(M = MOOD) {
       N.forEach((a, k) => { arch(big, F, a, { ring: 1.35, depth: 5.8, proud: 0.34, pal: BRICK, n: 11, block: 1.5, seed: 621 + k, back: 0x2c211f }); oven('kitchen', 'bay', [a.uc, 5.4, R.z0 + 5.6], 2.4, { r: 0.8 }); });
       const [A, B] = N; for (let r = 0, y = 0.72; r < 4; r++, y += 1.24) for (let k = 0, n = [5, 5, 4, 3][r]; k < n; k++) { const q = 0.56 + 0.14 * qd(); sm.add(GEO.cyl(q, q * 1.06, 4.4, 6), { pos: [A.uc + (k - (n - 1) / 2) * 1.46 + 0.16 * (qd() - 0.5), y, R.z0 + 3.9 + 0.7 * qd()], rot: [Math.PI / 2, (qd() - 0.5) * 0.06, 0], c: 0x5c3d28, c2: [0xd29a62, 0xc08850, 0xdcab74][(qd() * 3) | 0], r: 0.9, tone: 0.18, jit: 0.1, mat: 'wood' }); }
       sm.put('pot', { pos: [B.uc - 1.1, 0, R.z0 + 3.9], rot: [0, 0.5, 0], scale: 0.82 }); sm.put('fiasco', { pos: [B.uc + 2.3, 0, R.z0 + 4.7], rot: [0, 1.1, 0], scale: 0.92 }); sm.put('crock', { pos: [B.uc + 2.2, 0, R.z0 + 2.6], rot: [0, 0.3, 0], scale: 0.9 });
-      feet(sm, fo, [['copper', -88.1, R.z0 + 6.9, 0], ['onions', -99.2, R.z0 + 6.9, 0]], blobs);
+      feet(sm, fo, [['copper', -88.1, R.z0 + 6.9, 0], ['onions', -99.2, R.z0 + 6.9, 0]]);
     }
     big.boards(-101, -75, R.z0, R.z0 + 7.6, 12.6, { pal: BLOCK, rows: 3, rd: rng(6023), cuts: 2, th: 1.25, r: 0.42, lip: [0, 1, 1, 1] });
     pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
@@ -504,9 +504,9 @@ export function buildSet(M = MOOD) {
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
   root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: -5, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: -5, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
-  const touch = new Blobs(blobs); touch.mesh.name = 'touch'; touch.mesh.visible = !BAKE.raw;          // (the soft dark where things stand on the tiles)
-  const flames = new Flames(fires), steam = new Steam(fx.steam); root.add(touch.mesh, rays.mesh, flames.mesh, steam.mesh, fx.embers); mirrored(flames.mesh);
+  const [touch, touchC] = [ground, groundC].map((G, i) => { const t = new Blobs(G.list); t.mesh.name = 'touch' + i; t.mesh.visible = !BAKE.raw; return t; });          // (the soft dark where things stand on the tiles)
+  const flames = new Flames(fires), steam = new Steam(fx.steam); root.add(touch.mesh, touchC.mesh, rays.mesh, flames.mesh, steam.mesh, fx.embers); mirrored(flames.mesh);
   root.add(goldCards(wet.filter((q) => q.c[0] > q.c[2]).map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 4 ? 0.8 : 1.3, w: r > 4 ? 2.4 : 1, lo: y > 24 ? y - 14 : 2 })), 0.8));          // (the lamps', fires' and windows' gold in the floor)
-  fx.rays = rays; fx.fire = flames; fx.vapour = steam; fx.steam = []; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth, touch.mesh]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
+  fx.rays = rays; fx.fire = flames; fx.vapour = steam; fx.steam = []; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth, touch.mesh]; fx.hideFar = [corr, corrBig, touchC.mesh];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };
 }

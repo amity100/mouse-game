@@ -16,7 +16,7 @@ import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, facing, MASON, STONE, WOOD, WOOD_D, WOOD_L, IRON, JARC } from './room.js';
 import { ROOM, pan, crate, sack, barrel, bottle, braid, chilli, lantern, shade as pendant, jar as jarOf } from './things.js';
 import './kit.js';
-import { Rays, goldCards } from './fx.js';
+import { Rays, Blobs, goldCards } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
 import { OVEN, ovenWin } from './facet.js';
@@ -60,6 +60,7 @@ function makeShade(bake, M) {
 export function buildStoreroomSet(M = MOOD) {
   const rd = rng(77), bake = [], wet = [], practicals = [];
   const sh = new FB(11), nf = new FB(12), wf = new FB(14);          // shell (no shadow), the middle's things (cast), floor (wet), the walls' dressing (cast)
+  const ground = { ys: [0], list: [] }; nf.ground = wf.ground = ground;
   nf.dent = wf.dent = sh.dent = M.dent;
   const rays = new Rays(40), warm = lin(0xffb868), gold = lin(0xffc070), sunC = lin(0xffc27a), X0 = ST.x0, X1 = ST.x1, Z0 = ST.z0, Z1 = ST.z1, H = ST.h, D = ST.door, G = ST.gap;
 
@@ -244,7 +245,8 @@ export function buildStoreroomSet(M = MOOD) {
   if (OVEN.raw) { const fb = new FB(13); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // a breath of light from inside the gap (shown only once he is through it): a soft glow, its gain faded in by the scene
   const draught = new Rays(2); draught.glow([G.x, G.h * 0.4, Z1 + 1.2], 4.5, lin(0xffb870), 0.35); draught.mat.uniforms.gain.value = 0; draught.mesh.renderOrder = 6;
-  root.add(floor, shell, middle, walls, rays.mesh, draught.mesh);
+  const touch = new Blobs(ground.list); touch.mesh.name = 'touchS'; touch.mesh.visible = !OVEN.raw;
+  root.add(floor, shell, middle, walls, touch.mesh, rays.mesh, draught.mesh);
   root.add(goldCards(wet.map(({ p: [x, y, z], r }) => ({ x, y: y + 1, z, k: r > 3 ? 0.7 : 1, w: r > 3 ? 2.2 : 1, lo: y > 24 ? y - 14 : 2 })), 0.8));
   return { root, walls, rays, draught, wet, practicals, stats };
 }

@@ -291,8 +291,7 @@ export function tomatoSplat(b) {
 /** a cheese crumb to pick up: a tiny pale wedge and two crumbs beside it, lying on y = 0 (about 0.7 across) */
 export function cheeseCrumb(b) {
   b.push([0, 0, 0], [0, 0.5, 0]); cheeseWedge(b, { len: 0.62, w: 0.5, h: 0.34, holes: false, seed: 3 }); b.pop();
-  b.fadd(new THREE.TetrahedronGeometry(0.11), { pos: [0.36, 0.06, 0.12], rot: [0.5, 1, 0], color: 0xf8ecc0, rough: 0.7, tone: 0.2, pair: false });
-  b.fadd(new THREE.TetrahedronGeometry(0.08), { pos: [-0.2, 0.05, 0.34], rot: [1.5, 0.3, 0], color: 0xf2dc9c, rough: 0.7, tone: 0.2, pair: false });
+  for (const [x, z, s, t] of [[0.37, 0.14, 0.075, 0.6], [-0.22, 0.35, 0.055, 2.1]]) b.fadd(new THREE.OctahedronGeometry(1), { pos: [x, s * 0.6, z], rot: [0.5, t, 0.3], scale: [s, s * 0.75, s * 0.9], color: 0xf2b04e, color2: 0xffdc9c, rough: 0.6, tone: 0.2, pair: false, mat: 'skin' });          // (what broke off it: little lumps, not chips of paper)
 }
 
 // =====================================================================================================================

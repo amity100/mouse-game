@@ -547,7 +547,7 @@ def cheese():
     g = np.stack(np.meshgrid(X, ys, np.linspace(-1, 1, 7), indexing='ij'), -1); hx = lambda q: np.stack([q[..., 0] * np.cos(q[..., 2] * a * (q[..., 0] / L)), q[..., 1], q[..., 0] * np.sin(q[..., 2] * a)], -1); S = []
     for ax, ix in ((0, 0), (0, -1), (1, 0), (1, -1), (2, 0), (2, -1)): q = np.take(g, ix, axis=ax); S.append((hx(q).reshape(-1, 3), quads(q.shape[0], q.shape[1])))
     m = fix(*weld(*join(S), 1e-4)); m = (m[0] + noise3(m[0], .8, 5) * .05, m[1]); w = lambda x, s: (x, 1.0, s * x * np.sin(a)); m = holes(m, [((2.0, 1.1, 2.0 * np.sin(a) * 1.02), .36), ((3.3, 2.0, 3.3 * np.sin(a) * 1.0), .5), ((4.2, .9, 4.2 * np.sin(a)), .38), ((1.3, 2.2, 1.3 * np.sin(a)), .24), ((2.3, 2.1, -2.3 * np.sin(a)), .42), ((3.7, 1.1, -3.7 * np.sin(a)), .52), ((1.5, .9, -1.5 * np.sin(a)), .28), ((3.0, 3.0, .3), .46), ((4.0, 3.02, -.9), .34), ((2.0, 3.0, -.3), .26), ((4.2, 3.0, 1.0), .24)]); m = cut(m, 300, 0, 1, 76); q = m[0][m[1]]; mid = q.mean(1); nn = nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); rad = np.hypot(mid[:, 0], mid[:, 2]); rind = (rad > L * .955) & (np.hypot(nn[:, 0], nn[:, 2]) > .8)
-    c = mix(0xf2b32e, 0xffe08a, ss(.0, 1, mid[:, 1] / H)); dep = np.zeros(len(m[1])); col = np.repeat(np.where(rind[:, None], lin(0xc07a2a), c)[:, None], 3, 1); v, f = m; pp = lambda k, mat, r, tn: P((v, f[k]), mat, 0xffffff, tone=tn, soft=.10, r=r, col=col[k], ao=1.1); return [pp(~rind, 'skin', .5, .06), pp(rind, 'cheese', .7, .1)]
+    c = mix(0xf2b04e, 0xffdc9c, ss(.0, 1, mid[:, 1] / H)); dep = np.zeros(len(m[1])); col = np.repeat(np.where(rind[:, None], lin(0xc07a2a), c)[:, None], 3, 1); v, f = m; pp = lambda k, mat, r, tn: P((v, f[k]), mat, 0xffffff, tone=tn, soft=.10, r=r, col=col[k], ao=1.1); return [pp(~rind, 'skin', .5, .06), pp(rind, 'cheese', .7, .1)]
 @thing('cheesewheel')
 def cheesewheel(): return [P(cut(lathe([(0, 0), (2.7, 0), (2.95, .3), (3.0, 1.0), (2.9, 1.7), (2.6, 1.95), (0, 2.0)], 34, 24), 170, .035, .9, 77), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
 @thing('cheesewheelcut')
@@ -557,7 +557,7 @@ def cheesewheelcut():
     q = A([(0, -1, .0), (R * np.sin(a), -1, R * np.cos(a)), (0, -1, R * 1.2), (-R * np.sin(a), -1, R * np.cos(a))]); w = (np.concatenate([q, q + [0, 4, 0]]), A([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]))
     m = boolean(m, w); n1, n2 = A([np.cos(a), 0, -np.sin(a)]), A([-np.cos(a), 0, -np.sin(a)]); at = lambda s, r, y: (s * r * np.sin(a), y, r * np.cos(a))
     m = holes(m, [(at(1, .9, 1.2), .26), (at(1, 1.6, .7), .34), (at(1, 2.2, 1.35), .28), (at(-1, 1.0, .7), .3), (at(-1, 1.7, 1.3), .34), (at(-1, 2.3, .65), .24), (at(1, 2.45, .5), .16)]); m = cut(m, 260, 0, 1, 79); q = m[0][m[1]]; mid = q.mean(1); ins = (np.abs(mid @ n1) < .36) & (mid[:, 0] > -.05) | (np.abs(mid @ n2) < .36) & (mid[:, 0] < .05); ins &= (np.hypot(mid[:, 0], mid[:, 2]) < 2.86) & (mid[:, 1] > .06) & (mid[:, 1] < 1.93)
-    v, f = m; return [P((v, f[ins]), 'skin', 0xf0b434, 0xffe49a, tone=.07, soft=.1, r=.5), P((v, f[~ins]), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
+    v, f = m; return [P((v, f[ins]), 'skin', 0xf2b04e, 0xffdc9c, tone=.07, soft=.1, r=.5), P((v, f[~ins]), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
 @thing('choppingboard')
 def choppingboard():
     """a thick old board with a handle and a hole in it, 5.6 along x (the handle goes on to x 4.6), 3.6 deep, its top at .42"""
@@ -677,10 +677,10 @@ def leaf1():
     """one leaf, 1 long, growing along +z, its face up; takes any colour"""
     p = leafs([((0, 0, 0), (0, 0, 1), (0, 1, 0), 1.0)], 'basil', 0xffffff, 0xffffff, cup=.16, bend=.3, seed=3, tone=.1); p.tag = 'body'; return [p]
 @thing('cheesebit')
-def cheesebit(): m = cut(boolean(move(box(1.6, 1.0, 1.2, .0, 1), (0, .5, 0), (0, .3, 0)), move(box(3, 2, 3, 0, 1), (1.5, .9, .7), (0, .5, .35))), 26, .07, .9, 47); return [P(m, 'skin', 0xf2b83e, 0xffe08a, tone=.1, soft=.12, r=.5)]
+def cheesebit(): m = cut(boolean(move(box(1.6, 1.0, 1.2, .0, 1), (0, .5, 0), (0, .3, 0)), move(box(3, 2, 3, 0, 1), (1.5, .9, .7), (0, .5, .35))), 26, .07, .9, 47); return [P(m, 'skin', 0xf2b04e, 0xffdc9c, tone=.1, soft=.12, r=.5)]
 @thing('crumbs')
 def crumbs():
-    rs = np.random.default_rng(48); return [P(join([move((ball(1, (1, .8, 1), 6)[0] * r + rs.normal(0, r * .12, ball(1, (1, .8, 1), 6)[0].shape), ball(1, (1, .8, 1), 6)[1]), (x, r * .6, z), rs.random(3) * 3) for x, z, r in zip(rs.normal(0, .9, 11), rs.normal(0, .8, 11), rs.uniform(.07, .24, 11))]), 'skin', 0xf2c050, 0xffe8a4, tone=.12, r=.6, ao=.3)]
+    rs = np.random.default_rng(48); return [P(join([move((ball(1, (1, .8, 1), 6)[0] * r + rs.normal(0, r * .12, ball(1, (1, .8, 1), 6)[0].shape), ball(1, (1, .8, 1), 6)[1]), (x, r * .6, z), rs.random(3) * 3) for x, z, r in zip(rs.normal(0, .9, 11), rs.normal(0, .8, 11), rs.uniform(.07, .24, 11))]), 'skin', 0xf2b04e, 0xffdc9c, tone=.12, r=.6, ao=.3)]
 @thing('baguette')
 def baguette():
     """a long thin loaf lying along z round the origin, 7.6 long, five slanting cuts burst open"""

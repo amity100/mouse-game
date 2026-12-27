@@ -56,6 +56,14 @@ function dye(p, o, seed) {
   return [r, g, b, 0];
 }
 let SEED = 0.5;
+// where a thing stands on the floor there is a soft dark under it (fx.js: Blobs). A set's builder that wants them has  ground = { ys: [heights of its floors], list: [] }
+const NONE = new Set(['mop', 'mopstick', 'broom', 'vine', 'ivy', 'leaf', 'crumbs', 'sprig', 'bougain', 'bougainS', 'bougaintop', 'slice', 'banner']);
+function touches(K, G) {
+  if (NONE.has(K.name)) return; const M = _m.elements, a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < 8; i++) { const x = i & 1 ? K.hi[0] : K.lo[0], y = i & 2 ? K.hi[1] : K.lo[1], z = i & 4 ? K.hi[2] : K.lo[2]; for (let r = 0; r < 3; r++) { const v = M[r] * x + M[r + 4] * y + M[r + 8] * z + M[r + 12]; if (v < a[r]) a[r] = v; if (v > b[r]) b[r] = v; } }
+  const y = G.ys.find((q) => Math.abs(a[1] - q) < 0.16), rx = (b[0] - a[0]) / 2, rz = (b[2] - a[2]) / 2; if (y === undefined || b[1] - a[1] < 0.35 || Math.min(rx, rz) < 0.3) return;
+  G.list.push({ x: (a[0] + b[0]) / 2, y: y - 0.085, z: (a[2] + b[2]) / 2, rx: rx * 1.32 + 0.2, rz: rz * 1.32 + 0.2, k: rx > 2.4 ? 1.7 : 2.3 });
+}
 FB.prototype.put = function (name, o = {}) {
   const K = KIT.get(name); if (!K) { console.warn('kit: no ' + name); return this; }
   if (window.__put) { const q = window.__put[name] || (window.__put[name] = [0, 0]); q[0]++; q[1] += K.tris; }
@@ -69,6 +77,7 @@ FB.prototype.put = function (name, o = {}) {
     }
     T.tris++;
   });
+  if (this.ground) touches(K, this.ground);
   return this;
 };
 Builder.prototype.put = function (name, o = {}) {

@@ -6,13 +6,13 @@ export const PLACES = {
   kitchen: {
     perTri: /^(small\d?|foliage\d?|cloth|lamps|storeWalls)$/, bounce: 1.1, key: 2, leaf: 0.4, knee: 2.2,
     void: [0.024, 0.032, 0.048], fill: [0.046, 0.036, 0.086, 15],
-    sun: { d: [-0.8, 0.55, 0.22], c: [3.4, 3.3, 5.4], a: 0.04, portal: 1 },
+    sun: { d: [-0.9, 0.37, 0.05], c: [9.5, 5.6, 2.5], a: 0.03, portal: 1 },          // (the golden hour: it stands low before the west windows, and there is a window at the end of every aisle)
     lamps: {
-      lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 5400, c: LAMP, cone: 0.72 },
-      fire: { i: 260, c: FIRE }, embers: { i: 110, c: FIRE }, oven: { i: 1100, c: FIRE }, cauldron: { i: 110, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] }, bay: { i: 17, c: [1, 0.68, 0.46] },          // (bay: what falls into an open cupboard: the plates in it are seen)
+      lamp: { i: 3300, c: LAMP, cone: 0.87 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 5400, c: LAMP, cone: 0.72 },
+      fire: { i: 260, c: FIRE }, embers: { i: 200, c: FIRE }, oven: { i: 2000, c: FIRE }, cauldron: { i: 150, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] }, bay: { i: 17, c: [1, 0.68, 0.46] },          // (bay: what falls into an open cupboard: the plates in it are seen)
      
     },
-    windows: { west: [[2.0, 1.45, 1.75], [0.85, 1.3, 2.5]], east: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], cwest: [[2.6, 1.8, 2.1], [1.1, 1.6, 3.0]], ceast: [[1.1, 1.2, 2.2], [0.8, 1.3, 3.0]], north: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], store: [[4.4, 4.0, 6.6], [2.6, 4.2, 9.4]] },
+    windows: { west: [[2.6, 1.7, 1.35], [0.9, 1.3, 2.4]], east: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], cwest: [[2.6, 1.8, 2.1], [1.1, 1.6, 3.0]], ceast: [[1.1, 1.2, 2.2], [0.8, 1.3, 3.0]], north: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], store: [[4.4, 4.0, 6.6], [2.6, 4.2, 9.4]] },
     maps: [{ x0: -112, z0: -80, x1: 88, z1: 140, w: 560, h: 616 }, { x0: 28, z0: 138.6, x1: 96, z1: 286, w: 208, h: 448 }],
     grid: { lo: [-109, 1.2, -77], hi: [93, 43, 284], cell: [6, 6, 6] },
   },

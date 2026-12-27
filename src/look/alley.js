@@ -23,7 +23,7 @@ import { thrifty } from './proxy.js';
 import { LF, useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
-import { townImage, townTexture, Rays, lampCards } from './fx.js';
+import { townImage, townTexture, Rays, Blobs, lampCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { PAINT } from '../engine/paint.js';
 import { FACET_LOOK } from '../engine/charmat.js';
@@ -223,6 +223,7 @@ function tarpTex() {
 export function buildAlleySet(game) {
   const app = game.app, scene = game.scene, M = NIGHT, rd = rng(4242), [OX, OY, OZ] = A.O;
   const sh = new FB(501), fl = new FB(502), sm = new FB(503), ds = new FB(504), fo = new FB(505), far = new FB(506), cb = new FB(507);     // shell (walls), wet floor, small solid dressing, double-sided (shutters, cloth, awning), foliage, the far rows
+  const ground = { ys: [0, 126, 135], list: [] }; sm.ground = ground;
   for (const b of [sh, sm, far, cb]) b.dent = M.dent;
   const bake = [], cards = [], wet = [], practicals = [], glows = [], signs = [], tarps = [];
   const warm = lin(0xffa456), lampC = lin(0xffb466), winC = lin(0xffa04a), deep = lin(0xff8a3a);
@@ -745,6 +746,7 @@ export function buildAlleySet(game) {
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
   // glows (world coordinates: the Rays shader ignores the mesh's matrix)
+  const touch = new Blobs(ground.list.map((b) => ({ ...b, x: b.x + OX, y: b.y + OY, z: b.z + OZ }))); touch.mesh.name = 'touchA'; touch.mesh.visible = !BAKE.raw; root.add(touch.mesh);
   const rays = new Rays(glows.length + 8); for (const [p, s, c, k] of glows) rays.glow(W(p), s, c, k); rays.mesh.name = 'alRays'; root.add(rays.mesh);
   // the sky: a dome that rides with the lens (the moon, the stars, the castle on its hill are at infinity)
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex(), fog: false, toneMapped: false, side: THREE.BackSide, depthWrite: false });
