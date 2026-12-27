@@ -28,7 +28,7 @@ import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, ovenWin, 
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
 import { useProbes } from '../engine/lightfield.js';
-import { blocks, backing, inArch, arch, crumbs, IRON, STONE, MASON, PLASTER, WOOD, WOOD_D } from './room.js';
+import { blocks, backing, inArch, arch, facing, crumbs, IRON, STONE, MASON, WOOD, WOOD_D } from './room.js';
 import { bougainvillea, vine, leaf, cheeseWedge, plates, lantern, crate, ROOM } from './things.js';
 import './kit.js';
 import { Rays, Flames, Blobs, backdrops, paintings, lampCards } from './fx.js';
@@ -183,9 +183,12 @@ export function buildDiningSet(game, X = {}) {
   const north = (u, v, d) => [u, v, Z0 + d], south = (u, v, d) => [u, v, Z1 - d], west = (u, v, d) => [X0 + d, v, u], east = (u, v, d) => [X1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
   const SB = 13;
+  /** old plaster in ochre and rose; the stones show at the foot of the wall, round every opening and where it has come off. Gives back where stones are laid */
+  const render = (map, U0, U1, keep, seed, top = WH, V0 = 0) => facing(sh, map, U0, U1, V0, top, keep, { seed });
   const wall = (map, U0, U1, keep, seed, top = WH, V0 = 0) => {      // (the voussoirs of an opening sit half in, half on the wall)
-    if (V0 < SB) blocks(sh, map, U0, U1, V0, SB, { keep: keep && keep(2.0), rowH: 3.5, minW: 4.8, maxW: 9.2, pal: HSTONE, ...LAID, seed });
-    blocks(sh, map, U0, U1, Math.max(SB, V0), top, { keep: keep && keep(2.0), rowH: 3.5, minW: 4.8, maxW: 9.4, pal: HMASON, ...LAID, seed: seed + 1 });
+    const K = render(map, U0, U1, keep, seed, top, V0);
+    if (V0 < SB) blocks(sh, map, U0, U1, V0, SB, { keep: K, rowH: 3.5, minW: 4.8, maxW: 9.2, pal: HSTONE, ...LAID, seed });
+    blocks(sh, map, U0, U1, Math.max(SB, V0), top, { keep: K, rowH: 3.5, minW: 4.8, maxW: 9.4, pal: HMASON, ...LAID, seed: seed + 1 });
     backing(sh, map, U0, U1, V0, top, keep ? keep(1.2) : null, 8, MORTAR, 0.09);
   };
   wall(east, Z0, Z1, not(EWIN), 401);
@@ -225,7 +228,7 @@ export function buildDiningSet(game, X = {}) {
   }
   // the west wall's blind arches: a recess with a gilded painting in each
   for (const [k, w] of WNICHE.entries()) {
-    archE(sh, west, w, { ring: 3.0, depth: 2.4, proud: 0.8, pal: STONE, n: 11, seed: 470 + k, back: PLASTER[k % 4] });
+    archE(sh, west, w, { ring: 3.0, depth: 2.4, proud: 0.8, pal: STONE, n: 11, seed: 470 + k, back: [0x6a3c34, 0x5c3640, 0x74483a][k % 3] });
     painting(sm, pics, (u, v, d) => west(u, v, d - 2.4), w.uc, w.sill + 19, 12.5, 15, k % 3);
     sm.add(GEO.cbox(3.4, 1.2, w.hw * 2 + 4, 0.3), { pos: west(w.uc, w.sill - 0.6, 0.5), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
   }
@@ -283,13 +286,15 @@ export function buildDiningSet(game, X = {}) {
   const wA = (u, v, d) => [ARC.x - ARC.hw - d, v, u], eA = (u, v, d) => [ARC.x + ARC.hw + d, v, u];
   { const keepA = (m) => (u, v) => !ARCS.some((a) => inArch(u, v, a, m));
     sh.face = [ARC.x - 100, 30, ZM];
-    blocks(sh, wA, AZ0, Z1, 0, SB, { keep: keepA(2.2), rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 501 });
-    blocks(sh, wA, AZ0, Z1, SB, WH, { keep: keepA(2.2), rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 502 });
+    const KW = render(wA, AZ0, Z1, keepA, 501);
+    blocks(sh, wA, AZ0, Z1, 0, SB, { keep: KW, rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 501 });
+    blocks(sh, wA, AZ0, Z1, SB, WH, { keep: KW, rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 502 });
     backing(sh, wA, AZ0, Z1, 0, WH, keepA(1.2), 5, MORTAR, 0.09);
     ARCS.forEach((a, k) => archE(sh, wA, a, { ring: 3.4, depth: ARC.hw * 2, proud: 1.1, pal: STONE, n: 15, seed: 540 + k, back2: true, block: 4.4 }));
     sh.face = [ARC.x + 100, 30, ZM];
-    blocks(sh, eA, AZ0, Z1, 0, SB, { keep: keepA(2.2), rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 503 });
-    blocks(sh, eA, AZ0, Z1, SB, WH, { keep: keepA(2.2), rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 504 });
+    const KE = render(eA, AZ0, Z1, keepA, 503);
+    blocks(sh, eA, AZ0, Z1, 0, SB, { keep: KE, rowH: 3.5, minW: 3.4, maxW: 7.4, pal: HSTONE, ...LAID, seed: 503 });
+    blocks(sh, eA, AZ0, Z1, SB, WH, { keep: KE, rowH: 3.5, minW: 3.8, maxW: 9, pal: HMASON, ...LAID, seed: 504 });
     backing(sh, eA, AZ0, Z1, 0, WH, keepA(1.2), 5, MORTAR, 0.09);
     // the arcade's open end: the first pier's north face, the whole height of the room (its banner faces the hole)
     const nP = (u, v, d) => [u, v, AZ0 - d]; sh.face = [ARC.x, 30, AZ0 - 100];

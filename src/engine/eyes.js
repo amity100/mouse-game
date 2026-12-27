@@ -24,7 +24,7 @@ export function makeEyeMaterial(o = {}) {
   m.userData.look = look; m.userData.lid = lid; m.userData.uniforms = uni;
   if (o.pair) { uni.uLooks = { value: [look, look.clone()] }; uni.uLids = { value: [lid, lid.clone()] }; m.userData.looks = uni.uLooks.value; m.userData.lids = uni.uLids.value; delete uni.uLook; delete uni.uLid; }
   m.onBeforeCompile = (sh) => {
-    probeLit(sh, { gloss: '1.8', fill: '1.6', paint: 'E = mix(E, vec3(1.0, 0.98, 1.0) * dot(E, vec3(0.3, 0.59, 0.11)), uBal); E += vec3(0.05);' });
+    probeLit(sh, { film: '0.3', gloss: '1.8', fill: '1.6', paint: 'E = mix(E, vec3(1.0, 0.98, 1.0) * dot(E, vec3(0.3, 0.59, 0.11)), uBal); E += vec3(0.05);' });
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = position;');
     sh.fragmentShader = sh.fragmentShader

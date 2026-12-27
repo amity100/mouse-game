@@ -9,7 +9,7 @@
 // furniture and characters), a violet sky fill and three roaming practicals, so the characters stand in the same light.
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
-import { blocks, backing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
+import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
@@ -137,7 +137,7 @@ export function buildSet(M = MOOD) {
     for (const bx of BEAMS) if (bx > x0 && bx < x1) sm.add(GEO.box(0.22, 38.6 - y, 0.22), { pos: [bx, (38.6 + y) / 2, z], ...IRON });
     for (let x = x0 + 1.6; x < x1 - 1; x += step) {
       const k = rd(), xx = x + (rd() - 0.5);
-      if (k < 0.5) pan(sm, xx, y - 0.3, z, 1.5 + rd() * 0.6, 1.57 + (rd() - 0.5) * 1.1, 2.6 + rd() * 1.2); else if (k < 0.64) ladle(sm, xx, y, z); else if (k < 0.82) braid(sm, xx, y - 0.3, z, short ? 3 + ((rd() * 2) | 0) : 5 + ((rd() * 3) | 0)); else chilli(sm, xx, y - 0.3, z, short ? 7 : 11);
+      if (k < 0.5) pan(sm, xx, y - 0.3, z, 1.5 + rd() * 0.6, (Math.sin(xx * 12.9 + z) > -0.4 ? -1.57 : 1.57) + (rd() - 0.5) * 1.1, 2.6 + rd() * 1.2); else if (k < 0.64) ladle(sm, xx, y, z); else if (k < 0.82) braid(sm, xx, y - 0.3, z, short ? 3 + ((rd() * 2) | 0) : 5 + ((rd() * 3) | 0)); else chilli(sm, xx, y - 0.3, z, short ? 7 : 11);
     }
   };
   /** a stone top made of slabs (flat: things stand and run on it) */
@@ -158,9 +158,11 @@ export function buildSet(M = MOOD) {
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
+  const RENDER_K = [0x5a5662, 0x7a625a, 0x927058, 0x66586a, 0xa07c5a, 0x545a6a], RENDER_C = [0x7a5a58, 0x9a6c52, 0xac7a54, 0x6e5660, 0xb4845c];          // the old plaster: slate and umber in the kitchen, warmer in the passage
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
-    blocks(b, map, U0, U1, 0, base, { keep: keep && keep(ring * 0.78), rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
-    blocks(b, map, U0, U1, base, top, { keep: keep && keep(ring * 0.78), rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
+    const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, patch: 0.6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, cell: 5, pal: seed > 80 ? RENDER_C : RENDER_K });
+    blocks(b, map, U0, U1, 0, base, { keep: K2, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
+    blocks(b, map, U0, U1, base, top, { keep: K2, rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
   };
   wall(sh, north, R.x0, R.x1, not(NWIN), 21); wall(sh, west, R.z0, R.z1, not(WWIN), 31); wall(sh, east, R.z0, R.z1, not(EWIN), 41); wall(sh, south, R.x0, R.x1, not([...PASSA, DOORA]), 51);
@@ -260,7 +262,7 @@ export function buildSet(M = MOOD) {
     sh.quad([xa, 32.1, HZ0 + 0.6], [xb, 32.1, HZ0 + 0.6], [xb, 32.1, LZ + 1.2], [xa, 32.1, LZ + 1.2], { c: 0x3a2620, tone: 0.1, face: [0, -1e4, -70] });
   }
   for (const [x, s] of [[hx0 - 1, -1], [hx1 + 0.75, 1]]) { sh.quad([x, 32.2, LZ + 1.2], [x, 50, LZ - 10.4], [x, 50, R.z0], [x, 32.2, R.z0], { c: 0x6f5a4a, r: 0.95, tone: 0.12, face: [x + s * 200, 40, -70] }); sm.add(GEO.cbox(2.4, 3.2, 12, 0.4), { pos: [x + s * 0.2, 28.2, HZ0 + 6], c: STONE[2], r: 0.9, tone: 0.16, jit: 0.2 }); }
-  for (let x = hx0 + 2; x < hx1 - 2; x += 3.3) { const k = rd(), xx = x + (rd() - 0.5) * 0.8; if (k < 0.45) pan(sm, xx, 29.7, LZ - 0.4, 1.3 + rd() * 0.5, (rd() - 0.5) * 0.9, 2.0 + rd()); else if (k < 0.65) ladle(sm, xx, 29.7, LZ - 0.4); else if (k < 0.8) braid(sm, xx, 29.7, LZ - 0.4, 5); else if (k < 0.92) chilli(sm, xx, 29.7, LZ - 0.4, 10); }
+  for (let x = hx0 + 2; x < hx1 - 2; x += 3.3) { const k = rd(), xx = x + (rd() - 0.5) * 0.8; if (k < 0.45) pan(sm, xx, 29.7, LZ - 0.4, 1.3 + rd() * 0.5, (Math.sin(xx * 9.7) > 0 ? -0.75 : 0.75) + (rd() - 0.5) * 0.9, 2.0 + rd()); else if (k < 0.65) ladle(sm, xx, 29.7, LZ - 0.4); else if (k < 0.8) braid(sm, xx, 29.7, LZ - 0.4, 5); else if (k < 0.92) chilli(sm, xx, 29.7, LZ - 0.4, 10); }
   bake.push({ p: [-30, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [10, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [50, 24, HC + 3], c: warm, k: 0.5, rad: 22 });
 
   // ------------------------------------------------------------------ the long prep table: pale stone top (the runway), teal frame, a loaded lower shelf

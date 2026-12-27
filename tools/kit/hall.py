@@ -50,11 +50,17 @@ def chairS(): return chair_(False)
 
 # ------------------------------------------------------------------------------------------------------------------------- tables under cloth: 7 round, 10.9 high
 def linen(m, c=0xae9d90, c2=0xe4d8c6, **k): return P(m, 'cloth', c, c2, tone=.09, soft=.14, hue=.5, r=.86, two=True, **k)
+def draped(m, light, shade, hem, y0, y1, seed=0, wide=.30, side=None, **k):
+    """a hanging cloth as a painter sees it: of every fold one flank catches the light and the other is in shade, and the whole sinks into dusk towards the hem. side: None (round a table), or the way along a straight edge"""
+    v, f = m; t = v[f]; n = nrm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); q = t.mean(1); out = nrm(q * [1, 0, 1]) if side is None else np.stack([np.sign(q[:, 0]), 0 * q[:, 0], 0 * q[:, 0]], -1)
+    n = n * np.where((n * (out + [0, .5, 0])).sum(1, keepdims=True) < 0, -1, 1); along = np.stack([out[:, 2], 0 * out[:, 0], -out[:, 0]], -1); rs = np.random.default_rng(seed); u = (n * along).sum(1) + .16 * (rs.random(len(f)) * 2 - 1); top = n[:, 1] > .8
+    c = lin(shade) + (lin(light) - lin(shade)) * ss(-wide, wide, u)[:, None]; c[top] = lin(light); c = np.repeat(c[:, None], 3, 1); h = ss(y0, y1, t[..., 1])[..., None]; c = c * (lin(hem) + (1 - lin(hem)) * h)
+    return P(m, 'cloth', light, tone=k.pop('tone', .07), soft=.12, hue=.5, r=k.pop('r', .86), two=True, col=c, **k)
 def folds(a, seed): return np.sin(a * 11 + seed + .5 * np.sin(a * 3)) * .62 + .38 * np.sin(a * 19 + seed * 1.7)
 def skirt_r(a, t, seed, R): return R + .02 + .6 * t + folds(a, seed) * .62 * t ** .9
-def topper(n, seed, S=13.4, R=7.0, H=10.9, under=1):
-    na = 120; a = np.arange(na) / na * TAU; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.minimum(np.maximum(ext - R, .6) * 1.04, 9.3); k = np.abs(np.sin(2 * a)) ** 5; q = (a - PI / 4 + PI / 4) % (PI / 2) - PI / 4; rows = []
-    fold = .30 * np.sin(a * 9 + seed) + .22 * np.sin(a * 15 + seed * 2.3) + .5 * k * np.cos(q * 17)
+def topper(n, seed, S=11.7, R=7.0, H=10.9, under=1):
+    na = 120; a = np.arange(na) / na * TAU; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.minimum(np.maximum(ext - R, .6) * 1.04, 9.95); k = np.abs(np.sin(2 * a)) ** 5; q = (a - PI / 4 + PI / 4) % (PI / 2) - PI / 4; rows = []
+    fold = .46 * np.sin(a * 8 + seed + .6 * np.sin(a * 3)) + .22 * np.sin(a * 13 + seed * 2.3) + .5 * k * np.cos(q * 17)
     for r in (.05, R * .5, R * .82, R * .97): rows.append(np.stack([np.sin(a) * r, np.full(na, H + .16) + .015 * np.sin(a * 5 + r), np.cos(a) * r], -1))
     for t in (.03, .12, .3, .52, .76, 1.0): s = hang * t; r = np.maximum(R + .16 + .22 * min(1, t * 5) + s * (.05 + .13 * k) + fold * .62 * np.minimum(1, s / 1.8), skirt_r(a, np.clip(s / (H - .42), 0, 1), under, R) + .1 + .14 * min(1, t * 4)); rows.append(np.stack([np.sin(a) * r, H + .16 - s + (.10 * np.sin(a * 11 + seed) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, -40, 0)), n)
@@ -62,12 +68,15 @@ def skirt(n, seed, R=7.0, H=10.9):
     na = 132; a = np.arange(na) / na * TAU; rows = []
     for t in np.linspace(0, 1, 7): r = skirt_r(a, t, seed, R); rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, 0, 0)), n)
+CREAM, DUSK, HEM = 0xf8dcb8, 0xa8746a, 0xc49488          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
+def white(m, seed, **k): return draped(m, CREAM, DUSK, HEM, 1.6, 10.6, seed, **k)
+def crimson(m, seed): return draped(m, 0xe04658, 0x5c0c28, 0x8a5064, .2, 7.5, seed, wide=.36, tone=.10)
 @thing('rtable')
-def rtable(): return [velvet(skirt(300, 1), 0x8a1632, 0xd03450, two=True, tone=.10), linen(topper(420, 1))]
+def rtable(): return [crimson(skirt(300, 1), 1), white(topper(420, 1), 1)]
 @thing('rtable2')
-def rtable2(): return [velvet(skirt(300, 4), 0x8a1632, 0xd03450, two=True, tone=.10), linen(topper(420, 5, 12.9, under=4))]
+def rtable2(): return [crimson(skirt(300, 4), 4), white(topper(420, 5, 11.4, under=4), 5)]
 @thing('rtableS')
-def rtableS(): return [velvet(skirt(130, 2), 0x8a1632, 0xd03450, two=True, tone=.10), linen(topper(130, 3, under=2))]
+def rtableS(): return [crimson(skirt(130, 2), 2), white(topper(150, 3, under=2), 3)]
 @thing('longcloth')
 def longcloth():
     """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.6 to 4.4 down the long sides, open at the ends"""
@@ -76,7 +85,7 @@ def longcloth():
         g = lambda t: 3.7 * t + (.5 * np.sin(z * .37 + s) + .3 * np.sin(ph * .5)) * t
         for t in ((1, .7, .4, .15, .02) if s < 0 else (.02, .15, .4, .7, 1)): G.append(np.stack([s * (7.2 + .15 + .25 * min(1, t * 6) + .4 * t + f * s * .42 * t ** .7), 11.05 - g(t), z], -1))
         if s < 0: G += [np.stack([np.full(n, x), 11.06 + .02 * np.sin(z * 2 + x), z], -1) for x in (-6.4, -2.2, 2.2, 6.4)]
-    q = sheet(A(G), out=(0, -400, 0)); m = cut(q, 760); red = np.abs(m[0][m[1]].mean(1)[:, 0]) < 1.9; return [linen(m)]
+    q = sheet(A(G), out=(0, -400, 0)); return [draped(cut(q, 760), CREAM, DUSK, HEM, 6.4, 10.9, 7, side=1)]
 @thing('runner')
 def runner():
     """a red runner down the long table, 3.4 wide, 79 long, gold along its edges"""

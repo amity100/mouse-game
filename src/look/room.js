@@ -95,6 +95,30 @@ export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0x6e5a50, dp
   if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); for (let i = 0; i < n; i++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n; b.quad(map(p, V0, -dp), map(q, V0, -dp), map(q, V1, -dp), map(p, V1, -dp), o); } return; }
   for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -dp), map(u + cell, v, -dp), map(u + cell, v + cell, -dp), map(u, v + cell, -dp), o);
 }
+/** soft noise, 0..1, over a wall */
+export const wallNoise = (x, y, s = 0) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, h = (a, c) => { const q = Math.sin(a * 127.1 + c * 311.7 + s * 74.7) * 43758.5453; return q - Math.floor(q); }, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w; };
+export const RENDER = [0x8a6a68, 0xa9745a, 0xba8558, 0xa87054, 0xc49a6c, 0x94706a];
+const _pc = new THREE.Color();
+/** old plaster over the stones: large calm facets, a little uneven, their colour wandering from ochre to rose. Where it has come off (o.bare(u, v)) the masonry shows and it ends in a broken edge; o.open(u, v) is false in an opening.
+ *  Gives back covered(u, v): true where no stone needs to be laid behind it. */
+export function plastered(b, map, U0, U1, V0, V1, o = {}) {
+  const sd = o.seed || 1, rd = rng(sd * 7 + 3), C = o.cell ?? 5.5, nu = Math.max(1, Math.round((U1 - U0) / C)), nv = Math.max(1, Math.round((V1 - V0) / C)), du = (U1 - U0) / nu, dv = (V1 - V0) / nv, d0 = o.proud ?? 0.34, rl = o.relief ?? 0.42, pal = (o.pal || RENDER).map((h) => new THREE.Color(h)), P = [], K = new Uint8Array(nu * nv);
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const a = i > 0 && i < nu, c = j > 0 && j < nv; P.push([U0 + du * (i + (a ? (rd() - 0.5) * 0.6 : 0)), V0 + dv * (j + (c ? (rd() - 0.5) * 0.6 : 0)), d0 + (rd() - 0.5) * rl]); }
+  const at = (i, j) => P[i * (nv + 1) + j], bare = o.bare || (() => false), open = o.open || (() => true), on = (i, j) => i < 0 || j < 0 || i >= nu || j >= nv || K[i * nv + j] > 0, cell = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], mid = (q) => [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4];
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const q = cell(i, j), m = mid(q); K[i * nv + j] = !bare(m[0], m[1]) && open(m[0], m[1]) && q.every((p, k) => open(p[0], p[1]) && open((p[0] + q[(k + 1) % 4][0]) / 2, (p[1] + q[(k + 1) % 4][1]) / 2)) ? 1 : 0; }
+  const paint = (p) => { const t = Math.min(0.999, Math.max(0, wallNoise(p[0] / 13, p[1] / 10, sd) * 1.3 - 0.15)) * (pal.length - 1), k = t | 0; return _pc.clone().copy(pal[k]).lerp(pal[k + 1], t - k).multiplyScalar((0.8 + 0.4 * wallNoise(p[0] / 5, p[1] / 5, sd + 9)) * (0.7 + 0.3 * Math.min(1, Math.max(0, p[1] - V0) / 16))); };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    if (!K[i * nv + j]) continue; const q = cell(i, j), m = mid(q), turn = (i * 7 + j * 3 + sd) & 1, Q = turn ? [q[1], q[2], q[3], q[0]] : q;
+    b.poly(Q.map((p) => map(p[0], p[1], p[2])), { c: pal[1], cs: Q.map(paint), r: o.r ?? 0.92, tone: 0.09, split: 0.06, mat: 'plaster', edge: 0 });
+    for (const [k, a, c] of [[0, 0, -1], [1, 1, 0], [2, 0, 1], [3, -1, 0]]) if (!on(i + a, j + c)) { const p = q[k], s = q[(k + 1) % 4], mu = (p[0] + s[0]) / 2, mv = (p[1] + s[1]) / 2; b.poly([map(p[0], p[1], p[2]), map(s[0], s[1], s[2]), map(s[0], s[1], -0.12), map(p[0], p[1], -0.12)], { c: 0x9a8270, r: 0.95, tone: 0.2, mat: 'plaster', edge: 0, face: map(mu + (mu - m[0]) * 40, mv + (mv - m[1]) * 40, 0) }); }
+  }
+  return (u, v) => { const i = Math.floor((u - U0) / du), j = Math.floor((v - V0) / dv); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) if (!on(i + a, j + c)) return false; return true; };
+}
+/** plaster and stone on one wall: stones at the foot, round every opening (keep(m): the test for openings widened by m) and in patches. Gives back where stones are laid. o: { seed, foot, ring, ragged, patch (0..1: higher = less bare stone), pal } */
+export function facing(b, map, U0, U1, V0, V1, keep, o = {}) {
+  const sd = o.seed || 1, foot = o.foot ?? 4.5, cov = plastered(b, map, U0, U1, V0, V1, { ...o, open: keep && keep(o.open ?? 1.9), bare: (u, v) => v < foot + 7 * wallNoise(u / 9, 0.5, sd) || (keep && !keep((o.ring ?? 3.4) + (o.ragged ?? 5) * wallNoise(u / 6, v / 6, sd + 2))(u, v)) || wallNoise(u / 13, v / 9, sd + 5) > (o.patch ?? 0.74) }), k2 = keep && keep(o.stone ?? 2.0);
+  return (u, v) => (!k2 || k2(u, v)) && !cov(u, v);
+}
 export const inArch = (u, v, A, m = 0) => Math.abs(u - A.uc) < A.hw + m && v > A.sill - m && (v < A.vA || (u - A.uc) ** 2 + (v - A.vA) ** 2 < (A.hw + m) ** 2);
 /** an arched opening with its stone surround (voussoirs), the reveal through the wall and optionally a back. */
 export function arch(b, map, A, o) {

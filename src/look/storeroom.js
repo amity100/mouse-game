@@ -13,7 +13,7 @@
 //                from the kitchen shows: those are in `walls`, switched on once the lens is through the kitchen door)
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
-import { blocks, backing, MASON, STONE, WOOD, WOOD_D, WOOD_L, IRON, JARC } from './room.js';
+import { blocks, backing, facing, MASON, STONE, WOOD, WOOD_D, WOOD_L, IRON, JARC } from './room.js';
 import { ROOM, pan, crate, sack, barrel, bottle, braid, chilli, lantern, shade as pendant, jar as jarOf } from './things.js';
 import './kit.js';
 import { Rays } from './fx.js';
@@ -73,8 +73,9 @@ export function buildStoreroomSet(M = MOOD) {
   const C = [ST.cx, 10, (Z0 + Z1) / 2];
   const wall = (map, U0, U1, seed, V0 = 0) => {
     sh.face = C;
-    if (V0 < 12) blocks(sh, map, U0, U1, V0, 12, { rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
-    blocks(sh, map, U0, U1, Math.max(12, V0), H, { rowH: 3.7, minW: 4.8, maxW: 9.5, pal: MASON, relief: 0.22, fine: 12, seed: seed + 1 });
+    const K = facing(sh, map, U0, U1, V0, H, null, { seed, foot: 5, patch: 0.62, cell: 5, pal: [0x6c5458, 0x86624e, 0xa07854, 0x74585a, 0x5e5460] });
+    if (V0 < 12) blocks(sh, map, U0, U1, V0, 12, { keep: K, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
+    blocks(sh, map, U0, U1, Math.max(12, V0), H, { keep: K, rowH: 3.7, minW: 4.8, maxW: 9.5, pal: MASON, relief: 0.22, fine: 12, seed: seed + 1 });
     backing(sh, map, U0, U1, V0, H, null);
   };
   const west = (u, v, d) => [X0 + d, v, u], east = (u, v, d) => [X1 - d, v, u], north = (u, v, d) => [u, v, Z0 + d], south = (u, v, d) => [u, v, Z1 - d];

@@ -55,14 +55,18 @@ def lathe(prof, seg=48, fine=None, wob=None):
 def panels(prof, seg, amp=0.0, seed=0):
     """a turned shape beaten out of upright panels: clean facets, every corner a hair out of true"""
     v, f = lathe(prof, seg); rs = np.random.default_rng(seed); k = 1 + amp * (rs.random(len(v)) * 2 - 1) / np.maximum(np.hypot(v[:, 0], v[:, 2]), .5); return v * np.stack([k, np.ones(len(v)), k], -1), f
-def ring(r, y, w, seg=24, sides=4): return tube([(np.sin(a) * r, y, np.cos(a) * r) for a in np.linspace(0, TAU, seg + 1)], w, sides, close=False)
+def ring(r, y, w, seg=24, sides=4):
+    """a hoop round the y axis, without a seam"""
+    a = np.arange(seg) / seg * TAU; b = np.linspace(0, TAU, sides + 1) + PI / 4; q = r + w * np.cos(b); return weld(np.stack([np.outer(np.sin(a), q), np.tile(y + w * np.sin(b), (seg, 1)), np.outer(np.cos(a), q)], -1).reshape(-1, 3), quads(seg, sides + 1, wrap=True))
 def ball(r=1.0, s=(1, 1, 1), seg=28): return lathe([(np.sin(t) * r, -np.cos(t) * r) for t in np.linspace(0, PI, seg // 2 + 1)], seg)[0] * A(s), lathe([(np.sin(t) * r, -np.cos(t) * r) for t in np.linspace(0, PI, seg // 2 + 1)], seg)[1]
 def weld(v, f, eps=1e-5):
     """joins corners that lie on the same spot and drops what has no area"""
     k = np.round(v / eps).astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; v = v[i]; ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2]); return v, f[ok]
 def frames(P):
-    """along a path: tangents and two sides that do not twist"""
-    T = nrm(np.gradient(P, axis=0)); u = np.cross(T[0], [0, 1, 0]); u = u if np.linalg.norm(u) > .2 else np.cross(T[0], [1, 0, 0]); U = [nrm(u)]
+    """along a path: tangents and two sides that do not twist (a path that comes back to its start closes without a seam)"""
+    T = np.gradient(P, axis=0)
+    if len(P) > 3 and np.linalg.norm(P[0] - P[-1]) < 1e-6: T[0] = T[-1] = P[1] - P[-2]
+    T = nrm(T); u = np.cross(T[0], [0, 1, 0]); u = u if np.linalg.norm(u) > .2 else np.cross(T[0], [1, 0, 0]); U = [nrm(u)]
     for i in range(1, len(P)): w = U[-1] - T[i] * (U[-1] @ T[i]); U.append(nrm(w))
     U = A(U); return T, U, np.cross(T, U)
 def tube(P, r, seg=10, close=True, flat=1.0, side=None):
