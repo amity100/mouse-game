@@ -1,11 +1,11 @@
 """What stands in the dining hall: chairs in red velvet, tables under their cloths, candles, flowers, banners, the big painted vases. Same rules as things.py (y up, 7 cm, standing on y = 0)."""
 from lib import *
-from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, sprays, bush, lump, plate, OIL, PINKS
+from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, sprays, petals, cushion, bush, lump, plate, OIL, PINKS
 
 VEL, VEL2 = 0x480c1e, 0x801c36
 def gilt(m, c=0xa8701c, c2=0xf4c25a, **k): return P(m, 'copper', c, c2, tone=.22, hue=.35, soft=.14, r=.30, metal=1, **k)
 def walnut(m, c=0x34160c, c2=0x8a4a2a, **k): return P(m, 'wood', c, c2, tone=k.pop('tone', .16), soft=.2, r=.34, uv=k.pop('uv', 'up'), **k)
-def velvet(m, c=VEL, c2=VEL2, **k): return P(m, 'cloth', c, c2, tone=k.pop('tone', .13), soft=.24, hue=.6, r=.82, **k)
+def velvet(m, c=VEL, c2=VEL2, **k): return P(m, 'cloth', c, c2, tone=k.pop('tone', .13), soft=k.pop('soft', .24), hue=.6, r=.82, **k)
 def silver(m, c=0x8e94a4, c2=0xe6eaf2, **k): return P(m, 'copper', c, c2, tone=.2, hue=.25, soft=.1, r=.2, metal=1, uv='round', **k)
 def sheet(G, wrap=False, out=None):
     """a surface through a grid of points (nu, nv, 3), turned so that it looks away from `out` (a point) or up"""
@@ -213,15 +213,25 @@ def tray(): return [silver(cut(lathe([(0, 0), (2.9, 0), (3.36, .24), (3.42, .38)
 
 # ------------------------------------------------------------------------------------------------------------------------- light
 def bronze(m, **k): return P(m, 'iron', k.pop('c', 0x3c2a22), k.pop('c2', 0x8a5c34), tone=.24, hue=.4, r=.4, metal=.85, **k)
+def fat(x, y, z, r=.8, h=2.0, seg=8, full=True):
+    """a thick candle that has burnt for hours (the wick at y + h): the light stands in it, nearly white under the flame, amber further down, brown at the foot"""
+    prof = [(r * 1.05, 0), (r, h * .3), (r, h * .72), (r * .97, h), (r * .7, h * .95), (0, h * .93)] if full else [(r * 1.04, 0), (r, h), (0, h * .97)]
+    v, t = lathe(prof, seg); T = [0, .3, .72, 1.0]; K = A([[.16, .045, .014], [.46, .15, .035], [.86, .40, .10], [1.0, .66, .24]]); u = np.clip(v[t][:, :, 1] / h, 0, 1); col = np.stack([np.interp(u, T, K[:, i]) for i in range(3)], -1)
+    return P((v + A([x, y, z]), t), 'plain', 0xffffff, col=col, tone=.05, soft=.1, r=.5, e=1.1, ao=.1)
+def saucer(x, y, z, r, seg, full=True): return gilt(move(lathe([(0, -.55), (.22, -.45), (.28, -.18), (r, .06), (r * 1.06, .24), (r * .7, .16)] if full else [(.25, -.4), (r, .1), (r * .6, .16)], seg), (x, y, z)), 0x8a5520, 0xe8a84a, uv='round', ao=.4)
 def chandelier_(full):
-    """an iron crown of candles: 13.6 across, the ring at y 0; wicks at y 2.75 on r 6.75, every 360/N degrees from 0; three chains go up to a ring at y 8"""
-    N = 11; R = 6.8; s = 22 if full else 11; o = [bronze(lathe([(R - .34, -.62), (R + .1, -.62), (R + .2, -.3), (R + .08, 0), (R + .2, .3), (R + .1, .62), (R - .34, .62), (R - .34, -.62)] if full else [(R - .3, -.6), (R + .15, -.6), (R + .15, .6), (R - .3, .6), (R - .3, -.6)], s), uv='round')]
-    prof = [(0, -4.4), (.2, -4.2), (.46, -3.7), (.2, -3.2), (.5, -2.7), (1.05, -2.0), (1.15, -1.2), (.5, -.5), (.34, .6), (.62, 1.1), (.3, 1.6), (.24, 3.4), (.44, 3.7), (.2, 4.1), (0, 4.2)]; o.append(bronze(cut(lathe(prof, 12 if full else 7), 170 if full else 60), uv='round', c2=0xb07a40))
-    for i in range(6 if full else 4):
-        a = i / (6 if full else 4) * TAU + .26; d = A([np.sin(a), 0, np.cos(a)]); p = spline([d * .5 + [0, -1.6, 0], d * 2.2 + [0, -2.5, 0], d * 4.6 + [0, -1.9, 0], d * 6.2 + [0, -.7, 0], d * 6.7 + [0, -.2, 0]], 9 if full else 5); o.append(bronze(tube(p, .17, 4 if full else 3)))
-        if full: q = spline([d * 3.0 + [0, -2.45, 0], d * 3.7 + [0, -1.2, 0], d * 3.0 + [0, -.6, 0], d * 2.5 + [0, -1.1, 0], d * 2.85 + [0, -1.5, 0]], 8); o.append(bronze(tube(q, .11, 3)))
-    for i in range(N): a = i / N * TAU; x, z = np.sin(a) * 6.75, np.cos(a) * 6.75; o += [cup_(x, .72, z)] if full else [P(move(lathe([(.1, -.1), (.55, .15)], 4), (x, .7, z)), 'copper', 0x8a5a2c, r=.4, metal=1, ao=0)]; o += wax(.85, 1.9, .29, x, z, 6 if full else 4)[:2]
-    for i in range(3): a = i / 3 * TAU + .3; o.append(bronze(tube([(np.sin(a) * 6.6, .6, np.cos(a) * 6.6), (np.sin(a) * .3, 8.0, np.cos(a) * .3)], .09, 3), ao=0))
+    """a crown of thick candles, as in the target pictures: 14 across, the ring at y 0; wicks at y 2.75 on r 6.75, every 40 degrees from 0; chains go up to a dish at y 8"""
+    N = 9; R = 6.8; s = 24 if full else 13; band = lambda prof, seg=s: lathe(prof, seg); dark = lambda m: P(m, 'iron', 0x38202a, 0x64403a, tone=.2, hue=.5, soft=.2, r=.42, metal=.35, uv='round', ao=.3); g = lambda m, **k: gilt(m, k.pop('c', 0x8a5420), k.pop('c2', 0xe0a044), ao=k.pop('ao', .4), **k)
+    o = [dark(band([(R + .3, -.72), (R + .3, .62)])), g(band([(R + .3, .62), (R - .36, .7), (R - .36, -.6), (R + .3, -.72)]), uv='round')]
+    urn = [(0, -5.3), (.3, -5.0), (.18, -4.7), (.62, -4.35), (.5, -4.0), (1.7, -2.5), (1.95, -1.75), (1.3, -1.35), (.34, -1.1), (.26, 7.4)] if full else [(0, -5.2), (.5, -4.2), (1.9, -1.9), (.3, -1.1), (.26, 7.4)]
+    o += [g(lathe(urn, 9 if full else 6), c=0x5c3418, c2=0xf0b050, uv='round', e=.1), g(lathe([(0, 7.2), (.4, 7.3), (1.2, 7.85), (1.25, 8.1), (0, 8.15)] if full else [(0, 7.2), (1.2, 7.9), (0, 8.1)], 9 if full else 5))]
+    n = 6 if full else 4
+    for i in range(n):
+        d = A([np.sin(i / n * TAU + .35), 0, np.cos(i / n * TAU + .35)]); q = spline([d * .3 + [0, -1.2, 0], d * 3.0 + [0, -1.5, 0], d * 5.4 + [0, -.9, 0], d * 6.6 + [0, -.4, 0]], 7 if full else 3); o.append(g(tube(q, .17, 4 if full else 3)))
+        if full: o.append(g(move(lathe([(0, -1.05), (.24, -.8), (.1, -.5), (.08, 0)], 5), d * (R + .02) + [0, -.62, 0])))
+    for i in range(N): a = i / N * TAU; x, z = np.sin(a) * 6.75, np.cos(a) * 6.75; o += [saucer(x, .92, z, 1.12, 9 if full else 5, full), fat(x, 1.0, z, .8, 1.78, 8 if full else 6, full)]
+    for i in range(4 if full else 3):
+        a = i / (4 if full else 3) * TAU + .3; A0, B0 = A([np.sin(a) * 6.6, .7, np.cos(a) * 6.6]), A([np.sin(a) * 1.0, 7.9, np.cos(a) * 1.0]); k = 17 if full else 2; o.append(g(tube([A0 + (B0 - A0) * t for t in np.linspace(0, 1, k)], [.17 if q % 2 else .06 for q in range(k)] if full else .09, 3), ao=0))
     return o
 @thing('chandelier')
 def chandelier(): return chandelier_(True)
@@ -229,9 +239,9 @@ def chandelier(): return chandelier_(True)
 def chandelierS(): return chandelier_(False)
 @thing('sconce')
 def sconce():
-    """a wall light of three candles; the wall at z 0, it stands off to +z; wicks at (0, 3.0, 2.6) and (+-1.7, 2.3, 1.9)"""
-    pl = cut(move((lambda m: (m[0] * [1, 1, .4], m[1]))(lathe([(0, -2.2), (.5, -1.9), (.85, -.8), (.75, .4), (.95, 1.0), (.5, 1.7), (0, 2.1)], 12)), (0, 0, .1)), 80); o = [gilt(pl, 0x7a4a1c, 0xd8a044)]
-    for x, y, z in ((0, .75, 2.6), (-1.7, .05, 1.9), (1.7, .05, 1.9)): o += [gilt(tube(spline([(0, -.6, .3), (x * .5, -1.35, z * .5), (x * .95, -.9, z * .95), (x, y - .4, z)], 9), .13, 4), 0x8a5a24, 0xd8a044), cup_(x, y, z, 0x8a5a24), *wax(y + .12, 2.05, .29, x, z, 7)]
+    """a wall light of three thick candles; the wall at z 0, it stands off to +z; wicks at (0, 3.0, 2.6) and (+-1.7, 2.3, 1.9)"""
+    pl = cut(move((lambda m: (m[0] * [1, 1, .4], m[1]))(lathe([(0, -2.2), (.5, -1.9), (.85, -.8), (.75, .4), (.95, 1.0), (.5, 1.7), (0, 2.1)], 12)), (0, 0, .1)), 80); o = [gilt(pl, 0x6a4018, 0xd8a044)]
+    for x, y, z in ((0, .75, 2.6), (-1.7, .05, 1.9), (1.7, .05, 1.9)): o += [gilt(tube(spline([(0, -.6, .3), (x * .5, -1.35, z * .5), (x * .95, -.9, z * .95), (x, y - .4, z)], 9), .15, 4), 0x6a4018, 0xd8a044), saucer(x, y + .05, z, .82, 8), fat(x, y + .14, z, .58, 2.08, 7)]
     return o
 
 
@@ -248,13 +258,18 @@ def banner():
             for k in (-1, 1): d = nrm(t * .8 + n * k * .75); w = A([-d[1], d[0]]) * .24; p = A([x, y]); em.append(poly([p, p + d * L * .5 + w, p + d * L, p + d * L * .5 - w]))
         ring = [(s * np.cos(a) * 2.9, cy - np.sin(a) * 3.3) for a in np.linspace(-1.35, 1.25, 9)]
         for p, q in zip(ring[:-1], ring[1:]): em.append(poly([(p[0] - .07, p[1]), (p[0] + .07, p[1]), (q[0] + .07, q[1]), (q[0] - .07, q[1])]))
-    fx, sx = -.75, .75; em += [poly([(fx - .13, cy - .3), (fx + .13, cy - .3), (fx + .2, cy + 2.3), (fx - .2, cy + 2.3)]), poly([(fx - .5, cy - 1.0), (fx + .5, cy - 1.0), (fx + .16, cy - .2), (fx - .16, cy - .2)]), *[poly([(fx + q - .09, cy - 2.4), (fx + q + .09, cy - 2.4), (fx + q + .11, cy - .95), (fx + q - .11, cy - .95)]) for q in (-.38, 0, .38)], poly([(sx - .13, cy - .8), (sx + .13, cy - .8), (sx + .2, cy + 2.3), (sx - .2, cy + 2.3)]), poly([(sx + np.cos(a) * .52, cy - 1.6 + np.sin(a) * .85) for a in np.arange(10) / 10 * TAU])]
+    # fork and spoon crossed (as in the target picture): each drawn upright round (0, 0), then turned about the crossing and laid on the cloth
+    def turned(q, a, up): c, e = np.cos(a), np.sin(a); return A([on(u * c - v * e, cy - .15 + u * e + v * c, up) for u, v in q]), A([(0, i, i + 1) for i in range(1, len(q) - 1)])
+    grip = [[(-a, p), (a, p), (b, q), (-b, q)] for (a, p), (b, q) in zip([(.12, -.5), (.13, .3), (.15, 1.1), (.18, 1.95)], [(.13, .3), (.15, 1.1), (.18, 1.95), (.21, 2.75)])]          # (in pieces: it lies on the folds)
+    fork = [*grip, [(-.17, -.98), (.17, -.98), (.12, -.5), (-.12, -.5)], [(-.5, -1.5), (.5, -1.5), (.17, -.98), (-.17, -.98)], *[[(q - .1, -2.75), (q + .1, -2.75), (q + .125, -1.48), (q - .125, -1.48)] for q in (-.375, 0, .375)]]
+    spoon = [*grip, [(-.17, -1.15), (.17, -1.15), (.12, -.5), (-.12, -.5)], [(np.sin(a) * .6 * (1 - .16 * np.cos(a)), -1.9 - np.cos(a) * .95) for a in np.arange(10) / 10 * TAU]]
+    em += [turned(q, .56, .17) for q in fork] + [turned(q, -.56, .1) for q in spoon]
     ed = []; xs = np.linspace(-W / 2, W / 2, 11)
     for a, b in zip(xs[:-1], xs[1:]): ed += [poly([(a, tail(a) - .75), (b, tail(b) - .75), (b, tail(b)), (a, tail(a))]), poly([(a, .5), (b, .5), (b, 1.1), (a, 1.1)])]
     for s in (-1, 1):
         for y0, y1 in zip(np.linspace(1, H - .4, 9)[:-1], np.linspace(1, H - .4, 9)[1:]): ed.append(poly([(s * (W / 2 - .5), y0), (s * W / 2, y0), (s * W / 2, y1), (s * (W / 2 - .5), y1)]))
     fr = [move(lathe([(0, -.95), (.16, -.9), (.2, -.2), (.08, 0)], 4), A(on(x, tail(x))) + [0, 0, -.02]) for x in np.linspace(-W / 2 + .2, W / 2 - .2, 15)]; tas = move(cut(lathe([(0, -2.2), (.5, -2.1), (.42, -.8), (.24, -.6), (.36, -.3), (0, 0)], 8), 50), A(on(0, tail(0))) + [0, .1, 0])
-    return [velvet(m, 0x5a0814, 0xa81a2c, two=True, tone=.12), gold(join(em)), gold(join(ed)), gold(join(fr)), gold(tas), walnut(tube([(-W / 2 - 1.2, .25, .4), (W / 2 + 1.2, .25, .4)], .3, 6), uv='x'), gilt(join([move(ball(.55, (1, 1, 1), 8), (s * (W / 2 + 1.5), .25, .4)) for s in (-1, 1)]), ao=0), P(tube([(-W / 2 + .3, .5, .4), (0, 2.6, .1), (W / 2 - .3, .5, .4)], .07, 3), 'sack', 0xc89a4c, r=.7, ao=0)]
+    return [velvet(m, 0x6a0c1c, 0xa01c32, two=True, tone=.08, soft=.6), P(join(em), 'cloth', 0xd8a85c, 0xf6d99a, tone=.1, hue=.3, r=.5, metal=.25, two=True, ao=.1), gold(join(ed)), gold(join(fr)), gold(tas), walnut(tube([(-W / 2 - 1.2, .25, .4), (W / 2 + 1.2, .25, .4)], .3, 6), uv='x'), gilt(join([move(ball(.55, (1, 1, 1), 8), (s * (W / 2 + 1.5), .25, .4)) for s in (-1, 1)]), ao=0), P(tube([(-W / 2 + .3, .5, .4), (0, 2.6, .1), (W / 2 - .3, .5, .4)], .07, 3), 'sack', 0xc89a4c, r=.7, ao=0)]
 @thing('frame')
 def frame():
     """a carved gilt frame round an opening of 12 x 14 (centre 0, the wall at z 0)"""
@@ -303,12 +318,10 @@ def floristpot():
 @thing('bougainbush')
 def bougainbush():
     """a bush of bougainvillea growing out of a pot: 10 across, from 0 up to 9, sprays hanging over the rim"""
-    rs = np.random.default_rng(41); tw = []
-    for i in range(19): z = ((i + .5) / 19) ** .7; a = i * 2.39996; rr = 3.7 * np.sqrt(max(1 - (z * .92) ** 2, .06)) * rs.uniform(.8, 1.04); tw.append(((np.sin(a) * rr, 1.8 + 6.6 * z, np.cos(a) * rr), (np.sin(a), .5 + z, np.cos(a))))
-    for k in range(5):
-        a = k / 5 * TAU + .5
-        for t in (.35, .7, 1): tw.append(((np.sin(a + .1 * t) * (3.2 + 1.9 * t), 2.2 - 4.4 * t * t, np.cos(a + .1 * t) * (3.2 + 1.9 * t)), (np.sin(a), .4, np.cos(a))))
-    pts, lv = sprays(rs, tw, (2, 4), 1.1); lv += bush(40, 4.4, 1.2, 7.2, 2.3, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; return [*blossoms(pts, 1.12, 43), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=44, glow=.02, seg=(0, 2, 4)), stalks(st, .13, 0x5a4028)]
+    rs = np.random.default_rng(41); sp = [((0, 6.4, 0), 2.5), ((0, 3.4, 0), 2.6)]
+    for k in range(6): a = k / 6 * TAU + .3; sp.append(((np.sin(a) * 3.0, 4.6 + 1.3 * np.sin(k * 2.3), np.cos(a) * 3.0), rs.uniform(1.6, 2.1)))
+    for k in range(5): a = k / 5 * TAU + .5; sp.append(((np.sin(a) * 4.5, 1.7 - .9 * (k % 2), np.cos(a) * 4.5), rs.uniform(1.15, 1.5)))
+    pts, lv, core = cushion(rs, sp, 15.0, back=-2); lv += bush(26, 4.9, 1.2, 7.4, 1.4, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; q = rs.random(len(pts)) < .3; return [core, *petals([p for p, k in zip(pts, q) if k], .72, 43), *petals([p for p, k in zip(pts, q) if not k], .7, 45, cheap=True), leafs(lv, 'basil', 0x1f4c1a, 0x78a832, seed=44, glow=.03, seg=(0, 2, 4)), stalks(st, .13, 0x5a4028)]
 @thing('lemontree')
 def lemontree():
     """a small lemon tree for a pot: from 0 (the earth) up to 15, crown 9 across"""

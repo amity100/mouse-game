@@ -342,7 +342,7 @@ export function buildDiningSet(game, X = {}) {
   // ------------------------------------------------------------------ lights: chandeliers, wall lanterns
   for (const [x, z, r, y] of CHAND) {
     const s = r / 6.8, big = Math.abs(x - AISLE) < 1; sm.put(big ? 'chandelier' : 'chandelierS', { pos: [x, y, z], rot: [0, x + z, 0], scale: s, seed: x + z }); sm.add(GEO.box(0.2, CEIL - y - 7.8 * s, 0.2), { pos: [x, (CEIL + y + 7.8 * s) / 2, z], c: 0x2a2024, mat: 'iron', tone: 0 });
-    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + x + z; flames.push({ x: x + Math.sin(a) * 6.75 * s, y: y + 3.15 * s, z: z + Math.cos(a) * 6.75 * s, s: 0.44, h: 2.1 }); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + x + z; flames.push({ x: x + Math.sin(a) * 6.75 * s, y: y + 3.15 * s, z: z + Math.cos(a) * 6.75 * s, s: 0.44, h: 2.1 }); }
     bake.push({ p: [x, y + 1, z], c: warm, k: 1.6, rad: 18 }, { p: [x, y - 22, z], c: warm, k: 0.55, rad: 34 }, { p: [x, CEIL - 6, z], c: warm, k: 0.8, rad: 14 }, { p: [x, CEIL - 14, z], c: warm, k: 0.45, rad: 34 });
     wet.push({ p: [x, y + 2.5, z], r: r * 0.85, c: lin(0xffa040, 2.6) }); for (let i = 0; i < 6; i++) oven('dining', 'chandelier', [x + Math.cos(i * 1.047) * r, y + 3, z + Math.sin(i * 1.047) * r], r / 10, { r: 1.4 });
     rays.glow([x, y + 2.4, z], r * 3.4, wc, 0.24); rays.glow([x, y + 2, z], r * 1.5, lin(0xffc070), 0.38);

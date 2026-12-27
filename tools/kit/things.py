@@ -365,28 +365,73 @@ def sprays(rs, twigs, per, r, back=(0, 0, 1)):
         for _ in range(int(rs.integers(per[0], per[1] + 1))): d = rs.normal(0, 1, 3); d -= n * min(0, d @ n); d = nrm(d); k = rs.uniform(.45, 1) * r; pts.append((c + d * k * [1, 1.1, .8], nrm(d + n * .8), .5 + .5 * ss(-.2, .9, float(d @ n))))
         for _ in range(3): d = nrm(rs.normal(0, 1, 3) + n * .3); lv.append((c + d * r * .5, d + A(n) * .3, n + A([0, .3, 0]), rs.uniform(1.3, 2.2)))
     return pts, lv
-def cascade(seed, n, per, r, size, cheap, extra):
-    rs = np.random.default_rng(seed); tw = []
-    for i in range(n): t = (i + rs.random()) / n; w = 3.1 * (1 - .66 * t); a = np.clip(rs.normal(0, .55), -1, 1); tw.append(((a * w, -10.6 * t * (1 - .15 * abs(a)), .5 + .8 * (1 - .5 * t) * rs.uniform(.2, 1.3)), (a * .8, .1, 1)))
-    pts, lv = sprays(rs, tw, per, r)
-    for i in range(extra): t = rs.random() ** .8; lv.append(((rs.normal(0, 1.7) * (1 - .5 * t), -11 * t + .6, .2 + rs.random() * .5), (rs.normal(0, 1), rs.uniform(-.9, .1), .5), (0, .2, 1), rs.uniform(1.4, 2.4)))
-    return [*blossoms(pts, size, seed + 1, cheap=cheap), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=9, glow=.02, seg=(0, 2, 4) if cheap else (0, 1, 2, 4))]
+# Bougainvillea as the target pictures have it: heavy hanging bunches, each a dense shell of SMALL blossoms round a dark core, lime leaves breaking out at the edges.
+WINE = [0xb81468, 0xd42478, 0x8c0c54, 0xe03c8c, 0x9a2a90]; ROSE = [0xec4a98, 0xfa74b0, 0xc42c80, 0xffa0c8, 0xc868d0]
+def petals(pts, s, seed=0, glow=.03, cheap=False):
+    """small blossoms: three folded bracts and a cream heart (7 triangles), cheap: three plain bracts (3 triangles). pts: (place, the way it looks, light 0..1)"""
+    rs = np.random.default_rng(seed); g = [([], [], []) for _ in WINE]; hv, hf = [], []
+    for p, n, dk in pts:
+        n = nrm(A(n) + rs.normal(0, .26, 3)); x = nrm(np.cross(n, [0, 1, .1])); y = np.cross(n, x); a0 = rs.random() * 6; q = int(rs.choice(5, p=[.26, .26, .2, .16, .12])); V, F, C = g[q]; lo, hi = lin(WINE[q]) * dk, lin(ROSE[q]) * dk; mid = lo + (hi - lo) * rs.random(); b = A(p) + n * .04; z = s * rs.uniform(.82, 1.2)
+        for k in range(3):
+            a = a0 + k * TAU / 3 + rs.normal(0, .1); d = np.cos(a) * x + np.sin(a) * y; w = np.cross(n, d); L = z * rs.uniform(.86, 1.14); o = sum(len(v) for v in V); e = rs.uniform(.78, 1.22); up = rs.uniform(.12, .5)
+            if cheap == 'kite': V.append(A([b, b + d * L * .5 + w * L * .48 + n * L * .34, b + d * L * 1.08 + n * L * up, b + d * L * .5 - w * L * .48 + n * L * .34])); F.append(A([(0, 1, 2), (0, 2, 3)]) + o); C.append(A([lo * .45 * e, mid * 1.1 * e, hi * 1.1 * e, mid * .72 * e])); continue
+            if cheap: V.append(A([b - d * L * .16 + w * L * .5 + n * L * .1, b + d * L * 1.08 + n * L * up, b - d * L * .16 - w * L * .5 + n * L * .1])); F.append(A([(0, 1, 2)]) + o); C.append(A([lo * .6 * e, hi * 1.1 * e, mid * .85 * e])); continue
+            V.append(A([b, b + d * L * .5 + w * L * .46 + n * L * .34, b + d * L * 1.08 + n * L * up, b + d * L * .5 - w * L * .46 + n * L * .34])); F.append(A([(0, 1, 2), (0, 2, 3)]) + o); C.append(A([lo * .4 * e, mid * 1.1 * e, hi * 1.1 * e, mid * .72 * e]))
+        if not cheap or rs.random() < .3: o = len(hv); h = b + n * .22 * s; hv += [h + x * .13 * s, h - x * .07 * s + y * .11 * s, h - x * .07 * s - y * .11 * s]; hf.append((o, o + 1, o + 2))
+    o = [P((np.concatenate(V), np.concatenate(F)), 'plain', 0xffffff, col=np.concatenate(C)[np.concatenate(F)], tone=.04, soft=.04, hue=.3, r=.55, e=glow, two=True, ao=.62) for V, F, C in g if V]
+    if hf: o.append(P((A(hv), A(hf)), 'plain', 0xf6e4a0, tone=.05, e=.03, two=True, ao=.1))
+    return o
+def bunch(rs, lobes, dens, s, turn=1.0, seg=5):
+    """the shells of some hanging bunches (x, y, z of the top, length, radius): places for blossoms, leaves at the edges, dark cores.
+    turn: how far round to the back (1 = only the front half and a little more)"""
+    form = lambda t: (1 - np.clip(t, 0, 1)) ** .62 * (.62 + .38 * np.sin(np.clip(t * 1.7 + .25, 0, PI / 2))) * 1.12
+    pts, lv, core = [], [], []; sway = [(rs.normal(0, .5), rs.uniform(.1, .5), rs.random() * 6) for _ in lobes]
+    def axis(i, t): x, y, z, L, R = lobes[i]; q = sway[i]; return A([x + q[0] * t * t * R + .12 * R * np.sin(t * 5 + q[2]), y - L * t, z + q[1] * t * (1 - t) * R])
+    for i, (x, y, z, L, R) in enumerate(lobes):
+        n = int(L * R * 2.6 * dens)
+        for k in range(n):
+            t = ((k + rs.random()) / n) ** 1.12; a = (k * 2.39996 + rs.normal(0, .15)) % TAU; a = (a - PI) / PI * (PI / 2 + .45 * turn); r = R * form(t) * rs.uniform(.92, 1.1); d = A([np.sin(a), 0, np.cos(a) * .9]); p = axis(i, t) + d * r; hid = False
+            for j in range(len(lobes)):          # (never what sits inside the next bunch)
+                if j == i: continue
+                X, Y, Z, L2, R2 = lobes[j]; u = (Y - p[1]) / L2
+                if 0 < u < 1: c = axis(j, u); hid |= bool(np.hypot(p[0] - c[0], p[2] - c[2]) < R2 * form(u) * .86)
+            if hid: continue
+            pts.append((p, d + [0, .12 - .5 * t, .15], .62 + .38 * ss(-.5, .9, d[2]) * (1 - .25 * t)))
+            if rs.random() < .1: lv.append((p + d * .1, d * .8 + A([rs.normal(0, .5), rs.uniform(-.9, .2), .2]), d + A([0, .4, .2]), rs.uniform(.7, 1.1)))
+        rows = [0, .3, .68, .97]; ring = [[axis(i, t) + A([np.sin(a), 0, np.cos(a)]) * R * form(t) * .8 for a in np.arange(seg) / seg * TAU] for t in rows]; core.append((A(ring).reshape(-1, 3), quads(len(rows), seg, True, True)))
+    return pts, lv, P(join(core), 'plain', 0x4c0a34, 0x7a1048, tone=.3, hue=.5, r=.9, two=True, ao=.8)
 @thing('bougain')
 def bougain():
     """a cascade of bougainvillea hanging from 0: 7 wide, 12 long"""
-    return cascade(21, 14, (3, 5), 1.15, 1.12, False, 16)
+    rs = np.random.default_rng(21); pts, lv, core = bunch(rs, [(-.2, .4, .5, 11.6, 1.75), (-2.1, .5, .2, 7.4, 1.45), (1.9, .6, .3, 8.8, 1.5), (.7, .7, 1.1, 5.0, 1.3)], 1.9, .62)
+    for i in range(12): t = rs.random(); s = rs.choice([-1, 1]); lv.append(((s * rs.uniform(1.6, 3.0) * (1 - .4 * t), .8 - 8.5 * t, .2 + rs.random() * .5), (s * .8, rs.uniform(-1.2, -.2), .4), (0, .3, 1), rs.uniform(.8, 1.3)))
+    return [core, *petals(pts, .62, 22), leafs(lv, 'basil', 0x1f4c1a, 0x78a832, seed=9, glow=.03, seg=(0, 2, 4))]
 @thing('bougainS')
 def bougainS():
     """the same, for up high: fewer triangles"""
-    return cascade(23, 10, (3, 4), 1.3, 1.5, True, 9)
+    rs = np.random.default_rng(23); pts, lv, core = bunch(rs, [(-.2, .4, .4, 11.8, 1.75), (-2.0, .5, .1, 7.2, 1.4), (1.8, .6, .2, 9.0, 1.45)], 1.18, .66, .7, 4)
+    for i in range(8): t = rs.random(); s = rs.choice([-1, 1]); lv.append(((s * rs.uniform(1.5, 2.8) * (1 - .4 * t), .8 - 8.5 * t, .2 + rs.random() * .5), (s * .8, rs.uniform(-1.2, -.2), .4), (0, .3, 1), rs.uniform(.9, 1.4)))
+    return [core, *petals(pts, .76, 24, cheap='kite'), leafs(lv, 'basil', 0x1f4c1a, 0x78a832, seed=9, glow=.03, seg=(0, 2, 4))]
+def cushion(rs, spots, n, squash=(1, 1, 1), back=-.25):
+    """round heads of blossom (centre, radius), looking to +z and up: places, leaves, dark cores"""
+    pts, lv, core = [], [], []; q = A(squash, float)
+    for i, (c, R) in enumerate(spots):
+        c = A(c, float); m = int(n * R * R)
+        for k in range(m):
+            y = 1 - 2 * (k + .5) / m; r = np.sqrt(1 - y * y); a = k * 2.39996; d = A([np.cos(a) * r, y, np.sin(a) * r])
+            if d[2] < back: continue
+            p = c + d * R * q * rs.uniform(.94, 1.08)
+            if any(np.linalg.norm((p - A(o)) / q) < Q * .9 for j, (o, Q) in enumerate(spots) if j != i): continue
+            pts.append((p, d + [0, .1, .1], .6 + .4 * ss(-.6, .7, d[1] * .5 + d[2] * .6)))
+            if rs.random() < .12: lv.append((p + d * .1, d * .7 + rs.normal(0, .45, 3), d + A([0, .4, .2]), rs.uniform(.7, 1.15)))
+        core.append((lambda b: (b[0] * R * .84 * q + c, b[1]))(cut(ball(1, (1, 1, 1), 8), 22)))
+    return pts, lv, P(join(core), 'plain', 0x4c0a34, 0x7a1048, tone=.3, hue=.5, r=.9, ao=.8)
 @thing('bougaintop')
 def bougaintop():
     """a thick cushion of bougainvillea (over an arch, on a beam): 9 wide, 4 high round 0"""
-    rs = np.random.default_rng(22); tw = []
-    for i in range(17): a = i * 2.39996; q = np.sqrt((i + .5) / 17); x, y = np.cos(a) * q * 4.0, np.sin(a) * q * 1.6; tw.append(((x, y - .05 * x * x, .5 + 1.1 * (1 - q * q) * rs.uniform(.6, 1.2)), (x * .14, y * .3 + .1, 1)))
-    pts, lv = sprays(rs, tw, (3, 5), 1.15)
-    for i in range(16): lv.append(((rs.normal(0, 2.4), rs.normal(-.2, 1.2), .2 + rs.random() * .7), (rs.normal(0, 1), rs.uniform(-.8, .5), .5), (0, .2, 1), rs.uniform(1.3, 2.2)))
-    return [*blossoms(pts, 1.2, 13), leafs(lv, 'basil', 0x1f4c1a, 0x6ca032, seed=19, glow=.02, seg=(0, 2, 4))]
+    rs = np.random.default_rng(22); pts, lv, core = cushion(rs, [((-3.1, -.35, .3), 1.45), ((-1.35, .35, .7), 1.65), ((.7, .15, .9), 1.75), ((2.7, -.3, .4), 1.55), ((.0, -1.3, .8), 1.3), ((1.9, 1.0, .1), 1.1), ((-2.4, .9, .0), 1.05)], 26)
+    for i in range(12): a = rs.uniform(-.4, PI + .4); lv.append(((np.cos(a) * rs.uniform(3.2, 4.6), np.sin(a) * rs.uniform(1.3, 2.2) - .3, .3), (np.cos(a), np.sin(a) * .8, .3), (0, .3, 1), rs.uniform(.8, 1.3)))
+    return [core, *petals(pts, .64, 13), leafs(lv, 'basil', 0x1f4c1a, 0x78a832, seed=19, glow=.03, seg=(0, 2, 4))]
 
 
 # ------------------------------------------------------------------------------------------------------------------------- food

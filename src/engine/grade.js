@@ -53,7 +53,7 @@ LUTS.golden.fin = [[[0, 0], [0.1, 0.09], [0.21, 0.212], [0.34, 0.325], [0.53, 0.
 LUTS.moon = { ...LUTS.candle, curve: [[0, 0], [0.09, 0.04], [0.135, 0.09], [0.178, 0.165], [0.225, 0.262], [0.33, 0.43], [0.53, 0.65], [0.74, 0.85], [1, 1]], pull: 0.34, cool: 0.12, coolSat: 0.6, blueCalm: 0, rust: 0.4,
   fin: [[[0, 0], [0.08, 0.08], [0.15, 0.17], [0.35, 0.37], [0.6, 0.62], [1, 1]], [[0, 0], [0.05, 0.02], [0.08, 0.062], [0.12, 0.118], [0.2, 0.215], [0.36, 0.38], [1, 1]], [[0, 0], [0.08, 0.035], [0.11, 0.07], [0.15, 0.125], [0.19, 0.185], [0.3, 0.32], [1, 1]]] };
 /** a grade computed from the pictures themselves (tools/grade/match.py): 17 x 17 x 17 colours, three bytes each */
-function cube(b64, pts, gry) {
+function cube(b64, pts, gry, blu) {
   const s = atob(b64), n = s.length / 3, N = Math.round(Math.cbrt(n)), D = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) D[i * 4 + k] = s.charCodeAt(i * 3 + k); D[i * 4 + 3] = 255; }
   if (pts) {      // ... and its last touch: how deep the darks lie, how high the lamplight (measured on whole frames against the pictures). Half on the brightness, half colour by colour
     const f = curve(pts.map((p) => p.map((v) => v / 255))); for (let i = 0; i < n; i++) { const c = [0, 1, 2].map((k) => D[i * 4 + k] / 255), l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, q = l > 1e-3 ? f(l) / l : 0; for (let k = 0; k < 3; k++) D[i * 4 + k] = Math.round(clamp((c[k] * q + f(c[k])) / 2) * 255); }
@@ -66,6 +66,14 @@ function cube(b64, pts, gry) {
       for (let q = 0; q < 3; q++) D[o + q] = Math.round(D[o + q] * (1 - w) + Math.min(255, Y * c[q] / lc) * w);
     }
   }
+  if (blu) {      // ... and a real blue is the night: deep navy, violet where it grows light, never azure
+    const P = blu.pal, st = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+    for (let o = 0; o < D.length; o += 4) {
+      const R = D[o], G = D[o + 1], B = D[o + 2], w = B > 12 ? st(blu.from, blu.to, (B - R) / B) * st(-0.12, 0.12, (B - G) / B) * blu.k : 0; if (w <= 0) continue;
+      const Y = (R * 0.3 + G * 0.59 + B * 0.11) * blu.dim; let q = 0; while (q < P.length - 2 && Y > P[q + 1][0]) q++; const t = clamp((Y - P[q][0]) / (P[q + 1][0] - P[q][0]));
+      for (let k = 0; k < 3; k++) D[o + k] = Math.round(D[o + k] * (1 - w) + (P[q][k + 1] + (P[q + 1][k + 1] - P[q][k + 1]) * t) * w);
+    }
+  }
   return volume(D, N);
 }
 /** [as the cube gives it, as it is shown] (0..255) */
@@ -76,7 +84,10 @@ const TONE = {
 };
 /** where greys go: up to which strength of colour (from .. to) a colour counts as a grey, how far it is pulled (k), towards what (mid), how much of its own colour it keeps */
 const GREY = { candle: { from: 0.36, to: 0.7, k: 1, mid: [1.16, 0.9, 0.96], own: 0.6 }, golden: { from: 0.3, to: 0.62, k: 0.7, mid: [1.1, 0.94, 0.98], own: 0.8 } };
+/** what a strong blue becomes, by its brightness (measured on the night windows of p1 and p2) */
+const NAVY = [[0, 0, 0, 6], [20, 22, 20, 54], [47, 39, 42, 98], [62, 53, 54, 132], [83, 62, 76, 170], [105, 104, 94, 178], [140, 158, 132, 208], [200, 214, 208, 242], [255, 255, 255, 255]];
+const BLUE = { candle: { from: 0.34, to: 0.62, k: 1, dim: 0.6, pal: NAVY } };
 const made = {};
 /** the grade of that name: the one measured on the pictures, or else the one written down above */
-export const lut = (name) => made[name] || (made[name] = CUBES[name] ? cube(CUBES[name], TONE[name], GREY[name]) : makeLut(LUTS[name] || LUTS.golden));
+export const lut = (name) => made[name] || (made[name] = CUBES[name] ? cube(CUBES[name], TONE[name], GREY[name], BLUE[name]) : makeLut(LUTS[name] || LUTS.golden));
 if (typeof window !== 'undefined') window.__grade = { LUTS, made };          // (for trials: tools/lab)
