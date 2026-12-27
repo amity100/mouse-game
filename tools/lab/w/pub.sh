@@ -6,3 +6,4 @@ cp $D/assets/$js $D/assets/$css $D/assets/*.woff $D/assets/*.woff2 $O/assets/; c
 for n in models cast motion rat kit; do base64 -w0 $D/$n.pack > $O/data/$n.b64.txt; done; for n in kitchen dining alley sight; do base64 -w0 $D/light/$n.bin > $O/data/$n.light.txt; done
 sed -e "s/index-[A-Za-z0-9_-]*\.js/$js/; s/index-[A-Za-z0-9_-]*\.css/$css/" -e 's#window.__modelsUrl = [^\n]*#window.__modelsUrl = "data/models.b64.txt"; window.__castUrl = "data/cast.b64.txt"; window.__motionUrl = "data/motion.b64.txt"; window.__ratUrl = "data/rat.b64.txt"; window.__kitUrl = "data/kit.b64.txt"; window.__lightUrl = "data/*.light.txt";#' $S/pubnew/index.html > $O/index.html
 grep -n "assets/\|__kitUrl" $O/index.html | cut -c1-240; du -sh $O; find $O -type f | wc -l; ls $O/assets | head; (cd $O && find . -type f -size +3M | xargs ls -la | awk '{print $5,$9}')
+cp $S/thumb.jpg $O/thumb.jpg

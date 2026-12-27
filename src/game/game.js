@@ -425,10 +425,10 @@ export class Game {
   get mirror() { const f = this.clip?.frame; return f && this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1; }
   /** where the faces are on the screen, and the hero: { x, y, w, h (half sizes), k (how much it matters) } in the screen's points (the speech bubbles stay off them: src/ui/ui.js) */
   faces(W, H) {
-    const c = this.app.camera, out = [], v = new THREE.Vector3(), T = Math.tan(c.fov * Math.PI / 360), add = (r, up, dn, k) => { v.applyMatrix4(c.matrixWorldInverse); if (v.z > -1.5) return; const s = H / 2 / T / -v.z, x = W / 2 + v.x * s, y = H / 2 - v.y * s, h = (up + dn) / 2 * s, w = r * s; if (h < 9 || h > H * 0.45 || x + w < 0 || x - w > W || y + h < 0 || y - h > H) return; out.push({ x, y: y - (up - dn) / 2 * s, w, h, k }); };
+    const c = this.app.camera, out = [], v = new THREE.Vector3(), T = Math.tan(c.fov * Math.PI / 360), add = (r, up, dn, k, id) => { v.applyMatrix4(c.matrixWorldInverse); if (v.z > -1.5) return; const s = H / 2 / T / -v.z, x = W / 2 + v.x * s, y = H / 2 - v.y * s, h = (up + dn) / 2 * s, w = r * s; if (h < 9 || h > H * 0.45 || x + w < 0 || x - w > W || y + h < 0 || y - h > H) return; out.push({ x, y: y - (up - dn) / 2 * s, w, h, k, id }); };
     c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
-    for (const h of HUMANS) { let o = h.root, on = !!o.parent; for (; o && on; o = o.parent) on = o.visible; if (!on) continue; h.headPos(v); add(2.1 * h.opt.scale, 1.9, 2.5, 1); }
-    const m = this.mouse?.root; if (m?.visible) { m.getWorldPosition(v); v.y += 1.1; add(1.5, 1.3, 1.1, 1.5); } return out;
+    for (const h of HUMANS) { let o = h.root, on = !!o.parent; for (; o && on; o = o.parent) on = o.visible; if (!on) continue; h.headPos(v); add(2.1 * h.opt.scale, 1.9, 2.5, 1, h); }
+    const m = this.mouse?.root; if (m?.visible) { m.getWorldPosition(v); v.y += 1.1; add(1.5, 1.3, 1.1, 1.5, m); } return out;
   }
   onInput(type, a, b) {
     const pl = this.player;

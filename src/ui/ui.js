@@ -184,17 +184,28 @@ export class UI {
       py = o.box.y + (o.box.h + bh) / 2 + 4; if (py > H - bh / 2 - m) { py = cl(o.box.y - (o.box.h + bh) / 2 - 4, top + bh / 2, H - bh / 2 - m); break; }
     }
     // ...and never over a face, or over the hero: beside the head, above it or under it, whichever is nearest to where it was wanted
-    const F = this.faces?.(W, H) || [], lap = (x, y, f) => Math.max(0, Math.min(f.x + f.w, x + bw / 2) - Math.max(f.x - f.w, x - bw / 2)) * Math.max(0, Math.min(f.y + f.h, y + bh / 2) - Math.max(f.y - f.h, y - bh / 2));
-    if (F.some((f) => lap(px, py, f) > 0)) {
-      const L = this.live.filter((r) => !r.out && r.box).map((r) => ({ x: r.box.x, y: r.box.y, w: r.box.w / 2, h: r.box.h / 2 })), C = [[px, py]], g = 5;
-      for (const f of [...F, ...L]) for (const [i, j] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7]]) C.push([f.x + i * (f.w + bw / 2 + g), f.y + (i && j ? j * f.h : j * (f.h + bh / 2 + g))]);
-      let best = 1e18; const X = px, Y = py;
-      for (let [x, y] of C) { x = cl(x, bw / 2 + m, W - bw / 2 - m); y = cl(y, top + bh / 2, H * 0.8 - bh / 2); let s = Math.hypot(x - X, (y - Y) * 1.2); for (const f of F) s += lap(x, y, f) * 4 * (f.k || 1); for (const f of L) s += lap(x, y, f) * 8; if (s < best) { best = s; px = x; py = y; } }
-    }
+    const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh }, W, H, top, cl, vx: 0, vy: 0 };
+    if (this.free(rec, px, py, px, py)) { px = rec.tx; py = rec.ty; } rec.box.x = px; rec.box.y = py; rec.tx = px; rec.ty = py;
     b.style.left = px + 'px'; b.style.top = py + 'px';
-    const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh } };
     this.live.push(rec);
     return rec;
+  }
+  /** the faces of this moment, each stretched the way it is moving: the words make room before it arrives (after a cut of the camera: as they stand) */
+  heads(W, H, dt) {
+    const F = this.faces?.(W, H) || [], P = this.seen, N = this.seen = new Map(), lim = (v, m) => Math.max(-m, Math.min(m, v)); let cut = false;
+    for (const f of F) { const p = P?.get(f.id), n = [f.x, f.y, 0, 0]; if (p && dt > 0) { const dx = f.x - p[0], dy = f.y - p[1]; if (Math.abs(dx) > W * 0.2 || Math.abs(dy) > H * 0.15) cut = true; else { n[2] = p[2] + (dx / dt - p[2]) * 0.4; n[3] = p[3] + (dy / dt - p[3]) * 0.4; } } N.set(f.id, n); }
+    if (!cut) for (const f of F) { const n = N.get(f.id), a = lim(n[2] * 0.3, W * 0.3), b = lim(n[3] * 0.3, H * 0.15); f.x += a / 2; f.w += Math.abs(a) / 2; f.y += b / 2; f.h += Math.abs(b) / 2; }
+    F.cut = cut; return F;
+  }
+  /** is there a face (or the hero) under a bubble that stands at x, y? Then the place nearest to X, Y that is clear of all of them goes into r.tx, r.ty */
+  free(r, x0, y0, X, Y, slack = 0, now = null) {
+    const { W, H, top, cl } = r, bw = r.box.w, bh = r.box.h, m = 12, F = (now || this.faces?.(W, H) || []).filter((f) => !slack || f.h > H * 0.024), lap = (x, y, f, s = 0) => Math.max(0, Math.min(f.x + f.w, x + bw / 2) - Math.max(f.x - f.w, x - bw / 2) - s) * Math.max(0, Math.min(f.y + f.h, y + bh / 2) - Math.max(f.y - f.h, y - bh / 2) - s);
+    if (!F.some((f) => lap(x0, y0, f, slack) > 0)) return false;
+    const L = this.live.filter((o) => o !== r && !o.out && o.box).map((o) => ({ x: o.box.x, y: o.box.y, w: o.box.w / 2, h: o.box.h / 2 })), C = [[X, Y]], g = 5;
+    for (const f of [...F, ...L]) for (const [i, j] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7]]) C.push([f.x + i * (f.w + bw / 2 + g), f.y + (i && j ? j * f.h : j * (f.h + bh / 2 + g))]);
+    let best = 1e18; for (let [x, y] of C) { x = cl(x, bw / 2 + m, W - bw / 2 - m); y = cl(y, top + bh / 2, Math.max(H * 0.47, y0) - bh / 2);          // (in the upper half: the floor is where he plays)
+      let s = Math.hypot(x - X, (y - Y) * 1.2); for (const f of F) s += lap(x, y, f) * 4 * (f.k || 1); for (const f of L) s += lap(x, y, f) * 8; if (s < best) { best = s; r.tx = x; r.ty = y; } }
+    return true;
   }
   toast(text, cls = '') {
     this.toastEl.className = 'toast ' + cls; this.toastEl.textContent = text;
@@ -202,8 +213,14 @@ export class UI {
   }
   clearBubbles() { for (const r of this.live) r.el.remove(); this.live = []; }
   update(dt) {
+    let now = null; if (!this.live.length) this.seen = null;
     for (let i = this.live.length - 1; i >= 0; i--) {
       const r = this.live[i]; r.t += dt;
+      // people move on while the words are still up: whoever's face comes under them makes them slide aside (softly, and only when it is really covered; at once in their first moment and after a cut)
+      if (!r.out && r.box && r.W && dt > 0) {
+        now = now || this.heads(r.W, r.H, dt); if (this.free(r, r.tx, r.ty, r.box.x, r.box.y, 6, now)) r.on = true;
+        if (r.on) { if (r.t < 0.07 || now.cut) { r.box.x = r.tx; r.box.y = r.ty; r.vx = r.vy = 0; } else { const k = 210, c = 27, h = Math.min(dt, 0.033); r.vx += ((r.tx - r.box.x) * k - r.vx * c) * h; r.vy += ((r.ty - r.box.y) * k - r.vy * c) * h; r.box.x += r.vx * h; r.box.y += r.vy * h; } r.el.style.left = r.box.x.toFixed(1) + 'px'; r.el.style.top = r.box.y.toFixed(1) + 'px'; }
+      }
       if (r.t > r.life && !r.out) { r.out = true; r.el.classList.add('out'); }
       if (r.t > r.life + 0.25) { r.el.remove(); this.live.splice(i, 1); }
     }
