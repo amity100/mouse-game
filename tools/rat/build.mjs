@@ -114,7 +114,7 @@ export { near, far };
 if (arg('draft')) { const { drafts } = await import('./drafts.mjs'); await drafts(near, far, arg('draft')); lap('drafts'); }
 else {
   // what the game has to know besides the bones (src/world/rat/rat.js)
-  const extra = { HS, tail: TAIL, eye: { r: EYE.r * HS, yaw: EYE.yaw }, lid: LID, mouth: [0, -0.002, 0.0], cloth: { red: C.scarf, lit: C.scarfLit, fold: C.scarfFold, exit: [0.047, 0.023, -0.094, 0.034] } };
+  const extra = { HS, tail: TAIL, eye: { r: EYE.r * HS, yaw: EYE.yaw }, lid: LID, mouth: [0, -0.002, 0.0], cloth: { red: C.fly, lit: C.flyLit, fold: C.flyFold, exit: [0.047, 0.023, -0.094, 0.034] } };
   const packs = { rat: packSoup(near, extra), 'rat.lo': packSoup(far, extra) }, p = writePack(packs), out = arg('out', path.join(here, '../../public/rat.pack')); fs.writeFileSync(out, p.gz);
   lap(`${out}: ${(p.raw / 1e3).toFixed(0)} kB raw, ${(p.gz.length / 1e3).toFixed(0)} kB packed; near ${packs.rat.nv} corners, ${packs.rat.mats.length} paints; far ${packs['rat.lo'].nv} corners`);
 }

@@ -50,54 +50,72 @@ def chairS(): return chair_(False)
 
 # ------------------------------------------------------------------------------------------------------------------------- tables under cloth: 7 round, 10.9 high
 def linen(m, c=0xae9d90, c2=0xe4d8c6, **k): return P(m, 'cloth', c, c2, tone=.09, soft=.14, hue=.5, r=.86, two=True, **k)
-def draped(m, light, shade, hem, y0, y1, seed=0, wide=.30, side=None, plane=None, **k):
+def draped(m, light, shade, hem, y0, y1, seed=0, wide=.30, side=None, plane=None, deep=None, **k):
     """a hanging cloth as a painter sees it: of every fold one flank catches the light and the other is in shade, and the whole sinks into dusk towards the hem. side: None (round a table), or the way along a straight edge"""
-    v, f = m; t = v[f]; n = nrm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); q = t.mean(1); out = nrm(q * [1, 0, 1]) if side is None else np.stack([np.sign(q[:, 0]), 0 * q[:, 0], 0 * q[:, 0]], -1)
-    n = n * np.where((n * (out + [0, .5, 0])).sum(1, keepdims=True) < 0, -1, 1); along = np.stack([out[:, 2], 0 * out[:, 0], -out[:, 0]], -1); rs = np.random.default_rng(seed); pl = np.unique(np.round(n * 14), axis=0, return_inverse=True)[1].reshape(-1) if plane is None else plane; k1 = pl.max() + 1; own = rs.random(k1)[pl]; n = nrm(np.stack([np.bincount(pl, n[:, i], k1) for i in range(3)], -1))[pl]; u = (n * along).sum(1) + .2 * (own * 2 - 1); top = n[:, 1] > .8          # (own: one plane, one brushful, however many triangles it has)
-    c = lin(shade) + (lin(light) - lin(shade)) * ss(-wide, wide, u)[:, None]; c[top] = lin(light); c = np.repeat(c[:, None], 3, 1); h = ss(y0, y1, t[..., 1])[..., None]; c = c * (lin(hem) + (1 - lin(hem)) * h) * (1 + k.pop('tone', .07) * 2.4 * (((own * 7.31) % 1) - .5))[:, None, None]
+    v, f = m; t = v[f]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); w = np.linalg.norm(n, axis=1) + 1e-9; n = n / w[:, None]; pl = np.unique(np.round(n * 14), axis=0, return_inverse=True)[1].reshape(-1) if plane is None else plane; k1 = pl.max() + 1
+    mean = lambda a: np.stack([np.bincount(pl, a[:, i] * w, k1) for i in range(3)], -1)[pl] / np.bincount(pl, w, k1)[pl][:, None]; q = mean(t.mean(1)); out = nrm(q * [1, 0, 1]) if side is None else np.stack([np.sign(q[:, 0]), 0 * q[:, 0], 0 * q[:, 0]], -1)          # (one plane, one brushful, however many triangles it has)
+    n = nrm(mean(n * np.where((n * (out + [0, .5, 0])).sum(1, keepdims=True) < 0, -1, 1))); along = np.stack([out[:, 2], 0 * out[:, 0], -out[:, 0]], -1); rs = np.random.default_rng(seed); own = rs.random(k1)[pl]; u = (n * along).sum(1) + .2 * (own * 2 - 1); top = n[:, 1] > .8
+    c = lin(shade) + (lin(light) - lin(shade)) * ss(-wide, wide, u)[:, None]; c[top] = lin(light); c = np.repeat(c[:, None], 3, 1); h = ss(y0, y1, t[..., 1])[..., None]; c = c * (lin(hem) + (1 - lin(hem)) * h) * (1 if deep is None else deep[f][..., None]) * (1 + k.pop('tone', .07) * 2.4 * (((own * 7.31) % 1) - .5))[:, None, None]
     return P(m, 'cloth', light, tone=0, soft=.12, hue=.5, r=k.pop('r', .86), two=True, col=c, **k)
-# A cloth over a round table falls in a dozen big folds: a crease at every ridge and every valley, and between them ONE plane from the table's edge to the hem (art/targets/p1, p2). No
-# two folds are alike. The white one is square: its four corners hang low; the crimson one under it follows the same folds, so neither ever comes through the other.
-def creases(K, seed):
-    """[angle, how far it stands out 0..1, ridge?] of 2 K creases, by turns ridge and valley"""
-    rs = np.random.default_rng(seed); w = TAU / K; a = (np.arange(K) + .5) * w + rs.uniform(-.2, .2, K) * w * (np.arange(K) % (K // 4) != (K // 4) // 2); o = rs.uniform(.55, 1, K); b = a + rs.uniform(.38, .62, K) * (np.roll(a, -1) + np.eye(K)[-1] * TAU - a)
-    return np.stack([np.stack([a, o, np.ones(K)], -1), np.stack([b, rs.uniform(0, .16, K), np.zeros(K)], -1)], 1).reshape(-1, 3)
-def skirt_r(o, t, R): return R + .02 + t * (.25 + 1.0 * o)
-def planes_of(nu, nv, wrap, side, long, seed=0, odd=.2):
-    """which plane a triangle of the sheet belongs to: from edge to hem it is ONE for every fold (side: is this quad on a hanging part?; long(i, j): the number of its fold), a few have a facet of their own"""
-    rs = np.random.default_rng(seed); q = []; free = 10000
+# A cloth over a round table falls in a dozen folds (art/targets/p1, p2). They begin right at the table's edge and run straight down to the hem: of every fold one broad flank, a narrow ridge that
+# catches the light, and a steep flank in the shade. Every flank is ONE flat plane: the ridges are drawn first (where they start, how far they lean out), and each valley is the line in which the
+# planes of its two neighbours meet. No two folds are alike. The white cloth is square: its four corners hang low; the crimson one under it follows the same lines a little further in, so
+# neither ever comes through the other.
+def folds(K, seed, corners=True):
+    """the creases round a table, three to a fold: [angle, how far it stands out 0..1, 0 valley | 1 ridge]"""
+    rs = np.random.default_rng(seed); w = rs.choice([.55, .75, 1.0, 1.35, 1.7], K); q = K // 4
+    if corners: w = np.concatenate([w[k * q:(k + 1) * q] / w[k * q:(k + 1) * q].sum() for k in range(4)]) * TAU / 4          # (a ridge stands at each of the four corners)
+    else: w = w / w.sum() * TAU
+    end = np.cumsum(w) + PI / 4; L = []
+    for i in range(K):
+        a1, a0 = end[i], end[i] - w[i]; corner = corners and i % q == q - 1; o = 1.0 if corner else rs.uniform(.45, .95) * min(1, .55 + .45 * w[i] * K / TAU); d = .02 + .012 * rs.random()          # the ridge stands at the end of its fold; the next fold's valley lies close behind it or far, by turns
+        wn = w[(i + 1) % K]; v = a1 + wn * (rs.uniform(.16, .30) if rs.random() < .62 else rs.uniform(.58, .74)); L += [(a1 - d, o, 1), (a1 + d, o, 1), (v, rs.uniform(0, .12), 0)]
+    return A(L)
+def valleys(P, D, up, wrap=True):
+    """P: where each crease starts (x, z), D: how far it goes out per unit it falls. A ridge keeps its own; a valley gets the direction in which its two flanks are flat"""
+    D = D.copy(); n = len(P)
+    for i in np.flatnonzero(up == 0):
+        if not wrap and (i == 0 or i == n - 1): D[i] = D[1 if i == 0 else n - 2]; continue
+        l, r = (i - 1) % n, (i + 1) % n; ea, eb = nrm(P[i] - P[l]), nrm(P[i] - P[r]); M = np.stack([ea, -eb], 1); t = np.linalg.solve(M.T @ M + 1e-2 * np.eye(2), M.T @ (D[r] - D[l])); D[i] = (D[l] + t[0] * ea + D[r] + t[1] * eb) / 2          # (where the two lie almost in one plane, any line will do: the least one)
+    return D
+def lines(K, seed, R):
+    C = folds(K, seed); a, o, up = C.T; rs = np.random.default_rng(seed + 90); n = np.stack([np.sin(a), np.cos(a)], -1); lean = .022 + .05 * o; lean[1::3] = lean[0::3]          # (both edges of a ridge lean alike)
+    P = n * (R + .10 + .55 * o)[:, None]; return a, o, up, P, valleys(P, n * lean[:, None], up), rs
+def planes_of(nu, nv, wrap, side, seed=0):
+    """which plane a triangle of the sheet belongs to: from edge to hem it is ONE for every flank (side: is this quad on a hanging part?)"""
+    q = []; free = 10000
     for i in range(nu if wrap else nu - 1):
         for j in range(nv - 1):
-            for h in (0, 1): free += 1; q.append(long(i, j) if side(i, j) and rs.random() > odd * h else free)
+            for h in (0, 1): free += 1; q.append(i if side(i, j) else free)
     return np.unique(q, return_inverse=True)[1].reshape(-1)
-def rings(a, R): return [np.stack([np.sin(a) * r, np.full(len(a), y), np.cos(a) * r], -1) for r, y in R]
-def topper(seed, K=12, S=12.3, R=7.0, H=10.9, T=(.04, .13, .5, 1.0)):
-    C = creases(K, seed); a, o, up = C.T; rs = np.random.default_rng(seed + 90); w = TAU / K / 2; ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.clip((ext - R) * 1.04, .6, 8.2) + np.where(up > 0, .3 + .5 * o, -.75 - rs.uniform(0, .5, len(a))); rows = rings(a, [(.05, H + .17), (R * .62, H + .16), (R * .97, H + .16)])
-    for t in T:
-        mid = .1 < t < 1; s = hang * t; odd = (rs.random(len(a)) < (.4 if t > .3 else .8)) * mid; b = a + rs.uniform(-.3, .3, len(a)) * w * odd; r = np.maximum(R + .16 + .2 * min(1, t * 6) + s * (.04 + .10 * o), skirt_r(o, s / (H - .3), R) + .16) + rs.uniform(-.02, .12, len(a)) * odd; rows.append(np.stack([np.sin(b) * r, H + .06 - s, np.cos(b) * r], -1))
-    return sheet(np.stack(rows, 1), True, (0, -40, 0))
-def skirt(seed, K=12, R=7.0, H=10.9, T=(0, .45, 1.0)):
-    C = creases(K, seed); a, o, up = C.T; rs = np.random.default_rng(seed + 50); w = TAU / K / 2; rows = []
-    for t in T: mid = 0 < t < 1; b = a + rs.uniform(-.2, .2, len(a)) * w * (rs.random(len(a)) < .4) * mid; r = skirt_r(o, t, R); rows.append(np.stack([np.sin(b) * r, H - .4 - t * (H - .5) + np.where(up > 0, 0, .28) * (t == 1), np.cos(b) * r], -1))
-    return sheet(np.stack(rows, 1), True, (0, 0, 0))
-CREAM, DUSK, HEM = 0xfde2ae, 0xb47c60, 0xcf9f82          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
-def white(m, seed, **k): nv = 3 + len(k.pop('T', (.04, .13, .5, 1.0))); return draped(m, CREAM, DUSK, HEM, 1.6, 10.6, seed, plane=planes_of(len(m[0]) // nv, nv, True, lambda i, j: j >= nv - 3, lambda i, j: i, seed), **k)
-def crimson(m, seed, nv=3): return draped(m, 0xe04a5c, 0x80183a, 0x9a5a70, .2, 7.5, seed, wide=.5, tone=.10, plane=planes_of(len(m[0]) // nv, nv, True, lambda i, j: True, lambda i, j: i, seed))
+def flat3(xz, y): return np.stack([xz[:, 0], np.broadcast_to(y, len(xz)), xz[:, 1]], -1)
+def topper(seed, K=12, S=12.3, R=7.0, H=10.9):
+    a, o, up, P, D, rs = lines(K, seed, R); ext = S / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))); hang = np.clip((ext - R) * 1.04, .6, 8.2) + np.where(up > 0, .2 + .55 * o, -.55 - .5 * rs.random(len(a))); n = np.stack([np.sin(a), np.cos(a)], -1)
+    return sheet(np.stack([flat3(n * .05, H + .17), flat3(n * (R * .97), H + .17), flat3(P * .996, H + .11), flat3(P + D * .1, H - .1), flat3(P + D * hang[:, None], H - hang)], 1), True, (0, -40, 0))
+def skirt(seed, K=12, R=7.0, H=10.9):
+    a, o, up, P, D, rs = lines(K, seed, R); k = 1 - .19 / (R + .3); return sheet(np.stack([flat3((P + D * .4) * k, H - .4), flat3((P + D * (H - .1)) * k, .1 + np.where(up > 0, 0, .28))], 1), True, (0, 0, 0))
+CREAM, DUSK, HEM = 0xfde2ae, 0xd49a80, 0xe0ac94          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
+def dusk(up, nv, j0=0): return np.where(np.arange(nv) < j0, 1, np.where(up[:, None] > 0, 1.06, .74)).reshape(-1)          # a fold is light at its ridge and sinks into dusk down in its valley
+def white(m, seed, fold): return draped(m, CREAM, DUSK, HEM, 1.6, 10.6, seed, plane=planes_of(len(m[0]) // 5, 5, True, lambda i, j: j == 3, seed), deep=dusk(fold[:, 2], 5, 3))
+def crimson(m, seed, fold): return draped(m, 0xe04a5c, 0x80183a, 0x9a5a70, .2, 7.5, seed, wide=.5, tone=.10, plane=planes_of(len(m[0]) // 2, 2, True, lambda i, j: True, seed), deep=dusk(fold[:, 2], 2))
+def laid(K, seed, tint): F = folds(K, seed); return [crimson(skirt(seed, K), seed, F), white(topper(seed, K), tint, F)]
 @thing('rtable')
-def rtable(): return [crimson(skirt(1), 1), white(topper(1), 1)]
+def rtable(): return laid(12, 1, 1)
 @thing('rtable2')
-def rtable2(): return [crimson(skirt(4), 4), white(topper(4), 5)]
+def rtable2(): return laid(12, 4, 5)
 @thing('rtableS')
-def rtableS(): return [crimson(skirt(2, 8, T=(0, 1.0)), 2, 2), white(topper(2, 8, T=(.06, .5, 1.0)), 3, T=(.06, .5, 1.0))]
+def rtableS(): return laid(8, 2, 3)
 @thing('longcloth')
 def longcloth():
-    """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.4 to 5 down the long sides, open at the ends. Its folds as those of the round ones: a crease, a plane, a crease"""
-    rs = np.random.default_rng(3); n = 35; z = np.cumsum(np.concatenate([[0], rs.uniform(.45, 1.55, n - 1)])); z = z / z[-1] * 79.6 - 39.8; up = np.arange(n) % 2; o = np.where(up, rs.uniform(.6, 1, n), rs.uniform(0, .15, n)); G = []
+    """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.4 to 5 down the long sides, open at the ends. Its folds as those of the round ones: a broad flank, a ridge, a steep flank"""
+    G = []; pl = []; dk = []
     for s in (-1, 1):
-        hang = 4.0 + .5 * np.sin(z * .23 + s) + np.where(up, .1 + .5 * o * rs.random(n), -.1 - rs.uniform(0, .5, n)); rows = []
-        for t in (.03, .16, .55, 1): mid = .1 < t < 1; rows.append(np.stack([s * (7.2 + .15 + .25 * min(1, t * 6) + hang * t * (.04 + .13 * o)), 11.05 - hang * t, z + (rs.uniform(-.2, .2, n) if mid else 0) * (np.abs(z) < 39)], -1))
-        G += rows[::-1] + [np.stack([np.full(n, x), np.full(n, 11.06), z], -1) for x in (-6.4, 0, 6.4)] if s < 0 else rows
-    m = len(G); return [draped(sheet(A(G), out=(0, -400, 0)), CREAM, DUSK, HEM, 6.4, 10.9, 7, side=1, plane=planes_of(m, n, False, lambda i, j: i < 2 or i > m - 4, lambda i, j: j + (1000 if i > 4 else 0), 7))]
+        rs = np.random.default_rng(3 + s); K = 17; w = rs.choice([.6, .8, 1.0, 1.4, 1.8], K); w = w / w.sum() * 79.6; end = np.cumsum(w) - 39.8; L = [(-39.8, .3, 0)]
+        for i in range(K - 1): d = .13 + .08 * rs.random(); o = rs.uniform(.5, 1); L += [(end[i] - d, o, 1), (end[i] + d, o, 1), (end[i] + w[i + 1] * (rs.uniform(.16, .30) if rs.random() < .62 else rs.uniform(.58, .74)), rs.uniform(0, .12), 0)]
+        L.append((39.8, .3, 0)); z, o, up = A(L).T; hang = 4.0 + .5 * np.sin(z * .23 + s) + np.where(up > 0, .1 + .5 * o * rs.random(len(z)), -.1 - rs.uniform(0, .5, len(z))); lean = .022 + .05 * o; lean[2::3] = lean[1:-1:3]
+        P = np.stack([s * (7.2 + .10 + .50 * o), z], -1); D = valleys(P, np.stack([s * lean, 0 * z], -1), up, False)
+        G.append(sheet(np.stack([flat3(np.stack([0 * z, z], -1), 11.06), flat3(np.stack([s * 6.7 + 0 * z, z], -1), 11.06), flat3(P * [.997, 1], 11.0), flat3(P + D * .1, 10.8), flat3(P + D * hang[:, None], 11.0 - hang)], 1), out=(0, -400, 0))); pl.append(planes_of(len(z), 5, False, lambda i, j: j == 3, 7) + 100000 * (s > 0)); dk.append(dusk(up, 5, 3))
+    v = np.concatenate([G[0][0], G[1][0]]); f = np.concatenate([G[0][1], G[1][1] + len(G[0][0])]); return [draped((v, f), CREAM, DUSK, HEM, 6.4, 10.9, 7, side=1, plane=np.unique(np.concatenate(pl), return_inverse=True)[1].reshape(-1), deep=np.concatenate(dk))]
 @thing('runner')
 def runner():
     """a red runner down the long table, 3.4 wide, 79 long, gold along its edges"""

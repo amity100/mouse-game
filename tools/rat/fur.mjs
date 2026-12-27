@@ -89,10 +89,10 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   // wherever one looks: there his fur is ragged and full of light
   // (short along back and flanks, in the colour of the coat; only at the haunches, beside the tail, a few long pale ones - as in p1 and p2)
   for (const t of scatter(body, (p, n) => box(p[1], 0.2, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 78, 0.066)) {
-    const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), rump = cl((-0.38 - t.p[2]) / 0.12) * cl((0.66 - t.p[1]) / 0.1), L = lerp(R.r(0.06, 0.1), R.r(0.1, 0.165), rump * (R() < 0.6 ? 1 : 0.3)) * (lo ? 1.2 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
+    const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), rump = cl((-0.38 - t.p[2]) / 0.12) * cl((0.66 - t.p[1]) / 0.1), L = lerp(R.r(0.04, 0.072), R.r(0.09, 0.16), rump * (R() < 0.6 ? 1 : 0.3)) * (lo ? 1.2 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
     for (let i = 0; i < k; i++) {
       const s = i ? (i & 1 ? 1 : -1) : 0, q = i ? R.r(0.55, 0.85) : 1, x = R() + 0.25 * rump, pale = x > 0.85;
-      fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.04, 0.03) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.011, 0.02) * fat * (i ? 0.8 : 1), lift: R.r(0.12, 0.38), c0: c, c1: pale ? mix(C.sand, C.cream, R() * 0.7) : x < 0.5 ? lift(c, 0.55, C.steel) : mix(c, C.ash, 0.8), thin: pale ? R.r(0.45, 0.75) : 0.22, tone: R() });
+      fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.04, 0.03) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.011, 0.02) * fat * (i ? 0.8 : 1), lift: R.r(0.1, 0.27), c0: c, c1: pale ? mix(C.sand, C.cream, R() * 0.7) : x < 0.5 ? lift(c, 0.55, C.steel) : mix(c, C.ash, 0.8), thin: pale ? R.r(0.45, 0.75) : 0.22, tone: R() });
     }
   }
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
@@ -104,7 +104,7 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   // ---- nape and crown
   run([[0.0, 0.158, -0.02], [0.032, 0.15, -0.05], [-0.034, 0.148, -0.055]].map(([x, y, z]) => spot(head, mPoint(S.rig.world('head'), [x * 1.22, y * 1.22, z * 1.22]))), (t) => ({ d: lay(t.n, [t.p[0] * 3, 0.12, -1], 0.42, 0.08), L: R.r(0.06, 0.09), W: 0.0105, c0: C.slate, c1: mix(C.steel, C.ash, R()), tipK: 0.6, thin: 0.5 }), 3);
   // ---- the hem of the coat: under the thigh dark, along the belly cream. One ragged row
-  run(scatter(body, (p) => box(Math.abs(p[0]), 0.15, 0.32) * box(p[1], 0.07, 0.15) * box(p[2], -0.57, -0.06), 30, 0.04), (t) => ({ d: lay(t.n, [0, -1, -0.5], 0.12, 0.12), L: R.r(0.055, 0.095), W: R.r(0.013, 0.018), c0: C.deep, c1: mix(C.deep, C.ash, R()), thin: 0.35 }));
+  run(scatter(body, (p) => box(Math.abs(p[0]), 0.15, 0.32) * box(p[1], 0.07, 0.15) * box(p[2], -0.57, -0.06), 30, 0.04), (t) => ({ d: lay(t.n, [0, -1, -0.5], 0.12, 0.12), L: R.r(0.035, 0.062), W: R.r(0.011, 0.016), c0: C.deep, c1: mix(C.deep, C.ash, R()), thin: 0.35 }));          // (short: a long one is a skirt)
   run(scatter(body, (p) => box(Math.abs(p[0]), 0.07, 0.21) * box(p[1], 0.08, 0.24) * box(p[2], -0.05, 0.2), 22, 0.042), (t) => ({ d: lay(t.n, [0, -1, -0.6], 0.2, 0.1), L: R.r(0.055, 0.09), W: R.r(0.011, 0.015), c0: C.sand, c1: C.cream, thin: 0.5 }));
   run(scatter(head, (p, n) => { const h = toHead(p); return box(Math.abs(h[0]), -0.1, 0.1) * box(h[1], -0.3, -0.1) * box(h[2], -0.09, 0.07) * box(n[1], -1.2, -0.15); }, 12, 0.04), (t) => ({ d: lay(t.n, [t.p[0] * 1.5, -0.6, -1], 0.35, 0.1), L: R.r(0.06, 0.09), W: R.r(0.011, 0.014), c0: C.sand, c1: C.white, thin: 0.5 }));
   // ---- elbows: a lock that points back; cuffs of the sleeves; the hocks
