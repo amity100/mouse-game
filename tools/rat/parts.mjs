@@ -169,20 +169,19 @@ export function lids(S, P, { seg = 8 } = {}) {
   }
 }
 /** a hair: three-sided, tapering, bent. pts: list of points, r0: radius at the root */
-export function hair(S, pts, r0, paint, w) {
-  const n = pts.length, rings = []; for (let i = 0; i < n - 1; i++) { const d = norm3(sub(pts[i + 1], pts[Math.max(0, i - 1)])), a = norm3(cross3(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross3(d, a), r = r0 * (1 - i / (n - 1)) ** 0.7; rings.push([0, 1, 2].map((k) => { const t = (k / 3) * TAU; return { p: add(add(pts[i], a, Math.cos(t) * r), b, Math.sin(t) * r), w, ...paint(i / (n - 1)) }; })); }
+export function hair(S, pts, r0, paint, w) {          // (it does not end in a point but in a last thin ring: the picture draws no whisker thinner than a pixel, src/world/rat/skin.js)
+  const n = pts.length, rings = []; for (let i = 0; i < n; i++) { const d = norm3(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])), a = norm3(cross3(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross3(d, a), r = r0 * (1 - i / (n - 1)) ** 0.7 + 0.0004; rings.push([0, 1, 2].map((k) => { const t = (k / 3) * TAU, q = add(add([0, 0, 0], a, Math.cos(t)), b, Math.sin(t)); return { p: add(pts[i], q, r), n: q, w, ...paint(i / (n - 1)) }; })); }
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < 3; k++) quad(S, [rings[i][k], rings[i][(k + 1) % 3], rings[i + 1][(k + 1) % 3], rings[i + 1][k]], 0.5);
-  const tip = { p: pts[n - 1], w, ...paint(1) }, l = rings[rings.length - 1]; for (let k = 0; k < 3; k++) S.poly([l[k], l[(k + 1) % 3], tip], { tone: 0.5 });
 }
 export function whiskers(S, P, { n = 7, segs = 3 } = {}) {
   const H = S.rig.world('head');
   for (const [L, s] of [['L', 1], ['R', -1]]) {
     const R = rng(L === 'L' ? 3 : 4);
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1), el = lerp(0.62, -0.75, t) + R.r(-0.05, 0.05), az = lerp(1.0, 1.42, Math.sin(t * Math.PI)) + R.r(-0.06, 0.06), l = lerp(0.24, 0.36, Math.sin(t * Math.PI * 0.9 + 0.3)) * R.r(0.92, 1.06);
+      const t = i / (n - 1), el = lerp(0.72, -0.62, t) + R.r(-0.05, 0.05), az = lerp(0.62, 1.34, ((i * 5) % n) / (n - 1)) + R.r(-0.05, 0.05), l = lerp(0.34, 0.56, Math.sin(t * Math.PI * 0.9 + 0.25)) * R.r(0.9, 1.08);          // (a fan before and beside his nose, art/targets/p3, p4)
       const o = [s * (PAD[0] + 0.034), PAD[1] + lerp(0.022, -0.02, t), PAD[2] + lerp(0.012, -0.01, (i % 3) / 2)], d = [Math.sin(az) * Math.cos(el) * s, Math.sin(el), Math.cos(az) * Math.cos(el)], pts = [];
-      for (let k = 0; k <= segs; k++) { const u = k / segs, q = add(o, d, u * l / HS); q[1] -= u * u * 0.05; q[2] -= u * u * 0.05; pts.push(mPoint(H, [q[0] * HS, q[1] * HS, q[2] * HS])); }
-      hair(S, pts, 0.0026, P.whisker, { ['whisk' + L]: 1 });
+      for (let k = 0; k <= segs; k++) { const u = k / segs, q = add(o, d, u * l / HS); q[0] += s * u * u * 0.03; q[1] += (0.05 * u - 0.12 * u * u) * l / 0.45; q[2] -= u * u * 0.05; pts.push(mPoint(H, [q[0] * HS, q[1] * HS, q[2] * HS])); }
+      hair(S, pts, 0.003, P.whisker, { ['whisk' + L]: 1 });
     }
     for (const [x, z, a] of [[0.07, 0.115, 0.15], [0.085, 0.09, 0.45]]) { const o = [s * x, 0.136, z], pts = [0, 0.3, 0.65, 1].map((u) => mPoint(H, [(o[0] + s * a * u * 0.1) * HS, (o[1] + u * 0.1 - u * u * 0.015) * HS, (o[2] - 0.02 * u - u * u * 0.055) * HS])); hair(S, pts, 0.0022, P.whisker, { ['brow' + L]: 1 }); }
   }

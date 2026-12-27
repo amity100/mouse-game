@@ -17,8 +17,8 @@ export function drawers(b, x, w, y0, y1, n, tl, k = 0) {
   let y = y1; for (let i = 0; i < n; i++) {
     const h = (y1 - y0) * hs[i] / sum, yc = y - h / 2, out = 0.09 * (h1(k + i, x) - 0.3); y -= h;
     b.add(GEO.cbox(w - g, h - g, 0.62, 0.14), { pos: [x, yc, 0 + out], ...tl(k + i) });
-    b.add(GEO.cbox(w - 1.7, h - 1.45, 0.34, 0.15), { pos: [x, yc, 0.36 + out], ...tl(k + i + 1) });
-    if (w > 6.4) { knob(b, x - w * 0.24, yc, 0.5 + out); knob(b, x + w * 0.24, yc, 0.5 + out); } else knob(b, x, yc, 0.5 + out, 1.08);
+    b.add(GEO.cbox(w - 1.7, h - 1.45, 0.22, 0.09), { pos: [x, yc, 0.32 + out], ...tl(k + i + 1) });
+    if (w > 6.4) { knob(b, x - w * 0.24, yc, 0.42 + out); knob(b, x + w * 0.24, yc, 0.42 + out); } else knob(b, x, yc, 0.42 + out, 1.08);
   }
 }
 /** a ledged door: upright boards, two ledges, iron straps on the hinge side (s: -1 left, 1 right), a brass knob on the other */

@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { probeLit } from '../../engine/lightfield.js';
 import { FACET_LOOK } from '../../engine/charmat.js';
+import { PICTURE } from '../../engine/gfx.js';
 
 /** how he is painted (art/targets/p1, p2: a dark coat of warm brown-grey planes, lavender where they look up at the sky, a crisp line of gold round all of him) */
 export const RAT = {
@@ -23,6 +24,7 @@ export const RAT = {
   uCoatM: { value: new THREE.Vector4(0.28, 0.2, 0.56, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
   uCloak: { value: new THREE.Vector4(0.17, 0.05, 3.2, 0.02) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uLock: { value: new THREE.Vector4(95, 17, 0.45, 0) },      // (the soft fur's locks: how many across, how many along, how strong)
+  uWhisk: { value: new THREE.Vector2(0.62, 0) },          // (his whiskers: at least this many pixels from the middle to the edge)
   uStandK: { value: 1 },          // (1: sitting up he has his sitting shape; 0: the plain bones)
   uSkinR: { value: new THREE.Vector4(0.62, 1.7, 1.2, 0.95) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
@@ -37,16 +39,16 @@ export function sits(m, uni) {
   m.customProgramCacheKey = () => 'ratsits' + m.type; return m;
 }
 export function makeRatMaterial(uni, { side = THREE.FrontSide, gloss = 0.4, cloth = false } = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: !cloth, side });
   m.userData.uniforms = uni;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
+    Object.assign(sh.uniforms, uni, { uTall: PICTURE, uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest;${cloth ? '' : ' varying vec2 vSu; attribute vec3 aStand; attribute vec3 aStandN; uniform float uStand; uniform float uStandK;'} uniform vec4 uMess; uniform vec4 uFlour;`)
+attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest;${cloth ? '' : ' varying vec2 vSu; attribute vec3 aStand; attribute vec3 aStandN; uniform float uStand; uniform float uStandK; uniform float uTall; uniform vec2 uWhisk;'} uniform vec4 uMess; uniform vec4 uFlour;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${cloth ? '' : '\n  objectNormal = normalize(objectNormal + aStandN * (2.0 * uStand * uStandK) + 1e-5);'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-${cloth ? '' : '  transformed += aStand * (0.3 * uStand * uStandK);          // sitting up he is a pear between two haunches (tools/rat/stand.mjs)\n'}{ ${cloth ? 'float n = (aFacet - 0.5) * 4.4, up = 0.45;' : 'vec3 q = position; float n = sin(q.x * 23.0 + 1.3) * sin(q.y * 19.0 + q.z * 7.0) + sin(q.z * 17.0 - q.x * 11.0 + 2.1) * 0.8 + (aFacet - 0.5) * 1.7, up = normal.y;'}          // (cloth: its points move, so the pattern hangs on its facets)
+${cloth ? '' : '  transformed += aStand * (0.3 * uStand * uStandK);          // sitting up he is a pear between two haunches (tools/rat/stand.mjs)\n  if (aMisc.z > 0.99 && aMisc.y > 0.99) { float px = -2.0 * (modelViewMatrix * vec4(position, 1.0)).z / (projectionMatrix[1][1] * uTall * length(modelViewMatrix[0].xyz)); transformed += normal * max(0.0, px * uWhisk.x - 0.0015); }          // (a whisker is never drawn thinner than the picture can show: no dotted lines)\n'}{ ${cloth ? 'float n = (aFacet - 0.5) * 4.4, up = 0.45;' : 'vec3 q = position; float n = sin(q.x * 23.0 + 1.3) * sin(q.y * 19.0 + q.z * 7.0) + sin(q.z * 17.0 - q.x * 11.0 + 2.1) * 0.8 + (aFacet - 0.5) * 1.7, up = normal.y;'}          // (cloth: its points move, so the pattern hangs on its facets)
   vPbr = vec3(aPbr.x, uMess.w > 0.001 ? smoothstep(1.9 - uMess.w * 2.9, 2.1 - uMess.w * 2.9, n) * (1.0 - aPbr.y) : 0.0, aFacet); vMisc = aMisc;
   // (it falls from above: what faces up is white first; the floor side last)
   vRest.xyz = position;${cloth ? '' : `          // which way the coat lies, as two lengths: across the hairs and along them. Round the trunk and back to the tail; round the arm and down it (part 1); round the head and back from the nose (part 2)
@@ -83,7 +85,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   diffuseColor.rgb *= 1.0 - uWetK * (0.2 + 0.28 * smoothstep(0.1, 0.4, vMisc.z)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(mix(mix(vPbr.x, 0.34, uWetK * 0.85), 0.3, vPbr.y), 1.0, vFlour), 0.25, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0.8, 0.95, vMisc.z); if (dot(sn, normal) < 0.0 && fur < 0.5) sn = -sn; normal = normalize(mix(normal, sn, max(${cloth ? '0.34' : 'mix(mix(uCoat.w, uFur.z, clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0)), 0.34, vMisc.w)'}, fur * 0.86))); }          // (a blade of fur is lit like the coat it grows from: only its edge shows)`);
+${cloth ? '' : `{ vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0.8, 0.95, vMisc.z); if (dot(sn, normal) < 0.0 && fur < 0.5) sn = -sn; normal = normalize(mix(normal, sn, max(mix(mix(uCoat.w, uFur.z, clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0)), 0.34, vMisc.w), fur * 0.86))); }          // (a blade of fur is lit like the coat it grows from: only its edge shows)`}`);
     probeLit(sh, { ao: 'vMisc.x', belly: '(0.7 - 0.4 * vMisc.w)', rim: 'mix(1.0, 0.2 + 0.8 * smoothstep(0.1, 0.8, wn.y), vMisc.w)', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
       paint: `{ float le = max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4);
   ${cloth ? 'float lc = le * clamp(pow(le / 0.6, 0.45), 0.5, 1.2); lc = lc > 0.5 ? 0.5 + 0.3 * (1.0 - exp(-(lc - 0.5) / 0.3)) : lc; E = lc * mix(uShade, mix(E / le, vec3(1.02, 0.86, 1.06), 0.6), mix(uKeep.x, uKeep.y, lit)) * exp2(1.5 * (vPbr.z - 0.5));' : `
@@ -110,6 +112,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = max(abs(dot(normalize(vSmoothN + 1e-5), vd)), (ndv - 0.1) * (1.0 - hair)), fw = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - hair) * (1.0 - skin)'}, gl0 = smoothstep(mix(uEdge.x, 0.86, fw), mix(uEdge.y, 1.0, fw), 1.0 - nds) * (1.0 - step(0.43, vMisc.z) * step(vMisc.z, 0.45)) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.008)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat20' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat22' + side + gloss + cloth;
   return m;
 }

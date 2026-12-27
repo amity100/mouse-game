@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { lut } from './grade.js';
 
+/** how many pixels high the picture is that is drawn now (it follows the device's speed) */
+export const PICTURE = { value: 1200 };
+
 // With MSAA a pixel on an outline is shaded at its middle, which may lie outside the triangle: colour and light are then carried on far beyond its corners, and a facet seen
 // edge-on flashes (dotted bright lines round sleeves and pots). 'centroid' keeps them inside. The same is written into every shader of the game's own that carries light or colour.
 for (const k of ['color_pars_vertex', 'color_pars_fragment']) THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(/varying (vec[34]) vColor/g, 'centroid varying $1 vColor');
@@ -308,7 +311,7 @@ export class Gfx {
   /** how much of it is really drawn (0..1 of its width and height): only the corner of the same picture that is used changes, nothing is made anew, so this may change at any moment */
   scale(k) {
     this.k = Math.min(1, Math.max(0.2, k)); if (!this.rtScene) return; const rw = this.rw = Math.max(2, Math.round(this.w * this.k)), rh = this.rh = Math.max(2, Math.round(this.h * this.k));
-    this.rtScene.viewport.set(0, 0, rw, rh); this.uS.value.set(rw / this.w, rh / this.h); this.uPx.value.set(1 / this.w, 1 / this.h); this.uN.value.set(rw, rh); this.rtSmooth?.viewport.set(0, 0, rw, rh); this.mirror?.view(rw, rh);
+    this.rtScene.viewport.set(0, 0, rw, rh); this.uS.value.set(rw / this.w, rh / this.h); this.uPx.value.set(1 / this.w, 1 / this.h); this.uN.value.set(rw, rh); PICTURE.value = rh; this.rtSmooth?.viewport.set(0, 0, rw, rh); this.mirror?.view(rw, rh);
   }
 
   _alloc() {
