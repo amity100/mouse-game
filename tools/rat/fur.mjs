@@ -13,9 +13,9 @@ const lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a,
 const FUR = { rough: 0.85, fur: 1, skin: 0 };
 
 /** p: root on the skin, n: skin normal, d: where it points, L: length, W: half width, c0 / c1: colour at root / tip, w: weights, bend: extra direction towards the tip, thin: light through the tip */
-export function blade(S, { p, n, d, L, W, c0, c1, w, bend = null, ao = 1, tone = 0.5, segs = 1, thin = 0.4, flat = 0.42 }) {
-  d = norm3(d); let sd = cross3(d, n); if (Math.hypot(...sd) < 0.05) sd = cross3(d, [1, 0, 0]); sd = norm3(sd); const up = norm3(cross3(sd, d)), root = add(add(p, n, -0.25 * W), d, -0.16 * L), ln = norm3(add(n, up, 0.25));
-  const c = (q, t, a = 1) => ({ p: q, n: ln, c: mix(c0, c1, t), w, ao: a, ...FUR, thin: thin * t });
+export function blade(S, { p, n, d, L, W, c0, c1, w, bend = null, ao = 1, tone = 0.5, segs = 1, thin = 0.4, flat = 0.42, nl = null, fur = 1 }) {
+  d = norm3(d); let sd = cross3(d, n); if (Math.hypot(...sd) < 0.05) sd = cross3(d, [1, 0, 0]); sd = norm3(sd); const up = norm3(cross3(sd, d)), root = add(add(p, n, -0.25 * W), d, -0.16 * L), ln = nl || norm3(add(n, up, 0.25));
+  const c = (q, t, a = 1) => ({ p: q, n: ln, c: mix(c0, c1, t), w, ao: a, ...FUR, fur, thin: thin * t });
   const ring = (o, k, t) => [c(add(o, sd, -W * k), t, lerp(ao, 1, t)), c(add(o, up, W * flat * k), t, 1), c(add(o, sd, W * k), t, lerp(ao, 1, t))];
   const tip = c(add(add(p, d, L), bend || [0, 0, 0]), 1);
   const cap = (A) => { S.poly([A[0], A[1], tip], { tone, n: ln }); S.poly([A[1], A[2], tip], { tone: cl(tone + 0.12), n: ln }); S.poly([A[2], A[0], tip], { tone: cl(tone - 0.2), n: ln }); };
@@ -29,6 +29,12 @@ export function lock(S, R, o, k = 3, fan = 0.34) {
   const sd = norm3(cross3(norm3(o.d), o.n)); const dir = R() < 0.5 ? -1 : 1;
   k = k + 3; fan *= 0.36; o = { ...o, W: o.W * 0.42, L: o.L * 1.1, c1: mix(o.c1, C.tip, o.tipK ?? 0.12), thin: Math.max(o.thin ?? 0.4, 0.55) };
   blade(S, o); for (let i = 1; i < k; i++) { const s = (i & 1 ? 1 : -1) * dir, q = 0.92 - 0.09 * i + R.r(-0.08, 0.08), a = fan * (0.4 + 0.26 * i) * s * R.r(0.8, 1.2); blade(S, { ...o, p: add(add(o.p, sd, s * o.W * (2.6 + 2.8 * ((i - 1) >> 1)) * R.r(0.8, 1.2)), norm3(o.d), o.L * R.r(-0.22, 0.22)), d: add(norm3(o.d), sd, a), L: o.L * q, W: o.W * R.r(0.7, 0.95), bend: o.bend ? o.bend.map((x) => x * q) : null, segs: 1, tone: R(), c1: mix(o.c1, o.c0, 0.25) }); }
+}
+/** a lock of the mantle: a fin that stands on the coat like the edge of a brush stroke - broad at its root, running out to a point close along the outline (art/targets/p1, p2, p4). Two sides, 6 triangles */
+export function fin(S, { p, n, d, L, W, lift, c0, c1, w, tone = 0.5, thin = 0.75, drop = 0.12 }) {
+  const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), at = (a, h) => add(add(p, t, a * L), n, h), c = (q, k) => ({ p: q, n, c: mix(c0, c1, k), w, ao: 1, ...FUR, thin: thin * k });
+  const r0 = c(at(-0.06, -0.45 * W), 0.1), r1 = c(at(0.1, 0.55 * W), 0.35), m0 = c(at(0.5, lift * 0.34 * L - 0.12 * W), 0.55), m1 = c(at(0.56, lift * 0.5 * L + 0.4 * W), 0.8), T = c(add(at(1, lift * 0.62 * L), [0, -drop * L, 0]), 1);
+  for (const [k, q] of [[0, [r0, m0, r1]], [0.1, [r1, m0, m1]], [-0.1, [m0, T, m1]]]) { S.poly(q, { tone: cl(tone + k), n }); S.poly([q[0], q[2], q[1]], { tone: cl(tone + k), n: n.map((x) => -x), keep: true }); }
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
@@ -81,7 +87,10 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.085, 0.12), W: 0.012, tipK: 0.7, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.5 }; }, 4);
   // ---- the mantle: locks all over back, flanks and haunches, standing off the coat against the way he runs. One sees only those on the outline (src/world/rat/skin.js), from
   // wherever one looks: there his fur is ragged and full of light
-  run(scatter(body, (p, n) => box(p[1], 0.22, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 64, 0.078), (t) => { const c = coatAt(t), L = R.r(0.1, 0.17); return { d: lay(t.n, flow(t.n), R.r(0.3, 0.5), 0.09), L, W: 0.0155, tipK: 0.9, c0: c, c1: lift(c, 0.6, R() < 0.5 ? C.ash : C.sand), bend: [0, -0.12 * L, 0], thin: 0.75, fan: 0.36 }; }, 3);
+  for (const t of scatter(body, (p, n) => box(p[1], 0.2, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 84, 0.066)) {
+    const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), L = R.r(0.15, 0.24) * (lo ? 1.15 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
+    for (let i = 0; i < k; i++) { const s = i ? (i & 1 ? 1 : -1) : 0, q = i ? R.r(0.55, 0.85) : 1; fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.05, 0.04) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.012, 0.024) * fat * (i ? 0.8 : 1), lift: R.r(0.1, 0.36), c0: c, ...((x) => ({ c1: x < 0.34 ? lift(c, 0.5, C.steel) : mix(x < 0.6 ? C.ash : C.sand, C.cream, R() * 0.6), thin: x < 0.34 ? 0.22 : R.r(0.5, 0.8) }))(R()), tone: R() }); }
+  }
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
   run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
   // ---- where the cream of the belly runs out into the blue of the flank: a ragged border from the armpit to the thigh
@@ -102,7 +111,7 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
     cuff(E, -0.074, 0.031, 13, mix(C.sand, C.cream, 0.62), C.cream, 0.018, 0.046, 'el'); cuff(K, -0.194, 0.036, 15, C.deep, mix(C.deep, C.ash, 0.6), 0.04, 0.06, 'knee');
   }
   // ---- the collar of fur round the root of the tail
-  { const M = S.rig.world('tail0'), k = lo ? 7 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.16; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, -0.03]), n, d: [n[0] * -0.1, n[1] * -0.1, -1], L: R.r(0.1, 0.17) * (1 + 0.25 * n[1]), W: R.r(0.02, 0.025) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? C.ash : C.deep, w: { hips: 0.4, tail0: 0.6 }, tone: R(), thin: 0.2, flat: 0.3 }); } }
+  { const M = S.rig.world('tail0'), k = lo ? 7 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.16; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, -0.03]), n, d: [n[0] * -0.1, n[1] * -0.1, -1], L: R.r(0.1, 0.17) * (1 + 0.25 * n[1]), W: R.r(0.02, 0.025) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? mix(C.slate, C.deep, 0.5) : C.dark, w: { hips: 0.4, tail0: 0.6 }, tone: R(), thin: 0, flat: 0.3, fur: 0.5, nl: norm3([n[0] * 0.5, n[1] * 0.5 + 0.25, -1]) }); } }
   // ---- dashes: flat strokes of a slightly lighter or darker paint, along the flow of the coat
   if (!lo) {
     S.name('strokes');

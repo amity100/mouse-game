@@ -16,11 +16,11 @@ export const RAT = {
   uCoat: { value: new THREE.Vector4(1.1, 1.6, 0.62, -0.08) },       // the coat: [how much one plane differs from the next, contrast of its light, the light at which that turns, how far a plane leans towards the smooth form]
   uCoatS: { value: new THREE.Color(1.5, 0.74, 0.78) }, uCoatT: { value: new THREE.Color(1.02, 0.79, 1.2) }, uCoatL: { value: new THREE.Vector4(1.08, 0.82, 1.04, 0.78) },      // the colour of its shade, of the planes that look up, and of the ones in the light (how far the lamp's own colour is taken back)
   uGold: { value: new THREE.Vector4(1.0, 0.56, 0.24, 3.4) },       // the line of light round him: colour, strength
-  uHair: { value: new THREE.Vector4(0.34, 0.4, 1.2, 0.6) },        // his tufts: how pale their tips burn against the light, whatever colour the coat has; how far from the outline they still show; the gold's strength on them; how far down from the tip it reaches
+  uHair: { value: new THREE.Vector4(0.27, 0.27, 1.05, 0.6) },        // his tufts: how pale their tips burn against the light, whatever colour the coat has; how far from the outline they still show; the gold's strength on them; how far down from the tip it reaches
   uCoatK: { value: new THREE.Vector4(0.66, 0.15, 0.052, 0.045) },   // how light the whole coat is; and a breath of warm light where none falls: his darks are red-brown, never navy
   uCoatM: { value: new THREE.Vector4(0.36, 0.3, 0.52, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
   uCloak: { value: new THREE.Vector4(0.27, 0.17, 0.95, 0.03) },     // the scarf: a deeper crimson than its paint; how much light comes through it
-  uSkinR: { value: new THREE.Vector4(0.68, 1.6, 1.2, 0.8) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
+  uSkinR: { value: new THREE.Vector4(0.62, 1.7, 1.2, 0.95) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
 if (typeof window !== 'undefined') window.__RAT = RAT;          // (for trials: tools/lab)
 /** the dials that body, scarf and ghost of one rat share */
@@ -64,7 +64,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(mix(mix(vPbr.x, 0.34, uWetK * 0.85), 0.3, vPbr.y), 1.0, vFlour), 0.25, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0.8, 0.95, vMisc.z); if (dot(sn, normal) < 0.0 && fur < 0.5) sn = -sn; normal = normalize(mix(normal, sn, max(${cloth ? '0.34' : 'mix(uCoat.w, 0.34, vMisc.w)'}, fur * 0.86))); }          // (a blade of fur is lit like the coat it grows from: only its edge shows)`);
-    probeLit(sh, { ao: 'vMisc.x', belly: '0.7', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
+    probeLit(sh, { ao: 'vMisc.x', belly: '(0.7 - 0.4 * vMisc.w)', rim: 'mix(1.0, 0.2 + 0.8 * smoothstep(0.1, 0.8, wn.y), vMisc.w)', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
       paint: `{ float le = max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4);
   ${cloth ? 'float lc = le * clamp(pow(le / 0.6, 0.45), 0.5, 1.2); lc = lc > 0.5 ? 0.5 + 0.3 * (1.0 - exp(-(lc - 0.5) / 0.3)) : lc; E = lc * mix(uShade, mix(E / le, vec3(1.02, 0.86, 1.06), 0.6), mix(uKeep.x, uKeep.y, lit)) * exp2(1.5 * (vPbr.z - 0.5));' : `
   float dry = (1.0 - vPbr.y) * (1.0 - vFlour), skn = vMisc.w, up = smoothstep(0.15, 0.95, wn.y), q = le / uCoat.z, pl = smoothstep(uCoatM.w, uCoatM.w + 0.3, dot(alb, vec3(0.3, 0.59, 0.11)));
@@ -86,9 +86,9 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   // a warm rim on the side of the light; fur takes more of it than skin
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh) * mix(1.0, 1.2, hair);
   // the line of gold round him, from the lamps he runs towards: narrow and crisp on the planes that turn away, all of a tuft that stands out over the edge
-  { float nds = abs(dot(normalize(vSmoothN + 1e-5), vd)), gl0 = smoothstep(0.66, 0.9, 1.0 - nds) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : '1.0'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.05)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
+  { float nds = abs(dot(normalize(vSmoothN + 1e-5), vd)), gl0 = smoothstep(0.66, 0.9, 1.0 - nds) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.05)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat11' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat12' + side + gloss + cloth;
   return m;
 }
