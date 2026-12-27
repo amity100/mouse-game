@@ -338,6 +338,7 @@ export class Game {
   setPause(p) {
     p = !!p && this.canPause(); if (p === this.paused) return;
     this.paused = p; this.audio?.setPaused(p || !!this.hidden); this.ui.showPause(p, p ? this.app.quality?.report?.() : '');
+    if (p) this.app.diary?.write('pause');
   }
 
   // ----- flow
@@ -347,7 +348,7 @@ export class Game {
     this.mouse.root.visible = this.level.titleMouse?.(this) ?? true;
   }
   startRun(skipIntro = false) {
-    this.app.quality?.clear?.();
+    if (this.state !== 'title') this.app.diary?.run(); this.app.quality?.clear?.();
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
@@ -381,6 +382,7 @@ export class Game {
   }
   finish() {
     this.state = 'results';
+    this.app.diary?.write('results');
     const total = this.pickups.total, pct = this.cheese / Math.max(1, total);
     const stars = 1 + (this.fails <= 2 ? 1 : 0) + (this.fails === 0 && pct > 0.6 ? 1 : 0);
     this.ui.showHud(false); this.ui.hideHint();

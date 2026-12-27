@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Gfx } from './engine/gfx.js';
 import { Quality } from './engine/quality.js';
+import { Diary } from './engine/diary.js';
 import { Input } from './engine/input.js';
 import { Particles } from './engine/particles.js';
 import * as TX from './engine/textures.js';
@@ -41,6 +42,7 @@ export class App {
     const P = this.params;
     this.gfx = new Gfx(this.canvas);
     this.quality = new Quality(this.gfx, P.get('q'));
+    if (!P.has('shot') && !P.has('look')) { this.diary = new Diary(this); this.diary.mark('start'); }
     if (P.has('pr')) { this.quality.pr = +P.get('pr'); this.quality.locked = true; }
     if (P.has('samples')) { this.quality.s.samples = +P.get('samples'); this.gfx.configure({ samples: this.quality.s.samples }); }
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
@@ -54,6 +56,7 @@ export class App {
     // everything there is to load, all at once: the models, the hero (tools/rat), the people (tools/people), how people move (recorded: world/motion.js), the light
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));
     this.models = new Models(); await Promise.all([loadKit(pack('kit')), loadTown(new URL(window.__townUrl || 'town/*.webp', document.baseURI).href), ...['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))]); await lit; await painted; this.motion = await moves; useProbes('kitchen');
+    this.diary?.mark('files');
     this.progress(0.25); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
@@ -99,6 +102,7 @@ export class App {
     if (!P.has('nogame')) this.game = new Game(this);
     // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
     scene.traverse((o) => { if (o.isMesh && !o.userData.set && !o.userData.floor && o.material?.isMeshStandardMaterial && !o.material.transparent) o.layers.enable(MIRROR_LAYER); });
+    this.diary?.mark('built');
     this.progress(0.6); await nextFrame();
 
     window.addEventListener('resize', () => this.resize());
@@ -192,13 +196,14 @@ export class App {
     // the title is playable only once the opening's sounds are decoded (or the audio's own timeout ran out: then silent until
     // they are in, never the old synthesis)
     const g0 = this.game, playable = g0 && !['shot', 'sim', 'clip', 'cam', 'mouse', 'human', 'sculpt'].some((k) => P.has(k));
-    if (playable) { this.title(); if (!P.has('cold')) await this.ready(); }
+    if (playable) { this.title(); if (!P.has('cold')) await this.ready(); this.diary?.mark('drawn'); }
     if (playable && this.audio?.whenReady) {
       let on = true; const bar = () => { if (on) { this.progress(0.95 + 0.05 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
       await this.audio.whenReady(); on = false; this.progress(1);
       if (this.debug) console.log('AUDIO GATE ' + JSON.stringify(this.audio.gate));
     }
     document.getElementById('boot').style.display = 'none';
+    this.diary?.mark('title'); this.diary?.write('title');
     if (P.has('studio')) {
       // a bare photo studio for judging a character's form: grey backdrop, grey floor, the same key / fill / rim lights
       this.studio = true; this.kitchen.root.visible = false; this.scene.fog = null; this.lights.practicals.length = 0;
@@ -292,12 +297,13 @@ export class App {
       window.__info = { ...this.gfx.stats, state: g?.state, s: g?.clip?.s && +g.clip.s.toFixed(1) }; window.__ready = true;
       return;
     }
-    let last = performance.now(), cpu = 0, usual = 1 / 60; const Q = this.quality;
+    let last = performance.now(), cpu = 0, usual = 1 / 60, seen = 0, beat = 1000 / 60; const Q = this.quality;
     const loop = (now) => {
       requestAnimationFrame(loop);
+      if (now - seen < 40 && now > seen) beat += (now - seen - beat) * 0.03; seen = now; Q.beat = Math.round(1000 / beat);          // (how often this screen asks for a picture)
       const gap = (now - last) / 1000; if (gap < 0.0105 && Q.touch) return;      // (a phone's screen that shows 120 pictures a second gets every second one: 60 even ones, and a phone that stays cool)
       last = Math.max(now, last); if (gap <= 0) return;      // (the first picture's time can lie before the end of the loading: never run backwards)
-      Q.where = this.game?.clip?.name || ''; if (!this.game?.paused) Q.tick(gap, cpu); else Q.reset(); if (gap < 0.25) usual += (gap - usual) * 0.12;
+      Q.where = this.game?.state === 'title' ? 'title' : this.game?.clip?.name || ''; if (!this.game?.paused) { Q.tick(gap, cpu); this.diary?.tick(now); } else Q.reset(); if (gap < 0.25) usual += (gap - usual) * 0.12;
       // the world goes at its own speed however few pictures there are (down to ten a second, in two steps so that nothing is jumped over). One long stop is not made up for: nobody can dodge what he did not see
       const dt = Math.min(gap, usual > 0.045 ? 0.1 : 0.05), t = performance.now(); if (dt > 0.05) { this.step(dt / 2); this.frame(dt / 2); } else this.frame(dt); cpu = performance.now() - t;
     };

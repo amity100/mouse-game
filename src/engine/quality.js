@@ -61,8 +61,9 @@ export class Quality {
 
   /** every picture: dt = the real time since the last one (seconds), cpu = how long our own work on it took (ms) */
   tick(dt, cpu = 0) {
-    const L = this.log, slow = dt > this.want * 1.45, B = L.by[this.where] || (L.by[this.where] = [0, 0]); if (dt > 0.09 && dt < 5) { L.long++; if (dt * 1000 > L.worst) { L.worst = Math.round(dt * 1000); L.at = this.where; } }
-    if (dt > 0.25) { this.reset(); return; } this.sum += dt; this.n++; this.busy += cpu; L.n++; B[0]++; if (slow) { this.late++; L.late++; B[1]++; }
+    const L = this.log, slow = dt > this.want * 1.45, B = L.by[this.where] || (L.by[this.where] = [0, 0, 0, 0, 0, 0]);          // (per scene: pictures, late ones, seconds, our own ms, the worst one, the picture's height)
+    if (dt > 0.09 && dt < 5) { L.long++; if (dt * 1000 > L.worst) { L.worst = Math.round(dt * 1000); L.at = this.where; } }
+    if (dt > 0.25) { this.reset(); return; } this.sum += dt; this.n++; this.busy += cpu; L.n++; B[0]++; B[2] += dt; B[3] += cpu; B[5] += this.gfx.rh; if (dt * 1000 > B[4]) B[4] = dt * 1000; if (slow) { this.late++; L.late++; B[1]++; }
     if (this.sum < 0.4 || this.n < 6) return;
     const avg = this.sum / this.n, late = this.late / this.n; this.cpu = this.busy / this.n; this.fps = 1 / avg; this.since += this.sum; this.reset(); if (this.locked) return;
     if (avg > this.want * 1.13 || late > 0.22) {
