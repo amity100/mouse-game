@@ -90,15 +90,20 @@ function girthOf(h, off) {
   const P = g.attributes.position, I = g.attributes.skinIndex, Wt = g.attributes.skinWeight, bones = mesh.skeleton.bones, trunk = bones.map((b) => /^(hips|spine|chest|belly|hipH[LR])$/.test(b.name)), y0 = off[1];
   const lv = [[HIPS, -0.04 * y0], [SPINE, 0.05 * y0], [CHEST, 0.075 * y0], [CHEST, 0.21 * y0]], at = [y0, y0 + off[4], y0 + off[4] + off[7], y0 + off[4] + off[7]]; r = [];
   const band = 0.075 * y0, W = lv.map(() => [0, 0, 0]), hist = lv.map(() => [[], [], []]);
+  const p = P.array, ia = I.array, wa = Wt.array, ws = Wt.normalized ? 1 / 255 : 1, lo = Math.min(...lv.map((l, k) => at[k] + l[1])) - band, hi = Math.max(...lv.map((l, k) => at[k] + l[1])) + band;
   for (let i = 0; i < P.count; i++) {
-    let w = 0; for (let c = 0; c < 4; c++) if (trunk[I.getComponent(i, c)]) w += Wt.getComponent(i, c); if (w < 0.6) continue;
-    const y = P.getY(i); for (let k = 0; k < lv.length; k++) if (Math.abs(y - (at[k] + lv[k][1])) < band) { hist[k][0].push(Math.abs(P.getX(i))); const z = P.getZ(i); if (z > 0) hist[k][1].push(z); else hist[k][2].push(-z); }
+    const y = p[i * 3 + 1]; if (y < lo || y > hi) continue; let w = 0; for (let c = i * 4; c < i * 4 + 4; c++) if (trunk[ia[c]]) w += wa[c] * ws; if (w < 0.6) continue;
+    for (let k = 0; k < lv.length; k++) if (Math.abs(y - (at[k] + lv[k][1])) < band) { hist[k][0].push(Math.abs(p[i * 3])); const z = p[i * 3 + 2]; if (z > 0) hist[k][1].push(z); else hist[k][2].push(-z); }
   }
   for (let k = 0; k < lv.length; k++) for (let c = 0; c < 3; c++) { const a = hist[k][c].sort((x, y) => x - y); W[k][c] = a.length > 8 ? a[Math.floor(a.length * 0.985)] : [0.25, 0.2, 0.2][c] * y0; } W[0][0] = Math.max(W[0][0], W[1][0] * 0.96);
   r = lv.map(([b, y], k) => [b, y, W[k][0], W[k][1], W[k][2]]); girths.set(g, r); return r;
 }
 
 const _v = new THREE.Vector3();
+/** the body's own lengths: where every bone sits in the one before it */
+function offsets(h) { const off = new Float64Array(NB * 3), B = h.B; BONES.forEach((n, i) => { const p = i === 0 ? _v.set(0, h.HIP, 0) : B[n].userData.restPos || B[n].position; off[i * 3] = p.x; off[i * 3 + 1] = p.y; off[i * 3 + 2] = p.z; }); return off; }
+/** measures him before he is needed (src/engine/warm.js) */
+export const measure = (h) => { girthOf(h, offsets(h)); };
 let SEEDS = 1; const missing = new Set();
 
 export class Mover {
@@ -129,8 +134,7 @@ export class Mover {
 
   // -------------------------------------------------------------------------------------------------------------- the body
   _measure() {
-    const h = this.h, B = h.B, off = (this.off = new Float64Array(NB * 3)); this.bones = BONES.map((n) => B[n]);
-    BONES.forEach((n, i) => { const p = i === 0 ? _v.set(0, h.HIP, 0) : B[n].userData.restPos || B[n].position; off[i * 3] = p.x; off[i * 3 + 1] = p.y; off[i * 3 + 2] = p.z; });
+    const h = this.h, B = h.B, off = (this.off = offsets(h)); this.bones = BONES.map((n) => B[n]);
     const len = (i) => Math.hypot(off[i * 3], off[i * 3 + 1], off[i * 3 + 2]); this.thigh = len(KNEE[0]); this.shin = len(ANK[0]); this.upper = len(EL[0]); this.fore = len(HAND[0]); this.leg = this.thigh + this.shin;
     this.s = h.root.scale.x; this.ankleH = off[1] + off[HIP[0] * 3 + 1] - this.leg; if (!(this.ankleH > 0.1 && this.ankleH < 2.5)) this.ankleH = 0.066 * this.leg;
     // how the skeletons of the clips fit this body: k = its legs against theirs

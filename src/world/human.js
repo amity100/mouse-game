@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { makeFacetMaterial } from '../engine/charmat.js';
 import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
-import { assemble, lit, pose as poseHead, SHAPES } from '../engine/people.js';
+import { assemble, forget, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
+import { place } from '../engine/gfx.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
@@ -66,7 +67,7 @@ function watch(scene) {
   scene.onBeforeRender = function (renderer, sc, camera, target) {
     was.call(this, renderer, sc, camera, target); const main = (camera.layers.mask & 1) > 0;
     if (camera.isPerspectiveCamera) { const e = camera.matrixWorld.elements; LENS.cut = Math.hypot(e[12] - LENS.x, Math.abs(e[13]) - LENS.y, e[14] - LENS.z) > 12 || !LENS.any; LENS.x = e[12]; LENS.y = Math.abs(e[13]); LENS.z = e[14]; LENS.tan = 1 / camera.projectionMatrix.elements[5]; LENS.any = true; if (main) { LENS.frame++; LENS.tight = clamp(LENS.tight * (LENS.count > LENS.most ? 0.96 : 1.01), 0.35, 1); LENS.count = 0; LENS.wide = clamp(LENS.wide * (LENS.mids > LENS.some ? 0.96 : 1.01), 1, 1.5); LENS.mids = 0; } }
-    for (const h of WAIT) h._pick(main); WAIT.clear();
+    for (const h of WAIT) h._pick(main); if (main) WAIT.clear();
   };
 }
 const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(12), 4)); EMPTY.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
@@ -158,11 +159,15 @@ export class Human {
     this.face = {}; this.moods = []; this.w = new Float32Array(NS * 2); this.t = rnd(2) * 50; this.talk = 0; this.talkT = 0; this.phon = PHON[0]; this.phonW = new Float32Array(NS * 2); this.mien = head.meta.mien || {}; this.quirk = { browUpL: 0.16 * rnd(3), browDownR: 0.1 * rnd(4), smileL: 0.1 * rnd(5), smileR: 0.07 * rnd(6) };
     // things that trail behind the acting: the belly, each half of the apron
     this.bellySp = new Spring(70, 7, 0); this.apronSp = [new Spring(55, 7, 0), new Spring(55, 7, 0)]; this.lastY = 0;
-    const um = root.updateMatrixWorld; root.updateMatrixWorld = (f) => { this._follow(); this._level(); um.call(root, f); };      // (the small bones follow whoever drives the big ones: poses, IK or recorded motion)
+    const um = root.updateMatrixWorld; root.updateMatrixWorld = (f, shown) => { this._follow(); this._level(); if (shown) place(root, false); else um.call(root, f); };      // (the small bones follow whoever drives the big ones: poses, IK or recorded motion)
     if (o.close) this._build(0); this._build(1); this.apply(0);      // (close: somebody a scene cuts to nose to nose)
   }
 
   // ------------------------------------------------------------------ levels of detail
+  /** all his models at once (while the game loads: src/engine/warm.js), so that nobody is put together in the middle of a run */
+  prepare(fine = true) { if (fine) this._build(0); this._build(1); this._build(2); }
+  /** ...and once the graphics chip has them, only what his face still moves is kept (where the points of the two finer models lie) */
+  lighten(needed) { this.levels.forEach((L, k) => { if (!L.head) return; const A = L.mesh.geometry.attributes; for (const n in A) if ((n !== 'position' || k === 2) && A[n].array && !needed.has(A[n])) A[n].array = null; }); forget(); }
   _build(k) {
     const L = this.levels[k]; if (L.head) return L; const r = assemble(this.bodyPart, this.headPart, k, this.index, this.headAt, this.palette, { own: k < 2, hide: this.hide }); L.mesh.geometry = r.geometry; L.head = r.head; L.parts = r.parts; L.w = new Float32Array(NS * 2).fill(-9); if (k < 2) this._morph(L); return L;
   }

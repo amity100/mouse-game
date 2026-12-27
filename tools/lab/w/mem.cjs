@@ -1,0 +1,17 @@
+// mem.cjs <unminified docs> "<query>" : what is still in memory once the game stands, by the function that made it
+const { chromium } = require('playwright'); const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+(async () => {
+  const [docs, q = '', top = '30'] = process.argv.slice(2), root = path.resolve(docs);
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+  const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+  await new Promise((r) => srv.listen(0, r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+  const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => console.log('pageerror: ' + (e.stack || e.message).slice(0, 600)));
+  const cdp = await p.context().newCDPSession(p); await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 65536 });
+  await p.goto(`http://localhost:${srv.address().port}/?shot=1&q=high&pr=0.1&seed=1${q}`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 200000 });
+  await cdp.send('HeapProfiler.collectGarbage'); const { profile } = await cdp.send('HeapProfiler.getSamplingProfile');
+  const self = new Map(), by = new Map(); const walk = (n, chain) => { const f = `${n.callFrame.functionName || '(anon)'}:${n.callFrame.lineNumber + 1}`; const c = chain.concat(f); if (n.selfSize) { self.set(f, (self.get(f) || 0) + n.selfSize); const k = c.slice(-4).reverse().join(' < '); by.set(k, (by.get(k) || 0) + n.selfSize); } for (const x of n.children || []) walk(x, c); }; walk(profile.head, []);
+  let all = 0; for (const v of self.values()) all += v; console.log('sampled live JS objects', (all / 1e6).toFixed(0), 'MB'); for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, +top)) console.log((v / 1e6).toFixed(1).padStart(7), k.slice(0, 200));
+  const A = await p.evaluate(() => { const a = window.__app, seen = new Set(), by = {}; let tot = 0, n = 0; a.scene.traverse((o) => { const g = o.geometry; if (!g?.attributes) return; for (const [k, t] of [...Object.entries(g.attributes), ['index', g.index]]) { const r = t && (t.isInterleavedBufferAttribute ? t.data.array : t.array); if (!r || seen.has(r.buffer)) continue; seen.add(r.buffer); tot += r.buffer.byteLength; n++; let q = o; while (q.parent && q.parent !== a.scene) q = q.parent; const key = q.name || q.type; by[key] = (by[key] || 0) + r.buffer.byteLength; } }); return { MB: +(tot / 1e6).toFixed(1), buffers: n, by: Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 16).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), heap: Math.round(performance.memory.usedJSHeapSize / 1e6), total: Math.round(performance.memory.totalJSHeapSize / 1e6) }; }); console.log('geometry in the scene', JSON.stringify(A));
+  await b.close(); srv.close();
+})().catch((e) => { console.error(e); process.exit(1); });

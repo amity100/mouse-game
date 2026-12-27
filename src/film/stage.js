@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Hazard } from '../game/hazards.js';
 import { KINDS } from '../game/debris.js';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET } from '../world/facetprops.js';
+import { VFACET, VFACET_MANY } from '../world/facetprops.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease } from '../engine/util.js';
 
@@ -48,7 +48,7 @@ export class Solid extends Hazard {
     this.game = game; this.path = path; this.at = path.at(o.s, {}); this.lat = o.lat ?? 0; this.lw = path.lw || L.lane; this.half = path.half || BODY.w;      // (a wider way, something wide under him: the path knows)
     this.root = new THREE.Group(); this.place(); this.root.visible = !!o.always; game.scene.add(this.root);
     if (o.mesh) { this.mesh = o.mesh; this.root.add(o.mesh); }
-    if (!o.boxes && o.mesh) { o.mesh.geometry.computeBoundingBox(); const b = o.mesh.geometry.boundingBox; this.boxes = [{ x0: b.min.x + 0.12, x1: b.max.x - 0.12, y0: b.min.y, y1: b.max.y, z0: b.min.z + 0.12, z1: b.max.z - 0.12, top: o.top }]; }
+    if (!o.boxes && o.mesh) { if (!o.mesh.geometry.boundingBox) o.mesh.geometry.computeBoundingBox(); const b = o.mesh.geometry.boundingBox; this.boxes = [{ x0: b.min.x + 0.12, x1: b.max.x - 0.12, y0: b.min.y, y1: b.max.y, z0: b.min.z + 0.12, z1: b.max.z - 0.12, top: o.top }]; }
     this.read(); if (o.kind) this.kind = o.kind; if (o.lanes) this.lanes = o.lanes; this.baseLanes = this.lanes.slice(); this.coilAt = this.kind === 'low' ? 0.3 : 0; this.closest = 9;
   }
   place() { const f = this.path.at(this.sHit, this.at); this.root.position.set(f.x + f.rx * this.lat, f.y, f.z + f.rz * this.lat); this.root.rotation.y = f.heading + (this.yaw || 0); }
@@ -192,7 +192,7 @@ export class Stack {
     this.game = game; this.items = items; this.group = new THREE.Group(); game.scene.add(this.group); this.up = true; const by = {};
     for (const i of items) (by[i.name] ||= []).push(i);
     for (const n in by) {
-      const l = by[n], b = new FacetBuilder(); KINDS[n].build(b); const im = new THREE.InstancedMesh(b.build(), VFACET, l.length), m = new THREE.Matrix4(), s = V(), q = new THREE.Quaternion(), c = new THREE.Color();
+      const l = by[n], b = new FacetBuilder(); KINDS[n].build(b); const im = new THREE.InstancedMesh(b.build(), VFACET_MANY, l.length), m = new THREE.Matrix4(), s = V(), q = new THREE.Quaternion(), c = new THREE.Color();
       l.forEach((i, k) => { m.compose(i.p, i.q || q, s.setScalar(i.scale || 1)); im.setMatrixAt(k, m); im.setColorAt(k, i.tint ? c.set(i.tint) : c.setRGB(1, 1, 1)); }); im.castShadow = im.receiveShadow = true; im.layers.enable(3); im.frustumCulled = false; this.group.add(im); game.debris?.warm([n]);
     }
   }

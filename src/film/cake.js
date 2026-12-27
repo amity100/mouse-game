@@ -9,7 +9,7 @@ import { RunClip, CineClip } from '../game/game.js';
 import { Path } from '../game/path.js';
 import { F } from '../world/facetprops.js';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET } from '../world/facetprops.js';
+import { VFACET, VFACET_MANY } from '../world/facetprops.js';
 import { V, TAU, H2, GRAV, mesh, win, Solid, Blow } from './stage.js';
 import { Actor, legsBody } from './actor.js';
 import * as P from './cakeprops.js';
@@ -22,7 +22,7 @@ const hash = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x
 class Suds {
   constructor(game, at) {
     this.game = game; this.at = at; const b = new FacetBuilder(); P.foamLump(b, 0, 0, 0, 0.62); const N = this.N = 96;
-    this.im = new THREE.InstancedMesh(b.build(), VFACET, N); this.im.castShadow = false; this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.layers.enable(3); this.im.visible = false; game.scene.add(this.im);
+    this.im = new THREE.InstancedMesh(b.build(), VFACET_MANY, N); this.im.castShadow = false; this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.layers.enable(3); this.im.visible = false; game.scene.add(this.im);
     // the film of water under it: dark, wet, its edge like a map
     this.water = mesh((b) => { const n = 26, T = []; const r = (i) => 1 + 0.09 * Math.sin(i * 2.7) + 0.06 * Math.sin(i * 5.1 + 1); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, c = ((i + 1) / n) * TAU, r0 = r(i % n), r1 = r((i + 1) % n); T.push([0, 0, 0], [Math.cos(c) * r1, 0, Math.sin(c) * r1], [Math.cos(a) * r0, 0, Math.sin(a) * r0]); } b.fadd(F.tris(T), { color: 0x5a3a34, rough: 0.05, tone: 0.05, pair: false, hue: 0 }); }, false); this.water.visible = false; this.water.position.set(at.x, 0.03, at.z); game.scene.add(this.water);
     this.k = []; for (let i = 0; i < N; i++) { const rim = i < 62, a = rim ? ((i % 31) / 31) * TAU + (i < 31 ? 0 : 0.1) + 0.05 * (hash(i) - 0.5) : hash(i * 3) * TAU; this.k.push({ rim, a, f: rim ? (i < 31 ? 1 : 0.9 + 0.05 * hash(i)) : 0.2 + 0.68 * Math.sqrt(hash(i * 7 + 1)), s: rim ? 0.95 + 0.5 * hash(i + 9) : 0.4 + 0.75 * hash(i + 5), y: hash(i * 11) * TAU }); }

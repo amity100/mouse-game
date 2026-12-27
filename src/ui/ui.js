@@ -53,7 +53,7 @@ export class UI {
     this.fade = el('div', 'fade');
     // pause: a button in the corner whenever he is out running (cut scenes too), and the card it opens
     this.pzBtn = el('button', 'pz', '<i></i><i></i>'); this.pzBtn.setAttribute('data-ui', ''); this.pzBtn.setAttribute('aria-label', 'pause');
-    this.pauseEl = el('div', 'pause', `<div class="card"><h1>${STR.paused}</h1><div class="btns col"><button class="resume" data-ui>${STR.resume}</button><button class="restart" data-ui>${STR.restart}</button><button class="snd" data-ui>${STR.soundOn}</button></div></div>`);
+    this.pauseEl = el('div', 'pause', `<div class="card"><h1>${STR.paused}</h1><div class="btns col"><button class="resume" data-ui>${STR.resume}</button><button class="restart" data-ui>${STR.restart}</button><button class="snd" data-ui>${STR.soundOn}</button></div></div><div class="num" dir="ltr"></div>`);
     this.pauseEl.setAttribute('data-ui', '');
     root.append(this.barT, this.barB, this.hud, this.bubbles, this.hint, this.toastEl, this.title, this.results, this.pzBtn, this.pauseEl, this.fade);
     this.live = [];
@@ -92,7 +92,8 @@ export class UI {
     snd.onclick = (e) => { stop(e); const off = h.mute(); snd.textContent = off ? STR.soundOff : STR.soundOn; snd.classList.toggle('off', !!off); };
   }
   showPauseBtn(on) { if (this._pzOn !== on) { this._pzOn = on; this.pzBtn.classList.toggle('on', on); } }
-  showPause(on) { this.pauseEl.classList.toggle('on', on); this.pzBtn.classList.toggle('is', on); }
+  /** num: how the game runs on this device, in one small line (Quality.report) */
+  showPause(on, num = '') { if (on) this.pauseEl.querySelector('.num').textContent = num; this.pauseEl.classList.toggle('on', on); this.pzBtn.classList.toggle('is', on); }
   letterbox(on) { this.barT.classList.toggle('on', on); this.barB.classList.toggle('on', on); this.boxed = on; if (on && this.tenseK) { this.tenseK = 0; this.barT.style.transform = ''; this.barB.style.transform = ''; } }
   /** thin bars creep in while time is slowed (k 0..1); full letterbox always wins */
   tense(k) {

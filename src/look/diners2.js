@@ -308,7 +308,7 @@ export function buildDiners(game, anchors, { DINE, root }) {
 
   // ---- the two meshes
   const SLOTS = 12, SLOT = Math.max(...persons.map((q) => q.near.reduce((a, p) => a + p.nf * 3, 0) + q.extra.n)), near = new Soup(SLOTS * SLOT), mesh = (g, name) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.userData.tris = 0; group.add(m); return m; };
-  near.n = SLOTS * SLOT; const nearM = mesh(near.geometry(true), 'd2crowd'), farM = mesh(far.geometry(), 'd2crowdFar'), slots = new Array(SLOTS).fill(null), fullN = persons.reduce((a, q) => a + q.near.reduce((b, p) => b + p.nf, 0) + q.extra.n / 3, 0), fullF = far.n / 3;
+  near.n = SLOTS * SLOT; const nearM = mesh(near.geometry(true), 'd2crowd'), farM = mesh(far.geometry(), 'd2crowdFar'), slots = new Array(SLOTS).fill(null), fullN = persons.reduce((a, q) => a + q.near.reduce((b, p) => b + p.nf, 0) + q.extra.n / 3, 0), fullF = far.n / 3; nearM.userData.keep = farM.userData.keep = true;
   far.a = null; const order = new THREE.BufferAttribute(new Uint32Array(farM.geometry.attributes.position.count), 1); order.setUsage(THREE.DynamicDrawUsage); farM.geometry.setIndex(order);
   /** somebody takes a place among the near ones, or leaves it (the place is folded into a point) */
   const enter = (q, i) => { slots[i] = q; q.slot = i; const s = near, from = i * SLOT, max = s.max; s.n = from; s.max = 1e9; write(s, q.near, q.geo, q.gone); FIELDS.forEach(([, , k], j) => s.a[j].set(q.extra.a[j].subarray(0, q.extra.n * k), s.n * k)); s.n += q.extra.n; q.nn = s.n - from; s.a[0].fill(0, s.n * 3, (from + SLOT) * 3); s.max = max; touch(from); };

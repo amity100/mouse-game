@@ -20,6 +20,7 @@ const g0 = enc(0.35), blankA = () => tex3(new Uint8Array([g0, g0, g0, 128]), 1, 
 
 /** the uniforms every lit material shares */
 export const LF = {
+  uPass: { value: 0 },                                 // 1 while the floor's mirror is drawn: a small, blurred picture - its surfaces take the short way (no painted detail, no reflections)
   uLfA: { value: blankA() }, uLfB: { value: blankB() }, uLfC: { value: blankC() }, uLfLo: { value: new THREE.Vector3() }, uLfInv: { value: new THREE.Vector3(1, 1, 1) }, uLfN: { value: new THREE.Vector3(1, 1, 1) },
   uLfGain: { value: 1 },                               // gain of the probes (the people against the room)
   uLfLift: { value: 0.1 },                             // the actors' light: in the darkest corner whoever stands there still gets this much (of the corner's own colour) - a film lights its people

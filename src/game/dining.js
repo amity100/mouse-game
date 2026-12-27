@@ -376,11 +376,13 @@ export function buildDining(game, X = {}) {
 
   // ================================================================== in and out of the hall
   let entered = false, hid = null, wrapped = false;
+  // (people by a box round the place they stand: three's own measuring poses every point of their skin - a fifth of a second)
+  const around = (box, o) => { box.makeEmpty(); o.updateWorldMatrix(false, false); const add = (m) => { if (m.isSkinnedMesh) { q3.setFromMatrixPosition(m.matrixWorld); box.expandByPoint(q3.addScalar(-14)); box.expandByPoint(q3.addScalar(28)); return; } if (m.geometry) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b3.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); box.union(b3); } for (const c of m.children) { c.updateWorldMatrix(false, false); add(c); } }; add(o); }, b3 = new THREE.Box3(), q3 = V();
   const collect = () => {
     hid = []; const box = new THREE.Box3(), sz = V();
     for (const o of scene.children) {
       if (o === SET.root || o === mouse.root || o === game.blob || o.isLight || o.isCamera || o.isPoints || o.isInstancedMesh || o.userData.marker) continue;      // (v73: never the floor marks - a mark last lit big in the storeroom was taken for a thing of that room, and its rim stayed dark all through the hall)
-      box.setFromObject(o); if (box.isEmpty() || box.max.z > HALL.z0 - 1.5) continue; box.getSize(sz);
+      around(box, o); if (box.isEmpty() || box.max.z > HALL.z0 - 1.5) continue; box.getSize(sz);
       if (Math.max(sz.x, sz.y, sz.z) > 6) hid.push(o);
     }
   };

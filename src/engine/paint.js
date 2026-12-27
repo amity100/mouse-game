@@ -44,7 +44,7 @@ export async function loadPaint(url, size, aniso = 4) {
     }
   }
   A.fill(128, 0, n * n * 4); B.fill(128, 0, n * n * 4); for (let i = 3; i < n * n * 4; i += 4) A[i] = 0;
-  const mk = (d) => { const t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
+  const mk = (d) => { const t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };      // (once the graphics chip has it, our own copy goes: up to 130 MB)
   PAINT.uPa.value = mk(A); PAINT.uPb.value = mk(B); PAINT.uPOn.value = 1;
 }
 

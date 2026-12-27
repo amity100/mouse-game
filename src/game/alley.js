@@ -539,7 +539,7 @@ export function buildAlley(game, X = {}) {
     h.onReset = () => { h.yelled = false; h.cracked = false; h.past = false; };
     return h;
   };
-  const CBL = SET.meshes.cable ? (() => { const pos = SET.meshes.cable.geometry.attributes.position, a = U.cab.a, b = U.cab.b, d = [b[0] - a[0], b[2] - a[2]], l2 = d[0] * d[0] + d[1] * d[1]; return { pos, y0: Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i)), t: Float32Array.from({ length: pos.count }, (_, i) => ((pos.getX(i) - OX - a[0]) * d[0] + (pos.getZ(i) - OZ - a[2]) * d[1]) / l2), on: false }; })() : null;
+  const CBL = SET.meshes.cable ? (() => { SET.meshes.cable.userData.keep = true; const pos = SET.meshes.cable.geometry.attributes.position, a = U.cab.a, b = U.cab.b, d = [b[0] - a[0], b[2] - a[2]], l2 = d[0] * d[0] + d[1] * d[1]; return { pos, y0: Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i)), t: Float32Array.from({ length: pos.count }, (_, i) => ((pos.getX(i) - OX - a[0]) * d[0] + (pos.getZ(i) - OZ - a[2]) * d[1]) / l2), on: false }; })() : null;
   const cableFx = () => { if (!CBL) return; const live = WHIP.T < 1.2 && WHIP.T > -0.7 && chef.mode === 'wall'; if (!live && !CBL.on) return; for (let i = 0; i < CBL.pos.count; i++) CBL.pos.setY(i, CBL.y0[i] + (live ? whipY(CBL.t[i]) : 0)); CBL.pos.needsUpdate = true; CBL.on = live; };
   const HZ2 = [whip(sW, 'ECCOTI!'), low(at('seam', -6))];
 

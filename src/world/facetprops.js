@@ -53,6 +53,8 @@ export function makeFacetDyn(opts = {}) {
 }
 export const VFACET = makeFacetDyn();
 export const VFACET_DS = makeFacetDyn({ side: THREE.DoubleSide });
+/** the same surface for things drawn many at a time: one surface used for both changes its shader back and forth in every picture */
+export const VFACET_MANY = makeFacetDyn();
 
 /** a stand-alone faceted mesh: fn(builder) */
 export function fmesh(fn, { shadow = true, material = VFACET } = {}) {

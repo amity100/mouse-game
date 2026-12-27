@@ -63,6 +63,8 @@ const cache = new Map();           // what does not depend on the colours or the
  * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
  * bind pose [x, y, z]; palette: colours by material name; own: this person needs their own positions (their face moves); hide: a Set of materials left out.
  */
+/** the shared parts of the models put together so far are let go (somebody new would be put together from the start) */
+export const forget = () => cache.clear();
 export function assemble(body, head, lod, bones, at, palette, { own = true, hide = null } = {}) {
   const bl = body.level(lod), h = head.level(lod), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
   if (!S) {

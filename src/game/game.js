@@ -7,7 +7,7 @@ import { Player } from './player.js';
 import { Director, RIG_DEFAULT } from './director.js';
 import { Fx } from './fx.js';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET } from '../world/facetprops.js';
+import { VFACET, VFACET_MANY } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { makeCharMaterial } from '../engine/charmat.js';
 import { blob } from '../engine/textures.js';
@@ -65,7 +65,7 @@ class Pickups {
   constructor(scene, fx, max = 460) {
     const fb = new FacetBuilder(); PR.cheeseCrumb(fb); const g = fb.build();
     const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.1;      // a little self-light: a crumb is found even in a dark aisle
-    this.mesh = new THREE.InstancedMesh(g, VFACET, max);
+    this.mesh = new THREE.InstancedMesh(g, VFACET_MANY, max);
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
     this.glint = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glintTex(), color: 0xfff0c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), max);
     this.glint.count = 0; this.glint.frustumCulled = false; this.glint.renderOrder = 4;
@@ -337,7 +337,7 @@ export class Game {
   canPause() { return this.state === 'play' || this.state === 'fail'; }
   setPause(p) {
     p = !!p && this.canPause(); if (p === this.paused) return;
-    this.paused = p; this.audio?.setPaused(p || !!this.hidden); this.ui.showPause(p);
+    this.paused = p; this.audio?.setPaused(p || !!this.hidden); this.ui.showPause(p, p ? this.app.quality?.report?.() : '');
   }
 
   // ----- flow
@@ -347,6 +347,7 @@ export class Game {
     this.mouse.root.visible = this.level.titleMouse?.(this) ?? true;
   }
   startRun(skipIntro = false) {
+    this.app.quality?.clear?.();
     this.cheese = 0; this.fails = 0; this.playTime = 0; this.cheeseAtCp = 0; this.ui.setCheese(0, false);
     this.lives = this.maxLives; this.ui.setLives?.(this.lives, this.maxLives);
     this.rng = mulberry32(+(this.app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);

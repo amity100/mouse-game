@@ -19,7 +19,8 @@ import { MotionLibrary } from './world/motion.js';
 import { Mirror, MIRROR_LAYER } from './look/floor.js';
 import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charmat.js';
 import { makeCast } from './world/cast.js';
-import { HP } from './world/human.js';
+import { HP, HUMANS, LENS } from './world/human.js';
+import { warm } from './engine/warm.js';
 import { Game } from './game/game.js';
 import { LookDev } from './look/lookdev.js';
 
@@ -73,7 +74,7 @@ export class App {
     this.progress(0.3); await nextFrame();
 
     this.lights = new LightRig(scene, this.quality.shadowSize); this.gfx.mirror = new Mirror(this.gfx.renderer, this.gfx.floatOK); this.quality.mirror(); this.gfx.mirror.setSize(this.gfx.w, this.gfx.h);
-    this.lights.camera = this.camera; this.quality.onChange = (what) => { if (what === 'shadow') this.lights.setShadowSize(this.quality.shadowSize); };
+    this.lights.camera = this.camera; this.quality.onChange = (what) => { if (what === 'people') { LENS.k = 0.7; LENS.most = Math.min(LENS.most, 3); LENS.some = Math.min(LENS.some, 7); } };
     this.kitchen = buildKitchen();
     scene.add(this.kitchen.root);
     const M = this.kitchen.mood;
@@ -84,7 +85,7 @@ export class App {
       Object.assign(this.gfx.look, M.grade);
       if (this.debug) console.log('SET ' + JSON.stringify(this.kitchen.stats));
     }
-    this.progress(0.6); await nextFrame();
+    this.progress(0.4); await nextFrame();
 
     this.particles = new Particles(800);
     this.particles.scale = this.quality.particleScale;
@@ -93,11 +94,11 @@ export class App {
     this.input = new Input(document.body);
     this.uiLayer = new UI(this.ui);
     this.focus = new THREE.Vector3(0, 0, -40);
-    this.progress(0.8); await nextFrame();
+    this.progress(0.45); await nextFrame();
     if (!P.has('nogame')) this.game = new Game(this);
     // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
     scene.traverse((o) => { if (o.isMesh && !o.userData.set && !o.userData.floor && o.material?.isMeshStandardMaterial && !o.material.transparent) o.layers.enable(MIRROR_LAYER); });
-    this.progress(0.95); await nextFrame();
+    this.progress(0.6); await nextFrame();
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
@@ -119,13 +120,17 @@ export class App {
     if (Math.abs(v - this.camera.fov) > 0.01) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
   }
 
-  frame(dtReal) {
-    if (this.lookdev) return this.lookdev.frame(dtReal);
+  /** the world moves on, nothing is drawn */
+  step(dtReal) {
     let dt = dtReal;
     if (this.game) dt = this.game.update(dtReal) ?? 0;
     if (!this.studio) this.ambient.update(dt, this.camera.position);
     this.particles.update(dt);
     this.camera.updateMatrixWorld(); this.lights.update(this.focus, dt, this.camera);
+  }
+  frame(dtReal) {
+    if (this.lookdev) return this.lookdev.frame(dtReal);
+    this.step(dtReal);
     updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, 0.6, this.gfx.time);
     this.gfx.render(this.scene, this.camera, this.game?.paused ? 0 : dtReal);      // (paused: nothing moves, not even the rain in the grade)
   }
@@ -155,6 +160,17 @@ export class App {
     g.player.input(c.lastHint[0]);
   }
 
+  /** the opening shot stands */
+  title() {
+    const g = this.game; this.titled = true; g.showTitle(); for (let i = 0; i < 20; i++) g.update(1 / 60);
+    this.lights.update(this.focus, 0); this.gfxMode = this.gfx.selfTest(this.scene, this.camera);
+    if (this.gfxMode !== 'ok') { this.quality.s.samples = this.gfx.cfg.samples; console.warn('graphics fallback:', this.gfxMode); }
+  }
+  /** everything the run will show is drawn once now, so that no room makes the game stop when it opens; then the device is measured (engine/warm.js, engine/quality.js) */
+  async ready() {
+    this.warmed = await warm({ gfx: this.gfx, scene: this.scene, camera: this.camera, people: HUMANS, fine: this.quality.tier !== 'low', grades: ['golden', 'candle', 'moon'] }, (p) => this.progress(0.6 + 0.35 * p)).catch((e) => { console.warn('warm: ' + (e.stack || e)); return null; });
+    this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
+  }
   async start() {
     await this.init();
     if (this.params.has('rat')) return (await import('./world/rat/viewer.js')).ratViewer(this);      // preview only (?rat=<state|all>&nogame=1): the hero, src/world/rat. Normal play never loads it.
@@ -175,6 +191,7 @@ export class App {
     // the title is playable only once the opening's sounds are decoded (or the audio's own timeout ran out: then silent until
     // they are in, never the old synthesis)
     const g0 = this.game, playable = g0 && !['shot', 'sim', 'clip', 'cam', 'mouse', 'human', 'sculpt'].some((k) => P.has(k));
+    if (playable) { this.title(); if (!P.has('cold')) await this.ready(); }
     if (playable && this.audio?.whenReady) {
       let on = true; const bar = () => { if (on) { this.progress(0.95 + 0.05 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
       await this.audio.whenReady(); on = false; this.progress(1);
@@ -260,10 +277,7 @@ export class App {
           if (g.state !== 'play' && !P.has('through')) break;
         }
       } else {
-        g.showTitle(); for (let i = 0; i < 20; i++) g.update(1 / 60);
-        this.lights.update(this.focus, 0);
-        this.gfxMode = this.gfx.selfTest(this.scene, this.camera);
-        if (this.gfxMode !== 'ok') { this.quality.s.samples = this.gfx.cfg.samples; console.warn('graphics fallback:', this.gfxMode); }
+        if (!this.titled) { this.title(); if (P.has('warm')) await this.ready(); }
       }
     }
     if (P.has('shot')) {
@@ -277,12 +291,14 @@ export class App {
       window.__info = { ...this.gfx.stats, state: g?.state, s: g?.clip?.s && +g.clip.s.toFixed(1) }; window.__ready = true;
       return;
     }
-    let last = performance.now();
+    let last = performance.now(), cpu = 0, usual = 1 / 60; const Q = this.quality;
     const loop = (now) => {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;      // (the first picture's time can lie before the end of the loading: never run backwards)
-      this.quality.tick(dt);
-      this.frame(dt);
       requestAnimationFrame(loop);
+      const gap = (now - last) / 1000; if (gap < 0.0105 && Q.touch) return;      // (a phone's screen that shows 120 pictures a second gets every second one: 60 even ones, and a phone that stays cool)
+      last = Math.max(now, last); if (gap <= 0) return;      // (the first picture's time can lie before the end of the loading: never run backwards)
+      Q.where = this.game?.clip?.name || ''; if (!this.game?.paused) Q.tick(gap, cpu); else Q.reset(); if (gap < 0.25) usual += (gap - usual) * 0.12;
+      // the world goes at its own speed however few pictures there are (down to ten a second, in two steps so that nothing is jumped over). One long stop is not made up for: nobody can dodge what he did not see
+      const dt = Math.min(gap, usual > 0.045 ? 0.1 : 0.05), t = performance.now(); if (dt > 0.05) { this.step(dt / 2); this.frame(dt / 2); } else this.frame(dt); cpu = performance.now() - t;
     };
     requestAnimationFrame(loop);
   }

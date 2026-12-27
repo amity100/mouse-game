@@ -33,6 +33,8 @@ export class Mirror {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: STREAK_V, fragmentShader: STREAK_F, uniforms: { tSrc: { value: null }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.quad = new THREE.Mesh(g, this.mat); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera(); }
+  /** the part of the picture that is drawn at the moment (src/engine/gfx.js: scale) */
+  view(w, h) { FLOOR.uRes.value.set(w, h); }
   setSize(w, h) {
     FLOOR.uRes.value.set(w, h); const ww = Math.max(2, Math.round(w * this.scale)), hh = Math.max(2, Math.round(h * this.scale)); if (this.rt && this.rt.width === ww && this.rt.height === hh) return;
     this.rt?.dispose(); this.out?.dispose(); const o = { type: this.float ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, samples: 0, magFilter: THREE.LinearFilter, colorSpace: THREE.LinearSRGBColorSpace };
@@ -47,8 +49,8 @@ export class Mirror {
     m[0] = -e[0]; m[1] = e[1]; m[2] = -e[2]; m[3] = 0; m[4] = e[4]; m[5] = -e[5]; m[6] = e[6]; m[7] = 0; m[8] = e[8]; m[9] = -e[9]; m[10] = e[10]; m[11] = 0; m[12] = e[12]; m[13] = Y - e[13]; m[14] = e[14]; m[15] = 1;
     c.matrixWorld.copy(this._m); c.matrixWorldInverse.copy(this._m).invert(); c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.near = camera.near; c.far = camera.far;
     if (camera.view?.enabled) { c.projectionMatrix.elements[8] *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
-    const au = r.shadowMap.autoUpdate, bg = scene.background; r.shadowMap.autoUpdate = false; FLOOR.uMirOn.value = 0;
-    r.setRenderTarget(this.rt); r.render(scene, c); r.setRenderTarget(this.out); r.render(this.qs, this.qc); r.shadowMap.autoUpdate = au; scene.background = bg; FLOOR.uMirOn.value = 1;
+    const au = r.shadowMap.autoUpdate, bg = scene.background; r.shadowMap.autoUpdate = false; FLOOR.uMirOn.value = 0; LF.uPass.value = 1;
+    r.setRenderTarget(this.rt); r.render(scene, c); LF.uPass.value = 0; r.setRenderTarget(this.out); r.render(this.qs, this.qc); r.shadowMap.autoUpdate = au; scene.background = bg; FLOOR.uMirOn.value = 1;
   }
 }
 

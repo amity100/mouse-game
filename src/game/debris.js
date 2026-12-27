@@ -13,7 +13,7 @@
 //   D.clear()
 import * as THREE from 'three';
 import { FacetBuilder } from '../engine/pbr.js';
-import { VFACET, F } from '../world/facetprops.js';
+import { VFACET, VFACET_MANY, F } from '../world/facetprops.js';
 import * as PR from '../world/props.js';
 import { clamp } from '../engine/util.js';
 
@@ -96,7 +96,7 @@ export class Debris {
   _pool(name) {
     let P = this.pool[name]; if (P) return P;
     const k = KINDS[name]; if (!k) throw new Error('debris: ' + name);
-    const b = new FacetBuilder(); k.build(b); const g = b.build(), n = k.small ? 64 : 24, mesh = new THREE.InstancedMesh(g, VFACET, n);
+    const b = new FacetBuilder(); k.build(b); const g = b.build(), n = k.small ? 64 : 24, mesh = new THREE.InstancedMesh(g, VFACET_MANY, n);
     mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !k.small; mesh.receiveShadow = true; mesh.name = 'debris:' + name; mesh.layers.enable(3); mesh.setColorAt(0, _col.set(1, 1, 1)); this.root.add(mesh);
     const m = k.m || 1; P = this.pool[name] = { k, mesh, n, pts: hull(k), inv: inertia(k, m).map((v) => 1 / v), im: 1 / m, R: k.round === 'ball' ? k.r : k.round === 'disc' ? Math.hypot(k.r, k.h / 2) : Math.hypot(...k.box) };
     return P;
