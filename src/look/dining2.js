@@ -210,7 +210,7 @@ export function buildDiningSet(game, X = {}) {
     // the service door: dark boards, iron studs (shut)
     archE(sh, north, SVC, { ring: 2.6, depth: 3, proud: 0.8, pal: STONE, n: 7, seed: 77, back: 0x2a1a12 });
     for (let i = 0; i < 5; i++) sh.quad([SVC.uc - SVC.hw + i * 3, 0, Z0 - 2.4], [SVC.uc - SVC.hw + (i + 1) * 3 - 0.1, 0, Z0 - 2.4], [SVC.uc - SVC.hw + (i + 1) * 3 - 0.1, SVC.vA + (i === 2 ? SVC.hw : 4), Z0 - 2.4], [SVC.uc - SVC.hw + i * 3, SVC.vA + (i === 2 ? SVC.hw : 4), Z0 - 2.4], { c: [0x4a2e1c, 0x3e2618, 0x55341f][i % 3], r: 0.85, tone: 0.2, face: IN });
-    painting(sm, pics, north, -28, 38, 14, 12, 0); painting(sm, pics, north, 22, 38, 11, 13, 1);
+    { const hung = (u, v, d) => north(u, v, d + 0.3); painting(sm, pics, hung, -28, 38, 14, 12, 0); painting(sm, pics, hung, 22, 38, 11, 13, 1); }          // (clear of the plaster's folds)
   }
   sh.face = IN;
   // the east windows (behind the arcade): stone rings, deep reveals, iron glazing bars against the evening, a stone sill

@@ -85,6 +85,17 @@ def skillet():
     """a black pan on the stove (or in somebody's hand): the middle of its bottom at 0, the handle along +z. radius 2.4"""
     o = lathe([(0, 0), (1.7, 0), (2.0, .15), (2.4, .78), (2.5, .86), (2.42, .92)], 38, 18); i = lathe([(2.42, .92), (2.28, .76), (1.88, .22), (1.6, .12), (0, .12)], 32, 14); H = tube(spline([(0, .55, 2.15), (0, .75, 2.8), (0, 1.15, 4.4), (0, 1.32, 5.9), (0, 1.3, 6.5)], 14), [.34, .26, .24, .25, .27, .29, .3, .3, .3, .3, .31, .33, .3, .16], 7, flat=.5, side=(1, 0, 0))
     return [iron(cut(o, 130, .03, 1.2, 7), 0x26222a, uv='round'), iron(cut(i, 110, .03, 1.4, 8), 0x3a333c, r=.36, uv='round'), iron(H, 0x2a2026), rivets([(-.16, .62, 2.36), (.16, .62, 2.36)], .1, (0, .4, -1))]
+@thing('skilletB')
+def skillet_b():
+    """the pan that somebody swings or throws, seen from close by (art/targets/p3): polished iron whose bed is beaten out in broad planes, some catching the lamp; a bright rim, a riveted steel strap, a long handle with an eye. As 'skillet': radius 2.4, handle along +z"""
+    o = panels([(0, 0), (1.62, 0), (1.8, .04), (2.0, .16), (2.26, .56), (2.42, .84), (2.5, .92)], 26, .015, 3); w = panels([(2.42, .92), (2.3, .76), (2.08, .4), (1.9, .2), (1.74, .13)], 26, .012, 4)
+    n = 9; a = (np.arange(n) + .5 * np.random.default_rng(6).random(n)) / n * TAU; tones = [0x2a2632, 0x4a444f, 0xa39aa6, 0x6b6470, 0x2f2a35, 0x3f3843, 0x8d8390, 0x37313b, 0x241f29]; bed = []
+    for k in range(n):
+        a0, a1 = a[k], a[(k + 1) % n] + (TAU if k == n - 1 else 0); m = 4; q = np.linspace(a0, a1, m); ri = np.stack([np.sin(q) * 1.76, np.full(m, .128), np.cos(q) * 1.76], -1); v = np.concatenate([[[.12, .2, -.1]], ri]); f = [(0, i + 1, i + 2) for i in range(m - 1)]
+        bed.append(P((v, A(f)), 'iron', tones[k], tone=.05, hue=.4, soft=.16, r=.26, metal=.8, uv='round', ao=.35, seed=k))
+    H = tube(spline([(0, .62, 2.3), (0, .8, 2.9), (0, 1.15, 4.4), (0, 1.34, 5.9), (0, 1.34, 6.7)], 13), [.3, .27, .27, .3, .34, .36, .36, .35, .34, .34, .35, .33, .16], 8, flat=.55, side=(1, 0, 0))
+    strap = tube(spline([(0, .5, 2.16), (0, .72, 2.75), (0, .98, 3.7)], 6), [.42, .4, .34, .32, .32, .3], 6, flat=.5, side=(1, 0, 0)); eye = ring(.17, 0, .055, 10); eye = move(eye, (0, 1.42, 6.42), (.02, 0, 0))
+    return [iron(o, 0x201c26, r=.34, uv='round'), iron(w, 0x3b3540, c2=0x2a2530, r=.28, uv='round'), *bed, P(ring(2.47, .92, .06, 30), 'iron', 0xd8ccd0, tone=.1, r=.16, metal=1, ao=.3), iron(H, 0x231d26, r=.4), P(strap, 'iron', 0x8b838d, tone=.12, r=.24, metal=1), P(eye, 'iron', 0xb9aeb6, r=.2, metal=1), rivets([(-.2, .66, 2.5), (.2, .66, 2.5), (0, .92, 3.35)], .09, (0, 1, -.3))]
 @thing('ladle')
 def ladle():
     """hanging from 0"""
@@ -191,7 +202,8 @@ def barrel():
         v = A(v); f = quads(5, 4, flip=True).tolist(); f += [(0, 20, 21), (0, 21, 3), (16, 23, 22), (16, 19, 23)]; d = len(v); v = np.concatenate([v, v[[22, 23]] - [0, .9, 0]]); f += [(22, d + 1, d), (22, 23, d + 1)]; o.append(P((v, A(f)), 'wood', cols[rs.integers(5)], tone=.14, soft=.2, r=.72, uv=None or 'up', tag='stave', seed=i))
     for y in (1.1, 3.5, 9.5, 11.9): o.append(iron(cut(lathe([(R(y - .36) + .07, y - .36), (R(y - .36) + .16, y - .33), (R(y + .36) + .16, y + .33), (R(y + .36) + .07, y + .36)], 24, 0), 96), 0x4a4048, uv='round', r=.42)); o.append(rivets([(np.sin(q) * (R(y) + .16), y, np.cos(q) * (R(y) + .16)) for q in (2.6, 2.75)], .12, (.5, 0, -.8)))
     for s, y in ((1, H - .85), (-1, .85)):
-        for k in range(5): x0, x1 = -3.9 + k * 1.56 + .04, -3.9 + (k + 1) * 1.56 - .04; q = [(x, np.sqrt(max(3.9 ** 2 - x * x, .0))) for x in np.linspace(x0, x1, 4)]; v = A([(x, y, -z) for x, z in q] + [(x, y, z) for x, z in q[::-1]]); f = A([(0, i, i + 1) for i in range(1, 7)]); o.append(P((v, f if s < 0 else f[:, ::-1]), 'wood', cols[(k * 2) % 5], tone=.1, r=.8, uv='z')) if s > 0 else None
+        for k in range(5): x0, x1 = -3.9 + k * 1.56 + .04, -3.9 + (k + 1) * 1.56 - .04; q = [(x, np.sqrt(max(3.9 ** 2 - x * x, .0))) for x in np.linspace(x0, x1, 4)]; v = A([(x, y, -z) for x, z in q] + [(x, y, z) for x, z in q[::-1]]); f = A([(0, i, i + 1) for i in range(1, 7)]); o.append(P((v, f if s < 0 else f[:, ::-1]), 'wood', mix(cols[(k * 2) % 5], 0xc08a50, .35), tone=.1, r=.8, uv='z', ao=.25)) if s > 0 else None
+    q = np.linspace(0, TAU, 13)[:-1]; o.append(P((np.concatenate([[(0, H - .97, 0)], np.stack([np.sin(q) * 4.0, q * 0 + H - .97, np.cos(q) * 4.0], 1)]), A([(0, 1 + i, 1 + (i + 1) % 12) for i in range(12)])), 'wood', 0x2a1810, r=.95, ao=0))          # (behind the joints of the head: dark, not a hole)
     return o
 @thing('crate')
 def crate():

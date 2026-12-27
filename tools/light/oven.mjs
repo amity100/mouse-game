@@ -17,11 +17,12 @@ for (const m of meshes) {
   for (let t = 0; t < nt; t++) {
     const T = t0 + t, n = triN(T), two = (FL[T] & 2) ? 2 : 1, o = T * 9, c = [(P[o] + P[o + 3] + P[o + 6]) / 3, (P[o + 1] + P[o + 4] + P[o + 7]) / 3, (P[o + 2] + P[o + 5] + P[o + 8]) / 3];
     const mixTo = (k, w) => [0, 1, 2].map((q) => c[q] + (P[o + k * 3 + q] - c[q]) * w), f8 = FL[T] & 8 ? 0.6 : 0, offN = (q) => [q[0] + n[0] * f8, q[1] + n[1] * f8, q[2] + n[2] * f8];
+    const up = (q, h) => q.map((v, i) => v + n[i] * (f8 + h));      // (over it: the corner of a plaster facet that dips under a stone takes the light of the place)
     if (tri) { rec.idx[t] = pts.length / 6; pts.push(...c, n[0] * two, n[1] * two, n[2] * two); for (let k = 0; k < 3; k++) alt.push(...mixTo(k, 0.55)); continue; }
     for (let k = 0; k < 3; k++) {
       const x = P[o + k * 3], y = P[o + k * 3 + 1], z = P[o + k * 3 + 2], id = Math.round(x * 20) + ',' + Math.round(y * 20) + ',' + Math.round(z * 20) + ',' + Math.round(n[0] * 6) + ',' + Math.round(n[1] * 6) + ',' + Math.round(n[2] * 6);
       let i = seen.get(id);
-      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d, f = FL[T] & 8 ? 0.6 : 0; pts.push(x + (c[0] - x) * s + n[0] * f, y + (c[1] - y) * s + n[1] * f, z + (c[2] - z) * s + n[2] * f, n[0] * two, n[1] * two, n[2] * two); alt.push(...offN(mixTo(k, 0.62)), ...offN(mixTo(k, 0.3)), ...offN(c)); }          // (a little towards the middle: a corner that touches the next wall is not black)
+      if (i === undefined) { i = pts.length / 6; seen.set(id, i); const d = Math.hypot(c[0] - x, c[1] - y, c[2] - z) || 1, s = Math.min(0.35, d * 0.12) / d, f = FL[T] & 8 ? 0.6 : 0; pts.push(x + (c[0] - x) * s + n[0] * f, y + (c[1] - y) * s + n[1] * f, z + (c[2] - z) * s + n[2] * f, n[0] * two, n[1] * two, n[2] * two); alt.push(...offN(mixTo(k, 0.5)), ...up(mixTo(k, 0.8), 0.35), ...up(mixTo(k, 0.8), 0.7)); }          // (a little towards the middle: a corner that touches the next wall is not black)
       rec.idx[t * 3 + k] = i;
     }
   }
@@ -68,7 +69,7 @@ const meta = { name: place, meshes: {}, maps: [], probe: null }, V = f32('vtx.f3
     for (const i of ids) { const k = key(pts[i * 6], pts[i * 6 + 1], pts[i * 6 + 2]); let h = H.get(k); if (!h) H.set(k, h = []); h.push(i); }
     const fix = []; for (const i of ids) {
       const y = lum(i); if (y < 0.1) continue; const x0 = pts[i * 6], y0 = pts[i * 6 + 1], z0 = pts[i * 6 + 2]; let near = 1e9; for (const l of lights) { const d = (l.p[0] - x0) ** 2 + (l.p[1] - y0) ** 2 + (l.p[2] - z0) ** 2; if (d < near) near = d; } const far = Math.min(1, Math.max(0, (Math.sqrt(near) - 13) / 9)); if (far <= 0) continue;
-      const ys = [], nx = pts[i * 6 + 3], ny = pts[i * 6 + 4], nz = pts[i * 6 + 5], nl = nx * nx + ny * ny + nz * nz; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of H.get(key(x0 + a * CELL, y0 + b * CELL, z0 + c * CELL)) || []) { const d = (pts[j * 6] - x0) ** 2 + (pts[j * 6 + 1] - y0) ** 2 + (pts[j * 6 + 2] - z0) ** 2; if (d < 0.6 || d > R2) continue; const mx = pts[j * 6 + 3], my = pts[j * 6 + 4], mz = pts[j * 6 + 5]; if (nx * mx + ny * my + nz * mz < 0.86 * Math.sqrt(nl * (mx * mx + my * my + mz * mz))) continue; ys.push(lum(j)); }
+      const ys = [], nx = pts[i * 6 + 3], ny = pts[i * 6 + 4], nz = pts[i * 6 + 5], nl = nx * nx + ny * ny + nz * nz; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of H.get(key(x0 + a * CELL, y0 + b * CELL, z0 + c * CELL)) || []) { const d = (pts[j * 6] - x0) ** 2 + (pts[j * 6 + 1] - y0) ** 2 + (pts[j * 6 + 2] - z0) ** 2; if (d < 0.6 || d > R2) continue; const mx = pts[j * 6 + 3], my = pts[j * 6 + 4], mz = pts[j * 6 + 5]; if (nx * mx + ny * my + nz * mz < 0.86 * Math.sqrt(nl * (mx * mx + my * my + mz * mz))) continue; const yj = lum(j); if (yj > 0.012) ys.push(yj); }          // (not the stones that lie hidden under the plaster: they are black, and made black patches of it)
       if (ys.length < 6) continue; ys.sort((a, b) => a - b); const md = ys[ys.length >> 1], top = md * 1.45 + 0.04; if (y > top) fix.push([i, 1 + (top / y - 1) * far]);
     }
     for (const [i, k] of fix) for (let c = 0; c < 3; c++) V[i * 4 + c] *= k; spread += fix.length;

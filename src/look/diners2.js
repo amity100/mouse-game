@@ -299,7 +299,7 @@ export function buildDiners(game, anchors, { DINE, root }) {
     HP.stand(h.pose, 5, 0); Object.assign(h.pose, { bend: 0.08, tilt: 0.04 }); p.look(p.w(1, 17, 12), { roll: 0.1 }).mood({ smile: 0.9 }); p.hand(1, [0.5, 14.6, 3.0], [-0.75, 0.25, 0.6], [-0.1, 0.9, -0.4], [5, 12, -1], [0.45, 0.4, 0.3, 0]).prop('pad', [0.4, 15.0, 3.05], [-0.05, 0.86, -0.5], [0, 0.5, 0.86]); p.hand(-1, [-0.7, 15.35, 3.1], [0.7, -0.3, 0.6], [0.3, -0.85, -0.3], [-5, 13, -1], [0.6, 0.45, 0.6, 0]);
   });
   // ---- a few passers-by on the far pavement of the street outside
-  let streetMesh = null; const mat = makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide });
+  let streetMesh = null; const mat = makeFacetMaterial({ person: true, crowd: true, gloss: 0.35, side: THREE.DoubleSide });
   if (anchors.street?.people?.length) {
     const st = new Soup(24000); anchors.street.people.forEach((q, i) => { const [h] = i % 2 ? get(MEN, (i * 5 + 4) % MEN.length) : get(WOMEN, (i * 2 + 3) % WOMEN.length); Object.assign(h.pose, hPose()); h.ikOn[0] = h.ikOn[1] = false; h.root.position.set(q.x, 0, q.z); h.root.rotation.y = q.h; HP.stand(h.pose, i * 3, 0); if (q.walk) HP.walk(h.pose, 1.2 + i, 0.9, 1); h.apply(0.02); h.root.updateMatrixWorld(true); write(st, posed(h, 2), h.levels[2].mesh.geometry, null); });
     streetMesh = new THREE.Mesh(st.geometry(), mat); streetMesh.name = 'd2streetPeople'; streetMesh.receiveShadow = true; streetMesh.geometry.computeBoundingSphere(); streetMesh.userData.tris = st.n / 3; group.add(streetMesh);

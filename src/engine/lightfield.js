@@ -28,6 +28,7 @@ export const LF = {
   uAmb: { value: new THREE.Vector3(0.016, 0.014, 0.034) },      // a floor of cool light: nothing in the picture is ever pure black
   uShK: { value: 0.75 },                               // how much of the light a moving shadow takes away
   uFlP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlC: { value: new THREE.Vector3() },      // one light that moves (a flare-up, a lamp that swings): view space, w = 1 / r^2; colour
+  uCop: { value: new THREE.Vector4(0.85, 2.0, 0.5, 0.6) },      // beaten copper: the light at which its contrast turns, the contrast, how far its lights turn to peach, from where on
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.55 },                             // how much harder than measured the light on people and things leans to its side: relief
@@ -43,7 +44,9 @@ export const LF = {
   uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
   uSkinC: { value: new THREE.Vector4(1.0, 0.60, 0.46, 0.8) },      // painted skin: what its colour is multiplied by, and how far
   uDarkC: { value: new THREE.Vector4(0.115, 0.058, 0.062, 0.17) }, uWhite: { value: 0.2 }, uSkinH: { value: new THREE.Vector4(0.9, 0.992, 0.36, 0.2) },      // ...and the pale light where the lamps strike it full on: from, to (cosines), how much, how much of it in the shade of the one shadow
-  uFilmS: { value: new THREE.Vector4(-0.55, 0.8, 0.34, 1.5) }, uFilmP: { value: new THREE.Vector4(0.15, 0.8, 0.38, 3.4) },      // how the key falls on things (S) and on people (P): [from, to (cosines), light left on the far side, light on the near side]
+  uCloth: { value: new THREE.Vector3(-1.4, 0.6, 0.3) },      // cloth on people: how far a facet leans towards the smooth form (< 0: away from it, each fold stands out more), how much lighter or darker one facet is than the next, how much darker it is where it turns down
+  uLimb: { value: new THREE.Vector4(-1.1, 0.75, 0.5, 1.0) },      // hands and forearms (not faces): planes like a carving - [how far a facet leans away from the smooth form, how much one differs from the next, the light from the lens, the peach light on what faces the lamp]
+  uFilmS: { value: new THREE.Vector4(-0.55, 0.8, 0.34, 1.5) }, uFilmP: { value: new THREE.Vector4(-0.25, 0.8, 0.26, 3.4) },      // how the key falls on things (S) and on people (P): [from, to (cosines), light left on the far side, light on the near side]
 };
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
@@ -66,7 +69,7 @@ export const GLSL_VERT_SAMPLE = `
   lfSample((modelMatrix * lwp).xyz); }`;
 export const GLSL_FRAG_PARS = /* glsl */`
 vec3 lfOchre(vec3 alb, vec3 E) { float r = max(alb.r, 1e-3), y = clamp((min(alb.r, alb.g) - alb.b) / r, 0.0, 1.0) * smoothstep(0.42, 0.66, alb.g / r) * (1.0 - smoothstep(1.02, 1.2, alb.g / r)), cool = clamp(E.b / max(E.r, 1e-4) - 0.5, 0.0, 1.0); return E * vec3(1.0 + 0.12 * y * cool, 1.0 - 0.42 * y * cool, 1.0); }      // yellow in a cool shade goes to ochre, never to olive (lemons, cheese, straw)
-uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform float uSpecK; uniform vec3 uKeyW;
+uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform vec4 uCop; uniform float uSpecK; uniform vec3 uKeyW;
 vec3 lfKnee(vec3 e) { float l = max(max(e.r, e.g), max(e.b, 1e-4)), d = l - uKnee.x; return d > 0.0 ? e * ((uKnee.x + d / (1.0 + d / uKnee.y)) / l) : e; }
 float lfShadow() {
   #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
@@ -86,10 +89,15 @@ vec3 lfRoom(vec3 r, float ro) {
   return c + vec3(3.6, 2.7, 1.8) * g; }
 /** old silver held up under the lamps, seen from the floor (p1): what looks up at the ceiling catches the chandeliers in broad pale planes beside dark ones; copper keeps its own deep fire */
 vec3 lfSilver(vec3 r, vec3 alb, float me) { float hi = max(alb.r, max(alb.g, alb.b)), w = me * smoothstep(0.05, 0.16, hi) * (1.0 - smoothstep(0.3, 0.6, 1.0 - min(alb.r, min(alb.g, alb.b)) / max(hi, 1e-3))) * smoothstep(-0.15, 0.5, r.y), az = atan(r.z, r.x); return w * (1.0 + 1.2 * (1.0 - smoothstep(0.1, 0.5, hi))) * mix(vec3(0.17, 0.10, 0.11), mix(vec3(0.82, 0.52, 0.36), vec3(0.52, 0.47, 0.60), 0.5 + 0.5 * cos(az + 2.2)), smoothstep(-0.25, 0.75, cos(az * 2.0 + 0.6) + 0.35 * cos(r.y * 7.0))); }
+/** copper as it is painted in the five pictures: planes of deep red-brown beside planes of fire, and what mirrors a lamp turns to peach (c: what the metal sends back) */
+vec3 lfCopper(vec3 c, vec3 alb, float me) {
+  float g = alb.g / max(alb.r, 1e-3), w = smoothstep(0.4, 0.8, me) * smoothstep(0.06, 0.14, alb.r) * (1.0 - smoothstep(0.46, 0.6, g)) * (1.0 - smoothstep(0.3, 0.45, alb.b / max(alb.r, 1e-3))); if (w < 0.01) return c;
+  float l = dot(c, vec3(0.45, 0.45, 0.1)) + 1e-4, k = clamp(pow(l / uCop.x, uCop.y - 1.0), 0.3, 2.2), n = l * k; vec3 d = c * k;
+  d = mix(d, n * vec3(1.5, 0.80, 0.34), uCop.z * smoothstep(uCop.w * 0.5, uCop.w * 2.0, n)); return mix(c, d, w); }
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
+centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec3 uCloth; uniform vec4 uLimb; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
 float lfFront = 1.0;          // (0: one looks at the inside of a surface)
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
@@ -132,7 +140,7 @@ export function probeLit(sh, o = {}) {
   if (me > 0.02) { vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz; env = mix(env, lfRoom(rw, roughnessFactor), me * 0.85) + lfSilver(rw, alb, me); }
   float gl = ${o.gloss || '1.0'};
   { vec3 h = normalize(keyD + wv); float a2 = max(roughnessFactor * roughnessFactor, 0.02); a2 *= a2; float nh = clamp(dot(wn, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; env += keyC * min(a2 / (dd * dd), 14.0) * 0.18 * clamp(ndl * 3.0, 0.0, 1.0) * sh / clamp(lE * uSpecK, 0.03, 1.6); }          // the glint of the strongest light itself
-  reflectedLight.indirectSpecular += env * F * gl * ao * clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
+  reflectedLight.indirectSpecular += lfCopper(env * F * gl * ao * clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35, alb, me);          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
   { float fr = smoothstep(0.42, 0.95, 1.0 - ndv) * smoothstep(0.05, 0.75, dot(wn, uFilmR)) * edge; reflectedLight.directDiffuse += (alb * 0.8 + 0.035) * uFilmC * fr * uFilm.y * (0.5 + 1.6 * min(L0, 1.0)) * mix(0.35, 1.0, ao) * (${o.film || '1.0'}); }
   ${o.after || ''}
 }`);

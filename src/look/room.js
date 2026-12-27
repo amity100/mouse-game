@@ -66,7 +66,8 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
   const mt = o.mat ?? 'stone', rd = rng(o.seed || 7), pal = o.pal.map((h) => new THREE.Color(h)), rl = o.relief ?? 0.3, col = new THREE.Color();
   let v = V0, row = 0;
   while (v < V1 - 0.05) {
-    const up = v > (o.fine ?? 14), sc = up ? 0.8 : 1, h = Math.min(V1 - v, o.rowH * sc * (0.85 + 0.3 * rd())); let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();          // (higher up, further from his eyes: smaller and simpler stones)
+    const up = v > (o.fine ?? 14), sc = up ? 0.8 : 1; let h = Math.min(V1 - v, o.rowH * sc * (0.85 + 0.3 * rd())); if (V1 - v - h < 0.9) h = V1 - v;          // (no course so thin that nothing is left of it but its joints)
+    let u = U0 - (row % 2 ? o.maxW * 0.5 : 0) * rd();          // (higher up, further from his eyes: smaller and simpler stones)
     while (u < U1 - 0.05) {
       const w = (o.minW + (o.maxW - o.minW) * rd()) * sc, ul = Math.max(u, U0), ur = Math.min(u + w, U1); u += w;
       let ua = ul, ub = ur; if (o.keep) { const n = Math.max(3, Math.ceil((ur - ul) / 0.45)), vm = v + h * 0.5; let s0 = -1, best = 0; for (let i = 0; i <= n; i++) { const ok = i < n && o.keep(ul + (ur - ul) * (i + 0.5) / n, vm); if (ok && s0 < 0) s0 = i; if (!ok && s0 >= 0) { if (i - s0 > best) { best = i - s0; ua = ul + (ur - ul) * s0 / n; ub = ul + (ur - ul) * i / n; } s0 = -1; } } if (!best) continue; }

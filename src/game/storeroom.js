@@ -1136,7 +1136,7 @@ export function buildStoreroom(game, X) {
     if (ws > 1) { wa /= ws; wp /= ws; wf /= ws; }
     const f = c.frame; dir.wantTgt.x += f.rx * wa; dir.wantTgt.z += f.rz * wa; dir.wantPos.x += f.rx * wp; dir.wantPos.z += f.rz * wp; dir.wantFov += wf;
     // the last stretch: the lens drifts over to his right (where the gap is) - the young one on the floor goes out on the left
-    const ke = smooth((rz - SR.B[3] - 1) / 9); if (ke > 0) { dir.wantTgt.x += f.rx * 6 * ke; dir.wantTgt.z += f.rz * 6 * ke; dir.wantPos.x += f.rx * 5 * ke; dir.wantPos.z += f.rz * 5 * ke; }
+    const ke = smooth((rz - SR.B[3] - 1) / 9); if (ke > 0) { dir.wantTgt.x += f.rx * 6 * ke; dir.wantTgt.z += f.rz * 6 * ke; const kp = 5 - 6.5 * (dir.wideK || 0); dir.wantPos.x += f.rx * kp * ke; dir.wantPos.z += f.rz * kp * ke; }      // (on a wide screen the lens runs low: it passes beside him, not over him - he would hide the rat)
   };
 
   // ================================================================== 1. THE ESCAPE

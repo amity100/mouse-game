@@ -3,7 +3,7 @@
 #ui button { font: inherit; pointer-events: auto; cursor: pointer; border: 0; }
 
 /* cinematic bars */
-.bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform .45s cubic-bezier(.2,.7,.2,1); z-index: 5; }
+.bar { position: absolute; left: 0; right: 0; height: min(9vh, 5vw + 2vh); background: #000; transition: transform .45s cubic-bezier(.2,.7,.2,1); z-index: 5; }
 .bar.top { top: 0; transform: translateY(-101%); } .bar.bot { bottom: 0; transform: translateY(101%); }
 .bar.on { transform: none; }
 

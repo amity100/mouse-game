@@ -111,7 +111,7 @@ export function saucepan(b, x, y, z, { r = 1.4, h = 1.5, color = C.steel, ry = 0
 }
 /** a frying pan. Copper (metal 1): hammered outside, tinned pale inside, a bright rim. Iron: black outside, a steel-grey bed, a warm rim */
 export function fryingPan(b, x, y, z, { r = 1.9, ry = 0, color = C.iron, metal = 0.6, s = 1, tilt = 0, food = null } = {}) {
-  b.push([x, y, z], [tilt, ry, 0], s); if (metal >= 0.95) panFlat(b, r * 1.04, 0.72, metalOf(color)); else b.put('skillet', { rot: [0, H, 0], scale: r * 1.05 / 2.4, seed: r + x });
+  b.push([x, y, z], [tilt, ry, 0], s); if (metal >= 0.95) panFlat(b, r * 1.04, 0.72, metalOf(color)); else b.put('skilletB', { rot: [0, H, 0], scale: r * 1.05 / 2.4, seed: r + x });
   if (food !== null) b.fadd(F.cyl(r * 0.76, r * 0.76, 0.1, 14), { pos: [0, 0.2, 0], color: food, rough: 0.5, tone: 0.16 }); b.pop();
 }
 export function bowl(b, x, y, z, { r = 2.1, h = 1.6, color = C.steel, metal = 1, rough = 0.2, s = 1 } = {}) {

@@ -53,11 +53,20 @@ LUTS.golden.fin = [[[0, 0], [0.1, 0.09], [0.21, 0.212], [0.34, 0.325], [0.53, 0.
 LUTS.moon = { ...LUTS.candle, curve: [[0, 0], [0.09, 0.04], [0.135, 0.09], [0.178, 0.165], [0.225, 0.262], [0.33, 0.43], [0.53, 0.65], [0.74, 0.85], [1, 1]], pull: 0.34, cool: 0.12, coolSat: 0.6, blueCalm: 0, rust: 0.4,
   fin: [[[0, 0], [0.08, 0.08], [0.15, 0.17], [0.35, 0.37], [0.6, 0.62], [1, 1]], [[0, 0], [0.05, 0.02], [0.08, 0.062], [0.12, 0.118], [0.2, 0.215], [0.36, 0.38], [1, 1]], [[0, 0], [0.08, 0.035], [0.11, 0.07], [0.15, 0.125], [0.19, 0.185], [0.3, 0.32], [1, 1]]] };
 /** a grade computed from the pictures themselves (tools/grade/match.py): 17 x 17 x 17 colours, three bytes each */
-function cube(b64) {
+function cube(b64, pts) {
   const s = atob(b64), n = s.length / 3, N = Math.round(Math.cbrt(n)), D = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) D[i * 4 + k] = s.charCodeAt(i * 3 + k); D[i * 4 + 3] = 255; }
+  if (pts) {      // ... and its last touch: how deep the darks lie, how high the lamplight (measured on whole frames against the pictures). Half on the brightness, half colour by colour
+    const f = curve(pts.map((p) => p.map((v) => v / 255))); for (let i = 0; i < n; i++) { const c = [0, 1, 2].map((k) => D[i * 4 + k] / 255), l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, q = l > 1e-3 ? f(l) / l : 0; for (let k = 0; k < 3; k++) D[i * 4 + k] = Math.round(clamp((c[k] * q + f(c[k])) / 2) * 255); }
+  }
   return volume(D, N);
 }
+/** [as the cube gives it, as it is shown] (0..255) */
+const TONE = {
+  candle: [[0, 0], [30, 21], [44, 38], [67, 65], [96, 102], [127, 140], [149, 164], [201, 213], [255, 255]],
+  golden: [[0, 0], [30, 20], [45, 37], [64, 59], [98, 97], [143, 146], [182, 187], [229, 232], [255, 255]],
+  moon: [[0, 0], [30, 22], [45, 39], [67, 65], [96, 99], [127, 134], [160, 170], [210, 217], [255, 255]],
+};
 const made = {};
 /** the grade of that name: the one measured on the pictures, or else the one written down above */
-export const lut = (name) => made[name] || (made[name] = CUBES[name] ? cube(CUBES[name]) : makeLut(LUTS[name] || LUTS.golden));
+export const lut = (name) => made[name] || (made[name] = CUBES[name] ? cube(CUBES[name], TONE[name]) : makeLut(LUTS[name] || LUTS.golden));
 if (typeof window !== 'undefined') window.__grade = { LUTS, made };          // (for trials: tools/lab)

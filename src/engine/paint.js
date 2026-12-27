@@ -17,9 +17,9 @@ const SOFT = [0.15, 0.45, 0, 0.45, 0.45, 0.4, 0.4, 0.3, 0.3, 0, 0, 0, 0.12, 0.2,
 // what shows through the mask: colour, and how the mask works (0: as painted, 1: a threshold - the edges chip too, 2: not at all)
 const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.05, 0.026, 0.014, 0], [0.125, 0.066, 0.038, 1], [0.10, 0.035, 0.028, 0], [0.10, 0.045, 0.03, 0], [0.50, 0.26, 0.16, 0], [0.36, 0.16, 0.09, 0], [0.42, 0.32, 0.22, 2], [0.3, 0.2, 0.1, 0], [0.30, 0.44, 0.10, 0], [0.85, 0.5, 0.2, 0], [0.42, 0.30, 0.18, 0], [0.62, 0.34, 0.08, 0], [0.18, 0.08, 0.06, 0]];
 
-// how strongly the painted detail and the relief of each surface show (stone and copper are calm: the facets do the talking)
+// how strongly the painted detail and the relief of each surface show (stone is calm: the facets do the talking)
 //             plain stone plaster wood paint copper iron clay cotto cloth sack leaf skin glaze cheese brush
-const DETAIL = [1, 0.55, 0.6, 0.62, 0.95, 0.3, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.55, 0.8, 0.22, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
+const DETAIL = [1, 0.55, 0.6, 0.62, 0.95, 0.5, 0.5, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.55, 0.8, 0.45, 0.22, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
 
 const blank = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array(v), 1, 1, 1); t.needsUpdate = true; return t; };
 export const PAINT = {
@@ -28,6 +28,8 @@ export const PAINT = {
   uPDbg: { value: typeof location !== 'undefined' && location.search.includes('kinds=1') ? 1 : 0 }, uPK: { value: new THREE.Vector4(1, 1, 1, 1) },        // dials: painted detail, relief, worn edges, dark corners
   uPUnder: { value: UNDER.map((u) => new THREE.Vector4(...u)) }, uPWear: { value: WEAR }, uPAmt: { value: DETAIL.map((d, i) => new THREE.Vector2(d, RELIEF[i])) }, uPSoft: { value: SOFT }, uPTile: { value: TILE.map((v, i) => (i === 9 ? 4.5 : i === 15 ? 7 : v || 8)) },
 };
+
+if (typeof window !== 'undefined') window.__PAINT = PAINT;
 
 // ------------------------------------------------------------------ the files
 /** url: '.../paint/*.webp' (the * is the surface). size: 1024 or 512 a layer */
@@ -161,7 +163,7 @@ vec4 pA, pB; float pW, pC, pM; vec3 pG;        // the two pictures; how much thi
 /** the colour of the surface: painted detail, what shows through, worn edges, dark corners */
 vec3 paintColour(vec3 col) {
   int ly = int(vSf.x + 0.5); pA = texture(uPa, vec3(vPuv, vSf.x)); pB = texture(uPb, vec3(vPuv, vSf.x)); vec4 un = uPUnder[ly];
-  if (ly == 5) col *= mix(vec3(1.05, 0.60, 0.62), vec3(1.0), smoothstep(0.38, 0.5, col.g / max(col.r, 1e-4)));          // (copper is red: under yellow lamps it would turn to brass)
+  if (ly == 5) col *= mix(vec3(1.0, 0.94, 0.78), vec3(1.0), smoothstep(0.38, 0.5, col.g / max(col.r, 1e-4)));          // (copper is red: under yellow lamps it would turn to brass. How its darks and lights lie: lfCopper)
   vec3 f = vSf.yzw, pw = fwidth(vEd) + 1e-5, s1 = 1.0 - step(0.5, abs(f - 1.0)), s2 = 1.0 - step(0.5, abs(f - 2.0)), s3 = step(2.5, f);
   vec3 wc = (s1 * 0.05 + s2 * 0.13) * (0.3 + 1.5 * pB.z), cv = (1.0 - smoothstep(wc * 0.45, wc + pw * 1.2, vEd)) * clamp(wc / pw * 1.4, 0.0, 1.0) * (s1 * uPSoft[ly] + s2);
   pW = max(cv.x, max(cv.y, cv.z)); pG = step(vec3(pW), cv) * step(0.001, pW); vec3 cc = s3 * exp(-vEd * 1.6); pC = max(cc.x, max(cc.y, cc.z));
