@@ -22,7 +22,7 @@ export function makeRatMaterial(uni, { side = THREE.FrontSide, gloss = 0.4, clot
     Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uMess; uniform vec4 uFlour;`)
+attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uMess; uniform vec4 uFlour;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 { ${cloth ? 'float n = (aFacet - 0.5) * 4.4, up = 0.45;' : 'vec3 q = position; float n = sin(q.x * 23.0 + 1.3) * sin(q.y * 19.0 + q.z * 7.0) + sin(q.z * 17.0 - q.x * 11.0 + 2.1) * 0.8 + (aFacet - 0.5) * 1.7, up = normal.y;'}          // (cloth: its points move, so the pattern hangs on its facets)
   vPbr = vec3(aPbr.x, uMess.w > 0.001 ? smoothstep(1.9 - uMess.w * 2.9, 2.1 - uMess.w * 2.9, n) * (1.0 - aPbr.y) : 0.0, aFacet); vMisc = aMisc;
@@ -32,7 +32,7 @@ attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uPop; uniform float uWetK; uniform vec4 uMess; uniform float uGlow; uniform vec2 uKeep; uniform vec3 uShade;
-varying vec3 vPbr; varying vec4 vMisc; varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uFlour; float vFlour;
+centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uFlour; float vFlour;
 float ratHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ratHash(i), ratHash(i + vec2(1.0, 0.0)), f.x), mix(ratHash(i + vec2(0.0, 1.0)), ratHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `${cloth ? '' : `

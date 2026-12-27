@@ -35,7 +35,7 @@ export function makeCharMaterial(o = {}) {
     Object.assign(sh.uniforms, uni, { uDither: CHAR.dither });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aPbr; attribute vec4 aMisc; varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
+attribute vec3 aPbr; attribute vec4 aMisc; centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying vec3 vRest;
 ${fur ? 'attribute vec3 aFlow; uniform float uShell; uniform float uFurLen; uniform vec3 uComb; uniform float uLean; varying vec3 vFlow; varying vec3 vFurT;' : ''}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vRest = position;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
@@ -53,7 +53,7 @@ ${fur ? `{ // shells: push the surface out along the hair - which leans the way 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uDetail; uniform float uDetailScale; uniform vec3 uTint; uniform float uDither;
-varying vec3 vPbr; varying vec4 vMisc; varying vec3 vRest;
+centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying vec3 vRest;
 ${fur ? 'uniform float uShell; uniform float uFurDensity; varying vec3 vFlow; varying vec3 vFurT;' : ''}
 float chHash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float chNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -116,7 +116,7 @@ ${fur ? '' : `
 }`}`);
     probeLit(sh, { ao: 'vMisc.x', gloss: 'mix(1.0, 0.6, vMisc.w)', after: `{ // light coming through thin flesh from behind; a soft rim (fur: along its fuzzy outline)
     float back = clamp(-ndl * 0.6 + 0.4, 0.0, 1.0) * vMisc.y * vMisc.w; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.26) * keyC * back * 0.3;
-    float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.04) * keyC * rim * ao * ${fur ? '0.6 * (0.3 + furTip)' : '0.3'}; }` });
+    float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl) * edge; reflectedLight.directDiffuse += (alb * 0.75 + 0.04) * keyC * rim * ao * ${fur ? '0.6 * (0.3 + furTip)' : '0.3'}; }` });
   };
   m.customProgramCacheKey = () => (fur ? 'char2' : person ? 'char3P' : 'char3') + (o.physical ? 'p' : 's') + (fur ? (fur.shell > 0 ? 'F' : 'f') : '') + (o.side || 0);
   return m;
@@ -159,13 +159,13 @@ export function makeFacetMaterial(o = {}) {
     if (P) { Object.assign(sh.uniforms, PAINT); }
     Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;' + (P ? ' varying vec3 vRest; flat varying float vKind;' : ''))
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying float vFacet; centroid varying vec3 vSmoothN;' + (P ? ' varying vec3 vRest; flat varying float vKind;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;' + (P ? ' vRest = position; vKind = aMisc.y * 255.0; vMisc.y = 0.0;' : ''))
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uGloss; uniform float uPop; uniform float uBncK; uniform vec2 uTop;
-varying vec3 vPbr; varying vec4 vMisc; varying float vFacet; varying vec3 vSmoothN;`)
+centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying float vFacet; centroid varying vec3 vSmoothN;`)
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>' + (P ? '\n' + PAINT_FRAG_REST : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= uTint;
@@ -180,7 +180,8 @@ if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run do
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? uFilm.w : 0.26' : 'uSoft'})); }${P ? ' if (vMisc.w < 0.5) normal = paintNormal(normal);' : ''}`);
+{ vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? uFilm.w : 0.26' : 'uSoft'})); }${P ? ` if (vMisc.w < 0.5) normal = paintNormal(normal);
+lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;          // (along an outline the far side wins a few samples: lit as an inside - it faces up, to the lamp - it drew dotted white lines round every sleeve. So the inside of cloth takes the light of its outside)` : ''}`);
     probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)', gain: P ? '1.0' : '0.0',
       fill: 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
       // skin: the red floor throws warm light up under chins and noses (uBounce); the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
@@ -194,8 +195,12 @@ if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run do
     reflectedLight.directDiffuse += (alb * 2.0 + vec3(0.016, 0.01, 0.006)) * keyC * clamp(ndl, 0.0, 1.0) * hairV2 * 0.45 * sh;
     reflectedLight.directSpecular += vec3(0.05, 0.035, 0.024) * keyC * pow(max(dot(wn, normalize(keyD + wv)), 0.0), 6.0) * hairV2 * ao * 0.45 * sh; reflectedLight.indirectDiffuse += vec3(0.006, 0.005, 0.009) * hairV2;
   }
+  ${P ? `{ // where the lamps strike it full on, skin is pale and a little moist: a crisp peach light on knuckles, nose, brow and forearm (art/targets/p3, p5)
+    float g = smoothstep(uSkinH.x, uSkinH.y, dot(wn, normalize(uFilmK * 1.4 + wv))) * smoothstep(0.15, 0.55, dot(wn, uFilmK));
+    reflectedLight.directDiffuse += vec3(1.0, 0.76, 0.6) * dot(E, vec3(0.3, 0.59, 0.11)) * g * uSkinH.z * skin * ao * mix(uSkinH.w, 1.0, sh);
+  }` : ''}
   // a soft warm rim on the side of the light: it lifts him off the room
-  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
+  float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl) * edge; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
 }` });
   };
   m.customProgramCacheKey = () => 'facet4' + (o.side || 0) + (P ? 'p' : '');

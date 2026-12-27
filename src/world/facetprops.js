@@ -33,10 +33,10 @@ export function makeFacetDyn(opts = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uFPop: FACET_DYN.pop, uFSat: FACET_DYN.sat, uFLift: FACET_DYN.lift, uFRim: FACET_DYN.rim, uFMRim: FACET_DYN.metalRim });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; centroid varying vec3 vPbr;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFPop; uniform float uFSat; uniform float uFLift; uniform float uFRim; uniform float uFMRim; varying vec3 vPbr;')
+      .replace('#include <common>', '#include <common>\nuniform float uFPop; uniform float uFSat; uniform float uFLift; uniform float uFRim; uniform float uFMRim; centroid varying vec3 vPbr;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = paintColour(max(mix(vec3(l), diffuseColor.rgb, uFSat), 0.0) * uFPop); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = paintRough(roughnessFactor * vPbr.x);')

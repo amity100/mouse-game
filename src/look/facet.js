@@ -39,10 +39,10 @@ export function makeFacetMaterial(opts = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMg; varying vec4 vCol; varying vec2 vMg;${probe ? '' : ` attribute vec4 aLit; varying vec4 vLit; uniform vec3 uSetGain; ${GLSL_DEC} ${GLSL_CURVE}`}`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMg; centroid varying vec4 vCol; centroid varying vec2 vMg;${probe ? '' : ` attribute vec4 aLit; centroid varying vec4 vLit; uniform vec3 uSetGain; ${GLSL_DEC} ${GLSL_CURVE}`}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCol = vec4(aCol.rgb * aCol.rgb, aCol.a); vMg = vec2(aMg.x, aMg.y * aMg.y * 16.0);${probe ? '' : ' vLit = vec4(lfCurve(lfDec(aLit.rgb) * uSetGain), aLit.a);'}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec4 vCol; varying vec2 vMg;${probe ? '' : ' varying vec4 vLit;'}`)
+      .replace('#include <common>', `#include <common>\ncentroid varying vec4 vCol; centroid varying vec2 vMg;${probe ? '' : ' centroid varying vec4 vLit;'}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = paintColour(diffuseColor.rgb * vCol.rgb);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = paintRough(clamp(vCol.a, 0.06, 1.0));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 nGeo = normal; normal = paintNormal(normal);')
@@ -57,7 +57,7 @@ export function makeFacetMaterial(opts = {}) {
   { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E += uAmb + lfFlare(-vViewPosition, normal);
   if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { vec3 sp; vec3 gls = glassLook(nGeo, ndv, alb, dot(E, vec3(0.3, 0.59, 0.11)) * 1.2, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
-  reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
+  reflectedLight.indirectDiffuse += alb * (1.0 - me) * lfOchre(alb, E);
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);
   #if defined( USE_ENVMAP )

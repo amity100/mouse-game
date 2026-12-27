@@ -3,6 +3,15 @@
 import * as THREE from 'three';
 import { lut } from './grade.js';
 
+// With MSAA a pixel on an outline is shaded at its middle, which may lie outside the triangle: colour and light are then carried on far beyond its corners, and a facet seen
+// edge-on flashes (dotted bright lines round sleeves and pots). 'centroid' keeps them inside. The same is written into every shader of the game's own that carries light or colour.
+for (const k of ['color_pars_vertex', 'color_pars_fragment']) THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(/varying (vec[34]) vColor/g, 'centroid varying $1 vColor');
+// A flat facet's normal is measured in the picture (three's flatShading). On an outline the plane is seen edge-on and one of the four pixels measured can lie beyond its horizon: the
+// normal then comes out pointing the other way, and the underside of a sleeve is lit like its top. The place inside the triangle ('centroid') tells which way it must face.
+{ const C = THREE.ShaderChunk, D = '\n#ifdef FLAT_SHADED\n centroid varying vec3 vFacing;\n#endif\n';
+  C.normal_pars_vertex += D; C.normal_pars_fragment += D; C.project_vertex += '\n#ifdef FLAT_SHADED\n vFacing = -mvPosition.xyz;\n#endif\n';
+  C.normal_fragment_begin = C.normal_fragment_begin.replace('vec3 normal = normalize( cross( fdx, fdy ) );', 'vec3 normal = cross( fdx, fdy ); { float nl = length( normal ); normal = nl > 1e-20 ? normal / nl : normalize( vFacing ); if ( dot( normal, vFacing ) < 0.0 ) normal = -normal; }'); }
+
 const VERT = /* glsl */`
 in vec3 position;
 out vec2 vUv;

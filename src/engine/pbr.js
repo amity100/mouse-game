@@ -14,10 +14,10 @@ export const SHADE = { envDiffuse: { value: 0.3 } };
 function inject(sh, vertexAttrs) {
   if (vertexAttrs) {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr;\nvarying vec3 vPbr;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr;\ncentroid varying vec3 vPbr;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPbr;')
+      .replace('#include <common>', '#include <common>\ncentroid varying vec3 vPbr;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPbr.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');

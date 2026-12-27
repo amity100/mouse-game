@@ -503,13 +503,15 @@ def mop():
     return [st, P(join(g[0]), 'cloth', 0xa89c8c, 0xe8e0d0, tone=.12, r=.95, uv='box'), P(join(g[1]), 'cloth', 0x8a7e72, 0xd0c6b6, tone=.12, r=.95, uv='box'), iron(lathe([(.2, 1.0), (.42, 1.05), (.44, 1.5), (.24, 2.1), (.2, 2.1)], 9))]
 @thing('broom')
 def broom():
-    """a birch broom standing on y 0: a pale ash stick with a red grip, 17.2 long; a flat head of straw, 5.2 wide along z, sewn twice"""
-    rs = np.random.default_rng(93); st = P(tube([(0, 3.0, 0), (.06, 7, .02), (-.05, 11.4, 0), (0, 13.2, 0)], [.46, .44, .43, .43], 9), 'wood', 0x9a6630, 0xc8924e, tone=.10, r=.42, uv='round', tile=.5); gr = P(tube([(0, 13.2, 0), (0, 16.6, 0)], [.47, .47], 9), 'paint', 0x8e1a18, 0xc02c24, tone=.10, r=.4, uv='round'); cap = P(move(ball(.5, (1, .8, 1), 10), (0, 16.8, 0)), 'plain', 0xe8d4a8, r=.4)
+    """a rice-straw broom standing on y 0: a pale ash stick with a worn teal grip and a leather loop, 17.2 long; a flat fan of straw, 6 wide along z, bound with wire and sewn three times"""
+    rs = np.random.default_rng(93); st = P(tube([(0, 3.6, 0), (.06, 7, .02), (-.05, 11.4, 0), (0, 14.4, 0)], [.40, .43, .42, .41], 9), 'wood', 0xa8743a, 0xdcac68, tone=.10, r=.42, uv='round', tile=.5); gr = P(tube([(0, 14.4, 0), (.02, 16.7, 0)], [.45, .44], 9), 'paint', 0x2f5a62, 0x4a8c9c, tone=.12, r=.5, uv='round'); cap = P(move(ball(.44, (1, .7, 1), 9), (.02, 16.75, 0)), 'wood', 0xb8844a, r=.5)
+    loop = P(tube(spline([(.1, 16.3, 0), (.75, 16.9, .1), (.55, 17.7, .2), (-.1, 17.5, .1), (.02, 16.8, 0)], 8), .06, 4), 'cloth', 0x4a2a1a, 0x7a4a2c, r=.8)
     g = [[], [], []]
-    for i in range(34):
-        z = (i % 17 - 8) / 8; lay = -1 if i < 17 else 1; x = lay * .26; top = (x * .8 + rs.normal(0, .03), 3.3 - .25 * z * z, z * 1.25); bot = (x * 1.8 + rs.normal(0, .09), rs.uniform(0, .22), z * 2.55 + rs.normal(0, .06)); mid = (x * 1.9, 1.5, z * 1.95); g[rs.integers(3)].append(tube([top, mid, bot], [.2, .32, .24], 4))
-    sew = [P(cut(sheet_ring(y, 1.36 + (3.1 - y) * .56, .56), 40), 'cloth', 0x8a1c1c, 0xb03028, tone=.08) for y in (2.35, 1.85)]
-    return [st, gr, cap, *[P(join(q), 'plain', c, c2, tone=.16, soft=.2, r=.9) for q, c, c2 in zip(g, (0xb8842c, 0xa87424, 0xc89438), (0xecc468, 0xdcae50, 0xf6d47c))], *sew, P(lathe([(.30, 2.8), (.74, 3.0), (.66, 3.7), (.5, 4.2), (.46, 4.2)], 9), 'cloth', 0x6a1a18, 0x9a2c24, tone=.1)]
+    for i in range(46):
+        lay = i % 3 - 1; z = ((i // 3) % 16 - 7.5) / 7.5 + rs.normal(0, .03); x = lay * .24; top = (x * .7 + rs.normal(0, .03), 4.1 - .5 * z * z, z * .62); a = (x * 1.5, 2.9, z * 1.45); mid = (x * 2.0, 1.6, z * 2.15); bot = (x * 2.4 + rs.normal(0, .16), rs.uniform(-.05, .55), z * 2.95 + rs.normal(0, .14)); g[rs.integers(3)].append(tube([top, a, mid, bot], [.13, .20, .22, .10], 4))
+    sew = [P(cut(sheet_ring(y, w, .5 + .05 * i), 40), 'cloth', 0x3a2418, 0x6a4a30, tone=.08) for i, (y, w) in enumerate(((3.0, 1.52), (2.6, 1.78), (2.2, 2.02)))]
+    wire = P(join([tube([(np.sin(a) * .5, y, np.cos(a) * .66) for a in np.linspace(0, TAU, 13)], .09, 4, close=False) for y in (3.9, 4.08, 4.26)]), 'copper', 0x7a4a2a, 0xc88a54, metal=.9, r=.35)
+    return [st, gr, cap, loop, wire, *[P(join(q), 'plain', c, c2, tone=.2, soft=.2, r=.9) for q, c, c2 in zip(g, (0x9a6a28, 0x7e5420, 0xb07c34), (0xd8a850, 0xbe8c40, 0xe8c070))], *sew, P(lathe([(.42, 3.6), (.62, 3.8), (.54, 4.3), (.44, 4.7), (.40, 4.75)], 9), 'plain', 0x8a5c24, 0xc08c40, tone=.12)]
 def icoball(r, at, n=1, sq=1.0, turn=0.0):
     """a round ball without poles: 20 * 4^n triangles"""
     g = (1 + 5 ** .5) / 2; v = nrm(A([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float))

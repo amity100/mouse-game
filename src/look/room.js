@@ -91,9 +91,9 @@ export function blocks(b, map, U0, U1, V0, V1, o) {
 }
 /** the mortar behind the stones */
 export function backing(b, map, U0, U1, V0, V1, keep, cell = 4, c = 0xb09684, dp = 0.115) {
-  const o = { c, tone: 0.1, r: 0.949, mat: 'plaster', edge: 0 };          // (0.949: the light oven knows it for mortar)
-  if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); const m = Math.max(3, Math.round((V1 - V0) / 9)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const p = U0 + (U1 - U0) * i / n, q = U0 + (U1 - U0) * (i + 1) / n, v0 = V0 + (V1 - V0) * j / m, v1 = V0 + (V1 - V0) * (j + 1) / m; b.quad(map(p, v0, -dp), map(q, v0, -dp), map(q, v1, -dp), map(p, v1, -dp), o); } return; }
-  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) b.quad(map(u, v, -dp), map(u + cell, v, -dp), map(u + cell, v + cell, -dp), map(u, v + cell, -dp), o);
+  const EX = 0.45, o = { c, tone: 0.1, r: 0.949, mat: 'plaster', edge: 0 };          // (0.949: the light oven knows it for mortar; EX: a little into the next wall, so that no slit is left in the corner)
+  if (!keep) { const n = Math.max(1, Math.round((U1 - U0) / 12)); const m = Math.max(3, Math.round((V1 - V0) / 9)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const p = U0 + (U1 - U0) * i / n - (i ? 0 : EX), q = U0 + (U1 - U0) * (i + 1) / n + (i === n - 1 ? EX : 0), v0 = V0 + (V1 - V0) * j / m, v1 = V0 + (V1 - V0) * (j + 1) / m; b.quad(map(p, v0, -dp), map(q, v0, -dp), map(q, v1, -dp), map(p, v1, -dp), o); } return; }
+  for (let u = U0; u < U1; u += cell) for (let v = V0; v < V1; v += cell) if (keep(u + cell / 2, v + cell / 2)) { const p = u - (u > U0 ? 0 : EX), q = u + cell >= U1 ? Math.max(u + cell, U1 + EX) : u + cell; b.quad(map(p, v, -dp), map(q, v, -dp), map(q, v + cell, -dp), map(p, v + cell, -dp), o); }
 }
 /** soft noise, 0..1, over a wall */
 export const wallNoise = (x, y, s = 0) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, h = (a, c) => { const q = Math.sin(a * 127.1 + c * 311.7 + s * 74.7) * 43758.5453; return q - Math.floor(q); }, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w; };
