@@ -12,6 +12,8 @@ import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { drawers, door, bay, frame as posts } from './cabinet.js';
+import { feet } from './feet.js';
 import { thrifty } from './proxy.js';
 import { OVEN as BAKE, ovenWin } from './facet.js';
 import { L } from '../world/layout.js';
@@ -242,7 +244,7 @@ export function buildSet(M = MOOD) {
       } else pot(sm, x + 2.9, T + 0.4, HC - 2.8, 1.8, 2.4, COPPER);
     } else {
       big.add(GEO.cbox(11.8, 11.6, 11.2, 0.4), { pos: [x, 6.0, HC], ...tl(i) });
-      for (let k = 0; k < 4; k++) sm.add(GEO.cbox(2.5, 9.2, 0.5, 0.15), { pos: [x - 4.2 + k * 2.8, 6.2, HZ1 + 0.12], ...tl(i + k + 1) });
+      sm.push([x, 0, HZ1 - 0.05]); { const s = i % 2 ? 1 : -1; drawers(sm, s * 2.85, 5.5, 1.2, 11.0, i % 3 ? 4 : 3, tl, i); door(sm, -s * 2.85, 5.6, 1.2, 11.0, -s, tl, i + 1); } sm.pop();
       big.add(GEO.cbox(12.3, 1.1, 12.3, 0.3), { pos: [x, T - 0.55, HC + 0.1], c: STN[i % 4], r: 0.5, tone: 0.14, jit: 0 });
       if (i % 3 === 1) { basket(sm, x - 2.5, T, HC - 1.5, 0.95); bottle(sm, x + 2.6, T, HC - 2.5, 0xb8a02a, 1.2, 0.4); bottle(sm, x + 4.2, T, HC - 1.2, 0x3a5a2a, 1.05, 0.05); }
       else { stack(sm, x - 3, T, HC - 2, 7, 2.0, true); pot(sm, x + 2.6, T, HC - 2.2, 2.0, 2.6); basilPot(sm, fo, x + 0.2, T, HC - 3.4, 0.7, rd); }
@@ -302,7 +304,7 @@ export function buildSet(M = MOOD) {
     big.add(GEO.cbox(1.0, 11, 3.7, 0.2), { pos: [xb, 6.4, zf - s * 1.85], ...tl(i) });
     if (i === 14) continue;
     const x = xb + 3.7;
-    if ((i + (s > 0 ? 1 : 0)) % 2) { for (let k = 0; k < 3; k++) sm.add(GEO.cbox(2.1, 10.2, 0.5, 0.15), { pos: [x - 2.15 + k * 2.15, 6.4, zf - s * 0.3], ...tl(i + k) }); continue; }
+    if ((i + (s > 0 ? 1 : 0)) % 2) { sm.push([x, 0, zf - s * 0.32], [0, s > 0 ? 0 : Math.PI, 0]); if ((i >> 1) % 2) door(sm, 0, 6.3, 1.2, 11.6, i % 4 ? 1 : -1, tl, i); else drawers(sm, 0, 6.3, 1.2, 11.6, 3, tl, i); sm.pop(); continue; }
     for (const y of [1.3, 6.6]) { sm.add(GEO.box(6.5, 0.6, 3.5), { pos: [x, y, zf - s * 1.8], ...tl(i + 1), jit: 0.04 }); const k = rd(); if (k < 0.6) { stack(sm, x - 1.6, y + 0.3, zf - s * 1.9, 5 + ((rd() * 4) | 0), 1.9); if (rd() < 0.7) stack(sm, x + 1.9, y + 0.3, zf - s * 2.0, 3 + ((rd() * 3) | 0), 1.6); } else if (k < 0.85) { pot(sm, x - 1.4, y + 0.3, zf - s * 1.9, 1.6, 2.0); pot(sm, x + 1.7, y + 0.3, zf - s * 1.9, 1.2, 1.5); } else crate(sm, x, y + 0.3, zf - s * 1.9, 4.6, 3.2, 3, 0); }
   }
   for (let x = BC.x0 + 6; x < BC.x1 - 5; x += 8.5) {            // on top: kept on the north half (the scripted things fall from the south edge)
@@ -315,8 +317,16 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ the pass: a teal counter under the arcade, lamps in the arches
   slabs(big, PS.x0, PS.x1, PS.z0 - 0.4, PS.z1 + 2.4, PS.top, 1.1, 24, 2);
-  for (let i = 0; i < 7; i++) big.add(GEO.box(19.9, 11.9, 9.4), { pos: [PS.x0 + 10 + i * 20, 5.95, PS.z0 + 5.2], c: 0x2a2826, tone: 0.12 });
-  for (let x = PS.x0, i = 0; x < PS.x1 - 0.1; x += 5, i++) sm.add(GEO.cbox(4.8, 11.3, 0.6, 0.15), { pos: [x + 2.5, 6.1, PS.z0 + 0.3], ...tl(i) });
+  { // its front, as the pictures have it: doors, drawers, open bays. (Its frame looks north: x runs the other way, from the counter's east end.)
+    const UN = [['o', 8.6, 0], ['w', 6.2], ['d', 9.4], ['w', 6.2], ['o', 9.0, 1], ['d', 9.4], ['w', 7.2], ['o', 8.6, 2], ['d', 9.4], ['w', 6.2], ['o', 9.0, 0], ['d', 9.4], ['w', 6.2], ['d', 9.4], ['o', 8.6, 1], ['w', 7.2]], Z = PS.z0 + 0.62, W = UN.reduce((q, u) => q + u[1], 0), kx = (PS.x1 - PS.x0 - 0.8) / W, xs = [0];
+    const core = (x, w) => big.add(GEO.box(w, 11.9, 9), { pos: [x, 5.95, Z + 0.35 + 4.5], c: 0x2a2826, tone: 0.12 });
+    sm.push([PS.x1 - 0.4, 0, Z], [0, Math.PI, 0]); let x = 0; UN.forEach(([t, w0, k], i) => {
+      const w = w0 * kx, c = x + w / 2, X = PS.x1 - 0.4 - c; x += w; xs.push(x);
+      if (t === 'o') { bay(sm, c, w, 0.9, 11.4, 5.4, tl, i, k); big.add(GEO.box(w, 11.9, 3.6), { pos: [X, 5.95, Z + 7.5], c: 0x2a2826, tone: 0.12 }); big.add(GEO.box(w, 0.9, 5), { pos: [X, 0.45, Z + 3.2], c: 0x1d1512, tone: 0.1 }); }
+      else { core(X, w); if (t === 'w') drawers(sm, c, w - 0.8, 1.0, 11.3, i % 3 ? 4 : 3, tl, i); else for (const s of [-1, 1]) door(sm, c + s * (w - 0.8) / 4, (w - 0.8) / 2, 1.0, 11.3, s, tl, i + (s > 0 ? 2 : 0)); }
+    });
+    posts(sm, xs, 0.9, 11.3, tl); sm.pop();
+  }
   PASSA.forEach((w, i) => {
     lampAt(lp, w.uc, 27.2, PS.z0 + 5.5, vaultY(w.uc), { copper: i % 2 === 0, k: 0.9 });
     const y = PS.top; stack(sm, w.uc - 9, y, PS.z0 + 6, 6 + i, 2.0, true); stack(sm, w.uc - 4.6, y, PS.z0 + 7.4, 3 + i, 1.7, true); basket(sm, w.uc + 6.5, y, PS.z0 + 6.5, 0.9, i % 2 ? 0xc9a23a : 0xb81a14, i % 2 ? 0xe8c85a : 0xe8392a);
@@ -392,9 +402,19 @@ export function buildSet(M = MOOD) {
     fx.steam.push({ x: C.x, y: 10.6, z: C.z, rate: 5, size: 5.5, big: true }); fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
+    // what lies at the counters' feet (feet.js), clear of the lanes and of where the cooks stand (crowd.js STATIONS)
+    const N = Math.PI; feet(sm, fo, [
+      ['copper', -46, -67.6, 0], ['onions', -31, -67.7, 0], ['oil', -2, -67.8, 0, -1], ['tureen', 34.5, -67.6, 0], ['veg', 50, -67.7, 0, -1], ['lemons', 63, -67.7, 0],          // the stoves
+      ['tomatoes', -36, -51.3, N], ['cheese', -23, -51.2, N, -1], ['onions', 8, -51.2, N], ['veg', 45, -51.3, N],          // the long table, north side
+      ['veg', -45, -33.6, 0], ['copper', -24, -33.4, 0, -1], ['tomatoes', 23, -33.6, 0], ['cheese', 40, -33.5, 0],          // ... and south
+      ['flour', -47, -16.9, N], ['lemons', -31, -16.9, N], ['tureen', -13, -16.9, N, -1], ['onions', 10, -16.9, N], ['oil', 27, -16.9, N], ['tomatoes', 42, -16.9, N, -1],          // the pasta counter, north side
+      ['tomatoes', -11, -2.1, 0, -1], ['lemons', 39, -2.1, 0],          // ... and south: the first run, which has its own things there (story.js aisleDress)
+      ['veg', -88, 13.2, N], ['onions', -63, 13.2, N, -1], ['tureen', -37, 13.2, N], ['oil', 21, 13.2, N, -1],          // the pass
+    ]);
     // the north-west corner, where the film starts: a stone counter under the window, the delivery behind the cheese crate
     big.add(GEO.box(23.4, 11.2, 6.3), { pos: [-88, 5.6, R.z0 + 3.2], c: 0x57483f, r: 0.95, tone: 0.1, jit: 0, mat: 'plaster' }); for (let i = 0; i < 24; i++) rd();
     blocks(big, (u, v, d) => [u, v, R.z0 + 6.55 + d], -100, -76, 0, 11.3, { rowH: 3.6, minW: 4, maxW: 7.5, pal: STONE, relief: 0.3, seed: 611 }); for (const s of [-1, 1]) blocks(big, (u, v, d) => [-88 + s * (12 + d), v, u], R.z0, R.z0 + 6.6, 0, 11.3, { rowH: 3.6, minW: 2.6, maxW: 4, pal: STONE, relief: 0.3, seed: 612 + s });
+    backing(big, (u, v, d) => [u, v, R.z0 + 6.55 + d], -100, -76, 0, 11.3, () => true, 4); for (const s of [-1, 1]) backing(big, (u, v, d) => [-88 + s * (12 + d), v, u], R.z0, R.z0 + 6.6, 0, 11.3, () => true, 3.3);          // (the mortar between them, in cells: lit where the light falls, not only at its corners)
     big.boards(-101, -75, R.z0, R.z0 + 7.6, 12.6, { pal: BLOCK, rows: 3, rd: rng(6023), cuts: 2, th: 1.25, r: 0.42, lip: [0, 1, 1, 1] });
     pot(sm, -96, 12.6, R.z0 + 3.6, 2.4, 3.2); dress(sm, [-92, R.z0 + 3.2], [-80, R.z0 + 3.2], 12.6, 2.6); basilPot(sm, fo, -78, 12.6, R.z0 + 3.6, 0.8, rd); basilPot(sm, fo, -92, 19.7, R.z0 - 1.2, 0.7, rd);
     crate(big, -107.3, 0, -71.5, 7, 4.5, 8, 0.1, null); crate(sm, -107, 4.5, -71.8, 6.2, 4, 6.6, -0.12); sack(sm, -106, 0, -77, 1.0, 0.3); sack(sm, -102.6, 0, -76.6, 0.9, -0.5); sack(sm, -104.6, 4.6, -77, 0.8, 1.2);

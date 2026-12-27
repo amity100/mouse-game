@@ -60,7 +60,19 @@ const meta = { name: place, meshes: {}, maps: [], probe: null }, V = f32('vtx.f3
     const fix = []; for (const [i, s] of nb) { if (s.size < 3) continue; const y = lum(i); if (y < 0.06) continue; const ys = [...s].map(lum).sort((a, b) => b - a), top = (ys[1] + ys[Math.min(2, ys.length - 1)]) / 2; if (y > top * 2.1 + 0.05) fix.push([i, (top * 1.5 + 0.05) / y]); }
     for (const [i, k] of fix) for (let c = 0; c < 3; c++) V[i * 4 + c] *= k; calmed += fix.length;
   }
-  console.log('calmed ' + calmed + ' corners'); }
+  // ... and far from every lamp a wall is evenly lit: what only a few corners get through a gap between two houses is spread away, too (its cells are 5 - 10 units wide: such a corner is a whole orange diamond)
+  const CELL = 12, R2 = 13 * 13; let spread = 0;
+  for (const m of list) {
+    if (m.tri) continue; const ids = [...new Set(m.idx)], H = new Map(), key = (x, y, z) => Math.floor(x / CELL) * 73856093 ^ Math.floor(y / CELL) * 19349663 ^ Math.floor(z / CELL) * 83492791;
+    for (const i of ids) { const k = key(pts[i * 6], pts[i * 6 + 1], pts[i * 6 + 2]); let h = H.get(k); if (!h) H.set(k, h = []); h.push(i); }
+    const fix = []; for (const i of ids) {
+      const y = lum(i); if (y < 0.1) continue; const x0 = pts[i * 6], y0 = pts[i * 6 + 1], z0 = pts[i * 6 + 2]; let near = 1e9; for (const l of lights) { const d = (l.p[0] - x0) ** 2 + (l.p[1] - y0) ** 2 + (l.p[2] - z0) ** 2; if (d < near) near = d; } const far = Math.min(1, Math.max(0, (Math.sqrt(near) - 13) / 9)); if (far <= 0) continue;
+      const ys = [], nx = pts[i * 6 + 3], ny = pts[i * 6 + 4], nz = pts[i * 6 + 5], nl = nx * nx + ny * ny + nz * nz; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of H.get(key(x0 + a * CELL, y0 + b * CELL, z0 + c * CELL)) || []) { const d = (pts[j * 6] - x0) ** 2 + (pts[j * 6 + 1] - y0) ** 2 + (pts[j * 6 + 2] - z0) ** 2; if (d < 0.6 || d > R2) continue; const mx = pts[j * 6 + 3], my = pts[j * 6 + 4], mz = pts[j * 6 + 5]; if (nx * mx + ny * my + nz * mz < 0.86 * Math.sqrt(nl * (mx * mx + my * my + mz * mz))) continue; ys.push(lum(j)); }
+      if (ys.length < 6) continue; ys.sort((a, b) => a - b); const md = ys[ys.length >> 1], top = md * 1.45 + 0.04; if (y > top) fix.push([i, 1 + (top / y - 1) * far]);
+    }
+    for (const [i, k] of fix) for (let c = 0; c < 3; c++) V[i * 4 + c] *= k; spread += fix.length;
+  }
+  console.log('calmed ' + calmed + ' corners, spread ' + spread); }
 let hist = [];
 for (const m of list) {
   const n = m.idx.length, b = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const o = m.idx[i] * 4, c = conv(V[o], V[o + 1], V[o + 2]); b[i * 4] = lg(c[0]); b[i * 4 + 1] = lg(c[1]); b[i * 4 + 2] = lg(c[2]); b[i * 4 + 3] = Math.round(Math.min(1, V[o + 3]) * 31) * 8; if (!(i % 97)) hist.push(c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11); }

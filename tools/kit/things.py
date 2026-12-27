@@ -30,7 +30,7 @@ def tureen():
     """a green glazed pot with a band of golden leaves, and its lid"""
     o = cut(lathe([(0, 0), (1.7, 0), (2.1, .3), (2.25, 1.1), (2.25, 2.3), (2.4, 2.5), (2.36, 2.66)], 36, 24), 200, .015, 1.2, 44); l = cut(lathe([(2.42, 2.62), (2.5, 2.78), (2.1, 3.2), (1.3, 3.62), (.4, 3.8), (.3, 3.95)], 34, 22), 130, .015, 1.2, 45); g = [];
     for i in range(16): a = i / 16 * TAU; q = 1 if i % 2 else -1; b = A([np.sin(a), 0, np.cos(a)]) * 2.285; t = A([np.cos(a), 0, -np.sin(a)]); m = b + [0, 1.65, 0]; g.append((A([m - t * .42 - [0, q * .32, 0], m + t * .05 - [0, q * .22, 0] + b * .012, m + t * .42 + [0, q * .32, 0], m - t * .05 + [0, q * .22, 0] + b * .012]), A([(0, 1, 2), (0, 2, 3)]) if q > 0 else A([(0, 2, 1), (0, 3, 2)])))
-    return [P(o, 'glaze', 0x1f4a34, 0x3f7a52, tone=.1, r=.16, uv='round'), P(l, 'glaze', 0x24523a, 0x4a8a5e, tone=.1, r=.16, uv='round'), P(join(g), 'glaze', 0xd89a3a, tone=.14, r=.3, two=True, ao=.3), brass(cut(ball(.42, (1, 1, 1), 12), 50)), *[brass(tube([(np.sin(a) * 2.27, y, np.cos(a) * 2.27) for a in np.linspace(0, TAU, 23)], .06, 3, close=False)) for y in (1.05, 2.25)], *[P(loop((s * 2.25, 1.9, 0), (s, 0, 0), 1.3, .55, .14, 4, 7), 'glaze', 0x2a5a40, r=.2) for s in (1, -1)]]
+    return [P(o, 'glaze', 0x2a4e3e, 0x5c8a68, tone=.12, r=.16, uv='round'), P(l, 'glaze', 0x335c48, 0x74a07a, tone=.12, r=.16, uv='round'), P(join(g), 'glaze', 0xe0a070, tone=.14, r=.3, two=True, ao=.3), P(lathe([(.62, 3.72), (.34, 3.86), (.3, 4.12), (.44, 4.24)], 8), 'glaze', 0x35604a, 0x5a8a66, r=.18), brass(lathe([(.3, 4.2), (.62, 4.34), (.68, 4.6), (.46, 4.84), (0, 4.9)], 9)), *[brass(tube([(np.sin(a) * 2.27, y, np.cos(a) * 2.27) for a in np.linspace(0, TAU, 23)], .06, 3, close=False)) for y in (1.05, 2.25)], *[P(loop((s * 2.25, 1.9, 0), (s, 0, 0), 1.3, .55, .14, 4, 7), 'glaze', 0x2a5a40, r=.2) for s in (1, -1)]]
 @thing('bracket')
 def bracket():
     """what a wall lantern hangs from: the hook (the lantern's ring) at 0, the wall at z -1.8"""
@@ -380,7 +380,7 @@ def calyx(y, r, n=6, L=1.0, seed=0, c=0x2f6a1e, stem=True):
     return q + ([P(tube(spline([(0, y - .05, 0), (.03, y + .25 * L, .02), (.16 * L, y + .6 * L, .05)], 5), [.1, .08, .075, .08, .1], 5), 'leaf', 0x4a7a28, r=.6, uv='box', ao=0)] if stem else [])
 def tomshape(v): a = np.arctan2(v[:, 0], v[:, 2]); q = np.hypot(v[:, 0], v[:, 2]); k = 1 + .055 * np.cos(a * 5) * q; return np.stack([v[:, 0] * k, v[:, 1] * .84 - .26 * np.exp(-(q / .32) ** 2) * (v[:, 1] > 0) + .84, v[:, 2] * k], -1)
 @thing('tomato')
-def tomato(): return [P(lump(1.0, n=190, amp=.02, form=tomshape, seed=60), 'skin', 0xb0140c, 0xe8321c, tone=.13, soft=.22, r=.16, uv='round'), *calyx(1.46, 1, 6, .85, 3)]
+def tomato(): return [P(lump(1.0, n=130, amp=.03, form=tomshape, seed=60), 'skin', 0xa8120c, 0xf03a20, tone=.2, soft=.1, r=.15, uv='round'), *calyx(1.46, 1, 6, .95, 3)]
 @thing('tomatoS')
 def tomatoS():
     """one of many (in a basket)"""
@@ -389,13 +389,28 @@ def tomatoS():
 def tomatoes():
     """five on the vine"""
     o = []; Q = [((-1.6, 0, .3), 1.0, .3), ((.3, 0, .9), 1.1, 1.2), ((1.9, 0, -.2), .95, 2.5), ((-.5, .05, -1.1), .95, 4), ((1.1, 1.2, -.5), .8, 5)]
-    for i, (p, s, a) in enumerate(Q): o += placed([P(lump(1.0, n=130, amp=.02, form=tomshape, seed=61 + i), 'skin', [0xb0140c, 0xa8100c, 0xc02410][i % 3], [0xe8321c, 0xe02c18, 0xf0482a][i % 3], tone=.13, soft=.22, r=.16, uv='round'), *calyx(1.46, 1, 5, .9, 3 + i, stem=False)], p, (.12 * np.sin(a), a, .12 * np.cos(a)), s)
+    for i, (p, s, a) in enumerate(Q): o += placed([P(lump(1.0, n=112, amp=.03, form=tomshape, seed=61 + i), 'skin', [0xa8120c, 0xa00e0a, 0xb81e10][i % 3], [0xf03a20, 0xe8321c, 0xf4502e][i % 3], tone=.2, soft=.1, r=.15, uv='round'), *calyx(1.46, 1, 5, .9, 3 + i, stem=False)], p, (.12 * np.sin(a), a, .12 * np.cos(a)), s)
     st = [[(-2.6, 2.5, .3), (-1.4, 2.1, .2), (.1, 2.35, .2), (1.4, 2.6, -.3), (2.4, 2.3, -.4)], [(-1.6, 1.4, .3), (-1.5, 1.8, .3), (-1.2, 2.1, .2)], [(.3, 1.55, .9), (.3, 2, .6), (.2, 2.35, .2)], [(1.8, 1.35, -.2), (1.8, 1.9, -.2), (1.5, 2.55, -.3)], [(-.5, 1.4, -1.1), (-.4, 1.9, -.6), (-.2, 2.3, .1)]]; o.append(P(join([tube(spline(p, 7), .12, 5) for p in st]), 'leaf', 0x4a7a28, 0x7aa83c, r=.6, uv='box', ao=.4)); return o
+def bulb(rings, seg, bend=(0, 0), rib=0.0, cl=7, seed=0, amp=.012):
+    """an onion or a garlic: rings [(radius, y, how much of the ribs)], upright panels from the root to the tip, the neck leaning over by bend. -> v, f, the angle of every corner, its ring"""
+    rs = np.random.default_rng(seed); a = np.arange(seg) / seg * TAU + .2; v, an, rg = [], [], []; top = rings[-1][1]; y0 = max(q[1] for q in rings if q[0] > .5)
+    for i, t in enumerate(a):
+        for j, (r, y, k) in enumerate(rings):
+            q = r * (1 - rib * k * (1 - np.abs(np.cos(t * cl / 2)))) * (1 + rs.normal(0, amp)); b = np.clip((y - y0) / (top - y0), 0, 1) ** 1.6; v.append((np.sin(t) * q + bend[0] * b, y, np.cos(t) * q + bend[1] * b)); an.append(t); rg.append(j)
+    return A(v), quads(seg, len(rings), wrap=True), A(an), A(rg)
 @thing('onion')
-def onion(): v = lump(1.0, n=120, amp=.012, seed=70, form=lambda v: np.stack([v[:, 0], v[:, 1] * .86 + .9 + .9 * np.exp(-(np.hypot(v[:, 0], v[:, 2]) / .20) ** 2) * (v[:, 1] > 0), v[:, 2]], -1)); return [P(v, 'skin', 0x7a1f4e, 0xb85a86, tone=.12, soft=.25, r=.24, uv='round'), P(join([tube([(0, .1, 0), (np.sin(a) * .2, -.04, np.cos(a) * .2)], [.05, .01], 3) for a in np.arange(7)]), 'brush', 0xd0b890, r=.9, ao=0)]
+def onion():
+    """a red onion: upright panels, streaked from the root to the dry tip"""
+    R = [(.1, .02, 0), (.5, .06, 0), (.93, .36, 0), (1.08, .78, 0), (1.0, 1.16, 0), (.68, 1.48, 0), (.3, 1.68, 0), (.17, 1.9, 0), (.13, 2.25, 0), (.03, 2.42, 0)]; seg = 15; v, f, an, rg = bulb(R, seg, (.22, .08), seed=70); rs = np.random.default_rng(7)
+    st = rs.random(seg); k = A([st[int(round((t - .2) / TAU * seg)) % seg] for t in an]); lo, hi, dry, pale = lin(0x5c0f42), lin(0xb23c86), lin(0xb87a48), lin(0xe0a0b8); y = v[:, 1]; c = lo + (hi - lo) * np.clip(k * .75 + ss(.2, 1.4, y) * .45, 0, 1)[:, None]; c = c + (pale - c) * (ss(.7, 1.0, k) * ss(.3, 1.0, y) * .4)[:, None]; c = c + (dry - c) * (ss(1.55, 1.85, y) * .9)[:, None]; c = c + (lin(0x8a5a34) - c) * (ss(.14, .02, y) * .8)[:, None]
+    return [P((v, f), 'skin', 0xffffff, tone=.13, soft=.12, r=.2, uv='round', col=c[f]), P(join([tube([(0, .1, 0), (np.sin(a) * .2, -.04, np.cos(a) * .2)], .04, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
 def clove(v): a = np.arctan2(v[:, 0], v[:, 2]); q = np.hypot(v[:, 0], v[:, 2]); k = 1 + .10 * np.abs(np.cos(a * 3.5)) * q - .08; return np.stack([v[:, 0] * k, v[:, 1] * .78 + .8 + 1.0 * np.exp(-(q / .23) ** 2) * (v[:, 1] > 0), v[:, 2] * k], -1)
 @thing('garlic')
-def garlic(): return [P(lump(1.0, n=150, amp=.012, seed=71, form=clove), 'skin', 0xe0c6a8, 0xfff4e2, tone=.09, soft=.2, r=.4, uv='round')]
+def garlic():
+    """a whole head: seven cloves standing round the thick dry stalk, cream with a breath of purple, the grooves between them in shadow"""
+    R = [(.2, .02, 0), (.7, .06, .4), (1.02, .34, 1), (1.1, .7, 1.1), (.98, 1.06, 1), (.68, 1.38, .9), (.36, 1.64, .5), (.24, 1.95, .1), (.2, 2.35, 0), (.23, 2.7, 0)]; seg, cl = 21, 7; v, f, an, rg = bulb(R, seg, (.3, -.12), rib=.17, cl=cl, seed=71, amp=.014)
+    g = np.abs(np.cos(an * cl / 2)); y = v[:, 1]; cream, deep, straw, pur = lin(0xfff0d8), lin(0xb88458), lin(0xd8b078), lin(0xc08a96); c = deep + (cream - deep) * np.clip(ss(0, .45, g) * .85 + .15 + ss(1.4, 1.7, y), 0, 1)[:, None]; c = c + (pur - c) * (ss(.9, .1, y) * ss(.4, .9, np.sin(an * 2.3) * .5 + .5) * .35)[:, None]; c = c + (straw - c) * (ss(1.7, 2.5, y) * .75)[:, None]; c = c + (lin(0x9a7048) - c) * (ss(.1, .02, y) * .7)[:, None]
+    return [P((v, f), 'skin', 0xffffff, tone=.07, soft=.1, r=.42, uv='round', col=c[f]), P(join([tube([(0, .1, 0), (np.sin(a) * .26, -.03, np.cos(a) * .26)], .05, 3) for a in np.arange(5) * 1.257]), 'sack', 0xb08a58, r=.9)]
 @thing('braid')
 def braid():
     """a string of garlic, hanging from 0 to -8.6"""
@@ -424,7 +439,8 @@ def grapes():
 @thing('olives')
 def olives():
     """a few that rolled on the floor"""
-    rs = np.random.default_rng(34); B = ball(.42, (1, .92, 1.18), 10); return [P(join([move(B, (x, .38, z), (0, rs.random() * 6, 0)) for x, z in ((0, 0), (1.3, .5), (.6, 1.7), (-1.1, 1.0))]), 'skin', 0x5a6a14, 0xa8b83a, tone=.12, soft=.2, r=.18)]
+    rs = np.random.default_rng(34); B = ball(.46, (1, .92, 1.2), 11); H = move(lathe([(0, .02), (.13, 0), (.15, -.05)], 6), (0, 0, .545), (PI / 2, 0, 0)); T = [((x, .4, z), (rs.normal(0, .2), rs.random() * 6, 0)) for x, z in ((0, 0), (1.3, .5), (.6, 1.7), (-1.1, 1.0))]
+    return [P(join([move(B, *t) for t in T]), 'skin', 0x54600e, 0xb4b030, tone=.16, soft=.12, r=.14), P(join([move(H, *t) for t in T]), 'plain', 0x1c1808, tone=.1, r=.5, two=True)]
 @thing('bread')
 def bread():
     """a round country loaf with a cross cut into it, 4.6 across"""
