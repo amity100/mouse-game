@@ -541,14 +541,22 @@ def loaf():
 def holes(m, pts, seed=0):
     for p, r in pts: m = boolean(m, move(ball(r, (1, 1, 1), 10), p))
     return m
+def inhole(m, pts):
+    """which of its faces are the inside of one of those holes"""
+    q = m[0][m[1]]; mid = q.mean(1); n = nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); o = np.zeros(len(q), bool)
+    for p, r in pts: d = A(p) - mid; l = np.linalg.norm(d, axis=1); o |= (l < r * 1.06) & ((n * d).sum(1) > .3 * l)
+    return o
+def hollow(m):
+    """the inside of a cheese's hole: never black - the light comes through the cheese and leaves it a deep orange"""
+    return P(m, 'skin', 0xb85a14, 0xd87a24, tone=.12, soft=.1, r=.6, e=.16, ao=.5)
 @thing('cheese')
 def cheese():
     """a wedge: the point at 0, the rind at x 5, 3 high"""
     L, H, a = 5.0, 3.0, .52; n = 9; v, f = [], []; ys = np.linspace(0, H, 4); X = np.linspace(.12, L, 7)
     g = np.stack(np.meshgrid(X, ys, np.linspace(-1, 1, 7), indexing='ij'), -1); hx = lambda q: np.stack([q[..., 0] * np.cos(q[..., 2] * a * (q[..., 0] / L)), q[..., 1], q[..., 0] * np.sin(q[..., 2] * a)], -1); S = []
     for ax, ix in ((0, 0), (0, -1), (1, 0), (1, -1), (2, 0), (2, -1)): q = np.take(g, ix, axis=ax); S.append((hx(q).reshape(-1, 3), quads(q.shape[0], q.shape[1])))
-    m = fix(*weld(*join(S), 1e-4)); m = (m[0] + noise3(m[0], .8, 5) * .05, m[1]); w = lambda x, s: (x, 1.0, s * x * np.sin(a)); m = holes(m, [((2.0, 1.1, 2.0 * np.sin(a) * 1.02), .36), ((3.3, 2.0, 3.3 * np.sin(a) * 1.0), .5), ((4.2, .9, 4.2 * np.sin(a)), .38), ((1.3, 2.2, 1.3 * np.sin(a)), .24), ((2.3, 2.1, -2.3 * np.sin(a)), .42), ((3.7, 1.1, -3.7 * np.sin(a)), .52), ((1.5, .9, -1.5 * np.sin(a)), .28), ((3.0, 3.0, .3), .46), ((4.0, 3.02, -.9), .34), ((2.0, 3.0, -.3), .26), ((4.2, 3.0, 1.0), .24)]); m = cut(m, 300, 0, 1, 76); q = m[0][m[1]]; mid = q.mean(1); nn = nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); rad = np.hypot(mid[:, 0], mid[:, 2]); rind = (rad > L * .955) & (np.hypot(nn[:, 0], nn[:, 2]) > .8)
-    c = mix(0xf2b04e, 0xffdc9c, ss(.0, 1, mid[:, 1] / H)); dep = np.zeros(len(m[1])); col = np.repeat(np.where(rind[:, None], lin(0xc07a2a), c)[:, None], 3, 1); v, f = m; pp = lambda k, mat, r, tn: P((v, f[k]), mat, 0xffffff, tone=tn, soft=.10, r=r, col=col[k], ao=1.1); return [pp(~rind, 'skin', .5, .06), pp(rind, 'cheese', .7, .1)]
+    m = fix(*weld(*join(S), 1e-4)); m = (m[0] + noise3(m[0], .8, 5) * .05, m[1]); w = lambda x, s: (x, 1.0, s * x * np.sin(a)); HO = [((2.0, 1.1, 2.0 * np.sin(a) * 1.02), .36), ((3.3, 2.0, 3.3 * np.sin(a) * 1.0), .5), ((4.2, .9, 4.2 * np.sin(a)), .38), ((1.3, 2.2, 1.3 * np.sin(a)), .24), ((2.3, 2.1, -2.3 * np.sin(a)), .42), ((3.7, 1.1, -3.7 * np.sin(a)), .52), ((1.5, .9, -1.5 * np.sin(a)), .28), ((3.0, 3.0, .3), .46), ((4.0, 3.02, -.9), .34), ((2.0, 3.0, -.3), .26), ((4.2, 3.0, 1.0), .24)]; m = holes(m, HO); m = cut(m, 300, 0, 1, 76); ho = inhole(m, HO); q = m[0][m[1]]; mid = q.mean(1); nn = nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); rad = np.hypot(mid[:, 0], mid[:, 2]); rind = (rad > L * .955) & (np.hypot(nn[:, 0], nn[:, 2]) > .8)
+    c = mix(0xf2b04e, 0xffdc9c, ss(.0, 1, mid[:, 1] / H)); dep = np.zeros(len(m[1])); col = np.repeat(np.where(rind[:, None], lin(0xc07a2a), c)[:, None], 3, 1); v, f = m; pp = lambda k, mat, r, tn: P((v, f[k]), mat, 0xffffff, tone=tn, soft=.10, r=r, col=col[k], ao=1.1); return [pp(~rind & ~ho, 'skin', .5, .06), pp(rind & ~ho, 'cheese', .7, .1), hollow((v, f[ho]))]
 @thing('cheesewheel')
 def cheesewheel(): return [P(cut(lathe([(0, 0), (2.7, 0), (2.95, .3), (3.0, 1.0), (2.9, 1.7), (2.6, 1.95), (0, 2.0)], 34, 24), 170, .035, .9, 77), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
 @thing('cheesewheelcut')
@@ -556,9 +564,9 @@ def cheesewheelcut():
     """a wheel of cheese, 3 in radius, 2 high, a piece (a third) cut out of it towards +z: pale and full of holes inside"""
     a = 1.0; m = fix(*lathe([(0, 0), (2.7, 0), (2.95, .3), (3.0, 1.0), (2.9, 1.7), (2.6, 1.95), (0, 2.0)], 40, 14)); R = 4.2
     q = A([(0, -1, .0), (R * np.sin(a), -1, R * np.cos(a)), (0, -1, R * 1.2), (-R * np.sin(a), -1, R * np.cos(a))]); w = (np.concatenate([q, q + [0, 4, 0]]), A([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]))
-    m = boolean(m, w); n1, n2 = A([np.cos(a), 0, -np.sin(a)]), A([-np.cos(a), 0, -np.sin(a)]); at = lambda s, r, y: (s * r * np.sin(a), y, r * np.cos(a))
-    m = holes(m, [(at(1, .9, 1.2), .26), (at(1, 1.6, .7), .34), (at(1, 2.2, 1.35), .28), (at(-1, 1.0, .7), .3), (at(-1, 1.7, 1.3), .34), (at(-1, 2.3, .65), .24), (at(1, 2.45, .5), .16)]); m = cut(m, 260, 0, 1, 79); q = m[0][m[1]]; mid = q.mean(1); ins = (np.abs(mid @ n1) < .36) & (mid[:, 0] > -.05) | (np.abs(mid @ n2) < .36) & (mid[:, 0] < .05); ins &= (np.hypot(mid[:, 0], mid[:, 2]) < 2.86) & (mid[:, 1] > .06) & (mid[:, 1] < 1.93)
-    v, f = m; return [P((v, f[ins]), 'skin', 0xf2b04e, 0xffdc9c, tone=.07, soft=.1, r=.5), P((v, f[~ins]), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
+    m = boolean(m, fix(*w)); n1, n2 = A([np.cos(a), 0, -np.sin(a)]), A([-np.cos(a), 0, -np.sin(a)]); at = lambda s, r, y: (s * r * np.sin(a), y, r * np.cos(a))
+    HO = [(at(1, .9, 1.2), .26), (at(1, 1.6, .7), .34), (at(1, 2.2, 1.35), .28), (at(-1, 1.0, .7), .3), (at(-1, 1.7, 1.3), .34), (at(-1, 2.3, .65), .24), (at(1, 2.45, .5), .16)]; m = holes(m, HO); m = cut(m, 260, 0, 1, 79); ho = inhole(m, HO); q = m[0][m[1]]; mid = q.mean(1); ins = (np.abs(mid @ n1) < .36) & (mid[:, 0] > -.05) | (np.abs(mid @ n2) < .36) & (mid[:, 0] < .05); ins &= (np.hypot(mid[:, 0], mid[:, 2]) < 2.86) & (mid[:, 1] > .06) & (mid[:, 1] < 1.93)
+    v, f = m; return [P((v, f[ins & ~ho]), 'skin', 0xf2b04e, 0xffdc9c, tone=.07, soft=.1, r=.5), hollow((v, f[ho])), P((v, f[~ins & ~ho]), 'cheese', 0xb8762a, 0xe0ac4c, tone=.1, soft=.16, r=.6, uv='round')]
 @thing('choppingboard')
 def choppingboard():
     """a thick old board with a handle and a hole in it, 5.6 along x (the handle goes on to x 4.6), 3.6 deep, its top at .42"""
@@ -604,6 +612,21 @@ def icoball(r, at, n=1, sq=1.0, turn=0.0):
     f = A([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
     for _ in range(n): t = v[f]; m = nrm((t + np.roll(t, -1, 1)) / 2); a, b, c = t[:, 0], t[:, 1], t[:, 2]; d, e, h = m[:, 0], m[:, 1], m[:, 2]; q = np.stack([a, d, h, d, b, e, h, e, c, d, e, h], 1).reshape(-1, 3); v, f = weld(q, np.arange(len(q)).reshape(-1, 3))
     return move((v * r * [1, sq, 1], f), at, (.4 * turn, turn, .3 * turn))
+@thing('cane')
+def cane():
+    """an old man's walking stick lying along x on y 0, 12.5 long: honey-coloured chestnut, a little crooked, with the knots where the twigs were cut; its handle bent round at +x (flat on the floor, towards +z), a brass collar, a rubber foot at -x"""
+    R = 1.12; S = [(x, .06 * np.sin(x * .9 + 1) + .03 * np.sin(x * 2.3)) for x in np.linspace(-6.0, 4.6, 27)]; B = [(5.35 + np.sin(t) * R, R - np.cos(t) * R) for t in np.linspace(0, PI * 1.12, 15)]
+    sh = [(x, .36, z) for x, z in S] + [(4.95, .36, .01)] + [(x, .36, z) for x, z in B]; rr = np.concatenate([np.linspace(.295, .345, len(S)), [.35], np.linspace(.355, .385, len(B) - 3), [.385, .37, .30]])
+    v, f = tube(sh, rr, 11)
+    for x, t, k in ((-4.7, .9, .13), (-3.2, 2.5, .15), (-1.5, .3, .16), (.1, 1.9, .14), (1.7, .8, .17), (3.1, 2.7, .13), (-2.4, 4.0, .1), (.9, 4.4, .1)):
+        o = v - A([0, .36, 0]); d = np.maximum(0, np.cos(np.arctan2(o[:, 1], o[:, 2]) - t)) ** 3 * np.exp(-((v[:, 0] - x) / .2) ** 2) * k * (v[:, 0] < 4.6); g = nrm(o * [0, 1, 1]); v = v + g * d[:, None]
+    m = cut((v, f), 430, .008, 2, 98); q = m[0][m[1]]; x = q[..., 0]; knot = np.max([np.exp(-((x - a) / .24) ** 2) for a in (-4.7, -3.2, -1.5, .1, 1.7, 3.1)], 0)
+    c = mix(0xb06a2c, 0xf0bc74, ss(.04, .72, q[..., 1])); c = c * (1 - .26 * knot[..., None]) * (1 - .22 * ss(4.6, 6.4, x))[..., None]
+    ring = lambda x, r, w: brass(rot2(lathe([(r - .05, -w), (r, -w), (r + .05, 0), (r, w), (r - .05, w)], 14), x)); foot = rot2(lathe([(0, -.5), (.32, -.5), (.39, -.42), (.38, .2), (.34, .42), (.27, .42)], 12), -6.1)
+    return [P(m, 'wood', 0xffffff, tone=.12, soft=.12, r=.32, uv='box', tile=.45, col=c), ring(4.72, .41, .26), ring(4.28, .38, .07), ring(-5.52, .345, .1), P(foot, 'plain', 0x1c1614, 0x3a302c, tone=.12, r=.7)]
+def rot2(m, x):
+    """something turned round y, laid down along x at a stick's height"""
+    v = rot(m[0], (0, 0, -PI / 2)); return v + [x, .36, 0], m[1]
 @thing('foam')
 def foam():
     """a heap of suds, 1.5 across: round bubbles of every size, what is inside another one left out (tag 'smooth': shaded round, not facet by facet)"""

@@ -80,7 +80,7 @@ uniform vec2 res; uniform float time;
 uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed, veil;
 uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
 uniform float hueK; uniform vec3 shadowTint, highTint, flashColor, lift;
-uniform highp sampler3D tLut; uniform float lutK;
+uniform highp sampler3D tLut; uniform float lutK, halo;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 uniform vec2 uS, uPx; uniform float aa;      // uS: how much of tScene holds the picture (the resolution follows the device's speed); uPx: one pixel of it; aa: it is drawn smaller than the screen
 in vec2 vUv; out vec4 o;
@@ -138,7 +138,9 @@ void main(){
   }
   col = min(col, vec3(48.0));
   if (dof > 0.001) { vec4 b = texture(tDof, uv); col = mix(col, b.rgb, smoothstep(0.02, 0.55, b.a) * dof); }
-  { vec3 gl = texture(tBloom, uv).rgb * bloom; col = col / (1.0 + veil * max(gl.r - gl.b, 0.0) * vec3(1.0, 1.6, 6.0)) + gl; }          // (a warm glow over the blue of the night: added alone it turns lavender; so it also takes the blue away)
+  float hk = 0.0;
+  { vec3 gl = texture(tBloom, uv).rgb * bloom; col = col / (1.0 + veil * max(gl.r - gl.b, 0.0) * vec3(1.0, 1.6, 6.0)) + gl;
+    if (halo > 0.0) hk = halo * smoothstep(0.12, 0.6, dot(gl, vec3(0.2126, 0.7152, 0.0722)) / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)) * smoothstep(0.1, 0.4, (gl.r - gl.b) / max(gl.r, 1e-4)); }          // (a warm glow over the blue of the night: added alone it turns lavender; so it also takes the blue away. hk: ... and where a lamp's halo runs out into the sky the colour table gives its brightness only, not its hue: it would paint that grey violet, a ring round every bulb)
   col *= exposure;
   vec2 vd = d * vec2(mix(1.0, asp, 0.5), 1.0);
   float r2 = dot(vd, vd);
@@ -159,7 +161,7 @@ void main(){
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
   col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
-  if (lutK > 0.0) col = mix(col, texture(tLut, (col * vec3(textureSize(tLut, 0) - 1) + 0.5) / vec3(textureSize(tLut, 0))).rgb, lutK);          // the grade (src/engine/grade.js)
+  if (lutK > 0.0) { vec3 gr = texture(tLut, (col * vec3(textureSize(tLut, 0) - 1) + 0.5) / vec3(textureSize(tLut, 0))).rgb; if (hk > 0.0) gr = mix(gr, col * dot(gr, vec3(0.3, 0.59, 0.11)) / max(dot(col, vec3(0.3, 0.59, 0.11)), 1e-3), hk); col = mix(col, gr, lutK); }          // the grade (src/engine/grade.js)
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
   if (iris.z < 2.0) {
     float r = length((uv - iris.xy) * vec2(asp, 1.0));
@@ -277,7 +279,7 @@ export class Gfx {
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
       hueK: { value: 0.5 }, shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
-      iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, uS, uPx, uN, aa: { value: 0 }, enc: { value: 0 }, tLut: { value: lut('golden') }, lutK: { value: 1 },
+      iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, uS, uPx, uN, aa: { value: 0 }, enc: { value: 0 }, tLut: { value: lut('golden') }, lutK: { value: 1 }, halo: { value: 0 },
     });
     // the "look" the game animates every frame
     this.look = { bloom: 0.4, exposure: 0.94, vig: 0.62, grain: 0.028, sat: 1.12, contrast: 1.11, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
@@ -409,7 +411,7 @@ export class Gfx {
     u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash; u.speed.value = L.speed ?? 0; u.edge.value.set(L.edgeL ?? 0, L.edgeR ?? 0);
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
     u.hueK.value = L.hueK ?? 0.5; if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
-    u.lutK.value = L.lutK ?? 1; if (L.lut) u.tLut.value = lut(L.lut);
+    u.lutK.value = L.lutK ?? 1; u.halo.value = L.halo ?? 0; if (L.lut) u.tLut.value = lut(L.lut);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);
     this._draw(this.mFinal, null);
   }

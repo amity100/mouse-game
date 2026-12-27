@@ -79,7 +79,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   diffuseColor.rgb *= uTint * (1.0 + 2.0 * v * a) * vec3(1.0 + 0.9 * v * b, 1.0, 1.0 - 1.3 * v * b);
   diffuseColor.rgb *= 1.0 + 0.55 * hs;${cloth ? ' diffuseColor.rgb *= uCloak.rgb;' : ''}
   diffuseColor.rgb = mix(diffuseColor.rgb, uMess.rgb * (0.8 + 0.5 * vPbr.z), vPbr.y * 0.92); vFlour = clamp(vFlour + hs * 1.6 * vFlour * (1.0 - vFlour) * 2.0 - 0.35 * max(0.0, -hs) * vFlour, 0.0, 1.0);          // (flour lies on the hairs, not between them)
-  diffuseColor.rgb = mix(diffuseColor.rgb, uFlour.rgb * (0.86 + 0.2 * vPbr.z + 0.12 * hs), vFlour * 0.93);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uFlour.rgb * ${cloth ? 'vec3(1.0, 0.44, 0.52) * ' : ''}(0.86 + 0.2 * vPbr.z + 0.12 * hs), vFlour * ${cloth ? '0.42' : '0.93'});          // (on the scarf only dusted: it stays a scarf)
   diffuseColor.rgb *= 1.0 - uWetK * (0.2 + 0.28 * smoothstep(0.1, 0.4, vMisc.z)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(mix(mix(vPbr.x, 0.34, uWetK * 0.85), 0.3, vPbr.y), 1.0, vFlour), 0.25, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -110,6 +110,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = max(abs(dot(normalize(vSmoothN + 1e-5), vd)), (ndv - 0.1) * (1.0 - hair)), fw = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - hair) * (1.0 - skin)'}, gl0 = smoothstep(mix(uEdge.x, 0.86, fw), mix(uEdge.y, 1.0, fw), 1.0 - nds) * (1.0 - step(0.43, vMisc.z) * step(vMisc.z, 0.45)) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.008)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat18' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat20' + side + gloss + cloth;
   return m;
 }

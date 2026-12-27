@@ -187,7 +187,7 @@ if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run do
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 sn = normalize(vSmoothN); if (dot(sn, normal) < 0.0) sn = -sn; normal = normalize(mix(normal, sn, ${P ? 'vMisc.w > 0.5 ? mix(uFilm.w, mix(uLimb.x, uClose.w, CLOSE), LIMB) : mix(mix(uCloth.x, uClose.z, CLOSE), uLin.x, LINEN)' : 'uSoft'})); }${P ? ` if (vMisc.w < 0.5) normal = paintNormal(normal);
 lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;          // (along an outline the far side wins a few samples: lit as an inside - it faces up, to the lamp - it drew dotted white lines round every sleeve. So the inside of cloth takes the light of its outside)` : ''}`);
-    probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)', gain: P ? '1.0' : '0.0', star: P && !o.crowd ? '(uStar * mix(0.5, 1.0, max(vMisc.w, LINEN)))' : '',          // (his white coat and his face take it; the crimson apron stays deep)
+    probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)', gain: P ? '1.0' : '0.0', star: P && !o.crowd ? '(uStar * mix(0.5, 1.0, max(vMisc.w, LINEN)))' : '', card: 'uStar * vMisc.w',          // (his white coat and his face take it; the crimson apron stays deep)
       front: P ? 'uPale.w * vMisc.w' : '',
       fill: P ? 'mix(1.0, mix(2.2, uLimb.z, LIMB), vMisc.w)' : 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
       // skin: the red floor throws warm light up under chins and noses (uBounce); the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
@@ -213,6 +213,6 @@ lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;      
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl) * edge; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
 }` });
   };
-  m.customProgramCacheKey = () => 'facet13' + (o.side || 0) + (P ? 'p' : '') + (o.crowd ? 'c' : '');
+  m.customProgramCacheKey = () => 'facet15' + (o.side || 0) + (P ? 'p' : '') + (o.crowd ? 'c' : '');
   return m;
 }

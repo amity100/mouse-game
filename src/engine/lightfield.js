@@ -34,7 +34,9 @@ export const LF = {
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.55 },                             // how much harder than measured the light on people and things leans to its side: relief
-  uHero: { value: new THREE.Vector4(1.1, 0.72, 0.45, 0.2) }, uHeroK: { value: new THREE.Vector3(0, 1, 0) },          // the star's own lamp (colour x strength against the light around him, how far it wraps round him): beside the lens, on the side of the film's key - whoever the picture is about stands in the light (art/targets/p3, p5)
+  uHero: { value: new THREE.Vector4(1.1, 0.72, 0.45, 0.2) }, uHeroK: { value: new THREE.Vector3(0, 1, 0) },
+  uCard: { value: new THREE.Vector4(1.5, 0.72, 0.42, -0.1) }, uCardF: { value: new THREE.Vector2(0.3, 1.0) }, uCardK: { value: new THREE.Vector3(0, -1, 0) },          // ... and the white card below the lens that throws some of it back up: a face bent over a table under a hat is never a black mask
+           // the star's own lamp (colour x strength against the light around him, how far it wraps round him): beside the lens, on the side of the film's key - whoever the picture is about stands in the light (art/targets/p3, p5)
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
   uDarkL: { value: new THREE.Vector2(0.18, 0.62) },          // (black cloth: lifted where little light falls, let be where there is plenty)
   uFloorC: { value: new THREE.Vector4(1.25, 0.34, 0.2, 9) }, uFloorY: { value: 0 },          // what a red, polished floor throws back on legs, skirts and bellies (its colour, how high it reaches) and how high that floor lies
@@ -130,7 +132,7 @@ vec3 lfCopper(vec3 c, vec3 alb, float me) {
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec4 uHero; uniform vec3 uHeroK; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uLea; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uClothD; uniform vec2 uLin; uniform vec4 uLinP; uniform vec4 uCloP; uniform float uGreyH; uniform vec3 uClothW; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec4 uLimbD; uniform float uLimbU; uniform vec3 uLimbL; uniform vec4 uAdapt; uniform vec4 uPale; uniform vec4 uDeep; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
+centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec4 uHero; uniform vec3 uHeroK; uniform vec4 uCard; uniform vec2 uCardF; uniform vec3 uCardK; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uLea; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uClothD; uniform vec2 uLin; uniform vec4 uLinP; uniform vec4 uCloP; uniform float uGreyH; uniform vec3 uClothW; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec4 uLimbD; uniform float uLimbU; uniform vec3 uLimbL; uniform vec4 uAdapt; uniform vec4 uPale; uniform vec4 uDeep; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
 float lfFront = 1.0;          // (0: one looks at the inside of a surface)
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
@@ -160,7 +162,7 @@ export function probeLit(sh, o = {}) {
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);
-  ${o.star ? `E += (vL0 + 0.03) * uHero.rgb * ${o.star} * smoothstep(uHero.w, 0.95, dot(wn, uHeroK));` : ''}
+  ${o.star ? `E += (vL0 + 0.03) * uHero.rgb * ${o.star} * smoothstep(uHero.w, 0.95, dot(wn, uHeroK)); { float crd = ${o.card || o.star} * smoothstep(uCard.w, 0.95, dot(wn, uCardK)); E += (vL0 + 0.03) * uCard.rgb * crd * (1.0 - smoothstep(uCardF.x, uCardF.y, dot(E, vec3(0.3, 0.59, 0.11)) / (L0 + 0.03))); }` : ''}
   ${o.belly ? '' : floor}
   E = lfKnee(E) * mix(vec3(0.42, 0.38, 0.52), vec3(1.0), ao); keyC = lfKnee(keyC * 0.4) * 2.5;
   ${o.white ? `{ // white china is light in any shade: one sees it coming; and never burnt out: cream and sugar are painted in peach and lavender, only their lit edge is white (art/targets/p4: the chef's coat)

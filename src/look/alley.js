@@ -68,7 +68,7 @@ export const NIGHT = {
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.36, leafGlow: 0.14, curve: [0.5, 1.7, 1.15, 0.85],          // (pools of lamplight, blue night between them: LF.uSetCurve)
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.42, bloom: 0.42, veil: 2.5, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
+  grade: { ...MOOD.grade, lut: 'moon', halo: 1, exposure: 1.42, bloom: 0.42, veil: 2.5, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
@@ -363,7 +363,12 @@ export function buildAlleySet(game) {
   };
   const smokes = [];
   const aerial = (x, y, z, h = 16) => { far.add(GEO.cyl(0.18, 0.22, h, 4), { pos: [x, y + h / 2, z], ...GALV }); for (let i = 0; i < 4; i++) { const w = 8 - i * 1.5; far.add(GEO.box(w, 0.18, 0.18), { pos: [x, y + h - 1 - i * 1.6, z], rot: [0, 0.4, 0], ...GALV }); } far.add(GEO.box(0.18, 0.18, 6), { pos: [x, y + h - 3, z], rot: [0, 0.4, 0], ...GALV }); };
-  const dish = (x, y, z, yaw, r = 3.6) => { sm.add(GEO.lathe([[0, 0], [r * 0.5, 0.12], [r, 0.7]], 10), { pos: [x, y, z], rot: [PI / 2 - 0.5, yaw, 0], c: 0xd8d8dc, m: 0.3, r: 0.4, tone: 0.1 }); sm.add(GEO.cyl(0.2, 0.2, r * 1.2, 4), { pos: [x + Math.sin(yaw) * r * 0.55, y + 0.2, z + Math.cos(yaw) * r * 0.55], rot: [PI / 2 - 0.5, yaw, 0], ...GALV }); sm.add(GEO.cyl(0.3, 0.3, 4, 4), { pos: [x, y - 2.5, z], ...GALV }); };
+  const dish = (x, y, z, yaw, r = 3.6) => {          // a pressed tin bowl with a rim, its arm from the lower edge with the eye in front of it, a clamp and a post
+    const e = 0.62, k = 0.3, c = [x, y, z], ax = [Math.sin(yaw) * Math.cos(e), Math.sin(e), Math.cos(yaw) * Math.cos(e)], dn = [Math.sin(yaw) * Math.sin(e), -Math.cos(e), Math.cos(yaw) * Math.sin(e)], at = (a, d) => c.map((v, q) => v + ax[q] * a * r + dn[q] * d * r);
+    const rod = (a, b, w, o) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); sm.add(GEO.cyl(w, w, L, 5), { pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [Math.acos(d[1] / L), Math.atan2(d[0], d[2]), 0], ...o }); };
+    sm.add(GEO.lathe([[0, -0.16 * r], [r * 0.34, -0.13 * r], [r * 0.7, 0.02 * r], [r, 0.2 * r], [r * 1.03, 0.25 * r], [r * 0.97, 0.26 * r], [r * 0.66, 0.1 * r], [r * 0.32, -0.01 * r], [0, -0.04 * r]], 14), { pos: c, rot: [PI / 2 - e, yaw, 0], c: 0x8e8a92, m: 0.25, r: 0.42, tone: 0.12, mat: 'plain' });
+    rod(at(0.2, 0.98), at(0.98, 0.3), 0.13, GALV); rod(at(0.98, 0.3), at(0.8, 0.22), 0.34, { c: 0x5c5a66, r: 0.6, tone: 0.1, mat: 'plain' }); rod(at(0.1, 0), [x - ax[0] * r * k, y - 0.5, z - ax[2] * r * k], 0.3, GALV); sm.add(GEO.cyl(0.26, 0.3, 5.4, 6), { pos: [x - ax[0] * r * k, y - 2.4, z - ax[2] * r * k], ...GALV });
+  };
   /** a drainpipe down a wall from (u, top) to the ground, with collars, an offset at the cornice, a shoe at the foot */
   const drainpipe = (F, u, top, o = {}) => {
     const r = o.r ?? 1.25, mat = o.mat ?? GALV, m = F.map, d = r + 0.9, bot = o.bot ?? 0;

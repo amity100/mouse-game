@@ -32,17 +32,12 @@ export function handbag(b, x, z, { ry = 0, col = 0x6e1f2a, col2 = 0x93303c, scar
   b.pop();
 }
 
-/** AN OLD MAN'S WALKING STICK, slid off the table's edge where he hooked it: polished chestnut, a crook handle, a rubber foot.
- *  It lies flat on the tiles along its own x (len long, crook at +x) - lower than a crumb of his jump */
+/** AN OLD MAN'S WALKING STICK, slid off the table's edge where he hooked it: honey-coloured chestnut with the knots of its twigs, a
+ *  handle bent round, a brass collar, a rubber foot (modelled in tools/kit/things.py). It lies flat on the tiles along its own x (len
+ *  long, its handle at +x) - lower than a crumb of his jump, and pale enough to be read from afar as a bar across the dark tiles */
 export function cane(b, x, z, { ry = 0, len = 12.5 } = {}) {
-  // (v71: a sturdy old man's stick of honey-coloured chestnut - thick enough, and light enough against the dark tiles, to be read from
-  // a good way off as a thing lying across the way)
-  const W = { color: 0xc08a48, color2: 0xe0b070, rough: 0.3, tone: 0.18 }, r = 0.4;      // (v73: stouter and paler still - a bar of light wood across the dark tiles)
   b.push([x, 0, z], [0, ry, 0]);
-  b.fadd(F.cyl(r, r * 0.88, len, 7), { pos: [0, r, 0], rot: [0, 0, H2], ...W });                                       // the shaft
-  b.fadd(F.torus(0.95, r, 5, 10, Math.PI * 1.15), { pos: [len / 2, r, -0.95], rot: [H2, 0, -0.2], ...W });            // the crook, flat on the floor
-  b.fadd(F.cyl(r * 1.2, r * 1.2, 0.6, 7), { pos: [-len / 2 - 0.25, r * 1.1, 0], rot: [0, 0, H2], color: 0x161214, rough: 0.8, tone: 0.06 });      // the rubber foot
-  b.fadd(F.cyl(r * 1.12, r * 1.12, 0.42, 7), { pos: [len / 2 - 0.45, r, 0], rot: [0, 0, H2], ...GILT });               // the silver-gilt collar
+  b.put('cane', { scale: [len / 12.5, 1, 1], seed: 2 });
   b.fadd(F.cyl(1.1, 1.1, 0.02, 9), { pos: [0, 0.012, 0], scale: [len / 2.1, 1, 0.75], color: 0x140906, rough: 1, tone: 0 });      // (its shadow on the tiles)
   b.pop();
 }

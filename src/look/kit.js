@@ -21,18 +21,19 @@ export async function loadKit(url) {
       const q = new Int16Array(bytes.buffer, bytes.byteOffset + o, n * 9), pos = new Float32Array(n * 9), k = m.ext / 32767; for (let i = 0; i < n * 9; i++) pos[i] = q[i] * k; o += n * 18;
       const uv = new Int16Array(bytes.buffer.slice(bytes.byteOffset + o, bytes.byteOffset + o + n * 12)); o += n * 12;
       const col = new Float32Array(n * 9); for (let i = 0; i < n * 9; i++) { const v = bytes[o + i] / 255; col[i] = v * v * 2; } o += n * 9; o += (4 - (n * 39) % 4) % 4;
-      parts.push({ n, kind, r, m: me, e, tag, two: !!two, pos, uv, col, fl: null, nor: tag === 'smooth' ? rounded(pos, n) : null }); tris += n;
+      parts.push({ n, kind, r, m: me, e, tag, two: !!two, pos, uv, col, fl: null, nor: tag === 'smooth' ? rounded(pos, n) : tag === 'soft' ? rounded(pos, n, 0.86) : null }); tris += n;
     }
     KIT.set(name, { name, parts, tris, lo: m.lo, hi: m.hi });
   }
   return KIT;
 }
 
-/** the normals of a smooth piece (bubbles): every corner looks the way its neighbours do on the average */
-function rounded(P, n) {
+/** the normals of a smooth piece (bubbles): every corner looks the way its neighbours do on the average (mix: ... only so far: whipped cream still shows its facets, softly) */
+function rounded(P, n, mix = 1) {
   const at = new Map(), out = new Float32Array(n * 9), key = (i) => Math.round(P[i] * 500) + ',' + Math.round(P[i + 1] * 500) + ',' + Math.round(P[i + 2] * 500);
   for (let t = 0; t < n; t++) { const a = t * 9, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (let v = 0; v < 3; v++) { const k = key(a + v * 3), s = at.get(k); if (s) { s[0] += x; s[1] += y; s[2] += z; } else at.set(k, [x, y, z]); } }
   for (let i = 0; i < n * 3; i++) { const s = at.get(key(i * 3)), l = Math.hypot(...s) || 1; out[i * 3] = s[0] / l; out[i * 3 + 1] = s[1] / l; out[i * 3 + 2] = s[2] / l; }
+  if (mix < 1) for (let t = 0; t < n; t++) { const a = t * 9, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], f = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...f) || 1; for (let v = 0; v < 9; v += 3) { let q = 0; for (let c = 0; c < 3; c++) { out[a + v + c] = out[a + v + c] * mix + (f[c] / l) * (1 - mix); q += out[a + v + c] ** 2; } q = Math.sqrt(q) || 1; for (let c = 0; c < 3; c++) out[a + v + c] /= q; } }
   return out;
 }
 const _m = new THREE.Matrix4(), _c = new THREE.Color(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], _n = new THREE.Vector3(), hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };

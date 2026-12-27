@@ -307,8 +307,8 @@ export function buildDining(game, X = {}) {
   const lie = (o) => { const H = new Lying(game, PATH, o); if (H.root) { H.root.removeFromParent(); G.add(H.root); H.mesh = o.mesh; } return H; };
   const fm = (fn) => fmesh(fn, { shadow: true });
   // THE OLD MAN'S STICK: the old man at the first table on the right, calling for the waiter, had it hooked on the table's edge -
-  // it has slid off and lies out across the right half of the aisle, its crook by the cloth (over it - or round it on the left)
-  const CANE = lie({ type: 'cane', s: 72.2, kind: 'low', lanes: [0, 1], al: 1.5, lat: 5.65, yaw: 0.12, mesh: fm((b) => KIT.cane(b, 0, 0, { ry: PI })) });
+  // it has slid off and lies out across the right half of the aisle, its foot under the cloth, its handle in the middle of the way (over it - or round it on the left)
+  const CANE = lie({ type: 'cane', s: 72.2, kind: 'low', lanes: [0, 1], al: 1.5, lat: 5.65, yaw: 0.12, mesh: fm((b) => KIT.cane(b, 0, 0)) });
   // THE BALL: the little one's, from the long table ahead on the left - it comes rolling out into the way and stops on the middle lane
   const BALL = lie({ type: 'ball', s: 176.5, kind: 'lane', lanes: [0], al: 1.4, mesh: fm((b) => KIT.ball(b, 0, 0)),
     anim(tti) { const m = this.mesh; if (!m) return; const k = clamp((1.75 - tti) / 0.95), d = 22 * (1 - ease.outCubic(k)), wob = k >= 1 ? 0.06 * Math.sin(time * 6) * clamp(1 - (1.1 - tti) / 1.2) : 0;      // (it comes rolling in from under the tables on the left, slows, rocks to a stop)

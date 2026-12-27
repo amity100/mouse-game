@@ -93,7 +93,8 @@ export function buildCake(game, X) {
     // --- the cake: he is bringing it in, very slowly, both hands on the bar, his eyes on the top tier. And then he looks down
     const x = cartX(tC), mv = clamp((cartX(tC - 0.02) - x) / 0.02 / CT.v); if (once('push', cartX(tC) > CT.x0 + 0.02)) { trayMan.m.walkTo(CT.x - T.back, CT.z, { style: 'walk_elegant', time: Math.max(0.3, tC - CT.stop + 0.05), face: H2 }); trayMan.say('PERMESSO!', { key: 'perm', quiet: true }); }
     if (!ST.fright) { hl.set(x - T.len / 2 - 0.7, T.bar, CT.z - 1.6); hr.set(x - T.len / 2 - 0.7, T.bar, CT.z + 1.6); trayMan.m.handTo('L', hl, { rate: 12 }); trayMan.m.handTo('R', hr, { rate: 12 }); }
-    trayMan.look(tC < 1.25 ? rat : _w.set(x + 1.6, 16, CT.z)); if (once('fright', tC < 0.8)) { trayMan.m.handTo('L', null); trayMan.m.handTo('R', null); trayMan.play(['startle_back_b', 'startle_back', 'startle_a'], { fade: 0.15 }); trayMan.h.feel?.('fear', 1, 0.1); trayMan.say('NON NEL MIO CARRELLO!', { key: 'cart' }); au()?.sfx('skid', 0.6); }
+    trayMan.look(tC < 1.25 ? rat : _w.set(x + 1.6, 16, CT.z)); if (once('fright', tC < 0.8)) { trayMan.m.handTo('L', null); trayMan.m.handTo('R', null); trayMan.play(['startle_back_b', 'startle_back', 'startle_a'], { fade: 0.15 }); trayMan.h.feel?.('fear', 1, 0.1); trayMan.say('NON NEL MIO CARRELLO!', { key: 'cart', quiet: true });          // (heard, not written: the words would lie over the cake or over the way through)
+      au()?.sfx('skid', 0.6); }
     CT.mv = mv; cart.position.set(x, 0.05 * Math.abs(Math.sin(x * 4)) * mv, CT.z); { let y = 0; tiers.forEach((t, i) => { t.rotation.z = -0.012 * (i + 1) * Math.sin(s * 0.8) * mv + (tC < CT.stop ? 0.05 * (i + 1) * Math.exp(-3 * (CT.stop - tC)) * Math.sin((CT.stop - tC) * 15) : 0); }); }
     // --- the chef is right behind the lens the whole time
     if (once('v1', s > 7)) au()?.voice('chef', 'FERMATI!', 1.2, chefAt(s)); if (once('v2', s > 46)) au()?.voice('chef', 'TI PRENDO!', 1.3, chefAt(s));
@@ -165,7 +166,7 @@ export function buildCake(game, X) {
         for (let i = 0; i < 5; i++) g.fx.flour(62.3 + (i - 2) * 1.6, 4 + (i % 2) * 2, 25, 7, 8, [1, 0.97, 0.92]); chef.h.feel?.('calm', 1, 0.05);
       }
       // the two of them come down last, and stay standing
-      if (CK.fell) { if (pair.parent !== head) { head.updateWorldMatrix(true, false); head.add(pair); } const u = clamp((t - W.splat) / (W.two - W.splat)), b = Math.max(0, t - W.two), y = u < 1 ? lerp(9.5, 0, u * u) : 0.7 * Math.abs(Math.sin(b * 12)) * Math.exp(-7 * b); pair.position.set(0.1, P.HEADCAKE.top + y, -1.6); pair.rotation.set(P.HEADCAKE.tilt + 0.35 * (1 - u) + 0.12 * Math.exp(-5 * b) * Math.sin(b * 20), 0.2, 0.09 + 0.2 * Math.exp(-5 * b) * Math.sin(b * 15)); if (cue('two', t > W.two)) au()?.sfx('glass', 0.7); }
+      if (CK.fell) { if (pair.parent !== head) { head.updateWorldMatrix(true, false); head.add(pair); } const u = clamp((t - W.splat) / (W.two - W.splat)), b = Math.max(0, t - W.two), y = u < 1 ? lerp(9.5, 0, u * u) : 0.7 * Math.abs(Math.sin(b * 12)) * Math.exp(-7 * b); pair.position.set(P.HEADCAKE.x, P.HEADCAKE.top + y, P.HEADCAKE.z); pair.rotation.set(P.HEADCAKE.tilt + 0.35 * (1 - u) + 0.12 * Math.exp(-5 * b) * Math.sin(b * 20), 0.2, 0.09 + 0.2 * Math.exp(-5 * b) * Math.sin(b * 15)); if (cue('two', t > W.two)) au()?.sfx('glass', 0.7); }
       // --- two eyes. They find him
       if (cue('eyes', t > W.eyes)) { lidL.visible = lidR.visible = false; chef.h.feel?.('rage', 1, 0.3); head.updateWorldMatrix(true, false); for (const s of [-1, 1]) { _v.set(s * 0.85, 1.9, 2.4).applyMatrix4(head.matrixWorld); D.spawn('cream', _v, V(s * 3, 3, 5), V(3, 2, 1), { scale: 0.6 }); } }
       m.face.eye = t < W.grab ? null : t < W.splat ? 1.3 : t < W.eyes ? 0 : t < W.eyes + 0.12 ? 1.2 : t < W.eyes + 0.2 ? 0.1 : 1.35;
@@ -173,7 +174,7 @@ export function buildCake(game, X) {
       if (t > W.roar) m.face.mouth = 1; if (cue('go', t > W.off + 0.12)) au()?.sfx('scurry', 1);
       // --- the lens: down in the dark passage with him, looking back; it creeps in, and does not look away
       const k = ease.inOutCubic(clamp((t - 0.2) / 1.7)), k2 = smooth((t - W.two) / 0.9), wd = g.app.camera.aspect > 1 ? 1 : 0;          // (a wide screen is low: further back and wider open, so that the giant's whole head stays in the picture)
-      dir.free(lerp(61.2, 62.4, k), lerp(2.0, 2.7, k) - 0.3 * wd, lerp(44.5, 41.6, k) - 1.4 * k2 + 3.4 * wd * k, lerp(62.4, 63.7, k), lerp(8.6, 7.3, k) - 0.7 * k2 + wd * (0.4 + 1.6 * k), 22, wd ? lerp(82, 96, k) : lerp(47, 46, k), 0.02, 96); g.focusAt(63.5, 5, 28);
+      dir.free(lerp(61.2, 62.4, k), lerp(2.0, 2.7, k) - 0.3 * wd, lerp(44.5, wd ? 45 : 43.7, k) - (wd ? 1.4 : 0.8) * k2, lerp(62.4, 63.7, k), lerp(8.6, 7.3, k) - 0.7 * k2 + wd * (0.4 + 1.6 * k), 22, wd ? lerp(82, 96, k) : lerp(47, 46, k), 0.02, 96); g.focusAt(63.5, 5, 28);
     },
     onExit(g) { mouse.override = null; mouse.fear = 0; mouse.root.position.set(END.x, 0, END.z); chef.m.face.eye = null; if (!CK.fell) { CK.fell = true; for (const m of tiers) m.visible = false; wreck.visible = head.visible = true; berry.visible = false; } lidL.visible = lidR.visible = plug.visible = false; },
   });
