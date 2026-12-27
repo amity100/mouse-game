@@ -101,8 +101,8 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   // ---- dashes: flat strokes of a slightly lighter or darker paint, along the flow of the coat
   if (!lo) {
     S.name('strokes');
-    for (const t of scatter(body, (p, n) => box(Math.abs(p[0]), 0.07, 0.24) * box(p[1], 0.3, 0.66) * box(p[2], -0.05, 0.3) * box(n[1], -0.5, 1.1), 20, 0.06)) stroke(S, { ...t, d: flow(t.n), L: R.r(0.08, 0.13), W: R.r(0.009, 0.014), c: luck(mix(coatAt(t), R() < 0.6 ? C.dark : C.steel, 0.45), [R(), R()], 0.1, 0.3), tone: R() }, planes);
-    for (const t of scatter(body, (p) => box(Math.abs(p[0]), 0.03, 0.3) * box(p[1], 0.24, 0.72) * box(p[2], -0.58, -0.1), 26, 0.09)) stroke(S, { ...t, d: flow(t.n), L: R.r(0.09, 0.15), W: R.r(0.01, 0.016), c: luck(mix(coatAt(t), R() < 0.6 ? C.steel : C.dark, 0.3), [R(), R()], 0.08, 0.3), tone: R() }, planes);
-    for (const t of scatter(head, (p) => { const h = toHead(p); return box(Math.abs(h[0]), 0.09, 0.2) * box(h[1], -0.1, 0.09) * box(h[2], -0.16, 0.0); }, 10, 0.05)) stroke(S, { ...t, d: [0, -0.4, -1], L: R.r(0.055, 0.09), W: R.r(0.006, 0.009), c: luck(R() < 0.6 ? C.dark : C.sand, [R(), R()], 0.2, 0.3), tone: R() }, planes);
+    for (const t of scatter(body, (p, n) => box(Math.abs(p[0]), 0.07, 0.24) * box(p[1], 0.3, 0.66) * box(p[2], -0.05, 0.17) * box(n[1], -0.5, 1.1) * box(n[2], -1.2, 0.35, 0.2), 12, 0.09)) stroke(S, { ...t, d: flow(t.n), L: R.r(0.08, 0.12), W: R.r(0.012, 0.018), c: luck(mix(coatAt(t), R() < 0.5 ? C.dark : C.steel, 0.2), [R(), R()], 0.06, 0.2), tone: R() }, planes);
+    for (const t of scatter(body, (p) => box(Math.abs(p[0]), 0.03, 0.3) * box(p[1], 0.24, 0.72) * box(p[2], -0.58, -0.1), 26, 0.09)) stroke(S, { ...t, d: flow(t.n), L: R.r(0.09, 0.15), W: R.r(0.01, 0.016), c: luck(mix(coatAt(t), R() < 0.6 ? C.steel : C.dark, 0.24), [R(), R()], 0.07, 0.25), tone: R() }, planes);
+    for (const t of scatter(head, (p) => { const h = toHead(p); return box(Math.abs(h[0]), 0.09, 0.2) * box(h[1], -0.1, 0.09) * box(h[2], -0.16, 0.0); }, 10, 0.05)) stroke(S, { ...t, d: [0, -0.4, -1], L: R.r(0.055, 0.09), W: R.r(0.006, 0.009), c: luck(mix(coatAt(t), R() < 0.6 ? C.dark : C.sand, 0.35), [R(), R()], 0.1, 0.25), tone: R() }, planes);
   }
 }
