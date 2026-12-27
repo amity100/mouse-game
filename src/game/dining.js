@@ -77,7 +77,7 @@ export function buildDining(game, X = {}) {
     stA: add('stA', suit('handA', 0x3a4a3a, 0x2a2622, 0x1b1310, 0xcf9a78, 1.06, { headScale: 1.12 }), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     wDrop: add('wDrop', C.waiterS(), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     sit1: add('sit1', dress(0x6a2a5a, 0x5a224c, 0x23150e, 0xe6b494, 0.92), { seat: sit[0], vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }), sit2: add('sit2', suit('elder', 0x8a7a5a, 0x4a3a2c, 0xb4b1ac, 0xd9a58c, 0.98), { seat: sit[1], vis: [S_T1 - 2, 1e9] }),
-    stB: add('stB', suit('cookB', 0xe2d8c0, 0xb9ad92, 0x1b1310, 0xcc9773, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 20, 1e9] }),
+    stB: add('stB', suit('cookB', 0xe2d8c0, 0x857560, 0x1b1310, 0xcc9773, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 20, 1e9] }),
     stC: add('stC', suit('handB', 0x5a3a26, 0x2b2622, 0x8a3d14, 0xf5d0b6, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 30, 1e9] }),
     runL: add('runL', dress(0xe6dcc4, 0xd6ccb4, 0x8a5a2a, 0xf5d0b6, 0.94), { vis: [S_T1 - 2, 1e9] }),
     // (v40) the two who are on their feet at the long table's end when he comes out from under it: the panic shot's faces
@@ -96,7 +96,7 @@ export function buildDining(game, X = {}) {
   // (v71) the crockery of the crash: three volleys, each two plates on the two lanes it takes and a glass that bursts just off the way
   const flyers = [['plate', 0], ['plate', 2], ['glass', 1], ['plate', 1], ['plate', 3], ['glass', 0], ['plate', 2], ['plate', 0], ['glass', 1]].map(([kind, k], i) => ({ kind, i, w: (i / 3) | 0, j: i % 3, m: kind === 'plate' ? SET.dyn.plate(BX + i, 0, BZ, k) : SET.dyn.glass(BX + i, 0, BZ, !!k), p0: V(), p1: V(), pa: V(), dt: 0, done: false, had: false, off: V() }));
   // a little light under the long table (the baby is seen in there)
-  const LAMP = { x: 0, y: 0, z: 0, r: 15, c: [1.9, 1.35, 0.92] };
+  const LAMP = { x: 0, y: 0, z: 0, r: 15, c: [1.0, 0.72, 0.5] };
   const underL = { x: LT.x, y: 6, z: (LT.z0 + LT.z1) / 2, color: new THREE.Color(0xffc890), intensity: 0, base: 0, flicker: 0.04, seed: 3, next: 99, keep: true, group: 'dining' };
 
   // ================================================================== the dice (their own stream: nobody else's rolls move)

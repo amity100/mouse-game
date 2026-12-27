@@ -17,7 +17,7 @@ export const RAT = {
   uCoatS: { value: new THREE.Color(1.5, 0.74, 0.78) }, uCoatT: { value: new THREE.Color(1.0, 0.76, 1.32) }, uCoatL: { value: new THREE.Vector4(1.08, 0.82, 1.04, 0.78) },      // the colour of its shade, of the planes that look up, and of the ones in the light (how far the lamp's own colour is taken back)
   uGold: { value: new THREE.Vector4(1.0, 0.56, 0.24, 3.4) },       // the line of light round him: colour, strength
   uCoatK: { value: new THREE.Vector4(0.66, 0.15, 0.052, 0.045) },   // how light the whole coat is; and a breath of warm light where none falls: his darks are red-brown, never navy
-  uCloak: { value: new THREE.Vector4(0.44, 0.3, 0.62, 0.22) },     // the scarf: a deeper crimson than its paint; how much light comes through it
+  uCloak: { value: new THREE.Vector4(0.44, 0.3, 0.62, 0.09) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uSkinR: { value: new THREE.Vector4(0.68, 1.6, 1.2, 0.8) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
 if (typeof window !== 'undefined') window.__RAT = RAT;          // (for trials: tools/lab)
@@ -64,7 +64,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
 { vec3 sn = normalize(vSmoothN + 1e-5); float fur = smoothstep(0.8, 0.95, vMisc.z); if (dot(sn, normal) < 0.0 && fur < 0.5) sn = -sn; normal = normalize(mix(normal, sn, max(${cloth ? '0.34' : 'mix(uCoat.w, 0.34, vMisc.w)'}, fur * 0.86))); }          // (a blade of fur is lit like the coat it grows from: only its edge shows)`);
     probeLit(sh, { ao: 'vMisc.x', belly: '0.7', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
       paint: `{ float le = max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4);
-  ${cloth ? 'E = le * mix(uShade, E / le, mix(uKeep.x, uKeep.y, lit)) * exp2(1.2 * (vPbr.z - 0.5));' : `
+  ${cloth ? 'float lc = le * clamp(pow(le / 0.6, 0.45), 0.5, 1.2); lc = lc > 0.5 ? 0.5 + 0.3 * (1.0 - exp(-(lc - 0.5) / 0.3)) : lc; E = lc * mix(uShade, mix(E / le, vec3(1.02, 0.86, 1.06), 0.6), mix(uKeep.x, uKeep.y, lit)) * exp2(1.5 * (vPbr.z - 0.5));' : `
   float dry = (1.0 - vPbr.y) * (1.0 - vFlour), skn = vMisc.w, up = smoothstep(0.15, 0.95, wn.y), q = le / uCoat.z;
   // the coat: planes of very different light side by side; its shade a warm brown, lavender where a plane looks up, and never olive under a yellow lamp
   vec3 hue = mix(mix(uCoatS, uCoatT, up), mix(E / le, uCoatL.rgb, uCoatL.w), mix(uKeep.x, 1.0, lit)); float lc = le * clamp(pow(q, uCoat.y - 1.0), 0.55, 1.5) * exp2(uCoat.x * (vPbr.z - 0.5));
@@ -76,7 +76,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   // light through thin things: what the far side receives comes out here
   if (thin > 0.01) {
     vec3 Eb = lfE(-wn) + keyC * clamp(-ndl, 0.0, 1.0) * 0.45; Eb = mix(Eb, vec3(dot(Eb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 0.98, 0.94), 0.45); float want = smoothstep(0.0, 1.0, dot(Eb, vec3(0.3, 0.59, 0.11)) / max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4) * 0.6);
-    vec3 thr = mix(alb * vec3(1.0, 0.94, 0.82) * mix(0.7, 1.0, hair), vec3(1.0, 0.31, 0.2) * (0.35 + 0.65 * alb), skin);
+    vec3 thr = mix(alb * ${cloth ? 'vec3(1.0, 0.6, 0.7)' : 'vec3(1.0, 0.94, 0.82)'} * mix(0.7, 1.0, hair), vec3(1.0, 0.31, 0.2) * (0.35 + 0.65 * alb), skin);
     reflectedLight.directDiffuse += thr * Eb * thin * mix(0.5, 1.0, want) * mix(0.4, 0.95, skin) * uGlow${cloth ? ' * uCloak.w' : ''}; }
   // flour is dust: it takes light at the edges, like velvet
   reflectedLight.directDiffuse += alb * E * vFlour * pow(1.0 - ndv, 2.0) * 0.35;
@@ -86,6 +86,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = abs(dot(normalize(vSmoothN + 1e-5), vd)), gl0 = smoothstep(0.66, 0.9, 1.0 - nds) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, hair * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : '1.0'}; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat8' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat9' + side + gloss + cloth;
   return m;
 }

@@ -45,11 +45,13 @@ export const LF = {
   uFilmK: { value: new THREE.Vector3(-0.6, 0.6, 0.5) }, uFilmR: { value: new THREE.Vector3(0.75, 0.4, -0.5) },
   uFilm: { value: new THREE.Vector4(0.9, 1.5, 0.6, 0.25) },         // [how much the key shapes them, gain of the rim, light on people altogether, how smooth skin is]
   uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
-  uSkinC: { value: new THREE.Vector4(1.0, 0.60, 0.46, 0.8) },      // painted skin: what its colour is multiplied by, and how far
+  uSkinC: { value: new THREE.Vector4(1.0, 1.0, 0.82, 0.8) },      // painted skin: what its colour is multiplied by, and how far
   uDarkC: { value: new THREE.Vector4(0.115, 0.058, 0.062, 0.17) }, uWhite: { value: 0.2 }, uSkinH: { value: new THREE.Vector4(0.9, 0.992, 0.36, 0.2) },      // ...and the pale light where the lamps strike it full on: from, to (cosines), how much, how much of it in the shade of the one shadow
   uCloth: { value: new THREE.Vector3(-0.6, 0.5, 0.3) },      // cloth on people: how far a facet leans towards the smooth form (< 0: away from it, each fold stands out more), how much lighter or darker one facet is than the next, how much darker it is where it turns down
   uClose: { value: new THREE.Vector4(9, 42, 0.2, 0.12) },      // beside the lens (nearer than x; beyond y no more) the planes of cloth (z) and of hands (w) lean towards the smooth form instead
-  uBurn: { value: new THREE.Vector4(0.5, 0.5, 0.26, 0) },      // right under a lamp nothing burns out: how soon the light on a white shirt bends over (x), how far it still climbs (y); the most that a glint on skin takes from it (z)
+  uBurn: { value: new THREE.Vector4(0.5, 0.5, 0.26, 0.4) },      // right under a lamp nothing burns out: how soon the light on a white shirt bends over (x), how far it still climbs (y); the most that a glint on skin takes from it (z); how far its lit and its shaded planes lie apart (w)
+  uAdapt: { value: new THREE.Vector4(0.45, 0.6, 0.6, 1.1) },      // a film exposes for its faces: where the light of the place is stronger than x, people take that much less of it (the exponent y), so a lit cheek and a shaded one stay far apart; z: how much one plane of a face differs from the next; w: how steep the light on skin is
+  uPale: { value: new THREE.Vector4(1.1, 1.4, 1.5, 0.6) }, uDeep: { value: new THREE.Vector4(1.0, 0.77, 0.74, 0.37) },      // skin is not one colour: pale peach where the light strikes it, deep red-brown in its shade (what the light is multiplied by); w: how far the key on faces comes round towards the lens; and w of the second: where the light on skin begins to bend over - never chalk
   uLimb: { value: new THREE.Vector4(-0.2, 0.65, 0.4, 1.1) },      // hands and forearms (not faces): planes like a carving - [how far a facet leans away from the smooth form, how much one differs from the next, the light from the lens, the peach light on what faces the lamp]
   uFilmS: { value: new THREE.Vector4(-0.55, 0.8, 0.34, 1.5) }, uFilmP: { value: new THREE.Vector4(-0.25, 0.8, 0.26, 3.4) },      // how the key falls on things (S) and on people (P): [from, to (cosines), light left on the far side, light on the near side]
 };
@@ -75,7 +77,7 @@ export const GLSL_VERT_SAMPLE = `
 export const GLSL_FRAG_PARS = /* glsl */`
 /** a white tablecloth under orange lamps is salmon and rose, never yellow (art/targets/p1, p2): the light on it is pulled to that hue, and it stays darker than the lamps' own white. kind 9 = cloth */
 uniform vec4 uLinen;
-vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * 0.95, ye = dot(E, vec3(0.3, 0.59, 0.11)); return mix(E, pow(max(ye, 1e-4), uLinen.w) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }
+vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * 0.95, ye = dot(E, vec3(0.3, 0.59, 0.11)); ye = ye > 0.5 ? 0.5 + 0.32 * (1.0 - exp(-(ye - 0.5) / 0.32)) : ye; return mix(E, pow(max(ye, 1e-4), uLinen.w) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }
 vec3 lfOchre(vec3 alb, vec3 E) { float r = max(alb.r, 1e-3), y = clamp((min(alb.r, alb.g) - alb.b) / r, 0.0, 1.0) * smoothstep(0.42, 0.66, alb.g / r) * (1.0 - smoothstep(1.02, 1.2, alb.g / r)), cool = clamp(E.b / max(E.r, 1e-4) - 0.5, 0.0, 1.0); return E * vec3(1.0 + 0.12 * y * cool, 1.0 - 0.42 * y * cool, 1.0); }      // yellow in a cool shade goes to ochre, never to olive (lemons, cheese, straw)
 uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform vec4 uCop; uniform vec4 uSteel; uniform float uSpecK; uniform vec3 uKeyW;
 vec3 lfKnee(vec3 e) { float l = max(max(e.r, e.g), max(e.b, 1e-4)), d = l - uKnee.x; return d > 0.0 ? e * ((uKnee.x + d / (1.0 + d / uKnee.y)) / l) : e; }
@@ -115,7 +117,7 @@ vec3 lfCopper(vec3 c, vec3 alb, float me) {
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
+centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec4 uAdapt; uniform vec4 uPale; uniform vec4 uDeep; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
 float lfFront = 1.0;          // (0: one looks at the inside of a surface)
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
@@ -141,7 +143,7 @@ export function probeLit(sh, o = {}) {
   float L0 = dot(vL0, vec3(0.3, 0.59, 0.11)), ndl = dot(wn, keyD);
   float edge = smoothstep(0.03, 0.24, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), vd))) * lfFront;          // (0 on a facet seen edge-on: a sliver no wider than a pixel - lit by the rim lamp it would draw dotted white lines along every outline)
   vec3 E = lfE(wn); E *= 1.0 - uShK * clamp(ndl * 1.4 + 0.2, 0.0, 1.0) * (1.0 - sh);
-  vec4 fs = ${o.gain ? 'uFilmP' : 'uFilmS'}; float form = smoothstep(fs.x, fs.y, dot(wn, uFilmK)); E *= mix(1.0, uFilm.z, ${o.gain || '0.0'}) * mix(1.0, mix(fs.z, fs.w, form) * (1.0 - 0.25 * (1.0 - sh) * form), uFilm.x * (${o.film || '1.0'}));
+  vec4 fs = ${o.gain ? 'uFilmP' : 'uFilmS'}; float form = smoothstep(fs.x, fs.y, dot(wn, ${o.front ? `normalize(uFilmK + wv * (${o.front}))` : 'uFilmK'})); E *= mix(1.0, uFilm.z, ${o.gain || '0.0'}) * mix(1.0, mix(fs.z, fs.w, form) * (1.0 - 0.25 * (1.0 - sh) * form), uFilm.x * (${o.film || '1.0'}));
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);
@@ -193,6 +195,7 @@ export async function loadLight(url) {
 const ACTORS = { kitchen: [0.24, 0.16], dining: [0.28, 0.2], alley: [0.2, 0.2] };      // (how much light the people get in the dark, and from the lens)
 export function useProbes(name) {
   if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
+  if (name === 'alley') LF.uBurn.value.set(0.08, 0.2, 0.22, 0.9); else LF.uBurn.value.set(0.5, 0.5, 0.26, 0.4);          // (a white shirt under the moon is lavender: art/targets/p3)
   const p = LIGHT.places[name]?.probe; if (LIGHT.now === name || !p) return !!p; LIGHT.now = name;
   LF.uLfA.value = p.tex[0]; LF.uLfB.value = p.tex[1]; LF.uLfC.value = p.tex[2]; LF.uLfLo.value.fromArray(p.lo); LF.uLfInv.value.set(1 / (p.hi[0] - p.lo[0]), 1 / (p.hi[1] - p.lo[1]), 1 / (p.hi[2] - p.lo[2])); LF.uLfN.value.fromArray(p.n);
   return true;
