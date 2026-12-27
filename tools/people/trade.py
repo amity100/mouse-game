@@ -209,9 +209,27 @@ def built(p, rows, name, k=None, cap=None, bone='head', under=None):
     return (V, F, name, w if k is not None else 'head')
 
 
+def height(p, R):
+    """how high the skull, with the hair that grows on it, stands over the plane of the hat's edge"""
+    h = [0.0]
+    for u in (0, .25, .5, .7):
+        for d, r in zip(R.d[::2], R.R[::2]):
+            o = R.c + d * r * u; q = p.sc.bvh.ray_cast(Vector(o + R.up * 6), Vector(-R.up), 6); h.append((np.array(q[0]) - R.c) @ R.up if q[0] is not None else 0)
+    return max(h)
+
+
+def under(p, hat, hair, room=.05):
+    """the hair that a hat presses down: over the hat's edge it stays inside the crown, below it it swells out again. -> hat + hair"""
+    R = p.ring; out = []
+    for m in hair:
+        v = np.array(m[0], float); q = v - R.c; h = q @ R.up; r = q - h[:, None] * R.up; l = np.linalg.norm(r, axis=1); a = np.arctan2(r @ R.x, r @ R.fw) % (2 * np.pi)
+        lim = np.interp(a, np.append(R.az, 2 * np.pi), np.append(R.R, R.R[0])) - room; s = np.clip((h + .56) / .32, 0, 1); s = s * s * (3 - 2 * s); k = 1 - s + s * np.minimum(1, lim / np.maximum(l, 1e-6)); out.append((R.c + h[:, None] * R.up + r * k[:, None],) + tuple(m[1:]))
+    return hat + out
+
+
 def toque(p, f=47, b=16, h=.95, shape=((1.02, .02), (1.30, .22), (1.52, .66), (1.48, 1.08), (1.10, 1.40), (.52, 1.50)), pleats=13, amp=.10, lean=(.05, -.35), sag=(0, 0, 0), top=1.46, band='band', cap='cap', seed=1, gap=.07, roll=0.0, jit=.03, flare=.02):
     """a cook's hat: a stiff band and a crown of pleats that puffs out above it. shape: (radius, height over the band); lean: where the crown goes; sag: (side, front, down) how it flops"""
-    R = Ring(p, f, b, gap, roll, pleats * 2); g = np.random.RandomState(seed); n = R.n; s = np.where(np.arange(n) % 2, 1, -1.0); big = 1 + g.normal(0, .06, n // 2).repeat(2)
+    R = Ring(p, f, b, gap, roll, pleats * 2); p.ring = R; g = np.random.RandomState(seed); n = R.n; s = np.where(np.arange(n) % 2, 1, -1.0); big = 1 + g.normal(0, .06, n // 2).repeat(2)
     lo = [R.row(1, 0.0, -.10), R.row(1, 0.0, .0), R.row(1 + flare, h, .02), R.row(1 + flare, h + .02, -.10)]; out = [built(p, lo, band)]; rows, ks = [], []; T = shape[-1][1]
     for i, (k, y) in enumerate(shape):
         u = y / T; a = amp * (1.25, 1.0, .75, .55, .5, .3)[min(i, 5)]; j = g.normal(0, jit, n) * (i > 0); rad = k * (1 + a * s) * (1 + (big - 1) * min(1, u * 1.6)); q = R.row(rad, h + y + j * 1.2 + (.05 * s if 0 < i < 4 else 0) - (.02 if i == 0 else 0), 0, (lean[0] * u, lean[1] * u), j); side = np.clip((np.sin(R.az) * np.sign(sag[0] or 1) + 1) / 2, 0, 1); q = q + R.x * sag[0] * u * u + R.fw * sag[1] * u * u - np.array([0, 1, 0]) * (sag[2] * u ** 1.5 * side ** 1.5)[:, None]; rows.append(q); ks.append(min(1, u * .9))
@@ -220,13 +238,13 @@ def toque(p, f=47, b=16, h=.95, shape=((1.02, .02), (1.30, .22), (1.52, .66), (1
 
 def beanie(p, f=50, b=2, tall=1.35, name='hat', brim='band', ribs=11, seed=2, tip=(0, -.25)):
     """a knitted cap with a turned-up brim"""
-    R = Ring(p, f, b, .05, 0, ribs * 2); s = np.where(np.arange(R.n) % 2, 1, -1.0) * .022; g = np.random.RandomState(seed); out = [built(p, [R.row(1 + s, -.06, -.08), R.row(1 + s, -.08, .12), R.row(1 + s, .22, .19), R.row(1 + s, .50, .13), R.row(1 + s, .52, -.04)], brim)]
+    R = Ring(p, f, b, .05, 0, ribs * 2); p.ring = R; s = np.where(np.arange(R.n) % 2, 1, -1.0) * .022; g = np.random.RandomState(seed); out = [built(p, [R.row(1 + s, -.06, -.08), R.row(1 + s, -.08, .12), R.row(1 + s, .22, .19), R.row(1 + s, .50, .13), R.row(1 + s, .52, -.04)], brim)]
     rows = [R.row(k * (1 + s * z), y + g.normal(0, .02, R.n), .02, (tip[0] * y / tall, tip[1] * y / tall)) for k, y, z in ((1.0, .44, 1), (1.05, .72, 1), (.96, 1.05, .8), (.70, tall, .5), (.30, tall + .14, .2))]; out.append(built(p, rows, name, None, R.c + R.up * (tall + .16) + R.fw * tip[1])); return out
 
 
 def flatcap(p, f=44, b=12, name='hat', seed=3, roll=4, peak=.72):
     """a flat cap: a wide soft crown pulled down on a short peak"""
-    R = Ring(p, f, b, .06, roll, 24); g = np.random.RandomState(seed); front = np.clip(np.cos(R.az), 0, 1) ** 1.5; out = [built(p, [R.row(1, -.02, -.08), R.row(1, -.03, .03), R.row(1, .30, .05), R.row(1, .32, -.05)], name)]; rows = []
+    R = Ring(p, f, b, .06, roll, 24); p.ring = R; g = np.random.RandomState(seed); front = np.clip(np.cos(R.az), 0, 1) ** 1.5; out = [built(p, [R.row(1, -.02, -.08), R.row(1, -.03, .03), R.row(1, .30, .05), R.row(1, .32, -.05)], name)]; rows = []
     for k, y, o in ((1.02, .26, 0), (1.20, .42, .04), (1.24, .66, .06), (1.02, .92, .0), (.55, 1.04, 0)): rows.append(R.row(k * (1 + .06 * front) + g.normal(0, .018, R.n), y * (1 - .42 * front) + g.normal(0, .025, R.n), o, (0, .10)))
     def over(q, d=.24):                                                                    # never lower than the hair
         h = p.sc.bvh.ray_cast(Vector(q + R.up * 4), Vector(-R.up), 9); return q if h[0] is None else q + R.up * max(0, (np.array(h[0]) - q) @ R.up + d)
@@ -237,7 +255,7 @@ def flatcap(p, f=44, b=12, name='hat', seed=3, roll=4, peak=.72):
 
 def paper(p, f=66, b=40, h=.62, name='cap', roll=-7, seed=1):
     """a small folded paper cap: a boat with a crease along its top"""
-    R = Ring(p, f, b, .05, roll, 20); w = np.abs(np.sin(R.az)); g = np.random.RandomState(seed); rows = [R.row(1, 0, -.08), R.row(1, -.02, .03), R.row(1.03, h * .62, .07), R.row(1.02, h * .64, .0)]; out = [built(p, rows, 'band')]; top = []
+    R = Ring(p, f, b, .05, roll, 20); p.ring = R; w = np.abs(np.sin(R.az)); g = np.random.RandomState(seed); rows = [R.row(1, 0, -.08), R.row(1, -.02, .03), R.row(1.03, h * .62, .07), R.row(1.02, h * .64, .0)]; out = [built(p, rows, 'band')]; top = []
     for k, y in ((.98, .5), (.92, 1.0), (.5, 1.15)): z = np.where(np.arange(R.n) % 2, 1, -1) * .008; q = R.c + R.up * (h * y * (1 + .18 * np.cos(R.az) ** 2))[:, None] + np.sin(R.az)[:, None] * R.x * (R.R * k * (1 - .55 * max(0, y - .45)))[:, None] + np.cos(R.az)[:, None] * R.fw * (R.R * min(1, k + .06) * (1 + z))[:, None]; top.append(q)
     out.append(built(p, top, name, None, R.c + R.up * h * 1.02)); return out
 

@@ -12,7 +12,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b)
 
 // ------------------------------------------------------------------------------------------------ who
 const SKIN = [0xe2b89f, 0xdcab8d, 0xd2a081, 0xc28d6b, 0xe4bfa8];
-const HAIR = { black: [0x211a1b, 0x382b2c], dark: [0x2f1f1c, 0x523329], brown: [0x3d2820, 0x5f3e2f], red: [0x6a3322, 0x8a4a30], fair: [0x80602f, 0xa07c46], grey: [0x86807c, 0x6b6462], white: [0xc9c3bd, 0xa39c98] };
+const HAIR = { black: [0x211a1b, 0x382b2c], dark: [0x2f1f1c, 0x523329], brown: [0x3d2820, 0x5f3e2f], red: [0x6a3322, 0x8a4a30], fair: [0x6e4828, 0x8c6038], grey: [0x86807c, 0x6b6462], white: [0xc9c3bd, 0xa39c98] };
 const gown = (dress, ruffle, o = {}) => ({ dress, ruffle, shoe: 0x4a2028, ...o }), suit = (jacket, lapel, trousers, tie, o = {}) => ({ jacket, lapel, trousers, tie, linen: 0xece5da, ...o });
 /** b body, h head (names in the pack), k scale, s skin, hair, w what they wear, hide: what they leave at home, does: what they like to do at a table */
 const WOMEN = [
@@ -33,11 +33,11 @@ const MEN = [
   { b: 'gent', h: 'elder', k: 0.99, s: 0, w: suit(0x3e383c, 0x50484c, 0x3a2e2e, 0xa02434), does: ['listen', 'drink', 'talk'] },
   { b: 'uncle', h: 'uncle', k: 1, s: 1, w: {}, does: ['laugh', 'eat', 'glass'] },
   { b: 'gent', h: 'waiterT', k: 1.01, s: 2, hair: 'black', w: suit(0x573a2e, 0x6a4a3a, 0x3c302e, 0x35523e), does: ['talk', 'glass', 'lean'] },
-  { b: 'gent', h: 'manHat', k: 1.01, s: 3, w: suit(0x64544a, 0x786658, 0x42383a, 0xb0803a), does: ['eat', 'lean', 'look'] },
+  { b: 'gent', h: 'manHat', k: 1.01, s: 3, w: suit(0x50444a, 0x625458, 0x42383a, 0xb0803a), does: ['eat', 'lean', 'look'] },
   { b: 'gent', h: 'waiterK', k: 1, s: 4, hair: 'dark', w: suit(0x3a3438, 0x4c4448, 0x382c2c, 0x7a1c30), does: ['lean', 'listen', 'laugh'] },
   { b: 'waiterT', h: 'handB', k: 1, s: 2, hair: 'dark', w: { vest: 0x55502f, trousers: 0x4a3c34, shirt: 0xd9cdb8 }, hide: VEST, does: ['laugh', 'talk', 'eat'] },
   { b: 'uncle', h: 'uncle', k: 0.98, s: 2, w: { vest: 0x4e3c48, trousers: 0x3e3434, shirt: 0xe6ded0, hat: 0x443c40, hair: 0x4a3a34, beard: 0x5a443a, brow: 0x3a2c28 }, does: ['glass', 'listen', 'laugh'] },
-  { b: 'gent', h: 'youth', k: 0.98, s: 4, hair: 'fair', w: suit(0x8e7a5c, 0xa08c6c, 0x6a5a48, 0x2f4a6a), does: ['chin', 'talk', 'glass'] },
+  { b: 'gent', h: 'youth', k: 0.98, s: 4, hair: 'fair', w: suit(0x6c564a, 0x7e685a, 0x4c403e, 0x2f4a6a), does: ['chin', 'talk', 'glass'] },
   { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x46403a, 0x565048, 0x3a3029, 0xb08a3a), does: ['listen', 'drink', 'look'] },
   { b: 'gent', h: 'manHat', k: 0.99, s: 1, w: suit(0x6a3038, 0x7c3e46, 0x3e3034, 0x35425a, { hat: 0x34343f, band: 0x7a2434 }), does: ['drink', 'laugh', 'listen'] },
 ];
