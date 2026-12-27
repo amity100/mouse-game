@@ -34,6 +34,7 @@ export const LF = {
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.55 },                             // how much harder than measured the light on people and things leans to its side: relief
+  uHero: { value: new THREE.Vector4(1.1, 0.72, 0.45, 0.2) }, uHeroK: { value: new THREE.Vector3(0, 1, 0) },          // the star's own lamp (colour x strength against the light around him, how far it wraps round him): beside the lens, on the side of the film's key - whoever the picture is about stands in the light (art/targets/p3, p5)
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
   uDarkL: { value: new THREE.Vector2(0.18, 0.62) },          // (black cloth: lifted where little light falls, let be where there is plenty)
   uFloorC: { value: new THREE.Vector4(1.25, 0.34, 0.2, 9) }, uFloorY: { value: 0 },          // what a red, polished floor throws back on legs, skirts and bellies (its colour, how high it reaches) and how high that floor lies
@@ -129,7 +130,7 @@ vec3 lfCopper(vec3 c, vec3 alb, float me) {
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uLea; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uClothD; uniform vec2 uLin; uniform vec4 uLinP; uniform vec4 uCloP; uniform float uGreyH; uniform vec3 uClothW; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec4 uLimbD; uniform float uLimbU; uniform vec3 uLimbL; uniform vec4 uAdapt; uniform vec4 uPale; uniform vec4 uDeep; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
+centroid varying vec3 vL0; centroid varying vec3 vLR; centroid varying vec3 vLG; centroid varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec4 uHero; uniform vec3 uHeroK; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uLea; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uClothD; uniform vec2 uLin; uniform vec4 uLinP; uniform vec4 uCloP; uniform float uGreyH; uniform vec3 uClothW; uniform vec4 uSkinC; uniform vec4 uSkinH; uniform vec4 uDarkC; uniform vec4 uBurn; uniform vec3 uCloth; uniform vec4 uWhiteK; uniform vec4 uClose; uniform vec4 uLimb; uniform vec4 uLimbD; uniform float uLimbU; uniform vec3 uLimbL; uniform vec4 uAdapt; uniform vec4 uPale; uniform vec4 uDeep; uniform vec2 uDarkL; uniform float uWhite; varying float vLh;
 float lfFront = 1.0;          // (0: one looks at the inside of a surface)
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
@@ -159,6 +160,7 @@ export function probeLit(sh, o = {}) {
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);
+  ${o.star ? `E += (vL0 + 0.03) * uHero.rgb * ${o.star} * smoothstep(uHero.w, 0.95, dot(wn, uHeroK));` : ''}
   ${o.belly ? '' : floor}
   E = lfKnee(E) * mix(vec3(0.42, 0.38, 0.52), vec3(1.0), ao); keyC = lfKnee(keyC * 0.4) * 2.5;
   ${o.white ? `{ // white china is light in any shade: one sees it coming; and never burnt out: cream and sugar are painted in peach and lavender, only their lit edge is white (art/targets/p4: the chef's coat)
@@ -207,10 +209,11 @@ export async function loadLight(url) {
 const ACTORS = { kitchen: [0.24, 0.16], dining: [0.28, 0.2], alley: [0.2, 0.2] };      // (how much light the people get in the dark, and from the lens)
 /** how skin and linen take the light, place by place: by the hall's hundred candles a face is salmon and orange, never cream, a tablecloth old rose, and every coat has its one bright edge (art/targets/p1, p2) */
 export const PEOPLE_AT = {
-  any: { uPale: [1.1, 1.4, 1.5, 0.6], uSkinC: [1.0, 1.0, 0.82, 0.8], uSkinH: [0.9, 0.992, 0.36, 0.2], uDeep: [1.08, 0.75, 0.68, 0.37], uAdapt: [0.45, 0.6, 0.6, 1.1], uLinen: [1.12, 0.63, 0.66, 0.78], uFilm: [0.9, 1.5, 0.6, 0.25] },
-  dining: { uPale: [0.98, 0.90, 0.86, 0.6], uSkinC: [0.86, 0.76, 0.66, 0.85], uSkinH: [0.9, 0.992, 0.2, 0.2], uDeep: [1.0, 0.74, 0.68, 0.37], uAdapt: [0.38, 0.75, 0.75, 1.3], uLinen: [1.10, 0.57, 0.53, 0.92], uFilm: [1.6, 2.8, 0.6, 0.25] },
+  any: { uHero: [1.1, 0.72, 0.45, 0.2], uLinP: [1.25, 0.66, 0.42, 0.95], uPale: [1.1, 1.4, 1.5, 0.6], uSkinC: [1.0, 1.0, 0.82, 0.8], uSkinH: [0.9, 0.992, 0.36, 0.2], uDeep: [1.08, 0.75, 0.68, 0.37], uAdapt: [0.45, 0.6, 0.6, 1.1], uLinen: [1.12, 0.63, 0.66, 0.78], uFilm: [0.9, 1.5, 0.6, 0.25] },
+  dining: { uHero: [1.1, 0.72, 0.45, 0.2], uLinP: [1.14, 0.72, 0.62, 0.85], uPale: [0.98, 0.90, 0.86, 0.6], uSkinC: [0.86, 0.76, 0.66, 0.85], uSkinH: [0.9, 0.992, 0.2, 0.2], uDeep: [1.0, 0.74, 0.68, 0.37], uAdapt: [0.38, 0.75, 0.75, 1.3], uLinen: [1.10, 0.57, 0.53, 0.92], uFilm: [1.6, 2.8, 0.6, 0.25] },
   now: null,
 };
+PEOPLE_AT.alley = { ...PEOPLE_AT.any, uHero: [0.95, 0.68, 0.48, 0.05], uLinP: [1.14, 0.72, 0.62, 0.85] };          // (by night his lamp is half as strong)
 export function useProbes(name) {
   if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
   if (name === 'alley') LF.uBurn.value.set(0.08, 0.2, 0.22, 0.9); else LF.uBurn.value.set(0.5, 0.5, 0.26, 0.4);          // (a white shirt under the moon is lavender: art/targets/p3)

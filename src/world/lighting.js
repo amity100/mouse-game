@@ -62,7 +62,7 @@ const PR = { l: [0, 0, 0], d: [0, 1, 0], k: 0 };
  *   * THE FLARE: one light that moves (a pan that bursts into flame, the oven door that opens): rig.flare(x, y, z, colour, strength, seconds)
  *   * the list of the places' fires (practicals), whose flare-ups the ambience plays */
 /** where the film's lamps stand, seen from the lens: the key (up, to its side, away from the lens) and the rim lamp on the other side */
-export const FILM = { up: 0.5, side: 0.8, back: 0.05, rUp: 0.42, rSide: 0.8, rBack: 0.5 };
+export const FILM = { hUp: 0.5, hSide: 0.6, hFront: 0.7, up: 0.5, side: 0.8, back: 0.05, rUp: 0.42, rSide: 0.8, rBack: 0.5 };
 if (typeof window !== 'undefined') window.__FILM = FILM;          // (for trials: tools/lab)
 export class LightRig {
   constructor(scene, shadowSize = 2048) {
@@ -87,7 +87,7 @@ export class LightRig {
     LF.uShK.value = Math.min(0.9, 0.42 + 0.62 * this.k); LF.uKeyW.value.copy(this.dir);
     // the film's lamps: against the lens, on the side the real light comes from (they change sides slowly, never at a step)
     if (camera) { camera.getWorldDirection(_u); _r.crossVectors(_u, _v.set(0, 1, 0)); if (_r.lengthSq() > 1e-4) { _r.normalize(); const sd = Math.max(-1, Math.min(1, this.dir.dot(_r) * 2.6)); this.side = jump || this.side === undefined ? sd : this.side + (sd - this.side) * (1 - Math.exp(-dt * 2.2)); const q = this.side < 0 ? Math.min(-0.35, this.side) : Math.max(0.35, this.side), k = Math.abs(this.side) < 0.35 ? this.side : q;
-      LF.uFilmK.value.set(0, FILM.up, 0).addScaledVector(_r, FILM.side * k).addScaledVector(_u, FILM.back).normalize(); LF.uFilmR.value.set(0, FILM.rUp, 0).addScaledVector(_r, -FILM.rSide * k).addScaledVector(_u, FILM.rBack).normalize(); } }
+      LF.uFilmK.value.set(0, FILM.up, 0).addScaledVector(_r, FILM.side * k).addScaledVector(_u, FILM.back).normalize(); LF.uFilmR.value.set(0, FILM.rUp, 0).addScaledVector(_r, -FILM.rSide * k).addScaledVector(_u, FILM.rBack).normalize(); LF.uHeroK.value.set(0, FILM.hUp, 0).addScaledVector(_r, FILM.hSide * k).addScaledVector(_u, -FILM.hFront).normalize(); } }
     // the shadow camera sits on the action, a little ahead of it in the picture; snapped to shadow texels so shadows never shimmer
     if (camera) { camera.getWorldDirection(_u); _u.y = 0; const l = _u.length(); _v.copy(focus); if (l > 0.05) _v.addScaledVector(_u, this.extent * 0.42 / l); } else _v.copy(focus); const ax = _v.x, ay = _v.y, az = _v.z;
     _f.copy(this.dir).negate(); _r.crossVectors(_v.set(0, 1, 0), _f); if (_r.lengthSq() < 1e-4) _r.set(1, 0, 0); _r.normalize(); _u.crossVectors(_f, _r).normalize(); _d.set(ax, ay, az);

@@ -108,7 +108,7 @@ def lamp_():
     """a pendant lamp: the bulb at 0, a bell of hammered bronze over it, a short stem above (the chain is the set's)"""
     n = 13; o = lathe([(3.62, -.72), (3.74, -.62), (3.66, -.46), (2.62, .42), (1.5, 1.2), (1.14, 1.5), (1.1, 2.42), (.96, 2.62), (.5, 2.72)], n); i = lathe([(.3, 1.72), (1.02, 1.5), (1.46, 1.06), (2.5, .28), (3.4, -.5), (3.62, -.72)], n)
     s = lathe([(.5, 2.7), (.42, 3.02), (.2, 3.24), (.2, 3.6), (0, 3.62)], 8); neck = lathe([(1.14, 1.98), (1.24, 2.04), (1.24, 2.2), (1.12, 2.26)], n); sock = lathe([(.34, 1.7), (.34, .74), (.44, .66), (.4, .5), (0, .46)], 7)
-    return [P(o, 'copper', 0x5e3018, 0x9a5630, tone=.16, soft=.24, hue=.35, r=.34, metal=1, uv='round', flat=True), P(i, 'copper', 0xa84e16, 0xf0a044, tone=.12, r=.55, metal=.25, e=.95, uv='round', grad=(.0, .9), ao=0, flat=True), P(s, 'copper', 0x5a3828, tone=.2, r=.4, metal=1), P(neck, 'copper', 0xb87a42, tone=.12, r=.3, metal=1), P(sock, 'copper', 0x8a5a2a, r=.4, metal=1, e=.3, ao=0), P(cut(ball(.6, (1, 1.15, 1), 12), 44), 'plain', 0xffdca0, tone=.03, r=.6, e=14, ao=0)]
+    return [P(o, 'copper', 0x5e3018, 0x9a5630, tone=.16, soft=.24, hue=.35, r=.34, metal=1, uv='round', flat=True), P(i, 'copper', 0xa84e16, 0xf0a044, tone=.12, r=.55, metal=.25, e=.95, uv='round', grad=(.0, .9), ao=0, flat=True), P(s, 'copper', 0x5a3828, tone=.2, r=.4, metal=1), P(neck, 'copper', 0xb87a42, tone=.12, r=.3, metal=1), P(sock, 'copper', 0x8a5a2a, r=.4, metal=1, e=.3, ao=0), P(cut(ball(.6, (1, 1.15, 1), 12), 44), 'plain', 0xffd488, tone=.03, r=.6, e=4.6, ao=0)]
 @thing('lantern')
 def lantern():
     """a wall lantern: the flame at 0, six-sided, hanging from a ring at y 3.1"""

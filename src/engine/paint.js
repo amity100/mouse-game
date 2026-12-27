@@ -11,7 +11,7 @@ export const KIND = Object.fromEntries([['plain', 0], ...KINDS.map((k, i) => [k,
 /** how many units one picture covers (1 unit = 7 cm) */
 export const TILE = [0, 13, 26, 9, 12, 8, 8, 10, 16, 6, 8, 3, 5, 9, 4.5, 8];
 //                       wear of the edges per surface (0..1)
-const WEAR = [0.35, 0.8, 0.25, 1.0, 0.5, 0.9, 0.9, 0.75, 0.6, 0.3, 0.2, 0.35, 0.22, 0.5, 0.55, 0.5];
+const WEAR = [0.35, 0.8, 0.25, 1.0, 0.5, 0.35, 0.7, 0.75, 0.6, 0.3, 0.2, 0.35, 0.22, 0.5, 0.55, 0.5];
 //                       ...and of the soft folds between two facets
 const SOFT = [0.15, 0.45, 0, 0.45, 0.45, 0.4, 0.4, 0.3, 0.3, 0, 0, 0, 0.12, 0.2, 0.3, 0.2];
 // what shows through the mask: colour, and how the mask works (0: as painted, 1: a threshold - the edges chip too, 2: not at all)

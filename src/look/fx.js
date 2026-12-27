@@ -24,7 +24,7 @@ export class Rays {
         varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
         void main(){
           vUv = position.xy; vCol = iC.rgb; vK = iD; vec3 p;
-          { float t = clamp(dot(cameraPosition - iA, iB.xyz) / max(dot(iB.xyz, iB.xyz), 1e-3), 0.0, 1.0), w = max(iB.w, 1.0) * (iD.y > 0.5 ? 0.5 : 1.0); if (iD.y < 0.5) w = mix(iB.w, iC.a, t); vCol *= 0.12 + 0.88 * smoothstep(0.3, 1.25, length(cameraPosition - iA - (iD.y > 0.5 ? vec3(0.0) : iB.xyz * t)) / w); }      // (the lens inside a shaft sees the room, not a white-out)
+          { float t = clamp(dot(cameraPosition - iA, iB.xyz) / max(dot(iB.xyz, iB.xyz), 1e-3), 0.0, 1.0), w = max(iB.w, 1.0) * (iD.y > 0.5 ? 0.5 : 1.0); if (iD.y < 0.5) w = mix(iB.w, iC.a, t); float cn = step(0.1, iD.y) * step(iD.y, 0.5); vCol *= 0.12 + 0.88 * smoothstep(mix(0.3, 0.7, cn), mix(1.25, 2.6, cn), length(cameraPosition - iA - (iD.y > 0.5 ? vec3(0.0) : iB.xyz * t)) / w); }      // (the lens inside a shaft sees the room, not a white-out)
           if (iD.y > 0.5) { vec4 mv = viewMatrix * vec4(iA, 1.0); mv.xy += (position.xy - 0.5) * iB.w; gl_Position = projectionMatrix * mv; return; }
           vec3 c = iA + iB.xyz * position.y, side = normalize(cross(iB.xyz, cameraPosition - c));
           p = c + side * (position.x - 0.5) * mix(iB.w, iC.a, position.y);
@@ -37,10 +37,10 @@ export class Rays {
           float a, veil = 0.0;
           if (vK.y > 0.5) { float r = length(vUv - 0.5) * 2.0; a = pow(max(0.0, 1.0 - r), 2.6); veil = min(0.85, a * uVeil * gain * max(vCol.r, max(vCol.g, vCol.b))); }      // (a halo also takes the night's blue away behind it: amber, not lavender)
           else {
-            float e = sin(vUv.x * 3.14159); e *= e;                                       // soft edges
+            float e = sin(vUv.x * 3.14159), cone = step(0.1, vK.y); e = mix(e * e, smoothstep(0.0, 0.34, e), cone);                                       // soft edges (a lamp's cone: clearer ones)
             float streak = 0.3 + 0.7 * vn(vec2(vUv.x * 7.0 + vK.x * 31.0, vK.x * 9.0 + time * 0.07));      // dusty bands that drift
             float breathe = 0.7 + 0.3 * vn(vec2(vUv.y * 2.5 - time * 0.11 + vK.x * 5.0, vUv.x * 2.0 + time * 0.05));
-            a = e * streak * breathe * pow(1.0 - vUv.y, 1.15) * smoothstep(0.0, vK.y < -0.5 ? 0.3 : 0.05, vUv.y);
+            a = e * mix(streak, 0.55 + 0.45 * streak, cone) * breathe * pow(1.0 - vUv.y, mix(1.15, 1.9, cone)) * smoothstep(0.0, vK.y < -0.5 ? 0.3 : 0.05, vUv.y);
           }
           gl_FragColor = vec4(vCol * a * gain, veil);
         }`,
@@ -55,6 +55,8 @@ export class Rays {
   }
   /** from: start point, dir: direction * length, w0 / w1: width at the start / end, col: linear rgb, k: strength */
   ray(from, dir, w0, w1, col, k = 1, slowStart = false) { this._put(from, dir, w0, w1, col, k, slowStart ? -1 : 0); }
+  /** the cone of light under a hanging lamp: as wide as its shade at the top, then opening; brightest close to the lamp (art/targets/p4) */
+  cone(from, dir, w0, w1, col, k = 1) { this._put(from, dir, w0, w1, col, k, 0.25); }
   glow(p, size, col, k = 1) { this._put(p, [0, 0, 0], size, size, col, k, 1); }
 }
 

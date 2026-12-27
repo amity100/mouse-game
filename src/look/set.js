@@ -125,7 +125,7 @@ export function buildSet(M = MOOD) {
     const k = o.k ?? 1;
     bake.push({ p: [x, y - 1, z], c: warm, k: 0.55 * k, rad: 11 }, { p: [x, y + 3, z], c: warm, k: 0.2 * k, rad: 13 }); wet.push({ p: [x, y, z], r: 1.5, c: lin(0xffa040, 2.6 * k) });
     oven('kitchen', 'lamp', [x, y - 0.1, z], k, { r: 0.9 });
-    rays.ray([x, y - 0.6, z], [0, -y * 0.97, 0], 5.5, 20, wc, M.lampRay * k); rays.glow([x, y - 0.2, z], 5, wc, 0.12);
+    rays.cone([x, y - 0.7, z], [0, -y * 0.92, 0], 6.6, 27, wc, M.lampRay * 1.5 * k * (o.cone ?? 1)); rays.glow([x, y - 0.2, z], 4, wc, 0.1);
     fx.practicals.push({ x, y: y - 3, z, color: 0xffc080, intensity: 250 * k, flicker: 0.03, keep: true, group: o.group });
   };
   /** a wall lantern: an iron cage round a glowing core, its pool of light baked on the masonry (dx, dz: the side it hangs out to) */
@@ -438,7 +438,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ pendant lamps over the aisles; garlic and chillies from the beams
   for (const [z, x0] of [[L.aisleN, -84], [L.aisleS, -70], [L.aisleP, -84]]) for (let i = 0; i < 6; i++) { const x = x0 + i * 28; lampAt(lp, x, 31, z, vaultY(x), { copper: (i + (z > -30 ? 1 : 0)) % 3 !== 0 }); }
-  for (let i = 0; i < 5; i++) { const x = -44 + i * 23; lampAt(lp, x, 32.5, L.tableZ + (i % 2 ? 1.2 : -0.8), vaultY(x), { copper: i % 2 === 0, k: 0.62 }); }          // over the big table
+  for (let i = 0; i < 5; i++) { const x = -44 + i * 23; lampAt(lp, x, 32.5, L.tableZ + (i % 2 ? 1.2 : -0.8), vaultY(x), { copper: i % 2 === 0, k: 0.62, cone: 0.55 }); }          // over the big table
   for (const x of BEAMS) for (const z of [L.aisleP + 4.5, L.aisleS + 4.5, L.aisleN + 3.5, 12]) { const k = rd(); if (k < 0.4) braid(sm, x + 2.4, 38.2, z, 7); else if (k < 0.75) chilli(sm, x - 2.4, 38.2, z, 15); else { braid(sm, x + 2.4, 38.2, z, 6); chilli(sm, x + 2.4, 38.2, z + 2.5, 12); } }
 
   // wall lanterns on the piers between the windows and the arches (glow + baked pools only: the pendant lamps are the practicals)

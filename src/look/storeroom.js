@@ -217,7 +217,7 @@ export function buildStoreroomSet(M = MOOD) {
     pendant(nf, x, y, z, H);
     bake.push({ p: [x, y - 1, z], c: warm, k: 1.3, rad: 18 }, { p: [x, y - 14, z], c: warm, k: 0.55, rad: 24 });
     wet.push({ p: [x, y, z], r: 1.5, c: lin(0xffa040, 2.8) }); oven('storeroom', 'lamp', [x, y - 0.1, z], [0.7, 1.25, 0.6, 0.55][li], { r: 0.9 });
-    rays.glow([x, y - 0.4, z], 9, lin(0xffa860), 0.2); rays.ray([x, y - 0.6, z], [0, -(y - 1), 0], 5.5, 19, lin(0xffa860), 0.3);
+    rays.glow([x, y - 0.4, z], 6, lin(0xffa860), 0.14); rays.cone([x, y - 0.7, z], [0, -(y - 1) * 0.94, 0], 6.6, 25, lin(0xffa860), 0.4);
     practicals.push({ x, y: y - 4, z, color: 0xffc080, intensity: 520, flicker: 0.04, keep: true, group: 'store' });
   }
   ovenWin('storeroom', 'store', [X0 - 6, Wn.y0, Wn.z - Wn.hw], [X0 - 3.2, Wn.y1, Wn.z + Wn.hw]);

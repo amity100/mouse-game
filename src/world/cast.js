@@ -11,7 +11,7 @@ export function makeCast(models, people = []) {
   const H = (body, o = {}) => { const h = new Human(models, { body, ...o }); people.push(h); return h; };
   return {
     // ---- the kitchen
-    chef: (o) => { const h = H('chef', { skin: 0xd99d80, ...o }); h.near = 1.5; return h; },      // (a man who stands over fires: ruddy; the picture is about him: he keeps his finest model longest)
+    chef: (o) => { const h = H('chef', { skin: 0xd99d80, star: 1, ...o }); h.near = 1.5; return h; },      // (a man who stands over fires: ruddy; the picture is about him: he keeps his finest model longest)
     cookA: (o) => H('cookA', o),            // the round one with the red moustache
     cookB: (o) => H('cookB', o),            // the long thin one
     cookC: (o) => H('cookC', o),            // broad, dark, a blue kerchief
@@ -22,8 +22,8 @@ export function makeCast(models, people = []) {
     rosa: (o) => H('rosa', o), beppe: (o) => H('beppe', o),
     porter: (o) => H('porter', o), cleaner: (o) => H('cleaner', o),
     // ---- the storeroom
-    handA: (o) => H('handA', o),            // broad, bearded, the rolling pin
-    handB: (o) => H('handB', o),            // young, thin, curly, the burnt pan
+    handA: (o) => H('handA', { star: 0.6, ...o }),            // broad, bearded, the rolling pin
+    handB: (o) => H('handB', { star: 0.6, ...o }),            // young, thin, curly, the burnt pan
     handC: (o) => H('porter', { palette: { shirt: 0x8c9a86, vest: 0x4a4038 }, ...o }),
     // ---- waiters
     waiterA: (o) => H('waiter', { palette: { trousers: DARK }, ...o }), waiterK: (o) => H('waiterK', { palette: { trousers: DARK }, ...o }),
