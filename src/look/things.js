@@ -55,7 +55,14 @@ export function bougainvillea(f, x, y, z, n, sx, drop, sz, rd, glow = 0.3, ps = 
   for (let i = 0; i < n; i++) { for (let k = 0; k < 5; k++) rd(); if (rd() < 0.14) { rd(); rd(); rd(); rd(); } else for (let k = 0; k < 5; k++) rd(); }
   const w = Math.max(sx, sz), a = side(x, z, sx, sz), s = cl(ps * 0.98, 0.9, 1.75), cols = Math.max(1, Math.round(w / (2.5 * s))), rows = Math.max(1, Math.round(drop / (10.5 * s))), th = cl(Math.min(sx, sz) / 1.1, 0.8, 1.5);
   f.push([x, y, z], [0, a, 0]); if (w > 2.4) f.put('bougaintop', { pos: [0, 0.3, 0], scale: [w / 4.0, s, s * th] });
-  for (let r = 0; r < rows; r++) { const c = Math.max(1, cols - r); for (let i = 0; i < c; i++) { const t = h1(x + i, z + r), u = c > 1 ? i / (c - 1) - 0.5 : (t - 0.5) * 0.5; f.put(y > 27 ? 'bougainS' : 'bougain', { pos: [u * 1.35 * (w - 1.6 * s) * (1 - 0.25 * r), 0.6 - r * drop * 0.55 / Math.max(rows - 1, 1) * (rows > 1 ? 1 : 0) - t * 1.2, (t - 0.4) * 0.8], rot: [0, (t - 0.5) * 0.5, (h1(i, x) - 0.5) * 0.25], scale: [s * (t > 0.5 ? 1 : -1), s * cl(drop / rows / 10.5 / s, 0.75, 1.35), s * th] }); } }
+  // bunches of different lengths side by side - some short, with a strand of leaves running on below - and leaves at both edges, so the wall and the night between them stay to be seen (art/targets/p1)
+  const kind = y > 27 ? 'bougainS' : 'bougain', step = rows > 1 ? drop * 0.55 / (rows - 1) : 0, hs = cl(drop / rows / 10.5 / s, 0.75, 1.35);
+  for (let i = 0; i < cols; i++) {
+    const t = h1(x + i * 1.7, z), len = cols < 2 ? rows : i % 2 ? Math.max(1, rows - 1 - (t < 0.4 ? 1 : 0)) : Math.max(1, rows - (t < 0.45 ? 1 : 0)), u = cols > 1 ? i / (cols - 1) - 0.5 : (t - 0.5) * 0.5, px = u * 1.35 * (w - 1.6 * s);
+    for (let r = 0; r < len; r++) { const q = h1(x + i, z + r); f.put(kind, { pos: [px * (1 - 0.1 * r), 0.6 - r * step - q * 1.2, (q - 0.4) * 0.8], rot: [0, (q - 0.5) * 0.5, (h1(i, x) - 0.5) * 0.25], scale: [s * (1 - 0.14 * r) * (q > 0.5 ? 1 : -1), s * hs, s * th * (1 - 0.1 * r)] }); }
+    if (len < rows) f.put('vine', { pos: [px, 0.6 - len * step + 2.5 * s, -0.3], rot: [0, (t - 0.5) * 1.4, 0], scale: [1.15 * (t > 0.5 ? 1 : -1), cl((rows - len) * step / 8, 0.6, 1.4), 1.1] });
+  }
+  for (const e of [-1, 1]) { const t = h1(x + e * 3.1, z); if (w > 1.6 && t > 0.3) f.put('vine', { pos: [e * (w * 0.68 + 0.6 * s), 1.2, 0.1 + t * 0.4], rot: [0, e * 0.5, e * 0.05], scale: [1.1 * e, cl(drop * (0.3 + 0.4 * t) / 11, 0.5, 1.4), 1.1] }); }
   f.pop();
 }
 export function vine(f, x, y, z, n, sx, drop, sz, rd) {

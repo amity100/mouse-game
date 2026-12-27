@@ -72,7 +72,7 @@ export function buildDining(game, X = {}) {
     push1: add('push1', suit('waiter', 0x5a3a26, 0x2b2622, 0x15100d, 0xcc9773, 0.98), { seat: push[0], vis: [40, 260], full: [95, 195] }),
     push2: add('push2', suit('cookC', 0x564a46, 0x352a2a, 0xb08a4a, 0xf5d0b6, 0.97), { seat: push[1], vis: [40, 260], full: [95, 195] }),
     baby: add('baby', Object.assign(C.baby(), { near: 2.4 }), { baby: true, vis: [100, 1e9], full: [100, 1e9] }),
-    mother: add('mother', dress(0xd8a030, 0xc89028, 0x1d1310, 0xedc2a2, 0.94), { seat: seatsBy('mother')[0], vis: [150, 1e9], full: [S_T1 - 12, 1e9] }),
+    mother: add('mother', dress(0xd6bfa2, 0xc6a88c, 0x1d1310, 0xedc2a2, 0.94), { seat: seatsBy('mother')[0], vis: [150, 1e9], full: [S_T1 - 12, 1e9] }),
     father: add('father', suit('gent', 0x352f34, 0x2e2424, 0x4a2c16, 0xe6b494, 1.03), { seat: seatsBy('father')[0], vis: [150, 1e9], full: [S_T1 - 6, 1e9] }),
     stA: add('stA', suit('handA', 0x3a4a3a, 0x2a2622, 0x1b1310, 0xcf9a78, 1.06, { headScale: 1.12 }), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     wDrop: add('wDrop', C.waiterS(), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
@@ -82,7 +82,7 @@ export function buildDining(game, X = {}) {
     runL: add('runL', dress(0xe6dcc4, 0xd6ccb4, 0x8a5a2a, 0xf5d0b6, 0.94), { vis: [S_T1 - 2, 1e9] }),
     // (v40) the two who are on their feet at the long table's end when he comes out from under it: the panic shot's faces
     pan1: add('pan1', suit('cookC', 0xcfc4b8, 0x4e4648, 0x3a2a1a, 0xe6b494, 1.0), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
-    pan2: add('pan2', dress(0x8a4650, 0x743842, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
+    pan2: add('pan2', dress(0x6c3440, 0x5a2a36, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
   const cloche = fmesh((b) => b.put('cloche', { seed: 3, k: 0.86 }), { shadow: false }); G.add(cloche);
@@ -652,11 +652,11 @@ export function buildDining(game, X = {}) {
       if (tp <= 1.3 && tp > 0.3 && TIP.t < 0) { TIP.t = 0; sfx('tableCrash', 1.3); dir.shake(0.3); A.sit2.act.startle(); } }
     A.runL.act.update(dt, {});
     if (TIP.t >= 0) {      // towards him; what was on it slides off and breaks, the plates are flung on (the threat)
-      TIP.t += dt; const th = 1.52 * (ease.inQuad(clamp(TIP.t / 0.62)) - 0.06 * Math.sin(clamp((TIP.t - 0.62) / 0.5) * PI));      // (it slams down and bounces once)
+      TIP.t += dt; const lie = 1.15, tl = 0.62 * Math.sqrt(lie / 1.52), th = Math.min(1.52 * ease.inQuad(clamp(TIP.t / 0.62)), lie) - 0.085 * Math.abs(Math.sin(clamp((TIP.t - tl) / 0.42) * PI)) - 0.022 * Math.abs(Math.sin(clamp((TIP.t - tl - 0.42) / 0.24) * PI));      // (it comes to lie on the rim of its top and the edge of its foot, as a round table does - never through the floor - and bounces twice)
       tipG.quaternion.setFromAxisAngle(TIP.axis, th);
       tableItems.forEach((m, i) => {
         if (m.userData.broke) return; const sl = Math.max(0, th - 0.15 - i * 0.03) ** 2 * 26; m.position.copy(m.userData.loc); m.position.x += TIP.dir.x * sl; m.position.z += TIP.dir.z * sl;
-        if (th > 0.85 + i * 0.07) { m.userData.broke = true; m.visible = false; m.getWorldPosition(_v); if (i === 0) smash('plate', _v.setY(0.3)); else game.fx.chunks(_v.x, 0.3, _v.z, 3, [0.9, 0.88, 0.84], 4, 0.3); }      // (v41: one crash by the table, not six - the noise was in the way of the plates that matter)
+        if (th > 0.72 + i * 0.06) { m.userData.broke = true; m.visible = false; m.getWorldPosition(_v); if (i === 0) smash('plate', _v.setY(0.3)); else game.fx.chunks(_v.x, 0.3, _v.z, 3, [0.9, 0.88, 0.84], 4, 0.3); }      // (v41: one crash by the table, not six - the noise was in the way of the plates that matter)
       });
       if (TIP.t > 0.45 && !F.sitUp) { F.sitUp = true; for (const s of [A.sit1, A.sit2]) if (s.act.seated) s.act.standUp(); }
     }

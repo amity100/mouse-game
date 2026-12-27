@@ -358,7 +358,7 @@ def frill(T, S, name='ruffle', t0=.17, t1=.58, r=.80, out=.40, waves_=6, seed=0)
 def wear_gown(T, O, p, long=2.5):
     """a gown off the shoulders: a heart-shaped bodice with a rolled edge, frills round the arms, a sash, a long skirt that falls in deep folds; strapped shoes, a fine chain"""
     y = T.P[:, 1]; nk = T.W0['neck'][1, 3]; at = T.armt(); ank = T.W0['ankleL'][1, 3]; bo = T.bodice(low=T.belt - .35); hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)])
-    sk = T.hang([hips], 'dress', T.belt + .05, ank + long, 0, 360, cols=54, rows=24, wrap=True, folds=[(a, .72 + .38 * (i % 2)) for i, a in enumerate(range(14, 360, 40))], depth=1.0, width=1.2, flare=1.25, cen=(0, 0), seed=23, gap=.12); shoes = [pump(T, S) for S in 'LR']; legs = stockings(T, ank + long + 2.0, shoes, 'skin')
+    sk = T.hang([hips], 'dress', T.belt + .05, ank + long, 0, 360, cols=54, rows=24, wrap=True, folds=((6, .55), (38, .95), (63, .38), (104, .8), (139, .5), (178, 1.0), (207, .42), (251, .85), (287, .4), (322, .9)), depth=.78, width=1.35, flare=1.25, cen=(0, 0), seed=23, gap=.12); shoes = [pump(T, S) for S in 'LR']; legs = stockings(T, ank + long + 2.0, shoes, 'skin')
     ne = neckline(T, bo); O.add('bodice', bo, 620, 210, 64); O.add('neckline', ne, None, 60, 0); O.add('skirt', sk, 820, 380, 130); O.add('sash', T.sash([bo, sk], 'ruffle', T.belt + .02, .80, gap=.10), None, 60, 24, on=('bodice', 'skirt')); O.add('frill', [frill(T, S) for S in 'LR'], None, 180, 56); O.small('chain', T.necklace()); O.add('shoes', shoes, None, 170, 56)
     O.add('skin', T.hide(T.skin([nk + .45 - y, np.where(at > .3, 1.0, y - (T.W0['shL'][1, 3] - 2.6))]), [bo], .45, tuck=.15, rings=2), 1700, 520, 170); O.add('legs', legs, 260, 100, 30)
 

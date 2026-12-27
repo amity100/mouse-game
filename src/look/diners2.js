@@ -21,9 +21,9 @@ const WOMEN = [
   { b: 'nonna', h: 'nonna', k: 1, s: 0, w: {}, does: ['listen', 'eat', 'laugh'] },
   { b: 'lady', h: 'ladyHat', k: 1, s: 4, hair: 'red', w: gown(0xd6c2a6, 0xe2d2ba), does: ['glass', 'chin', 'talk'] },
   { b: 'lady', h: 'lady', k: 1.01, s: 4, hair: 'red', w: gown(0x6a3a52, 0x7e4a62, { petal: 0xd88a9a }), does: ['talk', 'lean', 'drink'] },
-  { b: 'lady', h: 'waitress', k: 1, s: 0, hair: 'fair', w: gown(0xa85a68, 0xb86e7a, { petal: 0xe8dccb, ribbon: 0x8a3a4a }), does: ['chin', 'listen', 'glass'] },
+  { b: 'lady', h: 'waitress', k: 1, s: 0, hair: 'fair', w: gown(0x884654, 0x985664, { petal: 0xe8dccb, ribbon: 0x8a3a4a }), does: ['chin', 'listen', 'glass'] },
   { b: 'nonna', h: 'nonna', k: 0.98, s: 2, hair: 'grey', w: { dress: 0x3e3438, shawl: 0x7e2f40 }, does: ['talk', 'lean', 'eat'] },
-  { b: 'lady', h: 'ladyHat', k: 0.98, s: 1, hair: 'dark', w: gown(0x8a4238, 0x9c5548, { hat: 0xb4727e, ribbon: 0x6a2c44, petal: 0xeadfd0 }), does: ['laugh', 'glass', 'look'] },
+  { b: 'lady', h: 'ladyHat', k: 0.98, s: 1, hair: 'dark', w: gown(0x723632, 0x844640, { hat: 0xb4727e, ribbon: 0x6a2c44, petal: 0xeadfd0 }), does: ['laugh', 'glass', 'look'] },
   { b: 'lady', h: 'lady', k: 0.98, s: 3, hair: 'black', w: gown(0x5a2a50, 0x6e3a62, { petal: 0xd8a040 }), does: ['drink', 'laugh', 'chin'] },
 ];
 const VEST = ['apron', 'string', 'bow'];

@@ -528,9 +528,14 @@ export function buildDiningSet(game, X = {}) {
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
     table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
-      { // a checked cloth over it, corners hanging a little: small checks, as they are woven
-        const N = 20, w = 0.5, y0 = T.TABLE_H + 0.235, R1 = T.R - 0.12, at = (i, j) => { const u = (i - N / 2) * w, v = (j - N / 2) * w, q = Math.hypot(u, v); return [t.x + u, y0 + 0.028 * Math.sin(u * 1.7 + v * 2.3) + 0.018 * Math.sin(u * 3.1 - v * 1.3) - 0.9 * Math.max(0, q - R1), t.z + v]; };
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) b.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), { c: [0xe2d2bc, 0xb8545a, 0x8c1a28][(i & 1) + (j & 1)], r: 0.86, tone: 0.06, mat: 'cloth', edge: 0, face: [t.x, 1e4, t.z] });
+      { // a checked cloth over it, laid askew: it lies in soft creases, its four corners hang down over the edge in a fold; small checks as they are woven, a pale hem all round
+        const N = 24, w = 0.6, y0 = T.TABLE_H + 0.36, R1 = T.R + 0.05, ca = Math.cos(0.42), sa = Math.sin(0.42), at = (i, j) => {
+          const p = (i - N / 2) * w, r = (j - N / 2) * w, u = p * ca - r * sa, v = p * sa + r * ca, q = Math.hypot(u, v), o = Math.max(0, q - R1), k = q > 1e-4 ? (Math.min(q, R1) + o * 0.2) / q : 1, in_ = 1 - Math.min(1, o * 2);
+          const cr = 0.07 * Math.sin(p * 0.75 + Math.sin(r * 0.6) * 1.2 + 0.7) + 0.05 * Math.sin(p * 0.5 - r * 1.15 + 1.9) + 0.03 * Math.sin(p * 2.1 + r * 1.3);
+          const out = o * 0.16 * Math.sin(Math.atan2(v, u) * 22);          // (what hangs falls in little folds)
+          return [t.x + u * k * (1 + out / 7), y0 + (cr + 0.05) * in_ - o * 0.97, t.z + v * k * (1 + out / 7)];
+        };
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const hem = i === 0 || j === 0 || i === N - 1 || j === N - 1; b.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), { c: hem ? 0xe2cdb6 : [0xe2cdb6, 0xb4525a, 0x861a28][((i >> 0) & 1) + (j & 1)], r: 0.86, tone: 0.05, mat: 'cloth', edge: 0, face: [t.x, 1e4, t.z] }); }
       }
     }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
     /** small things, each its own object with its origin at its foot: at(x, y, z) is where it is built (lit) */

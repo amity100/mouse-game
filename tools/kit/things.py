@@ -186,9 +186,14 @@ def bowl(): return [P(cut(lathe([(0, 0), (.9, 0), (1.0, .14), (1.8, .8), (2.1, 1
 @thing('cup')
 def cup(): return [P(cut(lathe([(0, 0), (.42, 0), (.5, .1), (.72, .7), (.74, 1.0), (.66, 1.0), (.6, .6), (.4, .16), (0, .14)], 16, 16), 80), 'glaze', 0xf2e8d8, tone=.08, r=.2), P(tube(spline([(.66, .8, 0), (1.05, .8, 0), (1.02, .42, 0), (.62, .3, 0)], 7), .07, 4), 'glaze', 0xf2e8d8, r=.2)]
 @thing('winecup')
-def winecup():
-    """a glass of red wine, 3 high"""
-    g = lathe([(.62, 0), (.6, .06), (.1, .16), (.08, 1.3), (.3, 1.5), (.62, 1.95), (.66, 2.5), (.52, 3.0)], 12); w = lathe([(.2, 1.46), (.56, 1.9), (.6, 2.25), (0, 2.25)], 12); return [P(g, 'glaze', 0xd8d0d8, tone=.1, r=.06, e=.05, two=True), P(w, 'glaze', 0x6a0a18, 0x9a1424, tone=.1, r=.1, e=.05)]
+def winecup(wine=True):
+    """a glass of red wine, 3 high: deep red with the light gathered in it, clear dusky glass above with crisp upright streaks, a bright lip, a thin stem on a round foot"""
+    bowl = [(.09, 1.28), (.34, 1.42), (.58, 1.72), (.69, 2.1), (.67, 2.5), (.56, 3.0)]; lvl = 2.3; r = float(np.interp(lvl, [q[1] for q in bowl], [q[0] for q in bowl])); lo = [q for q in bowl if q[1] < lvl] + [(r, lvl)]; up = [(r, lvl)] + [q for q in bowl if q[1] > lvl]
+    CL, CL2 = 0x54383e, 0x8a686a
+    o = [glass(blown(lo, 6), 0x6a0816 if wine else CL, 0xb4182a if wine else CL2, tone=.05, r=.05, e=.09 if wine else .012, grad=(.1, .95)), glass(blown(up, 6), CL, CL2, tone=.05, r=.04, e=.012, two=True)]
+    if wine: o.append(P(lathe([(r * .97, lvl), (0, lvl)], 10), 'plain', 0x8a1020, 0xa81c2c, tone=.08, r=.15, e=.05, ao=1))
+    o.append(P(ring(.555, 3.0, .035, 12, 3), 'plain', 0xf4d4b8, tone=.05, r=.1, e=.22, ao=1)); o.append(glass(lathe([(.62, 0), (.6, .06), (.14, .14), (.06, .3), (.055, 1.1), (.1, 1.3)], 9), 0x7a5c60, 0xb49490, tone=.05, r=.05, e=.012))
+    return o
 
 
 # ------------------------------------------------------------------------------------------------------------------------- wood, straw, sacks
@@ -399,7 +404,7 @@ def bunch(rs, lobes, dens, s, turn=1.0, seg=5):
             pts.append((p, d + [0, .12 - .5 * t, .15], .62 + .38 * ss(-.5, .9, d[2]) * (1 - .25 * t)))
             if rs.random() < .1: lv.append((p + d * .1, d * .8 + A([rs.normal(0, .5), rs.uniform(-.9, .2), .2]), d + A([0, .4, .2]), rs.uniform(.7, 1.1)))
         rows = [0, .3, .68, .97]; ring = [[axis(i, t) + A([np.sin(a), 0, np.cos(a)]) * R * form(t) * .8 for a in np.arange(seg) / seg * TAU] for t in rows]; core.append((A(ring).reshape(-1, 3), quads(len(rows), seg, True, True)))
-    return pts, lv, P(join(core), 'plain', 0x4c0a34, 0x7a1048, tone=.3, hue=.5, r=.9, two=True, ao=.8)
+    return pts, lv, P(join(core), 'plain', 0x4c0a34, 0x7a1048, tone=.3, hue=.5, r=.9, two=True, ao=.8, e=.16)
 @thing('bougain')
 def bougain():
     """a cascade of bougainvillea hanging from 0: 7 wide, 12 long"""

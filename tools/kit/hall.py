@@ -343,4 +343,4 @@ def dresser():
     for i in range(4): x = -W / 2 + 2.2 + i * 4.2; panel(x, 7.55, 3.8, 1.8); panel(x, 3.7, 3.8, 5.3); kn += [(x, 7.55, D / 2 + .45), (x + (1.35 if i % 2 == 0 else -1.35), 4.2, D / 2 + .5)]
     o.append(brass(join([move(ball(.26, (1, 1, .8), 8), p) for p in kn]), ao=.3)); return o
 @thing('emptyglass')
-def emptyglass(): return KIT['winecup']()[:1]
+def emptyglass(): return KIT['winecup'](False)
