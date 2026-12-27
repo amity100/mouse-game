@@ -189,8 +189,17 @@ export function pastaNest(b, x, y, z, s = 1) {
 export function doughBall(b, x, y, z, s = 1) {
   b.fadd(F.rock(0.9, 0, x + z + 1, 0.05), { pos: [x, y + 0.6 * s, z], rot: [0.4, x, 0.2], scale: [s, 0.72 * s, s], color: C.dough, rough: 0.75, ao: 0.15, tone: 0.1, pair: false });
 }
-export function flourPile(b, x, y, z, s = 1) {
-  b.fadd(F.rock(1, 1, x + z, 0.16), { pos: [x, y, z], rot: [0, x, 0], scale: [1.3 * s, 0.34 * s, 1.1 * s], color: C.flour, rough: 0.95, tone: 0.06, pair: false });      // a heap, half sunk in the surface
+export function flourPile(b, x, y, z, s = 1, o = {}) {
+  // a low heap of real facets, bitten at its edge, thinning out into dabs and a cloud of specks (never one flat white shape: that is a sheet of paper)
+  let q = ((Math.abs(x * 97.3 + z * 57.1 + s * 13.7 + (o.seed || 0) * 31.9) * 1000) | 0) + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) >>> 0; return (q >>> 8) / 16777216; }; for (let i = 0; i < 4; i++) R();
+  const W = o.w ?? 1.15 * s, D = o.d ?? 0.95 * s, H = o.h ?? 0.3 * s, m = Math.max(10, Math.min(16, Math.round(9 + 2 * Math.max(W, D)))), wob = Array.from({ length: m * 2 }, () => 0.82 + 0.34 * R()), TA = Math.PI * 2, T = [];
+  const P = (k, r, h, f) => { const a = -(k + f) / m * TA, w = r > 0.9 ? wob[k % m] : 0.72 + 0.28 * wob[m + k % m]; return [x + Math.cos(a) * r * W * w, y + h, z + Math.sin(a) * r * D * w]; }, ap = [x + 0.12 * W * (R() - 0.5), y + H, z + 0.12 * D * (R() - 0.5)];
+  for (let k = 0; k < m; k++) { const A = P(k, 1, 0, 0), B = P(k + 1, 1, 0, 0), d = P(k, 0.62, H * 0.42, 0.5), e = P(k + 1, 0.62, H * 0.42, 0.5), f = P(k, 0.27, H * 0.88, 0), g = P(k + 1, 0.27, H * 0.88, 0); T.push(A, B, d, B, e, d, d, e, g, d, g, f, f, g, ap); }
+  b.fadd(F.tris(T), { color: 0xa07c68, color2: 0xf2e7d6, rough: 1, tone: 0.1, jit: 0.02 });          // (at its edge the tiles shine through)
+  for (let i = 0, n = Math.round((o.n ?? 22) * (0.7 + 0.5 * Math.max(W, D))); i < n; i++) {
+    const a = R() * TA, far = R() * R(), r = 0.98 + 0.95 * far, d = (0.035 + 0.075 * R()) * (1.25 - 0.7 * far) * Math.min(1.5, 0.5 + 0.5 * Math.max(W, D)), k = 4 + (R() * 2 | 0), X = x + Math.cos(a) * r * W, Z = z + Math.sin(a) * r * D, ph = R() * 6, Q = [], V = (j) => [X + Math.cos(ph - j / k * TA) * d * (0.7 + 0.6 * Math.abs(Math.sin(j * 5 + i))), y + 0.012, Z + Math.sin(ph - j / k * TA) * d * 1.2];
+    for (let j = 1; j < k - 1; j++) Q.push(V(0), V(j), V(j + 1)); b.fadd(F.tris(Q), { color: 0xc9b09a, color2: 0xd8c4ae, rough: 1, tone: 0.16, pair: false });
+  }
 }
 // plate of pasta for the pass
 export function pastaDish(b, x, y, z, s = 1, seed = 0) {

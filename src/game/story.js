@@ -167,7 +167,7 @@ const LESSON_PROPS = {
     if (spill) {
       b.fadd(F.cyl(0.05, 0.05, 1.6, 4), { pos: [4.2, 0.06, -0.75], rot: [Math.PI / 2, 0.5, 0], color: 0x8b5a2b, rough: 0.9, tone: 0.15 });      // ... its loose end on the tiles
       PR.flourPile(b, 4.9, 0.05, 0.9, 1.2); PR.flourPile(b, 4.3, 0.04, -1.3, 0.7);
-      b.fadd(F.cyl(1.5, 1.8, 0.05, 11), { pos: [5.0, 0.02, 0.1], color: C.flour, rough: 0.95, tone: 0.05, jit: 0.15 });      // (dusted white round it)
+      PR.flourPile(b, 5.0, 0.02, -0.2, 1, { w: 1.6, d: 1.7, h: 0.09, n: 26 });      // (dusted white round it)
     }
   },
   sack: (b) => {

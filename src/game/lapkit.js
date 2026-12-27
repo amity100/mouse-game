@@ -95,7 +95,7 @@ export function billet(b, x, y, z, { len = 5.6, r = 0.8, ry = 0, rz = 0, seed = 
 /** small flat things trodden into the tiles: [x, z] each (leaf scraps, onion skin, bark) */
 export function scraps(b, pts, color = 0x9a7a48, k = 1) { pts.forEach(([x, z], i) => b.fadd(F.tris([[-0.36 * k, 0.1 * k, -0.02 * k], [0.02 * k, 0, 0.26 * k], [0.04 * k, 0.02 * k, -0.2 * k], [0.04 * k, 0.02 * k, -0.2 * k], [0.02 * k, 0, 0.26 * k], [0.32 * k, 0.13 * k, 0.06 * k]]), { pos: [x, 0.035 + 0.004 * (i % 3), z], rot: [0, i * 2.4, 0], scale: 0.85 + 0.12 * (i % 4), color, rough: 0.9, tone: 0.28, pair: false })); }
 /** flour out over the tiles: a thin white patch, no two the same */
-export function dusting(b, x, z, sx = 2, sz = 3, ry = 0, seed = 1) { b.fadd(F.rock(1, 1, seed, 0.28), { pos: [x, 0.012, z], rot: [0, ry, 0], scale: [sx, 0.035, sz], color: 0xd9d1bd, color2: C.flour, rough: 1, tone: 0.04, pair: false }); }
+export function dusting(b, x, z, sx = 2, sz = 3, ry = 0, seed = 1) { b.push([x, 0.014, z], [0, ry, 0]); PR.flourPile(b, 0, 0, 0, 1, { w: sx * 0.62, d: sz * 0.62, h: 0.1, n: 22, seed }); b.pop(); }
 /** a kitchen cloth dropped on the tiles: flat, grey with use, the house's red stripe gone dull (nothing a rat would go round) */
 export function cloth(b, x, z, ry = 0) {
   b.push([x, 0, z], [0, ry, 0]);
