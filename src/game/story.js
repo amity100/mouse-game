@@ -273,6 +273,7 @@ class Lesson extends Hazard {
     this.root.visible = !!this.what; if (!this.what) return;
     const key = o.prop === 'trolley' ? 'trolley' + (o.load ?? 0) : o.prop; this.prop = this.m[key]; this.prop.visible = true; this.prop.position.set(0, 0, 0); this.prop.rotation.set(0, o.flip ? Math.PI : 0, 0);
     this.sHit = o.s; const f = this.path.at(this.sHit, _f), foot = LESSON_FOOT[o.prop], c = Math.cos(o.yaw), s = Math.abs(Math.sin(o.yaw));
+    { const x = foot[0] * Math.abs(c) + foot[1] * s, z = foot[1] * Math.abs(c) + foot[0] * s, X = o.off || 0; this.lensBox = o.prop === 'trolley' ? null : { x0: X - x, x1: X + x, y0: 0, y1: o.what === 'jump' ? 2.6 : 4.6, z0: -z, z1: z }; }          // (what a low lens has to pass over: director.js)
     this.root.position.set(f.x + f.rx * o.off, 0, f.z + f.rz * o.off); this.root.rotation.set(0, f.heading + o.yaw, 0);
     // what it covers along the run (its footprint turned by yaw; across the outer lanes, a long thing's angle moves it along a little)
     const al = foot[1] * c + foot[0] * s * (o.what === 'step' ? 1 : 0) + (o.what === 'step' ? 0 : Math.min(foot[0], 4.5 + Math.abs(o.off)) * s);

@@ -1144,7 +1144,7 @@ export function buildStoreroom(game, X) {
   const shouts = [{ s: 4, who: 'chef', text: 'PRENDETELO!' }, { s: 26, who: 'chef', text: 'FERMATI!' }, { s: 52, who: 'chef', text: 'LADRO!' }];
   const escape = new RunClip(game, {
     name: 'escape', path: PR_, speed: SP, s0: 0, s1: S_STORE,
-    camKeys: [{ s: 0, ...CAM }, { s: S_STORE, ...CAM }],
+    camKeys: [{ s: 0, ...CAM, dist: 6.3, height: CAM.height * 0.7, follow: 0.95 }, { s: 5, ...CAM, dist: 7.6, height: CAM.height * 0.84, follow: 0.8 }, { s: 15, ...CAM }, { s: S_STORE, ...CAM }],          // (close behind him at first: the giant he runs from lies right there)
     onEnter(g, c) {
       g.quiet = true; mouse.cheeseVisible = true; mouse.override = null; mine = true;
       if (c.s < 1) { dir.blend(0.01); dir.heading = PR_.at(0, _g).heading; dir.headingInit = true; }      // (straight on from the traffic: no move of the lens)

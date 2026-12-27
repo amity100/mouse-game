@@ -70,6 +70,19 @@ export class Director {
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
     this.lift = k.lift || 0; k.lift = 0; this.handWant = 1.25; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
   }
+  /** a low lens would run through what he has just jumped or run round: how high above his floor it has to be here to pass over it (0: nothing in its way) */
+  over(px, pz) {
+    const g = this.app.game, c = g?.clip; if (!c?.path || !c.hazards || !this.foot) return 0;
+    const ls = c.s - Math.hypot(px - this.foot.x, pz - this.foot.z), f = c.path.at(Math.max(0, ls), this._of || (this._of = {})), lx = (px - f.x) * f.rx + (pz - f.z) * f.rz; let y = 0;
+    for (const h of c.hazards) {
+      const z = ls - h.sHit; if (z < -16 || z > 14 || (!h.active && !h.lensBox) || !(h.bodies || h.lensBox)) continue;
+      for (const b of h.lensBox ? [h.lensBox] : h.bodies((h.sHit - c.s) / (c.speed || 17))) {
+        if (b.y1 > 8 || lx < b.x0 - 1.2 || lx > b.x1 + 1.2) continue;          // (over a man it cannot go)
+        y = Math.max(y, (b.y1 + 1.2) * smooth((z - b.z0 + 8) / 6.5) * (1 - smooth((z - b.z1 - 1) / 6)));
+      }
+    }
+    return y;
+  }
   update(dt, realDt = dt) {
     this.time += realDt;
     this.cutFrame = this.doCut;
@@ -120,7 +133,7 @@ export class Director {
     const hx = noise1(t * 0.7) * 0.05 * hk + noise1(t * 31 + 5) * sh * 0.55, hy = noise1(t * 0.6 + 9) * 0.04 * hk + noise1(t * 37 + 17) * sh * 0.5, hz = noise1(t * 0.5 + 60) * 0.04 * hk + noise1(t * 29 + 40) * sh * 0.35;
     // A WIDE SCREEN (a computer): the chase is shot lower and from a little farther back, and the lens looks ahead instead of down, so that the whole room stands over him: arches, lamps, people
     { const w = c.aspect > 1 ? smooth((c.aspect - 1) / 0.45) * (this.chase ? 1 : 0) : 0; this.wideK = this.cutFrame || this.wideK === undefined ? w : damp(this.wideK, w, 5, realDt);
-      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); } }      // (lift: where the scene takes the lens over something, it goes over it here too)
+      if (this.wideK > 1e-3) { const q = this.wideK, dx = px - tx, dz = pz - tz, l = Math.hypot(dx, dz) || 1, W = WIDE, b = W.back * Math.min(l, 12) * q; px += dx / l * b; pz += dz / l * b; const fy = this.foot?.y ?? 0; py = lerp(py, fy + clamp((py - fy) * W.k, Math.min(W.min, py - fy), lerp(W.max, Math.max(W.max, (py - fy) * 0.9), this.lift || 0)), q); py = Math.max(py, fy + this.over(px, pz) * q); } }      // (lift: where the scene takes the lens over something, it goes over it here too)
     c.position.set(px + hx, Math.max(0.35, py + hy), pz + hz);
     c.up.set(0, 1, 0);
     c.lookAt(tx, ty, tz);
