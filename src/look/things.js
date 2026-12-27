@@ -25,8 +25,8 @@ export function basket(b, x, y, z, s = 1, c = 0xb81a14) {
   for (let i = 0; i < 3; i++) { const q = i * 2.1 + h1(z, x) * 6; b.put(what, { pos: [x + Math.cos(q) * 0.92 * s, y + 2.45 * s, z + Math.sin(q) * 0.92 * s], rot: [h1(i, x) - 0.5, i * 2.6, h1(i, z) - 0.5], scale: s * k * 0.98 }); }
 }
 /** an open crate w x h x d; fill: what lies in it (null: empty, or something stands on it) */
-export function crate(b, x, y, z, w, h, d, ry = 0, fill = undefined) {
-  b.put('crate', { pos: [x, y, z], rot: [0, ry, 0], scale: [w / 6, h / 4, d / 5] }); const q = h1(x, z, y); if (fill === undefined) fill = w < 5 ? null : ['lemon', 'onion', 'aubergine', 'tomatoS', 'loaf'][(q * 5) | 0]; if (!fill) return;
+export function crate(b, x, y, z, w, h, d, ry = 0, fill = undefined, k = 1) {
+  b.put('crate', { pos: [x, y, z], rot: [0, ry, 0], scale: [w / 6, h / 4, d / 5], k }); const q = h1(x, z, y); if (fill === undefined) fill = w < 5 ? null : ['lemon', 'onion', 'aubergine', 'tomatoS', 'loaf'][(q * 5) | 0]; if (!fill) return;
   const long = fill === 'loaf', s = Math.min(w, d) / (long ? 6.2 : 5.4), nx = long ? 1 : Math.max(2, Math.round(w / 2.1)), nz = long ? 3 : Math.max(2, Math.round(d / 2.1));
   b.push([x, y, z], [0, ry, 0]); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const t = h1(i + x, j + z); b.put(fill, { pos: [(i - (nx - 1) / 2) * (w - 1.6) / nx + (t - 0.5) * 0.4, h * 0.62 + t * 0.35 * s, (j - (nz - 1) / 2) * (d - 1.4) / nz], rot: [fill === 'aubergine' ? 1.5 : (t - 0.5) * 0.7, t * 6.3, fill === 'aubergine' ? 0 : (h1(j, i) - 0.5) * 0.7], scale: s * (fill === 'aubergine' ? 0.8 : 1) * (0.9 + 0.2 * t) }); } b.pop();
 }

@@ -33,7 +33,7 @@ export function door(b, x, w, y0, y1, s, tl, k = 0) {
 }
 /** an open bay: dark inside, two shelves; what stands in it (kind) */
 export function bay(b, x, w, y0, y1, dp, tl, k = 0, kind = 0) {
-  const inside = { c: 0x241c1c, c2: 0x3a2e2c, r: 0.9, tone: 0.16 }, ym = y0 + (y1 - y0) * 0.5;
+  const inside = { c: 0x5c4236, c2: 0x7a5848, r: 0.9, tone: 0.16 }, ym = y0 + (y1 - y0) * 0.5;
   b.add(GEO.box(w, y1 - y0, 0.3), { pos: [x, (y0 + y1) / 2, -dp + 0.15], ...inside }); for (const s of [-1, 1]) b.add(GEO.box(0.3, y1 - y0, dp - 0.3), { pos: [x + s * (w / 2 - 0.15), (y0 + y1) / 2, -dp / 2], ...inside });
   for (const y of [y0 + 0.3, ym]) { b.add(GEO.box(w - 0.5, 0.5, dp - 0.6), { pos: [x, y, -dp / 2 - 0.1], ...tl(k + 1) }); b.add(GEO.cbox(w - 0.3, 0.75, 0.4, 0.1), { pos: [x, y - 0.05, -0.05], ...tl(k + 2) }); }
   const zf = -dp * 0.5, lo = y0 + 0.55, hi = ym + 0.25, l = x - w * 0.24, r = x + w * 0.24, put = (n, X, y, z, s, ry = 0, o = {}) => b.put(n, { pos: [X, y, z], rot: [0, ry, 0], scale: s, ...o }), t = h1(x, k) * 6;

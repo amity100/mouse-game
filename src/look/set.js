@@ -300,7 +300,7 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ the pasta counter: a teal cabinet with open plate shelves, pale stone top
   for (let i = 0; i < 36; i++) rd(); big.boards(BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, { pal: BLOCK, rows: 5, rd: rng(6022), cuts: 3, th: 1.4, r: 0.4 });
-  for (let i = 0; i < 5; i++) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x2a2826, tone: 0.12 });
+  for (let i = 0; i < 5; i++) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x66493c, c2: 0x7a5848, tone: 0.12 });
   big.add(GEO.box(BC.x1 - BC.x0 - 1, 0.9, BC.z1 - BC.z0 - 1), { pos: [(BC.x0 + BC.x1) / 2, 0.45, (BC.z0 + BC.z1) / 2], c: 0x1d1512, tone: 0.1 });
   for (let i = 0; i <= 14; i++) for (const [zf, s] of [[BC.z0, -1], [BC.z1, 1]]) {
     const xb = BC.x0 + 0.5 + i * 7.43;
@@ -308,7 +308,7 @@ export function buildSet(M = MOOD) {
     if (i === 14) continue;
     const x = xb + 3.7;
     if ((i + (s > 0 ? 1 : 0)) % 2) { sm.push([x, 0, zf - s * 0.32], [0, s > 0 ? 0 : Math.PI, 0]); if ((i >> 1) % 2) door(sm, 0, 6.3, 1.2, 11.6, i % 4 ? 1 : -1, tl, i); else drawers(sm, 0, 6.3, 1.2, 11.6, 3, tl, i); sm.pop(); continue; }
-    for (const y of [1.3, 6.6]) { oven('kitchen', 'bay', [x, y + 2.6, zf - s * 0.1], 1, { r: 0.8 }); sm.add(GEO.box(6.5, 0.6, 3.5), { pos: [x, y, zf - s * 1.8], ...tl(i + 1), jit: 0.04 }); const k = rd(); if (k < 0.6) { stack(sm, x - 1.6, y + 0.3, zf - s * 1.9, 5 + ((rd() * 4) | 0), 1.9); if (rd() < 0.7) stack(sm, x + 1.9, y + 0.3, zf - s * 2.0, 3 + ((rd() * 3) | 0), 1.6); } else if (k < 0.85) { pot(sm, x - 1.4, y + 0.3, zf - s * 1.9, 1.6, 2.0); pot(sm, x + 1.7, y + 0.3, zf - s * 1.9, 1.2, 1.5); } else crate(sm, x, y + 0.3, zf - s * 1.9, 4.6, 3.2, 3, 0); }
+    for (const y of [1.3, 6.6]) { oven('kitchen', 'bay', [x, y + 2.6, zf - s * 0.1], 1, { r: 0.8 }); sm.add(GEO.box(6.5, 0.6, 3.5), { pos: [x, y, zf - s * 1.8], ...tl(i + 1), jit: 0.04 }); const k = rd(); if (k < 0.6) { stack(sm, x - 1.6, y + 0.3, zf - s * 1.9, 5 + ((rd() * 4) | 0), 1.9); if (rd() < 0.7) stack(sm, x + 1.9, y + 0.3, zf - s * 2.0, 3 + ((rd() * 3) | 0), 1.6); } else if (k < 0.85) { pot(sm, x - 1.4, y + 0.3, zf - s * 1.9, 1.6, 2.0); pot(sm, x + 1.7, y + 0.3, zf - s * 1.9, 1.2, 1.5); } else crate(sm, x, y + 0.3, zf - s * 1.9, 4.6, 3.2, 3, 0, undefined, 0.42); }
   }
   for (const [x, d, k] of [[BC.x1 + 0.12, 1, 'towelred'], [BC.x0 - 0.12, -1, 'hooks']]) { sm.push([x, 0, (BC.z0 + BC.z1) / 2], [0, d * Math.PI / 2, 0]); gable(sm, BC.z1 - BC.z0 - 0.1, 0.9, 11.85, tl, d + 2, k); sm.pop(); }          // its two ends
   for (let x = BC.x0 + 6; x < BC.x1 - 5; x += 8.5) {            // on top: kept on the north half (the scripted things fall from the south edge)
@@ -326,7 +326,7 @@ export function buildSet(M = MOOD) {
     const core = (x, w) => big.add(GEO.box(w, 11.9, 9), { pos: [x, 5.95, Z + 0.35 + 4.5], c: 0x2a2826, tone: 0.12 });
     sm.push([PS.x1 - 0.4, 0, Z], [0, Math.PI, 0]); let x = 0; UN.forEach(([t, w0, k], i) => {
       const w = w0 * kx, c = x + w / 2, X = PS.x1 - 0.4 - c; x += w; xs.push(x);
-      if (t === 'o') { bay(sm, c, w, 0.9, 11.4, 5.4, tl, i, k); for (const y of [3.7, 9.0]) oven('kitchen', 'bay', [X, y, Z + 0.1], 1, { r: 0.8 }); big.add(GEO.box(w, 11.9, 3.6), { pos: [X, 5.95, Z + 7.5], c: 0x2a2826, tone: 0.12 }); big.add(GEO.box(w, 0.9, 5), { pos: [X, 0.45, Z + 3.2], c: 0x1d1512, tone: 0.1 }); }
+      if (t === 'o') { bay(sm, c, w, 0.9, 11.4, 5.4, tl, i, k); for (const y of [3.7, 9.0]) oven('kitchen', 'bay', [X, y, Z + 0.1], 1, { r: 0.8 }); big.add(GEO.box(w, 11.9, 3.6), { pos: [X, 5.95, Z + 7.5], c: 0x66493c, tone: 0.12 }); big.add(GEO.box(w, 0.9, 5), { pos: [X, 0.45, Z + 3.2], c: 0x1d1512, tone: 0.1 }); }
       else { core(X, w); if (t === 'w') drawers(sm, c, w - 0.8, 1.0, 11.3, i % 3 ? 4 : 3, tl, i); else for (const s of [-1, 1]) door(sm, c + s * (w - 0.8) / 4, (w - 0.8) / 2, 1.0, 11.3, s, tl, i + (s > 0 ? 2 : 0)); }
     });
     posts(sm, xs, 0.9, 11.3, tl); sm.pop();

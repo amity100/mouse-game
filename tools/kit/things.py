@@ -677,7 +677,13 @@ def leaf1():
     """one leaf, 1 long, growing along +z, its face up; takes any colour"""
     p = leafs([((0, 0, 0), (0, 0, 1), (0, 1, 0), 1.0)], 'basil', 0xffffff, 0xffffff, cup=.16, bend=.3, seed=3, tone=.1); p.tag = 'body'; return [p]
 @thing('cheesebit')
-def cheesebit(): m = cut(boolean(move(box(1.6, 1.0, 1.2, .0, 1), (0, .5, 0), (0, .3, 0)), move(box(3, 2, 3, 0, 1), (1.5, .9, .7), (0, .5, .35))), 26, .07, .9, 47); return [P(m, 'skin', 0xf2b04e, 0xffdc9c, tone=.1, soft=.12, r=.5)]
+def cheesebit():
+    """a bit broken off a cheese: a crooked little pyramid, no two sides alike (26 triangles, as many as it always had: the baked light counts them)"""
+    rs = np.random.default_rng(12); n = 7; a = (np.arange(n) + rs.uniform(-.3, .3, n)) / n * TAU; ring = lambda r, lo, hi, y, dy: np.stack([np.cos(a) * r * rs.uniform(lo, hi, n), y + rs.uniform(-dy, dy, n), np.sin(a) * r * .9 * rs.uniform(lo, hi, n)], -1)
+    b, m, top = ring(.86, .78, 1.12, 0, 0), ring(.6, .72, 1.16, .46, .17), A([[.14, 1.04, -.08]]); v = np.concatenate([b, m, top]); f = []
+    for i in range(n): j = (i + 1) % n; f += [(i, n + i, j), (j, n + i, n + j), (n + i, 2 * n, n + j)]
+    f += [(0, i, i + 1) for i in range(1, n - 1)]; m = fix(v, A(f, int)); q = m[0][m[1]]; k = ss(.0, 1, q[..., 1]); col = mix(0xf0a840, 0xffe2a8, k)
+    return [P(m, 'skin', 0xffffff, tone=.16, soft=.1, r=.5, col=col)]
 @thing('crumbs')
 def crumbs():
     rs = np.random.default_rng(48); return [P(join([move((ball(1, (1, .8, 1), 6)[0] * r + rs.normal(0, r * .12, ball(1, (1, .8, 1), 6)[0].shape), ball(1, (1, .8, 1), 6)[1]), (x, r * .6, z), rs.random(3) * 3) for x, z, r in zip(rs.normal(0, .9, 11), rs.normal(0, .8, 11), rs.uniform(.07, .24, 11))]), 'skin', 0xf2b04e, 0xffdc9c, tone=.12, r=.6, ao=.3)]

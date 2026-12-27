@@ -55,8 +55,29 @@ export function carryAlong(S, m, rig) {
   for (let v = 0; v < m.nv; v++) { const k = key(m.position[v * 3], m.position[v * 3 + 1], m.position[v * 3 + 2]); let l = G.get(k); if (!l) G.set(k, l = []); l.push(v); }
   const roots = new Map();          // (a blade moves as one piece, with its root: its corners share one list of weights, and the root comes first)
   for (const c of S.v) {
+    if (c.part === 'scarf' && c.d && c.a !== undefined && !c.st) {          // the band sits looser when he sits up: his shoulders come forward under it (behind, at the knot, it stays where it is)
+      const u = Math.cos(c.a), f = Math.min(1, Math.max(0, (0.55 - u) / 0.7)), k = 0.032 * f * f * (3 - 2 * f); c.st = [c.d[0] * k, c.d[1] * k, c.d[2] * k]; c.sn = [0, 0, 0]; continue;
+    }
     if (c.st || !/^(tufts|strokes)$/.test(c.part)) continue; if (c.part === 'tufts' && roots.has(c.w)) { c.st = roots.get(c.w).st; c.sn = roots.get(c.w).sn; continue; } const w = Array.isArray(c.w) ? c.w : Object.entries(c.w).map(([n, x]) => [rig.index(n), x]); let s = 0, t = 0; for (const [b, x] of w) { t += x; if (on.has(b)) s += x; } if (s < 0.6 * t) continue;
     let best = -1, bd = 1e9; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) for (const v of G.get(key(c.p[0] + i * cell, c.p[1] + j * cell, c.p[2] + k * cell)) || []) { const d = (m.position[v * 3] - c.p[0]) ** 2 + (m.position[v * 3 + 1] - c.p[1]) ** 2 + (m.position[v * 3 + 2] - c.p[2]) ** 2; if (d < bd) { bd = d; best = v; } }
     if (best >= 0) { c.st = [D[best * 3], D[best * 3 + 1], D[best * 3 + 2]]; c.sn = [N[best * 3], N[best * 3 + 1], N[best * 3 + 2]]; roots.set(c.w, c); }
   }
+  // and down onto the planes themselves: where a facet cuts straight across the round clay, a blade that grew on the clay would hang in the air beside him
+  const M = rig.bones.map((b) => E[b.name] || null), cache = new Map(), mat = (w) => { let B = cache.get(w); if (B) return B; B = new Float64Array(12); let s = 0; for (const [b, x] of Array.isArray(w) ? w : Object.entries(w).map(([n, x]) => [rig.index(n), x])) if (M[b]) { s += x; for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) B[c * 3 + i] += x * M[b][c * 4 + i]; } if (s < 0.5) B = null; else for (let i = 0; i < 12; i++) B[i] /= s; cache.set(w, B); return B; };
+  const now = (c) => { const B = mat(c.w); if (!B) return null; const t = c.st || [0, 0, 0], x = c.p[0] + t[0], y = c.p[1] + t[1], z = c.p[2] + t[2]; return [B[0] * x + B[3] * y + B[6] * z + B[9], B[1] * x + B[4] * y + B[7] * z + B[10], B[2] * x + B[5] * y + B[8] * z + B[11]]; };
+  const T = []; for (let i = 0; i < S.tri.length; i += 3) { const v = [0, 1, 2].map((k) => S.v[S.tri[i + k]]); if (v[0].part !== 'body') continue; const q = v.map(now); if (q.every(Boolean)) T.push(q); }
+  const close = (p, [a, b, c]) => {          // the point of a triangle nearest to p
+    const s = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], d = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], at = (o, u, k, w, l) => [0, 1, 2].map((i) => o[i] + u[i] * k + (w ? w[i] * l : 0)), ab = s(b, a), ac = s(c, a), ap = s(p, a), d1 = d(ab, ap), d2 = d(ac, ap); if (d1 <= 0 && d2 <= 0) return a;
+    const bp = s(p, b), d3 = d(ab, bp), d4 = d(ac, bp); if (d3 >= 0 && d4 <= d3) return b; const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(a, ab, d1 / (d1 - d3)); const cp = s(p, c), d5 = d(ab, cp), d6 = d(ac, cp); if (d6 >= 0 && d5 <= d6) return c;
+    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(a, ac, d2 / (d2 - d6)); const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return at(b, s(c, b), (d4 - d3) / (d4 - d3 + d5 - d6)); const q = 1 / (va + vb + vc); return at(a, ab, vb * q, ac, vc * q); };
+  const up = S.v.map((_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, at = new Map(), wid = new Map();          // (a blade: triangles that share corners; the blades of one lock are set down one by one)
+  S.v.forEach((c, i) => { if (c.part !== 'tufts' || !c.st) return; let q = wid.get(c.w); if (q === undefined) wid.set(c.w, q = wid.size); const k = q + ':' + c.p.map((x) => Math.round(x * 1e4)).join(); if (at.has(k)) up[find(i)] = find(at.get(k)); else at.set(k, i); });
+  for (let i = 0; i < S.tri.length; i += 3) if (S.v[S.tri[i]].part === 'tufts') { up[find(S.tri[i + 1])] = find(S.tri[i]); up[find(S.tri[i + 2])] = find(S.tri[i]); }
+  const blades = new Map(); S.v.forEach((c, i) => { if (c.part !== 'tufts' || !c.st) return; const g = find(i); let l = blades.get(g); if (!l) blades.set(g, l = []); l.push(c); });
+  let moved = 0; for (const l of blades.values()) { const w = l[0].w;
+    let bd = 1e9, from = null, to = null; for (const c of l) { const p = now(c); for (const t of T) { const q = close(p, t), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (d < bd) { bd = d; from = p; to = q; } } } if (!from || bd < 0.004) continue;
+    const k = 1 + 0.008 / bd, dx = (to[0] - from[0]) * k, dy = (to[1] - from[1]) * k, dz = (to[2] - from[2]) * k, B = mat(w), a = B[0], b = B[3], c = B[6], d = B[1], f = B[4], g = B[7], h = B[2], i = B[5], j = B[8], det = a * (f * j - g * i) - b * (d * j - g * h) + c * (d * i - f * h); if (Math.abs(det) < 1e-3) continue;
+    const r = [((f * j - g * i) * dx + (c * i - b * j) * dy + (b * g - c * f) * dz) / det, ((g * h - d * j) * dx + (a * j - c * h) * dy + (c * d - a * g) * dz) / det, ((d * i - f * h) * dx + (b * h - a * i) * dy + (a * f - b * d) * dz) / det]; const st = l[0].st.map((x, q) => Math.max(-0.3, Math.min(0.3, x + r[q]))); for (const v of l) v.st = st; moved++;
+  }
+  console.log(`   blades set down on the planes: ${moved} of ${blades.size}`);
 }
