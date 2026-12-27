@@ -101,7 +101,7 @@ export function buildSet(M = MOOD) {
   const sh = new FB(1), big = new FB(2), sm = new FB(3), fo = new FB(4), cl = new FB(5, true), co = new FB(7), cb = new FB(8), lp = new FB(9);     // shell, big furniture (throws shadows), small dressing, foliage, cloth, wet floor, corridor shell + dressing, corridor furniture
   big.dent = sm.dent = co.dent = cb.dent = lp.dent = M.dent;
   const rays = new Rays(176), warm = lin(0xffbe78), fire = lin(0xff9a4e), wc = lin(0xffa24a);
-  const tl = (k) => ({ c: [0x6f6a50, 0x4a7a6e, 0x5a6a52][k % 3], c2: [TEAL, TEAL_D, 0x4a968a][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
+  const tl = (k) => ({ c: [0x2f5a62, 0x346874, 0x2a525c][k % 3], c2: [TEAL, TEAL_D, 0x4a8c9c][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
 
   // ------------------------------------------------------------------ small props
   ROOM.x = -12; ROOM.z = -28; ROOM.dir = null;
@@ -246,7 +246,7 @@ export function buildSet(M = MOOD) {
       else { stack(sm, x - 3, T, HC - 2, 7, 2.0, true); pot(sm, x + 2.6, T, HC - 2.2, 2.0, 2.6); basilPot(sm, fo, x + 0.2, T, HC - 3.4, 0.7, rd); }
     }
   }
-  const hx0 = HOT.x0 - 1, hx1 = HOT.x1 + 1, MAJ = [0xe8dcc0, 0x3f8a80, 0xd8b060, 0xe8dcc0, 0xb85a3a, 0xe8dcc0];
+  const hx0 = HOT.x0 - 1, hx1 = HOT.x1 + 1, MAJ = [0xe8dcc0, 0x3f7f92, 0xd8b060, 0xe8dcc0, 0xb85a3a, 0xe8dcc0];
   for (let x = hx0; x < hx1 - 0.1; x += 3.09) for (let j = 0; j < 3; j++) sh.quad(north(x + 0.1, T + j * 3.1 + 0.1, 0.5), north(x + 3.0, T + j * 3.1 + 0.1, 0.5), north(x + 3.0, T + j * 3.1 + 3.0, 0.5), north(x + 0.1, T + j * 3.1 + 3.0, 0.5), { c: MAJ[(rd() * 6) | 0], r: 0.22, tone: 0.14 });      // old majolica behind the stoves
   for (let x = hx0; x < hx1 - 1; x += 17) { sm.add(GEO.cbox(16.9, 0.7, 4.2, 0.2), { pos: [x + 8.5, 23.4, HZ0 + 2.3], c: WOOD, tone: 0.16, jit: 0.08 }); sm.add(GEO.box(0.7, 2.6, 3.4), { pos: [x + 0.6, 21.9, HZ0 + 1.9], c: WOOD_D, tone: 0.15 }); }
   dress(sm, [hx0 + 1.5, HZ0 + 2.3], [hx1 - 1.5, HZ0 + 2.3], 23.8, 3.0);

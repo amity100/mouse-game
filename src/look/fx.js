@@ -165,7 +165,9 @@ export function backdrop(M, WIN) {
 }
 /** the town on the hill (tools/kit/town.py: modelled and rendered in Blender), at sunset and at night */
 const TOWN = {};
-export async function loadTown(url) { await Promise.all(['gold', 'night', 'art'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
+/** 'hill': the night town alone, cut out (for the sky over the roofs) */
+export const townImage = (n) => TOWN[n]?.image || null;
+export async function loadTown(url) { await Promise.all(['gold', 'night', 'art', 'hill'].map(async (n) => { try { const t = await new THREE.TextureLoader().loadAsync(url.replace('*', n)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; TOWN[n] = t; } catch { /* the canvas painting stands in */ } })); }
 /** what the floors' mirror sees of every flame and lamp: a bright upright card (nobody else sees it). A flame itself is a thread two pixels wide in the small mirror; in the pictures every candle draws a long
  *  yellow streak on the glazed floor. list = [{ x, y, z, w, h, c }] (y: the foot of the light) */
 export function lampCards(list) {

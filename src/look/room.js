@@ -24,7 +24,7 @@ export const SCONCES = [[-99, 30, -36, 1, 0], [-99, 30, 4, 1, 0], [-99, 30, 40, 
 const OCC = [[-100, -89, -28, -4], [-18, 7, -31, -20], [20.5, 38.5, -17, -5], [40.5, 52.5, -17, -7], [46, 78, -64, -52], [-32.5, -18.5, -12.5, 1.5], [-62, -22, -64, -55], [-50, -24, -40, -30]];
 
 export const COPPER = { c: 0xd27a50, m: 1, r: 0.3, tone: 0.2, hue: 0.12, pair: false }, IRON = { c: 0x24212a, m: 0.7, r: 0.5, tone: 0.2 }, STEEL = { c: 0xa9a9b4, m: 1, r: 0.3, tone: 0.15 };
-export const WOOD = 0x7a5232, WOOD_D = 0x4a2f1c, WOOD_L = 0xa07a52, TEAL = 0x3f8a80, TEAL_D = 0x2c6a66, STONE = [0x8d8279, 0x7a7078, 0x9a8e80, 0x6f6a74, 0x857a70], BRICK = [0x9a5a40, 0x8a4a36, 0xa86a4a, 0x7d4634, 0x8d8279, 0xa3765a];
+export const WOOD = 0x7a5232, WOOD_D = 0x4a2f1c, WOOD_L = 0xa07a52, TEAL = 0x3f7f92, TEAL_D = 0x2c5f70, STONE = [0x8d8279, 0x7a7078, 0x9a8e80, 0x6f6a74, 0x857a70], BRICK = [0x9a5a40, 0x8a4a36, 0xa86a4a, 0x7d4634, 0x8d8279, 0xa3765a];
 export const TILE = [0x8a4a30, 0x6c3a2a, 0x9c5a38, 0x5c3430, 0x7a4636, 0xa8643e, 0x4c2e2c, 0xb06a44, 0x80503a];
 // THE GAME'S SET (src/look/set.js), matched to the two reference pictures: the walls are neutral dressed stone and old plaster -
 // warm grey and beige, never orange: all the warmth comes from the light - and the floor is big, dark, wet terracotta / brown
@@ -245,7 +245,7 @@ export function buildRoom(M) {
   pr.pop();
 
   // ---- the island: distressed teal paint, plates on its shelves, worn timber top
-  const I = ISLAND, ix = (I.x0 + I.x1) / 2, iz = (I.z0 + I.z1) / 2, tl = (k) => ({ c: [0x6f6a50, 0x4a7a6e, 0x5a6a52][k % 3], c2: [TEAL, TEAL_D, 0x4a968a][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
+  const I = ISLAND, ix = (I.x0 + I.x1) / 2, iz = (I.z0 + I.z1) / 2, tl = (k) => ({ c: [0x2f5a62, 0x346874, 0x2a525c][k % 3], c2: [TEAL, TEAL_D, 0x4a8c9c][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
   pr.add(GEO.cbox(27.5, 1.6, 13.4, 0.4), { pos: [ix, I.h - 0.8, iz], c: 0x8a7458, c2: 0xb09a78, r: 0.6, tone: 0.14, jit: 0.14 });
   pr.add(GEO.cbox(24, 1.3, 10, 0.3), { pos: [ix, 0.65, iz], c: 0x3a3a34, tone: 0.15, jit: 0.1 });
   for (const x of [I.x0 + 0.9, I.x1 - 0.9]) for (const z of [I.z0 + 0.9, I.z1 - 0.9]) pr.add(GEO.cbox(1.7, 10.4, 1.7, 0.25), { pos: [x, 6.5, z], ...tl(1) });
@@ -339,10 +339,10 @@ export function buildRoom(M) {
   }
   // ---- a painted dresser on the west wall: plates, jars and copper (the long empty wall of the wide shots)
   pr.push([-96.5, 0, -16], [0, 1.5708, 0]); fo.push([-96.5, 0, -16], [0, 1.5708, 0]);
-  pr.add(GEO.cbox(22, 12, 6.4, 0.4), { pos: [0, 6, 3.2], c: 0x4a7a6e, c2: TEAL, r: 0.75, tone: 0.2, jit: 0.12 }); pr.add(GEO.cbox(23.4, 1.1, 7.4, 0.3), { pos: [0, 12.5, 3.5], c: 0x8a7458, c2: 0xb09a78, r: 0.6, tone: 0.14, jit: 0.12 });
-  for (const x of [-7.2, 0, 7.2]) pr.add(GEO.cbox(6.2, 9, 0.4, 0.15), { pos: [x, 6.2, 6.5], c: TEAL_D, c2: 0x4a968a, r: 0.75, tone: 0.2, jit: 0.06 });
+  pr.add(GEO.cbox(22, 12, 6.4, 0.4), { pos: [0, 6, 3.2], c: 0x346874, c2: TEAL, r: 0.75, tone: 0.2, jit: 0.12 }); pr.add(GEO.cbox(23.4, 1.1, 7.4, 0.3), { pos: [0, 12.5, 3.5], c: 0x8a7458, c2: 0xb09a78, r: 0.6, tone: 0.14, jit: 0.12 });
+  for (const x of [-7.2, 0, 7.2]) pr.add(GEO.cbox(6.2, 9, 0.4, 0.15), { pos: [x, 6.2, 6.5], c: TEAL_D, c2: 0x4a8c9c, r: 0.75, tone: 0.2, jit: 0.06 });
   pr.add(GEO.cbox(22, 19, 0.6, 0.2), { pos: [0, 22.4, 0.6], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.1 }); for (const x of [-10.8, 10.8]) pr.add(GEO.cbox(0.9, 19, 4.4, 0.2), { pos: [x, 22.4, 2.4], c: TEAL_D, c2: TEAL, tone: 0.2, jit: 0.08 });
-  pr.add(GEO.cbox(24, 1.2, 5.6, 0.3), { pos: [0, 32.4, 2.8], c: TEAL_D, c2: 0x4a968a, tone: 0.2, jit: 0.1 });
+  pr.add(GEO.cbox(24, 1.2, 5.6, 0.3), { pos: [0, 32.4, 2.8], c: TEAL_D, c2: 0x4a8c9c, tone: 0.2, jit: 0.1 });
   for (const y of [19, 25.5]) { pr.add(GEO.cbox(21, 0.6, 4.2, 0.15), { pos: [0, y, 2.6], c: WOOD, tone: 0.16, jit: 0.06 }); for (let x = -9.4; x < 9.6; x += 2.3 + rd() * 0.8) { if (rd() < 0.35) pr.add(GEO.cyl(2.0, 2.0, 0.3, 9), { pos: [x, y + 2.4, 1.4], rot: [1.35, 0, 0], c: 0xece4d6, r: 0.28, tone: 0.1 }); else jar(pr, x, y + 0.3, 2.6 + rd(), 0.85 + 0.3 * rd(), 2.2 + rd() * 2, JARC[(rd() * 8) | 0], rd); } }
   for (let i = 0; i < 4; i++) pr.add(GEO.lathe([[0, 0], [1.6 + (i % 2) * 0.5, 0], [1.9 + (i % 2) * 0.5, 2.6 + (i % 3)]], 8), { pos: [-8 + i * 4.6, 13.1, 3.6], ...COPPER, jit: 0.06 });
   basilPot(pr, fo, 8.6, 13.1, 4, 0.8, rd);

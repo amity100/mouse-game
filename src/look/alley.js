@@ -22,7 +22,7 @@ import { thrifty } from './proxy.js';
 import { useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
-import { Rays, lampCards } from './fx.js';
+import { townImage, Rays, lampCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { PAINT } from '../engine/paint.js';
 import { FACET_LOOK } from '../engine/charmat.js';
@@ -147,7 +147,14 @@ function skyTex() {
   // clouds lit by the moon: soft banks with bright edges
   const cloud = (cx, cy, w, h, k) => { for (let i = 0; i < 14; i++) { const px = cx + (rd() - 0.5) * w, py = cy + (rd() - 0.5) * h, r = h * (0.35 + rd() * 0.5); const gg = x.createRadialGradient(px, py - r * 0.3, r * 0.1, px, py, r); gg.addColorStop(0, `rgba(150,170,230,${0.22 * k})`); gg.addColorStop(0.6, `rgba(70,90,170,${0.12 * k})`); gg.addColorStop(1, 'rgba(30,40,110,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); } };
   cloud(xOf(64), yOf(46), 260, 50, 1); cloud(xOf(98), yOf(52), 330, 46, 0.8); cloud(xOf(72), yOf(33), 380, 40, 0.6); cloud(xOf(118), yOf(40), 300, 50, 0.7); cloud(xOf(250), yOf(45), 600, 60, 0.6); cloud(xOf(330), yOf(30), 500, 50, 0.5);
-  // the hill: rising behind the end of the alley, the town climbing it, the castle on top (lit gold from below)
+  // the hill: the town in its lamplight, modelled and rendered in Blender (tools/kit/town.py), climbing up behind the end of the alley
+  const pic = townImage('hill'); if (pic) {
+    const w = 112 / 360 * W, h = 112 * 7 / 16 / TH * H, y1 = yOf(-8);
+    x.save(); x.translate(xOf(86), 0); x.scale(-1, 1); x.drawImage(pic, -w / 2, y1 - h, w, h); x.restore();
+    { const gg = x.createRadialGradient(xOf(86), yOf(4), 20, xOf(86), yOf(4), 640); gg.addColorStop(0, 'rgba(255,120,70,0.20)'); gg.addColorStop(0.5, 'rgba(230,90,110,0.08)'); gg.addColorStop(1, 'rgba(200,80,140,0)'); x.fillStyle = gg; x.fillRect(xOf(86) - 700, yOf(38), 1400, H); }
+  }
+  // (without the picture: a painted hill with a castle on top, lit gold from below)
+  if (!pic) {
   const hill = (phi) => { const d = ((phi - 86 + 540) % 360) - 180; return 4 + 32 * Math.exp(-((d / 21) ** 2)) + 4 * Math.exp(-(((d + 36) / 16) ** 2)); };
   { const pts = [[0, H]]; for (let i = 0; i <= 720; i++) { const phi = i / 2; pts.push([xOf(phi), yOf(hill(phi) + 0.5 * Math.sin(phi * 0.9))]); } pts.push([W, H]); poly(pts, '#0b0f34'); }
   const WALLS = ['#2a2b66', '#33367a', '#252658', '#3c3676', '#2e3270', '#46387a'], ROOFS = ['#3a2852', '#4a2e5c', '#2c2248'];
@@ -171,6 +178,7 @@ function skyTex() {
     for (const [u, w, h] of [[-7.8, 0.6, 30], [-1, 0.9, 46], [3.2, 0.5, 38]]) poly([[cx + u * k, cy], [cx + (u + w) * k, cy], [cx + (u + w) * k, cy - h], [cx + u * k, cy - h]], 'rgba(150,70,40,0.45)');      // their shaded sides
     for (let i = 0; i < 40; i++) { x.fillStyle = rd() < 0.3 ? '#ffe4a0' : '#5a2a18'; x.fillRect(cx + (-6 + rd() * 12) * k, cy - 5 - rd() * 30, 1.6, 2.6); }
     const base = x.createLinearGradient(0, cy - 10, 0, cy + 30); base.addColorStop(0, 'rgba(255,170,80,0.5)'); base.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = base; x.fillRect(cx - 10 * k, cy - 10, 20 * k, 40);
+  }
   }
   // low roofs far off in every other direction (behind the lens, the sides)
   for (let i = 0; i < 260; i++) { const phi = rd() * 360, d = ((phi - 86 + 540) % 360) - 180; if (Math.abs(d) < 60) continue; const px = xOf(phi), py = yOf(0.5 + rd() * 3), w = 10 + rd() * 26, h = 6 + rd() * 18; poly([[px, py + 30], [px + w, py + 30], [px + w, py - h], [px, py - h]], '#0e1038'); if (rd() < 0.5) { x.fillStyle = '#ffb050'; x.fillRect(px + rd() * w, py - rd() * h, 2.4, 2.8); } }

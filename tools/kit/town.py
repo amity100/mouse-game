@@ -25,7 +25,7 @@ def house(x, z, w, d, h, ry, big=False):
     y = float(H(x, z)) - 3; c = WALL[rs.integers(len(WALL))]; put(move(bx(w, h + 3, d), (0, (h + 3) / 2, 0)), c, t=(x, y, z), ry=ry, tone=.05); top = y + h + 3
     if rs.random() < .66: rh = w * rs.uniform(.2, .32); e = .7; v = A([(-w / 2 - e, 0, -d / 2 - e), (w / 2 + e, 0, -d / 2 - e), (w / 2 + e, 0, d / 2 + e), (-w / 2 - e, 0, d / 2 + e), (0, rh, -d / 2 - e), (0, rh, d / 2 + e)]); put((v, A([(0, 4, 5), (0, 5, 3), (1, 2, 5), (1, 5, 4), (0, 1, 4), (3, 5, 2)])), ROOF[rs.integers(4)], t=(x, top, z), ry=ry, tone=.12)
     else: [put(move(bx(*q), p), c, t=(x, top, z), ry=ry) for q, p in (((w + .8, 1.4, .8), (0, .5, -d / 2)), ((.8, 1.4, d), (-w / 2, .5, 0)), ((.8, 1.4, d), (w / 2, .5, 0)))]
-    nf = max(1, int(h / 5.2)); lit = .42 if night else .07
+    nf = max(1, int(h / 5.2)); lit = .6 if night else .07
     for s, ww, dd in ((0, w, d), (1, d, w)):                                      # windows on the face that looks at us, and on one side
         nc = max(1, int(ww / 3.8)); ang = 0 if s == 0 else (PI / 2 if x < 0 else -PI / 2)
         for i in range(nc):
@@ -39,12 +39,12 @@ def house(x, z, w, d, h, ry, big=False):
 ICO = ball(1, (1, 1, 1), 9)
 def blob(x, y, z, r, c, s=(1, .8, .7)): v = ICO[0] * r * A(s) * (1 + .28 * noise(ICO[0] + rs.normal(0, 9, 3), 1.6, 0))[:, None]; put((v, ICO[1]), c, t=(x, y, z), tone=.2)
 def cypress(x, z, h): y = float(H(x, z)); put(lathe([(0, 0), (h * .10, h * .08), (h * .12, h * .3), (h * .08, h * .66), (0, h)], 7), 0x2a4a2c if rs.random() < .6 else 0x3a5a30, t=(x, y, z), tone=.2)
-P0 = []; tries = 0
+LAMPS = []; P0 = []; tries = 0
 while len(P0) < 330 and tries < 9000:
     tries += 1; z = 22 + 330 * rs.random() ** .8; x = rs.uniform(-270, 285); den = np.exp(-((x - 125) / 95) ** 2) + .75 * np.exp(-((x + 180) / 62) ** 2) + .22 * S(120, 40, z)
     if rs.random() > den: continue
     if any((x - a) ** 2 / 90 + (z - b) ** 2 / 95 < 1.35 for a, b in P0): continue
-    P0.append((x, z)); w, d = rs.uniform(8, 14.5), rs.uniform(8, 12); house(x, z, w, d, rs.uniform(7, 15) * (1 + .3 * (rs.random() < .15)), np.arctan2(-x, 260) * .5 + rs.normal(0, .22))
+    P0.append((x, z)); w, d = rs.uniform(8, 14.5), rs.uniform(8, 12); ry_ = np.arctan2(-x, 260) * .5 + rs.normal(0, .22); house(x, z, w, d, rs.uniform(7, 15) * (1 + .3 * (rs.random() < .15)), ry_); LAMPS.append((x + rs.uniform(-3, 3), float(H(x, z - d / 2 - 4)) + rs.uniform(3.2, 5.5), z - d / 2 - rs.uniform(3.4, 5.4), rs.random()))
 for x, z, k in ((138, 236, 1.25), (-172, 210, .95), (38, 150, .8)):                  # bell towers and domes
     y = float(H(x, z)); c = 0xf0cfa4; put(move(bx(11, 46, 11), (0, 21, 0)), c, t=(x, y, z), tone=.05); put(move(bx(13, 1.6, 13), (0, 32, 0)), 0xd8a880, t=(x, y, z)); put(move(bx(13, 1.6, 13), (0, 44.6, 0)), 0xd8a880, t=(x, y, z)); put(move(lathe([(6.2, 0), (6, 3), (4.4, 6.4), (1.6, 8.6), (.5, 10), (.3, 13), (0, 13)], 12), (0, 45, 0)), 0xb86a4a, t=(x, y, z)); [put(move(bx(3.6, 8, .5), (0, q, -5.6)), 0xffb050 if night else 0x5a4060, 4 if night else 0, t=(x, y, z)) for q in (38.5,)]; put(move(bx(26, 17, 20), (14, 8, 6)), c, t=(x, y, z)); put(move(lathe([(9, 0), (8.6, 4), (6, 8.6), (2, 11), (0, 11.5)], 14), (14, 16, 6)), 0xc07a54, t=(x, y, z))
 for i in range(260):
@@ -57,8 +57,11 @@ me = bpy.data.meshes.new('town'); me.from_pydata([(a, d, b) for a, b, d in v], [
 m = bpy.data.materials.new('m'); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; N.clear(); col = N.new('ShaderNodeVertexColor'); col.layer_name = 'col'; d = N.new('ShaderNodeBsdfDiffuse'); em = N.new('ShaderNodeEmission'); add = N.new('ShaderNodeAddShader'); hz = N.new('ShaderNodeEmission'); mx = N.new('ShaderNodeMixShader'); cam = N.new('ShaderNodeCameraData'); mr = N.new('ShaderNodeMapRange'); o = N.new('ShaderNodeOutputMaterial'); pw = N.new('ShaderNodeMath')
 K.new(col.outputs['Color'], d.inputs['Color']); K.new(col.outputs['Color'], em.inputs['Color']); K.new(col.outputs['Alpha'], em.inputs['Strength']); K.new(d.outputs[0], add.inputs[0]); K.new(em.outputs[0], add.inputs[1]); mr.inputs['From Min'].default_value = 230; mr.inputs['From Max'].default_value = 1500; K.new(cam.outputs['View Distance'], mr.inputs['Value']); pw.operation = 'POWER'; pw.inputs[1].default_value = .62; K.new(mr.outputs[0], pw.inputs[0]); K.new(pw.outputs[0], mx.inputs[0]); K.new(add.outputs[0], mx.inputs[1]); K.new(hz.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], o.inputs[0])
 hz.inputs['Color'].default_value = (*(lin(0x20306a) if night else lin(0xc89ac0)), 1); hz.inputs['Strength'].default_value = .5 if night else 1.0; me.materials.append(m)
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*(lin(0x2a3f8a) if night else lin(0x8f7cf0)), 1); w.node_tree.nodes['Background'].inputs[1].default_value = .34 if night else .46
-s = bpy.data.lights.new('sun', 'SUN'); s.color = tuple(lin(0x7a9af0)) if night else tuple(lin(0xffb060)); s.energy = .8 if night else 9.0; s.angle = .02; so = bpy.data.objects.new('sun', s); so.rotation_euler = (1.13, 0, -1.12) if not night else (.8, 0, .7); sc.collection.objects.link(so)
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*(lin(0x3a3a9a) if night else lin(0x8f7cf0)), 1); w.node_tree.nodes['Background'].inputs[1].default_value = .42 if night else .46
+s = bpy.data.lights.new('sun', 'SUN'); s.color = tuple(lin(0x7a9af0)) if night else tuple(lin(0xffb060)); s.energy = .55 if night else 9.0; s.angle = .02; so = bpy.data.objects.new('sun', s); so.rotation_euler = (1.13, 0, -1.12) if not night else (.8, 0, .7); sc.collection.objects.link(so)
+if night:      # a lamp in every lane: the walls glow orange from below, as in the user's pictures of the hall
+    for i, (lx, ly, lz, u) in enumerate(LAMPS + [(138, float(H(138, 236)) + 30, 226, .9), (138, float(H(138, 236)) + 6, 226, 1), (-172, float(H(-172, 210)) + 26, 200, .9), (-172, float(H(-172, 210)) + 5, 200, 1), (38, float(H(38, 150)) + 6, 140, 1), (38, float(H(38, 150)) + 27, 140, .8)]):
+        l = bpy.data.lights.new('l%d' % i, 'POINT'); l.color = tuple(lin([0xff8a30, 0xff7a28, 0xffa040, 0xff6a50][i % 4])); l.energy = 3300 * (.45 + u) * (1 if lz < 90 else 1.25); l.shadow_soft_size = 1.2; lo_ = bpy.data.objects.new('l%d' % i, l); lo_.location = (lx, lz, ly); sc.collection.objects.link(lo_)
 ca = bpy.data.cameras.new('c'); ca.angle = 1.02; ca.clip_end = 3000; co = bpy.data.objects.new('c', ca); co.location = (0, -235, 26); co.rotation_euler = (PI / 2 + .115, 0, 0); sc.collection.objects.link(co); sc.camera = co
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.render.film_transparent = True; sc.render.resolution_x, sc.render.resolution_y = W, Hh; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'; sc.view_settings.view_transform = 'Standard'; sc.render.filepath = out + '.raw.png'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 3; bpy.ops.render.render(write_still=True)
 
@@ -75,7 +78,11 @@ if night:
 else:
     sky = ramp(Y, [(0, 0x5a78d0), (.28, 0x9a92dc), (.5, 0xe0a0c8), (.7, 0xffb8a0), (1, 0xffd8a0)]); sx, sy = .40, .60; r = np.hypot((X - sx) * 2.0, (Y - sy)); sky += np.exp(-(r / .22) ** 2)[..., None] * A([.5, .34, .12]) + np.exp(-(r / .05) ** 2)[..., None] * A([.5, .5, .35]); n1 = fb(X * 6.4, Y * 9.5, 21); d1 = S(.04, .42, n1 + .1 * S(.9, .2, Y)); lit_ = np.clip((n1 - fb(X * 6.4 + .16, Y * 9.5 - .12, 21)) * 2.4 + .45, 0, 1); cc = sr(0xa884c4) * (1 - lit_[..., None]) + sr(0xffd0b0) * lit_[..., None]; sky = sky * (1 - .82 * d1[..., None]) + .82 * d1[..., None] * cc
 rgb = im[..., :3] * a + np.clip(sky, 0, 1) * (1 - a)
+land = im[..., :3].copy()
 from scipy.ndimage import gaussian_filter as gf_
 hot = np.clip(im[..., :3] * a - (.62 if night else .97), 0, 1) if night else None                                                   # what is lit glows
 if night: rgb = 1 - (1 - np.clip(rgb, 0, 1)) * (1 - np.clip(sum(k * gf_(hot, (r * W / 900, r * W / 900, 0)) for r, k in ((2, .7), (7, 1.3), (18, 1.6))) * A([1.0, .62, .26]), 0, 1))
-Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).save(out); os.remove(out + '.raw.png'); print(len(f), 'triangles', rgb.shape)
+Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).save(out)
+if night:      # ...and the town alone, cut out, for the sky over the roofs (src/look/alley.js)
+    gl = np.clip(sum(k * gf_(hot, (r * W / 900, r * W / 900, 0)) for r, k in ((2, .7), (7, 1.3), (18, 1.6))) * A([1.0, .62, .26]), 0, 1); L_ = 1 - (1 - np.clip(land, 0, 1)) * (1 - gl); Image.fromarray((np.clip(np.concatenate([L_, a], -1), 0, 1) * 255).astype(np.uint8)).save(out.replace('.png', '_land.png'))
+os.remove(out + '.raw.png'); print(len(f), 'triangles', rgb.shape)

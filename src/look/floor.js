@@ -111,12 +111,12 @@ export function makeFloor(o) {
     g.setAttribute('aCe', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('aRn', new THREE.BufferAttribute(new Uint8Array(R), 4, true)); g.setAttribute('aEd', new THREE.Float32BufferAttribute(D, 1));
   } else { o.rects.forEach((r, i) => { P.push(r[0], y, r[1], r[0], y, r[3], r[2], y, r[3], r[2], y, r[1]); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); g.setIndex(I); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const lm = LIGHT.places[o.place]?.maps[o.map ?? 0], pal = o.pal.map((c) => new THREE.Color(c)), sett = o.kind === 'sett';
+  const lm = LIGHT.places[o.place]?.maps[o.map ?? 0], pal = o.pal.map((c) => new THREE.Color(c)), sett = o.kind === 'sett', deep = o.deep ?? (sett ? 1 : mos ? 0.62 : 0.4), shine = sett ? 1 : mos ? 2 : 2.4;      // deep: the clay itself is dark, waxed and wet: most of what one sees of it are the lamps (the light oven still takes the plain clay)
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const uni = m.userData.uniforms = {
-    uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : mos ? [o.tile ?? 5.76, (o.tile ?? 5.76) * 1.25] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b)) }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
+    uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : mos ? [o.tile ?? 5.76, (o.tile ?? 5.76) * 1.25] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(deep)) }, uDeep: { value: deep }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uPat: { value: mos ? mosaic() : null }, uMirG: { value: o.mirror ?? 1 }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uPat: { value: mos ? mosaic() : null }, uMirG: { value: (o.mirror ?? 1) * shine }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
@@ -124,7 +124,7 @@ export function makeFloor(o) {
     sh.fragmentShader = noSceneLights(sh.fragmentShader)
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC}
-uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
+uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uDeep; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
 uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
 vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
@@ -152,7 +152,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
   // colour: one of four clays, lighter or darker, a stain, the wear of a thousand shoes
   float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
   c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
-  ${mos ? 'c = texture2D(uPat, (vW.xz - uOrg) / uTile).rgb * (0.80 + 0.36 * n1.x) * (0.92 + 0.16 * n2.w);' : ''}
+  ${mos ? 'c = texture2D(uPat, (vW.xz - uOrg) / uTile).rgb * uDeep * (0.80 + 0.36 * n1.x) * (0.92 + 0.16 * n2.w);' : ''}
   c = mix(c, c * vec3(0.72, 0.66, 0.6), smoothstep(0.62, 0.86, n1.y) * 0.7);
   c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
   float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
@@ -176,7 +176,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
     vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
     float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
-    { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(0.5, 1.45, smoothstep(0.1, 0.85, lb)); }          // the mirror's darks sink into the clay, its lights burn
+    { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(0.26, 1.45, smoothstep(0.12, 0.85, lb)); }          // the mirror's darks sink into the clay, its lights burn
     { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz))))); }
     reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
   }

@@ -58,6 +58,7 @@ const WNICHE = BAYS.map((z) => ({ uc: z, hw: 9.5, sill: 8, vA: 33 }));          
 const WCLER = BAYS.map((z) => ({ uc: z, hw: 5.5, sill: 51, vA: 61 }));                 // high west windows: the low sun comes in there
 const DOOR = { uc: AISLE, hw: 15, sill: 0, vA: 33 };                                   // the front door's arch (top at 48)
 const FARWIN = [{ uc: AISLE - 36.5, hw: 11, sill: 13, vA: 41 }, { uc: 74, hw: 9, sill: 13, vA: 41 }, { uc: -30, hw: 11, sill: 13, vA: 41 }];          // the great windows of the far wall: the night town and its moon at the end of the hall
+const LUNE = { uc: AISLE, hw: 17.5, sill: 53.4, vA: 54 };                                // ...and a great half-moon of a window over the door, on the axis of the aisle
 const SVC = { uc: -6, hw: 7.5, sill: 0, vA: 22 };                                      // the service door in the north wall (the waiters come and go there)
 const BEAMZ = []; for (let z = HALL.z0 + 11.25; z < HALL.z1 - 5; z += 22.5) BEAMZ.push(z);
 const NBAND = PIERZ.length + 1, band = (z) => PIERZ.filter((p) => z >= p).length;     // the hall in six bands along z, one per bay (the tables, chairs, their dressing and the crowd are split so what is out of view is skipped: update())
@@ -121,7 +122,7 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
   fog: [0x2c2342, 0.0019], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
-  grade: { ...MOOD.grade, exposure: 1.5, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
+  grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
 
@@ -172,7 +173,7 @@ export function buildDiningSet(game, X = {}) {
 
   // ------------------------------------------------------------------ the floor: big warm stone flags, polished wet (bevelled near the aisle)
   const MX = 2.88, MZ = [326.5, 555.3];      // the mosaic strip down the main aisle to the front door
-  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'dining', map: 0, kind: 'slab', size: 5.4, regions: [[X0, Z0, AISLE - MX, Z1], [AISLE + MX, Z0, X1, Z1], [AISLE - MX, Z0, AISLE + MX, MZ[0]], [AISLE - MX, MZ[1], AISLE + MX, Z1]], pal: [0xa24c2c, 0x823826, 0xb45e32, 0x6a2e28], joint: 0x24141a, vary: 0.4, tilt: 1.25, polish: 1.0, wet: 0.35, mirror: 1.75, name: 'd2floor' };
+  const FT = { rects: [[X0, Z0, AISLE - MX, Z1], [AISLE + MX, Z0, X1, Z1], [AISLE - MX, Z0, AISLE + MX, MZ[0]], [AISLE - MX, MZ[1], AISLE + MX, Z1]], y: 0, place: 'dining', map: 0, kind: 'tile', tile: MX * 2, org: [AISLE - MX, MZ[0]], pal: [0xa24c2c, 0x823826, 0xb45e32, 0x6a2e28], joint: 0x24141a, vary: 0.4, tilt: 1.25, polish: 1.0, wet: 0.35, mirror: 1.75, name: 'd2floor' };
   const FM = { rects: [[AISLE - MX, MZ[0], AISLE + MX, MZ[1]]], y: 0, place: 'dining', map: 0, kind: 'mosaic', tile: 5.76, org: [AISLE - MX, MZ[0]], pal: [0xb8967c, 0x565c86, 0xa8543c, 0x33304c], joint: 0x2a1a18, vary: 0.3, tilt: 1, polish: 0.95, wet: 0.2, mirror: 1.3, name: 'd2mosaic' };
   const FA = { rects: [[DOOR.uc - 160, Z1 + 6.3, DOOR.uc + 160, Z1 + 78]], y: -0.06, place: 'dining', map: 0, kind: 'sett', pal: [0x3a3640, 0x2e2b36, 0x4a4248, 0x37323c], joint: 0x15131a, vary: 0.4, tilt: 1, polish: 0.95, wet: 0.9, name: 'd2alleyFloor' };      // the alley outside the door
   fl.add(GEO.cbox(DOOR.hw * 2 + 2, 0.5, 6.5, 0.2), { pos: [DOOR.uc, 0.2, Z1 + 3.2], c: 0xb8987a, c2: 0xd0b090, r: 0.5, tone: 0.12 });      // a worn stone threshold
@@ -189,7 +190,7 @@ export function buildDiningSet(game, X = {}) {
   };
   wall(east, Z0, Z1, not(EWIN), 401);
   wall(west, Z0, Z1, (m) => (u, v) => !WNICHE.some((w) => inArch(u, v, w, m - 1.6)) && !WCLER.some((w) => inArch(u, v, w, m)), 411);
-  wall(south, X0, X1, not([DOOR, ...FARWIN]), 421);
+  wall(south, X0, X1, not([DOOR, ...FARWIN, LUNE]), 421);
   { // the north wall: the hole at its foot (a stone is missing: a dark slot into the wall, a little rubble), the service door
     const hx0 = GAP.x - GAP.w / 2, hx1 = GAP.x + GAP.w / 2, keepN = (m) => (u, v) => !inArch(u, v, SVC, m) && !(u > hx0 - 1.5 && u < hx1 + 1.5 && v < GAP.h + 1.4);
     wall(north, X0, X1, keepN, 431);
@@ -265,11 +266,16 @@ export function buildDiningSet(game, X = {}) {
       for (let v = w.sill + 5; v < w.vA + w.hw * 0.8; v += 5) { const hw = v < w.vA ? w.hw : Math.sqrt(w.hw * w.hw - (v - w.vA) ** 2); sh.quad(south(w.uc - hw, v - 0.12, -4), south(w.uc + hw, v - 0.12, -4), south(w.uc + hw, v + 0.12, -4), south(w.uc - hw, v + 0.12, -4), { ...ob, face: [DOOR.uc, 20, Z0] }); }
       bake.push({ p: south(w.uc, w.vA - 4, 8), c: sky, k: 0.6, rad: 16 }); wet.push({ p: south(w.uc, w.vA - 4, -4), r: 5.5, c: lin(0xffc8a8, 1.1) });
     }
+    { const w = LUNE, fc = { ...ob, face: [DOOR.uc, 20, Z0] }; archE(sh, south, w, { ring: 3, depth: 6, proud: 0.9, pal: STONE, n: 13, seed: 497 });
+      for (let i = 1; i < 8; i++) { const a = PI * i / 8, c = Math.cos(a), s = Math.sin(a), n = 0.2; sh.quad(south(w.uc + c * 5 - s * n, w.vA + s * 5 + c * n, -4), south(w.uc + c * w.hw - s * n, w.vA + s * w.hw + c * n, -4), south(w.uc + c * w.hw + s * n, w.vA + s * w.hw - c * n, -4), south(w.uc + c * 5 + s * n, w.vA + s * 5 - c * n, -4), fc); }
+      for (const r of [5, 11.4]) for (let i = 0; i < 12; i++) { const a = PI * i / 12, b = PI * (i + 1) / 12; sh.quad(south(w.uc + Math.cos(a) * (r - 0.2), w.vA + Math.sin(a) * (r - 0.2), -4), south(w.uc + Math.cos(b) * (r - 0.2), w.vA + Math.sin(b) * (r - 0.2), -4), south(w.uc + Math.cos(b) * (r + 0.2), w.vA + Math.sin(b) * (r + 0.2), -4), south(w.uc + Math.cos(a) * (r + 0.2), w.vA + Math.sin(a) * (r + 0.2), -4), fc); }
+      sm.add(GEO.cbox(w.hw * 2 + 6, 1.4, 2.6, 0.3), { pos: south(w.uc, w.sill - 0.5, 0.6), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
+      ovenWin('dining', 'east', south(w.uc - w.hw, w.sill, -6.2), south(w.uc + w.hw, w.vA + w.hw, -7.2)); wet.push({ p: south(w.uc, w.vA + 6, -4), r: 7, c: lin(0xb8a8ff, 1.0) }); }
     // outside: a low parapet against the sky (gives the view its depth), two cypresses in pots, lemon trees
     bake.push({ p: [DOOR.uc, DOOR.vA + 6, Z1 - 6], c: lin(0xffd0b0), k: 1.0, rad: 28 }, { p: [DOOR.uc, 3, Z1 - 14], c: lin(0xffc8a0), k: 0.55, rad: 24 }, { p: [DOOR.uc - 40, 30, Z1 + 26], c: sunC, k: 1.4, rad: 44 }, { p: [DOOR.uc, 4, Z1 + 16], c: sunC, k: 1.2, rad: 30 });
     wet.push({ p: [DOOR.uc, DOOR.vA + 8, Z1 + 8], r: 11, c: lin(0xffc8a8, 1.3) }, { p: [DOOR.uc, 16, Z1 + 8], r: 10, c: lin(0xffd0a8, 1.0) });
     rays.glow([DOOR.uc, DOOR.vA - 6, Z1 + 2], 46, lin(0x7c84e0), 0.05); for (const w of FARWIN) ovenWin('dining', 'east', south(w.uc - w.hw, w.sill, -6.2), south(w.uc + w.hw, w.vA + w.hw, -7.2));
-    bougainvillea(fo, DOOR.uc + 4, DOOR.vA + DOOR.hw + 6, Z1 - 1.8, 380, DOOR.hw * 0.9, 26, 1.6, rd, M.flowerGlow, 1.8);
+    for (const s of [-1, 1]) bougainvillea(fo, DOOR.uc + s * 19.5, 67, Z1 - 1.8, 240, 5.4, 34, 1.6, rd, M.flowerGlow, 1.7);
     vine(fo, DOOR.uc - DOOR.hw - 3, DOOR.vA + 6, Z1 - 1.8, 24, 2, 30, 1.2, rd, M.leafGlow);
   }
 
@@ -481,6 +487,7 @@ export function buildDiningSet(game, X = {}) {
     { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, th: 230, lo: -34, at: 0.2 },
     { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, th: 250, lo: -40 },
     { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, th: 62, lo: 22, at: 0.1 },
+    { a: [LUNE.uc + LUNE.hw + 2, LUNE.sill - 1, Z1 + 5.9], b: [LUNE.uc - LUNE.hw - 2, LUNE.sill - 1, Z1 + 5.9], h: 22, th: 24, lo: LUNE.sill - 3, at: 0.22 },
     ...FARWIN.map((w, i) => ({ a: [w.uc + w.hw + 2, w.sill - 4, Z1 + 5.9], b: [w.uc - w.hw - 2, w.sill - 4, Z1 + 5.9], h: 46, th: 45, lo: w.sill - 4, at: [0.272, 0.04, 0.63][i] })),      // (right behind the great windows of the far wall)
 ], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM)); root.add(paintings(pics)); Object.assign(ROOM, RM);
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
@@ -510,7 +517,9 @@ export function buildDiningSet(game, X = {}) {
     /** a loose chair anywhere (x, z, heading) */
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
-    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 }); }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
+    table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const s = 1.06, u = (i - 4.5) * s, v = (j - 4.5) * s, y = T.TABLE_H + 0.24, h = (a, c) => y + 0.04 * Math.sin(a * 1.7 + c * 2.3); b.quad([t.x + u, h(u, v), t.z + v], [t.x + u, h(u, v + s), t.z + v + s], [t.x + u + s, h(u + s, v + s), t.z + v + s], [t.x + u + s, h(u + s, v), t.z + v], { c: [0xe8dccb, 0xc05a5c, 0x961c28][(i & 1) + (j & 1)], r: 0.86, tone: 0.07, mat: 'cloth', edge: 0, face: [t.x, 1e4, t.z] }); }
+    }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
     /** small things, each its own object with its origin at its foot: at(x, y, z) is where it is built (lit) */
     plate: (x, y, z, k = 0) => dynOf((b) => plateAt(b, x, y, z, k), x, z, 0, { y, name: 'd2plate' }),
     glass: (x, y, z, wine = true) => dynOf((b) => glass(b, x, y, z, wine), x, z, 0, { y, name: 'd2glass' }),

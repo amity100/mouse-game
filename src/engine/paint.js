@@ -15,7 +15,7 @@ const WEAR = [0.35, 0.8, 0.25, 1.0, 0.5, 0.9, 0.9, 0.75, 0.6, 0.3, 0.2, 0.35, 0.
 //                       ...and of the soft folds between two facets
 const SOFT = [0.15, 0.45, 0, 0.45, 0.45, 0.4, 0.4, 0.3, 0.3, 0, 0, 0, 0.12, 0.2, 0.3, 0.2];
 // what shows through the mask: colour, and how the mask works (0: as painted, 1: a threshold - the edges chip too, 2: not at all)
-const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.05, 0.026, 0.014, 0], [0.205, 0.098, 0.044, 1], [0.10, 0.035, 0.028, 0], [0.10, 0.045, 0.03, 0], [0.50, 0.26, 0.16, 0], [0.36, 0.16, 0.09, 0], [0.42, 0.32, 0.22, 2], [0.3, 0.2, 0.1, 0], [0.30, 0.44, 0.10, 0], [0.85, 0.5, 0.2, 0], [0.42, 0.30, 0.18, 0], [0.62, 0.34, 0.08, 0], [0.18, 0.08, 0.06, 0]];
+const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.05, 0.026, 0.014, 0], [0.125, 0.066, 0.038, 1], [0.10, 0.035, 0.028, 0], [0.10, 0.045, 0.03, 0], [0.50, 0.26, 0.16, 0], [0.36, 0.16, 0.09, 0], [0.42, 0.32, 0.22, 2], [0.3, 0.2, 0.1, 0], [0.30, 0.44, 0.10, 0], [0.85, 0.5, 0.2, 0], [0.42, 0.30, 0.18, 0], [0.62, 0.34, 0.08, 0], [0.18, 0.08, 0.06, 0]];
 
 // how strongly the painted detail and the relief of each surface show (stone and copper are calm: the facets do the talking)
 //             plain stone plaster wood paint copper iron clay cotto cloth sack leaf skin glaze cheese brush
@@ -50,7 +50,7 @@ export async function loadPaint(url, size, aniso = 4) {
 const NAMED = new Map();
 /** these colours are always this surface */
 export const isKind = (kind, ...cols) => { for (const c of cols.flat()) NAMED.set(c, KIND[kind]); };
-isKind('paint', 0x3f8a80, 0x2c6a66, 0x6f6a50, 0x4a7a6e, 0x5a6a52, 0x4a968a);
+isKind('paint', 0x3f7f92, 0x2c5f70, 0x2f5a62, 0x346874, 0x2a525c, 0x4a8c9c);
 isKind('wood', 0x7a5232, 0x4a2f1c, 0xa07a52, 0x4a3020, 0x8a6238);
 /** c: hex or THREE.Color; r roughness, m metal, e glow */
 export function kindOf(c, r, m, e) { const k = kindOf_(c, r, m, e); if (typeof window !== 'undefined' && window.__kindc) { const h = typeof c === 'number' ? c.toString(16).padStart(6, '0') : c && c.isColor ? c.getHexString() + '*' : '?', q = window.__kindc, w = h + ' ' + k; q[w] = (q[w] || 0) + 1; } return k; }
@@ -164,9 +164,9 @@ vec3 paintColour(vec3 col) {
   vec3 f = vSf.yzw, pw = fwidth(vEd) + 1e-5, s1 = 1.0 - step(0.5, abs(f - 1.0)), s2 = 1.0 - step(0.5, abs(f - 2.0)), s3 = step(2.5, f);
   vec3 wc = (s1 * 0.05 + s2 * 0.13) * (0.3 + 1.5 * pB.z), cv = (1.0 - smoothstep(wc * 0.45, wc + pw * 1.2, vEd)) * clamp(wc / pw * 1.4, 0.0, 1.0) * (s1 * uPSoft[ly] + s2);
   pW = max(cv.x, max(cv.y, cv.z)); pG = step(vec3(pW), cv) * step(0.001, pW); vec3 cc = s3 * exp(-vEd * 1.6); pC = max(cc.x, max(cc.y, cc.z));
-  float wr = uPWear[ly] * uPK.z; pM = un.a > 1.5 ? 0.0 : un.a > 0.5 ? smoothstep(0.5, 0.56, pA.a + (ly == 4 ? pW * 0.42 : 0.0)) : pA.a;
+  float wr = uPWear[ly] * uPK.z; pM = un.a > 1.5 ? 0.0 : un.a > 0.5 ? (ly == 4 ? smoothstep(0.57, 0.62, pA.a + pW * 0.42) : smoothstep(0.5, 0.56, pA.a)) : pA.a;
   vec3 det = pA.rgb * pA.rgb * 4.0; col = mix(col, un.rgb, pM * uPOn) * mix(vec3(1.0), det, uPK.x * uPAmt[ly].x * uPOn);
-  col *= 1.0 + pW * wr * 0.95; col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.92), pW * wr * 0.22);
+  col *= 1.0 + pW * wr * 0.95; col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.92), pW * wr * (ly == 4 ? 0.5 : 0.22));
   if (uPDbg > 0.5) { float h = vSf.x / 16.0 * 6.2832 * 2.0; return vSf.x < 0.5 ? vec3(0.02) : (0.5 + 0.5 * cos(vec3(h, h + 2.1, h + 4.2))) * (vSf.x < 8.5 ? 0.9 : 0.35); }
   return col * (1.0 - 0.55 * pC * uPK.w); }
 float paintRough(float r) { return clamp(mix(r, r * (0.4 + 1.2 * pB.w) + pM * 0.12, uPOn), 0.05, 1.0); }

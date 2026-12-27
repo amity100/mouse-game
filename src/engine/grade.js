@@ -50,3 +50,4 @@ LUTS.moon = { ...LUTS.candle, curve: [[0, 0], [0.09, 0.04], [0.135, 0.09], [0.17
   fin: [[[0, 0], [0.08, 0.08], [0.15, 0.17], [0.35, 0.37], [0.6, 0.62], [1, 1]], [[0, 0], [0.05, 0.02], [0.08, 0.062], [0.12, 0.118], [0.2, 0.215], [0.36, 0.38], [1, 1]], [[0, 0], [0.08, 0.035], [0.11, 0.07], [0.15, 0.125], [0.19, 0.185], [0.3, 0.32], [1, 1]]] };
 const made = {};
 export const lut = (name) => made[name] || (made[name] = makeLut(LUTS[name] || LUTS.golden));
+if (typeof window !== 'undefined') window.__grade = { LUTS, made };          // (for trials: tools/lab)

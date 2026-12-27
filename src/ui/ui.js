@@ -171,7 +171,7 @@ export class UI {
   bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {
     const b = el('div', `bubble ${kind}`, `<span>${text}</span>`);
     b.style.setProperty('--s', size); b.style.setProperty('--r', (tilt ?? (Math.random() * 14 - 7)) + 'deg');
-    this.bubbles.append(b);
+    this.bubbles.append(b); { const up = this.live.filter((r) => !r.out); for (let i = 0; i <= up.length - 2; i++) up[i].t = Math.max(up[i].t, up[i].life); }          // two voices at a time are a conversation, four are a wall of text
     // keep it whole on the screen, clear of the HUD, and never on top of a line that is still up (it stacks under it)
     const P = b.offsetParent || document.body, W = P.clientWidth || innerWidth, H = P.clientHeight || innerHeight, sp = b.firstChild;
     const bw = sp.offsetWidth * size * 1.06 + 8, bh = sp.offsetHeight * size * 1.1 + 6, m = 12, top = 0.12 * H;

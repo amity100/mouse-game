@@ -82,6 +82,8 @@ export const oven = (set, k, p, i = 1, o = {}) => { OVEN.lights.push({ set, k, p
 /** a window: the box between two corner points (what comes in through it is the oven's business) */
 export const ovenWin = (set, k, a, b) => { OVEN.portals.push({ set, k, lo: a.map((v, i) => Math.min(v, b[i])), hi: a.map((v, i) => Math.max(v, b[i])) }); };
 
+/** do the triangle at offset a of P and the one after it share an edge? */
+function touch(P, a) { let k = 0; for (let i = 0; i < 9; i += 3) for (let j = 9; j < 18; j += 3) if (Math.abs(P[a + i] - P[a + j]) + Math.abs(P[a + i + 1] - P[a + j + 1]) + Math.abs(P[a + i + 2] - P[a + j + 2]) < 0.02) { k++; break; } return k >= 2; }
 /** THE PAINTER'S LIGHT: every facet against the mean light of its neighbourhood (cells of 7 units, melted into one another): what is brighter gets brighter and warmer,
  *  what is darker darker and bluer - folds, stones and boards stand out as if each had been painted. The bytes are logarithms (18 = twice the light), so this is a plain stretch */
 const RELIEF = { k: 0.55, max: 15, cell: 7 }; { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('relief'); if (q !== null && q !== false && q !== undefined) RELIEF.k = +q; }
@@ -209,7 +211,16 @@ export class FB {
     }
     const g = new THREE.BufferGeometry(), set = key ? key.split(':')[0] : '', bk = key ? LIGHT.places[PLACE[set]]?.meshes[key] : null, L = new Uint8Array(n * 4);
     if (OVEN.raw) { g.userData.raw = new Float32Array(C); g.userData.pbr = new Float32Array(R); }
-    if (bk && bk.n === n) { const d = bk.data; if (bk.tri) for (let i = 0; i < n; i++) { const t = ((i / 3) | 0) * 4; L[i * 4] = d[t]; L[i * 4 + 1] = d[t + 1]; L[i * 4 + 2] = d[t + 2]; L[i * 4 + 3] = d[t + 3]; } else L.set(d); }
+    if (bk && bk.n === n) {
+      const d = bk.data;
+      if (bk.tri) {      // one light per triangle. The two halves of a flat board share theirs: a cupboard door may not be cut in two by its diagonal
+        for (let t = 0; t < n / 3; t++) {
+          const a = t * 12, two = t + 1 < n / 3 && Math.abs(N[a] - N[a + 12]) + Math.abs(N[a + 1] - N[a + 13]) + Math.abs(N[a + 2] - N[a + 14]) < 8 && touch(P, t * 9), m = t * 4;
+          for (let c = 0; c < 4; c++) { const v = two ? (d[m + c] + d[m + 4 + c]) >> 1 : d[m + c]; for (let k = 0; k < (two ? 24 : 12); k += 4) L[a + k + c] = v; }
+          if (two) t++;
+        }
+      } else L.set(d);
+    }
     else {
       if (key && !OVEN.raw && LIGHT.places[PLACE[set]]) console.warn('no baked light for ' + key + ' (' + n + ' / ' + bk?.n + ')');
       if (shade) { const Cf = new Float32Array(C), Rf = new Float32Array(R), B = new Float32Array(n * 3); for (let i = 0; i < P.length; i += 3) shade(P, Nf, Cf, B, Rf, i); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { C[i * 3 + c] = Cf[i * 3 + c]; L[i * 4 + c] = enc(B[i * 3 + c] + 0.1); } L[i * 4 + 3] = 128; } }
