@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { xform } from '../engine/pbr.js';
-import { LF, LIGHT, enc, GLSL_DEC, GLSL_FRAG_PARS, probeLit, noSceneLights } from '../engine/lightfield.js';
+import { LF, LIGHT, enc, GLSL_DEC, GLSL_CURVE, GLSL_FRAG_PARS, probeLit, noSceneLights } from '../engine/lightfield.js';
 import { KIND, kindOf, edgeFlags, geoKey, altitudes, Lay, uv16, paintInto, paintGlass } from '../engine/paint.js';
 
 const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], _lay = new Lay(), _uvs = [];
@@ -39,8 +39,8 @@ export function makeFacetMaterial(opts = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMg; varying vec4 vCol; varying vec2 vMg;${probe ? '' : ` attribute vec4 aLit; varying vec4 vLit; uniform vec3 uSetGain; ${GLSL_DEC}`}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCol = vec4(aCol.rgb * aCol.rgb, aCol.a); vMg = vec2(aMg.x, aMg.y * aMg.y * 16.0);${probe ? '' : ' vLit = vec4(lfDec(aLit.rgb) * uSetGain, aLit.a);'}`);
+      .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMg; varying vec4 vCol; varying vec2 vMg;${probe ? '' : ` attribute vec4 aLit; varying vec4 vLit; uniform vec3 uSetGain; ${GLSL_DEC} ${GLSL_CURVE}`}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCol = vec4(aCol.rgb * aCol.rgb, aCol.a); vMg = vec2(aMg.x, aMg.y * aMg.y * 16.0);${probe ? '' : ' vLit = vec4(lfCurve(lfDec(aLit.rgb) * uSetGain), aLit.a);'}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vCol; varying vec2 vMg;${probe ? '' : ' varying vec4 vLit;'}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = paintColour(diffuseColor.rgb * vCol.rgb);')

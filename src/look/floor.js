@@ -4,7 +4,7 @@
 //   * the light of the place on it, from the light map baked offline (the pools under the lamps, the shade under the tables, the sun through the windows)
 //   * THE MIRROR: the room and everybody in it, rendered upside down at a low resolution, drawn out into long soft streaks and broken up tile by tile
 import * as THREE from 'three';
-import { LF, LIGHT, GLSL_DEC, GLSL_FRAG_PARS, noSceneLights } from '../engine/lightfield.js';
+import { LF, LIGHT, GLSL_DEC, GLSL_CURVE, GLSL_FRAG_PARS, noSceneLights } from '../engine/lightfield.js';
 import { rng } from './facet.js';
 import { PAINT } from '../engine/paint.js';
 
@@ -116,14 +116,14 @@ export function makeFloor(o) {
   const uni = m.userData.uniforms = {
     uTile: { value: new THREE.Vector2(...(sett ? o.sett || [2.5, 1.9] : mos ? [o.tile ?? 5.76, (o.tile ?? 5.76) * 1.25] : [o.tile ?? 4.6, o.tile ?? 4.6])) }, uOrg: { value: new THREE.Vector2(...(o.org || [0, 0])) }, uPal: { value: pal.map((c) => new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(deep)) }, uDeep: { value: deep }, uJoint: { value: new THREE.Color(o.joint ?? 0x1a120e) },
     uVary: { value: o.vary ?? 0.3 }, uTilt: { value: o.tilt ?? 1 }, uPolish: { value: o.polish ?? 0.8 }, uWet: { value: o.wet ?? 0 }, uRnd: { value: RND }, uNoi: { value: NOI },
-    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uPat: { value: mos ? mosaic() : null }, uMirG: { value: (o.mirror ?? 1) * shine }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
+    uLm: { value: lm?.tex || blank }, uLmR: { value: lm ? new THREE.Vector4(lm.x0, lm.z0, 1 / (lm.x1 - lm.x0), 1 / (lm.z1 - lm.z0)) : new THREE.Vector4(0, 0, 1, 1) }, uLmOn: { value: lm ? 1 : 0 }, uSetGain: LF.uSetGain, uSetCurve: LF.uSetCurve, uPat: { value: mos ? mosaic() : null }, uMirG: { value: (o.mirror ?? 1) * shine }, uPa: PAINT.uPa, uPb: PAINT.uPb, uPOn: PAINT.uPOn, uRel: { value: o.relief ?? 1 }, uPT: { value: o.pt ?? (sett ? 9 : 15) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LF, FLOOR, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${slab ? ' attribute vec4 aCe; attribute vec4 aRn; attribute float aEd; flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;${slab ? ' vCe = aCe; vRn = aRn; vD = aEd;' : ''}`);
     sh.fragmentShader = noSceneLights(sh.fragmentShader)
       .replace('#include <common>', `#include <common>
-varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC}
+varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC} ${GLSL_CURVE}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uDeep; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
 uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
 vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
@@ -164,7 +164,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), sh = lfShadow();
-  vec4 lm = texture2D(uLm, (vW.xz - uLmR.xy) * uLmR.zw); vec3 E = uLmOn > 0.5 ? lfDec(lm.rgb) * uSetGain : vec3(0.4); float kf = uLmOn > 0.5 ? lm.a : 0.7;
+  vec4 lm = texture2D(uLm, (vW.xz - uLmR.xy) * uLmR.zw); vec3 E = uLmOn > 0.5 ? lfCurve(lfDec(lm.rgb) * uSetGain) : vec3(0.4); float kf = uLmOn > 0.5 ? lm.a : 0.7;
   // the light map is for a flat floor: an edge that turns towards the light takes more of it, one that turns away less
   E *= 1.0 + clamp(dot(fN - vec3(0.0, 1.0, 0.0), uKeyW), -0.5, 0.6) * 1.1;
   E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);

@@ -7,6 +7,7 @@ import { sub, add, rng } from './parts.mjs';
 import { C, mix, coat, luck } from './paint.mjs';
 import { mPoint } from '../sculpt/sdf.mjs';
 import { TAIL } from './rig.mjs';
+const LIGHT_COAT = 0.5;
 
 const lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const FUR = { rough: 0.85, fur: 1, skin: 0 };
@@ -31,6 +32,7 @@ export function lock(S, R, o, k = 3, fan = 0.34) {
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
+  { const k = coat(p, n, [0.5, 0.5]); if (Array.isArray(k) && k[0] * 0.3 + k[1] * 0.59 + k[2] * 0.11 > LIGHT_COAT) return; }      // (never on the pale fur of breast and belly: there a dash is a scratch)
   if (planes) { const h = planes(p, n); if (!h) return; p = h.p; n = h.n; w = h.w; }
   const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), s = cross3(t, n), o = add(p, n, 0.0028), k = (q) => ({ p: q, n, c, w, ao: 1, ...FUR, thin: 0 });
   S.poly([k(add(o, t, -L * 0.42)), k(add(o, s, W)), k(add(o, t, L * 0.58)), k(add(o, s, -W))], { tone, n });
@@ -93,8 +95,8 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   for (const [L, s] of [['L', 1], ['R', -1]]) {
     const E = S.rig.world('el' + L), K = S.rig.world('knee' + L);
     run(scatter(arm, (p, n) => box(p[0] * s, 0.09, 0.24) * box(p[1], 0.16, 0.28) * box(p[2], 0.05, 0.16) * box(n[2], -1.2, -0.25), 3, 0.045, s), (t) => { const l = R.r(0.085, 0.12); return { d: lay(t.n, [0, -0.75, -0.9], 0.22, 0.06), L: l, W: 0.015, c0: mix(C.ash, C.sand, 0.4), c1: mix(C.sand, C.cream, 0.4 + 0.6 * R()), bend: [0, -0.18 * l, 0], segs: seg, thin: 0.5 }; }, 3);
-    const cuff = (M, y, r, k, c0, c1, l0, l1, bone) => { const cnt = Math.max(5, Math.round(k * (lo ? 0.6 : 1))); for (let i = 0; i < cnt; i++) { const a = (i / cnt) * Math.PI * 2 + R.r(-0.15, 0.15), n0 = [Math.sin(a), 0, Math.cos(a)], o = mPoint(M, [0, 0, 0]), at = (x) => mPoint(M, x), n = norm3(sub(at(n0), o)), dn = norm3(sub(at([0, -1, 0]), o)); blade(S, { p: at([n0[0] * r, y + R.r(-0.008, 0.012), n0[2] * r * 1.04]), n, d: add(dn, n, 0.2), L: R.r(l0, l1), W: R.r(0.012, 0.016) * fat, c0, c1: mix(c1, C.white, R() * 0.4), w: { [bone + L]: 1 }, tone: R(), thin: 0.45 }); } };
-    cuff(E, -0.078, 0.032, 8, mix(C.sand, C.cream, 0.4), C.cream, 0.036, 0.052, 'el'); cuff(K, -0.194, 0.036, 9, C.deep, mix(C.deep, C.ash, 0.6), 0.04, 0.06, 'knee');
+    const cuff = (M, y, r, k, c0, c1, l0, l1, bone) => { const cnt = Math.max(5, Math.round(k * (lo ? 0.6 : 1))); for (let i = 0; i < cnt; i++) { const a = (i / cnt) * Math.PI * 2 + R.r(-0.15, 0.15), n0 = [Math.sin(a), 0, Math.cos(a)], o = mPoint(M, [0, 0, 0]), at = (x) => mPoint(M, x), n = norm3(sub(at(n0), o)), dn = norm3(sub(at([0, -1, 0]), o)); blade(S, { p: at([n0[0] * r, y + R.r(-0.008, 0.012), n0[2] * r * 1.04]), n, d: add(dn, n, 0.2), L: R.r(l0, l1), W: R.r(0.0055, 0.0085) * fat, c0, c1: mix(c1, c0, R() * 0.5), w: { [bone + L]: 1 }, tone: R(), thin: 0.45 }); } };
+    cuff(E, -0.078, 0.032, 15, mix(C.ash, C.sand, 0.45), mix(C.sand, C.cream, 0.35), 0.03, 0.05, 'el'); cuff(K, -0.194, 0.036, 15, C.deep, mix(C.deep, C.ash, 0.6), 0.04, 0.06, 'knee');
   }
   // ---- the collar of fur round the root of the tail
   { const M = S.rig.world('tail0'), k = lo ? 7 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.16; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, -0.03]), n, d: [n[0] * -0.1, n[1] * -0.1, -1], L: R.r(0.1, 0.17) * (1 + 0.25 * n[1]), W: R.r(0.02, 0.025) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? C.ash : C.deep, w: { hips: 0.4, tail0: 0.6 }, tone: R(), thin: 0.2, flat: 0.3 }); } }

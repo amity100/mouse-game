@@ -191,7 +191,7 @@ const LESSON_PROPS = {
   // before; low enough for the lens, which rises over it (LIFT), to pass well above it. Under it he shows through (the see-through rat).
   trolley: (b, load) => {
     const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 6.6, TOP = S2 + 0.8, P = 0.32;
-    const STEEL = { color: 0xb3b9be, metal: 0.85, rough: 0.38, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
+    const STEEL = { color: 0x8b9298, metal: 0.8, rough: 0.5, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = sx * (LX - P), pz = sz * (WZ - P);
       b.add(F.cyl(0.27, 0.27, TOP - 1.05, 8), { pos: [px, 1.05 + (TOP - 1.05) / 2, pz], ...STEEL });      // a post

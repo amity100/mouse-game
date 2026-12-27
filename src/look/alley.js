@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, OVEN as BAKE } from './facet.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
-import { useProbes, LIGHT } from '../engine/lightfield.js';
+import { LF, useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
 import { townImage, Rays, lampCards } from './fx.js';
@@ -65,9 +65,9 @@ export const NIGHT = {
   hemi: [0x4a58b0, 0x3a2230, 0.52], fill: [0xff9a5a, 0.22], fillDir: [0.3, 0.2, -0.9],
   amb: [0.05, 0.038, 0.075], setKey: 0.55, sunPatch: 0.6,
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
-  flowerGlow: 0.22, leafGlow: 0.08,
+  flowerGlow: 0.36, leafGlow: 0.14, curve: [0.5, 1.7, 1.15, 0.85],          // (pools of lamplight, blue night between them: LF.uSetCurve)
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.62, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
+  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.42, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
@@ -76,6 +76,7 @@ const OCHRE = [0xc8945e, 0xd2a06c, 0xbd8a58, 0xd8ac78, 0xc49064];
 const SALMON = [0xc8867a, 0xd09484, 0xb97a6c, 0xd8a28e, 0xc28070];
 const ROSSO = [0xa65844, 0xb26450, 0x984e3e, 0xbc7058];
 export const PESCA = [0xc98c66, 0xd59a76, 0xbc7e5a, 0xdca884, 0xc48460];
+const BRUCE = [0xb4683e, 0xc07848, 0xa65a38, 0xcc8c5a, 0xb86e4a];          // the house he climbs: burnt sienna gone pale in patches
 const ROSE = [0xc97c78, 0xd48a84, 0xbd706e, 0xdc9a90];
 const CREAM = [0xd8c4a0, 0xe0ceac, 0xccb892, 0xe6d6b6];
 const TERRA = [0xc0704a, 0xcc7c54, 0xb46642, 0xd48a60];
@@ -251,7 +252,12 @@ export function buildAlleySet(game) {
       lit.push([F, uc, v0, Wd, Ht, 1.6]);
     } else {
       const glass = kind === 'lit' ? { c: 0xffb45a, e: 1.25, r: 0.3, tone: 0.18, mat: 'plain' } : { c: 0x1e2236, m: 0.4, r: 0.12, tone: 0.14, mat: 'plain' };
-      if (kind === 'lit') { const gk = { ...glass, c: 0xffd08a, e: 1.6 }; F.q(b, u0, v0 + Ht * 0.45, u1, v0 + Ht, -rv, gk); F.q(b, u0, v0, u1, v0 + Ht * 0.45, -rv, glass); lit.push([F, uc, v0, Wd, Ht, 1]); }
+      if (kind === 'lit') {
+        const lu = 0.3 + 0.4 * rr(), lv = 0.62 + 0.2 * rr(), nu = 4, nv = 6;          // (where its lamp hangs)
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = (i + 0.5) / nu, c = (j + 0.5) / nv, k = Math.exp(-(((a - lu) * 1.5) ** 2 + ((c - lv) * 2.1) ** 2) * 2.2), q = 0.16 + 0.84 * k; F.q(b, u0 + Wd * i / nu, v0 + Ht * j / nv, u0 + Wd * (i + 1) / nu, v0 + Ht * (j + 1) / nv, -rv, { ...glass, c: new THREE.Color(0xc8561c).lerp(new THREE.Color(0xffb858), k), e: 0.35 + 1.25 * q, tone: 0.1, edge: 0 }); }
+        for (const s of [-1, 1]) for (let j = 0; j < 4; j++) { const e = s < 0 ? u0 : u1, wd = (t) => Wd * (0.17 + 0.2 * Math.abs(t - 0.42) ** 1.3 * 1.6), t0 = j / 4, t1 = (j + 1) / 4, z = -rv + 0.12; b.quad(m(e, v0 + Ht * t0, z), m(e - s * wd(t0), v0 + Ht * t0, z), m(e - s * wd(t1), v0 + Ht * t1, z), m(e, v0 + Ht * t1, z), { c: 0xe8a468, e: 0.42 + 0.2 * t1, r: 0.9, tone: 0.16, mat: 'cloth', face: m(uc, v0 + Ht / 2, 10) }); }      // (lace, lit from behind)
+        if (rr() < 0.6) { const x = uc + Wd * 0.18 * (rr() < 0.5 ? -1 : 1), z = -rv + 0.2, dk = { c: 0x2a120c, r: 0.9, tone: 0, mat: 'plain', edge: 0, face: m(uc, v0 + 4, 10) }; b.quad(m(x - 0.8, v0 + 0.8, z), m(x + 0.8, v0 + 0.8, z), m(x + 1.05, v0 + 2.6, z), m(x - 1.05, v0 + 2.6, z), dk); for (const [du, h] of [[-1.2, 4.2], [-0.2, 5.4], [1.1, 4.6]]) b.quad(m(x + du * 0.2, v0 + 2.6, z), m(x + du + 0.7, v0 + h * 0.8, z), m(x + du, v0 + h, z), m(x + du - 0.6, v0 + h * 0.75, z), dk); }
+        lit.push([F, uc, v0, Wd, Ht, 1]); }
       else F.q(b, u0, v0, u1, v0 + Ht, -rv, glass);
       for (const du of [-Wd / 2 + 0.5, 0, Wd / 2 - 0.5]) F.box(sm, uc + du, v0 + Ht / 2, -rv + 0.5, du ? 1 : 0.8, Ht, 0.7, { c: fr, r: 0.7, tone: 0.1, mat: 'wood' }, 0.1);
       for (const dv of [0.5, Ht * 0.45, Ht - 0.5]) F.box(sm, uc, v0 + dv, -rv + 0.5, Wd, 0.7, 0.7, { c: fr, r: 0.7, tone: 0.1, mat: 'wood' }, 0.1);
@@ -475,7 +481,7 @@ export function buildAlleySet(game) {
   tileRoof(R0, -200, -100, 140, 46, 18, 6, 5); chimney(-70, 150, -150, 14); aerial(-62, 156, -110, 16); dish(-44, 146, -90, 2.0, 3.2);
   // R1: deep red, flaking to brick and old pale plaster; the big drainpipe; the lit kitchen window with its sill on corbels; cables,
   // the meter box, the air-conditioner; a doorway under the red-and-white awning
-  const R1f = front(R1, -100, 110, 142, { pal: PESCA, seed: 61, stone: 13, flake: 1.25, quoins: [[1, 138], [0, 138]], cols: [-80, -48, -18, 22, 50, 84], G: 48, st: 46,
+  const R1f = front(R1, -100, 110, 142, { pal: BRUCE, seed: 61, stone: 13, flake: 1.25, quoins: [[1, 138], [0, 138]], cols: [-80, -48, -18, 22, 50, 84], G: 48, st: 46,
     doors: [{ uc: 50, hw: 8, sill: 0, vA: 26, rect: true }],
     wins: (i, j) => (j === 0 && i === 2 ? { kind: 'room', shut: 'open', sill: 'corbel', pots: 3, W: 13, H: 22, green: 0x2c6a44 } : j === 0 && i === 4 ? null : j === 0 && i === 3 ? { kind: 'dark', shut: 'closed' } : j === 1 && i === 2 ? { kind: 'lit', shut: 'open', bal: true, pots: 3 } : j === 1 && i === 4 ? { kind: 'lit', shut: 'half', bal: true } : j === 1 && i === 5 ? { kind: 'dark', shut: 'closed', sill: true, pots: 0 } : j === 0 && i === 5 ? { kind: 'lit', shut: 'half', sill: true, pots: 2 } : {}) });
   void R1f;
@@ -524,9 +530,9 @@ export function buildAlleySet(game) {
       const b = U.cab.b; for (let k = 0; k < 3; k++) sm.add(GEO.torus(0.75, 0.22, 4, 8), { pos: [b[0] + 0.3, b[1] - 0.5 - k * 0.55, b[2]], rot: [PI / 2, 0, 0], c: 0xd2601a, r: 0.5 });
       sm.add(GEO.box(1.4, 2.2, 1.4), { pos: [b[0] + 0.3, b[1] - 3.3, b[2]], c: 0x2a2a2a }); }
   }
-  lantern(R1, -60, 42, 5.5, 1.5); lantern(R1, 30, 88, 5, 1.0);
+  lantern(R1, -60, 42, 5.5, 1.5); lantern(R1, 30, 88, 5, 1.0); lantern(R1, 60.5, 63, 5, 0.95); lantern(R1, 95.5, 116, 5, 0.95);          // (two on his way up: at the first pipes and at the last)
   tileRoof(R1, -100, 110, 142, 48, 20, 7, 7); chimney(-72, 154, -40, 15, true); chimney(-80, 156, 60, 13); aerial(-60, 158, 10, 18); dish(-44, 150, -10, 1.8, 4.2); dish(-52, 152, 86, 2.4, 3.4);
-  bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);
+  bougie(R1, 85, 139, 3, 420, 13, 30, 3, 1.05); bougie(R1, 61, 112, 2.6, 260, 6.5, 38, 2.6, 0.95); bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);
   // R2: ochre-rose; balconies, laundry, a lamp under a balcony
   front(R2, 110, 219, 152, { pal: ROSE, seed: 71, stone: 13, cols: [128, 158, 190], G: 46, st: 46,
     wins: (i, j) => (j >= 1 ? { kind: rd() < 0.6 ? 'lit' : 'dark', shut: 'open', bal: rd() < 0.7, pots: 3 } : { kind: 'dark', shut: 'closed', sill: true }) });
@@ -741,7 +747,7 @@ export function buildAlleySet(game) {
     saved = { mood: L?.mood, amood: Am?.mood, fogA: Am?.fogA, fogB: Am?.fogB, bg: scene.background?.clone?.(), env: scene.environment, envI: scene.environmentIntensity, envD: SHADE.envDiffuse.value, setKey: SET.key.value, wg: WET.gain.value, wa: WET.amb.value,
       facet: Object.fromEntries(Object.keys(M.facet).map((k) => [k, FACET_LOOK[k].value])), look: g ? Object.fromEntries(Object.keys(M.grade).map((k) => [k, g.look[k]])) : null, fog: scene.fog ? [scene.fog.color.clone(), scene.fog.density] : null,
       wet: kfx?.wet, prac: L ? L.practicals.slice() : null, far: cam?.far };
-    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.coat = PAINT.uPUnder.value[2].clone(); PAINT.uPUnder.value[2].set(0.30, 0.215, 0.165, 1);      // (what shows where the paint has flaked: an older, paler coat - in the kitchen it is dark)
+    root.visible = true; saved.probes = LIGHT.now; useProbes('alley'); saved.curve = LF.uSetCurve.value.clone(); LF.uSetCurve.value.set(...M.curve); saved.coat = PAINT.uPUnder.value[2].clone(); PAINT.uPUnder.value[2].set(0.30, 0.215, 0.165, 1);      // (what shows where the paint has flaked: an older, paler coat - in the kitchen it is dark)
     if (L?.setMood) L.setMood(M);
     if (L) { L.practicals.length = 0; L.practicals.push(...rigPracticals); }
     if (kfx) { kfx.wet = wet; if (Am) Am.wetT = 0; }
@@ -756,7 +762,7 @@ export function buildAlleySet(game) {
   };
   const leave = () => {
     if (!saved) return; const Sv = saved, L = app.lights, Am = app.ambient, g = app.gfx, kfx = app.kitchen?.fx, cam = app.camera; saved = null;
-    root.visible = false; useProbes(Sv.probes || 'kitchen'); PAINT.uPUnder.value[2].copy(Sv.coat);
+    root.visible = false; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); PAINT.uPUnder.value[2].copy(Sv.coat);
     if (L?.setMood && Sv.mood) L.setMood(Sv.mood);
     if (L && Sv.prac) { L.practicals.length = 0; L.practicals.push(...Sv.prac); }
     if (kfx && Sv.wet) { kfx.wet = Sv.wet; if (Am) Am.wetT = 0; }

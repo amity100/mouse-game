@@ -12,6 +12,7 @@ import { gunzipSync } from 'fflate';
 export const LOG = { stops: 14, lo: -8 };
 export const enc = (v) => Math.max(0, Math.min(255, Math.round((Math.log2(Math.max(1e-6, v)) - LOG.lo) / LOG.stops * 255)));
 export const dec = (b) => 2 ** (b / 255 * LOG.stops + LOG.lo);
+export const GLSL_CURVE = /* glsl */`uniform vec4 uSetCurve; vec3 lfCurve(vec3 E) { if (uSetCurve.y < 1.001) return E * uSetCurve.w; float l = max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4), q = l / uSetCurve.x; float k = clamp(pow(q, uSetCurve.y - 1.0), 0.3, 1.9) * uSetCurve.w, n = l * k, d = n - 0.62; if (d > 0.0) k *= (0.62 + d / (1.0 + d / 0.62)) / n; return E * mix(vec3(1.0), vec3(0.62, 0.82, 1.7), uSetCurve.z * (1.0 - smoothstep(0.12, 1.1, q))) * k; }`;
 export const GLSL_DEC = /* glsl */`vec3 lfDec(vec3 v){ return exp2(v * ${LOG.stops}.0 - ${-LOG.lo}.0); }`;
 
 const tex3 = (d, x, y, z) => { const t = new THREE.Data3DTexture(d, x, y, z); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
@@ -22,6 +23,7 @@ export const LF = {
   uLfA: { value: blankA() }, uLfB: { value: blankB() }, uLfC: { value: blankC() }, uLfLo: { value: new THREE.Vector3() }, uLfInv: { value: new THREE.Vector3(1, 1, 1) }, uLfN: { value: new THREE.Vector3(1, 1, 1) },
   uLfGain: { value: 1 },                               // gain of the probes (the people against the room)
   uLfLift: { value: 0.1 },                             // the actors' light: in the darkest corner whoever stands there still gets this much (of the corner's own colour) - a film lights its people
+  uSetCurve: { value: new THREE.Vector4(0.4, 1, 0, 1) },          // the set's light bent round a middle value: [middle, how steep (1: as baked), how blue its darks go, gain]: pools of lamplight in a blue night
   uSetGain: { value: new THREE.Vector3(1, 1, 1) },     // gain of the set (a lamp that goes out, a door that opens on the night)
   uAmb: { value: new THREE.Vector3(0.016, 0.014, 0.034) },      // a floor of cool light: nothing in the picture is ever pure black
   uShK: { value: 0.75 },                               // how much of the light a moving shadow takes away
@@ -35,6 +37,7 @@ export const LF = {
 };
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
+if (typeof window !== 'undefined') window.__LF = LF;          // (for trials: tools/lab)
 export const GLSL_VERT_PARS = /* glsl */`
 uniform highp sampler3D uLfA; uniform highp sampler3D uLfB; uniform highp sampler3D uLfC; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain; uniform float uLfLift;
 varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB;
