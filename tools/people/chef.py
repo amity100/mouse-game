@@ -82,10 +82,11 @@ def tash(p, far=False):
 
 
 # ------------------------------------------------------------------------------------------------------------------ the hat and the hair
-def mushroom(p, f=43, b=18, h=1.55, shape=((1.0, .0), (1.26, -.10), (1.60, .06), (1.82, .52), (1.74, 1.14), (1.34, 1.72), (.70, 2.02)), top=2.10, m=13, deep=(.02, .15, .10, .035, .03, .03, .03), lean=(.10, -.30), seed=3, gap=.05, far=False):
+def mushroom(p, f=43, b=18, h=1.55, shape=((1.0, .0), (1.26, -.10), (1.60, .06), (1.82, .52), (1.74, 1.14), (1.36, 1.70), (.74, 2.02)), top=1.94, m=11, deep=(.02, .12, .115, .09, .095, .12, .17), lean=(.10, -.30), seed=3, gap=.05, far=False):
     """a cook's hat as painters see it: a tall plain band, and a wide crown of clean pleats, deep where they leave the band, gone on the crown. far: the same in a hundred triangles"""
     if far: m, shape, deep = 6, ((1.0, .0), (1.60, .02), (1.84, .62), (1.46, 1.58)), (.0, .12, .06, .05)
-    R = W.Ring(p, f, b, gap, 0, m * 2); g = np.random.RandomState(seed); s = np.where(np.arange(R.n) % 2, 1, -1.0); big = 1 + g.normal(0, .035, m).repeat(2); B = W.Ring(p, f, b, gap, 0, 8 if far else 16); bw = 1.06 if far else 1
+    # every pleat is a full round puff between two sharp valleys, all the way to the middle of the crown (he bends down so often that one sees it from above)
+    q4 = 2 if far else 4; R = W.Ring(p, f, b, gap, 0, m * q4); g = np.random.RandomState(seed); s = np.array([-1.0, 1.0] if far else [-1.0, .42, 1.0, .42])[np.arange(R.n) % q4]; big = 1 + g.normal(0, .035 if far else .05, m).repeat(q4); B = W.Ring(p, f, b, gap, 0, 8 if far else 16); bw = 1.06 if far else 1
     out = [W.built(p, [B.row(bw, .0, .0), B.row(1.05 * bw, h, .0)] if far else [B.row(1, .0, -.10), B.row(1, .0, .0), B.row(1.03, h, .0), B.row(1.03, h, -.12)], 'band')]; rows, ks = [], []; T = shape[-1][1]
     for (k, y), a in zip(shape, deep):
         u = max(0, y / T); q = R.row(1.03 * k * (1 + a * s) * (1 + (big - 1) * min(1, 2 * u)), h + y + .04 * s * (a > .05), 0, (lean[0] * u, lean[1] * u)); rows.append(q); ks.append(.10 + .55 * u)

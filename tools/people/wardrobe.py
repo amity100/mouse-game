@@ -50,6 +50,16 @@ OVER = {'shirt': ('vest', 'bib', 'apron', 'rolls', 'napkin'), 'dress': ('shawl',
 LEAST = {'collar': 24, 'straps': 28, 'kerchief': 22, 'bow at the back': 14, 'apron': 28, 'shoes': 60, 'turnups': 32, 'rolls': 40, 'tie': 8, 'napkin': 20, 'clogs': 30, 'boots': 30, 'skirt': 48, 'bodice': 40, 'trunk': 60, 'legs': 32, 'frill': 28, 'trousers': 70, 'shirt': 60}
 
 
+# cloth cut the way a painter lays it down: (triangles per plane, how far a corner may move). Everything large that hangs or is worn; what is designed plane by plane (hats, bows, buttons, shoes) stays as it is
+FLAT = {**{k: (3.1, .24) for k in ('shirt', 'jacket', 'dress', 'gown', 'skirt', 'trousers', 'romper', 'coat', 'overall', 'body', 'sleeves')}, **{k: (3.3, .16) for k in ('vest', 'bodice', 'trunk', 'tail', 'apron', 'bib', 'shawl', 'napkin')}, 'arms': (3.9, .10), 'gloves': (3.9, .10), 'hands': (3.6, .08), 'skin': (3.6, .08)}
+
+
+def flat(a, m, n):
+    """a piece of n triangles laid into planes"""
+    if a not in FLAT or n < 60 or os.environ.get('PEOPLE_FLAT') == '0': return m
+    q, most = FLAT[a]; m.V, _ = tool.planes(m.V, m.F, max(12, int(n / q)), m.M, most=most); return m
+
+
 class Outfit:
     """what somebody wears, piece by piece, each with its own number of triangles per level"""
     def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least = T, {}, {}, [], {}, {}
@@ -73,7 +83,7 @@ class Outfit:
                 fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}; f = min(1, (budget[k] - 4) / sum(n.values())); n = {a: v * f for a, v in n.items()}
             l = {}
             for a, c in n.items():
-                m = s.P[a].copy().plain(); l[a] = PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
+                m = flat(a, s.P[a].copy().plain(), int(c)); l[a] = PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
                 if k and a not in THIN: far.refit(l[a], m, 3, .12)
             out.append(s.dressed(l))
         out.append(s.dressed(s.distant(budget[2]), 2, .03)); return out

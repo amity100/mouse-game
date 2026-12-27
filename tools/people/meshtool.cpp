@@ -8,6 +8,7 @@
 //       * several targets in one go (levels of detail).
 //   meshtool ao in.bin out.bin           ambient occlusion per point against a triangle soup (cosine-weighted rays, fixed pattern)
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -126,6 +127,56 @@ struct Bvh {
       else { st[sp++] = me + 1; st[sp++] = n.a; } } return best; }
 };
 
+// ---- planes: cloth as a painter cuts it. The faces are gathered into K patches that each look one way (Lloyd's method over normals: "variational
+// shape approximation"), then every corner is moved onto the planes of the patches it belongs to: broad flat planes that meet in sharp folds, of every
+// size and outline, instead of a net of equal triangles. The reducer then spends its triangles on the outlines only.
+struct Planes {
+  int nv, nf, K, it; D gam, mu, most; vector<V3> P, n, c; vector<D> a; vector<i32> F, M, R; vector<array<int, 3>> nb;
+  struct Q { D e; int f, r; bool operator<(const Q &o) const { return e > o.e || (e == o.e && (f > o.f || (f == o.f && r > o.r))); } };
+  vector<V3> N, C; vector<int> seed; D rad;
+  void init() {
+    n.resize(nf); c.resize(nf); a.resize(nf); nb.assign(nf, {-1, -1, -1}); unordered_map<uint64_t, pair<int, int>> E; D tot = 0;
+    for (int f = 0; f < nf; f++) {
+      V3 p = P[F[f * 3]], q = P[F[f * 3 + 1]], r = P[F[f * 3 + 2]], x = cross(q - p, r - p); D l = len(x); a[f] = max(l / 2, 1e-9); n[f] = l > 1e-12 ? x * (1 / l) : V3{0, 1, 0}; c[f] = (p + q + r) * (1 / 3.0); tot += a[f];
+      for (int k = 0; k < 3; k++) { uint64_t u = F[f * 3 + k], v = F[f * 3 + (k + 1) % 3], key = u < v ? (u << 32 | v) : (v << 32 | u); auto i = E.find(key); if (i == E.end()) E[key] = {f, k}; else if (i->second.first >= 0) { auto o = i->second; if (M[o.first] == M[f]) { nb[f][k] = o.first; nb[o.first][o.second] = f; } i->second.first = -1; } }
+    }
+    rad = sqrt(tot / K / 3.14159);
+  }
+  D err(int f, int r) { V3 d = c[f] - C[r], m = n[f] - N[r]; return a[f] * (dot(m, m) + gam * dot(d, d) / (rad * rad)); }
+  void flood() {
+    R.assign(nf, -1); priority_queue<Q> q; for (int r = 0; r < K; r++) if (seed[r] >= 0) q.push({-1, seed[r], r});
+    while (true) {
+      while (!q.empty()) { Q t = q.top(); q.pop(); if (R[t.f] >= 0) continue; R[t.f] = t.r; for (int g : nb[t.f]) if (g >= 0 && R[g] < 0) q.push({err(g, t.r), g, t.r}); }
+      int f = 0; while (f < nf && R[f] >= 0) f++; if (f == nf) break;                          // (an island no patch has reached: it gets one of its own)
+      N.push_back(n[f]); C.push_back(c[f]); seed.push_back(f); K++; q.push({-1, f, K - 1});
+    }
+  }
+  void fit() {
+    vector<V3> m(K), p(K); vector<D> w(K, 0), b(K, 1e30); for (int f = 0; f < nf; f++) { int r = R[f]; m[r] = m[r] + n[f] * a[f]; p[r] = p[r] + c[f] * a[f]; w[r] += a[f]; }
+    for (int r = 0; r < K; r++) if (w[r] > 0) { D l = len(m[r]); N[r] = l > 1e-12 ? m[r] * (1 / l) : N[r]; C[r] = p[r] * (1 / w[r]); }
+    for (int r = 0; r < K; r++) seed[r] = -1; for (int f = 0; f < nf; f++) { int r = R[f]; D e = err(f, r) / a[f]; if (e < b[r]) { b[r] = e; seed[r] = f; } }
+  }
+  void run() {
+    init(); K = min(K, nf); uint32_t g = 20011; vector<D> cum(nf); D t = 0; for (int f = 0; f < nf; f++) cum[f] = t += a[f]; unordered_set<int> got;
+    for (int r = 0; r < K; r++) { g = g * 1664525u + 1013904223u; D x = (r + (g >> 8) / 16777216.0) / K * t; int f = lower_bound(cum.begin(), cum.end(), x) - cum.begin(); f = min(f, nf - 1); while (got.count(f)) f = (f + 1) % nf; got.insert(f); seed.push_back(f); N.push_back(n[f]); C.push_back(c[f]); }
+    for (int i = 0; i < it; i++) {
+      flood(); fit(); if (i < 3 || i > it - 4) continue;
+      // the patch that fits worst is split, the two neighbours that differ least become one
+      vector<D> e(K, 0), wf(K, -1), w(K, 0); vector<int> far(K, -1); for (int f = 0; f < nf; f++) { int r = R[f]; D q = err(f, r); e[r] += q; w[r] += a[f]; if (q > wf[r]) { wf[r] = q; far[r] = f; } }
+      int bad = max_element(e.begin(), e.end()) - e.begin(), x = -1, y = -1; D best = 1e30; for (int f = 0; f < nf; f++) for (int h : nb[f]) if (h > f && R[h] != R[f]) { int p = R[f], q = R[h]; V3 m = N[p] - N[q]; D z = dot(m, m) * min(w[p], w[q]) + e[p] + e[q]; if (z < best && p != bad && q != bad) { best = z; x = p; y = q; } }
+      if (x >= 0 && best < e[bad] * 0.7 && far[bad] != seed[bad]) { V3 m = N[x] * w[x] + N[y] * w[y]; D l = len(m); N[x] = l > 1e-9 ? m * (1 / l) : N[x]; C[x] = (C[x] * w[x] + C[y] * w[y]) * (1 / (w[x] + w[y])); seed[y] = far[bad]; N[y] = n[far[bad]]; C[y] = c[far[bad]]; }
+    }
+    flood(); fit(); vector<unordered_map<int, D>> at(nv); for (int f = 0; f < nf; f++) for (int k = 0; k < 3; k++) at[F[f * 3 + k]][R[f]] += a[f];
+    for (int v = 0; v < nv; v++) {
+      D A[3][3] = {{mu, 0, 0}, {0, mu, 0}, {0, 0, mu}}, b[3] = {0, 0, 0}, s = 0; for (auto &q : at[v]) s += q.second; if (s <= 0) continue; vector<pair<int, D>> l(at[v].begin(), at[v].end()); sort(l.begin(), l.end());
+      for (auto &q : l) { V3 m = N[q.first]; D w = max(q.second / s, 0.15), h = dot(m, C[q.first] - P[v]); D x[3] = {m.x, m.y, m.z}; for (int i = 0; i < 3; i++) { b[i] += w * x[i] * h; for (int j = 0; j < 3; j++) A[i][j] += w * x[i] * x[j]; } }
+      D d = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); if (fabs(d) < 1e-14) continue;
+      auto det = [&](int i) { D B[3][3]; for (int r = 0; r < 3; r++) for (int k = 0; k < 3; k++) B[r][k] = k == i ? b[r] : A[r][k]; return B[0][0] * (B[1][1] * B[2][2] - B[1][2] * B[2][1]) - B[0][1] * (B[1][0] * B[2][2] - B[1][2] * B[2][0]) + B[0][2] * (B[1][0] * B[2][1] - B[1][1] * B[2][0]); };
+      V3 m = {det(0) / d, det(1) / d, det(2) / d}; D l2 = len(m); if (l2 > most) m = m * (most / l2); P[v] = P[v] + m;
+    }
+  }
+};
+
 int main(int argc, char **argv) {
   if (argc < 4) { fprintf(stderr, "meshtool decimate|ao in out\n"); return 1; } string cmd = argv[1]; FILE *in = fopen(argv[2], "rb"), *o = fopen(argv[3], "wb"); if (!in || !o) { fprintf(stderr, "cannot open\n"); return 1; }
   if (cmd == "decimate") {
@@ -137,6 +188,9 @@ int main(int argc, char **argv) {
     for (int k = 0; k < nth; k++) th.emplace_back([&, k]() { for (int i = k; i < np; i += nth) { V3 p = {pt[i * 6], pt[i * 6 + 1], pt[i * 6 + 2]}, n = {pt[i * 6 + 3], pt[i * 6 + 4], pt[i * 6 + 5]}; V3 t = fabs(n.x) > 0.5 ? V3{0, 1, 0} : V3{1, 0, 0}; V3 bx = cross(t, n); D l = len(bx); if (l < 1e-9) { ao[i] = 1; continue; } bx = bx * (1 / l); V3 by = cross(n, bx); D sum = 0;
           for (int r = 0; r < nr; r++) { D u = (r + 0.5) / nr, a = 2.399963229728653 * r, s = sqrt(u), c = sqrt(1 - u); V3 dir = bx * (cos(a) * s) + by * (sin(a) * s) + n * c; D q = b.hit(p + n * far[1], dir, far[0]); D x = min(1.0, q / far[0]); sum += x * x * (3 - 2 * x); } ao[i] = sum / nr; } });
     for (auto &t : th) t.join(); wr(o, ao);
+  } else if (cmd == "planes") {
+    auto h = rd<i32>(in, 4); auto par = rd<f32>(in, 3); Planes p; p.nv = h[0]; p.nf = h[1]; p.K = h[2]; p.it = h[3]; p.gam = par[0]; p.mu = par[1]; p.most = par[2]; auto v = rd<f32>(in, (size_t)p.nv * 3); p.F = rd<i32>(in, (size_t)p.nf * 3); p.M = rd<i32>(in, p.nf); p.P.resize(p.nv); for (int i = 0; i < p.nv; i++) p.P[i] = {v[i * 3], v[i * 3 + 1], v[i * 3 + 2]};
+    p.run(); for (int i = 0; i < p.nv; i++) { v[i * 3] = p.P[i].x; v[i * 3 + 1] = p.P[i].y; v[i * 3 + 2] = p.P[i].z; } wr(o, v); wr(o, p.R);
   } else return 1;
   fclose(in); fclose(o); return 0;
 }

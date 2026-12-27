@@ -1,4 +1,4 @@
-"""python side of meshtool.cpp: decimate() and ao()"""
+"""python side of meshtool.cpp: decimate(), planes() and ao()"""
 import os, subprocess, tempfile
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,6 +31,12 @@ def decimate(P, F, targets, mat=None, attr=None, imp=None, shapes=(), weights=()
         n, m = np.frombuffer(b, np.int32, 2, o); o += 8; s = take(len(S) * n * 3, np.float32, (len(S), n, 3)); a = take(n * na, np.float32, (n, na)); f = take(m * 3, np.int32, (m, 3)); mm = take(m, np.int32, (m,)); g = take(n, np.int32, (n,))
         out.append(dict(P=s[0], shapes=s[1:], attr=a, F=f, mat=mm, orig=g))
     return out
+
+
+def planes(V, F, k, mat=None, it=16, together=.05, stiff=.015, most=.22):
+    """the surface laid into k flat patches that meet in sharp folds. together: how much a patch wants to stay compact; most: how far a corner may move -> new corners, the patch of every face"""
+    b = _run('planes', [np.array([len(V), len(F), k, it], np.int32), np.array([together, stiff, most], np.float32), V.astype(np.float32), F.astype(np.int32), (np.zeros(len(F)) if mat is None else mat).astype(np.int32)]); n = len(V) * 3
+    return np.frombuffer(b, np.float32, n).reshape(-1, 3).astype(float).copy(), np.frombuffer(b, np.int32, len(F), n * 4).copy()
 
 
 def ao(P, N, V, F, rays=96, far=2.5, eps=0.02):

@@ -49,6 +49,15 @@ function dress(part, palette) {
 }
 
 function without(l, gone) { const k = []; for (let t = 0; t < l.nf; t++) if (!gone[l.M[t]]) k.push(t); const F = new Uint16Array(k.length * 3), M = new Uint8Array(k.length); k.forEach((t, i) => { M[i] = l.M[t]; F[i * 3] = l.F[t * 3]; F[i * 3 + 1] = l.F[t * 3 + 1]; F[i * 3 + 2] = l.F[t * 3 + 2]; }); return { ...l, nf: k.length, F, M }; }
+/** which faces lie in one plane: neighbours that look the same way are one stroke of the brush and get one tone (tools/people lays cloth into such planes) */
+function strokes(l) {
+  const n = l.nf, up = new Int32Array(n), N = new Float32Array(n * 3), E = new Map(), F = l.F, P = l.P; const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let t = 0; t < n; t++) {
+    up[t] = t; const a = F[t * 3] * 3, b = F[t * 3 + 1] * 3, c = F[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, k = 1 / (Math.hypot(x, y, z) || 1); N[t * 3] = x * k; N[t * 3 + 1] = y * k; N[t * 3 + 2] = z * k;
+  }
+  for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) { const a = F[t * 3 + k], b = F[t * 3 + (k + 1) % 3], key = a < b ? a * 65536 + b : b * 65536 + a, o = E.get(key); if (o === undefined) E.set(key, t); else if (l.M[o] === l.M[t] && N[o * 3] * N[t * 3] + N[o * 3 + 1] * N[t * 3 + 1] + N[o * 3 + 2] * N[t * 3 + 2] > 0.9955) up[root(o)] = root(t); }
+  for (let t = 0; t < n; t++) up[t] = root(t); return up;
+}
 const cache = new Map();           // what does not depend on the colours or the face is shared by everybody with the same body and head
 /**
  * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
@@ -59,9 +68,9 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
   if (!S) {
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567;
     for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
-      const map = p.bones.map((q) => bones[q[0]] ?? 0);
+      const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map();
       for (let t = 0; t < l.nf; t++) {
-        const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; let tone = seed >>> 24; if (kind === SKIN) tone = 128 + ((tone - 128) >> 2);      // (skin is calmer than cloth)
+        const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; if (!tones.has(one[t])) tones.set(one[t], seed >>> 24); let tone = tones.get(one[t]); if (kind === SKIN) tone = 128 + ((tone - 128) >> 2);      // (skin is calmer than cloth)
         for (let c = 0; c < 3; c++, o++) {
           const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = l.N[v * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }

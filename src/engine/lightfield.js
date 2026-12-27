@@ -36,7 +36,7 @@ export const LF = {
   uDarkL: { value: new THREE.Vector2(0.18, 0.62) },          // (black cloth: lifted where little light falls, let be where there is plenty)
   uFloorC: { value: new THREE.Vector4(1.25, 0.34, 0.2, 9) }, uFloorY: { value: 0 },          // what a red, polished floor throws back on legs, skirts and bellies (its colour, how high it reaches) and how high that floor lies
   uBounce: { value: 0.5 },                             // the red floor's light on skin that looks down: under a chin, a nose, a brow (never a black mouth)
-  uLinen: { value: new THREE.Vector4(0.7, 0.4, 0.42, 0.95) },       // white cloth of the set: the hue its light is pulled to, and how far
+  uLinen: { value: new THREE.Vector4(1.12, 0.63, 0.66, 0.78) },       // white cloth of the set: the hue and strength its light is pulled to, and how far light and dark lie apart (the exponent)
   uSteel: { value: new THREE.Vector4(1.0, 0.45, 0.6, 0.0) },       // silver and steel: strength of the mirrored room, what is left of it in the dark, how much the place's light adds, how much it is lit like paint
   uWhiteK: { value: new THREE.Vector4(0.3, 0.42, 1, 0.38) },       // loose white things: light above x is bent over, up to x + y at the most; how much of the painted shades; how much light stays on the side away from the lamp
   uKnee: { value: new THREE.Vector2(1.0, 0.7) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
@@ -47,9 +47,9 @@ export const LF = {
   uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
   uSkinC: { value: new THREE.Vector4(1.0, 0.60, 0.46, 0.8) },      // painted skin: what its colour is multiplied by, and how far
   uDarkC: { value: new THREE.Vector4(0.115, 0.058, 0.062, 0.17) }, uWhite: { value: 0.2 }, uSkinH: { value: new THREE.Vector4(0.9, 0.992, 0.36, 0.2) },      // ...and the pale light where the lamps strike it full on: from, to (cosines), how much, how much of it in the shade of the one shadow
-  uCloth: { value: new THREE.Vector3(-1.4, 0.6, 0.3) },      // cloth on people: how far a facet leans towards the smooth form (< 0: away from it, each fold stands out more), how much lighter or darker one facet is than the next, how much darker it is where it turns down
-  uClose: { value: new THREE.Vector4(9, 42, 0.2, -0.1) },      // beside the lens (nearer than x; beyond y no more) the planes of cloth (z) and of hands (w) lean towards the smooth form instead
-  uLimb: { value: new THREE.Vector4(-1.1, 1.0, 0.4, 1.1) },      // hands and forearms (not faces): planes like a carving - [how far a facet leans away from the smooth form, how much one differs from the next, the light from the lens, the peach light on what faces the lamp]
+  uCloth: { value: new THREE.Vector3(-0.6, 0.5, 0.3) },      // cloth on people: how far a facet leans towards the smooth form (< 0: away from it, each fold stands out more), how much lighter or darker one facet is than the next, how much darker it is where it turns down
+  uClose: { value: new THREE.Vector4(9, 42, 0.2, 0.12) },      // beside the lens (nearer than x; beyond y no more) the planes of cloth (z) and of hands (w) lean towards the smooth form instead
+  uLimb: { value: new THREE.Vector4(-0.2, 0.65, 0.4, 1.1) },      // hands and forearms (not faces): planes like a carving - [how far a facet leans away from the smooth form, how much one differs from the next, the light from the lens, the peach light on what faces the lamp]
   uFilmS: { value: new THREE.Vector4(-0.55, 0.8, 0.34, 1.5) }, uFilmP: { value: new THREE.Vector4(-0.25, 0.8, 0.26, 3.4) },      // how the key falls on things (S) and on people (P): [from, to (cosines), light left on the far side, light on the near side]
 };
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
@@ -74,7 +74,7 @@ export const GLSL_VERT_SAMPLE = `
 export const GLSL_FRAG_PARS = /* glsl */`
 /** a white tablecloth under orange lamps is salmon and rose, never yellow (art/targets/p1, p2): the light on it is pulled to that hue, and it stays darker than the lamps' own white. kind 9 = cloth */
 uniform vec4 uLinen;
-vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * uLinen.w, ye = dot(E, vec3(0.3, 0.59, 0.11)); return mix(E, pow(max(ye, 1e-4), 1.2) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }
+vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * 0.95, ye = dot(E, vec3(0.3, 0.59, 0.11)); return mix(E, pow(max(ye, 1e-4), uLinen.w) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }
 vec3 lfOchre(vec3 alb, vec3 E) { float r = max(alb.r, 1e-3), y = clamp((min(alb.r, alb.g) - alb.b) / r, 0.0, 1.0) * smoothstep(0.42, 0.66, alb.g / r) * (1.0 - smoothstep(1.02, 1.2, alb.g / r)), cool = clamp(E.b / max(E.r, 1e-4) - 0.5, 0.0, 1.0); return E * vec3(1.0 + 0.12 * y * cool, 1.0 - 0.42 * y * cool, 1.0); }      // yellow in a cool shade goes to ochre, never to olive (lemons, cheese, straw)
 uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform vec4 uCop; uniform vec4 uSteel; uniform float uSpecK; uniform vec3 uKeyW;
 vec3 lfKnee(vec3 e) { float l = max(max(e.r, e.g), max(e.b, 1e-4)), d = l - uKnee.x; return d > 0.0 ? e * ((uKnee.x + d / (1.0 + d / uKnee.y)) / l) : e; }

@@ -15,7 +15,7 @@ import * as FP from './props.js';
 import { Actor, HOLD, discBody, legsBody, handsBody } from './actor.js';
 import { clamp, lerp, smooth, damp, ease } from '../engine/util.js';
 
-const _f = {}, _g = {}, _v = V(), _w = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
+const _f = {}, _g = {}, _v = V(), _w = V(), _st = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 const C = PR.C;
 
 /** the sled: the tray under him, how it carries him, what it throws up. One for the film */
@@ -235,6 +235,8 @@ export function buildKitchenFilm(game, X) {
   const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 19, -4.3], [beppe, -65.5, -34, 25, 3.6]], ends = [[longCook, 77.2, -73.4, -1.05], [redCook, 75.0, -69.8, -1.2]];
   const runCast = (g, c, dt) => {
     if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
+    // (from the front we see his face, however deep he bends: he never takes his eyes off the rat - art/targets/p3)
+    if (chef.on) chef.stare(s < TURN.a + 4 ? _st.copy(g.app.camera.position).sub(rat).multiplyScalar(0.55).add(rat).setY(5.5) : null, { max: 0.5, chest: 0, rate: 9 });
     if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: 0.26 }); else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
     // (everybody who hears it comes running: round the table's corner, after the chef)
     tail.forEach(([a, x, z, gap, lat], i) => { if (!a.on && s > 57 + 3 * i && s < 100) { a.enter(x, z, Math.PI - 0.2, 'run_a'); a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
