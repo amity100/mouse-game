@@ -22,14 +22,14 @@ const WH = 50, SB = 15;                                                  // wall
 
 /** every knob of the game's mood in one place: golden hour in the kitchen, a dim cool lantern-lit corridor */
 export const MOOD = {
-  name: 'golden', night: false, bg: 0x2a1a22, fog: [0x4a3650, 0.0042], fogCorr: [0x241f3a, 0.006],
+  name: 'golden', night: false, bg: 0x2a1a22, fog: [0x3c2830, 0.0023], fogCorr: [0x241f3a, 0.0045],
   sun: [-0.8, 0.55, 0.22], keyCol: 0xffc888, keyK: 2.5, keyCorr: [0xa9a0d8, 0.85],                 // the low sun through the west windows; in the corridor only a cool spill is left
   hemi: [0x9aa6ba, 0x5e4444, 0.95], hemiCorr: [0x56649a, 0x2c2238, 0.6], fill: [0x6a78e0, 0.55], fillDir: [0.7, 0.4, -0.5],
   amb: [0.095, 0.07, 0.078], ambCorr: [0.02, 0.026, 0.05], sunPatch: 1.0, setKey: 0.8,
   wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.05, envDiffuse: 0.35, envK: 0.9,
-  rayCol: lin(0xc4b4ff), rayK: 0.5, lampRay: 0.3, flowerGlow: 0.25, leafGlow: 0.16, skyGain: 1.05,
-  facet: { vary: 0.12, warm: 1.25, violet: 0.6, rim: 0.7 },
-  grade: { lut: 'golden', exposure: 1.3, bloom: 0.34, threshold: 1.5, vig: 0.62, contrast: 1.08, grain: 0.018, satK: 0.98, shadowTint: [0.88, 0.95, 1.16], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.03] },
+  rayCol: lin(0xffd9a6), rayK: 0.36, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.2, skyGain: 0.7,
+  facet: { vary: 0.12, warm: 1.25, violet: 0.4, rim: 0.7 },
+  grade: { lut: 'golden', exposure: 1.27, bloom: 0.36, threshold: 1.5, vig: 0.5, contrast: 1.17, grain: 0.018, satK: 0.98, shadowTint: [0.97, 0.95, 1.06], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.02] },
 };
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
@@ -39,7 +39,7 @@ const NWIN = [{ uc: -88, hw: 8, sill: 20, vA: 33 }];
 const PASSA = [-82.5, -47.5, -12.5, 22.5].map((x) => ({ uc: x, hw: 14.5, sill: PS.top, vA: 19 }));
 const DOORA = { uc: (L.door.x0 + L.door.x1) / 2, hw: 7, sill: 0, vA: 23 };
 const CWIN = [64, 93].map((z) => ({ uc: z, hw: 4.6, sill: 13.5, vA: 25 })), CEIN = [50, 74, 121].map((z) => ({ uc: z, hw: 4.8, sill: 13.5, vA: 25 }));          // the corridor's
-const OVEN = { x: 79, uc: -59, hw: 6.5, sill: 12, vA: 17, z0: -72, z1: -46 };
+const OVEN = { x: 79, uc: -60, hw: 5.5, sill: 12, vA: 16.6, z0: -75, z1: -46 };
 const CAUL = { x: -99, z: 1.5, k: 0.95 };
 const BEAMS = []; for (let x = R.x0 + 12; x < R.x1 - 4; x += 19.6) BEAMS.push(x);
 const BAYS = [R.x0, ...BEAMS, R.x1];
@@ -48,7 +48,7 @@ const vaultY = (x) => { for (let i = 0; i < BAYS.length - 1; i++) if (x >= BAYS[
 const OCC = [[BC.x0, BC.x1, BC.z0, BC.z1], [HOT.x0, HOT.x1, HOT.z0, HOT.z1], [PS.x0, PS.x1, PS.z0, PS.z1], [77, 88, -34, 6], [OVEN.x, 88, OVEN.z0, OVEN.z1], [CAUL.x - 6, CAUL.x + 6, CAUL.z - 6, CAUL.z + 6], [-100, -76, -80, -73]];
 // what stops the baked sun (boxes: x0, x1, y0, y1, z0, z1)
 const BOX = [[A.x0, A.x1, 11.6, 13, A.z0, A.z1], [BC.x0, BC.x1, 0, 13, BC.z0, BC.z1], [HOT.x0, HOT.x1, 0, 13, HOT.z0, HOT.z1], [PS.x0, PS.x1, 0, 13, PS.z0, PS.z1 + 2]];
-const FLOOR_K = [0xa2563c, 0x8a4836, 0xb66a4a, 0x6e3c32];               // the big glazed clay tiles
+const FLOOR_K = [0x9e4e32, 0x843c2a, 0xb45e3a, 0x6a322a];               // the big glazed clay tiles
 const STN = [0x7f7772, 0x736c69, 0x887f79, 0x6b6563, 0x7a726e];              // worn pale stone: the tops things stand on
 const BLOCK = [0x7c4f36, 0x6b4230, 0x8b5c40, 0x5e3a2b, 0x986849, 0x744a34];     // the big table's top: thick old butcher's-block planks
 
@@ -177,6 +177,7 @@ export function buildSet(M = MOOD) {
   const win = (map, w, seed, alongZ, sun) => {
     arch(sh, map, w, { ring: 3.4, depth: 5, proud: 0.8, pal: STONE, n: 9, seed }); frame(map, w);
     sm.add(GEO.cbox(alongZ ? 7.5 : w.hw * 2 + 6, 1.4, alongZ ? w.hw * 2 + 6 : 7.5, 0.4), { pos: map(w.uc, w.sill - 0.7, -1.6), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.15 });
+    sm.add(GEO.cbox(alongZ ? 5.4 : w.hw * 2 + 4.6, 2.2, alongZ ? w.hw * 2 + 4.6 : 5.4, 0.35), { pos: map(w.uc, w.sill - 2.4, -1.3), c: 0x7e7268, r: 0.85, tone: 0.12, jit: 0.12, mat: 'stone' });      // (the course under it: no light comes through below a sill)
     bake.push({ p: map(w.uc, w.vA, 6), c: lin(0xffc488), k: sun ? 1.0 : 0.6, rad: 15 });
     for (const dv of [-9, 2]) wet.push({ p: map(w.uc, w.vA + dv, -3), r: 6, c: lin(0xffc890, sun ? 1.5 : 1.2) });
     const tp = map(w.uc - w.hw - 1.5, w.vA + w.hw + 2, 1.5), tq = map(w.uc + w.hw + 1.5, w.vA + w.hw + 1, 1.5), sx = alongZ ? 1.3 : 4.5, sz = alongZ ? 4.5 : 1.3;
@@ -206,12 +207,12 @@ export function buildSet(M = MOOD) {
   // ------------------------------------------------------------------ the service room behind the pass: a warm glow, a few silhouettes
   for (let i = 0; i < 10; i++) {
     const x = R.x0 + i * 15.8;
-    sh.quad([x, 0, 58], [x + 15.8, 0, 58], [x + 15.8, 36, 58], [x, 36, 58], { c: 0xb87a4c, e: 0.3 + 0.25 * rd(), r: 0.9, tone: 0.2, face: [0, 10, 0] });
-    sh.quad([x, 0, R.z1 + 2.6], [x + 15.8, 0, R.z1 + 2.6], [x + 15.8, 0, 58], [x, 0, 58], { c: 0x5a3426, r: 0.45, tone: 0.14, face: [0, 1e4, 30] });
-    sh.quad([x, 36, R.z1 + 2.6], [x + 15.8, 36, R.z1 + 2.6], [x + 15.8, 36, 58], [x, 36, 58], { c: 0x2a1c1c, tone: 0.1, face: [0, -1e4, 30] });
+    sh.quad([x, 0, R.z1 + 2.6], [x + 15.8, 0, R.z1 + 2.6], [x + 15.8, 0, 58], [x, 0, 58], { c: 0x5a3426, r: 0.45, tone: 0.14, mat: 'cotto', face: [0, 1e4, 30] });
+    sh.quad([x, 36, R.z1 + 2.6], [x + 15.8, 36, R.z1 + 2.6], [x + 15.8, 36, 58], [x, 36, 58], { c: 0x3a2620, tone: 0.1, mat: 'wood', face: [0, -1e4, 30] });
   }
-  for (const x of [R.x0, 46]) sh.quad([x, 0, R.z1 + 2.6], [x, 0, 58], [x, 36, 58], [x, 36, R.z1 + 2.6], { c: 0x7a5238, e: 0.3, tone: 0.1, face: [-30, 10, 40] });
-  for (const x of [-92, -60, -30, 0, 30]) { sm.add(GEO.box(13, 24, 3), { pos: [x, 12, 55], c: 0x2a1810, tone: 0.2 }); for (const y of [8, 14, 20]) dress(sm, [x - 5.5, 53.2], [x + 5.5, 53.2], y + 0.4, 2.6); }
+  { const back = (u, v, d) => [u, v, 58 - d]; blocks(sh, back, R.x0, 46, 0, 36, { rowH: 4.8, minW: 7, maxW: 13, pal: [0x9a7458, 0x86624c, 0xa8805e, 0x745646], relief: 0.3, seed: 83, fine: 0 }); backing(sh, back, R.x0, 46, 0, 36, null, 8); }
+  for (const x of [R.x0, 46]) sh.quad([x, 0, R.z1 + 2.6], [x, 0, 58], [x, 36, 58], [x, 36, R.z1 + 2.6], { c: 0x8a6248, tone: 0.1, mat: 'plaster', face: [-30, 10, 40] });
+  for (const x of [-92, -60, -30, 0, 30]) { sm.add(GEO.box(13, 24, 3), { pos: [x, 12, 55.6], c: 0x4a2e1e, tone: 0.2, mat: 'wood' }); for (const y of [7.6, 13.6, 19.6, 24.2]) sm.add(GEO.box(13.6, 0.5, 4.4), { pos: [x, y, 54.4], c: 0x7a5234, c2: 0x9a6a42, tone: 0.16, mat: 'wood' }); for (const s of [-6.6, 6.6]) sm.add(GEO.box(0.6, 24.4, 4.4), { pos: [x + s, 12.2, 54.4], c: 0x6a462c, tone: 0.16, mat: 'wood' }); for (const y of [8, 14, 20]) dress(sm, [x - 5.5, 53.2], [x + 5.5, 53.2], y + 0.4, 2.6); }
   for (const x of [-80, -30, 15]) oven('kitchen', 'room', [x, 27, 44], 1, { r: 3 });
   bake.push({ p: [-30, 20, 42], c: warm, k: 0.55, rad: 30 }, { p: [-80, 20, 42], c: warm, k: 0.45, rad: 30 }, { p: [15, 20, 42], c: warm, k: 0.45, rad: 30 });
   
@@ -223,10 +224,12 @@ export function buildSet(M = MOOD) {
       big.add(GEO.cbox(11.8, 11.6, 11.4, 0.4), { pos: [x, 6.0, HC], c: 0x3a1614, c2: 0x5a221c, r: 0.35, m: 0.3, tone: 0.16, jit: 0.1 });
       big.add(GEO.cbox(12.3, 1.0, 12.2, 0.3), { pos: [x, T - 0.5, HC + 0.1], c: 0x2a2630, m: 0.8, r: 0.4, tone: 0.2, jit: 0 });
       sm.add(GEO.cbox(8.6, 5.6, 0.5, 0.2), { pos: [x, 5, HZ1 + 0.15], c: 0x2a1210, m: 0.4, r: 0.3, tone: 0.15 });
-      sm.add(GEO.box(7.2, 3.2, 0.3), { pos: [x, 5.2, HZ1 + 0.42], c: 0xc8401a, c2: 0xff8a30, e: 1.5, tone: 0.5, pair: false });                // the firebox door: embers behind iron bars
+      sm.add(GEO.box(7.2, 3.4, 0.2), { pos: [x, 5.2, HZ1 + 0.36], c: 0x3c0c04, c2: 0x160402, e: 15, tone: 0.25, pair: false, mat: 'plain', edge: 0 });                // the firebox: a dark red glow, a bed of embers, small flames behind iron bars
+      for (let k = 0; k < 7; k++) sm.add(GEO.ico(0.5 + 0.25 * rd(), 0), { pos: [x - 3 + k * 1.0 + 0.3 * rd(), 3.85 + 0.35 * rd(), HZ1 + 0.42], rot: [rd() * 3, rd() * 3, 0], scale: [1.2, 0.8, 0.5], c: k % 3 === 1 ? 0x1c0c0a : 0x8a2408, e: k % 3 === 1 ? 0 : 5, tone: 0.4, mat: 'plain', edge: 0 });
+      for (let k = 0; k < 3; k++) fires.push({ x: x - 2 + k * 2, y: 3.9, z: HZ1 + 0.46, s: 0.95 + 0.3 * rd(), h: 1.2 });
       for (let k = 0; k < 5; k++) sm.add(GEO.box(0.6, 3.6, 0.3), { pos: [x - 3 + k * 1.5, 5.2, HZ1 + 0.6], ...IRON });
       sm.add(GEO.box(9, 0.5, 0.8), { pos: [x, 8.9, HZ1 + 0.7], c: 0xb89a5a, m: 1, r: 0.3 });
-      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.5, 0.6, 0.6, 6), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.3], rot: [1.57, 0, 0], c: 0xb89a5a, m: 1, r: 0.3, tone: 0.2 });
+      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.42, 0.5, 0.55, 9), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.3], rot: [1.57, 0, 0], c: 0xa8823e, m: 1, r: 0.3, tone: 0.1, jit: 0.02 });
       bake.push({ p: [x, 4.5, HZ1 + 3.5], c: fire, k: 1.0, rad: 7 }); wet.push({ p: [x, 5.2, HZ1 + 0.6], r: 2.6, c: lin(0xff6a20, 3) }); oven('kitchen', 'embers', [x, 5.2, HZ1 + 2.0], 1, { r: 1.8 }); rays.glow([x, 5.2, HZ1 + 1], 13, lin(0xff6a20), 0.1);
       for (const [dx, dz] of [[-2.9, 2.9], [2.9, 2.9], [-2.9, -2.8], [2.9, -2.8]]) sm.add(GEO.cyl(2.0, 2.2, 0.4, 8), { pos: [x + dx, T + 0.2, HC + dz], ...IRON, c: 0x16141a });
       pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 4.4, z: HC + 2.9, rate: 1.6, size: 2.2 });
@@ -335,28 +338,43 @@ export function buildSet(M = MOOD) {
     for (const z of [-45.2, -34.8]) sm.add(GEO.cbox(4.4, 16, 0.8, 0.2), { pos: [85.7, 23, z], c: TEAL_D, c2: TEAL, tone: 0.2, jit: 0.08 });
     sack(sm, 83.5, 0, 10.5, 0.9, 0.5); barrel(big, 83, 0, 18, 0.9);
   }
-  { // the brick oven: its mouth looks down the north aisle
-    const OVB = [0x8a5e4c, 0x7a5444, 0x956a56, 0x6e4c40, 0x8a7668, 0x9a7a62];      // old, smoke-dulled brick (the fire in its mouth gives the colour)
-    const O = OVEN, face = (u, v, d) => [O.x - d, v, u], mouth = { uc: O.uc, hw: O.hw, sill: O.sill, vA: O.vA }, keep = (m) => (u, v) => !inArch(u, v, mouth, m), PAL = [0xa3563a, 0x8a4a36, 0xb86a4a];
+  { // the bread oven: a dome in old broken-tile mosaic on a brick base, two rings of red brick round its mouth; it looks down the north aisle
+    const OVB = [0x8a5e4c, 0x7a5444, 0x956a56, 0x6e4c40, 0x8a7668, 0x9a7a62];      // old, smoke-dulled brick
+    const O = OVEN, face = (u, v, d) => [O.x - d, v, u], PAL = [0x9c3a26, 0x84301f, 0xb04a30, 0x742a1e], top = O.sill - 0.6;
     sh.face = [20, 20, O.uc];
-    blocks(sh, face, O.z0, O.z1, 0, 34, { keep: keep(2.4), rowH: 2.8, minW: 4, maxW: 7, pal: OVB, relief: 0.4, seed: 71 }); backing(sh, face, O.z0, O.z1, 0, 34, keep(1.2), 2);
-    arch(sh, face, mouth, { ring: 3.4, depth: 8, proud: 0.7, pal: PAL, n: 9, seed: 8, block: 2.6, back: 0x2a1410 });
-    sh.quad([O.x, O.sill, O.uc - O.hw], [O.x, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc - O.hw], { c: 0x3a221a, face: [O.x, 1e3, O.uc] });
-    for (const [z, s] of [[O.z0, -1], [O.z1, 1]]) { const m = (u, v, d) => [u, v, z + s * d]; sh.face = [83, 20, z + s * 60]; blocks(sh, m, O.x, R.x1, 0, 34, { rowH: 2.8, minW: 4, maxW: 7, pal: OVB, seed: 73 + s }); backing(sh, m, O.x, R.x1, 0, 34, null); }
-    for (let i = 0; i < 3; i++) {            // the hood tapers up into the vault
-      const t0 = i / 3, t1 = (i + 1) / 3, za = (t) => O.z0 + 7 * t, zb = (t) => O.z1 - 7 * t, xf = (t) => O.x + 5 * t, y = (t) => 35 + 15 * t, c = [0xb89a7c, 0xa88a6e, 0xc4a686][i];
-      sh.quad([xf(t0), y(t0), za(t0)], [xf(t0), y(t0), zb(t0)], [xf(t1), y(t1), zb(t1)], [xf(t1), y(t1), za(t1)], { c, r: 0.95, tone: 0.12, face: [-100, 40, O.uc] });
-      sh.quad([xf(t0), y(t0), za(t0)], [xf(t1), y(t1), za(t1)], [R.x1, y(t1), za(t1)], [R.x1, y(t0), za(t0)], { c, r: 0.95, tone: 0.12, face: [83, 40, -300] });
-      sh.quad([xf(t0), y(t0), zb(t0)], [xf(t1), y(t1), zb(t1)], [R.x1, y(t1), zb(t1)], [R.x1, y(t0), zb(t0)], { c, r: 0.95, tone: 0.12, face: [83, 40, 300] });
-    }
+    const nook = { uc: O.uc, hw: 4.6, sill: 0, vA: 3.4 }, nk = (m) => (u, v) => !inArch(u, v, nook, m); blocks(sh, face, O.z0, O.z1, 0, top, { keep: nk(1.3), rowH: 2.8, minW: 4, maxW: 7, pal: OVB, relief: 0.4, seed: 71 }); backing(sh, face, O.z0, O.z1, 0, top, nk(0.8), 2);
+    arch(sh, face, nook, { ring: 1.8, depth: 6, proud: 0.4, pal: PAL, n: 9, seed: 12, block: 1.8, back: 0x2a1a16 });
+    for (let i = 0; i < 9; i++) sm.add(GEO.cyl(0.75, 0.85, 5.6, 6), { pos: [O.x + 2.2 + 0.5 * rd(), 0.85 + ((i / 4) | 0) * 1.55, O.uc - 3 + (i % 4) * 1.75 + ((i / 4) | 0) * 0.8], rot: [0, (rd() - 0.5) * 0.12, 1.57], c: 0x7a5434, c2: 0xa87c4c, tone: 0.25, jit: 0.1 });      // the firewood under it
+    for (const [z, s] of [[O.z0, -1], [O.z1, 1]]) { const m = (u, v, d) => [u, v, z + s * d]; sh.face = [83, 20, z + s * 60]; blocks(sh, m, O.x, R.x1, 0, top, { rowH: 2.8, minW: 4, maxW: 7, pal: OVB, seed: 73 + s }); backing(sh, m, O.x, R.x1, 0, top, null); }
+    sh.face = [20, 20, O.uc];
+    sh.quad([O.x - 1, top, O.z0], [O.x - 1, top, O.z1], [R.x1, top, O.z1], [R.x1, top, O.z0], { c: 0x6a5a50, r: 0.8, mat: 'stone', face: [O.x, 1e3, O.uc] });      // the slab it stands on
+    const front = (u, v, d) => [O.x - 1.4 - d, v, u], in1 = { uc: O.uc, hw: O.hw, sill: O.sill, vA: O.vA }, in2 = { ...in1, hw: O.hw + 1.85 };
+    arch(sh, front, in1, { ring: 1.75, depth: 9, proud: 1.2, pal: PAL, n: 13, seed: 8, block: 1.5, back: 0x6a2c16, free: true });
+    arch(sh, front, in2, { ring: 1.7, depth: 5, proud: 0.5, pal: PAL, n: 17, seed: 9, block: 1.5, free: true });
+    { // the outside of the two rings, back into the dome
+      const r = O.hw + 3.5, P = [[-r, 0], [-r, O.vA - O.sill]]; for (let k = 1; k <= 16; k++) { const a = Math.PI - k / 16 * Math.PI; P.push([Math.cos(a) * r, O.vA - O.sill + Math.sin(a) * r]); } P.push([r, 0]);
+      for (let k = 0; k < P.length - 1; k++) { const a = P[k], b = P[k + 1], q = (p, x) => [x, O.sill + p[1], O.uc + p[0]]; for (let g = 0; g < 2; g++) sh.quad(q(a, O.x - 1.5 + g * 3.4), q(b, O.x - 1.5 + g * 3.4), q(b, O.x + 1.8 + g * 3.4), q(a, O.x + 1.8 + g * 3.4), { c: PAL[(rd() * 4) | 0], r: 0.9, tone: 0.16, mat: 'stone', face: [O.x + 2, O.sill + (a[1] + b[1]) * 20 + 40, O.uc + (a[0] + b[0]) * 40] }); } }
+    { // the dome: rows of broken tiles, no two alike, in dark grout
+      const cx = R.x1 + 0.4, cz = (O.z0 + O.z1) / 2, rx = 11.6, ry = 25, rz = 14.4, at = (t, p, k = 1) => [cx - Math.cos(t) * Math.cos(p) * rx * k, top + Math.sin(t) * ry * k, cz + Math.cos(t) * Math.sin(p) * rz * k], TILE = [0xd2b09a, 0xbe8e78, 0xa8705c, 0xe0c8b0, 0x9a5e4e, 0xc8a48c, 0xb4826a], N = 11;
+      const cut = (y, z) => { const v = y - O.vA, r = O.hw + 3.1; return v < 0 ? Math.abs(z - O.uc) < r : (z - O.uc) ** 2 + v * v < r * r; };
+      for (let i = 0; i < N; i++) {
+        const t0 = i / N * 1.5, t1 = (i + 1) / N * 1.5, n = Math.max(4, Math.round(Math.PI * rz * Math.cos(t0) / 2.2)), sft = rd();
+        for (let k = -1; k < n; k++) {
+          const p0 = Math.max(-1.57, -1.57 + (k + sft) / n * 3.14), p1 = Math.min(1.57, -1.57 + (k + 1 + sft) / n * 3.14); if (p1 - p0 < 0.02) continue; const m = at((t0 + t1) / 2, (p0 + p1) / 2); if (cut(m[1], m[2]) && m[0] < O.x + 5) continue;
+          const o = { r: 0.95, face: [m[0] + (m[0] - cx) * 9, m[1] + (m[1] - top) * 9 + 4, m[2] + (m[2] - cz) * 9] }; sh.quad(at(t0, p0, 0.985), at(t0, p1, 0.985), at(t1, p1, 0.985), at(t1, p0, 0.985), { ...o, c: 0x54362c, tone: 0.05, mat: 'plain', edge: 0 });
+          const g = 0.007, h = 0.034 / Math.max(0.3, Math.cos(t0)), j = () => (rd() - 0.5) * 0.045, up = 1.004 + 0.012 * rd(), c = TILE[(rd() * TILE.length) | 0]; const q = [at(t0 + g + j() * 0.5, p0 + h * 0.4 + j(), up), at(t0 + g + j() * 0.5, p1 - h * 0.4 + j(), up + 0.006 * rd()), at(t1 - g + j() * 0.5, p1 - h * 0.4 + j(), up), at(t1 - g + j() * 0.5, p0 + h * 0.4 + j(), up + 0.006 * rd())];
+          sh.quad(q[0], q[1], q[2], q[3], { ...o, c, r: 0.35, tone: 0.2, mat: 'glaze', split: 0.2 });
+        }
+      }
+      for (let i = 0; i < 3; i++) sh.add(GEO.cbox(6.4 - i * 0.2, 3.6, 7.4 - i * 0.2, 0.3), { pos: [R.x1 - 3, top + 25 + i * 3.7, cz], rot: [0, (rd() - 0.5) * 0.05, 0], c: PAL[i % 4], r: 0.9, tone: 0.18, jit: 0.15, mat: 'stone' }); }      // its flue
+    sh.quad([O.x - 1.4, O.sill, O.uc - O.hw], [O.x - 1.4, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc + O.hw], [O.x + 8, O.sill, O.uc - O.hw], { c: 0x5a3222, r: 0.9, mat: 'stone', face: [O.x, 1e3, O.uc] });
     sh.face = IN;
-    sm.add(GEO.cbox(10.6, 1.7, O.z1 - O.z0 + 1.6, 0.4), { pos: [O.x + 4.4, 34.7, (O.z0 + O.z1) / 2], c: 0x8d8279, r: 0.8, tone: 0.12, jit: 0.15 });
-    sm.add(GEO.cbox(3.6, 1.2, 18, 0.3), { pos: [O.x - 1.0, O.sill - 0.5, O.uc], c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
+    sm.add(GEO.cbox(3.4, 1.2, 24, 0.3), { pos: [O.x - 1.4, O.sill - 0.6, O.uc], c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
     for (let i = 0; i < 4; i++) sm.add(GEO.cyl(0.55, 0.7, 5.5, 5), { pos: [O.x + 4.5, O.sill + 0.7 + (i % 2) * 0.7, O.uc - 2.5 + i * 1.6], rot: [1.57, 0, 0.5 * i - 0.7 + 1.57], c: 0x2a1610, e: 0.6, tone: 0.3 });
     for (let i = 0; i < 7; i++) fires.push({ x: O.x + 4 + (i % 3) * 0.8, y: O.sill + 0.4, z: O.uc - 3.6 + i * 1.2, s: 2.0 + (i % 3) * 0.8, h: 1.7 });
     bake.push({ p: [O.x + 4, O.sill + 4, O.uc], c: fire, k: 2.0, rad: 6.5 }, { p: [O.x - 8, 15, O.uc], c: fire, k: 0.8, rad: 16 }); wet.push({ p: [O.x + 2, 17, O.uc], r: 4.5, c: lin(0xff6218, 4) }); oven('kitchen', 'oven', [O.x + 2.5, O.sill + 4, O.uc], 1, { r: 3 });
     rays.glow([O.x - 1, 18, O.uc], 26, lin(0xff6a20), 0.2); fx.practicals.push({ x: O.x - 6, y: 16, z: O.uc, color: 0xff8c3a, intensity: 620, flicker: 0.25, keep: true });
-    for (const z of [O.z1 + 3.5, O.z0 - 3]) for (let i = 0; i < 5; i++) sm.add(GEO.cyl(0.9, 1.0, 6, 5), { pos: [84.5, 1 + ((i / 3) | 0) * 1.8, z + (i % 3) * 2.0 - 2 + ((i / 3) | 0)], rot: [0, 0, 1.57], c: 0x6a4a30, c2: 0x9a7448, tone: 0.25, jit: 0.1 });      // firewood
+    for (const z of [O.z1 + 3.5]) for (let i = 0; i < 5; i++) sm.add(GEO.cyl(0.9, 1.0, 6, 5), { pos: [84.5, 1 + ((i / 3) | 0) * 1.8, z + (i % 3) * 2.0 - 2 + ((i / 3) | 0)], rot: [0, 0, 1.57], c: 0x6a4a30, c2: 0x9a7448, tone: 0.25, jit: 0.1 });      // firewood
   }
 
   // ------------------------------------------------------------------ west end: the copper cauldron on its embers, barrels and sacks under the windows, the delivery corner
@@ -450,7 +468,7 @@ export function buildSet(M = MOOD) {
   if (!BAKE.raw) { for (const m of smalls) thrifty(m, { cuts: { z: [-34, 2] }, cell: 1.8 }); for (const m of leaves) thrifty(m, { cell: 0 }); thrifty(shell, { cuts: { x: [-40, 22], z: [-30] }, cell: 3 }); thrifty(bigM, { cuts: { x: [-40, 22] }, cell: 2.4 }); thrifty(lamps, { cuts: { x: [-40, 22] }, cell: 1.5 }); thrifty(corr, { cell: 2 }); thrifty(corrBig, { cell: 2.4 }); }
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
-  root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: 6, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: 6, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
+  root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: -5, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: -5, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
   const flames = new Flames(fires); root.add(rays.mesh, flames.mesh); mirrored(flames.mesh);
   fx.rays = rays; fx.fire = flames; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };

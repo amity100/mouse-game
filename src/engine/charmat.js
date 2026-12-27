@@ -183,7 +183,7 @@ if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run do
     probeLit(sh, { ao: 'vMisc.x', gloss: 'uGloss * mix(1.0, 0.45, vMisc.w)',
       fill: 'mix(1.0, 2.2, vMisc.w)',          // (an eye light: a face is never lost in the dark under a lamp)
       // skin: the lamps' orange would turn every face into a pumpkin - what falls on skin is pulled part of the way to its own brightness; then the lit side: warm and saturated
-      paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.12, 0.97, 0.90), 0.4 * vMisc.w); E *= mix(mix(vec3(0.90, 0.93, 1.16), vec3(1.20, 0.86, 0.84), vMisc.w), vec3(1.0), lit); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);' + (o.person ? ' { float ye = dot(E, vec3(0.3, 0.59, 0.11)), t0 = uTop.x * mix(1.0, 0.86, vMisc.w); if (ye > t0) E *= (t0 + uTop.y * (1.0 - exp(-(ye - t0) / uTop.y))) / ye; }' : ''),          // (nobody burns out under a lamp: painted, never white)
+      paint: '{ float yy = dot(E, vec3(0.3, 0.59, 0.11)); E = mix(E, vec3(yy) * vec3(1.13, 0.96, 0.92), 0.74 * vMisc.w); E *= mix(mix(vec3(0.90, 0.93, 1.16), vec3(1.20, 0.86, 0.84), vMisc.w), vec3(1.0), lit); } E *= uPop * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), lit * uWarm);' + (o.person ? ' { float ye = dot(E, vec3(0.3, 0.59, 0.11)), t0 = uTop.x * mix(1.0, 0.72, vMisc.w); if (ye > t0) E *= (t0 + uTop.y * (1.0 - exp(-(ye - t0) / uTop.y))) / ye; }' : ''),          // (nobody burns out under a lamp: painted, never white)
       after: `{ float skin = vMisc.w;
   // light through thin flesh: an ear held against the light glows
   float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * keyC * back * 0.42;

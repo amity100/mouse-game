@@ -63,11 +63,11 @@ def skirt(n, seed, R=7.0, H=10.9):
     for t in np.linspace(0, 1, 7): r = skirt_r(a, t, seed, R); rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, 0, 0)), n)
 @thing('rtable')
-def rtable(): return [velvet(skirt(300, 1), 0x8c1230, 0xd02a44, two=True, tone=.10), linen(topper(420, 1))]
+def rtable(): return [velvet(skirt(300, 1), 0xa01a3a, 0xee3c5c, two=True, tone=.10), linen(topper(420, 1))]
 @thing('rtable2')
-def rtable2(): return [velvet(skirt(300, 4), 0x8c1230, 0xd02a44, two=True, tone=.10), linen(topper(420, 5, 10.0, under=4))]
+def rtable2(): return [velvet(skirt(300, 4), 0xa01a3a, 0xee3c5c, two=True, tone=.10), linen(topper(420, 5, 10.0, under=4))]
 @thing('rtableS')
-def rtableS(): return [velvet(skirt(130, 2), 0x8c1230, 0xd02a44, two=True, tone=.10), linen(topper(130, 3, under=2))]
+def rtableS(): return [velvet(skirt(130, 2), 0xa01a3a, 0xee3c5c, two=True, tone=.10), linen(topper(130, 3, under=2))]
 @thing('longcloth')
 def longcloth():
     """the cloth of the long table: 14.4 wide, 79.6 long, 10.9 high; it hangs 3.6 to 4.4 down the long sides, open at the ends"""

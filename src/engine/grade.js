@@ -39,7 +39,7 @@ export const LUTS = {
   golden: { curve: [[0, 0], [0.12, 0.06], [0.18, 0.125], [0.27, 0.262], [0.4, 0.44], [0.58, 0.655], [0.78, 0.86], [1, 1]], lean: LEAN, pull: 0.4, sat: 1.1, cool: 0.25, coolSat: 0.55 },
 };
 // the hall by candle light (measured on the two pictures of the hall): the reds are terracotta and wine, not crimson; the middle tones sit higher
-LUTS.candle = { curve: [[0, 0], [0.09, 0.022], [0.135, 0.055], [0.178, 0.135], [0.225, 0.235], [0.33, 0.395], [0.53, 0.60], [0.74, 0.82], [1, 1]], lean: [[0.02, 29, 4, 6], [0.10, 63, 18, 24], [0.22, 103, 43, 48], [0.40, 166, 82, 77], [0.62, 225, 137, 100], [0.88, 248, 213, 157], [1, 255, 246, 232]], pull: 0.42, sat: 1.0, cool: 0.2, coolSat: 0.5, rust: 0.62 };
+LUTS.candle = { curve: [[0, 0], [0.09, 0.022], [0.135, 0.055], [0.178, 0.135], [0.225, 0.235], [0.33, 0.395], [0.53, 0.60], [0.74, 0.82], [1, 1]], lean: [[0.02, 29, 4, 6], [0.10, 63, 18, 24], [0.22, 103, 43, 48], [0.40, 166, 82, 77], [0.62, 225, 137, 100], [0.88, 248, 213, 157], [1, 255, 246, 232]], pull: 0.42, sat: 1.04, cool: 0.2, coolSat: 0.5, rust: 0.28 };
 // the last step, colour by colour (measured: our frames against the pictures of the same place): the darks are deep and warm - no violet veil over them -
 // while a real blue, a night window, a shadow in moonlight, keeps its place higher up
 const DEEP_G = [[0, 0], [0.05, 0.01], [0.075, 0.05], [0.11, 0.1], [0.16, 0.166], [0.24, 0.262], [0.36, 0.38], [0.6, 0.6], [1, 1]], DEEP_B = [[0, 0], [0.08, 0.014], [0.11, 0.045], [0.15, 0.098], [0.185, 0.16], [0.23, 0.236], [0.34, 0.36], [0.6, 0.605], [1, 1]];

@@ -100,7 +100,7 @@ export class Ambient {
       while (this.dustAcc > 1) {
         this.dustAcc--;
         ps.emit({ x: cam.x + (Math.random() - 0.5) * 56, y: 1 + Math.random() * 26, z: cam.z + (Math.random() - 0.5) * 56, vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.3) * 0.4, vz: (Math.random() - 0.5) * 0.5,
-          life: 5 + Math.random() * 5, size: [0.1 + Math.random() * 0.2, 0.1], color: c > 0.5 ? [0.7, 0.66, 1.0] : [1.3, 0.85, 0.42], alpha: 0.45 + Math.random() * 0.4, add: 1, tex: P.PUFF, fadeIn: 0.3 });
+          life: 5 + Math.random() * 5, size: [0.1 + Math.random() * 0.2, 0.1], color: c > 0.5 ? [0.7, 0.66, 1.0] : [1.3, 0.85, 0.42], alpha: 0.45 + Math.random() * 0.4, add: 1, tex: P.GLOW, fadeIn: 0.3 });
       }
     }
     // steam (only near the camera)
@@ -131,7 +131,7 @@ export class Ambient {
         for (let j = 0; j < n; j++) ps.emit({
           x: pr.x + (Math.random() - 0.5) * 1.6, y: pr.y - 2.4, z: pr.z - 3 + (Math.random() - 0.5) * 1.6,
           vx: (Math.random() - 0.5) * 1.5, vy: 5 + Math.random() * 6, vz: (Math.random() - 0.5) * 1.5,
-          life: 0.35 + Math.random() * 0.3, size: [1.6, 0.4], color: [6, 2.6, 0.5], color2: [3, 0.5, 0.05], alpha: 0.8, add: 1, tex: P.PUFF, drag: 0.5,
+          life: 0.35 + Math.random() * 0.3, size: [1.6, 0.4], color: [6, 2.6, 0.5], color2: [3, 0.5, 0.05], alpha: 0.8, add: 1, tex: P.GLOW, drag: 0.5,
         });
       }
       if (pr.next <= 0) { pr.next = 3.5 + Math.random() * 6; pr.burn = 1; }

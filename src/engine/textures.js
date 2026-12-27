@@ -350,21 +350,27 @@ export function blob(inner = 0.0, power = 1.6) {
 
 // ---- particle atlas: 4 x 2 cells ----
 // 0 soft puff, 1 four-point glint, 2 chunky crumb, 3 ring, 4 streak, 5 comic star, 6 wispy smoke, 7 droplet
+/** 8 little pictures, 128 px each. alpha: the shape; red, green: which way its surface leans (smoke only: the shader lights it from above, however it is turned) */
 export function particleAtlas() {
-  const S = 128, c = canvas(S * 4, S * 2), x = c.getContext('2d');
-  const n = makeNoise(5);
-  const cell = (i, fn) => {
-    const ox = (i % 4) * S, oy = Math.floor(i / 4) * S;
-    const d = x.createImageData(S, S);
+  const S = 128, W = S * 4, H = S * 2, D = new Uint8Array(W * H * 4), n = makeNoise(5);
+  const put = (i, j, k, a, nx = 0, ny = 0) => { const p = ((H - 1 - (Math.floor(i / 4) * S + j)) * W + (i % 4) * S + k) * 4; D[p] = 127.5 + 127 * nx; D[p + 1] = 127.5 + 127 * ny; D[p + 2] = 255; D[p + 3] = clamp(a) * 255; };
+  const cell = (i, fn) => { for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) { const u = (k + 0.5) / S * 2 - 1, v = (j + 0.5) / S * 2 - 1; put(i, j, k, fn(u, v, Math.hypot(u, v), (k + 0.5) / S, (j + 0.5) / S)); } };
+  /** a billow: many round heads grown together, soft at the edge */
+  const billow = (i, seed, count, spread, soft) => {
+    let q = seed; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }, B = [[0, 0.04, 0.5]], h = new Float32Array(S * S);
+    for (let b = 0; b < count; b++) { const a = b / count * 6.283 + rnd() * 0.8, d = spread * (0.55 + 0.45 * rnd()); B.push([Math.cos(a) * d, Math.sin(a) * d, 0.2 + 0.2 * rnd()]); }
     for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
-      const u = (k + 0.5) / S * 2 - 1, v = (j + 0.5) / S * 2 - 1;
-      const a = clamp(fn(u, v, Math.hypot(u, v), (k + 0.5) / S, (j + 0.5) / S));
-      const p = (j * S + k) * 4;
-      d.data[p] = 255; d.data[p + 1] = 255; d.data[p + 2] = 255; d.data[p + 3] = a * 255;
+      const a = (k + 0.5) / S, b = (j + 0.5) / S, w = fbm(n, a, b, 4, 4) - 0.5, u = a * 2 - 1 + w * 0.22, v = b * 2 - 1 + (fbm(n, b, a, 4, 4) - 0.5) * 0.22; let s = 0;
+      for (const [x, y, r] of B) { const d2 = (u - x) ** 2 + (v - y) ** 2, z = r * r - d2; if (z > 0) s += Math.pow(z, 0.75) * 1.5; }      // (summed, not the tallest: the heads melt into one another)
+      h[j * S + k] = s;
     }
-    x.putImageData(d, ox, oy);
+    const at = (j, k) => h[Math.min(S - 1, Math.max(0, j)) * S + Math.min(S - 1, Math.max(0, k))];
+    for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
+      const gx = (at(j, k + 2) - at(j, k - 2)) * S / 9, gy = (at(j + 2, k) - at(j - 2, k)) * S / 9, l = Math.hypot(gx, gy, 1), z = at(j, k), e = clamp((1 - Math.hypot((k + 0.5) / S * 2 - 1, (j + 0.5) / S * 2 - 1)) * 5);
+      put(i, j, k, (1 - Math.exp(-z * soft)) * e * (0.8 + 0.2 * fbm(n, k / S, j / S, 8, 3)), -gx / l, gy / l);
+    }
   };
-  cell(0, (u, v, r) => Math.pow(clamp(1 - r), 1.8));
+  billow(0, 4711, 7, 0.4, 3.2);
   cell(1, (u, v, r) => {
     const core = Math.pow(clamp(1 - r), 6);
     const ray = Math.pow(clamp(1 - Math.abs(u) * 9), 2) * clamp(1 - Math.abs(v)) + Math.pow(clamp(1 - Math.abs(v) * 9), 2) * clamp(1 - Math.abs(u));
@@ -380,14 +386,10 @@ export function particleAtlas() {
     const ang = Math.atan2(v, u), k = 0.55 + 0.4 * Math.pow(Math.abs(Math.cos(ang * 2.5)), 6);
     return clamp((k * 0.95 - r) * 14);
   });
-  cell(6, (u, v, r, a, b) => {
-    const w = fbm(n, a, b, 4, 4);
-    return Math.pow(clamp(1 - r), 1.3) * clamp(w * 2.2 - 0.35);
-  });
-  cell(7, (u, v, r) => clamp((0.62 - Math.hypot(u, v * 1.0 + Math.max(0, -v) * 0.5)) * 8));
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.NoColorSpace;
-  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  billow(6, 90210, 11, 0.5, 2.0);
+  cell(7, (u, v, r) => Math.pow(clamp(1 - r), 1.8));          // a soft round glow (light: it has no surface)
+  const t = new THREE.DataTexture(D, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
 

@@ -59,7 +59,7 @@ uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDof; unif
 uniform vec2 res; uniform float time;
 uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed;
 uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
-uniform vec3 shadowTint, highTint, flashColor, lift;
+uniform float hueK; uniform vec3 shadowTint, highTint, flashColor, lift;
 uniform highp sampler3D tLut; uniform float lutK;
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 in vec2 vUv; out vec4 o;
@@ -98,7 +98,9 @@ void main(){
   float r2 = dot(vd, vd);
   col *= mix(1.0, smoothstep(0.62, 0.05, r2), vig);
   col *= 1.0 - focus * smoothstep(0.02, 0.4, r2) * 0.55;   // slow-motion "tunnel"
-  col = aces(col);
+  // the film curve. Taken colour by colour it bends every strong lamplight to lemon yellow (red runs into the ceiling first); taken on the brightest colour alone it keeps the hue: orange stays orange, copper copper.
+  // Most of the second, a little of the first - and only what is really burning goes to white.
+  { float mc = max(col.r, max(col.g, col.b)); vec3 hp = col / max(mc, 1e-4) * aces(vec3(mc)).x; hp = mix(hp, vec3(1.0, 0.96, 0.86), 0.8 * smoothstep(2.2, 11.0, mc)); col = mix(aces(col), hp, hueK); }
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, sat);
   // contrast on brightness only. Applied to each channel it pushes the weakest channel of every dark warm colour (skin in
@@ -187,7 +189,7 @@ export class Gfx {
       tScene: { value: null }, tBloom: { value: null }, tDof: { value: null }, dof: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
       bloom: { value: 0.6 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
-      shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
+      hueK: { value: 0.5 }, shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
       iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, tLut: { value: lut('golden') }, lutK: { value: 1 },
     });
@@ -311,7 +313,7 @@ export class Gfx {
     u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
     u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash; u.speed.value = L.speed ?? 0; u.edge.value.set(L.edgeL ?? 0, L.edgeR ?? 0);
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
-    if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
+    u.hueK.value = L.hueK ?? 0.5; if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);
     u.lutK.value = L.lutK ?? 1; if (L.lut) u.tLut.value = lut(L.lut);
     u.iris.value.set(this.iris.x, this.iris.y, this.iris.r);
     this._draw(this.mFinal, null);

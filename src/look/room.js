@@ -105,7 +105,7 @@ export function arch(b, map, A, o) {
   const pr = o.proud ?? 1, mid = map(A.uc, (A.sill + A.vA) / 2, -o.depth / 2), sv = b.face, mo = { c: 0x57483f, tone: 0.1, r: 0.95, mat: 'plaster', edge: 0 };
   for (let i = 0; i < P.length - 1; i++) {          // the mortar behind the voussoirs, out into the wall, and in the reveal: nowhere does one see through between two stones
     const a = P[i], c = P[i + 1], q = (p, w, d) => map(p[0] + p[2] * w, p[1] + p[3] * w, d);
-    b.quad(q(a, 0.06, pr * 0.42), q(c, 0.06, pr * 0.42), q(c, o.ring * 0.8, pr * 0.42), q(a, o.ring * 0.8, pr * 0.42), mo); b.quad(q(a, 0.06, -0.17), q(c, 0.06, -0.17), q(c, o.ring * 1.5, -0.17), q(a, o.ring * 1.5, -0.17), mo);
+    b.quad(q(a, 0.06, pr * 0.42), q(c, 0.06, pr * 0.42), q(c, o.ring * 0.8, pr * 0.42), q(a, o.ring * 0.8, pr * 0.42), mo); if (!o.free) b.quad(q(a, 0.06, -0.17), q(c, 0.06, -0.17), q(c, o.ring * 1.5, -0.17), q(a, o.ring * 1.5, -0.17), mo);
     b.quad(q(a, 0.09, pr * 0.42), q(c, 0.09, pr * 0.42), q(c, 0.09, -o.depth), q(a, 0.09, -o.depth), { ...mo, face: mid });
   }
   for (let i = 0; i < P.length - 1; i++) {

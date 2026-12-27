@@ -176,6 +176,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim;`)
     vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
     float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
+    { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(0.5, 1.45, smoothstep(0.1, 0.85, lb)); }          // the mirror's darks sink into the clay, its lights burn
     { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz))))); }
     reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
   }

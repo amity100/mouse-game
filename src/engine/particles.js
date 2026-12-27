@@ -8,7 +8,7 @@ precision highp float; precision highp sampler3D;
 uniform mat4 viewMatrix; uniform mat4 projectionMatrix; uniform sampler3D uLfA; uniform vec3 uLfLo; uniform vec3 uLfInv; uniform vec3 uLfN; uniform float uLfGain; ${GLSL_DEC}
 in vec3 position; in vec2 uv;
 in vec3 iPos; in vec4 iSRT; in vec4 iCol;
-out vec2 vUv; out vec4 vCol;
+out vec2 vUv; out vec4 vCol; out vec3 vTo;
 void main(){
   vec4 mv = viewMatrix * vec4(iPos, 1.0);
   float s = sin(iSRT.y), c = cos(iSRT.y);
@@ -19,17 +19,19 @@ void main(){
   float ti = iSRT.z;
   vec2 cell = vec2(mod(ti, 4.0), floor(ti / 4.0));
   vUv = vec2((cell.x + uv.x) * 0.25, 1.0 - (cell.y + 1.0 - uv.y) * 0.5);
-  vCol = iCol;
+  vCol = iCol; vTo = vec3(-0.34 * c + 0.94 * s, 0.34 * s + 0.94 * c, (ti < 0.5 || abs(ti - 6.0) < 0.5) ? 1.0 : 0.0);      // where the light is, as the turned picture sees it
   // dust, steam and crumbs show the light they float in (sparks and flames - additive, alpha 0 - are light themselves)
   if (iCol.a > 1e-5) vCol.rgb *= clamp(lfDec(texture(uLfA, (clamp((iPos - uLfLo) * uLfInv, 0.0, 1.0) * (uLfN - 1.0) + 0.5) / uLfN).rgb) * uLfGain * 1.7, 0.02, 2.4);
 }`;
 const FRAG = /* glsl */`
 precision highp float;
 uniform sampler2D tAtlas;
-in vec2 vUv; in vec4 vCol; out vec4 o;
-void main(){ float a = texture(tAtlas, vUv).a; o = vec4(vCol.rgb * a, vCol.a * a); }`;
+in vec2 vUv; in vec4 vCol; in vec3 vTo; out vec4 o;
+void main(){ vec4 t = texture(tAtlas, vUv); vec3 c = vCol.rgb;
+  if (vTo.z > 0.5 && vCol.a > 1e-5) { float d = dot(t.rg * 2.0 - 1.0, vTo.xy); c *= mix(vec3(0.42, 0.38, 0.56), vec3(1.22, 1.14, 1.02), smoothstep(-0.75, 0.8, d)); }      // smoke and dust: lit from above, violet underneath
+  o = vec4(c * t.a, vCol.a * t.a); }`;
 
-export const P = { PUFF: 0, GLINT: 1, CRUMB: 2, RING: 3, STREAK: 4, STAR: 5, SMOKE: 6, DROP: 7 };
+export const P = { PUFF: 0, GLINT: 1, CRUMB: 2, RING: 3, STREAK: 4, STAR: 5, SMOKE: 6, GLOW: 7 };
 
 export class Particles {
   constructor(capacity = 700) {

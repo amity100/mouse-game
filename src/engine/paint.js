@@ -19,7 +19,7 @@ const UNDER = [[0, 0, 0, 2], [0.13, 0.10, 0.09, 2], [0.20, 0.135, 0.095, 1], [0.
 
 // how strongly the painted detail and the relief of each surface show (stone and copper are calm: the facets do the talking)
 //             plain stone plaster wood paint copper iron clay cotto cloth sack leaf skin glaze cheese brush
-const DETAIL = [1, 0.55, 0.6, 0.62, 0.95, 0.42, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.55, 0.8, 0.3, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
+const DETAIL = [1, 0.55, 0.6, 0.62, 0.95, 0.3, 0.7, 0.6, 0.7, 0.7, 0.9, 0.85, 0.7, 0.45, 0.85, 0.7], RELIEF = [1, 0.42, 0.4, 0.55, 0.8, 0.22, 0.5, 0.45, 0.6, 0.6, 0.9, 0.7, 0.4, 0.25, 0.7, 0.45];
 
 const blank = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array(v), 1, 1, 1); t.needsUpdate = true; return t; };
 export const PAINT = {

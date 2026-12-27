@@ -7,7 +7,7 @@ import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engin
 const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3();
 export const CLOSER = 0.8; const D2R = Math.PI / 180;
 /** the chase on a computer's screen: how much farther back, how low (a share of the phone's height, between min and max over his floor), and how far down the picture he runs */
-export const WIDE = { back: 0.32, k: 0.74, min: 3.2, max: 4.8, foot: 0.7 };
+export const WIDE = { back: -0.25, k: 0.62, min: 2.7, max: 4.0, foot: 0.75 };
 { const w = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wide'); if (w) { const [b, k, mn, mx, f] = w.split(',').map(Number); Object.assign(WIDE, { back: b, k, min: mn, max: mx, foot: f }); } }
 export const RIG_DEFAULT = { dist: 6.4, height: 3.2, ahead: 5.5, lookY: 1.5, yaw: 0, side: 0, fovH: 40, follow: 0.6, followY: 0.35, roll: 0, lag: 9, vmax: 72 };
 

@@ -363,12 +363,12 @@ def tomatoes():
 def onion(): v = lump(1.0, n=120, amp=.012, seed=70, form=lambda v: np.stack([v[:, 0], v[:, 1] * .86 + .9 + .9 * np.exp(-(np.hypot(v[:, 0], v[:, 2]) / .20) ** 2) * (v[:, 1] > 0), v[:, 2]], -1)); return [P(v, 'skin', 0x7a1f4e, 0xb85a86, tone=.12, soft=.25, r=.24, uv='round'), P(join([tube([(0, .1, 0), (np.sin(a) * .2, -.04, np.cos(a) * .2)], [.05, .01], 3) for a in np.arange(7)]), 'brush', 0xd0b890, r=.9, ao=0)]
 def clove(v): a = np.arctan2(v[:, 0], v[:, 2]); q = np.hypot(v[:, 0], v[:, 2]); k = 1 + .10 * np.abs(np.cos(a * 3.5)) * q - .08; return np.stack([v[:, 0] * k, v[:, 1] * .78 + .8 + 1.0 * np.exp(-(q / .23) ** 2) * (v[:, 1] > 0), v[:, 2] * k], -1)
 @thing('garlic')
-def garlic(): return [P(lump(1.0, n=150, amp=.012, seed=71, form=clove), 'skin', 0xd8c2ce, 0xf8f0e4, tone=.09, soft=.2, r=.4, uv='round')]
+def garlic(): return [P(lump(1.0, n=150, amp=.012, seed=71, form=clove), 'skin', 0xe0c6a8, 0xfff4e2, tone=.09, soft=.2, r=.4, uv='round')]
 @thing('braid')
 def braid():
     """a string of garlic, hanging from 0 to -8.6"""
     rs = np.random.default_rng(31); o = [P(join([tube(spline([(np.sin(k * 2.1) * .16, 0, np.cos(k * 2.1) * .16)] + [(np.sin(k * 2.1 + y * 1.3) * .26, -y, np.cos(k * 2.1 + y * 1.3) * .26) for y in np.linspace(.5, 7.6, 9)], 11), .17, 3) for k in range(3)]), 'sack', 0xc8a866, tone=.16, r=.9, tile=.5)]; B = [lump(.86, n=38, amp=.012, seed=80 + i, form=clove) for i in range(3)]
-    for i in range(12): a = i * 2.25 + rs.normal(0, .2); y = -1.5 - i * .58; d = A([np.sin(a), -.55, np.cos(a)]); m = B[i % 3]; o.append(P(move((aim(m[0], -d), m[1]), A([np.sin(a), 0, np.cos(a)]) * 1.35 + [0, y - .75, 0]), 'skin', 0xd8c2ce, 0xf8f0e4, tone=.09, soft=.18, r=.42))
+    for i in range(12): a = i * 2.25 + rs.normal(0, .2); y = -1.5 - i * .58; d = A([np.sin(a), -.55, np.cos(a)]); m = B[i % 3]; o.append(P(move((aim(m[0], -d), m[1]), A([np.sin(a), 0, np.cos(a)]) * 1.35 + [0, y - .75, 0]), 'skin', 0xe0c6a8, 0xfff4e2, tone=.09, soft=.18, r=.42))
     return o
 @thing('chillies')
 def chillies():

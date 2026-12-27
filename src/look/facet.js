@@ -53,7 +53,8 @@ export function makeFacetMaterial(opts = {}) {
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;
   float shd = lfShadow(); vec3 keyV = normalize((viewMatrix * vec4(uKeyW, 0.0)).xyz), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dN = normal - nGeo;
-  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.80, 0.84, 1.42), vec3(1.0), smoothstep(0.02, 0.42, lm)); } E += uAmb + lfFlare(-vViewPosition, normal);
+  vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.84, 0.86, 1.32), vec3(1.0), smoothstep(0.02, 0.3, lm)); }
+  { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E += uAmb + lfFlare(-vViewPosition, normal);
   if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { float le = dot(E, vec3(0.3, 0.59, 0.11)); E = min(le, 0.42 + 0.12 * le) * vec3(1.06, 1.0, 0.88) * mix(0.16, 1.5, ndv * ndv); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass: bright in its middle, dark along its outline)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
   reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
@@ -62,7 +63,8 @@ export function makeFacetMaterial(opts = {}) {
   #if defined( USE_ENVMAP )
     env = getIBLRadiance(vd, normal, roughnessFactor);
   #endif
-  reflectedLight.indirectSpecular += env * F * clamp(dot(E, vec3(0.3, 0.59, 0.11)) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;
+  if (me > 0.02) env = mix(env, lfRoom((vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz, roughnessFactor), me * 0.85);
+  reflectedLight.indirectSpecular += env * F * clamp(max(dot(E, vec3(0.3, 0.59, 0.11)), me * 0.3) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;
   { vec3 h = normalize(keyV + vd); float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2; float nh = clamp(dot(normal, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; reflectedLight.indirectSpecular += vLit.rgb * F * min(a2 / (dd * dd), 12.0) * 0.16 * vLit.a * shd * clamp(dot(normal, keyV) * 3.0, 0.0, 1.0); }          // the glint of the strongest light
 }`);
   };
@@ -79,6 +81,27 @@ const PLACE = {}; for (const [k, l] of Object.entries(OVEN.bakes)) for (const q 
 export const oven = (set, k, p, i = 1, o = {}) => { OVEN.lights.push({ set, k, p, i, ...o }); };
 /** a window: the box between two corner points (what comes in through it is the oven's business) */
 export const ovenWin = (set, k, a, b) => { OVEN.portals.push({ set, k, lo: a.map((v, i) => Math.min(v, b[i])), hi: a.map((v, i) => Math.max(v, b[i])) }); };
+
+/** THE PAINTER'S LIGHT: every facet against the mean light of its neighbourhood (cells of 7 units, melted into one another): what is brighter gets brighter and warmer,
+ *  what is darker darker and bluer - folds, stones and boards stand out as if each had been painted. The bytes are logarithms (18 = twice the light), so this is a plain stretch */
+const RELIEF = { k: 0.55, max: 15, cell: 7 }; { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('relief'); if (q !== null && q !== false && q !== undefined) RELIEF.k = +q; }
+function relief(P, L, n) {
+  const K = RELIEF.k, S = RELIEF.cell, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; if (!(K > 0) || !n) return;
+  for (let i = 0; i < n * 3; i += 3) for (let c = 0; c < 3; c++) { const v = P[i + c]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; }
+  const nx = Math.ceil((hi[0] - lo[0]) / S) + 2, ny = Math.ceil((hi[1] - lo[1]) / S) + 2, nz = Math.ceil((hi[2] - lo[2]) / S) + 2; if (nx * ny * nz > 4e6) return;
+  const A = new Float32Array(nx * ny * nz), W = new Float32Array(nx * ny * nz), q = new Int32Array(8), w = new Float32Array(8);
+  const at = (i) => { const x = (P[i * 3] - lo[0]) / S, y = (P[i * 3 + 1] - lo[1]) / S, z = (P[i * 3 + 2] - lo[2]) / S, X = x | 0, Y = y | 0, Z = z | 0, u = x - X, v = y - Y, t = z - Z; for (let c = 0; c < 8; c++) { q[c] = X + (c & 1) + nx * (Y + ((c >> 1) & 1) + ny * (Z + (c >> 2))); w[c] = (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? t : 1 - t); } };
+  for (let i = 0; i < n; i += 3) {      // (each triangle counts by its area: a hundred tiny ones are not the room)
+    const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], ar = Math.min(12, Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)) + 0.02;
+    for (let k = 0; k < 3; k++) { const o = (i + k) * 4, l = L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11; at(i + k); for (let c = 0; c < 8; c++) { A[q[c]] += l * w[c] * ar; W[q[c]] += w[c] * ar; } }
+  }
+  for (let c = 0; c < A.length; c++) if (W[c] > 0) A[c] /= W[c];
+  for (let i = 0; i < n; i++) {
+    at(i); let m = 0, s = 0; for (let c = 0; c < 8; c++) if (W[q[c]] > 0) { m += A[q[c]] * w[c]; s += w[c]; } if (s < 1e-4) continue;
+    const o = i * 4, d = L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11 - m / s, e = Math.max(-RELIEF.max, Math.min(RELIEF.max * 0.8, d * K)), b8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    L[o] = b8(L[o] + e * 1.08); L[o + 1] = b8(L[o + 1] + e); L[o + 2] = b8(L[o + 2] + e * 0.72);
+  }
+}
 
 export class FB {
   constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.tu = []; this.sf = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
@@ -198,6 +221,7 @@ export class FB {
       const A2 = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), e = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, w2)); if (A2 / (e || 1) > 0.62) continue;
       for (let c = 0; c < 3; c++) { const o = i * 4 + c, m = Math.max(L[o], L[o + 4], L[o + 8]) - 21; for (let k = 0; k < 12; k += 4) if (L[o + k] < m) L[o + k] = m; }
     }
+    if (bk && bk.n === n) relief(P, L, n);
     const Cb = new Uint8Array(n * 4), Mg = new Uint8Array(n * 4), b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
     for (let i = 0; i < n; i++) { const a = i * 3, o = i * 4; Cb[o] = b8(Math.sqrt(C[a])); Cb[o + 1] = b8(Math.sqrt(C[a + 1])); Cb[o + 2] = b8(Math.sqrt(C[a + 2])); Cb[o + 3] = b8(R[a]); Mg[o] = b8(R[a + 1]); Mg[o + 1] = b8(Math.sqrt(R[a + 2] / 16)); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));

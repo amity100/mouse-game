@@ -28,7 +28,7 @@ export const LF = {
   uFlP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlC: { value: new THREE.Vector3() },      // one light that moves (a flare-up, a lamp that swings): view space, w = 1 / r^2; colour
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
-  uPunch: { value: 1.12 },                             // how much harder than measured the light on people and things leans to its side: relief
+  uPunch: { value: 1.55 },                             // how much harder than measured the light on people and things leans to its side: relief
   uFill: { value: 0.16 },                              // a breath of light from the lens (a film always lights its faces)
   uKnee: { value: new THREE.Vector2(1.0, 0.7) },       // light above the first number is bent over: whoever crosses a sunbeam is bright, not a white hole
   uViol: { value: 1 },                                 // how far the side away from the light goes towards blue-violet
@@ -62,6 +62,12 @@ float lfShadow() {
     return 1.0;
   #endif
 }
+/** the room as polished metal sees it: dark beams above, the warm band of lit walls at eye height, the red floor below, and three rows of lamps as crisp spots (r: world space, ro: roughness) */
+vec3 lfRoom(vec3 r, float ro) {
+  float h = r.y, az = atan(r.z, r.x), s = clamp(1.0 / (ro * ro + 0.01), 3.0, 40.0), w = 0.1 + ro * 0.3;
+  vec3 c = mix(vec3(0.17, 0.055, 0.035), vec3(0.72, 0.40, 0.22), smoothstep(-0.55, 0.02, h)); c = mix(c, vec3(0.12, 0.07, 0.085), smoothstep(0.12, 0.6, h)); c *= 0.72 + 0.5 * (0.5 + 0.5 * cos(az * 2.0 + 0.7));
+  float g = pow(0.5 + 0.5 * cos(az * 3.0 + 1.3), s * 0.6) * exp(-pow((h - 0.42) / w, 2.0)) + 0.6 * pow(0.5 + 0.5 * cos(az * 2.0 - 0.9), s * 0.8) * exp(-pow((h - 0.7) / w, 2.0));
+  return c + vec3(3.3, 2.35, 1.4) * g; }
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
@@ -95,6 +101,7 @@ export function probeLit(sh, o = {}) {
   #if defined( USE_ENVMAP )
     env = getIBLRadiance(vd, normal, roughnessFactor);
   #endif
+  if (me > 0.02) env = mix(env, lfRoom((vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz, roughnessFactor), me * 0.85);
   float gl = ${o.gloss || '1.0'};
   { vec3 h = normalize(keyD + wv); float a2 = max(roughnessFactor * roughnessFactor, 0.02); a2 *= a2; float nh = clamp(dot(wn, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; env += keyC * min(a2 / (dd * dd), 14.0) * 0.18 * clamp(ndl * 3.0, 0.0, 1.0) * sh / clamp(lE * uSpecK, 0.03, 1.6); }          // the glint of the strongest light itself
   reflectedLight.indirectSpecular += env * F * gl * ao * clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
@@ -126,7 +133,7 @@ export async function loadLight(url) {
   LIGHT.places[meta.name] = pl; return pl;
 }
 /** light everything that moves with this place's probes */
-const ACTORS = { kitchen: [0.14, 0.26], dining: [0.28, 0.4], alley: [0.2, 0.32] };      // (how much light the people get in the dark, and from the lens)
+const ACTORS = { kitchen: [0.16, 0.2], dining: [0.28, 0.26], alley: [0.2, 0.26] };      // (how much light the people get in the dark, and from the lens)
 export function useProbes(name) {
   if (ACTORS[name] && !(typeof location !== 'undefined' && location.search.includes('lf='))) { LF.uLfLift.value = ACTORS[name][0]; LF.uFill.value = ACTORS[name][1]; }
   const p = LIGHT.places[name]?.probe; if (LIGHT.now === name || !p) return !!p; LIGHT.now = name;
