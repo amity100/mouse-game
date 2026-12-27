@@ -180,10 +180,18 @@ vec3 paintNormal(vec3 N) {
 export const PAINT_FRAG_REST = PAINT_FRAG_PARS.replace('varying vec2 vPuv; varying vec3 vEd; flat varying vec4 vSf;', 'varying vec3 vRest; flat varying float vKind; vec2 vPuv; vec3 vEd; vec4 vSf; uniform float uPTile[16];').replace('pM = un.a > 1.5 ? 0.0 :', 'pM = un.a < 0.5 ? 0.0 : un.a > 1.5 ? 0.0 :');          // (nobody's clothes are worn through)
 export const PAINT_REST = /* glsl */`{ vec3 rn = abs(cross(dFdx(vRest), dFdy(vRest))); vSf = vec4(floor(vKind + 0.5), 0.0, 0.0, 0.0); vEd = vec3(1.0); vPuv = (rn.x > rn.y && rn.x > rn.z ? vRest.zy : rn.y > rn.z ? vRest.xz : vRest.xy) / uPTile[int(vSf.x)]; }`;
 /** glass (glazed, with a trace of glow): one sees the light that comes through from behind it - bright in the middle, dark along its outline. glow: the GLSL name of its glow. Goes in as probeLit's `paint` */
-export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { float gc = ndv * ndv; E = E * 0.12 + (lfE(-wv) * 0.6 + vL0 * 0.35) * mix(0.12, 1.35, gc); float le = dot(E, vec3(0.3, 0.59, 0.11)); E *= min(1.0, (0.5 + 0.1 * le) / max(le, 1e-4)); roughnessFactor = min(roughnessFactor, 0.09); reflectedLight.indirectSpecular += max(lfRoom((vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz, 0.2) - 0.3, 0.0) * (0.16 + 0.7 * pow(1.0 - ndv, 3.0)) * clamp(0.3 + L0 * 1.6, 0.3, 1.3); }`;
+/** GLASS: dark in its middle and along its outline; on the side away from the light the light gathers behind the glass and glows in its colour, on the light's side stands one tall crisp streak.
+ *  n, vd: view space (the lamp of this little play always stands to the left of the lens: nothing jumps when the real light changes sides); le: how much light there is; returns what comes through, `sp`: the streaks */
+export const GLSL_GLASS = /* glsl */`
+vec3 glassLook(vec3 n, float ndv, vec3 alb, float le, out vec3 sp) {
+  float u = dot(n, vec3(-0.8, 0.6, 0.0)), far = exp(-pow((u + 0.46) / 0.2, 2.0)), nearS = exp(-pow((u - 0.22) / 0.3, 2.0)), l = min(le, 0.55 + 0.1 * le) + 0.02;
+  sp = l * (vec3(0.8, 0.72, 0.6) * exp(-pow((u - 0.57) / 0.075, 2.0)) + vec3(0.9, 0.72, 0.46) * 0.3 * exp(-pow((u + 0.7) / 0.05, 2.0)) + vec3(0.42, 0.5, 0.8) * 0.16 * exp(-pow((u - 0.05) / 0.07, 2.0)));
+  return (alb * (0.22 + 0.5 * nearS + 2.3 * far) + sqrt(alb) * alb * far * 0.9) * l * vec3(1.08, 1.0, 0.86) * mix(0.3, 1.0, smoothstep(0.0, 0.34, ndv));
+}`;
+export const paintGlass = (glow) => `if (abs(vSf.x - 13.0) < 0.5 && ${glow} > 0.002) { vec3 sp; float le = dot(vL0, vec3(0.3, 0.59, 0.11)) * 1.5; vec3 gls = glassLook(normal, ndv, alb, le, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }`;
 /** adds the painted surfaces to a standard material's shader. The caller's colour must already be in diffuseColor when color_fragment ends */
 export function paintInto(sh) {
   Object.assign(sh.uniforms, PAINT);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAINT_VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAINT_VERT);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + PAINT_FRAG_PARS);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + PAINT_FRAG_PARS + GLSL_GLASS);
 }

@@ -17,7 +17,7 @@
 //   the scaffold: x 12..34 along L2; three steel stair flights (switchbacks, rise 45 over 72) from the alley to the roof's level
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, OVEN as BAKE } from './facet.js';
-import { makeFloor, floorStandIn, mirrored } from './floor.js';
+import { makeFloor, floorStandIn, mirrored, FLOOR } from './floor.js';
 import { thrifty } from './proxy.js';
 import { LF, useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
@@ -141,7 +141,8 @@ function skyTex() {
   // the moon stands over the valley between the two hills of the town: here only its light on the air (the disc is a card of its own: moonTex)
   { const mx = xOf(MOON.phi), my = yOf(MOON.e), R = 300, halo = x.createRadialGradient(mx, my, 10, mx, my, R); halo.addColorStop(0, 'rgba(150,190,255,0.62)'); halo.addColorStop(0.2, 'rgba(104,146,255,0.30)'); halo.addColorStop(0.55, 'rgba(74,104,230,0.10)'); halo.addColorStop(1, 'rgba(40,70,210,0)'); x.fillStyle = halo; x.fillRect(mx - R, my - R, R * 2, R * 2); }
   // clouds lit by the moon: soft banks with bright edges
-  const cloud = (cx, cy, w, h, k) => { for (let i = 0; i < 14; i++) { const px = cx + (rd() - 0.5) * w, py = cy + (rd() - 0.5) * h, r = h * (0.35 + rd() * 0.5); const gg = x.createRadialGradient(px, py - r * 0.3, r * 0.1, px, py, r); gg.addColorStop(0, `rgba(150,170,230,${0.22 * k})`); gg.addColorStop(0.6, `rgba(70,90,170,${0.12 * k})`); gg.addColorStop(1, 'rgba(30,40,110,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); } };
+  const cloud = (cx, cy, w, h, k) => { for (let i = 0; i < 46; i++) { const u = rd() * 2 - 1, px = cx + u * w * 0.62, py = cy + (rd() - 0.5) * h * (1.1 - u * u * 0.7) + u * h * 0.22, r = h * (0.10 + rd() * 0.26) * (1.15 - 0.6 * u * u), sx = 3.4 + rd() * 4.6;      // (long thin veils that the moon catches along their upper edge, not round puffs)
+    x.save(); x.translate(px, py); x.rotate(-0.05 + rd() * 0.07); x.scale(sx, 1); const gg = x.createRadialGradient(0, -r * 0.35, r * 0.05, 0, 0, r); gg.addColorStop(0, `rgba(150,172,236,${0.085 * k})`); gg.addColorStop(0.5, `rgba(84,104,188,${0.055 * k})`); gg.addColorStop(1, 'rgba(40,50,130,0)'); x.fillStyle = gg; x.fillRect(-r, -r, r * 2, r * 2); x.restore(); } };
   cloud(xOf(64), yOf(48), 260, 44, 0.9); cloud(xOf(108), yOf(38), 330, 34, 1); cloud(xOf(80), yOf(27), 300, 26, 0.9); cloud(xOf(132), yOf(47), 300, 50, 0.7); cloud(xOf(250), yOf(45), 600, 60, 0.6); cloud(xOf(330), yOf(30), 500, 50, 0.5);
   // the hill: the town in its lamplight, modelled and rendered in Blender (tools/kit/town.py), climbing up behind the end of the alley
   const pic = townImage('hill'); if (pic) { const gg = x.createRadialGradient(xOf(86), yOf(4), 20, xOf(86), yOf(4), 640); gg.addColorStop(0, 'rgba(255,150,90,0.16)'); gg.addColorStop(0.5, 'rgba(200,110,150,0.08)'); gg.addColorStop(1, 'rgba(160,80,160,0)'); x.fillStyle = gg; x.fillRect(xOf(86) - 700, yOf(38), 1400, H); }      // (the town itself is a band of its own before the dome: its light on the air here)
@@ -338,9 +339,10 @@ export function buildAlleySet(game) {
     for (const u of [U0, U1]) far.tri(m(u, H, 0.1), m(u, yAt(dTop), dTop), m(u, H, dTop), { c: 0x9a8070, r: 0.95, tone: 0.08, mat: 'plaster', face: m(u + (u === U0 ? -50 : 50), H, dTop / 2) });
     return { yAt };
   };
+  const roofs = [];
   /** a flat roof terrace: tiles, a parapet with a coping round the given edges ('front' along the façade, or explicit world segments) */
   const terrace = (x0, x1, z0, z1, y, edges, rdT) => {
-    tiles(far, x0, x1, z0, z1, y, 6.2, rdT, new THREE.Color(0.85, 0.75, 0.7), () => false, null, { pal: [0xa86a4a, 0x9a5e44, 0xb47a58, 0x8e5640, 0xa0705a], vary: 0.14 });
+    roofs.push({ rects: [[OX + x0, OZ + z0, OX + x1, OZ + z1]], y: OY + y, place: 'alley', map: 1 + roofs.length, kind: 'tile', tile: y < 130 ? 4.3 : 5.4, org: [OX + x0 + 0.4, OZ + z0], pal: [0xb0694a, 0x94533c, 0xbf7e5a, 0x7e4636], joint: 0x2a1c1c, vary: 0.42, tilt: 1.1, polish: 0.86, wet: 0.7, mirror: 0.95, deep: 0.6, name: 'alRoof' + roofs.length });      // (real floors, wet from the evening's rain: they mirror the strings of lamps and the moon)
     for (const [ax, az, bx, bz, h] of edges) {
       const len = Math.hypot(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, yaw = Math.atan2(bx - ax, bz - az);
       sh.add(GEO.box(2.4, h, len), { pos: [cx, y + h / 2, cz], rot: [0, yaw, 0], c: 0xc8a08a, r: 0.92, tone: 0.1, mat: 'plaster' });
@@ -616,14 +618,14 @@ export function buildAlleySet(game) {
   /** THE RATS' PARTY on B's terrace: strings of bulbs from pole to pole, a wine crate with a wheel of cheese on it, candles in jars, the parapet with its pots - and over it the town and the moon */
   function party() {
     const Y = A.roofB.y, bulbs = (a, c, sag, n) => { let p0 = a; for (let i = 1; i <= n * 2; i++) { const t = i / (n * 2), p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t]; tube(sm, p0, p, 0.08, 0x141216, 3); p0 = p; if (!(i & 1)) continue;
-      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffd08a, e: 9 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 2.6, lin(0xffb860), 0.4); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
+      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffd08a, e: 9 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 2.6, lin(0xffb860), 0.4); cards.push({ x: p[0] + OX, y: p[1] - 0.72 + OY, z: p[2] + OZ, w: 0.75, h: 1.1, c: [7, 3.6, 1.1] }); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
     const pole = (x, z, h) => { sm.add(GEO.cyl(0.34, 0.42, h, 6), { pos: [x, Y + h / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(2.2, 1.1, 2.2, 0.15), { pos: [x, Y + 0.55, z], c: TRAV[0], mat: 'stone' }); return [x, Y + h - 0.4, z]; };
     const a = pole(38.6, 258.6, 15.5), b = pole(68, 258.8, 17), c = pole(97, 256, 15), d = pole(39, 223.4, 15.5), e = pole(97, 224, 15);
     bulbs(a, b, 2.6, 7); bulbs(b, c, 2.4, 6); bulbs(a, d, 2.4, 7); bulbs(b, e, 3, 8);
     // the feast: a wheel of cheese on a wine crate, grapes, a candle in a jar; more candles along the parapet
     sm.put('crate', { pos: [64.5, Y, 256.6], rot: [0, 0.35, 0], scale: [1.25, 1.0, 1.15] }); sm.add(GEO.cbox(8.2, 0.3, 6.6, 0.08), { pos: [64.5, Y + 4.0, 256.6], rot: [0, 0.35, 0], c: 0x8a6440, r: 0.85, tone: 0.16, mat: 'wood' });
     sm.put('cheesewheelcut', { pos: [64.9, Y + 4.15, 256.8], rot: [0, 2.5, 0], scale: 0.92 }); sm.put('grapes', { pos: [62.2, Y + 4.15, 254.9], rot: [0, 0.8, 0], scale: 0.62, leaves: fo });
-    const cand = (x, y, z, s) => { sm.put('candlejar', { pos: [x, y, z], scale: s, e: 2.2 }); glow([x, y + 1.6 * s, z], 5 * s, lin(0xffa448), 0.34); ov('bulb', [x, y + 1.7 * s, z], 1.6, { r: 0.4 }); bake.push({ p: [x, y + 2.4, z - 2], c: lampC, k: 0.7, rad: 9 }); };
+    const cand = (x, y, z, s) => { sm.put('candlejar', { pos: [x, y, z], scale: s, e: 2.2 }); glow([x, y + 1.6 * s, z], 5 * s, lin(0xffa448), 0.34); cards.push({ x: x + OX, y: y + 0.9 * s + OY, z: z + OZ, w: 1.3 * s, h: 1.7 * s, c: [5, 2.3, 0.6] }); ov('bulb', [x, y + 1.7 * s, z], 1.6, { r: 0.4 }); bake.push({ p: [x, y + 2.4, z - 2], c: lampC, k: 0.7, rad: 9 }); };
     cand(66.9, Y + 4.15, 254.4, 0.8); cand(43.4, Y, 257.8, 0.95); cand(45.6, Y, 258.5, 0.75); cand(57.4, Y + 3.1, 260.8, 0.85); cand(83, Y + 3.1, 260.8, 0.85);
     sm.put('basket', { pos: [41.2, Y, 254.6], rot: [0, 0.7, 0], scale: 0.86 }); sm.put('bread', { pos: [41.2, Y + 1.1, 254.6], rot: [0, 0.3, 0], scale: 0.74 }); sm.put('fiasco', { pos: [73.4, Y, 257.4], rot: [0, 1.2, 0], scale: 0.9 });
     for (const [x, k, s] of [[47.6, 'red', 1.25], [52.6, 'green', 1.1], [75.6, 'pink', 1.35], [79.4, 'red', 1.1]]) potPlant(sm, fo, [x, Y + 3.1, 260.8], s, rd, k, true);
@@ -736,7 +738,7 @@ export function buildAlleySet(game) {
   const sMat = makeFacetMaterial({ map: signTex() }), tMat = makeFacetMaterial({ map: tarpTex(), side: THREE.DoubleSide });
   meshes.sign = signs[0].mesh(sMat, shade, { name: 'alSign', set: S1 }); meshes.tarp = tarps[0].mesh(tMat, shade, { name: 'alTarp', set: S1 });
   for (const m of Object.values(meshes)) { m.geometry.translate(OX, OY, OZ); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); root.add(m); }
-  root.add(makeFloor(FT)); if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
+  for (const f of [FT, ...roofs]) root.add(makeFloor(f)); if (BAKE.raw) { const fb = new FB(6); for (const f of [FT, ...roofs]) floorStandIn(fb, f); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
   root.add(lampCards(cards)); if (!BAKE.raw) { const z = [-60, 18, 66, 112, 219].map((v) => v + OZ), y = [OY + 62, OY + 118]; for (const [k, cell, c] of [['shell', 3, { z, y }], ['small', 2.2, { z, y }], ['foliage', 0, { z, y }], ['ds', 3, null], ['far', 0, { z: [OZ + 60, OZ + 219] }], ['sign', 1, null]]) thrifty(meshes[k], { cuts: c, cell }); }
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
@@ -788,7 +790,7 @@ export function buildAlleySet(game) {
   };
   const leave = () => {
     if (!saved) return; const Sv = saved, L = app.lights, Am = app.ambient, g = app.gfx, kfx = app.kitchen?.fx, cam = app.camera; saved = null;
-    root.visible = false; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); LF.uFilmC.value.copy(Sv.rim); PAINT.uPUnder.value[2].copy(Sv.coat);
+    root.visible = false; FLOOR.planeY = 0; useProbes(Sv.probes || 'kitchen'); LF.uSetCurve.value.copy(Sv.curve); LF.uFilmC.value.copy(Sv.rim); PAINT.uPUnder.value[2].copy(Sv.coat);
     if (L?.setMood && Sv.mood) L.setMood(Sv.mood);
     if (L && Sv.prac) { L.practicals.length = 0; L.practicals.push(...Sv.prac); }
     if (kfx && Sv.wet) { kfx.wet = Sv.wet; if (Am) Am.wetT = 0; }
@@ -803,7 +805,7 @@ export function buildAlleySet(game) {
   let time = 0;
   const update = (dt, cam = app.camera) => {
     time += dt; rays.mat.uniforms.time.value = time; smoke.update(dt, time);
-    if (cam) sky.position.copy(cam.position);
+    if (cam) { sky.position.copy(cam.position); const y = cam.position.y - OY, z = cam.position.z - OZ; FLOOR.planeY = OY + (z < 206 ? (y > 135.3 ? 135 : 0) : y > 126.3 ? 126 : 0); }          // (which floor the lens stands over: the street, the scaffold house's roof, the rats' terrace)
   };
   const reset = () => { time = 0; };
   const anchors = { ...A, O: [...A.O], W };
@@ -811,17 +813,19 @@ export function buildAlleySet(game) {
 }
 /** chimney smoke: soft billboards that rise from each pot, drift with the air, grow and fade (one draw call) */
 function makeSmoke(src) {
-  const N = 7, n = src.length * N, g = new THREE.InstancedBufferGeometry();
+  const N = 15, n = src.length * N, g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const a = new Float32Array(n * 4); src.forEach((p, i) => { for (let k = 0; k < N; k++) a.set([p[0], p[1], p[2], k / N + i * 0.37], (i * N + k) * 4); });
   g.setAttribute('iP', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
   const mat = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false, fog: false,
-    vertexShader: /* glsl */`attribute vec4 iP; uniform float time; varying vec2 vUv; varying float vA;
+    vertexShader: /* glsl */`attribute vec4 iP; uniform float time; varying vec2 vUv; varying float vA; varying float vS;
       void main(){ float t = fract(iP.w + time * 0.07); vUv = position.xy; vA = sin(3.14159 * t) * (1.0 - t * 0.5);
-        vec3 c = iP.xyz + vec3(18.0 * t * t + 2.0 * sin(t * 6.0 + iP.w * 9.0), 26.0 * t, -6.0 * t * t); float s = 3.0 + 11.0 * t;
+        vec3 c = iP.xyz + vec3(18.0 * t * t + 2.0 * sin(t * 6.0 + iP.w * 9.0), 26.0 * t, -6.0 * t * t); float s = 2.4 + 12.0 * t; vS = iP.w * 17.3;
         vec4 mv = viewMatrix * vec4(c, 1.0); mv.xy += vec2(position.x, position.y - 0.5) * s; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: /* glsl */`varying vec2 vUv; varying float vA; void main(){ float r = length(vec2(vUv.x, vUv.y - 0.5)) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.8) * vA * 0.32; gl_FragColor = vec4(vec3(0.42, 0.44, 0.58) * a, a); }`,
+    fragmentShader: /* glsl */`varying vec2 vUv; varying float vA; varying float vS; uniform float time;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0)), f.x), f.y); }
+      void main(){ vec2 p = vec2(vUv.x, vUv.y - 0.5); float r = length(p) * 2.0, q = ns(p * 4.0 + vS + vec2(0.0, -time * 0.35)) * 0.65 + ns(p * 9.0 - vS) * 0.35; float a = smoothstep(0.0, 0.9, 1.0 - r - q * 0.75) * vA * 0.26; gl_FragColor = vec4(vec3(0.34, 0.34, 0.5) * a, a); }`,
   });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 25; mesh.name = 'alSmoke';
   return { mesh, update: (dt, t) => { mat.uniforms.time.value = t; } };

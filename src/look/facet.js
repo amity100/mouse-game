@@ -55,7 +55,7 @@ export function makeFacetMaterial(opts = {}) {
   float shd = lfShadow(); vec3 keyV = normalize((viewMatrix * vec4(uKeyW, 0.0)).xyz), upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dN = normal - nGeo;
   vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.84, 0.86, 1.32), vec3(1.0), smoothstep(0.02, 0.3, lm)); }
   { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E += uAmb + lfFlare(-vViewPosition, normal);
-  if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { float le = dot(E, vec3(0.3, 0.59, 0.11)); E = min(le, 0.42 + 0.12 * le) * vec3(1.06, 1.0, 0.88) * mix(0.16, 1.5, ndv * ndv); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass: bright in its middle, dark along its outline)
+  if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { vec3 sp; vec3 gls = glassLook(nGeo, ndv, alb, dot(E, vec3(0.3, 0.59, 0.11)) * 1.2, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
   reflectedLight.indirectDiffuse += alb * (1.0 - me) * E;
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows

@@ -37,8 +37,10 @@ export const LF = {
   uViol: { value: 1 },                                 // how far the side away from the light goes towards blue-violet
   // THE FILM'S OWN LAMPS on whoever moves (LightRig sets them against the lens, on the side the real light comes from): a key from high on one side, a rim from behind on the other
   uFilmK: { value: new THREE.Vector3(-0.6, 0.6, 0.5) }, uFilmR: { value: new THREE.Vector3(0.75, 0.4, -0.5) },
-  uFilm: { value: new THREE.Vector4(0.9, 1.5, 1.3, 0.5) },         // [how much the key shapes them, gain of the rim, light on people altogether, how smooth skin is]
+  uFilm: { value: new THREE.Vector4(0.9, 1.5, 0.6, 0.25) },         // [how much the key shapes them, gain of the rim, light on people altogether, how smooth skin is]
   uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
+  uSkinC: { value: new THREE.Vector4(1.0, 0.60, 0.46, 0.8) },      // painted skin: what its colour is multiplied by, and how far
+  uFilmS: { value: new THREE.Vector4(-0.55, 0.8, 0.34, 1.5) }, uFilmP: { value: new THREE.Vector4(0.15, 0.8, 0.38, 3.4) },      // how the key falls on things (S) and on people (P): [from, to (cosines), light left on the far side, light on the near side]
 };
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('knee'); if (q) LF.uKnee.value.fromArray(q.split(',').map(Number)); }      // (?knee=1.7,1.5)
 { const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf'); if (q) { const v = q.split(',').map(Number); ['uLfGain', 'uFill', 'uPunch', 'uViol', 'uLfLift'].forEach((k, i) => { if (v[i] >= 0) LF[k].value = v[i]; }); } }      // (?lf=gain,fill,punch,violet: to try things)
@@ -81,7 +83,7 @@ vec3 lfRoom(vec3 r, float ro) {
 vec3 lfFlare(vec3 p, vec3 n) { vec3 d = uFlP.xyz - p; float r2 = dot(d, d); return uFlC * max(0.0, dot(n, d) / sqrt(r2 + 1e-4) * 0.8 + 0.2) / (1.0 + r2 * uFlP.w); }`;
 /** the probes, seen by a normal (world space): what a white surface turned that way sends back. keyD / keyC: where most of the light comes from, and what it brings to a surface that faces it */
 export const GLSL_PROBE = /* glsl */`
-varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC;
+varying vec3 vL0; varying vec3 vLR; varying vec3 vLG; varying vec3 vLB; uniform float uPunch; uniform float uFill; uniform float uViol; uniform float uBounce; uniform vec3 uFilmK; uniform vec3 uFilmR; uniform vec4 uFilm; uniform vec3 uFilmC; uniform vec4 uFilmS; uniform vec4 uFilmP; uniform vec4 uSkinC;
 float lfCh(float l0, vec3 r, vec3 n) { float l = clamp(length(r), 1e-4, 1.0), k = min(l * uPunch, 0.95), q = 0.5 + 0.5 * dot(r, n) / l, p = 1.0 + 2.0 * k, a = (1.0 - k) / (1.0 + k); return l0 * (a + (1.0 - a) * (p + 1.0) * pow(clamp(q, 0.0, 1.0), p)); }
 vec3 lfE(vec3 n) { return vec3(lfCh(vL0.r, vLR, n), lfCh(vL0.g, vLG, n), lfCh(vL0.b, vLB, n)); }
 void lfKey(out vec3 keyD, out vec3 keyC) { vec3 w = vL0 * vec3(0.3, 0.59, 0.11), rl = (vLR * w.r + vLG * w.g + vLB * w.b) / max(w.r + w.g + w.b, 1e-5); float k = min(length(rl), 1.0); keyD = rl / max(k, 1e-4); keyC = vL0 * 4.0 * k; }`;
@@ -102,7 +104,7 @@ export function probeLit(sh, o = {}) {
   vec3 wn = (vec4(normal, 0.0) * viewMatrix).xyz, wv = (vec4(vd, 0.0) * viewMatrix).xyz, keyD, keyC; lfKey(keyD, keyC);
   float L0 = dot(vL0, vec3(0.3, 0.59, 0.11)), ndl = dot(wn, keyD);
   vec3 E = lfE(wn); E *= 1.0 - uShK * clamp(ndl * 1.4 + 0.2, 0.0, 1.0) * (1.0 - sh);
-  float form = smoothstep(-0.55, 0.8, dot(wn, uFilmK)); E *= mix(1.0, uFilm.z, ${o.gain || '0.0'}) * mix(1.0, mix(0.34, 1.5, form) * (1.0 - 0.25 * (1.0 - sh) * form), uFilm.x * (${o.film || '1.0'}));
+  vec4 fs = ${o.gain ? 'uFilmP' : 'uFilmS'}; float form = smoothstep(fs.x, fs.y, dot(wn, uFilmK)); E *= mix(1.0, uFilm.z, ${o.gain || '0.0'}) * mix(1.0, mix(fs.z, fs.w, form) * (1.0 - 0.25 * (1.0 - sh) * form), uFilm.x * (${o.film || '1.0'}));
   float lit = smoothstep(0.25, 1.5, dot(E, vec3(0.3, 0.59, 0.11)) / max(L0, 1e-4));
   E *= mix(mix(vec3(1.0), vec3(0.84, 0.88, 1.22), uViol), vec3(1.0), lit);                        // away from the light the colour falls towards blue-violet, never grey
   E += vL0 * uFill * (${o.fill || '1.0'}) * ndv * ndv + uAmb + lfFlare(-vViewPosition, normal);

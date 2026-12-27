@@ -15,6 +15,7 @@ export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const FLOOR = {
   uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
+  planeY: 0,          // the height of the floor that mirrors (the roofs of the alley lie high up)
 };
 
 const STREAK_V = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -36,7 +37,7 @@ export class Mirror {
     this.mat.uniforms.tSrc.value = this.rt.texture; this.mat.uniforms.px.value.set(1 / ww, 1 / hh); FLOOR.uMir.value = this.out.texture; FLOOR.uMirLod.value = Math.log2(hh / 512);
   }
   render(scene, camera) {
-    const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05 && camera.matrixWorld.elements[13] < this.y + 60; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
+    this.y = FLOOR.planeY; const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05 && camera.matrixWorld.elements[13] < this.y + 60; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
     const c = this.cam, e = camera.matrixWorld.elements, m = this._m.elements, Y = this.y * 2, r = this.r;
     // the camera under the floor: x axis turned round, so that it stays a proper camera (the picture comes out mirrored left to right: the shader reads it so)
     m[0] = -e[0]; m[1] = e[1]; m[2] = -e[2]; m[3] = 0; m[4] = e[4]; m[5] = -e[5]; m[6] = e[6]; m[7] = 0; m[8] = e[8]; m[9] = -e[9]; m[10] = e[10]; m[11] = 0; m[12] = e[12]; m[13] = Y - e[13]; m[14] = e[14]; m[15] = 1;

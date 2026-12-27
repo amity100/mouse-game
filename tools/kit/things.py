@@ -108,29 +108,32 @@ def lantern():
 
 # ------------------------------------------------------------------------------------------------------------------------- glass and china
 def glass(m, c, c2=None, **k): return P(m, 'glaze', c, c2, tone=k.pop('tone', .16), soft=.22, hue=1.2, r=k.pop('r', .10), uv='round', **k)
+def blown(prof, wide=8, narrow=.2, amp=.0, seed=0):
+    """blown glass: broad upright panes with a narrow bevel between them (the bevels catch the light: tall crisp streaks)"""
+    v, f = lathe(prof, wide * 2); a = np.arctan2(v[:, 0], v[:, 2]); k = np.round(a / TAU * wide * 2).astype(int); st = TAU / wide; q = np.floor_divide(k, 2) * st + np.where(k % 2 == 0, st * narrow * .5, st * (1 - narrow * .5)); r = np.hypot(v[:, 0], v[:, 2]); return np.stack([np.sin(q) * r, v[:, 1], np.cos(q) * r], -1), f
 def bottle(prof, n, lvl, inside, inside2, wall, wall2, seed, glow=.12):
     """a bottle one sees into: up to `lvl` it is full (the light glows through), above that it is only dark glass"""
     P0 = [list(q) for q in prof]; r = float(np.interp(lvl, [q[1] for q in P0], [q[0] for q in P0])); lo = [q for q in P0 if q[1] < lvl] + [[r, lvl]]; up = [[r, lvl]] + [q for q in P0 if q[1] > lvl]
-    return [glass(cut(lathe(lo, 22, 22), n, .012, 1.5, seed), inside, inside2, e=glow, r=.06, grad=(.05, .95)), glass(cut(lathe(up, 20, 20), n * 2 // 3, .01, 1.5, seed + 50), wall2, wall, r=.05, e=.015)]
+    return [glass(blown(lo), inside, inside2, tone=.03, e=glow, r=.06, grad=(.05, .95)), glass(blown(up), wall2, wall, tone=.03, r=.05, e=.015)]
 def cork(y, r, h=.5): return P(cut(lathe([(r, y), (r * 1.06, y + h * .7), (r * .8, y + h), (0, y + h)], 9), 22), 'wood', 0xb07a44, tone=.14, r=.8)
 def label(prof, y0, y1, c=0xe8d8b4, wide=2.1, stripe=0x8a2a22):
     """a paper label on a turned bottle"""
     ys = np.linspace(y0, y1, 5); P0 = A(prof, float); r = np.interp(ys, P0[:, 1], P0[:, 0]) + .025; a = np.linspace(-wide / 2, wide / 2, 7); v = np.stack([np.outer(r, np.sin(a)), np.tile(ys[:, None], (1, 7)), np.outer(r, np.cos(a))], -1).reshape(-1, 3); f = quads(5, 7, flip=True); q = f // 7; band = ((q.min(1) == 0) | (q.max(1) == 4)); return [P((v, f[~band]), 'brush', c, tone=.06, r=.8, ao=.4), P((v, f[band]), 'brush', stripe, tone=.08, r=.8, ao=.4)]
-OIL = [(0, 0), (.7, 0), (.8, .1), (.82, .3), (.8, 2.5), (.72, 2.95), (.42, 3.4), (.3, 3.8), (.28, 4.6), (.38, 4.68), (.38, 4.84), (.27, 4.88)]
+OIL = [(0, 0), (.7, 0), (.81, .14), (.8, 2.5), (.68, 3.0), (.42, 3.4), (.3, 3.8), (.28, 4.6), (.38, 4.68), (.38, 4.84), (.27, 4.88)]
 @thing('oil')
-def oil(): return [*bottle(OIL, 100, 3.15, 0xa86408, 0xf0b028, 0x55601e, 0x8a9440, 20, .02), *label(OIL[2:7], .8, 1.9), cork(4.85, .24)]
+def oil(): return [*bottle(OIL, 100, 3.15, 0xa86408, 0xf0b028, 0x55601e, 0x8a9440, 20, .02), *label(OIL[2:6], .8, 1.9), cork(4.85, .24)]
 @thing('green')
-def green(): return [*bottle(OIL, 96, 3.3, 0x0f3a18, 0x2f8a3c, 0x2a7034, 0x48a04c, 21, .02), *label(OIL[2:7], .8, 2.1, 0xd9c69a, 2.4, 0x2a4a30), cork(4.85, .24)]
+def green(): return [*bottle(OIL, 96, 3.3, 0x0c3014, 0x2c7a34, 0x1c4a24, 0x3a7c40, 21, .02), *label(OIL[2:6], .8, 2.1, 0xd9c69a, 2.4, 0x2a4a30), cork(4.85, .24)]
 @thing('wine')
-def wine(): return [*bottle(OIL, 96, 3.3, 0x38060e, 0x8a1c28, 0x3c5028, 0x5a6c38, 22, .02), *label(OIL[2:7], .8, 2.2, 0xe4d6b8, 2.2, 0xb8862a), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
+def wine(): return [*bottle(OIL, 96, 3.3, 0x38060e, 0x8a1c28, 0x3c5028, 0x5a6c38, 22, .02), *label(OIL[2:6], .8, 2.2, 0xe4d6b8, 2.2, 0xb8862a), P(lathe([(.3, 3.75), (.4, 4.66), (.4, 4.9), (0, 4.94)], 9), 'brush', 0x8a1a1e, r=.4)]
 FIA = [(0, 0), (.9, 0), (1.5, .5), (1.72, 1.4), (1.5, 2.3), (.9, 3.1), (.45, 3.8), (.34, 5.2), (.46, 5.3), (.46, 5.5), (.3, 5.54)]
 @thing('fiasco')
 def fiasco():
     """the round-bellied bottle in its straw"""
-    g = cut(lathe(FIA, 24, 30), 130, .015, 1.4, 23); ro = []; 
+    g = blown(FIA, 9); ro = []; 
     for k in range(7):
         y = .12 + k * .36; r = np.interp(y, [q[1] for q in FIA[1:6]], [q[0] for q in FIA[1:6]]) + .12; ro.append(tube([(np.sin(a) * (r + .03 * np.sin(a * 5 + k)), y + .05 * np.sin(a * 3 + k), np.cos(a) * (r + .03 * np.sin(a * 5 + k))) for a in np.linspace(0, TAU, 14)], .22, 4, close=False))
-    up = tube(spline([(1.35, 2.3, 0), (1.0, 3.4, 0), (.6, 4.4, 0), (.42, 5.0, 0)], 8), .1, 4); return [glass(g, 0x1c3a18, 0x47803a, e=.02), P(join(ro), 'sack', 0xb8863a, 0xe0b45e, tone=.24, r=.85, uv='round', tile=.7), P(up, 'sack', 0xc89a4c, r=.85), cork(5.5, .28, .6)]
+    up = tube(spline([(1.35, 2.3, 0), (1.0, 3.4, 0), (.6, 4.4, 0), (.42, 5.0, 0)], 8), .1, 4); return [glass(g, 0x16341a, 0x3f7a38, tone=.03, e=.02), P(join(ro), 'sack', 0xb8863a, 0xe0b45e, tone=.24, r=.85, uv='round', tile=.7), P(up, 'sack', 0xc89a4c, r=.85), cork(5.5, .28, .6)]
 @thing('mill')
 def mill():
     """the pepper mill: 3.2 high, .45 in radius at its foot; its wood takes any colour"""

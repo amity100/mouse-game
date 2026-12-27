@@ -9,7 +9,8 @@ export const PLACES = {
     sun: { d: [-0.8, 0.55, 0.22], c: [3.4, 3.3, 5.4], a: 0.04, portal: 1 },
     lamps: {
       lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 4700, c: LAMP, cone: 0.5 },
-      fire: { i: 260, c: FIRE }, embers: { i: 110, c: FIRE }, oven: { i: 1100, c: FIRE }, cauldron: { i: 110, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] },
+      fire: { i: 260, c: FIRE }, embers: { i: 110, c: FIRE }, oven: { i: 1100, c: FIRE }, cauldron: { i: 110, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] }, bay: { i: 9, c: [1, 0.68, 0.46] },          // (bay: what falls into an open cupboard: the plates in it are seen)
+     
     },
     windows: { west: [[2.0, 1.45, 1.75], [0.85, 1.3, 2.5]], east: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], cwest: [[2.6, 1.8, 2.1], [1.1, 1.6, 3.0]], ceast: [[1.1, 1.2, 2.2], [0.8, 1.3, 3.0]], north: [[0.62, 0.68, 1.1], [0.45, 0.78, 1.6]], store: [[4.4, 4.0, 6.6], [2.6, 4.2, 9.4]] },
     maps: [{ x0: -112, z0: -80, x1: 88, z1: 140, w: 560, h: 616 }, { x0: 28, z0: 138.6, x1: 96, z1: 286, w: 208, h: 448 }],
@@ -32,7 +33,7 @@ export const PLACES = {
     sun: { d: [-0.22, 0.62, 0.75], c: [0.9, 1.25, 2.9], a: 0.02, portal: 0 },
     lamps: { lantern: { i: 1500, c: [1.0, 0.58, 0.27] }, pendant: { i: 1400, c: [1.0, 0.6, 0.3], cone: 0.2 }, door: { i: 900, c: [1.0, 0.55, 0.25] }, window: { i: 520, c: [1.0, 0.62, 0.3] }, work: { i: 1500, c: [1.0, 0.78, 0.52] }, bulb: { i: 60, c: [1.0, 0.62, 0.3] } },
     windows: {},
-    maps: [{ x0: 1362, z0: -205, x1: 1437, z1: 322, w: 190, h: 1320 }],
+    maps: [{ x0: 1362, z0: -205, x1: 1437, z1: 322, w: 190, h: 1320 }, { x0: 1434, z0: 45, x1: 1501, z1: 195, y: 135, w: 160, h: 360 }, { x0: 1363, z0: 218, x1: 1501, z1: 263, y: 126, w: 340, h: 112 }],
     grid: { lo: [1364, 1.2, -94], hi: [1500, 162, 266], cell: [9, 9, 9] },
   },
 };

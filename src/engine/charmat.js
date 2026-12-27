@@ -132,7 +132,7 @@ ${fur ? '' : `
 //    creases go deep and cool, thin flesh (ears) glows when lit from behind, and a soft warm rim lifts the silhouette.
 export const FACET_LOOK = {
   /** from where the light on a person is held back, and how much more there can be */
-  top: { value: new THREE.Vector2(0.85, 0.55) },
+  top: { value: new THREE.Vector2(0.8, 0.6) },
   vary: { value: 0.09 },           // how much the tone of a facet may differ from its neighbour
   soft: { value: 0.14 },           // how much of the smooth normal is mixed into the flat one
   violet: { value: 1.0 },          // strength of the blue-violet shadow side
@@ -175,7 +175,7 @@ diffuseColor.rgb *= uTint;
 }${P ? '\n' + PAINT_REST + `
 if (vMisc.z > 0.5) vPuv *= vec2(5.0, 0.7);          // (hair: the strokes run down the strand)
 { vec3 before = diffuseColor.rgb; diffuseColor.rgb = paintColour(diffuseColor.rgb); diffuseColor.rgb = mix(before, diffuseColor.rgb, vMisc.w > 0.5 ? 0.35 : vMisc.z > 0.5 ? 1.35 : 1.0); }
-{ float w = vMisc.w; vec3 d = diffuseColor.rgb; diffuseColor.rgb = mix(d, d * vec3(1.02, 0.70, 0.50), 0.72 * w); }          // (painted skin: peach and orange, never chalk)` : ''}`)
+{ float w = vMisc.w; vec3 d = diffuseColor.rgb; diffuseColor.rgb = mix(d, d * uSkinC.rgb, uSkinC.w * w); }          // (painted skin: peach and orange, never chalk)` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vPbr.x, 0.3, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vPbr.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;')
