@@ -394,8 +394,8 @@ def lump(r, s=(1, 1, 1), n=90, amp=.03, f=1.4, seed=0, form=None):
     v, t = ball(1, (1, 1, 1), 26)
     if form: v = form(v)
     return cut((v * r * A(s), t), n, amp * r, f / r, seed)
-def calyx(y, r, n=6, L=1.0, seed=0, c=0x2f6a1e, stem=True):
-    rs = np.random.default_rng(seed); o = [((0, y, 0), (np.sin(a + rs.normal(0, .15)), rs.uniform(-.05, .55), np.cos(a)), (0, 1, 0), L * rs.uniform(.8, 1.15)) for a in np.arange(n) / n * TAU]; q = [leafs(o, 'olive', c, 0x5a9a30, cup=.1, bend=.5, seed=seed, seg=(0, 1, 3, 4), hue=.3)]
+def calyx(y, r, n=6, L=1.0, seed=0, c=0x1e4414, stem=True):
+    rs = np.random.default_rng(seed); o = [((0, y, 0), (np.sin(a + rs.normal(0, .15)), rs.uniform(-.05, .55), np.cos(a)), (0, 1, 0), L * rs.uniform(.8, 1.15)) for a in np.arange(n) / n * TAU]; q = [leafs(o, 'olive', c, 0x3c6e22, cup=.1, bend=.5, seed=seed, seg=(0, 1, 3, 4), hue=.3)]
     return q + ([P(tube(spline([(0, y - .05, 0), (.03, y + .25 * L, .02), (.16 * L, y + .6 * L, .05)], 5), [.1, .08, .075, .08, .1], 5), 'leaf', 0x4a7a28, r=.6, uv='box', ao=0)] if stem else [])
 def tomshape(v): a = np.arctan2(v[:, 0], v[:, 2]); q = np.hypot(v[:, 0], v[:, 2]); k = 1 + .055 * np.cos(a * 5) * q; return np.stack([v[:, 0] * k, v[:, 1] * .84 - .26 * np.exp(-(q / .32) ** 2) * (v[:, 1] > 0) + .84, v[:, 2] * k], -1)
 @thing('tomato')
@@ -403,7 +403,7 @@ def tomato(): return [P(lump(1.0, n=130, amp=.03, form=tomshape, seed=60), 'skin
 @thing('tomatoS')
 def tomatoS():
     """one of many (in a basket)"""
-    return [P(lump(1.0, n=92, amp=.02, form=tomshape, seed=66), 'skin', 0xb0140c, 0xe8321c, tone=.14, soft=.22, r=.16, uv='round'), leafs([((0, 1.46, 0), (np.sin(a), .3, np.cos(a)), (0, 1, 0), .85) for a in np.arange(5) * 1.257], 'petal', 0x2f6a1e, 0x5a9a30, cup=.1, bend=.5, seed=3, hue=.3)]
+    return [P(lump(1.0, n=92, amp=.02, form=tomshape, seed=66), 'skin', 0xb0140c, 0xe8321c, tone=.14, soft=.22, r=.16, uv='round'), leafs([((0, 1.46, 0), (np.sin(a), .3, np.cos(a)), (0, 1, 0), .85) for a in np.arange(5) * 1.257], 'petal', 0x1e4414, 0x3c6e22, cup=.1, bend=.5, seed=3, hue=.3)]
 @thing('tomatoes')
 def tomatoes():
     """five on the vine"""

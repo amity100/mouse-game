@@ -57,6 +57,7 @@ function addShapes(w, o, k) {
 /** how large somebody has to stand in the picture for the next finer model: distance x tan(half the lens). k: a slow phone may turn it down; most, some: so many fine and middle
  *  models at once (more: only the nearer ones; few people in the picture: from further away); cut: the lens has just jumped */
 export const LENS = { x: 0, y: 6, z: 0, tan: 0.6, hi: 15, mid: 42, k: 1, most: 5, some: 9, tight: 1, wide: 1.5, count: 0, mids: 0, cut: true, frame: 0, building: -1, any: false };
+if (typeof window !== 'undefined') window.__LENS = LENS;
 /** Everybody picks a model once the lens of THIS picture is known: scene.onBeforeRender runs after the bones have moved and before anything is sorted. (So the first
  *  picture after a cut already shows the right one, in the floor's mirror too.) */
 const WAIT = new Set();
@@ -177,7 +178,7 @@ export class Human {
     if (k === null) {
       const dx = e[12] - LENS.x, dz = e[14] - LENS.z, dy = Math.max(0, LENS.y - e[13] - 24 * s, e[13] - LENS.y), size = Math.sqrt(dx * dx + dy * dy + dz * dz) * LENS.tan / LENS.k / (this.near || 1), h0 = LENS.hi * LENS.tight * (this.now === 0 ? 1.1 : 1), m0 = LENS.mid * LENS.wide * (this.now === 1 || this.now === 0 ? 1.08 : 1);
       k = LENS.any === false ? 1 : size < h0 && !this.lod ? 0 : size < m0 ? 1 : 2;
-      if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
+      if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.all || LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
       if (k === 0 && !this.levels[0].head) k = 1; if (show && main) { if (k === 0) LENS.count++; if (k < 2) LENS.mids++; }
     }
     this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i]);

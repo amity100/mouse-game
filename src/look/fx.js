@@ -57,36 +57,95 @@ export class Rays {
   glow(p, size, col, k = 1) { this._put(p, [0, 0, 0], size, size, col, k, 1); }
 }
 
-/** faceted flames: a few 5-sided spikes that lick and flicker */
+/** FIRE as a painter does it: tongues with a pale core, golden flesh and an orange-red edge, their outline made of short straight strokes. Upright cards that turn to the lens (one draw call).
+ *  list = [{ x, y, z (its foot), s, h (a single tongue: about s wide, s * h high) or w, H (half width and height of a whole fire) and n (its tongues, 1..8), fix: [x, z] = the card stays along this direction }] */
 export class Flames {
-  constructor(list) {          // [{x, y, z, s}]
-    const fg = new THREE.CylinderGeometry(0.03, 0.34, 1, 5, 3, true).toNonIndexed(); fg.translate(0, 0.5, 0); fg.computeVertexNormals();
+  constructor(list) {
+    const g = new THREE.InstancedBufferGeometry(), N = list.length, P = new Float32Array(N * 4), S = new Float32Array(N * 4), F = new Float32Array(N * 2);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    list.forEach((f, i) => { const n = f.n ?? 1; P.set([f.x, f.y, f.z, f.x * 0.37 + f.z * 0.71 + f.y * 0.13 + i * 0.618], i * 4); S.set([f.w ?? f.s * 0.5, f.H ?? f.s * (f.h || 1.6) * 1.2, n, f.out ?? 0], i * 4); F.set(f.fix || [0, 0], i * 2); });
+    g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(S, 4)); g.setAttribute('iF', new THREE.InstancedBufferAttribute(F, 2)); g.instanceCount = N;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: { time: { value: 0 }, uE: { value: new THREE.Color(1.25, 0.17, 0.01) }, uM: { value: new THREE.Color(1.9, 0.5, 0.03) }, uI: { value: new THREE.Color(2.5, 1.12, 0.1) }, uC: { value: new THREE.Color(3.2, 2.5, 0.85) } },
       vertexShader: /* glsl */`
-        uniform float time; varying float vH; varying float vSeed; varying float vF;
+        attribute vec4 iP; attribute vec4 iS; attribute vec2 iF; varying vec2 vUv; varying vec4 vK;
         void main(){
-          vH = position.y; vec3 p = position;
-          vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          vSeed = fract(ip.x * 0.37 + ip.z * 0.71 + ip.y * 0.13);
-          p.x += (sin(time * 9.0 + vSeed * 40.0 + p.y * 5.0) * 0.12 + sin(time * 17.0 + vSeed * 17.0) * 0.05) * p.y;
-          p.z += cos(time * 12.0 + vSeed * 29.0 + p.y * 4.0) * 0.1 * p.y;
-          p.y *= 1.0 + 0.3 * sin(time * 14.0 + vSeed * 60.0);
-          vF = 0.82 + 0.18 * dot(normal, vec3(0.6, 0.3, 0.74));                             // a tone per facet
-          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+          vec2 to = cameraPosition.xz - iP.xz; to /= max(length(to), 1e-3); vec2 sd = dot(iF, iF) > 0.01 ? iF : vec2(to.y, -to.x);
+          vec3 p = iP.xyz + vec3(sd.x, 0.0, sd.y) * position.x * iS.x + vec3(0.0, position.y * iS.y, 0.0) + vec3(to.x, 0.0, to.y) * iS.w;
+          vUv = position.xy; vK = vec4(fract(iP.w), iS.z, iS.x / iS.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        varying float vH; varying float vSeed; varying float vF;
+        uniform float time; uniform vec3 uE, uM, uI, uC; varying vec2 vUv; varying vec4 vK;
+        float h(float n){ return fract(sin(n) * 43758.5453); }
+        float ln(float x, float s){ float i = floor(x); return mix(h(i * 1.37 + s), h((i + 1.0) * 1.37 + s), x - i); }             // straight strokes between random points
         void main(){
-          vec3 c = mix(vec3(7.0, 4.2, 1.2), vec3(5.0, 1.1, 0.12), smoothstep(0.05, 0.75, vH));
-          gl_FragColor = vec4(c * vF * pow(1.0 - vH, 0.8), 1.0);
+          vec2 p = vec2(vUv.x * vK.z, vUv.y); float q = -1.0, vv = 1.0, many = step(1.5, vK.y);
+          for (int i = 0; i < 8; i++) {
+            float fi = float(i); if (fi >= vK.y) break; float sd = vK.x * 91.7 + fi * 17.31, px = 0.0, hi = 0.96, w = vK.z * 0.62;
+            if (many > 0.5) { float u = (fi + 0.5 + (h(sd) - 0.5) * 0.9) / vK.y * 2.0 - 1.0; px = u * 0.74 * vK.z; hi = (0.34 + 0.66 * h(sd + 1.7)) * (1.0 - 0.5 * u * u); w = vK.z * (0.7 + 0.5 * h(sd + 2.9)) / max(1.0, vK.y * 0.42); }
+            float beat = ln(time * (2.2 + 1.4 * h(sd + 4.1)) + sd, sd); hi *= mix(0.86 + 0.14 * beat, 0.6 + 0.44 * beat, many);               // it leaps and sinks
+            float v = p.y / hi; if (v > 1.0) continue; float up = p.y * mix(3.0, 2.6 / hi * 0.5 + 1.6, many);
+            float bend = sin(up * 2.1 - time * 5.2 + sd) * 0.13 * v * hi + (ln(up * 1.1 - time * 1.9, sd + 3.0) - 0.5) * 0.3 * v * hi;
+            float x = p.x - px - bend, side = x < 0.0 ? 11.0 : 23.0;                                                                       // (its two sides are never alike)
+            float ww = w * (0.62 + 0.62 * ln(up * 1.35 - time * 2.7, sd + side)) * pow(1.0 - v, 0.86) * mix(smoothstep(-0.2, 0.24, v), 1.0, many);
+            float d = 1.0 - abs(x) / max(ww, 1e-4); if (d > q) { q = d; vv = v; }
+          }
+          float a = smoothstep(0.0, max(fwidth(q) * 1.3, 0.03), q); if (a < 0.01) discard;
+          float k = q - 0.62 * vv + 0.16 * (ln(p.y * 7.0 - time * 4.0 + p.x * 3.0, vK.x * 7.0) - 0.5), e = 0.045;
+          vec3 c = mix(uE, uM, smoothstep(-0.18 - e, -0.18 + e, k)); c = mix(c, uI, smoothstep(0.12 - e, 0.12 + e, k)); c = mix(c, uC, smoothstep(0.5 - e, 0.5 + e, k));
+          vec2 f = floor(vec2(p.x * 9.0 + p.y * 3.0, p.x * 4.0 - p.y * 6.0 + time * 1.8)); c *= 0.86 + 0.28 * h(dot(f, vec2(12.7, 31.1)) + vK.x);               // a tone per stroke
+          gl_FragColor = vec4(c, a * 0.97);
         }`,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, transparent: true,
+      blending: THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide, transparent: true,
     });
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
-    this.mesh = new THREE.InstancedMesh(fg, this.mat, list.length);
-    list.forEach((f, i) => { m4.compose(p.set(f.x, f.y, f.z), q.setFromEuler(e.set(f.tx || 0, i * 1.7, f.tz || 0)), s.set(f.s, f.s * (f.h || 1.6), f.s)); this.mesh.setMatrixAt(i, m4); });
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.name = 'flames';
+  }
+}
+
+/** the inside of an oven behind its fire: rings of brick lit by it, golden where it burns, deep red at the rim. P(u, v) = a point of the back wall (u across, v up from the sill), hw the mouth's half width, va the height where its arch begins, f = [u, v] the heart of the fire */
+export function emberWall(P, hw, va, f, seed = 3) {
+  const rd = rng(seed), V = [], C = [], R = [0.0, 0.3, 0.52, 0.72, 0.88, 1.02], N = 11, at = (r, k) => { const t = k / N * Math.PI, c = Math.cos(t), s = Math.sin(t), base = va * 0.0; return [c * r * hw, base + s * r * hw + va * Math.min(1, s * 2.4) * r]; };
+  const tone = (u, v) => { const d = Math.min(1, Math.hypot((u - f[0]) * 0.9, (v - f[1]) * 0.8) / (hw * 1.25)), m = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), hot = [2.3, 1.0, 0.13], mid = [1.35, 0.32, 0.03], far = [0.42, 0.06, 0.012]; return d < 0.45 ? m(hot, mid, d / 0.45) : m(mid, far, (d - 0.45) / 0.55); };
+  const tri = (a, b, c) => { const u = (a[0] + b[0] + c[0]) / 3, v = (a[1] + b[1] + c[1]) / 3, k = 0.68 + 0.62 * rd(), t = tone(u, v).map((x) => x * k); for (const q of [a, b, c]) { V.push(...P(q[0], q[1])); C.push(...t); } };
+  const pts = R.map((r, i) => Array.from({ length: N + 1 }, (_, k) => { const p = at(r, k + (k > 0 && k < N ? (rd() - 0.5) * 0.5 : 0)); return p; }));
+  for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < N; k++) { const a = pts[i][k], b = pts[i][k + 1], c = pts[i + 1][k + 1], d = pts[i + 1][k]; if (rd() < 0.5) { tri(a, b, c); tri(a, c, d); } else { tri(a, b, d); tri(b, c, d); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.name = 'emberWall'; return m;
+}
+
+/** STEAM over what cooks: one upright card a pot, on it a plume that climbs, curls and thins out; warm where it leaves the pot, violet above.
+ *  list = [{ x, y, z (where it leaves the pot), w (half width at the top), H (height), k (how dense), c (its light, linear rgb) }] */
+export class Steam {
+  constructor(list) {
+    const g = new THREE.InstancedBufferGeometry(), N = list.length, P = new Float32Array(N * 4), S = new Float32Array(N * 4), C = new Float32Array(N * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    list.forEach((f, i) => { P.set([f.x, f.y, f.z, (f.x * 0.37 + f.z * 0.71 + i * 0.618) % 1], i * 4); S.set([f.w ?? 3, f.H ?? 9, f.k ?? 0.6, f.mouth ?? 0.45], i * 4); C.set(f.c || [0.86, 0.56, 0.44], i * 3); });
+    g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(S, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.instanceCount = N;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, uTop: { value: new THREE.Color(0.40, 0.29, 0.42) } },
+      vertexShader: /* glsl */`
+        attribute vec4 iP; attribute vec4 iS; attribute vec3 iC; varying vec2 vUv; varying vec4 vK; varying vec3 vC; varying float vW;
+        void main(){
+          vec3 to = cameraPosition - iP.xyz; float d = length(to.xz); vec2 sd = vec2(to.z, -to.x) / max(d, 1e-3);
+          vec3 p = iP.xyz + vec3(sd.x, 0.0, sd.y) * position.x * iS.x + vec3(0.0, position.y * iS.y, 0.0);
+          vUv = position.xy; vK = vec4(fract(iP.w) * 31.0, iS.z * smoothstep(3.5, 11.0, length(cameraPosition - p)), iS.w, iS.y / iS.x); vW = sqrt(iS.x / 3.4); vC = iC; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform float time; uniform vec3 uTop; varying vec2 vUv; varying vec4 vK; varying vec3 vC; varying float vW;
+        ${NOISE}
+        float fb(vec2 p){ return vn(p) * 0.55 + vn(p * 2.1 + 3.7) * 0.29 + vn(p * 4.3 + 9.1) * 0.16; }
+        void main(){      // (vW: a wide plume has more billows in it, not bigger ones)
+          float y = vUv.y, t = time, w = mix(vK.z, 0.92, pow(y, 0.7)) * (1.0 + 0.22 * (vn(vec2(y * 5.0 * vW - t * 0.7, vK.x + sign(vUv.x) * 3.0)) - 0.5)), sway = (vn(vec2(y * 2.3 - t * 0.32, vK.x)) - 0.5) * 0.75 * y;
+          float x = (vUv.x - sway) / w, ed = 1.0 - x * x; if (ed <= 0.0) discard;
+          vec2 q = vec2(vUv.x * 1.25 + vK.x, (y - t * 0.15 / vW) * vK.w * 0.62) * vW; vec2 b = vec2(vn(q * 1.2 + 5.2), vn(q * 1.2 + 17.9)) - 0.5; q += b * 1.7; b = vec2(vn(q * 2.4 + 1.2), vn(q * 2.4 + 8.8)) - 0.5; q += b * 0.75;      // the air turns, and the plume folds over itself
+          vec2 st = vec2(1.5, mix(0.95, 1.25, clamp(vW - 1.0, 0.0, 1.0))); float f = fb(q * st), f2 = fb(q * st + vec2(-0.16, 0.2));
+          float th = mix(0.16, 0.44, pow(y, 0.5)), a = smoothstep(th, th + 0.42, f) * smoothstep(0.0, 0.8, ed) * smoothstep(0.0, 0.05, y) * pow(1.0 - y, 1.05) * vK.y;
+          vec3 c = mix(vC, uTop, smoothstep(0.05, 0.8, y)) * (0.74 + 0.5 * smoothstep(0.3, 0.75, f) + clamp((f - f2) * 3.4, -0.35, 0.6));      // (its folds catch the light on one side)
+          a = min(a * 1.35, 0.86); gl_FragColor = vec4(c, a);
+        }`,
+      blending: THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide, transparent: true,
+    });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 26; this.mesh.name = 'steam';
   }
 }
 

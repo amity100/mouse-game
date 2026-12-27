@@ -100,7 +100,7 @@ export class Ambient {
     if (M) {
       const far = cam.z > 22 || this.door(); if (far !== this.farOn) { this.farOn = far; for (const m of this.fx.hideFar) m.visible = far; }
       const fx = this.fx, c = Math.min(1, Math.max(0, (cam.z - 28) / 30));
-      fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time;
+      fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time; fx.vapour.mat.uniforms.time.value = this.time; fx.embers.material.color.setScalar(0.94 + 0.1 * Math.sin(this.time * 7.3) * Math.sin(this.time * 3.1 + 1) + 0.05 * Math.sin(this.time * 17));      // (the bricks behind the fire flicker with it)
       this.scene.fog.color.lerpColors(this.fogA, this.fogB, c); this.scene.fog.density = M.fog[1] + (M.fogCorr[1] - M.fog[1]) * c;
       if (M.haze) { const [d, w, h] = M.haze; HAZE.dir.set(d); HAZE.dir[3] = w; for (let i = 0; i < 3; i++) HAZE.col[i] = h[i] * (1 - c * (M.hazeCorr ?? 1)); } else HAZE.col.fill(0);
       // dust motes drifting in the light round the camera

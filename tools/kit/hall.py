@@ -157,7 +157,7 @@ def cloche():
 @thing('salver')
 def salver():
     """the silver tray he rides on, seen from close by: a bed of turned metal (every sector leans a little, so each mirrors another piece of the room), two engraved rings, a beaded rim, two handles. 5 across, its bed at y .2"""
-    n = 26; rs = np.random.default_rng(4); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.025, .075, n); v, f = lathe([(0, .02), (1.9, .02), (2.2, .07), (2.44, .36), (2.5, .46), (2.42, .52), (2.34, .44), (2.14, .2), (1.6, .2), (1.5, .2), (.74, .2), (.64, .2), (0, .2)], n)
+    n = 26; rs = np.random.default_rng(4); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.008, .03, n); v, f = lathe([(0, .02), (1.9, .02), (2.2, .07), (2.44, .36), (2.5, .46), (2.42, .52), (2.34, .44), (2.14, .2), (1.6, .2), (1.5, .2), (.74, .2), (.64, .2), (0, .2)], n)
     r = np.hypot(v[:, 0], v[:, 2]); k = np.round(np.arctan2(v[:, 0], v[:, 2]) / TAU * n).astype(int) % n; up = (v[:, 1] > .15) & (r < 2.4); v = v.copy(); v[:, 1] += np.where(up, H[k] * r / 2.14, 0); q = v[f].mean(1); rr = np.hypot(q[:, 0], q[:, 2]); top = q[:, 1] > .13; ring_ = top & (((rr > 1.5) & (rr < 1.6)) | ((rr > .64) & (rr < .74))); bed = top & ~ring_
     b = 40; bead = tube([(np.sin(t) * 2.46, .5, np.cos(t) * 2.46) for t in np.linspace(0, TAU, b + 1)], [.105 if i % 2 else .06 for i in range(b + 1)], 4, close=False)
     return [silver((v, f[bed]), 0xb4bac8, 0xd8dee8, flat=True, ao=.3), silver((v, f[ring_]), 0x3c3e48, 0x50525e, ao=0), silver((v, f[~top]), 0x6a707e, 0x9aa0ae, flat=True), silver(bead, 0xd0d6e2, 0xf6f8ff, ao=0)] + [silver(tube(spline([(s * 2.36, .46, -.66), (s * 2.78, .62, -.5), (s * 3.02, .68, 0), (s * 2.78, .62, .5), (s * 2.36, .46, .66)], 9), .115, 5), 0xa0a6b4, 0xe6eaf4, ao=.2) for s in (-1, 1)]

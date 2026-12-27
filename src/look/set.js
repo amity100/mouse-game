@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
-import { Rays, Flames, backdrops } from './fx.js';
+import { Rays, Flames, Steam, emberWall, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { drawers, door, bay, gable, frame as posts } from './cabinet.js';
 import { feet } from './feet.js';
@@ -104,7 +104,7 @@ export function buildSet(M = MOOD) {
   const sh = new FB(1), big = new FB(2), sm = new FB(3), fo = new FB(4), cl = new FB(5, true), co = new FB(7), cb = new FB(8), lp = new FB(9);     // shell, big furniture (throws shadows), small dressing, foliage, cloth, wet floor, corridor shell + dressing, corridor furniture
   big.dent = sm.dent = co.dent = cb.dent = lp.dent = M.dent;
   const rays = new Rays(176), warm = lin(0xffbe78), fire = lin(0xff9a4e), wc = lin(0xffa24a);
-  const tl = (k) => ({ c: [0x2f5a62, 0x346874, 0x2a525c][k % 3], c2: [TEAL, TEAL_D, 0x4a8c9c][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
+  const tl = (k) => ({ c: [0x274042, 0x2d4c50, 0x233a3e][k % 3], c2: [TEAL, TEAL_D, 0x43686e][k % 3], r: 0.75, tone: 0.2, jit: 0.1 });
 
   // ------------------------------------------------------------------ small props
   ROOM.x = -12; ROOM.z = -28; ROOM.dir = null;
@@ -199,9 +199,10 @@ export function buildSet(M = MOOD) {
 
   // ------------------------------------------------------------------ overhead: timber beams, shallow plastered vaults between them
   sh.face = [-12, 0, -28];
-  for (let i = 0; i < BAYS.length - 1; i++) for (let s = 0; s < 5; s++) {
-    const xa = BAYS[i] + (BAYS[i + 1] - BAYS[i]) * s / 5, xb = BAYS[i] + (BAYS[i + 1] - BAYS[i]) * (s + 1) / 5;
-    for (let j = 0; j < 12; j++) { const z = R.z0 + j * 8.667, lo = (j + s) % 2 ? 0 : 0.2; sh.quad([xa, vaultY(xa) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 0.08], [xb, vaultY(xb) - lo, z + 8.59], [xa, vaultY(xa) - lo, z + 8.59], { c: PLASTER[(rd() * 4) | 0], r: 0.95, tone: 0.14 }); }
+  for (let i = 0; i < BAYS.length - 1; i++) for (let s = 0; s < 10; s++) {      // old boards, their joints staggered; above them it is dark (nothing shines through a gap)
+    const w = BAYS[i + 1] - BAYS[i], xa = BAYS[i] + w * s / 10, xb = BAYS[i] + w * (s + 1) / 10, ya = vaultY(xa), yb = vaultY(xb), L = (R.z1 - R.z0) / 6;
+    for (let j = 0; j < 6; j++) { const z0 = Math.max(R.z0, R.z0 + (j - (s % 2) * 0.5) * L), z1 = j === 5 ? R.z1 : R.z0 + (j + 1 - (s % 2) * 0.5) * L, lo = ((j * 3 + s * 5) % 4) * 0.11, g = 0.05; sh.quad([xa + g, ya - lo, z0 + g], [xb - g, yb - lo, z0 + g], [xb - g, yb - lo, z1 - g], [xa + g, ya - lo, z1 - g], { c: [0x4e3626, 0x5c3d28, 0x432d20, 0x67472e][(rd() * 4) | 0], c2: 0x6a4a32, r: 0.9, tone: 0.2, mat: 'wood', edge: 1 }); }
+    if (s % 2) { const x0 = xa - w / 10; sh.quad([x0, vaultY(x0) + 0.3, R.z0], [xb, yb + 0.3, R.z0], [xb, yb + 0.3, R.z1], [x0, vaultY(x0) + 0.3, R.z1], { c: 0x130c0a, r: 1, tone: 0, mat: 'plain' }); }
   }
   for (const x of BEAMS) {
     for (let j = 0; j < 6; j++) sh.add(GEO.cbox(4.4, 5.6, 17.4, 0.5), { pos: [x, 41.3 + 0.3 * Math.sin(x + j), R.z0 + 8.67 + j * 17.33], rot: [0, 0, 0.03 * Math.sin(x * 2 + j)], c: WOOD_D, c2: 0x5a3a22, r: 0.85, tone: 0.2, jit: 0.3 });
@@ -231,13 +232,13 @@ export function buildSet(M = MOOD) {
       sm.add(GEO.cbox(8.6, 5.6, 0.5, 0.2), { pos: [x, 5, HZ1 + 0.15], c: 0x2a1614, m: 0.4, r: 0.3, tone: 0.18, mat: 'iron' });
       sm.add(GEO.box(7.2, 3.4, 0.2), { pos: [x, 5.2, HZ1 + 0.36], c: 0x5c3810, c2: 0x2c0c04, e: 14, tone: 0.3, pair: false, mat: 'plain', edge: 0 });                // the firebox: a glow, golden below and dark red above, a bed of coals, flames behind iron bars
       for (let k = 0; k < 11; k++) { const hot = k % 3 === 1, r1 = rd(), r2 = rd(), r3 = rd(); sm.add(GEO.ico(hot ? 0.3 : 0.42 + 0.16 * r1, 0), { pos: [x - 3.2 + k * 0.64, 3.66 + 0.26 * r2 + (hot ? 0.2 : 0), HZ1 + 0.44], rot: [r1 * 3, r2 * 3, r3 * 3], scale: [1.15, 0.8, 0.6], c: hot ? 0x7a3c0c : 0x3a120a, c2: hot ? 0x9a5a16 : 0x140808, e: hot ? 9 : 1.2, tone: 0.5, mat: 'plain', edge: 0 }); }
-      for (let k = 0; k < 6; k++) fires.push({ x: x - 2.75 + k * 1.1, y: 3.7, z: HZ1 + 0.48, s: 0.8 + 0.5 * rd(), h: 1.5 + 0.9 * rd() });
+      for (let k = 0; k < 6; k++) { rd(); rd(); } fires.push({ x, y: 3.62, z: HZ1 + 0.5, w: 3.3, H: 3.3, n: 8, fix: [1, 0] });
       for (let k = 0; k < 5; k++) sm.add(GEO.box(0.6, 3.6, 0.3), { pos: [x - 3 + k * 1.5, 5.2, HZ1 + 0.6], ...IRON });
-      sm.add(GEO.cyl(0.3, 0.3, 9.4, 8), { pos: [x, 8.9, HZ1 + 0.95], rot: [0, 0, Math.PI / 2], c: 0xd8a848, m: 1, r: 0.26, tone: 0.14, mat: 'copper' }); for (const s of [-1, 1]) sm.add(GEO.box(0.4, 0.4, 0.8), { pos: [x + s * 4.1, 8.9, HZ1 + 0.6], c: 0xb8862e, m: 1, r: 0.3, mat: 'copper' });          // the brass rail for the cloths
-      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.42, 0.5, 0.55, 9), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.3], rot: [1.57, 0, 0], c: 0xcf9c3c, m: 1, r: 0.28, tone: 0.14, jit: 0.02, mat: 'copper' });
+      sm.add(GEO.cyl(0.3, 0.3, 9.4, 8), { pos: [x, 8.9, HZ1 + 0.95], rot: [0, 0, Math.PI / 2], c: 0x9a6c30, m: 1, r: 0.3, tone: 0.18, mat: 'copper' }); for (const s of [-1, 1]) sm.add(GEO.box(0.4, 0.4, 0.8), { pos: [x + s * 4.1, 8.9, HZ1 + 0.6], c: 0x7a5426, m: 1, r: 0.3, mat: 'copper' });          // the brass rail for the cloths
+      for (let k = 0; k < 4; k++) sm.add(GEO.cyl(0.32, 0.42, 0.5, 9), { pos: [x - 3.6 + k * 2.4, 10.6, HZ1 + 0.28], rot: [1.57, 0, 0], c: 0x8a5e2a, m: 1, r: 0.32, tone: 0.18, jit: 0.02, mat: 'copper' });
       bake.push({ p: [x, 4.5, HZ1 + 3.5], c: fire, k: 1.0, rad: 7 }); wet.push({ p: [x, 5.2, HZ1 + 0.6], r: 2.6, c: lin(0xff6a20, 3) }); oven('kitchen', 'embers', [x, 5.2, HZ1 + 2.0], 1, { r: 1.8 }); rays.glow([x, 5.2, HZ1 + 1], 13, lin(0xff6a20), 0.1);
       for (const [dx, dz] of [[-2.9, 2.9], [2.9, 2.9], [-2.9, -2.8], [2.9, -2.8]]) sm.add(GEO.cyl(2.0, 2.2, 0.4, 8), { pos: [x + dx, T + 0.2, HC + dz], ...IRON, c: 0x16141a });
-      pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 4.4, z: HC + 2.9, rate: 1.6, size: 2.2 });
+      pot(sm, x - 2.9, T + 0.4, HC + 2.9, 2.2, 3.6, i % 3 ? COPPER : STEEL); fx.steam.push({ x: x - 2.9, y: T + 3.6, z: HC + 2.9, w: 3.4, H: 11, k: 0.62, mouth: 0.5 });
       if (FLAME.includes(i)) {
         const px = x + 2.9, pz = HC - 2.8;
         sm.put('skillet', { pos: [px, T + 0.55, pz], rot: [0, 1.4 + 0.5 * Math.sin(i), 0], scale: 1.22, metal: i % 3 ? undefined : 0x8a5a40 });
@@ -347,7 +348,7 @@ export function buildSet(M = MOOD) {
   for (let i = 0; i < 4; i++) { big.add(GEO.cbox(11.4, 1.1, 9.95, 0.25), { pos: [82.4, 12.45, -29 + i * 10], c: STN[i], r: 0.5, tone: 0.1, jit: 0 }); big.add(GEO.cbox(10.2, 11.7, 9.9, 0.3), { pos: [82.9, 5.9, -29 + i * 10], ...tl(i) }); for (let k = 0; k < 4; k++) sm.add(GEO.cbox(0.5, 9.4, 2.3, 0.15), { pos: [77.6, 6.2, -32.7 + i * 10 + k * 2.47], ...tl(i + k + 1) }); }
   for (const z of [-26, -14]) sm.add(GEO.lathe([[0, 0], [2.6, 0], [3.4, 1.6], [3.6, 1.7]], 9), { pos: [82.5, 13, z], ...COPPER, jit: 0.08 });
   for (let i = 0; i < 3; i++) stack(sm, 82, 13, -4 + i * 4.2, 6 + i * 3, 1.9, true);
-  pot(sm, 83.5, 13, -20, 2.2, 3.2); pot(sm, 84, 13, -32, 1.8, 2.4, STEEL); bottle(sm, 85.5, 13, -8, 0x3a5a2a, 1.2, 0.05); fx.steam.push({ x: 82.5, y: 14.5, z: -26, rate: 1.6, size: 2.6 });
+  pot(sm, 83.5, 13, -20, 2.2, 3.2); pot(sm, 84, 13, -32, 1.8, 2.4, STEEL); bottle(sm, 85.5, 13, -8, 0x3a5a2a, 1.2, 0.05); fx.steam.push({ x: 82.5, y: 13.6, z: -26, w: 4.6, H: 12, k: 0.5, mouth: 0.6, c: [0.7, 0.56, 0.6] });
   { // dresser shelves on the pier between oven and window
     for (const y of [16, 22.5, 29]) { sm.add(GEO.cbox(4.4, 0.7, 10.6, 0.2), { pos: [85.6, y, -40], c: WOOD, tone: 0.16, jit: 0.08 }); dress(sm, [85.4, -44.6], [85.4, -35.4], y + 0.4, 2.5); }
     for (const z of [-45.2, -34.8]) sm.add(GEO.cbox(4.4, 16, 0.8, 0.2), { pos: [85.7, 23, z], c: TEAL_D, c2: TEAL, tone: 0.2, jit: 0.08 });
@@ -386,7 +387,8 @@ export function buildSet(M = MOOD) {
     sh.face = IN;
     sm.add(GEO.cbox(3.4, 1.2, 24, 0.3), { pos: [O.x - 1.4, O.sill - 0.6, O.uc], c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
     for (let i = 0; i < 4; i++) sm.add(GEO.cyl(0.55, 0.7, 5.5, 5), { pos: [O.x + 4.5, O.sill + 0.7 + (i % 2) * 0.7, O.uc - 2.5 + i * 1.6], rot: [1.57, 0, 0.5 * i - 0.7 + 1.57], c: 0x2a1610, e: 0.6, tone: 0.3 });
-    for (let i = 0; i < 7; i++) fires.push({ x: O.x + 4 + (i % 3) * 0.8, y: O.sill + 0.4, z: O.uc - 3.6 + i * 1.2, s: 2.0 + (i % 3) * 0.8, h: 1.7 });
+    fires.push({ x: O.x + 5.6, y: O.sill + 0.5, z: O.uc + 0.6, w: 4.6, H: 8.6, n: 8 }, { x: O.x + 3.8, y: O.sill + 0.4, z: O.uc - 0.8, w: 4.2, H: 4.6, n: 8 });
+    fx.embers = emberWall((u, v) => [O.x + 7.3, O.sill + v, O.uc + u], O.hw, O.vA - O.sill, [0.6, 2.6]);
     bake.push({ p: [O.x + 4, O.sill + 4, O.uc], c: fire, k: 2.0, rad: 6.5 }, { p: [O.x - 8, 15, O.uc], c: fire, k: 0.8, rad: 16 }); wet.push({ p: [O.x + 2, 17, O.uc], r: 4.5, c: lin(0xff6218, 4) }); oven('kitchen', 'oven', [O.x + 2.5, O.sill + 4, O.uc], 1, { r: 3 });
     rays.glow([O.x - 1, 18, O.uc], 26, lin(0xff6a20), 0.2); fx.practicals.push({ x: O.x - 6, y: 16, z: O.uc, color: 0xff8c3a, intensity: 620, flicker: 0.25, keep: true });
     for (const z of [O.z1 + 3.5]) for (let i = 0; i < 5; i++) sm.add(GEO.cyl(0.9, 1.0, 6, 5), { pos: [84.5, 1 + ((i / 3) | 0) * 1.8, z + (i % 3) * 2.0 - 2 + ((i / 3) | 0)], rot: [0, 0, 1.57], c: 0x6a4a30, c2: 0x9a7448, tone: 0.25, jit: 0.1 });      // firewood
@@ -400,9 +402,9 @@ export function buildSet(M = MOOD) {
     big.put('cauldron', { rot: [0, 0.62, 0] });
     for (let i = 0; i < 3; i++) sm.add(GEO.box(0.9, 2.6, 0.9), { pos: [Math.cos(i * 2.09 + 0.5) * 4.6, 1.4, Math.sin(i * 2.09 + 0.5) * 4.6], ...IRON });
     big.pop(); sm.pop();
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fires.push({ x: C.x + Math.cos(a) * 5.9 * C.k, y: 0.7, z: C.z + Math.sin(a) * 5.9 * C.k, s: 0.8, h: 1.4 }); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fires.push({ x: C.x + Math.cos(a) * 5.7 * C.k, y: 0.6, z: C.z + Math.sin(a) * 5.7 * C.k, w: 1.5, H: 2.3 + 0.7 * (i % 3), n: 4 }); }
     bake.push({ p: [C.x, 1.0, C.z], c: fire, k: 0.8, rad: 8 }, { p: [C.x + 6, 2, C.z - 5], c: fire, k: 0.5, rad: 7 }); wet.push({ p: [C.x + 3, 1.5, C.z - 4], r: 3, c: lin(0xff5a18, 2.2) }); for (let i = 0; i < 6; i++) oven('kitchen', 'cauldron', [C.x + Math.cos(i * 1.047) * 6.4 * C.k, 1.6, C.z + Math.sin(i * 1.047) * 6.4 * C.k], 1, { r: 1.2 }); rays.glow([C.x + 3, 2, C.z - 4], 20, lin(0xff5a18), 0.1);
-    fx.steam.push({ x: C.x, y: 10.6, z: C.z, rate: 5, size: 5.5, big: true }); fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
+    fx.steam.push({ x: C.x, y: 9.4, z: C.z, w: 8.6, H: 22, k: 0.56, mouth: 0.52, c: [0.74, 0.47, 0.37] }); fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // what lies at the counters' feet (feet.js), clear of the lanes and of where the cooks stand (crowd.js STATIONS)
@@ -501,7 +503,7 @@ export function buildSet(M = MOOD) {
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); fb.mesh(mat, null, { name: 'floorStandIn', set: S, kind: 'floor' }); }
   // the view through the windows: one painting behind each window wall
   root.add(mirrored(backdrops(M, [{ a: [K.x0 - 9, 2, K.z1 + 4], b: [K.x0 - 9, 2, 59], h: 60, th: 42, lo: 4, at: 0.3 }, { a: [K.x1 + 9, 2, K.z0 + 4], b: [K.x1 + 9, 2, K.z1 + 4], h: 60, th: 42, lo: 4, at: 0.55 }, { a: [R.x0 - 11, 1, R.z1 + 6], b: [R.x0 - 11, 1, R.z0 - 6], h: 74, th: 50, lo: -5, at: 0.12 }, { a: [R.x1 + 11, 1, R.z0 - 6], b: [R.x1 + 11, 1, R.z1 + 6], h: 74, th: 50, lo: -5, at: 0.4 }, { a: [R.x0 - 4, 1, R.z0 - 11], b: [-62, 1, R.z0 - 11], h: 74, th: 50, lo: 6, at: 0.5 }])));
-  const flames = new Flames(fires); root.add(rays.mesh, flames.mesh); mirrored(flames.mesh);
-  fx.rays = rays; fx.fire = flames; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
+  const flames = new Flames(fires), steam = new Steam(fx.steam); root.add(rays.mesh, flames.mesh, steam.mesh, fx.embers); mirrored(flames.mesh);
+  fx.rays = rays; fx.fire = flames; fx.vapour = steam; fx.steam = []; fx.wet = wet; fx.hide = [...smalls, ...leaves, cloth]; fx.hideFar = [corr, corrBig];            // (merged meshes cannot be frustum-culled: the atmosphere switches the kitchen dressing off deep in the corridor, the corridor off in the far half of the kitchen)
   return { root, fx, mats: {}, mood: M, stats };
 }

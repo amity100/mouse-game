@@ -2,11 +2,12 @@
 // copper, a towel on a brass rail. Everything is built in its own frame: x along the counter, y up, +z out into the room, z = 0 the plane of the boards' faces.
 import { GEO } from './facet.js';
 
-const BRASS = { c: 0xb8782a, c2: 0xe8b458, m: 0.95, r: 0.26, tone: 0.16, hue: 0.1, mat: 'copper' }, STRAP = { c: 0x2a2224, c2: 0x3a3034, m: 0.6, r: 0.5, tone: 0.2, mat: 'iron' };
+const DIM = { k: 0.62 };
+const BRASS = { c: 0x6a4420, c2: 0xb08038, m: 0.95, r: 0.34, tone: 0.16, hue: 0.1, mat: 'copper' }, STRAP = { c: 0x2a2224, c2: 0x3a3034, m: 0.6, r: 0.5, tone: 0.2, mat: 'iron' };
 const h1 = (x, y = 0) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** a turned brass knob on a rose */
-export function knob(b, x, y, z = 0.3, s = 1) { b.add(GEO.lathe([[0.27, 0], [0.24, 0.12], [0.2, 0.26], [0.38, 0.4], [0.42, 0.56], [0.27, 0.74], [0, 0.79]], 8), { pos: [x, y, z], rot: [Math.PI / 2, 0, 0], scale: s, ...BRASS }); }
+export function knob(b, x, y, z = 0.3, s = 1) { s *= 0.66; b.add(GEO.lathe([[0.27, 0], [0.24, 0.12], [0.2, 0.26], [0.38, 0.4], [0.42, 0.56], [0.27, 0.74], [0, 0.79]], 8), { pos: [x, y, z], rot: [Math.PI / 2, 0, 0], scale: s, ...BRASS }); }
 /** a cup handle, as on the wide drawers of a kitchen table */
 export function cup(b, x, y, z = 0.3) { b.add(GEO.cyl(0.55, 0.62, 1.7, 6), { pos: [x, y, z + 0.1], rot: [0, 0, Math.PI / 2], scale: [1, 1, 0.8], ...BRASS }); }
 
@@ -36,9 +37,9 @@ export function bay(b, x, w, y0, y1, dp, tl, k = 0, kind = 0) {
   b.add(GEO.box(w, y1 - y0, 0.3), { pos: [x, (y0 + y1) / 2, -dp + 0.15], ...inside }); for (const s of [-1, 1]) b.add(GEO.box(0.3, y1 - y0, dp - 0.3), { pos: [x + s * (w / 2 - 0.15), (y0 + y1) / 2, -dp / 2], ...inside });
   for (const y of [y0 + 0.3, ym]) { b.add(GEO.box(w - 0.5, 0.5, dp - 0.6), { pos: [x, y, -dp / 2 - 0.1], ...tl(k + 1) }); b.add(GEO.cbox(w - 0.3, 0.75, 0.4, 0.1), { pos: [x, y - 0.05, -0.05], ...tl(k + 2) }); }
   const zf = -dp * 0.5, lo = y0 + 0.55, hi = ym + 0.25, l = x - w * 0.24, r = x + w * 0.24, put = (n, X, y, z, s, ry = 0, o = {}) => b.put(n, { pos: [X, y, z], rot: [0, ry, 0], scale: s, ...o }), t = h1(x, k) * 6;
-  if (kind === 0) { put('plates', l, hi, zf, [1.0, 1.0, 1.0], t); put('plates4', r, hi, zf + 0.2, [0.92, 1.1, 0.92], t + 1); put('plates', l + 0.2, lo, zf, [1.08, 0.86, 1.08], t + 2); put('bowl', r, lo, zf + 0.3, 0.95, t); put('bowl', r, lo + 0.62, zf + 0.3, 0.95, t + 2); }
-  else if (kind === 1) { put('potS', l, hi, zf, [0.86, 0.86, 0.86], t); put('plates4', r, hi, zf, [0.95, 1.2, 0.95], t); put('pot', l + 0.1, lo, zf - 0.1, [0.92, 0.94, 0.92], t + 2); put('potS', r + 0.2, lo, zf + 0.2, [0.72, 0.72, 0.72], t + 1); }
-  else { put('crock', l - 0.5, hi, zf, [1.0, 1.0, 1.0], t); put('jar', l + 1.5, hi, zf + 0.3, [0.95, 1.05, 0.95], t); put('jar', r + 0.2, hi, zf - 0.2, [1.05, 1.15, 1.05], t + 3, { c: 0xb8762a }); put('plates', l, lo, zf, [1.05, 1.05, 1.05], t + 1); put('plates', r, lo, zf + 0.1, [0.95, 0.8, 0.95], t + 4); }
+  if (kind === 0) { put('plates', l, hi, zf, [1.0, 1.0, 1.0], t, DIM); put('plates4', r, hi, zf + 0.2, [0.92, 1.1, 0.92], t + 1, DIM); put('plates', l + 0.2, lo, zf, [1.08, 0.86, 1.08], t + 2, DIM); put('bowl', r, lo, zf + 0.3, 0.95, t, DIM); put('bowl', r, lo + 0.62, zf + 0.3, 0.95, t + 2, DIM); }
+  else if (kind === 1) { put('potS', l, hi, zf, [0.86, 0.86, 0.86], t); put('plates4', r, hi, zf, [0.95, 1.2, 0.95], t, DIM); put('pot', l + 0.1, lo, zf - 0.1, [0.92, 0.94, 0.92], t + 2); put('potS', r + 0.2, lo, zf + 0.2, [0.72, 0.72, 0.72], t + 1); }
+  else { put('crock', l - 0.5, hi, zf, [1.0, 1.0, 1.0], t); put('jar', l + 1.5, hi, zf + 0.3, [0.95, 1.05, 0.95], t); put('jar', r + 0.2, hi, zf - 0.2, [1.05, 1.15, 1.05], t + 3, { c: 0xb8762a }); put('plates', l, lo, zf, [1.05, 1.05, 1.05], t + 1, DIM); put('plates', r, lo, zf + 0.1, [0.95, 0.8, 0.95], t + 4, DIM); }
 }
 /** posts between the units, the rail under the top and the plinth. xs: the units' edges */
 export function frame(b, xs, y0, y1, tl) {

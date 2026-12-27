@@ -29,6 +29,7 @@ export const LF = {
   uShK: { value: 0.75 },                               // how much of the light a moving shadow takes away
   uFlP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlC: { value: new THREE.Vector3() },      // one light that moves (a flare-up, a lamp that swings): view space, w = 1 / r^2; colour
   uCop: { value: new THREE.Vector4(0.85, 2.0, 0.5, 0.6) },      // beaten copper: the light at which its contrast turns, the contrast, how far its lights turn to peach, from where on
+  uCap: { value: new THREE.Vector2(0.6, 0.65) },               // the lights in polished metal bend over from here on, and climb at most this much further: peach and gold, never a white blot
   uSpecK: { value: 1.4 },                              // reflections follow the light of the place: spec = env * clamp(light * uSpecK)
   uKeyW: { value: new THREE.Vector3(-0.4, 0.8, 0.3) },  // where the light at the rat's place comes from (world; LightRig)
   uPunch: { value: 1.55 },                             // how much harder than measured the light on people and things leans to its side: relief
@@ -79,7 +80,7 @@ export const GLSL_FRAG_PARS = /* glsl */`
 uniform vec4 uLinen;
 vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * 0.95, ye = dot(E, vec3(0.3, 0.59, 0.11)); ye = ye > 0.5 ? 0.5 + 0.32 * (1.0 - exp(-(ye - 0.5) / 0.32)) : ye; return mix(E, pow(max(ye, 1e-4), uLinen.w) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }
 vec3 lfOchre(vec3 alb, vec3 E) { float r = max(alb.r, 1e-3), y = clamp((min(alb.r, alb.g) - alb.b) / r, 0.0, 1.0) * smoothstep(0.42, 0.66, alb.g / r) * (1.0 - smoothstep(1.02, 1.2, alb.g / r)), cool = clamp(E.b / max(E.r, 1e-4) - 0.5, 0.0, 1.0); return E * vec3(1.0 + 0.12 * y * cool, 1.0 - 0.42 * y * cool, 1.0); }      // yellow in a cool shade goes to ochre, never to olive (lemons, cheese, straw)
-uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform vec4 uCop; uniform vec4 uSteel; uniform float uSpecK; uniform vec3 uKeyW;
+uniform vec4 uFloorC; uniform vec3 uAmb; uniform vec2 uKnee; uniform float uShK; uniform vec4 uFlP; uniform vec3 uFlC; uniform vec4 uCop; uniform vec4 uSteel; uniform float uSpecK; uniform vec2 uCap; uniform vec3 uKeyW;
 vec3 lfKnee(vec3 e) { float l = max(max(e.r, e.g), max(e.b, 1e-4)), d = l - uKnee.x; return d > 0.0 ? e * ((uKnee.x + d / (1.0 + d / uKnee.y)) / l) : e; }
 float lfShadow() {
   #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
@@ -109,6 +110,8 @@ vec3 lfSteel(vec3 r) {
   return c + vec3(2.6, 1.9, 1.15) * (pow(max(dot(r, vec3(-0.50, 0.62, 0.604)), 0.0), 60.0) + 0.7 * pow(max(dot(r, vec3(0.62, 0.70, -0.354)), 0.0), 90.0) + 0.8 * pow(max(dot(r, vec3(0.80, 0.30, 0.52)), 0.0), 120.0)); }
 /** how far a metal is silver or steel (1), not copper, brass or gilt (0), and not black iron (kind 6) */
 float lfIsSteel(vec3 alb, float me, float kind) { float hi = max(alb.r, max(alb.g, alb.b)), lo = min(alb.r, min(alb.g, alb.b)); return smoothstep(0.45, 0.75, me) * smoothstep(0.58, 0.74, lo / max(hi, 1e-3)) * smoothstep(0.07, 0.16, hi) * step(0.5, abs(kind - 6.0)); }
+/** the lights of polished metal, held below white */
+vec3 lfCap(vec3 c, float me) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return l > uCap.x ? c * mix(1.0, (uCap.x + uCap.y * (1.0 - exp(-(l - uCap.x) / uCap.y))) / l, me) : c; }
 /** copper as it is painted in the five pictures: planes of deep red-brown beside planes of fire, and what mirrors a lamp turns to peach (c: what the metal sends back) */
 vec3 lfCopper(vec3 c, vec3 alb, float me) {
   float g = alb.g / max(alb.r, 1e-3), w = smoothstep(0.4, 0.8, me) * smoothstep(0.06, 0.14, alb.r) * (1.0 - smoothstep(0.46, 0.6, g)) * (1.0 - smoothstep(0.3, 0.45, alb.b / max(alb.r, 1e-3))); if (w < 0.01) return c;
@@ -162,8 +165,8 @@ export function probeLit(sh, o = {}) {
   if (me > 0.02) { vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz; env = mix(mix(env, lfRoom(rw, roughnessFactor), me * 0.85) + lfSilver(rw, alb, me), lfSteel(rw) * uSteel.x, stl); }
   float gl = ${o.gloss || '1.0'}, skS = uSteel.y + uSteel.z * min(lE, 1.2);
   { vec3 h = normalize(keyD + wv); float a2 = max(roughnessFactor * roughnessFactor, 0.02); a2 *= a2; float nh = clamp(dot(wn, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; env += keyC * min(a2 / (dd * dd), 14.0) * 0.18 * clamp(ndl * 3.0, 0.0, 1.0) * sh * (1.0 - 0.75 * stl) / mix(clamp(lE * uSpecK, 0.03, 1.6), skS, stl); }          // the glint of the strongest light itself
-  reflectedLight.indirectSpecular += lfCopper(env * F * gl * ao * mix(clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6), skS, stl) + alb * me * E * mix(0.35, uSteel.w, stl), alb, me);          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
-  { float fr = smoothstep(0.42, 0.95, 1.0 - ndv) * smoothstep(0.05, 0.75, dot(wn, uFilmR)) * edge; reflectedLight.directDiffuse += (alb * 0.8 + 0.035) * uFilmC * fr * uFilm.y * (0.5 + 1.6 * min(L0, 1.0)) * mix(0.35, 1.0, ao) * (1.0 - 0.8 * stl) * (${o.film || '1.0'}); }
+  reflectedLight.indirectSpecular += lfCap(lfCopper(env * F * gl * ao * mix(clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6), skS, stl) + alb * me * E * mix(0.35, uSteel.w, stl), alb, me), me);          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
+  { float fr = smoothstep(0.42, 0.95, 1.0 - ndv) * smoothstep(0.05, 0.75, dot(wn, uFilmR)) * edge; reflectedLight.directDiffuse += (alb * 0.8 + 0.035) * uFilmC * fr * uFilm.y * (0.5 + 1.6 * min(L0, 1.0)) * mix(0.35, 1.0, ao) * (1.0 - 0.8 * stl) * (1.0 - 0.55 * me) * (${o.film || '1.0'}); }
   ${o.after || ''}
 }`);
 }

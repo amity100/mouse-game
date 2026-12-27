@@ -65,7 +65,7 @@ export function makeFacetMaterial(opts = {}) {
     env = getIBLRadiance(vd, normal, roughnessFactor);
   #endif
   float lE = dot(E, vec3(0.3, 0.59, 0.11)); if (me > 0.02) { vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz; env = mix(mix(env, lfRoom(rw, roughnessFactor), me * 0.85) + lfSilver(rw, alb, me) * 0.6, lfSteel(rw) * uSteel.x, stl); }
-  reflectedLight.indirectSpecular += lfCopper(env * F * mix(clamp(max(lE, me * 0.3) * uSpecK, 0.03, 1.6), uSteel.y + uSteel.z * min(lE, 1.2), stl) + alb * me * E * mix(0.35, uSteel.w, stl), alb, me);
+  reflectedLight.indirectSpecular += lfCap(lfCopper(env * F * mix(clamp(max(lE, me * 0.3) * uSpecK, 0.03, 1.6), uSteel.y + uSteel.z * min(lE, 1.2), stl) + alb * me * E * mix(0.35, uSteel.w, stl), alb, me), me);
   { vec3 h = normalize(keyV + vd); float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2; float nh = clamp(dot(normal, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; reflectedLight.indirectSpecular += vLit.rgb * F * min(a2 / (dd * dd), 12.0) * 0.16 * vLit.a * shd * clamp(dot(normal, keyV) * 3.0, 0.0, 1.0); }          // the glint of the strongest light
 }`);
   };

@@ -15,8 +15,8 @@ export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const FLOOR = {
   uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
-  uF3: { value: new THREE.Vector4(1.0, 1.65, 0.52, 0) },          // the clay tiles' mirror: how much of its colour is left, how strong it is; a gain on the clay
-  uF1: { value: new THREE.Vector4(1.05, 1.15, 1, 1.1) },          // the clay tiles: how wide the gaps are, how bright the worn lips, how crumbly the lights in the glaze, how much every tile goes from light to dark
+  uF3: { value: new THREE.Vector4(1.0, 1.65, 0.9, 0.55) },          // the clay tiles' mirror: how much of its colour is left, how strong it is; a gain on the clay; how wide the worn lips are and how chipped
+  uF1: { value: new THREE.Vector4(0.7, 0.8, 1, 1.1) },          // the clay tiles: how wide the gaps are, how bright the worn lips, how crumbly the lights in the glaze, how much every tile goes from light to dark
   planeY: 0,          // the height of the floor that mirrors (the roofs of the alley lie high up)
 };
 
@@ -144,7 +144,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   // the painted surface of this one: its own part of the picture, turned its own way
   vec2 tv = ${slab ? 'vW.xz - vCe.xy' : 'f * uTile'}, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
   vec4 pa = textureGrad(uPa, pu, gx, gy), pb = textureGrad(uPb, pu, gx, gy); vec2 ps = (pb.xy * 2.0 - 1.0) * uPOn * uRel * 0.5; ps = r.y < 0.25 ? ps : r.y < 0.5 ? vec2(ps.y, -ps.x) : r.y < 0.75 ? -ps : vec2(-ps.y, ps.x);
-  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '(0.09 * smoothstep(0.45, 0.8, n2.y) + 0.10 * smoothstep(0.56, 0.86, n3.x))'}; d -= chip;                                  // bites out of the edges
+  float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '(0.09 * smoothstep(0.45, 0.8, n2.y) + 0.10 * smoothstep(0.56, 0.86, n3.x)) * uF3.w'}; d -= chip;                                  // bites out of the edges
   float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
   ${slab ? 'vec2 s = vCe.zw, b = (1.0 - smoothstep(gw, gw + bw, d)) * vCe.zw;' : 'vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;'}            // the softened edge
   // the tile's own tilt, and the fold across it
@@ -165,10 +165,10 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   c *= mix(vec3(1.0), pa.rgb * pa.rgb * 4.0, uPOn); c = mix(c, c * 1.5 + vec3(0.035, 0.018, 0.01), pa.a * 0.5 * uPOn);
   ${sett || slab || mos ? `float rimw = (1.0 - smoothstep(gw + 0.02, gw + 0.03 + 0.09 * pb.z, d)) * (1.0 - jt) * clamp(0.12 / px, 0.0, 1.0) * uPOn; c *= 1.0 + 0.35 * rimw;          // the worn, paler edge
   { vec2 ve = normalize(cameraPosition.xz - vW.xz), kl = normalize(uKeyW.xz + 1e-4), en = ${slab ? 's' : 'e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y)'}; fRim = rimw * (0.25 + max(0.0, dot(en, ve)) * 0.9 + max(0.0, dot(en, kl)) * 0.7) * smoothstep(0.42, 0.72, n2.x * 0.7 + pb.z * 0.45); }          // ...and the light on it`
-  : `float lw = (0.035 + 0.10 * smoothstep(0.30, 0.75, n3.w * 0.6 + n2.x * 0.4)) * ts, rimw = (1.0 - smoothstep(gw + 0.035 + lw * 0.55, gw + 0.045 + lw, d)) * (1.0 - jt) * clamp(0.16 / px, 0.0, 1.0) * uPOn; c = mix(c, c * 1.45 + vec3(0.03, 0.02, 0.014), 0.42 * rimw);          // the worn lip: paler, broken, of uneven width
+  : `float lw = (0.035 + 0.10 * smoothstep(0.30, 0.75, n3.w * 0.6 + n2.x * 0.4)) * ts * uF3.w, rimw = (1.0 - smoothstep(gw + 0.02 + lw * 0.55, gw + 0.03 + lw, d)) * (1.0 - jt) * clamp(0.16 / px, 0.0, 1.0) * uPOn; c = mix(c, c * 1.45 + vec3(0.03, 0.02, 0.014), 0.42 * rimw);          // the worn lip: paler, broken, of uneven width
   { vec2 en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y), lu = (vW.xz - uLmR.xy) * uLmR.zw; vec3 W3 = vec3(0.4, 0.45, 0.15); float l0 = dot(lfDec(texture2D(uLm, lu).rgb), W3), lx = dot(lfDec(texture2D(uLm, lu + vec2(2.5 * uLmR.z, 0.0)).rgb), W3), lz = dot(lfDec(texture2D(uLm, lu + vec2(0.0, 2.5 * uLmR.w)).rgb), W3);
     vec2 kl = vec2(lx - l0, lz - l0) / (l0 + 0.05) * 6.0 + uKeyW.xz * 0.25; kl /= max(1.0, length(kl)); fRim = rimw * (0.05 + 1.6 * max(0.0, dot(en, kl)) + 0.35 * max(0.0, dot(en, normalize(vW.xz - cameraPosition.xz)))) * smoothstep(0.30, 0.52, n3.x * 0.55 + n2.z * 0.45) * uF1.y; }`}          // ...and the light on it: on the side the light comes from
-  c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - 0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d)) * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
+  c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - ${sett || slab || mos ? '0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d))' : '0.3 * uPOn * (1.0 - smoothstep(gw, gw + 0.26, d))'} * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
   fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
   fGl = uPolish * ${sett || slab || mos ? '(0.62 + 0.5 * q.w)' : '(0.46 + 0.82 * q.w)'} * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
 }`)
@@ -179,7 +179,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   // the light map is for a flat floor: an edge that turns towards the light takes more of it, one that turns away less
   E *= 1.0 + clamp(dot(fN - vec3(0.0, 1.0, 0.0), uKeyW), -0.5, 0.6) * 1.1;
   E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);
-  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * vec3(1.0, 0.86, 0.68) * fRim * 0.4;
+  reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * ${sett || slab || mos ? 'vec3(1.0, 0.86, 0.68)' : 'vec3(1.0, 0.72, 0.56)'} * fRim * 0.4;
   // the mirror
   float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
