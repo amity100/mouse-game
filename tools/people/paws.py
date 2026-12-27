@@ -15,6 +15,7 @@ PALMS = [(.36, .66, .64, .30, .33, .17, .08), (.78, .84, .76, .26, .34, .20, .12
 FINGER = dict(                    # bone, x and a of the root, the three cushions, half width, half thickness, fan (radians, + to the thumb), curl of the last cushion
     i=('i', .62, 1.40, (.70, .43, .37), .238, .228, .10, .20), m=('f', .145, 1.46, (.74, .48, .38), .248, .236, .015, .22), r=('f', -.335, 1.41, (.73, .45, .37), .240, .226, -.075, .24), l=('f', -.765, 1.27, (.74, .34, .32), .208, .198, -.185, .26))
 SIX = np.array([(1, .06), (.56, 1), (-.56, 1), (-1, .06), (-.60, -.94), (.60, -.94)])
+EIGHT = np.array([(.95, .40), (.42, .95), (-.42, .95), (-.95, .40), (-.95, -.38), (-.42, -.92), (.42, -.92), (.95, -.38)])          # (a small child's fingers: rounder)
 BOX = np.array([(.94, .82), (-.94, .82), (-.94, -.84), (.94, -.84)])
 
 
@@ -29,8 +30,9 @@ def loft(rows, tip=None):
     F = np.array(F); t = V[F]; v = np.einsum('ij,ij->', np.cross(t[:, 0] - V.mean(0), t[:, 1] - V.mean(0)), t[:, 2] - V.mean(0)); return V, F if v > 0 else F[:, ::-1]
 
 
-def hand(T, S, fine=True, fat=1.0, wide=1.0, long=1.0, nails=True):
-    """one hand on T's bones. fat: how thick the fingers are, wide: the palm, long: the fingers"""
+def hand(T, S, fine=True, fat=1.0, wide=1.0, long=1.0, nails=True, plump=False):
+    """one hand on T's bones. fat: how thick the fingers are, wide: the palm, long: the fingers; plump: a small child's - fingers thick at the root and thin at
+    their round tips, spread, one deep fold in each, a cushion of a back"""
     k = 1 if S == 'L' else -1; p = T.rig.p; h, g = p['hand'], p['grow']; hg = h * g; W0 = T.W0; out = []; w = lambda **q: T.w(**{b + S: x for b, x in q.items()})
     def put(bone, q): q = np.asarray(q, float) * [k, 1, 1]; H = W0[bone + S]; return q @ H[:3, :3].T + H[:3, 3]
     def add(rows, tip, W, dim, blush, mat='skin'):
@@ -47,7 +49,7 @@ def hand(T, S, fine=True, fat=1.0, wide=1.0, long=1.0, nails=True):
         x, z = c[:, 0] * wide, c[:, 1]; y = a - .17 * smooth(.15, .95, -x) * smooth(.6, 1.4, a) * a / 1.4; a2, z2 = paw(y * h, z * h, g); rows.append(put('hand', np.stack([x * h * (1 + (g - 1) * smooth(-.6, .9, y * h)), -a2, z2], 1))); W.append(w(hand=1.0)); hollow = np.array([0, .1, .55, .55, .1, 0, 0, 0, 0, 0]) * (.4 if i in (0, 4) else 1); dim.append(hollow if fine else 0); bl.append(np.array([.1, .2, .25, .25, .2, .1, .35, .35, .35, .35]) * (i >= 2) if fine else .1)
     a2, z2 = paw(1.62 * h, .0, g); add(rows, put('hand', [(-.06 * hg, -a2, z2)])[0] if fine else None, W, dim, bl)
     # ---- the fingers
-    sec = SIX if fine else BOX
+    sec = EIGHT if fine and plump else SIX if fine else BOX
     def finger(b1, b2, root, piv, L, hw, ht, fan, curl, prof):
         """prof: (which cushion's length to add up, s offset, width, thickness, shade)"""
         d, e = np.array([np.sin(fan), -np.cos(fan), 0]), np.array([np.cos(fan), np.sin(fan), 0]); f = np.array([0, 0, 1.0]); st = np.concatenate([[0], np.cumsum(L)]); R, WW, D, B = [], [], [], []; ca, sa = np.cos(-curl), np.sin(-curl); hinge = root + d * st[min(2, len(L) - 1)]
@@ -64,16 +66,19 @@ def hand(T, S, fine=True, fat=1.0, wide=1.0, long=1.0, nails=True):
             D.append(sh); B.append(b)
         end = at(st[-1] + .015, np.array([0.0]), np.array([-.02]), False)[0]; add(R, end if fine else None, WW, D, B)
         if fine and nails:                                                                    # a nail: a small plate on the back of the last cushion
-            l = L[-1]; m = st[-2]; q = [(m + l * .46, .50, -.985), (m + l * .46, -.50, -.985), (m + l * .92, -.40, -.76), (m + l * .92, .40, -.76)]; V = np.concatenate([at(s, np.array([x * hw * fat]), np.array([y * ht * fat - .012]), False) for s, x, y in q]); F = np.array([(0, 1, 2), (0, 2, 3)]); n = np.cross(V[1] - V[0], V[2] - V[0]); back = -W0[b2 + S][:3, 2]; F = F if n @ back > 0 else F[:, ::-1]; out.append(Mesh(V, F, G.mat('nail'), W=np.tile(w(**{b2: 1.0}), (4, 1)), dim=np.zeros((4, 1)), blush=np.zeros((4, 1)), stub=np.zeros((4, 1))))
+            l = L[-1]; m = st[-2]; q = [(m + l * .42, .36, -.86), (m + l * .42, -.36, -.86), (m + l * .80, -.29, -.71), (m + l * .80, .29, -.71)] if plump else [(m + l * .46, .50, -.985), (m + l * .46, -.50, -.985), (m + l * .92, -.40, -.76), (m + l * .92, .40, -.76)]; V = np.concatenate([at(s, np.array([x * hw * fat]), np.array([y * ht * fat - .012]), False) for s, x, y in q]); F = np.array([(0, 1, 2), (0, 2, 3)]); n = np.cross(V[1] - V[0], V[2] - V[0]); back = -W0[b2 + S][:3, 2]; F = F if n @ back > 0 else F[:, ::-1]; out.append(Mesh(V, F, G.mat('nail'), W=np.tile(w(**{b2: 1.0}), (4, 1)), dim=np.zeros((4, 1)), blush=np.zeros((4, 1)), stub=np.zeros((4, 1))))
     cush = (lambda st: [(-.24, .96, .92, 0, 0, 0), (.10, 1.0, 1.0, .0, 0, .1), (st[1] - .075, 1.05, 1.05, .012, 0, .15), (st[1], .88, .84, -.006, .7, .4), (st[1] + .075, 1.02, 1.0, .010, 0, .15), (st[2] - .06, 1.0, 1.0, .012, 0, .1), (st[2], .85, .81, -.006, .7, .4), (st[2] + .06, .96, .94, .008, 0, .15), (st[2] + (st[3] - st[2]) * .60, .99, .98, .012, 0, .3), (st[2] + (st[3] - st[2]) * .92, .70, .66, -.012, 0, .45)]) if fine else (lambda st: [(-.2, .96, .94, 0, 0, 0), (st[1], .99, .96, 0, .15, .2), (st[2], .95, .92, 0, .15, .2), (st[3] - .02, .80, .74, 0, 0, .4)])
+    if plump and fine: cush = lambda st: [(-.24, 1.0, .98, 0, 0, 0), (.06, 1.13, 1.14, .01, 0, .1), (st[1] * .55, 1.16, 1.18, .015, 0, .12), (st[1] - .075, 1.05, 1.04, .01, 0, .2), (st[1], .92, .87, -.004, .55, .45), (st[1] + .075, 1.02, 1.0, .01, 0, .2), ((st[1] + st[2]) / 2, 1.04, 1.03, .012, 0, .12), (st[2] + .01, .93, .91, .004, .2, .3),
+                                          (st[2] + (st[3] - st[2]) * .42, .92, .92, .01, 0, .32), (st[2] + (st[3] - st[2]) * .78, .77, .76, -.004, 0, .42), (st[2] + (st[3] - st[2]) * 1.02, .46, .44, -.014, 0, .5)]
     for q, (b, x, a, L, hw, ht, fan, curl) in FINGER.items():
-        bx, pv = (.42, .72) if b == 'i' else (-.18, .74); L = tuple(l * long for l in L); finger(b + '1', b + '2', np.array([x * wide - bx, -(a - 1.42), -.02]), np.array([0, -pv, 0]), L, hw, ht, fan, curl, cush)
+        bx, pv = (.42, .72) if b == 'i' else (-.18, .74); L = tuple(l * long for l in L); finger(b + '1', b + '2', np.array([x * wide - bx, -(a - 1.42), -.02]), np.array([0, -pv, 0]), L, hw, ht, fan * (1.7 if plump else 1), curl, cush)
     th = (lambda st: [(-.34, 1.10, 1.05, .02, 0, 0), (.12, 1.32, 1.28, .03, 0, .1), (.55, 1.18, 1.16, .02, 0, .1), (st[1] - .08, 1.05, 1.05, .01, 0, .15), (st[1], .88, .84, 0, .7, .4), (st[1] + .08, 1.04, 1.0, .01, 0, .15), (st[1] + (st[2] - st[1]) * .56, 1.08, .94, .01, 0, .3), (st[1] + (st[2] - st[1]) * .92, .74, .62, -.012, 0, .45)]) if fine else (lambda st: [(-.3, 1.10, 1.05, 0, 0, 0), (.5, 1.14, 1.10, 0, 0, .1), (st[1], .98, .94, 0, .15, .2), (st[2] - .02, .80, .70, 0, 0, .4)])
+    if plump and fine: th = lambda st: [(-.34, 1.10, 1.05, .02, 0, 0), (.12, 1.34, 1.30, .03, 0, .1), (.55, 1.24, 1.22, .02, 0, .1), (st[1] - .08, 1.08, 1.06, .01, 0, .2), (st[1], .94, .90, 0, .55, .45), (st[1] + .08, 1.04, 1.02, .01, 0, .2), (st[1] + (st[2] - st[1]) * .45, 1.02, .96, .01, 0, .3), (st[1] + (st[2] - st[1]) * .78, .84, .76, -.006, 0, .42), (st[1] + (st[2] - st[1]) * 1.0, .50, .44, -.016, 0, .5)]
     finger('thumb', 'thumb2', np.array([0, 0, 0.0]), np.array([0, -.95, 0]), (.95, .62 * long), .272, .250, 0.0, 0.0, th)
     return join(out)
 
 
-def fit(T, O, fat=1.0, wide=1.0, long=1.0, at=1.95):
+def fit(T, O, fat=1.0, wide=1.0, long=1.0, at=1.95, plump=False):
     """takes the scanned hands off whatever skin somebody wears and puts the drawn ones on"""
     if 'gloves' in O.P: return
     for a in ('arms', 'hands', 'skin'):
@@ -81,4 +86,4 @@ def fit(T, O, fat=1.0, wide=1.0, long=1.0, at=1.95):
         m = O.P[a]; O.far[a] = m.copy(); m = m.copy(); t = far.along(T, m); m.A['t'] = t[:, None]; m.cut(np.where(t > .3, at - t, 1.0)); t = m.A['t'][:, 0]; on = ~((t[m.F] > at - 1e-4).all(1)); n = O.n[a]; full = max(1, len(m.F)); m.keep(on); del m.A['t']; O.P[a] = m
         gone = {'arms': (760, 260), 'hands': (n[0], n[1]), 'skin': (700, 250)}[a]
         for i in range(2): n[i] = 0 if a == 'hands' else max(40, min(len(m.F), n[i] - gone[i]))
-        P = [join([hand(T, S, f, fat, wide, long) for S in 'LR']) for f in (True, False)]; O.add('paws', P[0], None, len(P[1].F), 0); O.mids['paws'] = P[1]; return
+        P = [join([hand(T, S, f, fat, wide, long, plump=plump) for S in 'LR']) for f in (True, False)]; O.add('paws', P[0], None, len(P[1].F), 0); O.mids['paws'] = P[1]; return

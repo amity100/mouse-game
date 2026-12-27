@@ -284,7 +284,8 @@ class Tailor:
         # the edge of the heel block
         if lace:
             for q in range(3): zz = .95 + .42 * q; t = np.interp(zz * L, z, top) - an + .05; w = .30; v = np.array([(-w, -.08, 0), (w, -.08, .12), (w, -.08, .24), (-w, -.08, .12), (0, .05, .06), (0, .05, .18)]) + [0, t, zz * L]; f = np.array([(0, 4, 1), (1, 4, 5), (1, 5, 2), (3, 5, 4), (3, 4, 0), (3, 2, 5)]); v[:, 0] *= k; m.add(Mesh(v, f[:, ::-1] if k > 0 else f, mat(lace)))
-        a = np.radians(8) * k; R = Ry(a); A = s.W0['ankle' + S]; m.V = m.V @ R.T + A[:3, 3]; loc = (m.V - A[:3, 3])[:, 2]; W_ = np.zeros((len(m.V), len(s.rig.names))); t = smooth(s.rig.p['toez'] - .5, s.rig.p['toez'] + .3, loc); W_[:, s.rig.idx['toe' + S]] = t; W_[:, s.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = W_; return m
+        a = np.radians(8) * k; R = Ry(a); A = s.W0['ankle' + S]; m.V = m.V @ R.T + A[:3, 3]; loc = (m.V - A[:3, 3])[:, 2]; W_ = np.zeros((len(m.V), len(s.rig.names))); t = smooth(s.rig.p['toez'] - .5, s.rig.p['toez'] + .3, loc); W_[:, s.rig.idx['toe' + S]] = t; W_[:, s.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = W_
+        m.gauge = dict(S=S, L=L, W=W, Z=z / L, hw=hw, off=off, top=np.maximum(.12, top - soleh - spring), cr=np.where(z < .6 * L, .34, .32), yb=spring, st=soleh, at=(-1.0, -.45, .20, 1.0, 1.95, 2.72, 3.12), mats=(upper, sole, sole), cap=cap, turn=8); return m
 
     def skin(s, keep, name='skin'):
         """bare skin of the body: keep = field(s) on MakeHuman's own vertices"""

@@ -50,21 +50,22 @@ def comma(c, n, u, k, rad, th=.32, turn=265, start=-70, grow_=.35):
     return tube(P, N, rad * np.interp(q, [0, .3, .75, 1], [.70, .92, .74, .30]), th * np.interp(q, [0, .3, .75, 1], [.7, 1, .85, .35]), 5)
 
 
-def curls(p, seed=5, r=1.0, front=True, rows=((86, 3, .62), (68, 8, .66), (48, 12, .62), (28, 13, .54), (8, 11, .46), (-12, 8, .36)), low=-26, second=.34):
-    """a mop of fat curls: each one a thick comma that springs from the scalp and rolls back to it, every row lying over the next"""
-    s = p.sc; g = np.random.RandomState(seed); pts = p.spec['scalp']['pts']; out = []; pick = lambda: 'hair2' if g.rand() < second else 'hair'
-    def curl(c, n, u, k, rad, name, th=.32, turn=265, start=-70, grow_=.35):
-        """c: its foot, n: away from the scalp, u: which way it rolls"""
-        w = np.cross(n, u); a = np.radians(np.linspace(start, start + turn, 6)); q = np.linspace(0, 1, 6); R = rad * (1 - .45 * q); m = c + n * rad * .55 + u * rad * .25; P = m + np.cos(a)[:, None] * u * R[:, None] + np.sin(a)[:, None] * n * R[:, None] + w * (k * grow_ * (q - .5))[:, None]; N = H.nrm(P - m - w * (k * grow_ * (q - .5))[:, None] + 1e-6); from face import tube
-        v, f = tube(P, N, rad * np.interp(q, [0, .3, .75, 1], [.70, .92, .74, .30]), th * np.interp(q, [0, .3, .75, 1], [.7, 1, .85, .35]), 5); out.append((v, f, name, np.full(len(v), share(c))))
+def curls(p, seed=5, r=1.0, front=True, rows=((85, 3, .60), (67, 9, .62), (47, 14, .60), (28, 16, .54), (9, 15, .47), (-9, 11, .41), (-24, 6, .34)), second=.34):
+    """a mop of ringlets: each is a flat lock that leaves the scalp, runs round and winds in on itself like a snail, its ridge up, and lies on the head all along; every row lies over the next. (Seen from a yard away they are hair, not a heap of stones.)"""
+    s = p.sc; g = np.random.RandomState(seed); pts = p.spec['scalp']['pts']; out = []; pick = lambda: 'hair2' if g.rand() < second else 'hair'; p.ridges = True; p.midmop = []; q = np.linspace(0, 1, 8); lay_ = lambda P, h: s.on(H.nrm(P - H.C), h)
     def share(c): e = H.polar(np.asarray(c)[None])[1][0]; return np.clip((e - 20) / 60, 0, 1) * .55
+    def curl(a, e, rad, wild, name, turn):
+        """a, e: its middle on the scalp; wild: how far from 'downwards' the lock may start; turn: how far it winds"""
+        c = s.at(a, e, -.02)[0]; n = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + n * n[1]); side = np.cross(n, down); t = np.pi + g.normal(0, wild); u = H.nrm(down * np.cos(t) + side * np.sin(t)); w = np.cross(n, u) * (1 if g.rand() < .5 else -1); an = np.radians(turn * q); od = np.cos(an)[:, None] * u + np.sin(an)[:, None] * w; k = share(c)
+        P = lay_(c + od * (rad * (1.06 - .80 * q ** 1.15))[:, None], rad * np.interp(q, [0, .16, .45, .8, 1], [-.10, .20, .36, .46, .46])); N = H.nrm(H.nrm(P - H.C) + od * np.interp(q, [0, .5, 1], [.75, .55, .1])[:, None])
+        v, f = tube(P, N, rad * np.interp(q, [0, .18, .5, .82, 1], [.16, .37, .40, .28, .06]), rad * np.interp(q, [0, .18, .5, .82, 1], [.10, .34, .40, .30, .08]), 4); out.append((v, f, name, np.full(len(v), k)))
+        b = np.radians(np.arange(5) * 72 + g.uniform(0, 72)); V = np.concatenate([lay_(c + (np.cos(b)[:, None] * u + np.sin(b)[:, None] * side) * rad * 1.12, -.04), lay_((c + side * rad * g.normal(0, .25) + u * rad * g.normal(.1, .25))[None], rad * .40)]); F = np.array([(i, (i + 1) % 5, 5) for i in range(5)]); o = (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]) @ n).sum(); p.midmop.append((V, F if o > 0 else F[:, ::-1], name, np.full(6, k)))          # (from a distance: a five-sided bump)
     for i, (el, n, rad) in enumerate(rows):
         for j in range(n):
-            a = 360 * (j + .5 * (i % 2)) / n + g.normal(0, 5); a = (a + 180) % 360 - 180; h = H.hairline(pts, a)
-            if el < h + 1: continue
-            e = el + g.normal(0, 3); c = s.at(a, e, -.02)[0]; nn = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + nn * (nn @ [0, 1, 0])); side = np.cross(nn, down); t = g.normal(0, .8); u = H.nrm(down * np.cos(t) + side * np.sin(t)); curl(c, nn, u, 1 if g.rand() < .5 else -1, rad * r * .72 * (1 + g.normal(0, .12)), pick())
+            a = 360 * (j + .5 * (i % 2)) / n + g.normal(0, 5); a = (a + 180) % 360 - 180; e = el + g.normal(0, 3)
+            if el >= H.hairline(pts, a) + 1: curl(a, e, rad * r * .82 * (1 + g.normal(0, .14)), 1.0, pick(), 330 + g.normal(0, 35))
     if front:                                                                              # the hairline: curls that fall into the forehead
-        for a in (-47, -34, -20, -6, 9, 23, 36, 48): h = H.hairline(pts, a); c = s.at(a + g.normal(0, 2), h + 3 + g.normal(0, 2), -.02)[0]; nn = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + nn * (nn @ [0, 1, 0])); side = np.cross(nn, down); t = g.normal(0, .5); u = H.nrm(down * np.cos(t) + side * np.sin(t)); curl(c, nn, u, 1 if g.rand() < .5 else -1, .40 * r * (1 + g.normal(0, .15)), pick(), turn=230)
+        for a in (-47, -34, -20, -6, 9, 23, 36, 48): curl(a + g.normal(0, 2), H.hairline(pts, a) + 4 + g.normal(0, 2), .44 * r * (1 + g.normal(0, .15)), .6, pick(), 300)
     p.hair_pivot = (H.C + [0, .5, 0]).tolist(); return out
 
 

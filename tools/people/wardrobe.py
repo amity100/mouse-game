@@ -65,7 +65,9 @@ class Outfit:
     def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least, s.mids = T, {}, {}, [], {}, {}, {}
     def add(s, name, m, hi=None, mid=None, lo=None, on=(), gap=.03, whole=False, far=None, least=None):
         """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level. on: the pieces it lies on (it is lifted out of them at every level). far: another mesh for the far model; least: its triangles there, at least"""
-        if isinstance(m, (list, tuple)): m = join(list(m))
+        if isinstance(m, (list, tuple)):
+            if m and all(hasattr(q, 'gauge') for q in m): import shoes; s.mids[name] = join([shoes.coarse(s.T, q.gauge) for q in m]); mid = len(s.mids[name].F)          # (shoes: the middle model is drawn, not reduced)
+            m = join(list(m))
         full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub', 'dim')}; s.P[name] = m; s.n[name] = [min(hi, full), min(mid, full), min(lo, full)]
         if on: s.on.append((name, on, gap, whole))
         if far is not None: far.A = {k: a for k, a in far.A.items() if k in ('W', 'blush', 'stub')}; s.far[name] = far
@@ -83,8 +85,8 @@ class Outfit:
                 fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}; f = min(1, (budget[k] - 4) / sum(n.values())); n = {a: v * f for a, v in n.items()}
             l = {}
             for a, c in n.items():
-                m = flat(a, (s.mids.get(a, s.P[a]) if k else s.P[a]).copy().plain(), int(c)); l[a] = m if a == 'paws' else PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
-                if k and a not in THIN and a != 'paws': far.refit(l[a], m, 3, .12)
+                own = a == 'paws' or (k and a in s.mids); m = (s.mids.get(a, s.P[a]) if k else s.P[a]).copy().plain(); m = m if own else flat(a, m, int(c)); l[a] = m if own else PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
+                if k and a not in THIN and not own: far.refit(l[a], m, 3, .12)
             out.append(s.dressed(l))
         out.append(s.dressed(s.distant(budget[2]), 2, .03)); return out
 

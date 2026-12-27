@@ -3,7 +3,7 @@ polished shoes with a welt and a heel, sleeves rolled into thick cuffs, waist ap
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-import far, hair as H, styles as ST, trade as W, chef as CH
+import far, hair as H, styles as ST, trade as W, chef as CH, shoes as SH
 from face import curve, tube, mirrored
 from garments import mat
 from mesh import Mesh, grid, join
@@ -63,11 +63,12 @@ def oxford(T, S, L=1.32, W_=1.16, heel=.50, h=1.04, upper='shoe', sole='sole', w
         for us in ((4.6, 5.1, 6.02), (6.98, 7.9, 8.4)): ms.append(plate((.10, .62, 1.10, 1.34), us, .055, upper))
         ms.append(plate((.02, .5, 1.0), (6.0, 7.0), .02, upper)); q = ms[-1].V; q[:, 1] += .26 * smooth(.5 * L, .0, q[:, 2])
         for z in (.42, .74, 1.06): p0, p1 = at(z, 5.55), at(z + .05, 7.45); d = p1 - p0; up = np.array([0, .10, .02]); X = np.array([[p0 - d * .06, p0 + d * .30 + up, p0 + d * .70 + up, p1 + d * .06], [p0 - d * .06 + [0, 0, .11], p0 + d * .30 + up + [0, 0, .11], p0 + d * .70 + up + [0, 0, .11], p1 + d * .06 + [0, 0, .11]]]) + [0, .035, 0]; v, f = grid(X); f = W.facing(v, f, np.array([0, -an, z * L])); q = Mesh(v, f, mat(lace)); q.rim(.05); ms.append(q)
+    gauge = dict(S=S, L=L, W=W_, Z=Z, hw=hw, off=off, top=top, cr=cr, yb=yb, st=st, at=(-1.02, -.52, .22, 1.04, 1.90, 2.72, 3.12), block=(SH.ROUND, .95, heel, -.45), mats=(upper, sole, welt), turn=turn)
     R = Ry(np.radians(turn) * k); A = T.W0['ankle' + S]; out = []
     for m in ms:
         if k < 0: m.V = m.V * [-1, 1, 1]; m.F = m.F[:, ::-1]
         z = m.V[:, 2]; t = smooth(T.rig.p['toez'] - .5, T.rig.p['toez'] + .3, z); m.V = m.V @ R.T + A[:3, 3]; w = np.zeros((len(m.V), len(T.rig.names))); w[:, T.rig.idx['toe' + S]] = t; w[:, T.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = w; out.append(m)
-    return out[0], join(out[1:]) if len(out) > 1 else None
+    out[0].gauge = gauge; return out[0], join(out[1:]) if len(out) > 1 else None
 
 
 def feet(T, O, hi=None, mid=340, lo=100, sock='sock', **k):
@@ -134,7 +135,7 @@ person('waiterT', head=dict(base=man(muscle=.65, weight=.45), soft=4, size=4.35,
 
 
 # ------------------------------------------------------------------------------------------------------------------ the waitress
-def pump(T, S, L=1.10, W_=.90, heel=.62, h=1.0, upper='shoe', sole='sole', welt='welt', strap=True, st=.10, turn=7):
+def pump(T, S, L=1.10, W_=.90, heel=.62, h=1.0, upper='shoe', sole='sole', welt='welt', strap=True, st=.10, turn=7, foot='stocking'):
     """a lady's shoe: cut low over the instep, a strap with a button, a waisted heel"""
     k = 1 if S == 'L' else -1; an = T.rig.p['ankle']; Z = np.array([-.98, -.86, -.45, .12, .66, 1.12, 1.55, 2.05, 2.55, 2.90, 3.08]); hw = np.array([.28, .50, .60, .50, .56, .72, .82, .80, .62, .38, .12]) * W_; off = np.array([0, 0, 0, .02, .05, .09, .11, .09, .02, -.03, -.05]); top = np.array([.62, .72, .70, .56, .52, .56, .64, .62, .50, .38, .24]) * h; cr = np.array([.5, .5, .5, .56, .60, .56, .40, .34, .34, .36, .4])
     yb = np.interp(Z, [-1.1, -.10, .40, 1.15, 2.0, 2.6, 3.08], [heel, heel * .97, heel * .74, .06, .0, .05, .18])
@@ -153,7 +154,8 @@ def pump(T, S, L=1.10, W_=.90, heel=.62, h=1.0, upper='shoe', sole='sole', welt=
         v, f = W.band(X, up, .11, .05); ms.append(Mesh(v, W.facing(v, f, np.array([0, y0 - .3, z0 * L])), su)); d = T.disc(X[1] + nrm(up[1]) * .06, up[1], .085, .05, 6, 'gold'); ms.append(d)
     m = join([Mesh(x.V, x.F, x.M) for x in ms]); A = T.W0['ankle' + S]
     if k < 0: m.V = m.V * [-1, 1, 1]; m.F = m.F[:, ::-1]
-    z = m.V[:, 2]; t = smooth(T.rig.p['toez'] - .5, T.rig.p['toez'] + .3, z); m.V = m.V @ Ry(np.radians(turn) * k).T + A[:3, 3]; w = np.zeros((len(m.V), len(T.rig.names))); w[:, T.rig.idx['toe' + S]] = t; w[:, T.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = w; return m
+    z = m.V[:, 2]; t = smooth(T.rig.p['toez'] - .5, T.rig.p['toez'] + .3, z); m.V = m.V @ Ry(np.radians(turn) * k).T + A[:3, 3]; w = np.zeros((len(m.V), len(T.rig.names))); w[:, T.rig.idx['toe' + S]] = t; w[:, T.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = w
+    m.gauge = dict(S=S, L=L, W=W_, Z=Z, hw=hw, off=off, top=top, cr=np.minimum(cr, .5), yb=yb, st=st, at=(-.96, -.45, .12, .72, 1.30, 1.95, 2.62, 3.08), block=(SH.NEAT, .62, heel, -.60), mats=(upper, sole, welt), turn=turn, foot=foot, open=1.3, strap=.42 if strap else None); return m
 
 
 def stockings(T, top, shoes, name='stocking', n=(300, 120, 34)):
@@ -358,7 +360,7 @@ def frill(T, S, name='ruffle', t0=.17, t1=.58, r=.80, out=.40, waves_=6, seed=0)
 def wear_gown(T, O, p, long=2.5):
     """a gown off the shoulders: a heart-shaped bodice with a rolled edge, frills round the arms, a sash, a long skirt that falls in deep folds; strapped shoes, a fine chain"""
     y = T.P[:, 1]; nk = T.W0['neck'][1, 3]; at = T.armt(); ank = T.W0['ankleL'][1, 3]; bo = T.bodice(low=T.belt - .35); hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)])
-    sk = T.hang([hips], 'dress', T.belt + .05, ank + long, 0, 360, cols=54, rows=24, wrap=True, folds=((6, .55), (38, .95), (63, .38), (104, .8), (139, .5), (178, 1.0), (207, .42), (251, .85), (287, .4), (322, .9)), depth=.78, width=1.35, flare=1.25, cen=(0, 0), seed=23, gap=.12); shoes = [pump(T, S) for S in 'LR']; legs = stockings(T, ank + long + 2.0, shoes, 'skin')
+    sk = T.hang([hips], 'dress', T.belt + .05, ank + long, 0, 360, cols=54, rows=24, wrap=True, folds=((6, .55), (38, .95), (63, .38), (104, .8), (139, .5), (178, 1.0), (207, .42), (251, .85), (287, .4), (322, .9)), depth=.78, width=1.35, flare=1.25, cen=(0, 0), seed=23, gap=.12); shoes = [pump(T, S, foot='skin') for S in 'LR']; legs = stockings(T, ank + long + 2.0, shoes, 'skin')
     ne = neckline(T, bo); O.add('bodice', bo, 620, 210, 64); O.add('neckline', ne, None, 60, 0); O.add('skirt', sk, 820, 380, 130); O.add('sash', T.sash([bo, sk], 'ruffle', T.belt + .02, .80, gap=.10), None, 60, 24, on=('bodice', 'skirt')); O.add('frill', [frill(T, S) for S in 'LR'], None, 180, 56); O.small('chain', T.necklace()); O.add('shoes', shoes, None, 170, 56)
     O.add('skin', T.hide(T.skin([nk + .45 - y, np.where(at > .3, 1.0, y - (T.W0['shL'][1, 3] - 2.6))]), [bo], .45, tuck=.15, rings=2), 1700, 520, 170); O.add('legs', legs, 260, 100, 30)
 

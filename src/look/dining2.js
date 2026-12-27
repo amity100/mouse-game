@@ -121,7 +121,8 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 /** the hall's evening: candle light against the blue hour. (Both ends of the old rig's blend are the hall's own.) */
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
-  fog: [0x3a2745, 0.0024], rayCol: lin(0xb4a4e0), rayK: 0.24, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  sun: [-0.8, 0.55, 0.22], haze: null,          // (the moon's own direction, the one its light was baked with: the kitchen's low sun is not the hall's)
+  fog: [0x3a2745, 0.0015], rayCol: lin(0xa49ae6), rayK: 0.15, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
   grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;

@@ -223,6 +223,9 @@ class Portrait:
             if s.locks and l == 2: ps += s.farhair(o, total[2] - sum(len(x.F) for x in ps))
             elif s.locks:
                 hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)
+                if l == 0 and getattr(s, 'ridges', 0):                                      # (ringlets lie on the head: their undersides are not made)
+                    hair = [far.crest(x, x.V.reshape(-1, 4, 3), 3, len(x.V) // 4) if int(x.F[0].max()) == 5 and len(x.F) == 2 * len(x.V) - 4 else x for x in hair]; na = sum(len(x.F) for x in hair)
+                if l == 1 and getattr(s, 'midmop', 0): ps += [s.rigid(*x) for x in s.midmop]; hair = []
                 if l == 1 and hair: ps += s.midhair(hair, int(left * (1 if not hat else na / (nh + na)))); hair = []
                 for g, n in ((hat, nh), (hair, na)):
                     if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else n / (nh + na)))); q = max(q, min(n, 300)) if l == 1 and g is hat and s.farhat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))

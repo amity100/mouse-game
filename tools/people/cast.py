@@ -88,7 +88,7 @@ def wear_handB(T, O, p):
     O.add('shoes', both(lambda S: T.shoe(S, upper='canvas', sole='rubber', cap='rubber', W=1.14, L=1.10, heel=.22, h=.96, toe=.9)), None, 420, 110); O.add('ankles', T.skin([T.W0['ankleL'][1, 3] + 2.2 - y, y - (T.W0['ankleL'][1, 3] - .1)]), 150, 60, 20)
     O.add('arms', T.skin([np.where(at > .3, at - .46, -1)]), 1500, 480, 150); O.add('chest', T.hide(T.skin([1.7 - np.abs(T.P[:, 0]), y - (nk - 1.8), nk + .45 - y]), [sh], .9, .14), 200, 60, 0)
 
-person('handB', head=dict(base=man(muscle=.35, weight=.25, age=(('young', .85), ('child', .15))), soft=4, size=4.4, faces=dict(locks=(.62, .30, .12)),
+person('handB', head=dict(base=man(muscle=.35, weight=.25, age=(('young', .85), ('child', .15))), soft=4, size=4.4, faces=dict(locks=(1.0, .30, .12)),
         feat={'head/head-oval': .5, 'head/head-scale-horiz-decr': .4, 'head/head-fat-decr': .3, 'eyebrows/eyebrows-trans-up': .8, 'nose/nose-hump-incr': .6, 'nose/nose-scale-depth-incr': .8, 'nose/nose-scale-vert-incr': .2, 'nose/nose-point-width-incr': .7, 'nose/nose-flaring-incr': .5, 'nose/nose-point-up': .2, 'mouth/mouth-scale-horiz-incr': 1.0, 'mouth/mouth-lowerlip-volume-incr': .7, 'mouth/mouth-upperlip-volume-incr': .4, 'chin/chin-prominent-incr': .4, 'chin/chin-width-decr': .4, 'cheek/cheek-bones-incr': .8, 'cheek/cheek-volume-decr': .4, 'ears/ear-scale-incr': .6, 'ears/ear-wing-incr': .4, 'neck/neck-scale-horiz-decr': .6, 'eyes/eye-bag-decr': 1},
         eye=eye(1.48, dx=.045, up=31, lo=20, tilt=2, bag=.1), ops=[level('brow', 'crown', 1.02, 1.0)],
         spec=dict(scalp=dict(pts=((0, 44), (18, 45), (34, 42), (46, 32), (54, 18), (62, 4), (70, 0), (80, 4), (90, 14), (102, 12), (112, -2), (122, -22), (150, -32), (180, -34)), vol=.34, edge=16, groove=0), brow=brow([(-36, 42, 1.05, .95), (-13, 50, 1.2, 1.1), (16, 56, 1.1, 1.05), (45, 54, .8, .8), (69, 41, .2, .25)], .19, .15), lash=dict(size=.5, wing=.0, thick=.7), locks=ST.curls, blushk=1.0, stubble=.10, amp=dict(smile=1.5, open=1.05)), mien=dict(browDownL=.3, browUpR=.3, smileR=.2)),
@@ -231,5 +231,5 @@ import guests  # noqa: E402,F401  (the hall's people: they use the helpers above
 
 # ------------------------------------------------------------------------------------------------------------------------- hands (paws.py): thick for the men, finer for the women, a baby's
 for _n, _p in dict(rosa=dict(fat=.86, wide=.92, long=1.03), waitress=dict(fat=.80, wide=.88, long=1.07), lady=dict(fat=.78, wide=.88, long=1.08), nonna=dict(fat=.95, wide=.95, long=.98), handB=dict(fat=.90, wide=.94, long=1.06), waiterT=dict(fat=.92, wide=.95, long=1.04),
-                   cookC=dict(fat=.92, wide=.95, long=1.04), baby=dict(fat=1.28, wide=1.06, long=.74)).items():
+                   cookC=dict(fat=.92, wide=.95, long=1.04), baby=dict(fat=1.10, wide=1.06, long=.84, plump=True)).items():
     if _n in CAST: CAST[_n]['paws'] = _p
