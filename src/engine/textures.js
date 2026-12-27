@@ -376,10 +376,16 @@ export function particleAtlas() {
     const ray = Math.pow(clamp(1 - Math.abs(u) * 9), 2) * clamp(1 - Math.abs(v)) + Math.pow(clamp(1 - Math.abs(v) * 9), 2) * clamp(1 - Math.abs(u));
     return core + ray * 0.9;
   });
-  cell(2, (u, v, r, a, b) => {
-    const wob = 0.72 + 0.2 * n(a * 6, b * 6, 6);
-    return clamp((wob - r) * 9);
-  });
+  // a crumb, a bit of crockery: a chip with corners and four planes, each turned another way (rg: where the plane looks)
+  { const C = [[-0.82, -0.2], [-0.3, -0.78], [0.42, -0.6], [0.86, 0.06], [0.36, 0.5], [-0.38, 0.72]], m = [0.08, -0.02], N = [[-0.75, -0.35], [-0.05, -0.85], [0.7, -0.3], [0.62, 0.45], [0.05, 0.8], [-0.7, 0.4]];
+    for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
+      const u = (k + 0.5) / S * 2 - 1, v = (j + 0.5) / S * 2 - 1; let e = 9, f = 0, best = -9;
+      for (let q = 0; q < 6; q++) {
+        const A = C[q], B = C[(q + 1) % 6], L = Math.hypot(B[0] - A[0], B[1] - A[1]); e = Math.min(e, ((B[0] - A[0]) * (v - A[1]) - (B[1] - A[1]) * (u - A[0])) / L);
+        const mx = (A[0] + B[0]) / 2 - m[0], my = (A[1] + B[1]) / 2 - m[1], l = Math.hypot(mx, my), w = ((u - m[0]) * mx + (v - m[1]) * my) / (l * l); if (w > best) { best = w; f = q; }
+      }
+      const top = best < 0.42 ? 0.18 : 1, nn = N[f]; put(2, j, k, clamp(e * 26 + 0.5), nn[0] * top, -nn[1] * top);
+    } }
   cell(3, (u, v, r) => Math.pow(clamp(1 - Math.abs(r - 0.78) / 0.16), 2));
   cell(4, (u, v) => Math.pow(clamp(1 - Math.abs(v) * 5), 2) * Math.pow(clamp(1 - Math.abs(u)), 0.6));
   cell(5, (u, v, r) => {

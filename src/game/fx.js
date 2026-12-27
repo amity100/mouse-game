@@ -49,7 +49,7 @@ export class Fx {
   chunks(x, y, z, count = 10, col = [0.8, 0.1, 0.06], speed = 7, size = 0.35) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       const a = R() * 6.283, s = speed * (0.3 + R() * 0.8);
-      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 3 + R() * speed, vz: Math.sin(a) * s, life: 0.7 + R() * 0.6, size: [size, size * 0.7], color: col, alpha: 1, tex: P.CRUMB, grav: 26, drag: 0.6, floor: 0.08, spin: (R() - 0.5) * 12, fadeIn: 0.02 });
+      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 3 + R() * speed, vz: Math.sin(a) * s, life: 0.7 + R() * 0.6, size: (() => { const k = size * (0.4 + 0.95 * R() * R() + 0.25 * R()); return [k, k * 0.92]; })(), stretch: R() * 0.7, color: ((k) => [col[0] * k, col[1] * k, col[2] * k])(0.72 + 0.4 * R()), alpha: 1, tex: P.CRUMB, grav: 26, drag: 0.6, floor: 0.08, spin: (R() - 0.5) * 12, fadeIn: 0.02 });
     }
   }
   /** a pot boiling over: a rolling column of steam */
@@ -72,7 +72,7 @@ export class Fx {
   shards(x, y, z, count = 14, speed = 8) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       const a = R() * 6.283, s = speed * (0.3 + R() * 0.8);
-      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 2 + R() * 6, vz: Math.sin(a) * s, life: 0.8 + R() * 0.7, size: [0.5, 0.4], color: [0.96, 0.95, 0.92], alpha: 1, tex: P.CRUMB, grav: 28, drag: 0.5, floor: 0.08, spin: (R() - 0.5) * 16, fadeIn: 0.02 });
+      this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 2 + R() * 6, vz: Math.sin(a) * s, life: 0.8 + R() * 0.7, size: (() => { const k = 0.2 + 0.42 * R() * R(); return [k, k * 0.92]; })(), stretch: R() * 0.9, color: [0.9, 0.86, 0.82], alpha: 1, tex: P.CRUMB, grav: 28, drag: 0.5, floor: 0.08, spin: (R() - 0.5) * 16, fadeIn: 0.02 });
     }
   }
   /** flour that streams off somebody's coat as he runs (bx, bz: backwards, unit) */

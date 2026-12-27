@@ -1,6 +1,6 @@
 """What stands in the dining hall: chairs in red velvet, tables under their cloths, candles, flowers, banners, the big painted vases. Same rules as things.py (y up, 7 cm, standing on y = 0)."""
 from lib import *
-from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, sprays, petals, cushion, bush, lump, plate, OIL, PINKS
+from things import thing, KIT, copper, iron, brass, rivets, loop, glass, bottle, cork, label, clay, leafs, stalks, blossoms, sprays, petals, cushion, bush, lump, plate, OIL, PINKS, BLUSH
 
 VEL, VEL2 = 0x480c1e, 0x801c36
 def gilt(m, c=0xa8701c, c2=0xf4c25a, **k): return P(m, 'copper', c, c2, tone=.22, hue=.35, soft=.14, r=.30, metal=1, **k)
@@ -170,9 +170,9 @@ def candlejar():
     return [P(cut(lathe([(0, 0), (.75, 0), (.82, .12), (.95, 1.5), (.98, 1.9), (.9, 1.92), (.86, 1.5), (.7, .4), (0, .3)], 12), 90), 'glaze', 0xc8580c, 0xffc458, tone=.34, soft=.3, hue=.6, r=.12, e=.9, uv='round', ao=0), P(lathe([(0, .3), (.6, .32), (.6, .9), (0, .95)], 7), 'plain', 0xffe2a8, tone=.05, e=2.4, ao=0)]
 @thing('bouquet')
 def bouquet():
-    """roses in a little painted vase, 5 high"""
-    rs = np.random.default_rng(31); pts = [((np.sin(a) * q * 1.25, 2.6 + 1.5 * (1 - q * q) + rs.normal(0, .1), np.cos(a) * q * 1.25), (np.sin(a) * q, .9, np.cos(a) * q)) for a, q in zip(np.arange(26) * 2.4, np.sqrt((np.arange(26) + .5) / 26))]
-    L = [((np.sin(a) * .5, 2.2, np.cos(a) * .5), (np.sin(a), .35, np.cos(a)), (0, 1, 0), 1.35) for a in np.arange(8) / 8 * TAU]; return [P(cut(lathe([(0, 0), (.5, 0), (.56, .1), (.82, .7), (.74, 1.4), (.42, 1.9), (.55, 2.2), (.45, 2.2)], 14), 90), 'glaze', 0xd8d4d8, 0xf6f0e6, tone=.06, r=.2, uv='round'), P(tube([(np.sin(a) * .84, .72, np.cos(a) * .84) for a in np.linspace(0, TAU, 13)], .06, 3, close=False), 'glaze', 0x2a4a9a, r=.2, ao=0), *blossoms(pts, .85, 33, .06), leafs(L, 'basil', 0x2a6a20, 0x7ab438, seed=8, seg=(0, 1, 3, 4))]
+    """roses in a little painted vase, 5 high: a round, full head"""
+    rs = np.random.default_rng(31); pts, lv, core = cushion(rs, [((0, 3.35, 0), 1.45)], 19, back=-2); pts = [q for q in pts if q[0][1] > 2.3]
+    L = [((np.sin(a) * .5, 2.25, np.cos(a) * .5), (np.sin(a), .1 + .3 * (i % 2), np.cos(a)), (0, 1, 0), 1.5) for i, a in enumerate(np.arange(9) / 9 * TAU)]; return [P(cut(lathe([(0, 0), (.5, 0), (.56, .1), (.82, .7), (.74, 1.4), (.42, 1.9), (.55, 2.2), (.45, 2.2)], 14), 90), 'glaze', 0xd8d4d8, 0xf6f0e6, tone=.06, r=.2, uv='round'), P(tube([(np.sin(a) * .84, .72, np.cos(a) * .84) for a in np.linspace(0, TAU, 13)], .06, 3, close=False), 'glaze', 0x2a4a9a, r=.2, ao=0), core, *petals(pts, .66, 33, .05, 'kite', BLUSH), leafs(L, 'basil', 0x263c0c, 0x9cac28, seed=8, seg=(0, 1, 3, 4))]
 @thing('cooler')
 def cooler():
     """a wine cooler on its stand, 10 high: silver, ice, a bottle's neck"""
@@ -321,7 +321,7 @@ def bougainbush():
     rs = np.random.default_rng(41); sp = [((0, 6.4, 0), 2.5), ((0, 3.4, 0), 2.6)]
     for k in range(6): a = k / 6 * TAU + .3; sp.append(((np.sin(a) * 3.0, 4.6 + 1.3 * np.sin(k * 2.3), np.cos(a) * 3.0), rs.uniform(1.6, 2.1)))
     for k in range(5): a = k / 5 * TAU + .5; sp.append(((np.sin(a) * 4.5, 1.7 - .9 * (k % 2), np.cos(a) * 4.5), rs.uniform(1.15, 1.5)))
-    pts, lv, core = cushion(rs, sp, 15.0, back=-2); lv += bush(26, 4.9, 1.2, 7.4, 1.4, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; q = rs.random(len(pts)) < .3; return [core, *petals([p for p, k in zip(pts, q) if k], .72, 43), *petals([p for p, k in zip(pts, q) if not k], .7, 45, cheap=True), leafs(lv, 'basil', 0x1f4c1a, 0x78a832, seed=44, glow=.03, seg=(0, 2, 4)), stalks(st, .13, 0x5a4028)]
+    pts, lv, core = cushion(rs, sp, 15.0, back=-2); lv += bush(26, 4.9, 1.2, 7.4, 1.4, 42, .5); st = [[(0, 0, 0), (np.sin(a) * .8, 2.5, np.cos(a) * .8), (np.sin(a) * 2.2, 5.0, np.cos(a) * 2.2)] for a in np.arange(5) * 1.257]; q = rs.random(len(pts)) < .3; return [core, *petals([p for p, k in zip(pts, q) if k], .72, 43), *petals([p for p, k in zip(pts, q) if not k], .7, 45, cheap=True), leafs(lv, 'basil', 0x263c0c, 0x9cac28, seed=44, glow=.03, seg=(0, 2, 4)), stalks(st, .13, 0x5a4028)]
 @thing('lemontree')
 def lemontree():
     """a small lemon tree for a pot: from 0 (the earth) up to 15, crown 9 across"""

@@ -22,6 +22,7 @@ export const RAT = {
   uFur: { value: new THREE.Vector3(1.6, 0.55, 0.8) },              // where he is soft fur (breast, belly, throat, cheeks, arms): how much stronger the hairs are painted, how dark the flecks on neck and shoulder, how far the planes melt into the smooth form
   uCoatM: { value: new THREE.Vector4(0.28, 0.2, 0.56, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
   uCloak: { value: new THREE.Vector4(0.17, 0.05, 3.2, 0.02) },     // the scarf: a deeper crimson than its paint; how much light comes through it
+  uLock: { value: new THREE.Vector4(95, 17, 0.45, 0) },      // (the soft fur's locks: how many across, how many along, how strong)
   uSkinR: { value: new THREE.Vector4(0.62, 1.7, 1.2, 0.95) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
 if (typeof window !== 'undefined') window.__RAT = RAT;          // (for trials: tools/lab)
@@ -50,10 +51,12 @@ attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid vary
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uPop; uniform float uWetK; uniform vec4 uMess; uniform float uGlow; uniform vec2 uKeep; uniform vec3 uShade; uniform vec4 uCoat; uniform vec3 uCoatS; uniform vec3 uCoatT; uniform vec4 uCoatL; uniform vec4 uCoatK; uniform vec4 uCoatM; uniform vec3 uFur; uniform vec3 uEdge; uniform vec4 uGold; uniform vec4 uHair; uniform vec4 uCloak; uniform vec4 uSkinR;
+uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uPop; uniform float uWetK; uniform vec4 uMess; uniform float uGlow; uniform vec2 uKeep; uniform vec3 uShade; uniform vec4 uCoat; uniform vec3 uCoatS; uniform vec3 uCoatT; uniform vec4 uCoatL; uniform vec4 uCoatK; uniform vec4 uCoatM; uniform vec3 uFur; uniform vec3 uEdge; uniform vec4 uGold; uniform vec4 uHair; uniform vec4 uCloak; uniform vec4 uSkinR; uniform vec4 uLock;
 centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest;${cloth ? '' : ' varying vec2 vSu;'} uniform vec4 uFlour; float vFlour;
 float ratHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ratHash(i), ratHash(i + vec2(1.0, 0.0)), f.x), mix(ratHash(i + vec2(0.0, 1.0)), ratHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ratHash(i), ratHash(i + vec2(1.0, 0.0)), f.x), mix(ratHash(i + vec2(0.0, 1.0)), ratHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+// short soft fur seen from near: little pointed locks lying over one another like tiles, each lighter towards its tip (p.x across the hairs, p.y along them; one lock = 1 x 1)
+float ratLock(vec2 p) { float c = floor(p.x), y = p.y + ratHash(vec2(c, 5.3)), r = floor(y), f = y - r, h = ratHash(vec2(c + 0.5, r)), d = abs(p.x - c - 0.5) * 2.0, w = 1.0 - 0.9 * f * f; return mix(-0.3, (f - 0.45) * 0.8 + (h - 0.5) * 0.55, 1.0 - smoothstep(w - 0.4, w + 0.02, d)); }`)
       .replace('#include <color_fragment>', `${cloth ? '' : `
 // (fur is an edge: a tuft shows where the coat turns away from the eye - over the outline, against the light. One that points at the lens would be a scratch on a clean plane)
 if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPosition))); if (fc > uHair.y) discard; }`}
@@ -63,7 +66,7 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   float hs = 0.0, fz = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - step(0.8, vMisc.z)) * (1.0 - vMisc.w)'};          // (fz: soft fur, not planes)
   ${cloth ? '' : `{ vec2 su = vec2(vSu.x * 120.0, vSu.y * 11.0 + vPbr.z * 19.0 * (1.0 - smoothstep(0.1, 0.6, fz)));
     float px = length(vec2(dFdx(su.x), dFdy(su.x))), near = (1.0 - smoothstep(0.3, 0.85, px)) * smoothstep(0.2, 0.45, vMisc.z) * (1.0 - 0.5 * smoothstep(0.8, 0.95, vMisc.z));          // (along the coat; only where a stroke is wider than a pixel)
-    if (near > 0.01) { su.x += mix(1.4 * ratNoise(su.yy * 0.9), 0.9 * ratNoise(su.yy * 0.35), fz); hs = 0.62 * ratNoise(su) + 0.38 * ratNoise(su * vec2(2.3, 1.6) + 7.0) - 0.5; if (fz > 0.05 && px < 0.3) hs = mix(hs, 0.45 * hs + 0.6 * (ratNoise(su * vec2(3.6, 1.5) + 3.0) - 0.5), fz * (1.0 - smoothstep(0.14, 0.3, px))); hs *= near * (1.0 + uFur.x * fz);          // (as near as in the opening one sees single hairs)
+    if (near > 0.01) { su.x += mix(1.4 * ratNoise(su.yy * 0.9), 0.9 * ratNoise(su.yy * 0.35), fz); hs = 0.62 * ratNoise(su) + 0.38 * ratNoise(su * vec2(2.3, 1.6) + 7.0) - 0.5; if (fz > 0.05 && px < 0.42) { vec2 lp = vec2(vSu.x * uLock.x + 3.0 * ratNoise(vSu * vec2(13.0, 8.0)), vSu.y * uLock.y + 0.7 * ratNoise(vSu * vec2(9.0, 5.0) + 4.0)); hs = mix(hs, uLock.z * (max(ratLock(lp), ratLock(lp * vec2(0.83, 0.91) + vec2(11.3, 0.47)) - 0.1) + 0.6 * (ratNoise(vSu * vec2(16.0, 7.0) + 9.0) - 0.5)), fz * (1.0 - smoothstep(0.26, 0.42, px))); } hs *= near * (1.0 + uFur.x * fz);          // (as near as in the opening one sees single hairs)
       // (dark flecks where the coat parts, on neck and shoulder)
       float fk = smoothstep(0.64, 0.72, ratNoise(su * vec2(0.17, 0.42) + 31.0)) * smoothstep(-0.12, 0.02, vRest.z) * (1.0 - smoothstep(0.34, 0.46, vRest.z)) * smoothstep(0.32, 0.42, vRest.y); diffuseColor.rgb *= 1.0 - uFur.y * fk * near; } }`}
   diffuseColor.rgb *= uTint * (1.0 + 2.0 * v * a) * vec3(1.0 + 0.9 * v * b, 1.0, 1.0 - 1.3 * v * b);
@@ -100,6 +103,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = max(abs(dot(normalize(vSmoothN + 1e-5), vd)), (ndv - 0.1) * (1.0 - hair)), fw = ${cloth ? '0.0' : 'clamp((vMisc.z - 0.46) * 3.125, 0.0, 1.0) * (1.0 - hair) * (1.0 - skin)'}, gl0 = smoothstep(mix(uEdge.x, 0.86, fw), mix(uEdge.y, 1.0, fw), 1.0 - nds) * (1.0 - step(0.43, vMisc.z) * step(vMisc.z, 0.45)) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, tipk * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : 'mix(1.0, 0.25 + 0.75 * smoothstep(0.1, 0.8, wn.y), skin)'}; reflectedLight.directDiffuse += ${cloth ? '(alb * 0.75 + 0.008)' : 'mix(alb * 0.75 + 0.05, vec3(uHair.x), min(tipk, 1.0))'} * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat15' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat16' + side + gloss + cloth;
   return m;
 }

@@ -58,7 +58,7 @@ export const FILM = {
   /** the poster: sitting up, forepaws folded on his chest, the ears after every sound, the nose never still; he keeps coming back to look at us */
   poster(p, m, t, dt) {
     FILM.listen(p, m, 9, dt); const T = m.time, us = smooth(sin(T * 0.7) * 2 + 0.9), q = smooth(sin(T * 0.9 + 1) * 3 - 1.8); p.pLy = p.pLp = 0; p.ch = 0; p.nk = 0; sit(p, 1, 0.3);
-    p.aLp = 0.62; p.aRp = 0.55; p.aLe = 1.95; p.aRe = 2.05; p.aLa = -0.08; p.aRa = -0.08; p.gripL = p.gripR = 0.45; p.headY = lerp(p.headY * 0.6, 0, us); p.headR = p.headR * 0.8 + 0.08 * sin(T * 0.55); p.headP = -0.02 - 0.2 * q; p.nose = 0.35 + 0.65 * q; p.whis = 0.3 + 0.5 * q; p.lookY = 0.06; p.lookX *= 1 - us; wear(p, 'calm', 0.35); p.eye = 1.3; p.mouth = 0; p.breath = 0.8; p.tailUp = 0.06; p.tailC = 0.5;
+    p.aLp = 0.18 + 0.03 * sin(T * 1.1); p.aRp = 0.08 + 0.03 * sin(T * 1.1 + 1); p.aLe = 1.82; p.aRe = 1.94; p.aLa = -0.05; p.aRa = -0.05; p.gripL = p.gripR = 0.25;          /* (the paws hang before his chest: folded higher they went into his cheeks) */ p.headY = lerp(p.headY * 0.6, 0, us); p.headR = p.headR * 0.8 + 0.08 * sin(T * 0.55); p.headP = -0.02 - 0.2 * q; p.nose = 0.35 + 0.65 * q; p.whis = 0.3 + 0.5 * q; p.lookY = 0.06; p.lookX *= 1 - us; wear(p, 'calm', 0.35); p.eye = 1.3; p.mouth = 0; p.breath = 0.8; p.tailUp = 0.06; p.tailC = 0.5;
   },
   /** thumbs in his ears, tongue out, his rump wiggling */
   taunt(p, m, t, dt) {
