@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import zlib from 'node:zlib';
+for (const p of process.argv.slice(2)) { let b = fs.readFileSync(p); if (b[0] === 0x1f && b[1] === 0x8b) b = zlib.gunzipSync(b); const jl = b.readUInt32LE(0), m = JSON.parse(b.subarray(4, 4 + jl).toString()); console.log(p, b.length, 'models:', Object.keys(m.models || {}).join(' ').slice(0, 1500), '\n  parts:', Object.entries(m.parts || {}).map(([k, v]) => k).join(' ').slice(0, 1500)); }

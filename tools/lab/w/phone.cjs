@@ -1,0 +1,13 @@
+// phone.cjs <folder> <out prefix> "<query>" "<wait ms,wait ms...>" [desktop] [dpr] : boots the page as a phone would (its own quality choice) and takes pictures as it runs; prints the state, the quality and what post-processing does
+const { chromium } = require('playwright'); const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+(async () => {
+  const root = path.resolve(process.argv[2]), out = process.argv[3], q = process.argv[4] || '', waits = (process.argv[5] || '4000').split(',').map(Number), desk = process.argv[6] === 'desktop', dpr = +(process.argv[7] || 1);
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.webp': 'image/webp' };
+  const srv = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
+  await new Promise((r) => srv.listen(0, r)); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const page = await (await b.newContext(desk ? { viewport: { width: 901, height: 508 } } : { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: dpr })).newPage();
+  page.on('pageerror', (e) => console.log('[pageerror]', e.message)); page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall/.test(t))) console.log('[' + m.type() + ']', t.slice(0, 300)); });
+  await page.goto(`http://localhost:${srv.address().port}/${q}`); await page.waitForFunction(() => !!(window.__app && window.__app.game && window.__app.game.state), null, { timeout: 180000 }); const t0 = Date.now(); let i = 0;
+  for (const w of waits) { await page.waitForTimeout(w); const st = await page.evaluate(() => { const a = window.__app, g = a.game, q = a.quality; return { state: g.state, clip: g.clip?.name, t: +(g.clip?.t ?? 0).toFixed(2), tier: q.tier, pr: (a.renderer || a.stage?.renderer || a.gl)?.getPixelRatio?.() }; }); await page.screenshot({ path: `${out}_${i}.png` }); console.log(i++, ((Date.now() - t0) / 1000).toFixed(1) + 's', JSON.stringify(st)); }
+  await b.close(); srv.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

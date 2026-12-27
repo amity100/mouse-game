@@ -1,0 +1,23 @@
+const { chromium } = require('playwright'); const http = require('node:http'); const fs = require('node:fs'); const path = require('node:path');
+(async () => {
+  const root = process.argv[2];
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.webp': 'image/webp' };
+  const miss = [];
+  const server = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!fs.existsSync(f)) { miss.push(p); res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
+  await new Promise((r) => server.listen(0, r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })).newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  await p.goto(`http://localhost:${server.address().port}/`);
+  await p.waitForFunction(() => !!(window.__app && window.__app.game && window.__app.models), null, { timeout: 180000 });
+  await p.screenshot({ path: path.join(root, '..', 'mirror_title.png') });
+  await p.waitForTimeout(9000); await p.touchscreen.tap(206, 600); await p.waitForTimeout(1500);
+  const st = await p.evaluate(() => { const g = window.__app.game; if (g.state !== 'play') g.startRun(false); return g.state; });
+  await p.waitForTimeout(+(process.env.WAIT||6000));
+  const info = await p.evaluate(() => { const a = window.__app; return { state: a.game.state, clip: a.game.clip?.name, audio: !!a.audio?.ctx, sprites: a.audio?.ready ?? null }; });
+  await p.screenshot({ path: path.join(root, '..', 'mirror_play.png') });
+  console.log('after tap state', st, JSON.stringify(info));
+  console.log('missing', JSON.stringify([...new Set(miss)]));
+  console.log('errors', errs.length ? errs.slice(0, 5).join(' | ') : 'none');
+  await b.close(); server.close();
+})();

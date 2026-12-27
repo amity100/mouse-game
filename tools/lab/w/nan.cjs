@@ -1,0 +1,15 @@
+// nan.cjs <docs> "<query>" : boots a page small, and reads the float buffers: how many NaN / infinite / huge values, and where
+const { chromium } = require('playwright'); const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+(async () => {
+  const root = path.resolve(process.argv[2]), q = process.argv[3] || '?q=low', wait = +(process.argv[4] || 3000);
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.webp': 'image/webp' };
+  const srv = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
+  await new Promise((r) => srv.listen(0, r)); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
+  const page = await (await b.newContext({ viewport: { width: 206, height: 458 }, hasTouch: true, isMobile: true })).newPage(); page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  await page.goto(`http://localhost:${srv.address().port}/${q}`); await page.waitForFunction(() => window.__app?.game?.state, null, { timeout: 180000 }); await page.waitForTimeout(wait);
+  const look = () => page.evaluate(() => { const a = window.__app, G = a.gfx, R = G.renderer, half = (h) => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 31 ? (f ? NaN : s * Infinity) : e ? s * 2 ** (e - 15) * (1 + f / 1024) : s * 2 ** -14 * f / 1024; };
+    const st = (name, rt) => { const w = rt.width, h = rt.height, b = new Uint16Array(w * h * 4); try { R.readRenderTargetPixels(rt, 0, 0, w, h, b); } catch (e) { return name + ' ' + e.message; } let nan = 0, inf = 0, neg = 0, big = 0, mx = 0, where = []; for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) { const v = half(b[i * 4 + c]); if (v !== v) { nan++; if (where.length < 5) where.push([i % w, (i / w) | 0, c]); } else if (!Number.isFinite(v)) inf++; else { if (v < 0) neg++; if (v > 50) { big++; } mx = Math.max(mx, v); } } return `${name} ${w}x${h} nan ${nan} inf ${inf} neg ${neg} big ${big} max ${mx.toFixed(2)} at ${JSON.stringify(where)}`; };
+    const o = [`look ${JSON.stringify(G.look)}`, `cfg ${JSON.stringify(G.cfg)}`]; o.push(st('scene', G.rtScene)); G.rtDown.forEach((r, i) => o.push(st('down' + i, r))); G.rtUp.forEach((r, i) => o.push(st('up' + i, r))); o.push(st('dof', G.rtDof)); const m = G.mirror; for (const k in m) if (m[k]?.isWebGLRenderTarget) o.push(st('mirror.' + k, m[k])); return o.join('\n'); });
+  for (let i = 0; i < 3; i++) { console.log(await look()); await page.screenshot({ path: process.argv[5] + '_' + i + '.png' }); await page.waitForTimeout(2500); }
+  await b.close(); srv.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });
