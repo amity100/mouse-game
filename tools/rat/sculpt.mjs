@@ -171,14 +171,14 @@ void HINGE;
 
 /** the knot on his nape: a fat wrapped ball, a band thrown over it, two short ears of cloth where the ends come out */
 export function clayKnot() {
-  const S = new Sculpt(ratRig(), CLAY);
+  const S = new Sculpt(ratRig(), CLAY), Q = 1.3, H = (l) => l.map((p) => p.map((v) => v * Q));          // (Q: a real lump of cloth, folded over itself: one sees it from behind all the time)
   S.with({ grp: 'knot', bone: 'knot', mat: 'fur', k: 0.012 });
-  S.ellipsoid(0.05, 0.04, 0.046, { at: [0, 0.012, 0] });
+  S.ellipsoid(0.05 * Q, 0.04 * Q, 0.046 * Q, { at: [0, 0.012 * Q, 0] });
   for (const s of [1, -1]) {
-    S.hull([[s * 0.02, 0.03, 0.02], [s * 0.075, 0.032, 0.012], [s * 0.088, 0.004, 0.02], [s * 0.03, -0.012, 0.02], [s * 0.02, 0.026, -0.022], [s * 0.072, 0.022, -0.024], [s * 0.08, -0.006, -0.02], [s * 0.03, -0.014, -0.022]], { round: 0.006 });          // the band runs into it from both sides
-    S.hull([[s * 0.008, 0.03, -0.02], [s * 0.05, 0.034, -0.03], [s * 0.012, 0.0, -0.02], [s * 0.052, -0.004, -0.03], [s * 0.02, 0.028, -0.075], [s * 0.06, 0.024, -0.078], [s * 0.022, 0.006, -0.075], [s * 0.058, 0.002, -0.078]], { round: 0.005 });       // the ends leave it backwards
+    S.hull(H([[s * 0.02, 0.03, 0.02], [s * 0.075, 0.032, 0.012], [s * 0.088, 0.004, 0.02], [s * 0.03, -0.012, 0.02], [s * 0.02, 0.026, -0.022], [s * 0.072, 0.022, -0.024], [s * 0.08, -0.006, -0.02], [s * 0.03, -0.014, -0.022]]), { round: 0.006 });          // the band runs into it from both sides
+    S.hull(H([[s * 0.008, 0.03, -0.02], [s * 0.05, 0.034, -0.03], [s * 0.012, 0.0, -0.02], [s * 0.052, -0.004, -0.03], [s * 0.02, 0.028, -0.075], [s * 0.06, 0.024, -0.078], [s * 0.022, 0.006, -0.075], [s * 0.058, 0.002, -0.078]]), { round: 0.005 });       // the ends leave it backwards
   }
-  S.torus(0.036, 0.017, { at: [0, 0.012, 0], rot: [0, 0, Math.PI / 2 - 0.25], k: 0.006 });          // the loop over the ball
-  S.cone([0.02, 0.062, 0.02], [0.02, 0.05, -0.05], 0.004, 0.004, { k: 0.01 }).cut();
+  S.torus(0.036 * Q, 0.017 * Q, { at: [0, 0.012 * Q, 0], rot: [0, 0, Math.PI / 2 - 0.25], k: 0.006 });          // the loop over the ball
+  S.cone(...H([[0.02, 0.062, 0.02], [0.02, 0.05, -0.05]]), 0.004, 0.004, { k: 0.01 }).cut();
   return S.finish();
 }

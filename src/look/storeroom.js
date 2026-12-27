@@ -145,7 +145,7 @@ export function buildStoreroomSet(M = MOOD) {
   };
   for (const [a, b] of ST.shelvesW) shelves(X0 + 2.6, a, b);
   for (const [a, b] of ST.shelvesE) shelves(X1 - 2.6, a, b);
-  barrel(wf, X0 + 5, 0, 143, 0.75); barrel(wf, X0 + 5, 0, 172.5, 0.72); flour(wf, X0 + 4.5, 0, 213, 0.85, 2.1); sack(wf, X0 + 4, 0, 250, 0.95, 0.6); barrel(wf, X0 + 5, 0, 283, 0.7);
+  barrel(wf, X0 + 5, 0, 143, 0.75); barrel(wf, X0 + 5, 0, 172.5, 0.72); flour(wf, X0 + 10.4, 0, 220.0, 0.85, 2.1); sack(wf, X0 + 4, 0, 250, 0.95, 0.6); barrel(wf, X0 + 5, 0, 283, 0.7);
   crateAt(wf, X1 - 4, 0, 143, 6, 4.4, 6.5, 0.06); crateAt(wf, X1 - 4.2, 4.4, 143.4, 5.4, 3.8, 5.6, -0.1); sack(wf, X1 - 4, 0, 179, 0.9, 1.3); barrel(wf, X1 - 5, 0, 188, 0.72); flour(wf, X1 - 4.4, 0, 220, 0.9, 0.3); barrel(wf, X1 - 5, 0, 266, 0.7);
   // the far wall: the house wine. Five casks lying in a pyramid on their cradle, brass taps in the heads of the lower ones; above them a rack
   // of bottles lying in their pigeonholes; beside it copper on an iron rail. (In `nf`: one sees it down the corridor from the kitchen, too)
@@ -167,9 +167,37 @@ export function buildStoreroomSet(M = MOOD) {
     lantern(nf, 95.6 - 0.2 - 1.6, 20, Z1 - 9, -1, 0, 0.9); oven('storeroom', 'lantern', [93.8, 20, Z1 - 9], 0.9, { r: 1 }); rays.glow([93.8, 20, Z1 - 9], 7, lin(0xffa24a), 0.16);
     nf.put('candlejar', { pos: [80.6, y0 + R0 + 0.15, zh - 3.4], scale: 0.9, e: 2.2 }); oven('storeroom', 'lantern', [80.6, y0 + R0 + 2.4, zh - 3.9], 0.35, { r: 0.5 }); rays.glow([80.6, y0 + R0 + 1.3, zh - 3.6], 4.5, lin(0xffa24a), 0.24);
   }
-  // the dough table by the west wall where the row started (flour on it, a lump of dough, a second pin)
-  wf.add(GEO.cbox(6, 0.8, 16, 0.2), { pos: [X0 + 3.6, 9.6, 186], c: WOOD_L, r: 0.6, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 }); for (const z of [179, 193]) wf.add(GEO.box(0.8, 9.2, 0.8), { pos: [X0 + 5.6, 4.6, z], c: WOOD_D, tone: 0.2, mat: 'wood', edge: 2 });
-  wf.add(GEO.ico(1, 2), { pos: [X0 + 3.6, 10.6, 186], scale: [2.0, 0.8, 1.8], c: 0xf0e2c4, r: 0.9, tone: 0.1, mat: 'plain' }); wf.add(GEO.ico(1, 1), { pos: [X0 + 3.4, 10.05, 190], scale: [2.4, 0.08, 2.6], c: 0xf4ecdc, r: 1, tone: 0.05, mat: 'plain' }); wf.put('basket', { pos: [X0 + 3.4, 10, 181.6], scale: 0.7, seed: 3 }); wf.put('loaf', { pos: [X0 + 3.4, 10.6, 181.4], rot: [0, 0.8, 0], scale: 0.7, seed: 4 });
+  // the dough table by the west wall, under the window (flour on it, a lump of dough, the bread that came out this morning)
+  { const T = 208; wf.add(GEO.cbox(6, 0.8, 16, 0.2), { pos: [X0 + 3.6, 9.6, T], c: WOOD_L, r: 0.6, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 }); for (const z of [T - 7, T + 7]) for (const x of [1.4, 5.6]) wf.add(GEO.box(0.8, 9.2, 0.8), { pos: [X0 + x, 4.6, z], c: WOOD_D, tone: 0.2, mat: 'wood', edge: 2 });
+    wf.add(GEO.cbox(4.6, 0.5, 14, 0.1), { pos: [X0 + 3.5, 2.6, T], c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 });
+    wf.add(GEO.ico(1, 2), { pos: [X0 + 3.6, 10.6, T], scale: [2.0, 0.8, 1.8], c: 0xe2d2b6, r: 0.9, tone: 0.12, mat: 'plain' }); wf.push([X0 + 3.8, 10.0, T + 2.6]); dust(wf, 1.9, 3.2, 60, 78); wf.pop(); wf.put('basket', { pos: [X0 + 3.4, 10, T - 4.4], scale: 0.7, seed: 3 }); wf.put('loaf', { pos: [X0 + 3.4, 10.6, T - 4.6], rot: [0, 0.8, 0], scale: 0.7, seed: 4 }); wf.put('loaf', { pos: [X0 + 3.0, 11.3, T - 3.8], rot: [0.2, 2.1, 0], scale: 0.66, seed: 5 });
+    wf.put('jug', { pos: [X0 + 4.4, 10, T + 6.2], rot: [0, 2.2, 0], scale: 0.8, seed: 6 }); wf.put('crock', { pos: [X0 + 3.2, 2.85, T - 4], scale: 1.2, seed: 7 }); wf.put('casserole', { pos: [X0 + 3.6, 2.85, T + 2.4], rot: [0, 0.4, 0], scale: 0.85, seed: 8 }); wf.put('stool', { pos: [X0 + 10.2, 0, T + 1.5], rot: [0, 0.5, 0], seed: 9 }); }
+  // ------------------------------------------------------------------ THE STOCK: what came in this week and is not put away yet, before the shelves. (Never nearer to the middle than x 43 and 81: the men run there. An rng of its own: everything else stays where it is)
+  {
+    const q = rng(515), turn = () => q() * 6.28, put = (n, x, z, k = 1, o = {}) => wf.put(n, { pos: [x, o.y || 0, z], rot: [o.rx || 0, o.ry ?? turn(), o.rz || 0], scale: k, seed: x * 3 + z });
+    const pile = (x, z, n, t = 0) => { put('floursack', x, z - 2.2, 1, { ry: 1.57 + t }); put('floursack', x + 0.4, z + 2.2, 1, { ry: 1.5 + t }); if (n > 2) put('floursack', x - 0.3, z + 0.2, 0.97, { y: 2.15, ry: 0.12 + t }); if (n > 3) put('floursack', x + 0.2, z - 0.1, 0.94, { y: 4.25, ry: 1.75 + t }); };
+    const wheels = (x, z, n, top) => { for (let i = 0; i < n; i++) put('cheesewheel', x + 0.25 * Math.sin(i * 2.4 + z), z + 0.25 * Math.cos(i * 1.9 + z), 1, { y: i * 2.0 }); if (top) put('cheesewheelcut', x, z, 1, { y: n * 2.0, ry: top }); };
+    const demi = (x, z, k = 1.65) => put('fiasco', x, z, k), glow = (x, y, z) => { put('candlejar', x, z, 0.95, { y }); oven('storeroom', 'lantern', [x, y + 2.2, z], 0.3, { r: 0.5 }); rays.glow([x, y + 1.2, z], 4.4, lin(0xffa24a), 0.24); };
+    const box = (x, y, z, fill, ry = 0, w = 6, h = 4, d = 5.4) => crate(wf, x, y, z, w, h, d, ry, fill), few = (n, x, z, r, k, m) => { for (let i = 0; i < m; i++) { const a = turn(), d = r * (0.5 + 0.7 * q()); put(n, x + Math.cos(a) * d, z + Math.sin(a) * d, k * (0.85 + 0.3 * q()), { rz: q() < 0.4 ? 1.1 : 0.2 }); } };
+    const full = (n, x, z, m, k, y = 1.05) => { for (let i = 0; i < m; i++) put(n, x + 1.35 * Math.cos(i * 6.28 / m + x), z + 1.25 * Math.sin(i * 6.28 / m + x), k, { y: y + 0.32 * (i % 2) }); };
+    // --- the west side
+    box(37.8, 0, 150.6, null, 0.08); box(38.0, 4, 150.3, 'lemon', -0.12, 5.6, 3.6, 5.0); put('opensack', 40.2, 157.2, 0.95); few('lemon', 41.8, 153.8, 0.5, 0.9, 2);
+    demi(37.0, 161.8); demi(40.6, 164.4, 1.5); demi(37.0, 167.4, 1.7);
+    wheels(40.0, 173.4, 3, 0.7); glow(33, 9.45, 172.5);
+    pile(38.6, 183.0, 4); put('opensack', 39.6, 191.0, 0.9); few('onion', 42.0, 188.2, 0.4, 0.9, 2); put('basket', 38.2, 197.9, 0.95); put('loaf', 38.0, 197.7, 0.9, { y: 1.3 }); put('loaf', 38.8, 198.5, 0.85, { y: 2.1, rx: 0.3 }); put('baguette', 37.2, 198.1, 0.8, { y: 1.6, rx: -0.5 });
+    box(38.4, 0, 227.6, 'aubergine', 0.1); box(38.0, 0, 234.4, null, -0.06); box(38.3, 4, 234.1, 'tomatoS', 0.14, 5.6, 3.6, 5.0); few('tomatoS', 42.0, 231.0, 0.5, 1.0, 2); put('opensack', 40.0, 241.4, 1.0);
+    demi(38.4, 247.8, 1.7); demi(40.8, 251.6, 1.5); put('basket', 38.6, 257.6, 1.0); full('garlic', 38.6, 257.6, 4, 0.85); few('garlic', 42.0, 260.8, 0.4, 0.85, 1);
+    put('slice', 39.6, 267.8, 1.05, { ry: 0.4 }); put('cheesewheelcut', 39.4, 267.6, 0.86, { y: 1.05, ry: 2.5 }); put('cheesebit', 41.6, 269.2, 0.8, { y: 1.05 }); put('crumbs', 42.0, 267.2, 0.8, { y: 1.05 }); put('cheesebit', 42.7, 271.2, 0.6);
+    // --- the east side
+    put('basket', 85.0, 147.0, 1.0); full('onion', 85.0, 147.0, 4, 0.85); put('opensack', 85.8, 154.4, 1.0); few('onion', 82.4, 151.4, 0.4, 0.9, 1);
+    pile(86.0, 161.6, 3, 0.1); box(86.4, 0, 170.4, 'tomatoS', -0.1); few('tomatoS', 82.4, 168.6, 0.4, 1.0, 2);
+    demi(86.0, 177.4, 1.7); demi(83.4, 181.0, 1.5); box(84.2, 0, 187.4, null, 0.12, 5.6, 3.2, 5.0); for (const [x, z, n] of [[82.9, 186.2, 'green'], [84.8, 186.0, 'wine'], [83.4, 188.6, 'wine'], [85.4, 188.4, 'green']]) put(n, x, z, 1.0, { y: 0.4 }); glow(91, 9.45, 188);
+    wheels(86.2, 198.6, 4, 0); put('opensack', 84.6, 205.4, 0.95); box(86.2, 0, 212.4, 'lemon', 0.08);
+    put('jug', 83.8, 217.6, 1.2); pile(85.6, 227.0, 4, -0.08); box(86.6, 0, 237.2, null, 0.05); box(86.3, 4, 237.4, 'aubergine', -0.13, 5.6, 3.6, 5.0); few('aubergine', 82.4, 234.2, 0.3, 0.8, 1);
+    put('basket', 85.0, 245.2, 1.0); put('bread', 84.8, 245.0, 0.95, { y: 1.2 }); put('bread', 85.6, 246.0, 0.85, { y: 2.0, rx: 0.4 }); put('loaf', 84.0, 246.2, 0.8, { y: 1.8, rz: 0.3 }); demi(86.2, 252.6, 1.7); demi(83.6, 256.2, 1.5); put('opensack', 85.4, 262.8, 1.0); glow(91, 9.2, 266); wheels(84.6, 270.2, 2, 1.9);
+    // --- bunches on the joists, over the way (their ends above every head)
+    for (let k = 0; k < 9; k++) { const z = Z0 + 8 + 16 * k; if (z > Z1 - 4) break; for (const x0 of [51.5, 55.0, 58.4, 65.4, 68.8, 72.4]) { const t = q(), x = x0 + (q() - 0.5) * 1.8, w = q(), a = turn(); if (t < 0.34 || ST.lamps.some((l) => Math.abs(l[2] - z) < 6 && Math.abs(l[0] - x) < 5.4)) continue; const n = ['braid', 'chillies', 'salami', 'chillies', 'braid'][(w * 5) | 0]; nf.add(GEO.box(0.1, 0.9, 0.1), { pos: [x, 32.6, z], c: 0xb8a070, tone: 0.1, mat: 'cloth' }); nf.put(n, { pos: [x, 32.3, z], rot: [0, a, 0], scale: n === 'braid' ? 0.52 : 0.6, seed: x + z }); } }
+  }
   // copper on the walls (it catches the lamps), braids of garlic and strings of chillies
   for (const [x, z, dx] of [[X1 - 0.5, 175, -1], [X0 + 0.5, 233, 1], [X1 - 0.5, 262, -1]]) { for (let i = 0; i < 4; i++) pan(wf, x + dx * 0.7, 24, z + i * 3.6, 1.6 + (i % 2) * 0.4, 1.57, 2.6); wf.add(GEO.box(0.4, 0.4, 14), { pos: [x, 24.2, z + 5.4], ...IRON }); }
   // hanging from the joists over the sides: salami, prosciutto, garlic

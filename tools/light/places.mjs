@@ -8,7 +8,7 @@ export const PLACES = {
     void: [0.024, 0.032, 0.048], fill: [0.046, 0.036, 0.086, 15],
     sun: { d: [-0.8, 0.55, 0.22], c: [3.4, 3.3, 5.4], a: 0.04, portal: 1 },
     lamps: {
-      lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 4700, c: LAMP, cone: 0.5 },
+      lamp: { i: 2300, c: LAMP, cone: 0.8 }, lantern: { i: 130, c: LANT }, 'corridor.lantern': { i: 460, c: LANT }, 'storeroom.lantern': { i: 520, c: LANT }, 'storeroom.spill': { i: 820, c: [1, 0.62, 0.35] }, 'storeroom.lamp': { i: 5400, c: LAMP, cone: 0.72 },
       fire: { i: 260, c: FIRE }, embers: { i: 110, c: FIRE }, oven: { i: 1100, c: FIRE }, cauldron: { i: 110, c: FIRE }, room: { i: 900, c: [1, 0.55, 0.25] }, bay: { i: 17, c: [1, 0.68, 0.46] },          // (bay: what falls into an open cupboard: the plates in it are seen)
      
     },

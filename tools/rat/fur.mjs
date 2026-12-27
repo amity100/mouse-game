@@ -79,6 +79,9 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
   }
   // ---- the ridge of the back: low, pointing backwards; they only show against the light
   run([[-0.012, 0.715, -0.14], [0.014, 0.718, -0.23], [-0.012, 0.715, -0.32], [0.012, 0.705, -0.42], [0, 0.68, -0.5]].map((a) => spot(body, a)), (t) => { const c = coatAt(t); return { d: lay(t.n, [0, 0, -1], 0.24, 0.05), L: R.r(0.085, 0.12), W: 0.012, tipK: 0.7, c0: c, c1: lift(c, 0.3, C.ash), thin: 0.5 }; }, 4);
+  // ---- the mantle: locks all over back, flanks and haunches, standing off the coat against the way he runs. One sees only those on the outline (src/world/rat/skin.js), from
+  // wherever one looks: there his fur is ragged and full of light
+  run(scatter(body, (p, n) => box(p[1], 0.22, 0.85, 0.05) * box(p[2], -0.68, 0.14, 0.05) * box(n[1], -0.3, 1.2, 0.1), 64, 0.078), (t) => { const c = coatAt(t), L = R.r(0.1, 0.17); return { d: lay(t.n, flow(t.n), R.r(0.3, 0.5), 0.09), L, W: 0.0155, tipK: 0.9, c0: c, c1: lift(c, 0.6, R() < 0.5 ? C.ash : C.sand), bend: [0, -0.12 * L, 0], thin: 0.75, fan: 0.36 }; }, 3);
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
   run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
   // ---- where the cream of the belly runs out into the blue of the flank: a ragged border from the armpit to the thigh

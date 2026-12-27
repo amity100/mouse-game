@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import { clamp, lerp, noise1, mulberry32 } from '../../engine/util.js';
 
-const ROWS = 10, COLS = 3, PER = ROWS * COLS, LEN = [0.78, 0.64];
-const WIDE = [0.03, 0.052, 0.069, 0.08, 0.088, 0.093, 0.094, 0.091, 0.086, 0.08];          // half width, row by row
+const ROWS = 10, COLS = 3, PER = ROWS * COLS, LEN = [0.66, 0.5];
+const WIDE = [0.036, 0.064, 0.09, 0.11, 0.124, 0.132, 0.134, 0.13, 0.12, 0.1];          // half width, row by row
 export class Scarf {
   constructor(material, colors) {
     const n = PER * 2; this.n = n; this.x = new Float64Array(n * 3); this.p = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.pin = new Float64Array(COLS * 2 * 3); this.pin0 = new Float64Array(COLS * 2 * 3); this.ready = false;
     // threads
-    const A = [], B = [], L = [], K = [], at = (s, r, c) => s * PER + r * COLS + c, rest = (s, r, c) => { const l = LEN[s] / (ROWS - 1); return [(c - 1) * WIDE[r], r * l - (r === ROWS - 1 && c === 1 ? 0.045 : 0)]; };
+    const A = [], B = [], L = [], K = [], at = (s, r, c) => s * PER + r * COLS + c, rest = (s, r, c) => { const l = LEN[s] / (ROWS - 1); return [(c - 1) * WIDE[r], r * l * (1 + (c - 1) * (s ? -0.2 : 0.2) * (r / (ROWS - 1)) ** 2)]; };          // (cut off at a slant)
     const tie = (s, r0, c0, r1, c1, k, f = 1) => { const a = rest(s, r0, c0), b = rest(s, r1, c1); A.push(at(s, r0, c0)); B.push(at(s, r1, c1)); L.push(Math.hypot(a[0] - b[0], a[1] - b[1]) * f); K.push(k); };
     for (let s = 0; s < 2; s++) { for (let r = 0; r + 1 < ROWS; r++) for (let c = 0; c < COLS; c++) tie(s, r, c, r + 1, c, 1); for (let r = 1; r < ROWS; r++) { tie(s, r, 0, r, 1, 0.9); tie(s, r, 1, r, 2, 0.9); tie(s, r, 0, r, 2, 0.35, 0.86); }
       for (let r = 0; r + 1 < ROWS; r++) { tie(s, r, 0, r + 1, 1, 0.5); tie(s, r, 1, r + 1, 0, 0.5); tie(s, r, 1, r + 1, 2, 0.5); tie(s, r, 2, r + 1, 1, 0.5); } for (let r = 0; r + 2 < ROWS; r++) for (let c = 0; c < COLS; c++) tie(s, r, c, r + 2, c, r === 0 ? 0.3 : 0.07); }
@@ -31,12 +31,12 @@ export class Scarf {
     const X = this.x, P = this.p, V = this.v, S = o.S, Q = this.pin, Q0 = this.pin0, n = this.n, N = COLS * 2;
     if (!this.ready) { Q.set(pins); for (let s = 0; s < 2; s++) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = (s * PER + r * COLS + c) * 3, a = (s * COLS + c) * 3, l = LEN[s] / (ROWS - 1) * r * S, sp = (s ? -1 : 1) * 0.3 * l + (c - 1) * (WIDE[r] - WIDE[0]) * S; X[i] = pins[a] + o.back.x * l + o.side.x * sp; X[i + 1] = pins[a + 1] + o.back.y * l * 0.2; X[i + 2] = pins[a + 2] + o.back.z * l + o.side.z * sp; } V.fill(0); this.ready = true; }
     Q0.set(Q); Q.set(pins); if (dt <= 0) return this.draw();
-    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.26 * sp, up = 0.19 * sp;          // (up: his back throws the air upwards; the ends ride on it)
+    const m = Math.max(1, Math.min(5, Math.ceil(dt * 100 - 0.01))), h = dt / m, g = 11 * S, kn = 1 - Math.exp(-15 * h), kt = 1 - Math.exp(-3.4 * h), sp = o.speed * S, gust = 0.1 * S + 0.26 * sp, up = 0.19 * sp;          // (one end flies higher and to the side, the other streams along his back; up: his back throws the air upwards; the ends ride on it)
     for (let q = 1; q <= m; q++) {
       const f = q / m, t = o.time - dt * (1 - f);
       for (let s = 0; s < 2; s++) for (let c = 0; c < COLS; c++) { const a = (s * COLS + c) * 3, i = (s * PER + c) * 3; for (let k = 0; k < 3; k++) { X[i + k] = Q0[a + k] + (Q[a + k] - Q0[a + k]) * f; P[i + k] = X[i + k]; } }
       for (let s = 0; s < 2; s++) for (let r = 1; r < ROWS; r++) {
-        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), w3 = w2 + up * (1 - 0.35 * r / ROWS), w4 = w1 + (s ? -1 : 1) * 0.3 * sp, wx = o.side.x * w4 + o.up.x * w3 + o.wind.x, wy = o.up.y * w3 + o.wind.y, wz = o.side.z * w4 + o.up.z * w3 + o.wind.z;
+        const w1 = gust * noise1(t * 11 - r * 0.62 + s * 23.1), w2 = gust * 0.8 * noise1(t * 8.3 - r * 0.5 + s * 11.7 + 60), w3 = w2 + up * (1 - 0.35 * r / ROWS) * (s ? 0.55 : 1.3), w4 = w1 + (s ? -0.12 : 0.34) * sp, wx = o.side.x * w4 + o.up.x * w3 + o.wind.x, wy = o.up.y * w3 + o.wind.y, wz = o.side.z * w4 + o.up.z * w3 + o.wind.z;
         for (let c = 0; c < COLS; c++) {
           const i = (s * PER + r * COLS + c) * 3, ua = i - COLS * 3, ub = r + 1 < ROWS ? i + COLS * 3 : i, ca = c ? i - 3 : i, cb = c < 2 ? i + 3 : i;
           const ax = X[ub] - X[ua], ay = X[ub + 1] - X[ua + 1], az = X[ub + 2] - X[ua + 2], bx = X[cb] - X[ca], by = X[cb + 1] - X[ca + 1], bz = X[cb + 2] - X[ca + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9); nx *= l; ny *= l; nz *= l;
