@@ -52,6 +52,7 @@ export const LF = {
   uFilmC: { value: new THREE.Vector3(1.0, 0.5, 0.2) },              // the rim's colour
   uSkinC: { value: new THREE.Vector4(1.0, 1.0, 0.82, 0.8) },      // painted skin: what its colour is multiplied by, and how far
   uClothD: { value: new THREE.Vector4(0.026, 0.017, 0.018, 45) }, uGreyH: { value: 0.85 }, uClothW: { value: new THREE.Vector3(1.2, 0.87, 0.62) },      // (people: the deepest shade of their clothes; grey and white hair is silver in warm light, never lavender)
+  uTeal: { value: new THREE.Vector3(0.34, 0.2, 0.22) },      // (green paint on the furniture: light above x is bent over, up to x + y at the most, and turns warm by z)
   uSetDark: { value: new THREE.Vector4(0.024, 0.0015, 0.003, 40) },      // (the crimson cloth's darkest planes: deep wine, never a navy hole in it)
   uDarkC: { value: new THREE.Vector4(0.115, 0.058, 0.062, 0.17) }, uWhite: { value: 0.2 }, uSkinH: { value: new THREE.Vector4(0.9, 0.992, 0.36, 0.2) },      // ...and the pale light where the lamps strike it full on: from, to (cosines), how much, how much of it in the shade of the one shadow
   uCloth: { value: new THREE.Vector3(0.45, 0.42, 0.3) },      // cloth on people: how far a facet leans towards the smooth form (< 0: away from it, each fold stands out more), how much lighter or darker one facet is than the next, how much darker it is where it turns down
@@ -90,7 +91,7 @@ export const GLSL_VERT_SAMPLE = `
   #endif
   lfSample((modelMatrix * lwp).xyz); }`;
 export const GLSL_FRAG_PARS = /* glsl */`
-uniform vec4 uSetDark;
+uniform vec4 uSetDark; uniform vec3 uTeal;
 /** a white tablecloth under orange lamps is salmon and rose, never yellow (art/targets/p1, p2): the light on it is pulled to that hue, and it stays darker than the lamps' own white. kind 9 = cloth */
 uniform vec4 uLinen;
 vec3 lfLinen(vec3 E, vec3 alb, float kind) { float w = (1.0 - step(0.5, abs(kind - 9.0))) * smoothstep(0.24, 0.4, alb.g / max(alb.r, 1e-3)) * smoothstep(0.02, 0.07, dot(alb, vec3(0.3, 0.59, 0.11))) * 0.95, ye = dot(E, vec3(0.3, 0.59, 0.11)); ye = ye > 0.5 ? 0.5 + 0.32 * (1.0 - exp(-(ye - 0.5) / 0.32)) : ye; return mix(E, pow(max(ye, 1e-4), uLinen.w) * uLinen.rgb * mix(vec3(1.0), vec3(1.15, 1.32, 1.12), smoothstep(0.45, 1.3, ye)), w); }

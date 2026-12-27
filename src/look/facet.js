@@ -56,6 +56,7 @@ export function makeFacetMaterial(opts = {}) {
   vec3 E = vLit.rgb * (1.0 - uShK * vLit.a * (1.0 - shd)); E *= 1.0 + clamp(dot(dN, keyV) * (0.55 + 0.9 * vLit.a) + dot(dN, upV) * 0.3, -0.6, 1.0); { float lm = dot(E, vec3(0.3, 0.59, 0.11)); E *= mix(vec3(0.84, 0.86, 1.32), vec3(1.0), smoothstep(0.02, 0.3, lm)); }
   { float fk = abs(vSf.x - 9.0) < 0.5 ? 0.9 : 0.26, fs = smoothstep(0.06, 0.82, clamp(dot(nGeo, vd), 0.0, 1.0)); E *= mix(vec3(1.0), mix(vec3(0.54, 0.50, 0.66), vec3(1.20, 1.13, 1.02), fs), fk); } E = lfLinen(E, alb, vSf.x); E += uAmb + lfFlare(-vViewPosition, normal);
   { float wg = smoothstep(0.34, 0.66, dot(alb, vec3(0.3, 0.59, 0.11))) * step(abs(vSf.x - 13.0), 0.5), ye = dot(E, vec3(0.3, 0.59, 0.11)); if (ye > 0.42) E *= mix(1.0, (0.42 + 0.32 * (1.0 - exp(-(ye - 0.42) / 0.32))) / ye, wg); }          // (white china under a lamp is peach, never burnt out)
+  { float tg = step(abs(vSf.x - 4.0), 0.5) * smoothstep(1.12, 1.5, alb.g / max(alb.r, 1e-3)), te = dot(E, vec3(0.3, 0.59, 0.11)); if (te > uTeal.x) E *= mix(vec3(1.0), (uTeal.x + uTeal.y * (1.0 - exp(-(te - uTeal.x) / uTeal.y))) / te * mix(vec3(1.0), vec3(1.0 + uTeal.z, 1.0 - 0.18 * uTeal.z, 1.0), smoothstep(uTeal.x, uTeal.x * 3.0, te)), tg); }          // (green paint under a lamp turns warm and stays paint: it never glows like a sign)
   if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { vec3 sp; vec3 gls = glassLook(nGeo, ndv, alb, dot(E, vec3(0.3, 0.59, 0.11)) * 1.2, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
   float stl = lfIsSteel(alb, me, vSf.x); reflectedLight.indirectDiffuse += alb * (1.0 - me) * (1.0 - stl) * lfOchre(alb, E);
@@ -70,7 +71,7 @@ export function makeFacetMaterial(opts = {}) {
   { vec3 h = normalize(keyV + vd); float a2 = max(roughnessFactor * roughnessFactor, 0.03); a2 *= a2; float nh = clamp(dot(normal, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; reflectedLight.indirectSpecular += vLit.rgb * F * min(a2 / (dd * dd), 12.0) * 0.16 * vLit.a * shd * clamp(dot(normal, keyV) * 3.0, 0.0, 1.0); }          // the glint of the strongest light
 }`);
   };
-  m.customProgramCacheKey = () => 'facetL' + (tex ? 't' : '') + (probe ? 'p' : 'b') + m.side;
+  m.customProgramCacheKey = () => 'facetL2' + (tex ? 't' : '') + (probe ? 'p' : 'b') + m.side;
   return m;
 }
 

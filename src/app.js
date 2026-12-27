@@ -78,7 +78,7 @@ export class App {
     this.progress(0.3); await nextFrame();
 
     this.lights = new LightRig(scene, this.quality.shadowSize); this.gfx.mirror = new Mirror(this.gfx.renderer, this.gfx.floatOK); this.quality.mirror(); this.gfx.mirror.setSize(this.gfx.w, this.gfx.h);
-    this.lights.camera = this.camera; this.quality.onChange = (what) => { if (what === 'people') { LENS.k = 0.7; LENS.most = Math.min(LENS.most, 3); LENS.some = Math.min(LENS.some, 7); } };
+    this.lights.camera = this.camera; const all = {}; this.quality.onChange = (what, few) => { if (what === 'people') { if (few) { Object.assign(all, { k: LENS.k, most: LENS.most, some: LENS.some }); LENS.k = 0.75; LENS.most = Math.min(LENS.most, 3); LENS.some = Math.min(LENS.some, 7); } else Object.assign(LENS, all); } };
     this.kitchen = buildKitchen();
     scene.add(this.kitchen.root);
     const M = this.kitchen.mood;
@@ -137,7 +137,7 @@ export class App {
     if (this.lookdev) return this.lookdev.frame(dtReal);
     this.step(dtReal);
     updateCharUniforms(this.camera, this.lights.dir, this.lights.key.color, 0.6, this.gfx.time);
-    this.gfx.render(this.scene, this.camera, this.game?.paused ? 0 : dtReal);      // (paused: nothing moves, not even the rain in the grade)
+    this.quality.before(); this.gfx.render(this.scene, this.camera, this.game?.paused ? 0 : dtReal); this.quality.after();      // (paused: nothing moves, not even the rain in the grade)
   }
 
   // debug autopilot: does what the hints would tell a player to do
@@ -174,7 +174,7 @@ export class App {
   /** everything the run will show is drawn once now, so that no room makes the game stop when it opens; then the device is measured (engine/warm.js, engine/quality.js) */
   async ready() {
     this.warmed = await warm({ gfx: this.gfx, scene: this.scene, camera: this.camera, people: HUMANS, fine: this.quality.tier !== 'low', grades: ['golden', 'candle', 'moon'] }, (p) => this.progress(0.6 + 0.35 * p)).catch((e) => { console.warn('warm: ' + (e.stack || e)); return null; });
-    this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
+    this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.diary?.curious && this.quality.touch) { this.quality.profile(this); this.diary.curious = false; } if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
   }
   async start() {
     await this.init();

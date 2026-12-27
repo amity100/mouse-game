@@ -184,6 +184,16 @@ def plates():
     rs = np.random.default_rng(3); o = []
     for i in range(8): o.append(P(move(ware(2.0 * (1 - .012 * i), i < 7, 15), (rs.normal(0, .045), i * .29, rs.normal(0, .045)), (0, rs.random() * 6, 0)), 'glaze', *china(i), **CHINA))
     return o
+def fineware(r, lower=False, seg=30):
+    """the same plate for the stack the lens stands beside in the opening: thrown rounder, its lip a rolled edge that takes the light in one thin line"""
+    lip = [(r * .80, .0), (r * .93, .06), (r * .985, .145), (r, .215), (r * .985, .28)]
+    return lathe(lip + [(r * .80, .262)], seg) if lower else lathe(lip + [(r * .93, .275), (r * .66, .13), (r * .3, .09), (0, .085)], seg)
+@thing('platesF')
+def platesF():
+    """a stack of eight, for close pictures"""
+    rs = np.random.default_rng(3); o = []
+    for i in range(8): o.append(P(move(fineware(2.0 * (1 - .006 * i), i < 7), (rs.normal(0, .035), i * .29, rs.normal(0, .035)), (0, rs.random() * 6, 0)), 'glaze', *china(i), **{**CHINA, 'soft': 1, 'tone': .025}))
+    return o
 @thing('plates4')
 def plates4(): return [P(move(ware(2.0, i < 3, 15), (.05 * np.sin(i * 2), i * .29, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', *china(i + 1), **CHINA) for i in range(4)]
 @thing('plate')

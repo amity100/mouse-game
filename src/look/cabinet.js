@@ -32,13 +32,13 @@ export function door(b, x, w, y0, y1, s, tl, k = 0) {
   knob(b, x - s * (w / 2 - 0.95), y0 + (y1 - y0) * 0.56, 0.3, 1.05);
 }
 /** an open bay: dark inside, two shelves; what stands in it (kind) */
-export function bay(b, x, w, y0, y1, dp, tl, k = 0, kind = 0) {
+export function bay(b, x, w, y0, y1, dp, tl, k = 0, kind = 0, near = false) {          // (near: the one beside which the film begins: its plates are thrown rounder)
   const inside = { c: 0x5c4236, c2: 0x7a5848, r: 0.9, tone: 0.16 }, ym = y0 + (y1 - y0) * 0.5;
   { const n = 4, bw = (w - 0.4) / n; for (let i = 0; i < n; i++) for (const [ya, yb] of [[y0, ym], [ym, y1]]) { const xa = x - w / 2 + 0.2 + i * bw + 0.03, xb = xa + bw - 0.06, z = -dp + 0.3 - 0.05 * h1(i, k); b.quad([xa, ya, z], [xb, ya, z], [xb, yb, z], [xa, yb, z], { ...inside, out: [x, (ya + yb) / 2, -dp - 5], tone: 0.2 }); } }      // (its back: upright boards - one great plane caught the light in a hard diagonal)
   for (const s of [-1, 1]) b.add(GEO.box(0.3, y1 - y0, dp - 0.3), { pos: [x + s * (w / 2 - 0.15), (y0 + y1) / 2, -dp / 2], ...inside });
   for (const y of [y0 + 0.3, ym]) { b.add(GEO.box(w - 0.5, 0.5, dp - 0.6), { pos: [x, y, -dp / 2 - 0.1], ...tl(k + 1) }); b.add(GEO.cbox(w - 0.3, 0.75, 0.4, 0.1), { pos: [x, y - 0.05, -0.05], ...tl(k + 2) }); }
   const zf = -dp * 0.5, lo = y0 + 0.55, hi = ym + 0.25, l = x - w * 0.24, r = x + w * 0.24, put = (n, X, y, z, s, ry = 0, o = {}) => b.put(n, { pos: [X, y, z], rot: [0, ry, 0], scale: s, ...o }), t = h1(x, k) * 6;
-  if (kind === 0) { put('plates', l, hi, zf, [1.0, 1.0, 1.0], t, DIM); put('plates4', r, hi, zf + 0.2, [0.92, 1.1, 0.92], t + 1, DIM); put('plates', l + 0.2, lo, zf, [1.08, 0.86, 1.08], t + 2, DIM); put('bowl', r, lo, zf + 0.3, 0.95, t, DIM); put('bowl', r, lo + 0.62, zf + 0.3, 0.95, t + 2, DIM); }
+  if (kind === 0) { const P8 = near ? 'platesF' : 'plates'; put(P8, l, hi, zf, [1.0, 1.0, 1.0], t, DIM); put('plates4', r, hi, zf + 0.2, [0.92, 1.1, 0.92], t + 1, DIM); put(P8, l + 0.2, lo, zf, [1.08, 0.86, 1.08], t + 2, DIM); put('bowl', r, lo, zf + 0.3, 0.95, t, DIM); put('bowl', r, lo + 0.62, zf + 0.3, 0.95, t + 2, DIM); }
   else if (kind === 1) { put('potS', l, hi, zf, [0.86, 0.86, 0.86], t); put('plates4', r, hi, zf, [0.95, 1.2, 0.95], t, DIM); put('pot', l + 0.1, lo, zf - 0.1, [0.92, 0.94, 0.92], t + 2); put('potS', r + 0.2, lo, zf + 0.2, [0.72, 0.72, 0.72], t + 1); }
   else { put('crock', l - 0.5, hi, zf, [1.0, 1.0, 1.0], t); put('jar', l + 1.5, hi, zf + 0.3, [0.95, 1.05, 0.95], t); put('jar', r + 0.2, hi, zf - 0.2, [1.05, 1.15, 1.05], t + 3, { c: 0xb8762a }); put('plates', l, lo, zf, [1.05, 1.05, 1.05], t + 1, DIM); put('plates', r, lo, zf + 0.1, [0.95, 0.8, 0.95], t + 4, DIM); }
 }

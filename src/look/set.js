@@ -328,7 +328,7 @@ export function buildSet(M = MOOD) {
     const core = (x, w) => big.add(GEO.box(w, 11.9, 9), { pos: [x, 5.95, Z + 0.35 + 4.5], c: 0x2a2826, tone: 0.12 });
     sm.push([PS.x1 - 0.4, 0, Z], [0, Math.PI, 0]); let x = 0; UN.forEach(([t, w0, k], i) => {
       const w = w0 * kx, c = x + w / 2, X = PS.x1 - 0.4 - c; x += w; xs.push(x);
-      if (t === 'o') { bay(sm, c, w, 0.9, 11.4, 5.4, tl, i, k); for (const y of [3.7, 9.0]) oven('kitchen', 'bay', [X, y, Z + 0.1], 1, { r: 0.8 }); big.add(GEO.box(w, 11.9, 3.6), { pos: [X, 5.95, Z + 7.5], c: 0x66493c, tone: 0.12 }); big.add(GEO.box(w, 0.9, 5), { pos: [X, 0.45, Z + 3.2], c: 0x1d1512, tone: 0.1 }); }
+      if (t === 'o') { bay(sm, c, w, 0.9, 11.4, 5.4, tl, i, k, i === 0); for (const y of [3.7, 9.0]) oven('kitchen', 'bay', [X, y, Z + 0.1], 1, { r: 0.8 }); big.add(GEO.box(w, 11.9, 3.6), { pos: [X, 5.95, Z + 7.5], c: 0x66493c, tone: 0.12 }); big.add(GEO.box(w, 0.9, 5), { pos: [X, 0.45, Z + 3.2], c: 0x1d1512, tone: 0.1 }); }
       else { core(X, w); if (t === 'w') drawers(sm, c, w - 0.8, 1.0, 11.3, i % 3 ? 4 : 3, tl, i); else for (const s of [-1, 1]) door(sm, c + s * (w - 0.8) / 4, (w - 0.8) / 2, 1.0, 11.3, s, tl, i + (s > 0 ? 2 : 0)); }
     });
     posts(sm, xs, 0.9, 11.3, tl); sm.pop();

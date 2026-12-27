@@ -23,7 +23,7 @@ import { thrifty } from './proxy.js';
 import { LF, useProbes, LIGHT } from '../engine/lightfield.js';
 import { tiles, bougainvillea, vine, arch, inArch, IRON } from './room.js';
 import { plaster, stone, course, quoins, STONES, STONES_D } from './walls.js';
-import { townImage, townTexture, Rays, Blobs, lampCards } from './fx.js';
+import { townImage, townTexture, Rays, Blobs, lampCards, goldCards } from './fx.js';
 import { SHADE } from '../engine/pbr.js';
 import { PAINT } from '../engine/paint.js';
 import { FACET_LOOK } from '../engine/charmat.js';
@@ -416,6 +416,11 @@ export function buildAlleySet(game) {
     wetL([x, y, z], 2.2, lin(0xffa040), 2.2 * k / 1.4);
     practicals.push({ x: x + OX, y: y - 3 + OY, z: z + OZ, color: 0xffb877, intensity: 220 * k, flicker: 0.05, keep: true, group: 'alley' });
   };
+  /** a string of bulbs from a to c; the pole it hangs from; a candle in a jar (the rats' feast, and the roof before it) */
+  const bulbs = (a, c, sag, n) => { let p0 = a; for (let i = 1; i <= n * 2; i++) { const t = i / (n * 2), p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t]; tube(sm, p0, p, 0.08, 0x141216, 3); p0 = p; if (!(i & 1)) continue;
+      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffb45a, e: 8 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 3.2, lin(0xffa040), 0.4); cards.push({ x: p[0] + OX, y: p[1] - 0.72 + OY, z: p[2] + OZ, w: 0.75, h: 1.1, c: [7, 3.6, 1.1] }); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
+  const poleOn = (Y, x, z, h) => { sm.add(GEO.cyl(0.34, 0.42, h, 6), { pos: [x, Y + h / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(2.2, 1.1, 2.2, 0.15), { pos: [x, Y + 0.55, z], c: TRAV[0], mat: 'stone' }); return [x, Y + h - 0.4, z]; };
+  const cand = (x, y, z, s) => { sm.put('candlejar', { pos: [x, y, z], scale: s, e: 2.2 }); glow([x, y + 1.6 * s, z], 5 * s, lin(0xffa448), 0.34); cards.push({ x: x + OX, y: y + 0.9 * s + OY, z: z + OZ, w: 1.3 * s, h: 1.7 * s, c: [5, 2.3, 0.6] }); ov('bulb', [x, y + 1.7 * s, z], 1.6, { r: 0.4 }); bake.push({ p: [x, y + 2.4, z - 2], c: lampC, k: 0.7, rad: 9 }); };
   /** an air-conditioner on brackets, a fan behind a grille (F: wall, (u, v) its centre) */
   const aircon = (F, u, v) => {
     sm.put('aircon', { pos: F.map(u, v, 0), rot: [0, F.yaw, 0] });
@@ -481,6 +486,10 @@ export function buildAlleySet(game) {
     potPlant(sm, fo, [44.0, y, 190.2], 1.12, r, 'red', true); potPlant(sm, fo, [41.6, y, 187.4], 1.35, r, 'green');
     sm.put('crate', { pos: [60.6, y, 188.8], rot: [0, 0.22, 0], scale: [1.15, 0.82, 1.0] }); sm.put('tomatoes', { pos: [59.6, y + 2.5, 188.9], rot: [0, 1.1, 0], scale: 0.9, leaves: fo }); sm.put('tomatoes', { pos: [61.9, y + 2.5, 188.4], rot: [0, 2.6, 0], scale: 0.8, leaves: fo });
     potPlant(sm, fo, [75.6, y, 189.8], 1.2, r, 'pink', true); potPlant(sm, fo, [84.6, y, 190.2], 0.95, r, 'red', true); potPlant(sm, fo, [79.8, y, 190.4], 1.25, r, 'green');      // (none nearer: the lens leaves the roof between them and the crate)
+    // somebody lives up here: bulbs over the washing and along the chimney, candles by the pots, on the stool and on the parapet (all of it outside his way and the lens's)
+    for (const z of [za, zb]) sm.add(GEO.cyl(0.24, 0.28, 3.2, 6), { pos: [X, y + H + 1.5, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' });
+    bulbs([X, y + H + 2.9, za], [X, y + H + 2.9, zb], 1.5, 6); { const p = poleOn(y, 82.4, 154, 14), q = poleOn(y, 81.2, 191, 13); bulbs(p, [82, y + 11.6, 178], 1.7, 5); bulbs([82, y + 11.6, 178], q, 1.0, 3); }
+    cand(46.6, y, 187.6, 0.9); cand(44.6, y, 172.2, 0.8); cand(74.6, y, 187.2, 0.95); cand(77.4, y, 171.4, 0.85); cand(46.4, y + 2.1, 192.8, 0.75); cand(73, y + 2.1, 192.8, 0.8); cand(79.2, y + 2.1, 192.8, 0.65);
     potPlant(sm, fo, [79.4, y, 174.2], 1.3, r, 'red', true); potPlant(sm, fo, [80.6, y, 180.6], 2.1, r, 'green'); sm.put('stool', { pos: [75.4, y, 182.6], rot: [0, 0.5, 0], scale: 0.95 }); sm.put('bucket', { pos: [76.6, y, 177.6], rot: [0, 1.2, 0], scale: 0.9 });
   }
   drainpipe(L2, 191, 135, { r: 1.1 });
@@ -636,15 +645,12 @@ export function buildAlleySet(game) {
 
   /** THE RATS' PARTY on B's terrace: strings of bulbs from pole to pole, a wine crate with a wheel of cheese on it, candles in jars, the parapet with its pots - and over it the town and the moon */
   function party() {
-    const Y = A.roofB.y, bulbs = (a, c, sag, n) => { let p0 = a; for (let i = 1; i <= n * 2; i++) { const t = i / (n * 2), p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t]; tube(sm, p0, p, 0.08, 0x141216, 3); p0 = p; if (!(i & 1)) continue;
-      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffb45a, e: 8 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 3.2, lin(0xffa040), 0.4); cards.push({ x: p[0] + OX, y: p[1] - 0.72 + OY, z: p[2] + OZ, w: 0.75, h: 1.1, c: [7, 3.6, 1.1] }); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
-    const pole = (x, z, h) => { sm.add(GEO.cyl(0.34, 0.42, h, 6), { pos: [x, Y + h / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(2.2, 1.1, 2.2, 0.15), { pos: [x, Y + 0.55, z], c: TRAV[0], mat: 'stone' }); return [x, Y + h - 0.4, z]; };
+    const Y = A.roofB.y, pole = (x, z, h) => poleOn(Y, x, z, h);
     const a = pole(38.6, 258.6, 15.5), b = pole(68, 258.8, 17), c = pole(97, 256, 15), d = pole(39, 223.4, 15.5), e = pole(97, 224, 15);
     bulbs(a, b, 2.6, 7); bulbs(b, c, 2.4, 6); bulbs(a, d, 2.4, 7); bulbs(b, e, 3, 8);
     // the feast: a wheel of cheese on a wine crate, grapes, a candle in a jar; more candles along the parapet
     sm.put('crate', { pos: [64.5, Y, 256.6], rot: [0, 0.35, 0], scale: [1.25, 1.0, 1.15] }); sm.add(GEO.cbox(8.2, 0.3, 6.6, 0.08), { pos: [64.5, Y + 4.0, 256.6], rot: [0, 0.35, 0], c: 0x8a6440, r: 0.85, tone: 0.16, mat: 'wood' });
     sm.put('cheesewheelcut', { pos: [64.9, Y + 4.15, 256.8], rot: [0, 2.5, 0], scale: 0.92 }); sm.put('grapes', { pos: [62.2, Y + 4.15, 254.9], rot: [0, 0.8, 0], scale: 0.62, leaves: fo });
-    const cand = (x, y, z, s) => { sm.put('candlejar', { pos: [x, y, z], scale: s, e: 2.2 }); glow([x, y + 1.6 * s, z], 5 * s, lin(0xffa448), 0.34); cards.push({ x: x + OX, y: y + 0.9 * s + OY, z: z + OZ, w: 1.3 * s, h: 1.7 * s, c: [5, 2.3, 0.6] }); ov('bulb', [x, y + 1.7 * s, z], 1.6, { r: 0.4 }); bake.push({ p: [x, y + 2.4, z - 2], c: lampC, k: 0.7, rad: 9 }); };
     cand(66.9, Y + 4.15, 254.4, 0.8); cand(43.4, Y, 257.8, 0.95); cand(45.6, Y, 258.5, 0.75); cand(57.4, Y + 3.1, 260.8, 0.85); cand(83, Y + 3.1, 260.8, 0.85);
     sm.put('basket', { pos: [41.2, Y, 254.6], rot: [0, 0.7, 0], scale: 0.86 }); sm.put('bread', { pos: [41.2, Y + 1.1, 254.6], rot: [0, 0.3, 0], scale: 0.74 }); sm.put('fiasco', { pos: [73.4, Y, 257.4], rot: [0, 1.2, 0], scale: 0.9 });
     for (const [x, k, s] of [[47.6, 'red', 1.25], [52.6, 'green', 1.1], [75.6, 'pink', 1.35], [79.4, 'red', 1.1]]) potPlant(sm, fo, [x, Y + 3.1, 260.8], s, rd, k, true);
@@ -758,6 +764,9 @@ export function buildAlleySet(game) {
   meshes.sign = signs[0].mesh(sMat, shade, { name: 'alSign', set: S1 }); meshes.tarp = tarps[0].mesh(tMat, shade, { name: 'alTarp', set: S1 });
   for (const m of Object.values(meshes)) { m.geometry.translate(OX, OY, OZ); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); root.add(m); }
   for (const f of [FT, ...roofs]) root.add(makeFloor(f)); if (BAKE.raw) { const fb = new FB(6); for (const f of [FT, ...roofs]) floorStandIn(fb, f); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
+  // the gold in the wet floors (fx.js): each of the three floors has its own, for it is drawn over everything the floor's mirror sees
+  const golds = [[0, (q, y) => y < 70, (y) => Math.max(0.6, y - 26)], [135, (q, y, z) => y > 135 && y < 165 && z > 40, (y) => (y < 152 ? 135.4 : y - 16)], [126, (q, y, z) => y > 126 && y < 165 && z > 196, (y) => (y < 146 ? 126.4 : y - 16)]].map(([Y, is, lo]) => {
+    const l = cards.filter((q) => is(q, q.y - OY, q.z - OZ)).map((q) => ({ x: q.x, y: q.y + 0.4, z: q.z, k: q.w > 1.6 ? 1.3 : 0.9, w: q.w > 1.6 ? 1.3 : 0.75, lo: OY + lo(q.y - OY) })); if (!l.length) return null; const m = goldCards(l, 0.8); m.name = 'gold' + Y; m.userData.floor = OY + Y; root.add(m); return m; }).filter(Boolean);
   root.add(lampCards(cards)); if (!BAKE.raw) { const z = [-60, 18, 66, 112, 219].map((v) => v + OZ), y = [OY + 62, OY + 118]; for (const [k, cell, c] of [['shell', 3, { z, y }], ['small', 2.2, { z, y }], ['foliage', 0, { z, y }], ['ds', 3, null], ['far', 0, { z: [OZ + 60, OZ + 219] }], ['sign', 1, null], ['kerb', 0, null], ['tarp', 0, null]]) thrifty(meshes[k], { cuts: c, cell }); }
   // the scaffold, the walls of the near houses and the big props cast the moon's shadows onto the floor and each other? no: the set is baked. Only the characters cast.
   const stats = Object.fromEntries(Object.entries(meshes).map(([k, m]) => [k, m.geometry.attributes.position.count / 3])); stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
@@ -825,7 +834,7 @@ export function buildAlleySet(game) {
   let time = 0;
   const update = (dt, cam = app.camera) => {
     time += dt; rays.mat.uniforms.time.value = time; smoke.update(dt, time);
-    if (cam) { sky.position.copy(cam.position); const y = cam.position.y - OY, z = cam.position.z - OZ; FLOOR.planeY = OY + (z < 206 ? (y > 135.3 ? 135 : 0) : y > 126.3 ? 126 : 0); LF.uFloorY.value = FLOOR.planeY; }          // (which floor the lens stands over: the street, the scaffold house's roof, the rats' terrace)
+    if (cam) { sky.position.copy(cam.position); const y = cam.position.y - OY, z = cam.position.z - OZ; FLOOR.planeY = OY + (z < 206 ? (y > 135.3 ? 135 : 0) : y > 126.3 ? 126 : 0); LF.uFloorY.value = FLOOR.planeY; for (const m of golds) m.visible = m.userData.floor === FLOOR.planeY; }          // (which floor the lens stands over: the street, the scaffold house's roof, the rats' terrace)
   };
   const reset = () => { time = 0; };
   const anchors = { ...A, O: [...A.O], W };
