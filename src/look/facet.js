@@ -48,7 +48,7 @@ export function makeFacetMaterial(opts = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 nGeo = normal; normal = paintNormal(normal);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMg.x;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMg.y;');
-    paintInto(sh); if (probe) return probeLit(sh, { paint: paintGlass('vMg.y') });
+    paintInto(sh); if (probe) return probeLit(sh, { white: '1.0', paint: paintGlass('vMg.y') });
     sh.fragmentShader = noSceneLights(sh.fragmentShader).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <aomap_fragment>', `{
   vec3 vd = normalize(vViewPosition), alb = diffuseColor.rgb; float ndv = clamp(dot(normal, vd), 0.0, 1.0), me = metalnessFactor;

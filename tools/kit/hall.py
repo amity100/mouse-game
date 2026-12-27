@@ -97,7 +97,7 @@ def napkin():
 
 
 # ------------------------------------------------------------------------------------------------------------------------- what is eaten and drunk
-def dish(r=1.72): return P(plate(r, 7, 50), 'glaze', 0xf4ecde, tone=.05, r=.16, uv='round')
+def dish(r=1.72): return P(plate(r, 7, 50), 'glaze', 0xf4ecde, tone=.05, r=.16, uv='round', ao=.3)
 def parsley(n, r, y, L=.55, seed=0): rs = np.random.default_rng(seed); return leafs([((np.sin(a) * r * rs.random(), y, np.cos(a) * r * rs.random()), (np.sin(a), .5, np.cos(a)), (0, 1, 0), L * rs.uniform(.8, 1.3)) for a in rs.random(n) * TAU], 'basil', 0x2f7a22, 0x7cc03a, seed=seed, seg=(0, 2, 4), r=.35)
 @thing('pasta')
 def pasta():

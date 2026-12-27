@@ -45,7 +45,7 @@ export function makeFacetDyn(opts = {}) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
     paintInto(sh);
     // a threat never sinks into the dark: a floor of its own colour, and a warm rim on the side the light comes from
-    probeLit(sh, { film: '0.7', paint: 'E += vec3(1.0, 0.92, 0.86) * uFLift; ' + paintGlass('vPbr.z'), after: `{ float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); vec3 rc = (alb * 0.75 + 0.05) * keyC * rim * sh * 0.5;
+    probeLit(sh, { film: '0.7', white: '1.0', paint: 'E += vec3(1.0, 0.92, 0.86) * uFLift; ' + paintGlass('vPbr.z'), after: `{ float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); vec3 rc = (alb * 0.75 + 0.05) * keyC * rim * sh * 0.5;
   reflectedLight.directDiffuse += rc * (1.0 - me) * uFRim; reflectedLight.directSpecular += rc * me * uFMRim; }` });
   };
   m.customProgramCacheKey = () => 'facetdyn' + m.side;

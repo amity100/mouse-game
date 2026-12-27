@@ -165,7 +165,7 @@ def plates():
 @thing('plates4')
 def plates4(): return [P(move(plate(2.0, i, 74 if i == 3 else 46), (.05 * np.sin(i * 2), i * .27, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xdfe2de, 0xf4ece0][i], tone=.07, r=.2, uv='round') for i in range(4)]
 @thing('plate')
-def plate1(): return [P(plate(2.0, 1, 100), 'glaze', 0xf4ecde, tone=.06, r=.18, uv='round'), P(tube([(np.sin(a) * 1.72, .27, np.cos(a) * 1.72) for a in np.linspace(0, TAU, 27)], .07, 3, close=False, flat=.5), 'glaze', 0x2f5f9a, tone=.12, r=.2, ao=0)]
+def plate1(): return [P(plate(2.0, 1, 100), 'glaze', 0xf4ecde, tone=.06, r=.18, uv='round', ao=.25), P(tube([(np.sin(a) * 1.72, .27, np.cos(a) * 1.72) for a in np.linspace(0, TAU, 27)], .07, 3, close=False, flat=.5), 'glaze', 0x2f5f9a, tone=.12, r=.2, ao=0)]
 @thing('bowl')
 def bowl(): return [P(cut(lathe([(0, 0), (.9, 0), (1.0, .14), (1.8, .8), (2.1, 1.5), (2.2, 1.56), (2.08, 1.6), (1.72, .92), (.9, .3), (0, .24)], 28, 26), 170, .015, 1.2, 28), 'glaze', 0xd8c6a2, 0xf0e6d2, tone=.08, r=.2, uv='round')]
 @thing('cup')
