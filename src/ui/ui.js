@@ -182,6 +182,14 @@ export class UI {
       if (!o) break;
       py = o.box.y + (o.box.h + bh) / 2 + 4; if (py > H - bh / 2 - m) { py = cl(o.box.y - (o.box.h + bh) / 2 - 4, top + bh / 2, H - bh / 2 - m); break; }
     }
+    // ...and never over a face, or over the hero: beside the head, above it or under it, whichever is nearest to where it was wanted
+    const F = this.faces?.(W, H) || [], lap = (x, y, f) => Math.max(0, Math.min(f.x + f.w, x + bw / 2) - Math.max(f.x - f.w, x - bw / 2)) * Math.max(0, Math.min(f.y + f.h, y + bh / 2) - Math.max(f.y - f.h, y - bh / 2));
+    if (F.some((f) => lap(px, py, f) > 0)) {
+      const L = this.live.filter((r) => !r.out && r.box).map((r) => ({ x: r.box.x, y: r.box.y, w: r.box.w / 2, h: r.box.h / 2 })), C = [[px, py]], g = 5;
+      for (const f of [...F, ...L]) for (const [i, j] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7]]) C.push([f.x + i * (f.w + bw / 2 + g), f.y + (i && j ? j * f.h : j * (f.h + bh / 2 + g))]);
+      let best = 1e18; const X = px, Y = py;
+      for (let [x, y] of C) { x = cl(x, bw / 2 + m, W - bw / 2 - m); y = cl(y, top + bh / 2, H * 0.8 - bh / 2); let s = Math.hypot(x - X, (y - Y) * 1.2); for (const f of F) s += lap(x, y, f) * 4 * (f.k || 1); for (const f of L) s += lap(x, y, f) * 8; if (s < best) { best = s; px = x; py = y; } }
+    }
     b.style.left = px + 'px'; b.style.top = py + 'px';
     const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh } };
     this.live.push(rec);

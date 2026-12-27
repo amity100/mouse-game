@@ -99,8 +99,11 @@ let SEED = 1;
  * o: { body, head (names in the pack), scale, skin, iris (colours), palette: { material: colour | { color, rough, metal } }, hide: [materials left out],
  *      headScale, handScale, cloth: false (no apron) }
  */
+/** everybody there is (who wants to know where the faces are: src/game/game.js) */
+export const HUMANS = [];
 export class Human {
   constructor(models, o = {}) {
+    HUMANS.push(this);
     const opt = this.opt = guest(Object.assign({ body: 'waiter', head: o.body || 'waiter', palette: {}, headScale: 1, handScale: HAND_SCALE }, o));
     const head = this.headPart = find(models, 'head', opt.head), on = opt.body === opt.head && head.meta.on, body = this.bodyPart = find(models, 'body', on || opt.body); opt.scale ??= body.meta.scale ?? 1;      // (some share a body: the head knows whose, and which colours are worn on it)
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);

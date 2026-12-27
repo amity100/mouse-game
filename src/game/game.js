@@ -1,6 +1,7 @@
 // The film runner: plays the level's clips in order (interactive "run" clips and scripted "cine" clips),
 // owns the hero, the player input, pickups, slow-motion, failing and check-pointing.
 import * as THREE from 'three';
+import { HUMANS } from '../world/human.js';
 import { Mouse } from '../world/mouse.js';
 import { Player } from './player.js';
 import { Director, RIG_DEFAULT } from './director.js';
@@ -280,7 +281,7 @@ export class CineClip {
 // ---------------------------------------------------------------- the game
 export class Game {
   constructor(app) {
-    this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null;
+    this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null; this.ui.faces = (W, H) => this.faces(W, H);
     this.fx = new Fx(app.particles);
     this.people = []; this.cast = makeCast(app.models, this.people);
     const tier = app.quality.tier; this.lodDist = tier === 'high' ? 44 : tier === 'med' ? 34 : 24; this.shadowDist = tier === 'low' ? 30 : 42;
@@ -419,6 +420,13 @@ export class Game {
 
   /** -1 when the lens looks back at him (his right is then the screen's left) */
   get mirror() { const f = this.clip?.frame; return f && this.director.right.x * f.rx + this.director.right.z * f.rz < 0 ? -1 : 1; }
+  /** where the faces are on the screen, and the hero: { x, y, w, h (half sizes), k (how much it matters) } in the screen's points (the speech bubbles stay off them: src/ui/ui.js) */
+  faces(W, H) {
+    const c = this.app.camera, out = [], v = new THREE.Vector3(), T = Math.tan(c.fov * Math.PI / 360), add = (r, up, dn, k) => { v.applyMatrix4(c.matrixWorldInverse); if (v.z > -1.5) return; const s = H / 2 / T / -v.z, x = W / 2 + v.x * s, y = H / 2 - v.y * s, h = (up + dn) / 2 * s, w = r * s; if (h < 9 || h > H * 0.45 || x + w < 0 || x - w > W || y + h < 0 || y - h > H) return; out.push({ x, y: y - (up - dn) / 2 * s, w, h, k }); };
+    c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    for (const h of HUMANS) { let o = h.root, on = !!o.parent; for (; o && on; o = o.parent) on = o.visible; if (!on) continue; h.headPos(v); add(2.1 * h.opt.scale, 1.9, 2.5, 1); }
+    const m = this.mouse?.root; if (m?.visible) { m.getWorldPosition(v); v.y += 1.1; add(1.5, 1.3, 1.1, 1.5); } return out;
+  }
   onInput(type, a, b) {
     const pl = this.player;
     if (type === 'upEnd') { pl.upHeld = false; return; }

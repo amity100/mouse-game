@@ -443,7 +443,7 @@ export function buildAlleySet(game) {
   { const R = A.route, y0 = A.roofL2.y, L2p = Math.hypot(R.p1 - R.p0, 2.6), a = Math.atan2(2.6, R.p1 - R.p0);       // the builders' plank over the parapet: his springboard
     for (const dx of [-1.6, 1.6]) sm.add(GEO.box(3.1, 0.6, L2p), { pos: [R.rx + dx, y0 + 1.6, (R.p0 + R.p1) / 2], rot: [-a, 0, 0], c: dx < 0 ? 0x966e48 : 0x8a6440, r: 0.85, tone: 0.2, mat: 'wood' });
     sm.add(GEO.box(6.6, 0.7, 0.9), { pos: [R.rx, y0 + 0.5, R.p0 + 1.2], c: 0x7a5a38 }); }
-  chimney(70, 135, 90, 14, true); chimney(64, 135, 172, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
+  chimney(70, 135, 90, 14, true); chimney(84, 135, 178, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
   drainpipe(L2, 191, 135, { r: 1.1 });
   // the slot between L2 and B (its walls, seen from the roofs)
   { const z0 = A.gap.z0, z1 = A.gap.z1, N = wall('N', z0); plaster(sh, N, 35, 100, 0, 135, { pal: SALMON, seed: 43, cell: 6, flake: 1 }); fl.quad([35, 0.1, z0], [100, 0.1, z0], [100, 0.1, z1], [35, 0.1, z1], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] });

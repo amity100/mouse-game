@@ -631,7 +631,7 @@ export function buildStory(game) {
     },
     // (the trolley - always the last thing - is the one tall thing: as the lens comes up to it, behind him, it rises and looks down at
     // him, so its load passes low in the picture and covers him only while he is under it; the kitchen run's first keys bring it down again)
-    onCam(g, c, cam) { const k = LIFT.k(c.s - (lessons[2].sHit - 11)); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; },
+    onCam(g, c, cam) { const k = LIFT.k(c.s - (lessons[2].sHit - 11)), u = (c.s - lessons[1].sHit - 20) / 11; cam.lift = Math.max(k, 0.5 * Math.max(0, 1 - u * u)); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; },
   });
   tutorial.hazards.push(...lessons);
   clips.push(tutorial);
@@ -657,7 +657,7 @@ export function buildStory(game) {
     },
     // (straight on from the tutorial, the lens is still up over its trolley: down again by the turn. Not on a retry - nothing there)
     onCam(g, c, cam) {
-      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; }
+      if (LS.fromTut) { const k = 1 - smooth((c.s - 12) / 9); cam.lift = k; cam.height += LIFT.h * k; cam.lookY += LIFT.look * k; cam.ahead *= 1 - LIFT.ahead * k; }
       // (the climb: while he waits on a step the lens swings round to his right, low, so the step, the next one and the man coming
       // up behind him are all in the picture; it comes back as he lands on the table)
       const K = smooth(CL.lensK); if (K > 0.001) { const L = CL.LENS; cam.yaw += L.yaw * K; cam.dist = lerp(cam.dist, L.dist, K); cam.height = lerp(cam.height, L.height, K); cam.lookY = lerp(cam.lookY, L.lookY, K); cam.ahead = lerp(cam.ahead, L.ahead, K); cam.follow = lerp(cam.follow, 0, K); }
@@ -1144,14 +1144,13 @@ export function buildStory(game) {
 
   // ================================================================== title: the poster (the delivery corner, the approved frame)
   // (round 4: no cheese yet - the opening is where he finds it. Sitting up in the aisle, nose up, sniffing the air: he has smelt something)
-  const titlePose = (p) => { const t = R.tt || 0, sn = smooth(Math.sin(t * 0.9 + 1) * 3 - 1.8); p.eye = 1.16; p.brow = -0.05; p.mouth = 0; p.headY = 0.28 * Math.sin(t * 0.45) * (1 - 0.5 * sn); p.headR = 0.04 * Math.sin(t * 0.55); p.headP -= 0.12 + 0.12 * sn - 0.035 * Math.sin(t * 24) * sn; p.lookY = 0.1 + 0.1 * sn; p.earB -= 0.1 * sn; p.tailUp = 0.08; };
-  const TITLE = { cam: [35.5, 3.5, 5.0, -10, 8, 0.9], fov: 31, yaw: 1.5 };
+  const TITLE = { cam: [35.0, 3.0, 4.6, -10, 8.6, 8.4], fov: 31, yaw: 2.12, wide: [34.6, 2.6, 3.4, -10, 5.2, 27, 1.0] };      // (wide: on a computer's screen he sits on the right, the name stands on the left)
   const titleShot = (g, t) => {
     R.tt = t;
     // (round 3: in the pass aisle under a lamp, looking back at us; the aisle he
     // will run down stretching away behind him to the sunlit west windows)
-    PTU.at(0, opF); mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, TITLE.yaw, 0); mouse.setState('grab', 0.01); mouse.override = titlePose; mouse.cheeseVisible = false; g.groundY = 0; wedge.visible = false;
-    dir.held(0.35); const a = Math.sin(t * 0.22), C0 = TITLE.cam;
+    PTU.at(0, opF); mouse.root.position.set(opF.x, 0, opF.z); mouse.root.rotation.set(0, lerp(TITLE.yaw, TITLE.wide[6], smooth((g.app.camera.aspect - 1) / 0.45)), 0); mouse.setState('poster', 0.01); mouse.override = null; mouse.cheeseVisible = false; g.groundY = 0; wedge.visible = false;
+    dir.held(0.35); const a = Math.sin(t * 0.22), wk = smooth((g.app.camera.aspect - 1) / 0.45), C0 = TITLE.cam.map((v, i) => lerp(v, TITLE.wide[i], wk));
     dir.free(C0[0] + 0.25 * a, C0[1] + 0.05 * Math.sin(t * 0.4), C0[2] + 0.1 * a, C0[3], C0[4], C0[5], TITLE.fov, 0, 72);
     g.dofScale = 6; g.focusPoint?.set(opF.x, 1.6, opF.z); g.focusSet = true;
   };

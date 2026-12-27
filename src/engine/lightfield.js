@@ -97,7 +97,7 @@ export function probeLit(sh, o = {}) {
   #endif
   float gl = ${o.gloss || '1.0'};
   { vec3 h = normalize(keyD + wv); float a2 = max(roughnessFactor * roughnessFactor, 0.02); a2 *= a2; float nh = clamp(dot(wn, h), 0.0, 1.0), dd = nh * nh * (a2 - 1.0) + 1.0; env += keyC * min(a2 / (dd * dd), 14.0) * 0.18 * clamp(ndl * 3.0, 0.0, 1.0) * sh / clamp(lE * uSpecK, 0.03, 1.6); }          // the glint of the strongest light itself
-  reflectedLight.indirectSpecular += env * F * gl * ao * clamp(lE * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;
+  reflectedLight.indirectSpecular += env * F * gl * ao * clamp(max(lE, me * 0.42) * uSpecK, 0.03, 1.6) + alb * me * E * 0.35;          // (polished metal mirrors the whole room: it never goes black because the air round it is dark)
   ${o.after || ''}
 }`);
 }
