@@ -706,6 +706,7 @@ export function buildAlley(game, X = {}) {
   // on across the deck to the gate with the chef behind him; cut, and on the roof from the side away from the chef
   const FRONT = { ...CK, dist: 27, height: 12, lookY: 9.5, ahead: -10, yaw: -2.6, fovH: CK.fovH + 8 };
   const SIDE = { ...CK, dist: 24, height: 12, lookY: 3, ahead: 2, yaw: -1.15, fovH: CK.fovH + 4 };      // (from the side away from the chef, square on: the rat near, the man behind him and beyond - whole, not a leg across the lens)
+  const ROOFY = 4.2;      // (over the roofs an upright picture looks higher: the rat low in it, over him the lamps, the town and the moon, not a yard of dark tiles under him)
   const CUTC = at('cab0', 2), CUT1 = m.tube0, CUT2 = at('gate', -2);
   // (v59) the air-conditioner, the sill and the corner pipes: ONE lens, its place set in the world (not swung round him by his turns):
   // out from the wall ahead of the rat, looking back along it - the rat near, on the wall's side of the frame; the man beyond him
@@ -761,7 +762,7 @@ export function buildAlley(game, X = {}) {
       { s: at('cab0', 34), ...CABLE }, { s: at('cab1', -3), ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1 - 0.02, ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.2 },
       { s: CUT2, ...FRONT, yaw: -2.35 }, { s: at('gate', 3), ...SIDE, yaw: SIDE.yaw - PI / 2 }, { s: at('gate', 11), ...SIDE, yaw: -0.7, ahead: 7 }, { s: at('seam', -6), ...SIDE, yaw: -0.7, ahead: 7 }, { s: m.seam, ...SIDE }],      // (the same lens in the world round the roof's corner: no cut)
     onCam(g, c, cam) { const p = c._ps ?? c.s; if (p < CUT1 && c.s >= CUT1) g.director.cut(); c._ps = c.s;      // (cuts, not a whip round him)
-      if (app.camera.aspect < 1 && c.s >= CUT1) { const k = 1 - smooth((c.s - CUT2) / 9); cam.lookY -= 7.5 * k; cam.dist += 3 * k; } },      // (an upright picture is tall: aimed lower here, at the rat and the man coming over the rail behind him, not at the sky)
+      if (app.camera.aspect < 1 && c.s >= CUT1) { const k = 1 - smooth((c.s - CUT2) / 9); cam.lookY -= 7.5 * k; cam.dist += 3 * k; cam.lookY += ROOFY * smooth((c.s - CUT2 - 5) / 9); } },      // (an upright picture is tall: aimed lower here, at the rat and the man coming over the rail behind him, not at the sky)
     onUpdate(g, c) { wallLens(c); },
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       CL.on = false; CL.vault = -1;
@@ -773,6 +774,7 @@ export function buildAlley(game, X = {}) {
   { const e0 = climb2.enter.bind(climb2); climb2.enter = (...a) => { e0(...a); if (chef.mode === 'wall') { WL.s = climb2.s; AD.dt = 0; chef.update(0, climb2.s); wallLens(climb2); } }; }      // (the first picture too: the rig has just framed it its own way)
   const leap = new RunClip(game, {
     name: 'leap', path: ROOF, speed: SP, s0: m.seamR, s1: m.end, hazards: [gap, grab], noArrow: true,
+    onCam(g, c, cam) { if (app.camera.aspect < 1) cam.lookY += ROOFY; },
     camKeys: [{ s: m.seamR, ...SIDE }, { s: m.p0 - 4, ...CK, dist: CK.dist + 6, height: CK.height + 9, yaw: -0.35, fovH: CK.fovH + 4 }, { s: m.p1 + 3, ...CK, dist: CK.dist + 9, height: CK.height + 6, yaw: -0.6, fovH: CK.fovH + 8 }, { s: m.land + 4, ...CK, dist: CK.dist + 5, height: CK.height + 5, yaw: -0.4 }, { s: m.end, ...CK, dist: CK.dist + 2, height: CK.height + 4, yaw: -0.2 }],
     onEnter(g, c) {
       CL.on = false; CL.vault = -1; const on = chef.mode === 'chase' && chef.path === CP && c.s < m.seamR + 1; setMode('chase'); chef.side = 0.25;      // (the leap is his too: he comes on along his own side of the roof, closing in - straight on from the deck, as he is)
