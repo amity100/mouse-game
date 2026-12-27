@@ -7,6 +7,7 @@ export const handOf = (models) => models;
 export const clothOf = (models) => models;
 
 export function makeCast(models, people = []) {
+  const DARK = 0x37303c;          // (the waiters' trousers: in the pictures nearly black, only the lit planes show)
   const H = (body, o = {}) => { const h = new Human(models, { body, ...o }); people.push(h); return h; };
   return {
     // ---- the kitchen
@@ -25,11 +26,11 @@ export function makeCast(models, people = []) {
     handB: (o) => H('handB', o),            // young, thin, curly, the burnt pan
     handC: (o) => H('porter', { palette: { shirt: 0x8c9a86, vest: 0x4a4038 }, ...o }),
     // ---- waiters
-    waiterA: (o) => H('waiter', o), waiterK: (o) => H('waiterK', o),
-    waiterB: (o) => H('waiter', { head: 'waiterK', palette: { hair: 0x6b4327, brow: 0x5a3820 }, iris: 0x4f7a8f, ...o }), waiterC: (o) => H('waiterT', { palette: { apron: 0x7e2c46, string: 0x7e2c46 }, scale: 0.98, ...o }),      // (the pass: between kitchen and hall)
-    waiterR: (o) => H('waiter', { palette: { vest: 0x562a40, apron: 0x7e2c46, string: 0x7e2c46 }, ...o }),
-    waiterS: (o) => H('waiterK', { palette: { vest: 0x562a40, apron: 0xe2d3b8, string: 0xe2d3b8 }, ...o }),
-    waiterT: (o) => H('waiterT', o),        // the man with the tray: black waves, a moustache, a cream apron
+    waiterA: (o) => H('waiter', { palette: { trousers: DARK }, ...o }), waiterK: (o) => H('waiterK', { palette: { trousers: DARK }, ...o }),
+    waiterB: (o) => H('waiter', { head: 'waiterK', palette: { hair: 0x6b4327, brow: 0x5a3820, trousers: DARK }, iris: 0x4f7a8f, ...o }), waiterC: (o) => H('waiterT', { palette: { apron: 0x7e2c46, string: 0x7e2c46, trousers: DARK }, scale: 0.98, ...o }),      // (the pass: between kitchen and hall)
+    waiterR: (o) => H('waiter', { palette: { vest: 0x562a40, apron: 0x7e2c46, string: 0x7e2c46, trousers: DARK }, ...o }),
+    waiterS: (o) => H('waiterK', { palette: { vest: 0x562a40, apron: 0xe2d3b8, string: 0xe2d3b8, trousers: DARK }, ...o }),
+    waiterT: (o) => H('waiterT', { palette: { trousers: DARK }, ...o }),        // the man with the tray: black waves, a moustache, a cream apron
     waitress: (o) => H('waitress', o),      // aubergine waistcoat and long skirt, a cream apron with a great bow, curls pinned up with a red flower
     // ---- the hall
     lady: (o) => H('lady', o), nonna: (o) => H('nonna', o), gent: (o) => H('gent', o), elder: (o) => H('elder', o), baby: (o) => H('baby', { close: true, ...o }),

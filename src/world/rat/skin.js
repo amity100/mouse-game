@@ -35,7 +35,10 @@ uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWar
 varying vec3 vPbr; varying vec4 vMisc; varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uFlour; float vFlour;
 float ratHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ratHash(i), ratHash(i + vec2(1.0, 0.0)), f.x), mix(ratHash(i + vec2(0.0, 1.0)), ratHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', `${cloth ? '' : `
+// (fur is an edge: a tuft shows where the coat turns away from the eye - over the outline, against the light. One that points at the lens would be a scratch on a clean plane)
+if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPosition))); if (fc > 0.44 + 0.2 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard; }`}
+#include <color_fragment>
  vFlour = vRest.w;
 { float a = vPbr.z - 0.5, b = fract(vPbr.z * 7.31 + 0.17) - 0.5, v = uVary;          // one brush stroke per facet
   float hs = 0.0; ${cloth ? '' : `{ vec3 rn = normalize(cross(dFdx(vRest.xyz), dFdy(vRest.xyz)) + 1e-12), fd = vec3(vRest.x * 0.5, -0.5 - 0.5 * a, -1.0), rt = fd - rn * dot(fd, rn); rt /= max(length(rt), 1e-4); vec2 su = vec2(dot(vRest.xyz, cross(rn, rt)) * 120.0, dot(vRest.xyz, rt) * 11.0 + vPbr.z * 19.0);
@@ -63,6 +66,6 @@ float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl); reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh) * mix(1.0, 1.2, hair);
 }` });
   };
-  m.customProgramCacheKey = () => 'rat4' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat5' + side + gloss + cloth;
   return m;
 }

@@ -68,7 +68,7 @@ def skirt(n, seed, R=7.0, H=10.9):
     na = 132; a = np.arange(na) / na * TAU; rows = []
     for t in np.linspace(0, 1, 7): r = skirt_r(a, t, seed, R); rows.append(np.stack([np.sin(a) * r, np.full(na, H + .02 - t * (H - .42)) + (.09 * np.sin(a * 22) if t == 1 else 0), np.cos(a) * r], -1))
     return cut(sheet(np.stack(rows, 1), True, (0, 0, 0)), n)
-CREAM, DUSK, HEM = 0xf8dcb8, 0xa8746a, 0xc49488          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
+CREAM, DUSK, HEM = 0xfde2ae, 0xb47c60, 0xcf9f82          # the white cloth: in the light, in its own shade, and what is left of both down at the hem
 def white(m, seed, **k): return draped(m, CREAM, DUSK, HEM, 1.6, 10.6, seed, **k)
 def crimson(m, seed): return draped(m, 0xe04658, 0x5c0c28, 0x8a5064, .2, 7.5, seed, wide=.36, tone=.10)
 @thing('rtable')

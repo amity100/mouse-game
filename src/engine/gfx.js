@@ -113,7 +113,7 @@ void main(){
   col += lift * (1.0 - smoothstep(0.0, 0.45, l));            // (new look) colour floated into the deepest shadows: they go teal / violet instead of black
   col = mix(col, flashColor, flash);
   col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
-  if (lutK > 0.0) col = mix(col, texture(tLut, col * (32.0 / 33.0) + 0.5 / 33.0).rgb, lutK);          // the grade (src/engine/grade.js)
+  if (lutK > 0.0) col = mix(col, texture(tLut, (col * vec3(textureSize(tLut, 0) - 1) + 0.5) / vec3(textureSize(tLut, 0))).rgb, lutK);          // the grade (src/engine/grade.js)
   col += (hash(uv * res + fract(time) * 91.7) - 0.5) * grain;
   if (iris.z < 2.0) {
     float r = length((uv - iris.xy) * vec2(asp, 1.0));

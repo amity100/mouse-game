@@ -135,7 +135,7 @@ function skyTex() {
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   const poly = (pts, fill) => { x.fillStyle = fill; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill(); };
   // faceted sky: big translucent shards (the look's painted manner)
-  for (let i = 0; i < 160; i++) { const px = rd() * W, py = rd() * yOf(8), s = 80 + rd() * 220; poly([[px, py], [px + s, py + (rd() - 0.5) * s * 0.5], [px + (rd() - 0.5) * s, py + s * 0.4]], `rgba(${40 + rd() * 50},${70 + rd() * 70},255,0.045)`); }
+  for (let i = 0; i < 160; i++) { const px = rd() * W, py = rd() * yOf(8), s = 80 + rd() * 220; poly([[px, py], [px + s, py + (rd() - 0.5) * s * 0.5], [px + (rd() - 0.5) * s, py + s * 0.4]], `rgba(${40 + rd() * 50},${70 + rd() * 70},255,0.016)`); }
   // stars
   for (let i = 0; i < 2600; i++) { const px = rd() * W, py = rd() * yOf(12), s = rd() < 0.06 ? 2.6 : rd() < 0.3 ? 1.6 : 1.1; x.fillStyle = `rgba(${200 + rd() * 55},${215 + rd() * 40},255,${0.25 + rd() * 0.75 * (1 - py / H)})`; x.fillRect(px, py, s, s); }
   // the moon: high over the end of the alley, a little to the right

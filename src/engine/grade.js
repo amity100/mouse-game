@@ -2,6 +2,7 @@
 // numbers measured on the pictures that set the style (art/ref_*): how dark the darks are, how bright the lights, and which way each brightness leans -
 // wine-red darks, terracotta middle tones, peach lights - while the greens and blues keep their own colour.
 import * as THREE from 'three';
+import * as CUBES from './luts.js';
 
 const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b, clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** a smooth rising curve through points [[x, y]...] (monotone cubic) */
@@ -31,6 +32,9 @@ export function makeLut(p, N = 33) {
     if (F.length) { R = F[0](clamp(R)); G = F[1](clamp(G)); B = F[2](clamp(B)); }
     D[o] = Math.round(clamp(R) * 255); D[o + 1] = Math.round(clamp(G) * 255); D[o + 2] = Math.round(clamp(B) * 255); D[o + 3] = 255;
   }
+  return volume(D, N);
+}
+function volume(D, N) {
   const t = new THREE.Data3DTexture(D, N, N, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 /** what the five pictures have in common (tools: scratch measurement of their brightness bands) */
@@ -48,6 +52,12 @@ LUTS.golden.fin = [[[0, 0], [0.1, 0.09], [0.21, 0.212], [0.34, 0.325], [0.53, 0.
 // the alley at night: the same warm lamps, a cooler dark
 LUTS.moon = { ...LUTS.candle, curve: [[0, 0], [0.09, 0.04], [0.135, 0.09], [0.178, 0.165], [0.225, 0.262], [0.33, 0.43], [0.53, 0.65], [0.74, 0.85], [1, 1]], pull: 0.34, cool: 0.12, coolSat: 0.6, blueCalm: 0, rust: 0.4,
   fin: [[[0, 0], [0.08, 0.08], [0.15, 0.17], [0.35, 0.37], [0.6, 0.62], [1, 1]], [[0, 0], [0.05, 0.02], [0.08, 0.062], [0.12, 0.118], [0.2, 0.215], [0.36, 0.38], [1, 1]], [[0, 0], [0.08, 0.035], [0.11, 0.07], [0.15, 0.125], [0.19, 0.185], [0.3, 0.32], [1, 1]]] };
+/** a grade computed from the pictures themselves (tools/grade/match.py): 17 x 17 x 17 colours, three bytes each */
+function cube(b64) {
+  const s = atob(b64), n = s.length / 3, N = Math.round(Math.cbrt(n)), D = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) D[i * 4 + k] = s.charCodeAt(i * 3 + k); D[i * 4 + 3] = 255; }
+  return volume(D, N);
+}
 const made = {};
-export const lut = (name) => made[name] || (made[name] = makeLut(LUTS[name] || LUTS.golden));
+/** the grade of that name: the one measured on the pictures, or else the one written down above */
+export const lut = (name) => made[name] || (made[name] = CUBES[name] ? cube(CUBES[name]) : makeLut(LUTS[name] || LUTS.golden));
 if (typeof window !== 'undefined') window.__grade = { LUTS, made };          // (for trials: tools/lab)
