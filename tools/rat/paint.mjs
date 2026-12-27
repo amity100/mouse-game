@@ -6,13 +6,19 @@ const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 export const C = {
   steel: [0.485, 0.482, 0.512], slate: [0.378, 0.372, 0.398], deep: [0.292, 0.283, 0.305], dark: [0.236, 0.226, 0.246], black: [0.085, 0.08, 0.105],
-  ash: [0.462, 0.442, 0.446], dusk: [0.366, 0.342, 0.35], sand: [0.6, 0.515, 0.452], cream: [0.88, 0.785, 0.665], white: [0.97, 0.925, 0.86], tip: [0.93, 0.85, 0.74],
+  ash: [0.462, 0.442, 0.446], dusk: [0.366, 0.342, 0.35], sand: [0.6, 0.53, 0.482], cream: [0.85, 0.775, 0.695], white: [0.97, 0.925, 0.86], tip: [0.93, 0.85, 0.74],
   skin: [0.98, 0.55, 0.47], skinLow: [0.8, 0.35, 0.325], skinRed: [0.94, 0.43, 0.38], tail: [0.96, 0.5, 0.455], tailLow: [0.72, 0.275, 0.29], tailBand: [1.0, 0.66, 0.585],
   earOut: [0.97, 0.5, 0.43], earIn: [1.0, 0.56, 0.47], earMid: [0.95, 0.4, 0.33], earDeep: [0.6, 0.145, 0.13], earRim: [1.0, 0.85, 0.72], vein: [0.86, 0.32, 0.275],
   scarf: [0.55, 0.014, 0.11], scarfLit: [0.78, 0.04, 0.12], scarfFold: [0.26, 0.005, 0.06], fly: [0.8, 0.045, 0.06], flyLit: [0.95, 0.125, 0.085], flyFold: [0.5, 0.016, 0.045], nose: [0.98, 0.47, 0.43], tongue: [0.93, 0.42, 0.42], tooth: [1.0, 0.96, 0.83], mouth: [0.32, 0.06, 0.09], lid: [0.3, 0.285, 0.32], lash: [0.06, 0.05, 0.07],
 };
 const spot = (p, c, r) => { const d = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return ss(1.25, 0.6, d); };
 
+/** how much a place is SOFT FUR (1) rather than broad planes (0): breast, belly, throat, the inside of the arms and the cheeks are fur, rump and back are planes (art/targets/p1, p2, p4) */
+export const softBody = (p, n) => cl(Math.max(ss(0.1, -0.5, n[1]) * ss(-0.62, -0.4, p[2]), ss(0.0, 0.22, p[2]) * ss(0.66, 0.5, p[1]), 0.45 * ss(-0.12, 0.12, p[2])));
+export const softHead = (h, n) => cl(0.42 + 0.58 * Math.max(ss(0.03, -0.04, h[1]), ss(0.0, -0.1, h[2]), 0.7 * ss(0.17, 0.22, h[2])) - 0.12 * ss(0.5, 0.9, n[1]));
+/** fur is painted wet in wet: the luck of the single plane counts for little there */
+export const calm = (r, k) => [r[0] + (0.5 - r[0]) * k, r[1] + (0.5 - r[1]) * k];
+export const FURV = (k) => 0.46 + 0.32 * k;          // (into the `fur` of a corner; blades have 1)
 /** the coat of the trunk. p: rest position, n: normal of the plane, r: [0..1, 0..1] the plane's own luck */
 export function coat(p, n, r) {
   const x = Math.abs(p[0]), y = p[1], z = p[2], sx = p[0] < 0 ? -1 : 1, nx = n[0] * sx;

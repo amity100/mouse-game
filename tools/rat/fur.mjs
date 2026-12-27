@@ -4,7 +4,7 @@
 // hardly sees it, at the edge it makes the outline ragged and catches the rim light. Plus a few flat STROKES on the coat: dashes of paint.
 import { norm3, cross3, dot3 } from './planes.mjs';
 import { sub, add, rng } from './parts.mjs';
-import { C, mix, coat, luck } from './paint.mjs';
+import { C, mix, coat, luck, softBody } from './paint.mjs';
 import { mPoint } from '../sculpt/sdf.mjs';
 import { TAIL } from './rig.mjs';
 const LIGHT_COAT = 0.5;
@@ -35,6 +35,11 @@ export function fin(S, { p, n, d, L, W, lift, c0, c1, w, tone = 0.5, thin = 0.75
   const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), at = (a, h) => add(add(p, t, a * L), n, h), c = (q, k) => ({ p: q, n, c: mix(c0, c1, k), w, ao: 1, ...FUR, thin: thin * k });
   const r0 = c(at(-0.06, -0.45 * W), 0.1), r1 = c(at(0.1, 0.55 * W), 0.35), m0 = c(at(0.5, lift * 0.34 * L - 0.12 * W), 0.55), m1 = c(at(0.56, lift * 0.5 * L + 0.4 * W), 0.8), T = c(add(at(1, lift * 0.62 * L), [0, -drop * L, 0]), 1);
   for (const [k, q] of [[0, [r0, m0, r1]], [0.1, [r1, m0, m1]], [-0.1, [m0, T, m1]]]) { S.poly(q, { tone: cl(tone + k), n }); S.poly([q[0], q[2], q[1]], { tone: cl(tone + k), n: n.map((x) => -x), keep: true }); }
+}
+/** a hair of the soft coat: one thin blade standing on edge, both its sides. Only the ones on the outline are ever seen (src/world/rat/skin.js), and there they make a fine bright fringe */
+export function hair(S, { p, n, d, L, W, lift, c0, c1, w, tone = 0.5, thin = 0.7 }) {
+  const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), at = (a, h) => add(add(p, t, a * L), n, h), c = (q, k) => ({ p: q, n, c: mix(c0, c1, k), w, ao: 1, ...FUR, thin: thin * k });
+  const q = [c(at(-0.05, -0.5 * W), 0.05), c(at(1, lift * L), 1), c(at(0.16, 0.6 * W), 0.3)]; S.poly(q, { tone, n }); S.poly([q[0], q[2], q[1]], { tone, n: n.map((x) => -x), keep: true });
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
@@ -92,11 +97,18 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
     const c = coatAt(t), f = flow(t.n), sd = norm3(cross3(f, t.n)), rump = cl((-0.38 - t.p[2]) / 0.12) * cl((0.66 - t.p[1]) / 0.1), L = lerp(R.r(0.04, 0.072), R.r(0.09, 0.16), rump * (R() < 0.6 ? 1 : 0.3)) * (lo ? 1.2 : 1), k = lo ? 1 : R() < 0.55 ? 3 : 2; if (under(add(t.p, f, L * 0.35), 0.03)) continue;
     for (let i = 0; i < k; i++) {
       const s = i ? (i & 1 ? 1 : -1) : 0, q = i ? R.r(0.55, 0.85) : 1, x = R() + 0.25 * rump, pale = x > 0.85;
-      fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.04, 0.03) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.011, 0.02) * fat * (i ? 0.8 : 1), lift: R.r(0.1, 0.27), c0: c, c1: pale ? mix(C.sand, C.cream, R() * 0.7) : x < 0.5 ? lift(c, 0.55, C.steel) : mix(c, C.ash, 0.8), thin: pale ? R.r(0.45, 0.75) : 0.22, tone: R() });
+      fin(S, { p: add(add(t.p, sd, s * R.r(0.008, 0.02)), f, i ? R.r(-0.04, 0.03) : 0), n: t.n, w: t.w, d: add(f, sd, s * R.r(0.05, 0.22) + R.r(-0.06, 0.06)), L: L * q, W: R.r(0.011, 0.02) * fat * (i ? 0.8 : 1), lift: rump > 0.4 ? R.r(0.1, 0.27) : R.r(0.04, 0.2), c0: c, c1: pale ? mix(C.sand, C.cream, R() * 0.7) : x < 0.5 ? lift(c, 0.55, C.steel) : mix(c, C.ash, 0.8), thin: pale ? R.r(0.45, 0.75) : 0.22, tone: R() });
     }
   }
   // ---- belly and breast: cream locks lying along the body, over each other like tiles (upright they hang down, on all fours they point backwards)
-  run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 24, 0.062), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
+  run(scatter(body, (p, n) => box(Math.abs(p[0]), -0.1, 0.15, 0.04) * box(p[2], -0.4, 0.3) * box(n[1], -1.2, -0.35, 0.1), 8, 0.1), (t) => { const L = R.r(0.085, 0.125), l = R(); return { d: lay(t.n, [t.p[0] * 0.8, -0.1, -1], 0.035, 0.06), L, W: R.r(0.015, 0.02), c0: mix(coatAt(t), C.cream, 0.5), c1: l < 0.45 ? C.white : l < 0.75 ? C.cream : C.sand, bend: [0, -0.05 * L, 0], thin: 0.4, fan: 0.22 }; }, 3);
+  // ---- the soft fur: a dense fringe of fine short hairs, three to a root, wherever he is not planes
+  { const fuzz = (list, f, len, c1of) => { for (const t of list) { const d = f(t), sd = norm3(cross3(norm3(d), t.n)), c = coatAt(t); if (under(add(t.p, norm3(d), 0.03), 0.03)) continue;
+      for (let i = 0; i < (lo ? 1 : 3); i++) hair(S, { p: add(add(t.p, sd, (i - 1) * 0.013 * R.r(0.5, 1.4)), norm3(d), R.r(-0.02, 0.02)), n: t.n, w: t.w, d: add(norm3(d), sd, R.r(-0.22, 0.22)), L: R.r(len[0], len[1]) * (lo ? 1.25 : 1), W: R.r(0.0065, 0.0105) * fat, lift: R.r(0.16, 0.42), c0: c, c1: c1of(t, c), thin: R.r(0.45, 0.8), tone: R() }); } };
+    const pale = (t, c) => mix(c, R() < 0.6 ? C.cream : C.white, 0.45 + 0.45 * R());
+    fuzz(scatter(body, (p, n) => softBody(p, n) > 0.55 && p[2] > -0.5 ? 1 : 0, 150, 0.036), (t) => { const u = cl(-t.n[1]); return [t.n[0] * 0.15, -0.75 * (1 - u) - 0.05, -0.55 - 0.45 * u]; }, [0.045, 0.085], pale);
+    for (const s of [1, -1]) fuzz(scatter(arm, (p) => (p[0] * s > 0 ? 1 : 1) * box(p[1], 0.1, 0.42), 26, 0.036, s), (t) => [0, -0.85, -0.5], [0.032, 0.06], pale);
+    fuzz(scatter(head, (p, n) => { const h = toHead(p); return h[2] < 0.19 && (h[1] < 0.0 || h[2] < -0.02) ? 1 : 0; }, 64, 0.032), (t) => [t.n[0] * 0.3, -0.45, -1], [0.035, 0.065], pale); }
   // ---- where the cream of the belly runs out into the blue of the flank: a ragged border from the armpit to the thigh
   for (const s of [1, -1]) run([[0.15, 0.27, 0.16], [0.165, 0.24, 0.1], [0.172, 0.22, 0.05], [0.178, 0.2, -0.01], [0.17, 0.33, 0.02], [0.16, 0.36, 0.13]].map(([x, y, z]) => spot(body, [s * x, y, z])), (t) => { const L = R.r(0.08, 0.115); return { d: lay(t.n, [0, 0.2, -1], 0.03, 0.05), L, W: 0.0145, c0: mix(coatAt(t), C.sand, 0.35), c1: mix(C.sand, C.ash, 0.25 + 0.6 * R()), thin: 0.3, fan: 0.26 }; }, 3);
   // ---- the mane: from the back of the skull down to the scarf
@@ -115,7 +127,7 @@ export function tufts(S, { body, arm, mirrorW, head, wOf, toHead, rows = [], lo 
     cuff(E, -0.074, 0.031, 13, mix(C.sand, C.cream, 0.62), C.cream, 0.018, 0.046, 'el'); cuff(K, -0.194, 0.036, 15, C.deep, mix(C.deep, C.ash, 0.6), 0.04, 0.06, 'knee');
   }
   // ---- the collar of fur round the root of the tail
-  { const M = S.rig.world('tail0'), k = lo ? 7 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.16; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, -0.03]), n, d: [n[0] * -0.1, n[1] * -0.1, -1], L: R.r(0.1, 0.17) * (1 + 0.25 * n[1]), W: R.r(0.02, 0.025) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? mix(C.slate, C.deep, 0.5) : C.dark, w: { hips: 0.4, tail0: 0.6 }, tone: R(), thin: 0, flat: 0.3, fur: 0.5, nl: norm3([n[0] * 0.5, n[1] * 0.5 + 0.25, -1]) }); } }
+  { const M = S.rig.world('tail0'), k = lo ? 7 : 13; for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2, n = [Math.sin(a), Math.cos(a), 0], r = TAIL.r0 * 1.16; blade(S, { p: mPoint(M, [n[0] * r, n[1] * r, -0.03]), n, d: [n[0] * -0.1, n[1] * -0.1, -1], L: R.r(0.1, 0.17) * (1 + 0.25 * n[1]), W: R.r(0.02, 0.025) * fat, c0: Math.cos(a) > 0 ? C.slate : C.dark, c1: Math.cos(a) > 0 ? mix(C.slate, C.deep, 0.5) : C.dark, w: { hips: 0.4, tail0: 0.6 }, tone: R(), thin: 0, flat: 0.3, fur: 0.44, nl: norm3([n[0] * 0.5, n[1] * 0.5 + 0.25, -1]) }); } }
   // ---- dashes: flat strokes of a slightly lighter or darker paint, along the flow of the coat
   if (!lo) {
     S.name('strokes');

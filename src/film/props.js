@@ -51,25 +51,7 @@ export function sackLying(b, x, y, z, { s = 1, ry = 0, color = 0xd9cfb4 } = {}) 
 
 /** THE TUNA: as long as a man is tall, along x (its head at -x), its middle at the origin */
 export const TUNA = { len: 21, ry: 2.7 };
-export function tuna(b) {
-  const R = [[-10.4, 0, 0, 0.1], [-10.2, 0.42, 0.5, 0.05], [-9.3, 1.0, 1.15, 0], [-7.8, 1.55, 1.95, 0], [-5.6, 1.95, 2.5, 0.02], [-3.0, 2.12, 2.72, 0.05], [-0.4, 2.0, 2.6, 0.05], [2.2, 1.65, 2.15, 0.05], [4.6, 1.12, 1.45, 0.05], [6.6, 0.58, 0.78, 0.05], [8.0, 0.3, 0.42, 0.05], [8.9, 0.34, 0.34, 0.05]];
-  b.push([0, 0, 0], [0, H2, 0]);      // (the loft runs along z: turned onto x, head at -x)
-  loft(b, R.map(([x, w, h, y]) => ({ z: x, rx: w, ry: h, ryb: h * 0.96, y })), 10, (a, u) => { const c = Math.cos(a); return c > 0.55 ? 0x1f3050 : c > 0.05 ? 0x3d5f86 : c > -0.45 ? 0x9db2c2 : 0xdfe3e2; }, { rough: 0.22, metal: 0.25, tone: 0.2 });
-  // gill cover, mouth, eyes
-  for (const s of [-1, 1]) {
-    b.fadd(F.tris([[s * 1.62, 1.35, -7.0], [s * 2.02, 0.1, -6.5], [s * 1.6, -1.5, -7.0], [s * 1.62, 1.35, -7.0], [s * 1.6, -1.5, -7.0], [s * 1.5, 0, -7.6]].map((p, i, A) => (s > 0 ? p : A[i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i]))), { color: 0x54718e, rough: 0.25, metal: 0.25, tone: 0.1 });
-    b.fadd(F.ico(0.52, 1), { pos: [s * 1.12, 0.55, -8.55], scale: [0.55, 1, 1], color: 0xf0e8c8, rough: 0.12, tone: 0.04 }); b.fadd(F.ico(0.32, 1), { pos: [s * 1.36, 0.55, -8.6], scale: [0.5, 1, 1], color: 0x0b0b10, rough: 0.06, tone: 0.02 }); b.fadd(F.ico(0.09, 0), { pos: [s * 1.5, 0.7, -8.68], color: 0xffffff, rough: 0.1, tone: 0 });
-    // the long pectoral fin
-    b.fadd(F.tris(s > 0 ? [[1.95, -0.3, -5.4], [2.5, -0.9, -1.2], [1.95, -1.0, -4.7]] : [[-1.95, -0.3, -5.4], [-1.95, -1.0, -4.7], [-2.5, -0.9, -1.2]]), { color: 0x24344e, rough: 0.4, tone: 0.1 });
-    b.fadd(F.tris(s < 0 ? [[1.95, -0.3, -5.4], [2.5, -0.9, -1.2], [1.95, -1.0, -4.7]].map(([x, y, z]) => [-x + 0.06, y, z]) : [[-1.95, -0.3, -5.4], [-1.95, -1.0, -4.7], [-2.5, -0.9, -1.2]].map(([x, y, z]) => [-x - 0.06, y, z])), { color: 0x24344e, rough: 0.4, tone: 0.1 });
-  }
-  b.fadd(F.cone(0.62, 1.1, 5), { pos: [0, -0.42, -10.0], rot: [-H2 + 0.5, 0, 0], scale: [1, 1, 0.45], color: 0x7d2b2b, rough: 0.5, tone: 0.1 });
-  const fin = (pts, col) => { const [A, B, D] = pts, w = 0.12; b.fadd(F.tris([[w, ...A], [w, ...B], [w, ...D], [-w, ...A], [-w, ...D], [-w, ...B]].map(([x, y, z]) => [x, y, z])), { color: col, rough: 0.4, tone: 0.12 }); };
-  fin([[2.5, -2.8], [4.7, -0.7], [2.5, 0.2]], 0x24344e); fin([[2.35, 0.9], [4.9, 2.6], [2.1, 2.2]], 0xe2b52a); fin([[-2.0, 1.4], [-2.1, 2.6], [-4.3, 3.2]], 0xe2b52a);
-  for (let i = 0; i < 5; i++) { const z = 3.4 + i * 0.95, h = lerp(1.75, 0.55, i / 4); fin([[h, z], [h + 0.62, z + 0.62], [h - 0.1, z + 0.5]], 0xf0c83a); fin([[-h, z], [-h + 0.1, z + 0.5], [-h - 0.62, z + 0.62]], 0xf0c83a); }
-  fin([[0.05, 8.3], [4.1, 10.6], [0.05, 9.4]], 0x24344e); fin([[0.05, 8.3], [0.05, 9.4], [-4.1, 10.6]], 0x24344e);
-  b.pop();
-}
+export function tuna(b) { b.put('tuna', { seed: 3 }); }          // (its head at -x)
 
 // ---- the same things as bodies that fall (debris.js)
 const steel = { metal: 1, rough: 0.26, tone: 0.16 };

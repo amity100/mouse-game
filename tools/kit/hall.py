@@ -6,7 +6,7 @@ VEL, VEL2 = 0x480c1e, 0x801c36
 def gilt(m, c=0xa8701c, c2=0xf4c25a, **k): return P(m, 'copper', c, c2, tone=.22, hue=.35, soft=.14, r=.30, metal=1, **k)
 def walnut(m, c=0x34160c, c2=0x8a4a2a, **k): return P(m, 'wood', c, c2, tone=k.pop('tone', .16), soft=.2, r=.34, uv=k.pop('uv', 'up'), **k)
 def velvet(m, c=VEL, c2=VEL2, **k): return P(m, 'cloth', c, c2, tone=k.pop('tone', .13), soft=k.pop('soft', .24), hue=.6, r=.82, **k)
-def silver(m, c=0x8e94a4, c2=0xe6eaf2, **k): return P(m, 'copper', c, c2, tone=.2, hue=.25, soft=.1, r=.2, metal=1, uv='round', **k)
+def silver(m, c=0x8e94a4, c2=0xe6eaf2, tone=.2, **k): return P(m, 'copper', c, c2, tone=tone, hue=.25, soft=.1, r=.2, metal=1, uv='round', **k)
 def sheet(G, wrap=False, out=None):
     """a surface through a grid of points (nu, nv, 3), turned so that it looks away from `out` (a point) or up"""
     G = A(G, float); nu, nv = G.shape[:2]; v = G.reshape(-1, 3); f = quads(nu, nv, wrap); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); d = v[f].mean(1) - (A(out, float) if out is not None else [0, -1e4, 0]); return (v, f if (n * d).sum() > 0 else f[:, ::-1])
@@ -186,11 +186,11 @@ def cloche():
     a = np.linspace(0, TAU, 21); return [silver(cut(lathe([(0, 0), (2.9, 0), (3.3, .22), (3.34, .34), (3.1, .3), (2.8, .16), (0, .16)], 24), 130), 0x7a8090, 0xc8ced8), silver(cut(lathe([(2.55, .2), (2.62, .34), (2.5, 1.1), (2.05, 2.15), (1.25, 2.95), (.45, 3.3), (0, 3.34)], 26, 18), 170, .015, 1.2, 4), 0x767c8c, 0xf2f4fa), silver(tube([(np.sin(q) * 2.62, .3, np.cos(q) * 2.62) for q in a], .09, 4, close=False), ao=0), silver(move(cut(lathe([(0, 0), (.3, 0), (.16, .22), (.4, .5), (.34, .78), (0, .9)], 10), 50), (0, 3.3, 0)))]
 @thing('salver')
 def salver():
-    """the silver tray he rides on, seen from close by: a bed of turned metal (every sector leans a little, so each mirrors another piece of the room), two engraved rings, a beaded rim, two handles. 5 across, its bed at y .2"""
-    n = 26; rs = np.random.default_rng(4); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.008, .03, n); v, f = lathe([(0, .02), (1.9, .02), (2.2, .07), (2.44, .36), (2.5, .46), (2.42, .52), (2.34, .44), (2.14, .2), (1.6, .2), (1.5, .2), (.74, .2), (.64, .2), (0, .2)], n)
+    """the silver tray he rides on, seen from close by: a bed of turned metal (it leans a breath this way and that, so that the light lies on it in two broad fans, as on every turned disc), two engraved rings, a beaded rim, two handles. 5 across, its bed at y .2"""
+    n = 28; H = .011 * np.sin(np.arange(n) / n * TAU * 2 + .6) + .003 * np.sin(np.arange(n) / n * TAU * 5); v, f = lathe([(0, .02), (1.9, .02), (2.2, .07), (2.44, .36), (2.5, .46), (2.42, .52), (2.34, .44), (2.14, .2), (1.6, .2), (1.5, .2), (.74, .2), (.64, .2), (0, .2)], n)
     r = np.hypot(v[:, 0], v[:, 2]); k = np.round(np.arctan2(v[:, 0], v[:, 2]) / TAU * n).astype(int) % n; up = (v[:, 1] > .15) & (r < 2.4); v = v.copy(); v[:, 1] += np.where(up, H[k] * r / 2.14, 0); q = v[f].mean(1); rr = np.hypot(q[:, 0], q[:, 2]); top = q[:, 1] > .13; ring_ = top & (((rr > 1.5) & (rr < 1.6)) | ((rr > .64) & (rr < .74))); bed = top & ~ring_
     b = 40; bead = tube([(np.sin(t) * 2.46, .5, np.cos(t) * 2.46) for t in np.linspace(0, TAU, b + 1)], [.105 if i % 2 else .06 for i in range(b + 1)], 4, close=False)
-    return [silver((v, f[bed]), 0xb4bac8, 0xd8dee8, flat=True, ao=.3), silver((v, f[ring_]), 0x3c3e48, 0x50525e, ao=0), silver((v, f[~top]), 0x6a707e, 0x9aa0ae, flat=True), silver(bead, 0xd0d6e2, 0xf6f8ff, ao=0)] + [silver(tube(spline([(s * 2.36, .46, -.66), (s * 2.78, .62, -.5), (s * 3.02, .68, 0), (s * 2.78, .62, .5), (s * 2.36, .46, .66)], 9), .115, 5), 0xa0a6b4, 0xe6eaf4, ao=.2) for s in (-1, 1)]
+    return [silver((v, f[bed]), 0xa8a4a8, 0xccc4c0, tone=.03, flat=True, ao=.3), silver((v, f[ring_]), 0x4a4244, 0x5c5250, tone=.05, ao=0), silver((v, f[~top]), 0x787476, 0xa8a098, tone=.05), silver(bead, 0xd8d0c8, 0xfaf0e2, tone=.1, ao=0)] + [silver(tube(spline([(s * 2.36, .46, -.66), (s * 2.78, .62, -.5), (s * 3.02, .68, 0), (s * 2.78, .62, .5), (s * 2.36, .46, .66)], 9), .115, 5), 0xa8a29c, 0xeae0d4, tone=.08, ao=.2) for s in (-1, 1)]
 @thing('steelpot')
 def steelpot():
     """a cook's big steel pot, as large as 'pot': upright polished panels, a turned bottom, a rolled rim, welded handles"""

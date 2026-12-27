@@ -170,19 +170,22 @@ def jar():
 def crock():
     """a jar with a cloth tied over it"""
     top = cut((lambda m: (m[0] * np.stack([1 + .09 * np.sin(np.arctan2(m[0][:, 0], m[0][:, 2]) * 9) * ss(2.5, 2.1, m[0][:, 1]), np.ones(len(m[0])), 1 + .09 * np.sin(np.arctan2(m[0][:, 0], m[0][:, 2]) * 9) * ss(2.5, 2.1, m[0][:, 1])], -1), m[1]))(lathe([(1.1, 1.95), (.95, 2.2), (.78, 2.42), (.82, 2.62), (.6, 2.78), (0, 2.82)], 36, 14)), 110); return [P(cut(lathe([(0, 0), (.86, 0), (1.02, .2), (1.1, 1.0), (1.0, 1.9), (.74, 2.3), (.7, 2.5)], 22, 18), 100, .018, 1.4, 26), 'glaze', 0xffffff, tone=.12, r=.22, uv='round', tag='body'), P(top, 'cloth', 0xb8302a, 0xd84a38, tone=.14, r=.9), P(tube([(np.sin(a) * .8, 2.42, np.cos(a) * .8) for a in np.linspace(0, TAU, 13)], .07, 4, close=False), 'sack', 0xd8c090, r=.9)]
+def ware(r, lower=False, seg=15):
+    """a plate as thrown on the wheel: a foot, a hollow, a lip that catches the light. lower: one that stands under others in a stack (what nobody sees is left out)"""
+    return lathe([(r * .6, .02), (r * .965, .25), (r, .33)] if lower else [(r * .6, .02), (r * .965, .25), (r, .33), (r * .92, .35), (r * .64, .14), (0, .11)], seg)
 def plate(r=2.0, seed=0, n=66): return cut(lathe([(0, .0), (r * .55, .0), (r * .62, .05), (r * .98, .27), (r, .33), (r * .95, .35), (r * .62, .13), (r * .5, .1), (0, .1)], 26, 0), n, 0, 1, seed)
 @thing('plates')
 def plates():
     """a stack of eight"""
     rs = np.random.default_rng(3); o = []
-    for i in range(8): o.append(P(move(plate(2.0 * (1 - .012 * i), i, 74 if i == 7 else 46), (rs.normal(0, .05), i * .27, rs.normal(0, .05)), (0, rs.random() * 6, 0)), 'glaze', [0xf2e8d8, 0xe9dcc6, 0xf4ece0, 0xdfe2de][i % 4], tone=.07, r=.2, uv='round', ao=.35))
+    for i in range(8): o.append(P(move(ware(2.0 * (1 - .012 * i), i < 7), (rs.normal(0, .05), i * .27, rs.normal(0, .05)), (0, rs.random() * 6, 0)), 'glaze', [0xf2e8d8, 0xe9dcc6, 0xf4ece0, 0xe6dccc][i % 4], tone=.03, soft=.7, r=.2, uv='round', ao=.35))
     return o
 @thing('plates4')
-def plates4(): return [P(move(plate(2.0, i, 74 if i == 3 else 46), (.05 * np.sin(i * 2), i * .27, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xdfe2de, 0xf4ece0][i], tone=.07, r=.2, uv='round', ao=.35) for i in range(4)]
+def plates4(): return [P(move(ware(2.0, i < 3), (.05 * np.sin(i * 2), i * .27, .05 * np.cos(i * 3)), (0, i * 1.7, 0)), 'glaze', [0xe9dcc6, 0xf2e8d8, 0xe6dccc, 0xf4ece0][i], tone=.03, soft=.7, r=.2, uv='round', ao=.35) for i in range(4)]
 @thing('plate')
 def plate1(): return [P(plate(2.0, 1, 100), 'glaze', 0xf4ecde, tone=.06, r=.18, uv='round', ao=.25), P(tube([(np.sin(a) * 1.72, .27, np.cos(a) * 1.72) for a in np.linspace(0, TAU, 27)], .07, 3, close=False, flat=.5), 'glaze', 0x2f5f9a, tone=.12, r=.2, ao=0)]
 @thing('bowl')
-def bowl(): return [P(cut(lathe([(0, 0), (.9, 0), (1.0, .14), (1.8, .8), (2.1, 1.5), (2.2, 1.56), (2.08, 1.6), (1.72, .92), (.9, .3), (0, .24)], 28, 26), 170, .015, 1.2, 28), 'glaze', 0xd8c6a2, 0xf0e6d2, tone=.08, r=.2, uv='round')]
+def bowl(): return [P(lathe([(.9, 0), (1.0, .14), (1.55, .52), (1.95, 1.05), (2.12, 1.5), (2.2, 1.56), (2.08, 1.6), (1.6, .78), (0, .24)], 15), 'glaze', 0xd8c6a2, 0xf0e6d2, tone=.03, soft=.7, r=.2, uv='round')]
 @thing('cup')
 def cup(): return [P(cut(lathe([(0, 0), (.42, 0), (.5, .1), (.72, .7), (.74, 1.0), (.66, 1.0), (.6, .6), (.4, .16), (0, .14)], 16, 16), 80), 'glaze', 0xf2e8d8, tone=.08, r=.2), P(tube(spline([(.66, .8, 0), (1.05, .8, 0), (1.02, .42, 0), (.62, .3, 0)], 7), .07, 4), 'glaze', 0xf2e8d8, r=.2)]
 @thing('winecup')
@@ -610,6 +613,54 @@ def foam():
 @thing('ham')
 def ham(): v, f = ball(1, (1, 1, 1), 30); t = v[:, 1]; k = np.interp(t, [-1, -.4, .3, .75, 1], [1, 1.25, .95, .52, .5]); v = np.stack([v[:, 0] * 1.5 * k, t * 3.4 - 4.2, v[:, 2] * 1.2 * k], -1); m = cut((v, f), 180, .05, .9, 78); q = m[0][m[1]]; col = mix(0xa84a30, 0x6a2c1c, noise(q.reshape(-1, 3), .9, 3).reshape(-1, 3) * .5 + .5); col = col + (lin(0xe8c89a) - col) * ss(.2, .6, noise(q.reshape(-1, 3), .7, 8).reshape(-1, 3))[..., None]; return [P(m, 'skin', 0xffffff, tone=.1, r=.4, col=col), P(join([tube([(0, 0, 0), (0, -1.1, 0)], .08, 4), tube([(np.sin(a) * .8, -1.35, np.cos(a) * .66) for a in np.linspace(0, TAU, 11)], .1, 4, close=False)]), 'sack', 0xd0b480, r=.9, ao=0)]
 
+# ------------------------------------------------------------------------------------------------------------------------- the day's tuna
+@thing('tuna')
+def tuna():
+    """a yellowfin tuna, 21 long, its head at -x: a torpedo of a body, ink blue above, silver below, a line of old gold where they meet; the head a shell of its own (its edge is the gill), a mouth that hangs open, a big eye, sickle fins and the small yellow ones before the tail"""
+    R = spline([(-10.4, .02, .02, .1), (-10.15, .45, .5, .06), (-9.3, 1.0, 1.15, 0), (-7.8, 1.55, 1.95, 0), (-5.6, 1.95, 2.5, .02), (-3.0, 2.12, 2.72, .05), (-.4, 2.0, 2.6, .05), (2.2, 1.65, 2.15, .05), (4.6, 1.12, 1.45, .05), (6.6, .58, .78, .05), (8.0, .32, .42, .05), (9.0, .16, .5, .05)], 72)
+    def at(x, a, out=0.0):
+        """a point of the skin: x along the fish, a: the angle from the top (+ = the side of +z)"""
+        x = np.asarray(x, float); w, h, y = [np.interp(x, R[:, 0], R[:, k]) for k in (1, 2, 3)]; w, h = w + out, h + out; return np.stack([x, y + np.cos(a) * h, np.sin(a) * w], -1)
+    def shell(x0, x1, a0, a1, n, amp, seed, out=0.0, nu=46, na=24):
+        """a piece of the skin; x0, x1, a0, a1: numbers, or functions of the angle / of x"""
+        U, W = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, na), indexing='ij'); A0 = a0 + (a1 - a0) * W; lo = x0(A0) if callable(x0) else x0; hi = x1(A0) if callable(x1) else x1; X = lo + (hi - lo) * U; G = at(X, A0, out); v, f = G.reshape(-1, 3), quads(nu, na)
+        v, f = weld(v, f, 1e-4); q = v[f]; nn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); m = q.mean(1); s = (nn[:, 1] * m[:, 1] + nn[:, 2] * m[:, 2]).sum(); f = f if s > 0 else f[:, ::-1]; return cut((v, f), n, amp, .7, seed)
+    INK, DEEP, STEEL, GOLD, SILV, BELLY = lin(0x1c2c4c), lin(0x0d1526), lin(0x456293), lin(0xa8874e), lin(0x80828f), lin(0xc4bcb8)
+    def height(v): return (v[..., 1] - np.interp(v[..., 0], R[:, 0], R[:, 3])) / np.maximum(np.interp(v[..., 0], R[:, 0], R[:, 2]), .1)
+    def paint(m, back):
+        t = m[0][m[1]]; h = height(t); n = noise(t.reshape(-1, 3), .9, 3).reshape(h.shape); q = ss(.35, .95, h)[..., None]; dark = STEEL * (1 - q) + INK * q; q = ss(.82, 1.0, h)[..., None]; dark = (dark * (1 - q) + DEEP * q) * (1 + .35 * n[..., None])
+        q = ss(-.95, -.1, h)[..., None]; pale = BELLY * (1 - q) + SILV * q; q = (ss(.16, .34, h + .05 * n) * .75)[..., None]; pale = pale * (1 - q) + GOLD * q; return dark if back else pale * (1 + .16 * n[..., None])
+    gill = lambda a: -6.75 - .75 * np.cos(a * 1.0 - .5 * np.sign(a) - .9 * np.sign(a)) ** 2 + .55 * np.abs(np.sin(a))            # (where the head's shell ends: a crescent)
+    o = []; line = 1.08                                                                                                         # (the angle where the blue ends)
+    def piece(m, back, **k): o.append(P(m, 'skin', 0xffffff, tone=.2, soft=.1, hue=.5, r=.24, uv='x', col=paint(m, back), **k))
+    wave = .05
+    piece(shell(-7.6, 9.0, -line, line, 130, .05, 1, .06, 50, 22), True)
+    for s in (-1, 1): piece(shell(-7.6, 9.0, s * (line - .12), s * PI, 104, .05, 4 + s, 0, 50, 18), False)
+    piece(shell(-10.4, gill, -line * .98, line * .98, 64, .03, 9, .13, 22, 22), True)
+    for s in (-1, 1): piece(shell(-10.05, gill, s * (line * .98 - .1), s * PI * .8, 48, .03, 11 + s, .11, 20, 16), False)
+    # the lower jaw: it hangs; the dark of the mouth between
+    jaw = [(-9.95, -.98, 0), (-9.7, -1.1, 0), (-9.1, -1.3, 0), (-8.3, -1.62, 0), (-7.4, -1.86, 0)]
+    m = cut(tube(spline(jaw, 14), np.interp(np.linspace(0, 1, 14), [0, .12, .5, 1], [.1, .32, .5, .46]), 10, flat=.8, side=(0, 0, 1)), 54, .015, 1, 2); o.append(P(m, 'skin', 0xffffff, tone=.12, soft=.1, hue=.5, r=.24, uv='x', col=paint(m, False)))
+    o.append(P(cut(tube([(-10.0, -.52, 0), (-9.4, -.78, 0), (-8.3, -1.0, 0)], [.12, .66, .4], 8, flat=.6, side=(0, 0, 1)), 26), 'plain', 0x4a1216, 0x6d1f20, tone=.12, r=.4))
+    for s in (-1, 1):
+        # the eye: an iris of old gold round a big pupil, a glint; the dark slit behind the gill
+        c = at(-9.0, s * 1.22, .1); n = nrm(A([-.25, .12, s * 1.0])); disc = lambda r, h, seg, d: (aim(lathe([(0, 0), (r, 0), (r * .92, h), (0, h * 1.35)], seg)[0], n) + c + n * d, lathe([(0, 0), (r, 0), (r * .92, h), (0, h * 1.35)], seg)[1])
+        o.append(P(disc(.47, .1, 9, -.06), 'plain', 0x2a2c3a, tone=.05, r=.3, ao=0)); o.append(P(disc(.4, .14, 9, -.04), 'plain', 0xb9a26a, 0xe4d2a0, tone=.12, r=.14, ao=0)); o.append(P(disc(.25, .2, 8, -.02), 'plain', 0x07070b, tone=.02, r=.05, ao=0)); o.append(P(move(ball(.06, seg=6), c + n * .24 + A([-.08, .1, 0])), 'plain', 0xffffff, tone=0, r=.1, ao=0, e=.5))
+    def fin(a0, a1, tip, sweep, z, w, c, c2, n=6, k=4, lean=0.0, seed=0):
+        """a sickle of skin over its bones: from its root (a0 in front, a1 behind) out to the tip, both edges bent back by `sweep`; z: which side it stands on, w: how thick, lean: how far the tip leans to that side"""
+        a0, a1, tip = A(a0, float), A(a1, float), A(tip, float); t = np.linspace(0, 1, n)[:, None]; L = a0 + (tip - a0) * t + A([-sweep, 0]) * (t * (1 - t)) * 1.6; T = a1 + (tip - a1) * t + A([-sweep, 0]) * (t * (1 - t)) * 3.0; u = np.linspace(0, 1, k)[None, :, None]; G = L[:, None] * (1 - u) + T[:, None] * u
+        rib = (np.arange(k) % 2 * 2 - 1)[None, :] * w * .5 * (1 - t); th = w * (1 - .8 * t) * (1 - .6 * np.abs(u[..., 0] * 2 - 1)); S = []
+        for s in (-1, 1): q = np.concatenate([G, (z + lean * t + rib + s * th)[..., None]], -1); v, f = q.reshape(-1, 3), quads(n, k); nz = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2].sum(); S.append((v, f if nz * s > 0 else f[:, ::-1]))
+        m = weld(*join(S)); y = m[0][m[1]]; d = np.linalg.norm(y[..., :2] - (a0 + a1) / 2, axis=-1) / np.linalg.norm(tip - (a0 + a1) / 2); q = ss(.1, .9, d)[..., None]; o.append(P(m, 'skin', 0xffffff, tone=.16, soft=.12, hue=.5, r=.34, uv='x', col=lin(c) * (1 - q) + lin(c2) * q, ao=.5, seed=seed))
+    fin((-4.2, 2.62), (-1.0, 2.6), (-2.0, 4.9), .5, 0, .13, 0x1a2740, 0x40536f, 6, 5); fin((-.2, 2.5), (1.6, 2.15), (3.5, 5.5), 1.0, 0, .12, 0x8a6a26, 0xf0be3e, 7, 4); fin((1.0, -2.2), (2.6, -1.85), (4.4, -5.1), 1.0, 0, .12, 0x9a7a34, 0xf0be3e, 7, 4)
+    for i in range(7):
+        x = 2.9 + i * .78; h = np.interp(x, R[:, 0], R[:, 2]); g = .74 - .05 * i
+        for s in (-1, 1): fin((x, s * (h - .06) + .05), (x + .42, s * (np.interp(x + .42, R[:, 0], R[:, 2]) - .06) + .05), (x + .74, s * (h + g * .72)), .12, 0, .07, 0xb08a2c, 0xffd24a, 3, 3)
+    for s in (-1, 1):
+        fin((-6.2, -.2), (-5.7, -.95), (-1.2, -1.15), -.2, s * 2.0, .1, 0x24324c, 0x55647e, 7, 4, lean=s * .55); fin((-5.0, -2.3), (-4.2, -2.4), (-3.3, -3.5), .3, s * .55, .08, 0x8d8a96, 0xc9b27a, 4, 3)
+        fin((7.9, .05 + s * .3), (9.6, .05 + s * .02), (10.9, s * 4.1), .95, 0, .17, 0x1b2740, 0x6b6a62, 7, 4)
+        o.append(P(cut(tube([(6.6, .05, s * .5), (7.7, .05, s * .62), (8.7, .05, s * .2)], [.05, .17, .05], 6), 20), 'skin', 0x24324c, tone=.1, r=.3))
+    return o
 @thing('salami')
 def salami():
     """a salami on its string, hanging from 0 down to -7.2, floury skin tied round with twine"""
