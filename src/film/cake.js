@@ -166,7 +166,8 @@ export function buildCake(game, X) {
       if (cue('roar', t > W.roar)) { plug.visible = false; chef.said = {}; chef.say('TOPO!!!', { key: 'roar', power: 1.9, at: [0.5, 0.15] }); chef.h.feel?.('scream', 1, 0.05); dir.impact(0.6, 1, 0.1); head.updateWorldMatrix(true, false); for (let i = 0; i < 18; i++) { _v.set((hash(i) - 0.5) * 1.6, 0.3 + 0.5 * hash(i + 4), 2.6).applyMatrix4(head.matrixWorld); D.spawn('cream', _v, V((hash(i + 8) - 0.5) * 22, 4 + 9 * hash(i + 12), 14 + 14 * hash(i + 16)), V(4, 4, 2), { scale: 0.22 + 0.3 * hash(i + 20) }); } }
       if (t > W.roar) m.face.mouth = 1; if (cue('go', t > W.off + 0.12)) au()?.sfx('scurry', 1);
       // --- the lens: down in the dark passage with him, looking back; it creeps in, and does not look away
-      const k = ease.inOutCubic(clamp((t - 0.2) / 1.7)), k2 = smooth((t - W.two) / 0.9); dir.free(lerp(61.2, 62.4, k), lerp(2.0, 2.7, k), lerp(44.5, 41.6, k) - 1.4 * k2, lerp(62.4, 63.7, k), lerp(8.6, 7.3, k) - 0.7 * k2, 22, lerp(47, 46, k), 0.02, 96); g.focusAt(63.5, 5, 28);
+      const k = ease.inOutCubic(clamp((t - 0.2) / 1.7)), k2 = smooth((t - W.two) / 0.9), wd = g.app.camera.aspect > 1 ? 1 : 0;          // (a wide screen is low: further back and wider open, so that the giant's whole head stays in the picture)
+      dir.free(lerp(61.2, 62.4, k), lerp(2.0, 2.7, k) - 0.3 * wd, lerp(44.5, 41.6, k) - 1.4 * k2 + 3.4 * wd * k, lerp(62.4, 63.7, k), lerp(8.6, 7.3, k) - 0.7 * k2 + wd * (0.4 + 1.6 * k), 22, wd ? lerp(82, 96, k) : lerp(47, 46, k), 0.02, 96); g.focusAt(63.5, 5, 28);
     },
     onExit(g) { mouse.override = null; mouse.fear = 0; mouse.root.position.set(END.x, 0, END.z); chef.m.face.eye = null; if (!CK.fell) { CK.fell = true; for (const m of tiers) m.visible = false; wreck.visible = head.visible = true; berry.visible = false; } lidL.visible = lidR.visible = plug.visible = false; },
   });

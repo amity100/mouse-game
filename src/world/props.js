@@ -124,7 +124,7 @@ export function bowl(b, x, y, z, { r = 2.1, h = 1.6, color = C.steel, metal = 1,
   b.pop();
 }
 export function plate(b, x, y, z, { r = 1.9, color = C.ceramic, s = 1 } = {}) { kit(b, 'plate', x, y, z, [0, x * 1.3 + z, 0], r / 2 * s, color === C.ceramic ? undefined : { tint: color }); }
-export function plateStack(b, x, y, z, n = 6, r = 1.9) { const big = n >= 6; kit(b, big ? 'plates' : 'plates4', x, y, z, [0, x + z, 0], [r / 2, (0.17 * n + 0.2) / (big ? 2.2 : 1.12), r / 2]); }
+export function plateStack(b, x, y, z, n = 6, r = 1.9, o = undefined) { const big = n >= 6; kit(b, big ? 'plates' : 'plates4', x, y, z, [0, x + z, 0], [r / 2, (0.17 * n + 0.2) / (big ? 2.2 : 1.12), r / 2], o); }
 /** a ladle: brass stem with a hook, a hammered copper bowl. Hangs from its hook at the origin */
 export function ladle(b, x, y, z, { ry = 0, rz = 0, s = 1, color = C.copper } = {}) { b.push([x, y + 0.1 * s, z], [0, ry, rz], s); b.put('ladle', { scale: 0.68, metal: metalOf(color), seed: x + z }); b.pop(); }
 export function whisk(b, x, y, z, { ry = 0, rz = 0, s = 1 } = {}) {

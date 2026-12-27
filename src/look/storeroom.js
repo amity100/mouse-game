@@ -69,6 +69,7 @@ export function buildStoreroomSet(M = MOOD) {
   { const n = (a, b) => { let k = 0; for (let x = a; x < b - 0.05; x += 6.5) k++; return k; }; for (let i = 9 * (n(D.x0 - 3, D.x1 + 3) * n(140, Z1) + (n(X0, D.x0 - 3) + n(D.x1 + 3, X1)) * n(Z0, Z1)); i > 0; i--) rd(); }     // (the dressing keeps its random numbers)
 
   // ------------------------------------------------------------------ walls: a stone base course, warm plaster above (the kitchen's palette)
+  oven('storeroom', 'spill', [ST.cx, 24, Z0 + 3], 1, { r: 2 });          // (what falls in from the lit passage behind him)
   const C = [ST.cx, 10, (Z0 + Z1) / 2];
   const wall = (map, U0, U1, seed, V0 = 0) => {
     sh.face = C;

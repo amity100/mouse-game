@@ -587,7 +587,7 @@ export function buildAlley(game, X = {}) {
   const leave = () => { if (!on) return; on = false; root.visible = false; SET.leave(); showRats(false); chef.h.root.visible = false; chef.pan.visible = false; };
 
   // ================================================================== the clips
-  const ITA = 'MI HAI DISTRUTTO IL RISTORANTE,<br>TOPO MALEDETTO!', HEB = 'הרסת לי את המסעדה,<br>!עכבר מטומטם';
+  const ITA = 'MI HAI DISTRUTTO IL RISTORANTE,<br>TOPO MALEDETTO!', HEB = '<bdi dir="rtl">הרסת לי את המסעדה,<br>עכבר מטומטם!</bdi>';
   // (v58, the owner: "out of the restaurant we must see the place where he runs from the chef") OUT: the trattoria's back door into
   // this alley. The leaf stands ajar; he shoots out through the gap and away along the wall; it swings to behind him on its spring
   // (clack) and he skids round to face it - and in 'alley' it shudders and bursts open

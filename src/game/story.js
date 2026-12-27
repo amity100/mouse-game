@@ -191,7 +191,7 @@ const LESSON_PROPS = {
   // before; low enough for the lens, which rises over it (LIFT), to pass well above it. Under it he shows through (the see-through rat).
   trolley: (b, load) => {
     const LX = 6.5, WZ = 2.7, S1 = 2.2, S2 = 6.6, TOP = S2 + 0.8, P = 0.32;
-    const STEEL = { color: 0x8b9298, metal: 0.8, rough: 0.5, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
+    const STEEL = { color: 0x666d75, metal: 0.8, rough: 0.5, tone: 0.24, pair: false }, DARK = { color: 0x2a2a2e, rough: 0.6, tone: 0.15 };
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = sx * (LX - P), pz = sz * (WZ - P);
       b.add(F.cyl(0.27, 0.27, TOP - 1.05, 8), { pos: [px, 1.05 + (TOP - 1.05) / 2, pz], ...STEEL });      // a post
@@ -212,16 +212,16 @@ const LESSON_PROPS = {
     const B = S1 + 0.16, T = S2 + 0.16, CR = { w: 5.0, h: 2.6, d: 4.4 };
     if (load === 0) {
       K.crate(b, -3.05, B, 0.05, { ...CR, ry: 0.03, kind: 'tomato', seed: 3 }); PR.sack(b, 3.2, B, 0, { s: 0.5, ry: 1.45, color: 0xc9b083 });
-      PR.pot(b, -3.6, T, 0.1, { r: 1.5, h: 1.8, color: C.copper, seg: 10, lid: true }); PR.plateStack(b, 0.2, T, -0.6, 4, 1.15); PR.plateStack(b, 0.5, T, 1.3, 2, 0.95);
+      PR.pot(b, -3.6, T, 0.1, { r: 1.5, h: 1.8, color: C.copper, seg: 10, lid: true }); PR.plateStack(b, 0.2, T, -0.6, 4, 1.15, { k: 0.6 }); PR.plateStack(b, 0.5, T, 1.3, 2, 0.95, { k: 0.6 });
       PR.cuttingBoard(b, 4.0, T, 0, { w: 2.6, d: 4.6, ry: 0.05 }); PR.loaf(b, 3.9, T + 0.32, -1.0, { ry: 1.5, s: 0.75 }); PR.loaf(b, 4.1, T + 0.32, 1.1, { ry: 1.7, s: 0.7 });
     } else if (load === 1) {
       PR.sack(b, -3.3, B, 0, { s: 0.5, ry: 1.6, color: 0xbfa67a }); K.crate(b, 3.0, B, 0, { ...CR, ry: -0.03, kind: 'onion', seed: 2 });
       b.fadd(F.lathe([[0, 0.05], [0.8, 0], [1.02, 0.9], [1.1, 1.2]], 11), { pos: [3.6, T, 0], scale: [1.5, 1, 1.9], color: WICKER, color2: WICKER_L, rough: 0.85, tone: 0.16, ao: 0.4, paint: weave(12, 3) });      // a bread basket ...
       for (const [dz, r] of [[-0.6, 0.12], [0.05, -0.1], [0.65, 0.2]]) PR.baguette(b, 3.6 + r, T + 0.5, dz, { len: 4.2, ry: Math.PI / 2 + r, s: 0.8 });      // ... of baguettes
-      PR.cheeseWheel(b, -3.7, T, 0, { r: 1.25, h: 0.95 }); PR.cheeseWheel(b, -3.6, T + 0.95, 0.1, { r: 1.15, h: 0.9 }); PR.plateStack(b, -0.4, T, 0.2, 5, 1.15);
+      PR.cheeseWheel(b, -3.7, T, 0, { r: 1.25, h: 0.95 }); PR.cheeseWheel(b, -3.6, T + 0.95, 0.1, { r: 1.15, h: 0.9 }); PR.plateStack(b, -0.4, T, 0.2, 5, 1.15, { k: 0.6 });
     } else {
       K.crate(b, -2.9, B, 0, { ...CR, ry: 0.04, kind: 'pepper', seed: 8 }); K.crate(b, 3.1, B, 0.05, { ...CR, w: 4.6, ry: -0.03, kind: 'tomato', seed: 6 });
-      PR.cheeseWheel(b, -3.6, T, 0, { r: 1.5, h: 1.1 }); PR.pot(b, 0.4, T, 0, { r: 1.6, h: 2.0, seg: 12 }); PR.plateStack(b, 3.9, T, -0.9, 3, 1.1); PR.plateStack(b, 4.1, T, 1.2, 4, 1.1);
+      PR.cheeseWheel(b, -3.6, T, 0, { r: 1.5, h: 1.1 }); PR.pot(b, 0.4, T, 0, { r: 1.6, h: 2.0, seg: 12 }); PR.plateStack(b, 3.9, T, -0.9, 3, 1.1, { k: 0.6 }); PR.plateStack(b, 4.1, T, 1.2, 4, 1.1, { k: 0.6 });
     }
   },
 };

@@ -32,7 +32,7 @@ export function lock(S, R, o, k = 3, fan = 0.34) {
 }
 /** a flat dash lying on the coat: a long kite */
 export function stroke(S, { p, n, d, L, W, c, w, tone = 0.5 }, planes = null) {
-  { const k = coat(p, n, [0.5, 0.5]); if (Array.isArray(k) && k[0] * 0.3 + k[1] * 0.59 + k[2] * 0.11 > LIGHT_COAT) return; }      // (never on the pale fur of breast and belly: there a dash is a scratch)
+  { const k = coat(p, n, [0.5, 0.5]); if (k[0] - k[2] > 0.035 || k[0] * 0.3 + k[1] * 0.59 + k[2] * 0.11 > LIGHT_COAT) return; }      // (never on the pale fur of breast and belly: there a dash is a scratch)
   if (planes) { const h = planes(p, n); if (!h) return; p = h.p; n = h.n; w = h.w; }
   const t = norm3(sub(d, n.map((x) => x * dot3(d, n)))), s = cross3(t, n), o = add(p, n, 0.0028), k = (q) => ({ p: q, n, c, w, ao: 1, ...FUR, thin: 0 });
   S.poly([k(add(o, t, -L * 0.42)), k(add(o, s, W)), k(add(o, t, L * 0.58)), k(add(o, s, -W))], { tone, n });

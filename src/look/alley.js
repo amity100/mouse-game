@@ -80,7 +80,7 @@ const BRUCE = [0xb4683e, 0xc07848, 0xa65a38, 0xcc8c5a, 0xb86e4a];          // th
 const ROSE = [0xc97c78, 0xd48a84, 0xbd706e, 0xdc9a90];
 const CREAM = [0xd8c4a0, 0xe0ceac, 0xccb892, 0xe6d6b6];
 const TERRA = [0xc0704a, 0xcc7c54, 0xb46642, 0xd48a60];
-export const GREENS = [0x2f5a3a, 0x355f40, 0x2a5236, 0x3a6646];                 // the persiane
+export const GREENS = [0x40604e, 0x466653, 0x3a5848, 0x4c6c5a];                 // the persiane
 export const TRAV = [0xd4c6aa, 0xcabb9e, 0xdccfb4];                            // travertine sills and surrounds
 const GALV = { c: 0x7c7e88, m: 0.75, r: 0.38, tone: 0.12, hue: 0.1, mat: 'iron' }, COPPERP = { c: 0xb86a3e, m: 0.85, r: 0.36, tone: 0.16, hue: 0.12, pair: false, mat: 'copper' };
 const TIMBER = [0x8a6440, 0x7a5636, 0x966e48, 0x6c4a2e];
