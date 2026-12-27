@@ -19,7 +19,7 @@ export const RAT = {
   uHair: { value: new THREE.Vector4(0.34, 0.4, 1.2, 0.6) },        // his tufts: how pale their tips burn against the light, whatever colour the coat has; how far from the outline they still show; the gold's strength on them; how far down from the tip it reaches
   uCoatK: { value: new THREE.Vector4(0.66, 0.15, 0.052, 0.045) },   // how light the whole coat is; and a breath of warm light where none falls: his darks are red-brown, never navy
   uCoatM: { value: new THREE.Vector4(0.36, 0.3, 0.52, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
-  uCloak: { value: new THREE.Vector4(0.44, 0.3, 0.62, 0.09) },     // the scarf: a deeper crimson than its paint; how much light comes through it
+  uCloak: { value: new THREE.Vector4(0.27, 0.17, 0.95, 0.03) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uSkinR: { value: new THREE.Vector4(0.68, 1.6, 1.2, 0.8) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
 if (typeof window !== 'undefined') window.__RAT = RAT;          // (for trials: tools/lab)

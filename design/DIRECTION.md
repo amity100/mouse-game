@@ -14,6 +14,11 @@ Runs in the browser (three.js), on an ordinary phone, at a steady 60 (30 on weak
   the dining hall and the alley paintings. Sculpted facets that follow real anatomy and real folds; warm lamp light against deep
   blue-violet shadow; light that really falls, bounces and is blocked; glossy tiles with long streaks of light; haze, shafts, steam;
   something in the foreground; the rat big and beautiful. Not "generic low-poly", never flat light, never empty rooms.
+  **Since 26 December the binding targets are the five paintings `art/targets/p1 … p5.jpg`** (two of the night hall, three of the kitchen): "exactly this level". What makes them:
+  few large planes of very different sizes with a soft gradient inside each, crisp warm edges, deepest darks a warm red-brown; polished metal where every plane mirrors ONE thing;
+  whites are mid-tones (rose, peach, lavender), only their lit edge comes near white; faces half in shade; a dark mauve rat with a ragged golden outline, a big knot in his scarf;
+  glazed rose-brown tiles that mirror lamps only, as soft golden streaks of grains; dozens of small lights, glints and crumbs; dense dressing at the foot of everything, haze behind.
+  It has to run smoothly on a phone AND a computer: what no lens ever sees is not drawn (`src/look/sight.js`), everything is prepared while the game loads (`src/engine/warm.js`).
 * **People:** appealing, clearly designed characters with living faces. Nobody stands like a doll. Weight, breath, gaze, reaction.
   Their movement comes from recordings of real people, then pushed a little, as an animator would.
 * **Events:** cause -> effect -> consequence. Everything that flies was thrown, dropped or knocked by someone, for a reason, from a real place.
