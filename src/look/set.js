@@ -12,7 +12,7 @@ import { FB, GEO, rng, sstep, makeFacetMaterial, oven } from './facet.js';
 import { blocks, backing, facing, inArch, arch, tiles, pan, bottle, bougainvillea, vine, basilPot, gingham, cheeseWedge, JARC, pot, jr, stack, basket, crate, sack, barrel, ladle, braid, chilli, loaf, shade as lampShade, lantern as lanternOn, towel, ROOM, COPPER, IRON, STEEL, WOOD, WOOD_D, WOOD_L, TEAL, TEAL_D, STONE, BRICK, MASON, PLASTER, FLOOR_T } from './room.js';
 import { Rays, Flames, backdrops } from './fx.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
-import { drawers, door, bay, frame as posts } from './cabinet.js';
+import { drawers, door, bay, gable, frame as posts } from './cabinet.js';
 import { feet } from './feet.js';
 import { thrifty } from './proxy.js';
 import { OVEN as BAKE, ovenWin } from './facet.js';
@@ -160,9 +160,9 @@ export function buildSet(M = MOOD) {
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
   const not = (list) => (m) => (u, v) => !list.some((w) => inArch(u, v, w, m));
-  const RENDER_K = [0x5a5662, 0x7a625a, 0x927058, 0x66586a, 0xa07c5a, 0x545a6a], RENDER_C = [0x7c6264, 0x94705c, 0xa47c60, 0x6c5a68, 0xa88668];          // the old plaster: slate and umber in the kitchen, warmer in the passage
+  const RENDER_K = [0x7c7480, 0x9c8272, 0xb08e70, 0x86788a, 0xbc9a76, 0x767c90], RENDER_C = [0x7c6264, 0x94705c, 0xa47c60, 0x6c5a68, 0xa88668];          // the old plaster: slate and umber in the kitchen, warmer in the passage
   const wall = (b, map, U0, U1, keep, seed, top = WH, ring = 3.4, base = SB) => {
-    const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, ...(seed > 80 ? { cell: 3.2, patch: 0.64, proud: 0.24, relief: 0.24, pal: RENDER_C } : { cell: 5, patch: 0.6, pal: RENDER_K }) });
+    const K2 = facing(b, map, U0, U1, 0, top, keep, { seed, foot: 6, open: ring * 0.6, stone: ring * 0.78, ring: ring, ragged: 4, ...(seed > 80 ? { cell: 3.2, patch: 0.64, proud: 0.24, relief: 0.24, pal: RENDER_C } : { cell: 4, patch: 0.6, proud: 0.28, relief: 0.26, pal: RENDER_K }) });
     blocks(b, map, U0, U1, 0, base, { keep: K2, rowH: 3.9, minW: 5, maxW: 9.5, pal: STONE, relief: 0.24, seed });
     blocks(b, map, U0, U1, base, top, { keep: K2, rowH: 3.6, minW: 4.6, maxW: 9, pal: MASON, relief: 0.22, seed: seed + 1 });
     backing(b, map, U0, U1, 0, top, keep ? keep(ring * 0.35) : null);
@@ -307,6 +307,7 @@ export function buildSet(M = MOOD) {
     if ((i + (s > 0 ? 1 : 0)) % 2) { sm.push([x, 0, zf - s * 0.32], [0, s > 0 ? 0 : Math.PI, 0]); if ((i >> 1) % 2) door(sm, 0, 6.3, 1.2, 11.6, i % 4 ? 1 : -1, tl, i); else drawers(sm, 0, 6.3, 1.2, 11.6, 3, tl, i); sm.pop(); continue; }
     for (const y of [1.3, 6.6]) { oven('kitchen', 'bay', [x, y + 2.6, zf - s * 0.1], 1, { r: 0.8 }); sm.add(GEO.box(6.5, 0.6, 3.5), { pos: [x, y, zf - s * 1.8], ...tl(i + 1), jit: 0.04 }); const k = rd(); if (k < 0.6) { stack(sm, x - 1.6, y + 0.3, zf - s * 1.9, 5 + ((rd() * 4) | 0), 1.9); if (rd() < 0.7) stack(sm, x + 1.9, y + 0.3, zf - s * 2.0, 3 + ((rd() * 3) | 0), 1.6); } else if (k < 0.85) { pot(sm, x - 1.4, y + 0.3, zf - s * 1.9, 1.6, 2.0); pot(sm, x + 1.7, y + 0.3, zf - s * 1.9, 1.2, 1.5); } else crate(sm, x, y + 0.3, zf - s * 1.9, 4.6, 3.2, 3, 0); }
   }
+  for (const [x, d, k] of [[BC.x1 + 0.12, 1, 'towelred'], [BC.x0 - 0.12, -1, 'hooks']]) { sm.push([x, 0, (BC.z0 + BC.z1) / 2], [0, d * Math.PI / 2, 0]); gable(sm, BC.z1 - BC.z0 - 0.1, 0.9, 11.85, tl, d + 2, k); sm.pop(); }          // its two ends
   for (let x = BC.x0 + 6; x < BC.x1 - 5; x += 8.5) {            // on top: kept on the north half (the scripted things fall from the south edge)
     const z = BC.z0 + 3.6 + (rd() - 0.5) * 2, k = rd(), y = BC.top;
     if (k < 0.2) basket(sm, x, y, z, 0.9); else if (k < 0.38) { stack(sm, x, y, z, 8, 2.0, true); pot(sm, x + 3.2, y, z, 1.4, 1.8); } else if (k < 0.54) basilPot(sm, fo, x, y, z, 0.7, rd); else if (k < 0.7) { bottle(sm, x, y, z, 0xb8a02a, 1.2, 0.4); bottle(sm, x + 1.4, y, z + 0.5, 0x6a2a2a, 1.05, 0.05); jr(sm, x - 1.6, y, z, 0.9, 2.6, JARC[(rd() * 8) | 0]); }
@@ -326,6 +327,7 @@ export function buildSet(M = MOOD) {
       else { core(X, w); if (t === 'w') drawers(sm, c, w - 0.8, 1.0, 11.3, i % 3 ? 4 : 3, tl, i); else for (const s of [-1, 1]) door(sm, c + s * (w - 0.8) / 4, (w - 0.8) / 2, 1.0, 11.3, s, tl, i + (s > 0 ? 2 : 0)); }
     });
     posts(sm, xs, 0.9, 11.3, tl); sm.pop();
+    sm.push([PS.x1 - 0.1, 0, (Z + PS.z1) / 2 + 0.1], [0, Math.PI / 2, 0]); gable(sm, PS.z1 - Z - 0.5, 0.7, 11.8, tl, 3, 'towel'); sm.pop();
   }
   PASSA.forEach((w, i) => {
     lampAt(lp, w.uc, 27.2, PS.z0 + 5.5, vaultY(w.uc), { copper: i % 2 === 0, k: 0.9 });

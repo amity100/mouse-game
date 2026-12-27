@@ -85,13 +85,19 @@ export class Ambient {
     this.dressOn = true;
   }
 
+  /** can the lens see the arched door to the back corridor? (Without the corridor behind it one sees the painted town through it) */
+  door() {
+    const c = this.camera; if (!c) return true; const D = this._door || (this._door = { f: new THREE.Frustum(), m: new THREE.Matrix4(), b: new THREE.Box3(new THREE.Vector3(54.5, 0, 23), new THREE.Vector3(69.5, 32, 25)) });
+    c.updateMatrixWorld(); return D.f.setFromProjectionMatrix(D.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsBox(D.b);
+  }
+
   update(dt, cam) {
     this.time += dt;
     this.flameMat.uniforms.time.value = this.time;
     const on = !(cam.z > 72); if (on !== this.dressOn) { this.dressOn = on; for (const m of this.dress) m.visible = on; }
     const ps = this.ps, k = ps.scale, M = this.mood;
     if (M) {
-      const far = cam.z > -30; if (far !== this.farOn) { this.farOn = far; for (const m of this.fx.hideFar) m.visible = far; }
+      const far = cam.z > 22 || this.door(); if (far !== this.farOn) { this.farOn = far; for (const m of this.fx.hideFar) m.visible = far; }
       const fx = this.fx, c = Math.min(1, Math.max(0, (cam.z - 28) / 30));
       fx.rays.mat.uniforms.time.value = this.time; fx.fire.mat.uniforms.time.value = this.time;
       this.scene.fog.color.lerpColors(this.fogA, this.fogB, c); this.scene.fog.density = M.fog[1] + (M.fogCorr[1] - M.fog[1]) * c;

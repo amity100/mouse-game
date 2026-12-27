@@ -106,11 +106,27 @@ export function plastered(b, map, U0, U1, V0, V1, o = {}) {
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const a = i > 0 && i < nu, c = j > 0 && j < nv; P.push([U0 + du * (i + (a ? (rd() - 0.5) * 0.6 : 0)), V0 + dv * (j + (c ? (rd() - 0.5) * 0.6 : 0)), d0 + (rd() - 0.5) * rl]); }
   const at = (i, j) => P[i * (nv + 1) + j], bare = o.bare || (() => false), open = o.open || (() => true), on = (i, j) => i < 0 || j < 0 || i >= nu || j >= nv || K[i * nv + j] > 0, cell = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], mid = (q) => [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4];
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const q = cell(i, j), m = mid(q); K[i * nv + j] = !bare(m[0], m[1]) && open(m[0], m[1]) && q.every((p, k) => open(p[0], p[1]) && open((p[0] + q[(k + 1) % 4][0]) / 2, (p[1] + q[(k + 1) % 4][1]) / 2)) ? 1 : 0; }
+  { // no strips and no crumbs: what stays is made of blocks two cells wide and high, and every patch is of some size (else it looks like cardboard nailed to the wall)
+    const F = new Uint8Array(nu * nv), id = (i, j) => i * nv + j;
+    for (let i = 0; i + 1 < nu; i++) for (let j = 0; j + 1 < nv; j++) if (K[id(i, j)] && K[id(i + 1, j)] && K[id(i, j + 1)] && K[id(i + 1, j + 1)]) F[id(i, j)] = F[id(i + 1, j)] = F[id(i, j + 1)] = F[id(i + 1, j + 1)] = 1;
+    const seen = new Uint8Array(nu * nv), least = Math.max(5, Math.round((o.least ?? 150) / (du * dv)));
+    for (let k = 0; k < F.length; k++) { if (!F[k] || seen[k]) continue; const Q = [k]; seen[k] = 1; for (let h = 0; h < Q.length; h++) { const i = (Q[h] / nv) | 0, j = Q[h] % nv; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + c; if (x < 0 || y < 0 || x >= nu || y >= nv) continue; const q = id(x, y); if (F[q] && !seen[q]) { seen[q] = 1; Q.push(q); } } } if (Q.length < least) for (const q of Q) F[q] = 0; }
+    K.set(F);
+  }
   const paint = (p) => { const t = Math.min(0.999, Math.max(0, wallNoise(p[0] / 13, p[1] / 10, sd) * 1.3 - 0.15)) * (pal.length - 1), k = t | 0; return _pc.clone().copy(pal[k]).lerp(pal[k + 1], t - k).multiplyScalar((0.8 + 0.4 * wallNoise(p[0] / 5, p[1] / 5, sd + 9)) * (0.7 + 0.3 * Math.min(1, Math.max(0, p[1] - V0) / 16))); };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    if (!K[i * nv + j]) continue; const q = cell(i, j), m = mid(q), turn = (i * 7 + j * 3 + sd) & 1, Q = turn ? [q[1], q[2], q[3], q[0]] : q;
-    b.poly(Q.map((p) => map(p[0], p[1], p[2])), { c: pal[1], cs: Q.map(paint), r: o.r ?? 0.92, tone: 0.09, split: 0.06, mat: 'plaster', edge: 0 });
-    for (const [k, a, c] of [[0, 0, -1], [1, 1, 0], [2, 0, 1], [3, -1, 0]]) if (!on(i + a, j + c)) { const p = q[k], s = q[(k + 1) % 4], mu = (p[0] + s[0]) / 2, mv = (p[1] + s[1]) / 2; b.poly([map(p[0], p[1], p[2]), map(s[0], s[1], s[2]), map(s[0], s[1], -0.12), map(p[0], p[1], -0.12)], { c: 0x9a8270, r: 0.95, tone: 0.2, mat: 'plaster', edge: 0, face: map(mu + (mu - m[0]) * 40, mv + (mv - m[1]) * 40, 0) }); }
+    if (!K[i * nv + j]) continue; const q0 = cell(i, j), m = mid(q0), turn = (i * 7 + j * 3 + sd) & 1;
+    // the outline: a corner with nothing on either side has broken off; an open edge is bitten into
+    const S = [!on(i, j - 1), !on(i + 1, j), !on(i, j + 1), !on(i - 1, j)], q = [], bare4 = [];
+    for (let k = 0; k < 4; k++) {
+      const p = q0[k], n = q0[(k + 1) % 4], l = q0[(k + 3) % 4], lp = (x, y, t) => [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
+      if (S[k] && S[(k + 3) % 4]) { q.push(lp(p, l, 0.24 + 0.3 * rd()), lp(p, n, 0.24 + 0.3 * rd())); bare4.push(1, S[k]); } else { q.push(p); bare4.push(S[k]); }
+      if (S[k]) { const t = 0.35 + 0.3 * rd(), e = lp(p, n, t), w = 0.05 + 0.13 * rd(); q.push([e[0] + (m[0] - e[0]) * w, e[1] + (m[1] - e[1]) * w, e[2]]); bare4.push(1); }
+    }
+    const N = q.length, G = (p) => map(p[0], p[1], p[2]);
+    if (N === 4) { const Q = turn ? [q[1], q[2], q[3], q[0]] : q; b.poly(Q.map(G), { c: pal[1], cs: Q.map(paint), r: o.r ?? 0.92, tone: 0.09, split: 0.06, mat: 'plaster', edge: 0 }); }
+    else { const M = [m[0] + (rd() - 0.5) * du * 0.2, m[1] + (rd() - 0.5) * dv * 0.2, d0 + rl * 0.2 * rd()], cM = paint(M); for (let k = 0; k < N; k++) { const T = [M, q[k], q[(k + 1) % N]]; b.poly(T.map(G), { c: pal[1], cs: [cM, paint(T[1]), paint(T[2])], r: o.r ?? 0.92, tone: 0.07, split: 0, mat: 'plaster', edge: 0 }); } }
+    for (let k = 0; k < N; k++) if (bare4[k]) { const p = q[k], s = q[(k + 1) % N], mu = (p[0] + s[0]) / 2, mv = (p[1] + s[1]) / 2; b.poly([G(p), G(s), map(s[0], s[1], -0.12), map(p[0], p[1], -0.12)], { c: 0xb49a84, r: 0.95, tone: 0.16, mat: 'plaster', edge: 0, face: map(mu + (mu - m[0]) * 40, mv + (mv - m[1]) * 40, 0) }); }
   }
   return (u, v) => { const i = Math.floor((u - U0) / du), j = Math.floor((v - V0) / dv); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) if (!on(i + a, j + c)) return false; return true; };
 }

@@ -145,7 +145,27 @@ export function buildStoreroomSet(M = MOOD) {
   for (const [a, b] of ST.shelvesW) shelves(X0 + 2.6, a, b);
   for (const [a, b] of ST.shelvesE) shelves(X1 - 2.6, a, b);
   barrel(wf, X0 + 5, 0, 143, 0.75); barrel(wf, X0 + 5, 0, 172.5, 0.72); flour(wf, X0 + 4.5, 0, 213, 0.85, 2.1); sack(wf, X0 + 4, 0, 250, 0.95, 0.6); barrel(wf, X0 + 5, 0, 283, 0.7);
-  crateAt(wf, X1 - 4, 0, 143, 6, 4.4, 6.5, 0.06); crateAt(wf, X1 - 4.2, 4.4, 143.4, 5.4, 3.8, 5.6, -0.1); sack(wf, X1 - 4, 0, 179, 0.9, 1.3); barrel(wf, X1 - 5, 0, 188, 0.72); flour(wf, X1 - 4.4, 0, 220, 0.9, 0.3); barrel(wf, X1 - 5, 0, 266, 0.7); crateAt(wf, X1 - 4, 0, 279, 6, 4.4, 6, 0.1);
+  crateAt(wf, X1 - 4, 0, 143, 6, 4.4, 6.5, 0.06); crateAt(wf, X1 - 4.2, 4.4, 143.4, 5.4, 3.8, 5.6, -0.1); sack(wf, X1 - 4, 0, 179, 0.9, 1.3); barrel(wf, X1 - 5, 0, 188, 0.72); flour(wf, X1 - 4.4, 0, 220, 0.9, 0.3); barrel(wf, X1 - 5, 0, 266, 0.7);
+  // the far wall: the house wine. Five casks lying in a pyramid on their cradle, brass taps in the heads of the lower ones; above them a rack
+  // of bottles lying in their pigeonholes; beside it copper on an iron rail. (In `nf`: one sees it down the corridor from the kitchen, too)
+  {
+    const zh = Z1 - 0.4, k = 0.6, R0 = 5.3 * k, L = 13.1 * k, y0 = 1.15 + R0, BR = { c: 0x7a4a16, c2: 0xd8a040, m: 0.85, r: 0.3, tone: 0.1, mat: 'copper' };
+    for (const z of [Z1 - 6.9, Z1 - 1.9]) nf.add(GEO.cbox(27.4, 1.5, 1.3, 0.2), { pos: [80.6, 0.75, z], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.1, mat: 'wood', edge: 2 });
+    for (const [x, y, t] of [[72.4, y0, 0.4], [80.6, y0, 2.1], [88.8, y0, 3.9], [76.5, y0 + 5.0, 5.2], [84.7, y0 + 5.0, 1.3]]) {
+      nf.push([x, y, zh], [-Math.PI / 2, 0, 0]); nf.put('barrel', { rot: [0, t, 0], scale: k, seed: x }); nf.pop(); if (y > y0) continue;
+      const zt = zh - L + 0.3, yt = y - 1.7; nf.add(GEO.cyl(0.3, 0.36, 1.7, 7), { pos: [x, yt, zt - 0.7], rot: [Math.PI / 2, 0, 0], ...BR }); nf.add(GEO.cyl(0.22, 0.28, 0.9, 6), { pos: [x, yt - 0.5, zt - 1.35], ...BR }); nf.add(GEO.cyl(0.13, 0.13, 0.7, 5), { pos: [x, yt + 0.5, zt - 1.0], ...BR }); nf.add(GEO.cbox(1.3, 0.3, 0.3, 0.08), { pos: [x, yt + 0.9, zt - 1.0], rot: [0, 0.3 * Math.sin(x), 0], ...BR });
+    }
+    // the rack: a frame, boards crossing, the bottles' necks looking out
+    const xa = 69.6, xb = 91.6, ya = 14.2, yb = 24.2, dp = 3.4, W = { c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.18, jit: 0.06, mat: 'wood', edge: 2 };
+    for (const y of [ya, yb]) nf.add(GEO.cbox(xb - xa + 1.2, 0.8, dp, 0.15), { pos: [(xa + xb) / 2, y, Z1 - dp / 2 - 0.1], ...W }); for (const x of [xa, xb]) nf.add(GEO.cbox(0.8, yb - ya, dp, 0.15), { pos: [x, (ya + yb) / 2, Z1 - dp / 2 - 0.1], ...W });
+    const st = 5.0, h = yb - ya, cut = (x0, s) => { let a = x0, b = x0 + s * h, u0 = 0, u1 = 1; const w = b - a; for (const [lim, sg] of [[xa, 1], [xb, -1]]) { const ta = (lim - a) / w; if (sg * (a - lim) < 0) u0 = Math.max(u0, ta); if (sg * (b - lim) < 0) u1 = Math.min(u1, ta); } if (u1 - u0 < 0.06) return; const l = (u1 - u0) * h * Math.SQRT2, m = (u0 + u1) / 2; nf.add(GEO.box(l, 0.36, dp - 0.3), { pos: [a + w * m, ya + h * m, Z1 - dp / 2 - 0.1], rot: [0, 0, s * Math.PI / 4], ...W }); };
+    for (let x = xa - h; x < xb; x += st) cut(x, 1); for (let x = xa; x < xb + h; x += st) cut(x, -1);
+    let n = 0; for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { const x = xa + (i + 0.5) * st / 2, y = ya + (j + 0.5) * st / 2; if ((i + j) & 1 || x > xb - 1.2 || y > yb - 1.2) continue; const q = (i * 7 + j * 5) % 11; if (q === 3) continue; n++;      // (one in each diamond, two where there is room; one gone)
+      for (const [dx, dy] of q % 3 ? [[0, -0.7]] : [[-0.62, -0.62], [0.66, -0.55]]) { nf.push([x + dx, y + dy, Z1 - 0.5], [-Math.PI / 2, 0, 0]); nf.put(q % 4 === 1 ? 'wine' : 'green', { rot: [0, q * 1.7, 0], scale: 0.82, seed: i * 9 + j }); nf.pop(); } }
+    nf.add(GEO.box(13.4, 0.36, 0.36), { pos: [61.6, 24.6, Z1 - 1.9], ...IRON }); for (const x of [55.6, 67.6]) nf.add(GEO.box(0.4, 0.4, 1.9), { pos: [x, 24.6, Z1 - 0.95], ...IRON }); for (const [x, r] of [[56.6, 1.7], [60.0, 2.1], [63.8, 1.8], [67.0, 1.5]]) pan(nf, x, 24.4, Z1 - 1.9, r, 0);
+    lantern(nf, 95.6 - 0.2 - 1.6, 20, Z1 - 9, -1, 0, 0.9); oven('storeroom', 'lantern', [93.8, 20, Z1 - 9], 0.9, { r: 1 }); rays.glow([93.8, 20, Z1 - 9], 7, lin(0xffa24a), 0.16);
+    nf.put('candlejar', { pos: [80.6, y0 + R0 + 0.15, zh - 3.4], scale: 0.9, e: 2.2 }); oven('storeroom', 'lantern', [80.6, y0 + R0 + 2.4, zh - 3.9], 0.35, { r: 0.5 }); rays.glow([80.6, y0 + R0 + 1.3, zh - 3.6], 4.5, lin(0xffa24a), 0.24);
+  }
   // the dough table by the west wall where the row started (flour on it, a lump of dough, a second pin)
   wf.add(GEO.cbox(6, 0.8, 16, 0.2), { pos: [X0 + 3.6, 9.6, 186], c: WOOD_L, r: 0.6, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 }); for (const z of [179, 193]) wf.add(GEO.box(0.8, 9.2, 0.8), { pos: [X0 + 5.6, 4.6, z], c: WOOD_D, tone: 0.2, mat: 'wood', edge: 2 });
   wf.add(GEO.ico(1, 2), { pos: [X0 + 3.6, 10.6, 186], scale: [2.0, 0.8, 1.8], c: 0xf0e2c4, r: 0.9, tone: 0.1, mat: 'plain' }); wf.add(GEO.ico(1, 1), { pos: [X0 + 3.4, 10.05, 190], scale: [2.4, 0.08, 2.6], c: 0xf4ecdc, r: 1, tone: 0.05, mat: 'plain' }); wf.put('basket', { pos: [X0 + 3.4, 10, 181.6], scale: 0.7, seed: 3 }); wf.put('loaf', { pos: [X0 + 3.4, 10.6, 181.4], rot: [0, 0.8, 0], scale: 0.7, seed: 4 });

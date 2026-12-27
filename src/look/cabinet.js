@@ -45,5 +45,14 @@ export function frame(b, xs, y0, y1, tl) {
   xs.forEach((x, i) => b.add(GEO.cbox(0.85, y1 - y0 + 1.1, 0.8, 0.16), { pos: [x, (y0 + y1) / 2 + 0.05, 0.12], ...tl(i + 1) }));
   for (let i = 0; i + 1 < xs.length; i++) b.add(GEO.box(xs[i + 1] - xs[i] - 0.8, 0.8, 0.5), { pos: [(xs[i] + xs[i + 1]) / 2, y1 + 0.32, 0.02], ...tl(i) });
 }
+/** the closed end of a counter: upright boards between two ledges, w wide; on it a brass rail with a towel, or hooks with a ladle and a pan (dress: 'towel' | 'towelred' | 'hooks') */
+export function gable(b, w, y0, y1, tl, k = 0, dress = null) {
+  const n = Math.round(w / 2.15), q = w / n, h = y1 - y0;
+  for (let i = 0; i < n; i++) { const t = h1(i, k); b.add(GEO.cbox(q - 0.09, h - 0.12 * t, 0.6, 0.13), { pos: [-w / 2 + q * (i + 0.5), (y0 + y1) / 2 - 0.06 * t, 0.06 * (t - 0.5)], ...tl(k + i) }); }
+  for (const y of [y0 + h * 0.13, y1 - h * 0.12]) { b.add(GEO.cbox(w - 0.5, 1.15, 0.36, 0.1), { pos: [0, y, 0.42], ...tl(k + 1) }); for (const s of [-1, 1]) b.add(GEO.ico(0.17, 0), { pos: [s * (w / 2 - 0.9), y, 0.62], ...STRAP }); }
+  const Y = y1 - h * 0.12;
+  if (dress === 'hooks') { b.add(GEO.box(w * 0.62, 0.3, 0.2), { pos: [0, Y, 0.68], ...STRAP }); for (const [x, kind, s] of [[-w * 0.22, 'ladle', 0.82], [w * 0.03, 'skimmer', 0.78], [w * 0.24, 'saucepan', 0.92]]) { b.add(GEO.box(0.16, 0.42, 0.5), { pos: [x, Y - 0.1, 0.95], ...STRAP }); b.put(kind, { pos: [x, Y - 0.2, kind === 'saucepan' ? 1.0 : 1.12], rot: [0, kind === 'saucepan' ? Math.PI : 0.3, 0], scale: s, seed: x }); } }
+  else if (dress) { towelRail(b, 0, w * 0.5, Y - 0.1, 1.15); b.put(dress, { pos: [w * 0.06, Y + 0.12, 1.15], scale: 0.86, seed: k }); }
+}
 /** a brass rail for the towels */
 export function towelRail(b, x, w, y, z = 0.9) { b.add(GEO.cyl(0.2, 0.2, w, 7), { pos: [x, y, z], rot: [0, 0, Math.PI / 2], ...BRASS }); for (const s of [-1, 1]) { b.add(GEO.ico(0.36, 0), { pos: [x + s * w / 2, y, z], ...BRASS }); b.add(GEO.box(0.3, 0.3, z), { pos: [x + s * (w / 2 - 0.5), y, z / 2], ...BRASS }); } }

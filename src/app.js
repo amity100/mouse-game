@@ -89,7 +89,7 @@ export class App {
     this.particles = new Particles(800);
     this.particles.scale = this.quality.particleScale;
     scene.add(this.particles.mesh);
-    this.ambient = new Ambient(scene, this.kitchen.fx, this.particles, this.lights);
+    this.ambient = new Ambient(scene, this.kitchen.fx, this.particles, this.lights); this.ambient.camera = this.camera;
     this.input = new Input(document.body);
     this.uiLayer = new UI(this.ui);
     this.focus = new THREE.Vector3(0, 0, -40);

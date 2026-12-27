@@ -6,7 +6,7 @@ import { KINDS } from '../game/debris.js';
 import { lerp, clamp } from '../engine/util.js';
 
 const C = PR.C, TAU = Math.PI * 2, H2 = Math.PI / 2;
-export const SILVER = { color: 0xd3d8de, color2: 0xf2f4f6, metal: 1, rough: 0.2, tone: 0.16 };
+export const SILVER = { color: 0x6e7078, color2: 0xa2a4ac, metal: 1, rough: 0.3, tone: 0.22 };          // (old hotel silver: its light comes from the lamps it mirrors)
 
 /** rings of points along z -> flat facets. rings: [{ z, x, y, rx, ry, ryb }] (ryb: the half below the middle), paint(a, u) -> colour; a: the angle (0 = up) */
 export function loft(b, rings, seg, paint, o = {}) {
@@ -21,10 +21,10 @@ export function loft(b, rings, seg, paint, o = {}) {
 /** a waiter's round silver tray, face up at y 0 (r: its radius) */
 export const TRAY = { r: 2.45, y: 0.3 };
 export function tray(b, r = TRAY.r) {
-  b.fadd(F.cyl(r * 0.93, r * 0.86, 0.12, 14), { pos: [0, 0.14, 0], ...SILVER, rough: 0.16 });
+  b.fadd(F.cyl(r * 0.93, r * 0.86, 0.12, 14), { pos: [0, 0.14, 0], ...SILVER, rough: 0.24 });
   b.fadd(F.lathe([[r * 0.9, 0.16], [r * 0.97, 0.42], [r * 1.02, 0.5], [r * 1.02, 0.4], [r * 0.95, 0.26], [r * 0.88, 0.06]], 14), { ...SILVER });
-  b.fadd(F.torus(r * 0.6, 0.035, 3, 14), { pos: [0, 0.205, 0], rot: [H2, 0, 0], color: 0x9aa2ac, metal: 1, rough: 0.3, tone: 0.1 });
-  b.fadd(F.torus(r * 0.3, 0.03, 3, 10), { pos: [0, 0.205, 0], rot: [H2, 0, 0], color: 0x9aa2ac, metal: 1, rough: 0.3, tone: 0.1 });
+  b.fadd(F.torus(r * 0.6, 0.035, 3, 14), { pos: [0, 0.205, 0], rot: [H2, 0, 0], color: 0x5a5c64, metal: 1, rough: 0.3, tone: 0.1 });
+  b.fadd(F.torus(r * 0.3, 0.03, 3, 10), { pos: [0, 0.205, 0], rot: [H2, 0, 0], color: 0x5a5c64, metal: 1, rough: 0.3, tone: 0.1 });
   for (const s of [-1, 1]) b.fadd(F.torus(0.62, 0.13, 4, 7, Math.PI), { pos: [s * r * 1.0, 0.45, 0], rot: [H2 * 0.75, 0, -s * H2], ...SILVER });
 }
 

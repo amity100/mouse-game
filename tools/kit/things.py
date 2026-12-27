@@ -146,7 +146,7 @@ def rollingpin():
     for s in (1, -1): q = lathe([(.12, 2.28), (.13, 2.42), (.21, 2.62), (.24, 2.85), (.17, 3.1), (.2, 3.28), (.17, 3.42), (0, 3.46)], 12, 10); v = t(q) * [s, 1, 1]; o.append(P((v, q[1] if s > 0 else q[1][:, ::-1]), 'wood', 0x8a4e26, 0xa8683a, tone=.14, r=.45, uv='box', tile=.5))
     return o
 @thing('jug')
-def jug(): return [P(cut(lathe([(0, 0), (.95, 0), (1.4, .6), (1.55, 1.5), (1.2, 2.5), (.8, 3.1), (.78, 3.6), (1.0, 3.9), (.9, 3.94), (.66, 3.5)], 24, 28), 170, .02, 1.3, 24), 'glaze', 0x2f6a5a, 0xe8dcc0, tone=.1, r=.2, uv='round', grad=(.45, .6)), P(tube(spline([(.75, 3.3, 0), (1.5, 3.5, 0), (2.0, 2.7, 0), (1.5, 1.7, 0)], 9), [.17, .18, .18, .18, .17, .17, .16, .15, .13], 6), 'glaze', 0xe0d2b4, r=.2)]
+def jug(): return [P(cut(lathe([(0, 0), (.95, 0), (1.4, .6), (1.55, 1.5), (1.2, 2.5), (.8, 3.1), (.78, 3.6), (1.0, 3.9), (.9, 3.94), (.66, 3.5), (.6, 3.2), (0, 3.0)], 24, 31), 170, .02, 1.3, 24), 'glaze', 0x2f6a5a, 0xe8dcc0, tone=.1, r=.2, uv='round', grad=(.45, .6)), P(tube(spline([(.75, 3.3, 0), (1.5, 3.5, 0), (2.0, 2.7, 0), (1.5, 1.7, 0)], 9), [.17, .18, .18, .18, .17, .17, .16, .15, .13], 6), 'glaze', 0xe0d2b4, r=.2)]
 @thing('jar')
 def jar():
     """a glazed jar under a wooden lid, 2.1 across, 2.9 high; its body can be any colour"""
@@ -188,7 +188,7 @@ def barrel():
             for t, dr in ((0, -.10), (.14, .02), (.86, .02), (1, -.10)): a = a0 + (a1 - a0) * t; r = R(y) + dr + q; v.append((np.sin(a) * r, y + (rs.normal(0, .06) if y in (0, H) else 0), np.cos(a) * r))
         for y in (0, H):                                                             # the top of the stave, and down inside to the head
             for t in (0, 1): a = a0 + (a1 - a0) * t; r = R(y) - .55; v.append((np.sin(a) * r, y, np.cos(a) * r))
-        v = A(v); f = quads(5, 4, flip=True).tolist(); f += [(0, 21, 20), (0, 3, 21), (16, 22, 23), (16, 23, 19)]; d = len(v); v = np.concatenate([v, v[[22, 23]] - [0, .9, 0]]); f += [(22, d, d + 1), (22, d + 1, 23)]; o.append(P((v, A(f)), 'wood', cols[rs.integers(5)], tone=.14, soft=.2, r=.72, uv=None or 'up', tag='stave', seed=i))
+        v = A(v); f = quads(5, 4, flip=True).tolist(); f += [(0, 20, 21), (0, 21, 3), (16, 23, 22), (16, 19, 23)]; d = len(v); v = np.concatenate([v, v[[22, 23]] - [0, .9, 0]]); f += [(22, d + 1, d), (22, 23, d + 1)]; o.append(P((v, A(f)), 'wood', cols[rs.integers(5)], tone=.14, soft=.2, r=.72, uv=None or 'up', tag='stave', seed=i))
     for y in (1.1, 3.5, 9.5, 11.9): o.append(iron(cut(lathe([(R(y - .36) + .07, y - .36), (R(y - .36) + .16, y - .33), (R(y + .36) + .16, y + .33), (R(y + .36) + .07, y + .36)], 24, 0), 96), 0x4a4048, uv='round', r=.42)); o.append(rivets([(np.sin(q) * (R(y) + .16), y, np.cos(q) * (R(y) + .16)) for q in (2.6, 2.75)], .12, (.5, 0, -.8)))
     for s, y in ((1, H - .85), (-1, .85)):
         for k in range(5): x0, x1 = -3.9 + k * 1.56 + .04, -3.9 + (k + 1) * 1.56 - .04; q = [(x, np.sqrt(max(3.9 ** 2 - x * x, .0))) for x in np.linspace(x0, x1, 4)]; v = A([(x, y, -z) for x, z in q] + [(x, y, z) for x, z in q[::-1]]); f = A([(0, i, i + 1) for i in range(1, 7)]); o.append(P((v, f if s < 0 else f[:, ::-1]), 'wood', cols[(k * 2) % 5], tone=.1, r=.8, uv='z')) if s > 0 else None
@@ -212,9 +212,9 @@ def basket():
     for i, q in enumerate(a):
         for k in ys: y = .02 + k * .38; r = np.interp(y, [w[1] for w in prof], [w[0] for w in prof]) + .15 * (1 if (i + k) % 2 else -1); v.append((np.sin(q) * r, y, np.cos(q) * r))
     v = A(v); f = quads(22, 7, wrap=True); inn = v * [.93, 1, .93]; rim = [tube([(np.sin(q) * (3.4 + d), 2.34 + .06 * np.sin(q * 12 + p), np.cos(q) * (3.4 + d)) for q in np.linspace(0, TAU, 21)], .2, 4, close=False) for d, p in ((-.1, 0), (.12, PI))]
-    H = [tube(spline([(s * 3.4, 2.2, -.9), (s * 3.9, 3.2, -.6), (s * 3.95, 3.45, .1), (s * 3.9, 3.2, .7), (s * 3.4, 2.2, .9)], 8), .17, 4) for s in (1, -1)]; bot = lathe([(0, .08), (2.3, .08)], 14); return [P((v, f[:, ::-1]), 'sack', 0x8a5c28, 0xcc984c, tone=.22, soft=.2, r=.8, uv='round', tile=.5), P((inn, f), 'sack', 0x6a4420, 0xa87838, tone=.2, r=.85, uv='round', tile=.5), P(join(rim + H), 'wood', 0xa8743a, tone=.2, r=.75), P((bot[0], bot[1][:, ::-1]) if np.cross(*(bot[0][bot[1][0]][1:] - bot[0][bot[1][0]][0]))[1] < 0 else bot, 'sack', 0x6a4822, r=.9)]
+    H = [tube(spline([(s * 3.4, 2.2, -.9), (s * 3.9, 3.2, -.6), (s * 3.95, 3.45, .1), (s * 3.9, 3.2, .7), (s * 3.4, 2.2, .9)], 8), .17, 4) for s in (1, -1)]; bot = lathe([(0, .08), (2.3, .08)], 14); return [P((v, f), 'sack', 0x8a5c28, 0xcc984c, tone=.22, soft=.2, r=.8, uv='round', tile=.5), P((inn, f[:, ::-1]), 'sack', 0x6a4420, 0xa87838, tone=.2, r=.85, uv='round', tile=.5), P(join(rim + H), 'wood', 0xa8743a, tone=.2, r=.75), P((bot[0], bot[1][:, ::-1]) if np.cross(*(bot[0][bot[1][0]][1:] - bot[0][bot[1][0]][0]))[1] < 0 else bot, 'sack', 0x6a4822, r=.9)]
 def sackshape(h=6.0, w=2.7, d=2.2, seed=0, open_=False):
-    t = np.linspace(0, 1, 26); pr = [(np.interp(q, [0, .04, .14, .35, .6, .78, .86, .90, .95, 1], [0, .72, .97, 1.04, .98, .72, .36, .22, .34, .46]), q * h) for q in t]; v, f = lathe(pr, 44); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / h; fold = (.10 * np.sin(a * 5 + 1.3 + seed) + .07 * np.sin(a * 9 + seed * 2)) * ss(.45, .86, y) + .05 * np.sin(a * 3 + y * 7 + seed); k = 1 + fold; sq = .5 + .5 * np.minimum(1, 1 / np.maximum(np.abs(np.sin(a)), np.abs(np.cos(a)))); v = np.stack([v[:, 0] * w * k * sq, v[:, 1] - .12 * np.sin(a * 2 + seed) * (1 - y), v[:, 2] * d * k * sq], -1); return v + noise3(v, .5, seed) * A([.25, .12, .25]) * ss(0, .1, y)[:, None], f
+    t = np.linspace(0, 1, 26); pr = [(np.interp(q, [0, .04, .14, .35, .6, .78, .86, .90, .95, 1], [0, .72, .97, 1.04, .98, .72, .36, .22, .34, .46]), q * h) for q in t] + ([] if open_ else [(.30, .975 * h), (.12, .945 * h), (0, .93 * h)]); v, f = lathe(pr, 44); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / h; fold = (.10 * np.sin(a * 5 + 1.3 + seed) + .07 * np.sin(a * 9 + seed * 2)) * ss(.45, .86, y) + .05 * np.sin(a * 3 + y * 7 + seed); k = 1 + fold; sq = .5 + .5 * np.minimum(1, 1 / np.maximum(np.abs(np.sin(a)), np.abs(np.cos(a)))); v = np.stack([v[:, 0] * w * k * sq, v[:, 1] - .12 * np.sin(a * 2 + seed) * (1 - y), v[:, 2] * d * k * sq], -1); return v + noise3(v, .5, seed) * A([.25, .12, .25]) * ss(0, .1, y)[:, None], f
 def mark(m, x0, y0, R, c=0xb0281e, blue=0x2c4f96):
     """the mill's mark printed on the front (z+) of a sack: a ring with four sails in it, a blue band above and below"""
     q = m[0][m[1]]; q = q[nrm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]))[:, 2] > .05]
@@ -233,7 +233,7 @@ def sack():
 @thing('opensack')
 def opensack():
     """an open sack of flour, its mouth rolled down, 4.6 high"""
-    v, f = lathe([(0, 0), (1.9, 0), (2.4, .5), (2.6, 1.8), (2.35, 3.4), (2.3, 4.0), (2.6, 4.35), (2.85, 4.1), (2.72, 3.75)], 44, 30); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / 4.4; v = v * np.stack([1 + .05 * np.sin(a * 6 + y * 3), np.ones(len(v)), 1 + .05 * np.sin(a * 5 + 1 - y * 4)], -1) + noise3(v, .6, 3) * .12; fl = lathe([(2.3, 3.55), (1.7, 3.85), (.8, 4.35), (0, 4.6)], 30, 14); fl = (fl[0] + noise3(fl[0], 1.2, 9) * .16, fl[1]); return [P(cut((v, f), 260), 'sack', 0xa88e64, 0xe0d0aa, tone=.12, soft=.18, r=.92), P(cut(fl, 70), 'brush', 0xf6efe2, tone=.05, soft=.05, r=.95)]
+    v, f = lathe([(0, 0), (1.9, 0), (2.4, .5), (2.6, 1.8), (2.4, 3.45), (2.74, 3.7), (2.9, 4.08), (2.64, 4.38), (2.32, 4.05), (2.22, 3.4)], 44, 34); a = np.arctan2(v[:, 0], v[:, 2]); y = v[:, 1] / 4.4; v = v * np.stack([1 + .05 * np.sin(a * 6 + y * 3), np.ones(len(v)), 1 + .05 * np.sin(a * 5 + 1 - y * 4)], -1) + noise3(v, .6, 3) * .12; fl = lathe([(2.3, 3.55), (1.7, 3.85), (.8, 4.35), (0, 4.6)], 30, 14); fl = (fl[0] + noise3(fl[0], 1.2, 9) * .16, fl[1]); return [P(cut((v, f), 260), 'sack', 0xa88e64, 0xe0d0aa, tone=.12, soft=.18, r=.92), P(cut(fl, 70), 'brush', 0xf6efe2, tone=.05, soft=.05, r=.95)]
 @thing('floursack')
 def floursack():
     """a full sack of flour lying flat: 6.4 long (z), 4 wide, 2.24 high, sewn at both ends, two blue bands and the mill's red mark printed on it"""
@@ -263,9 +263,9 @@ def bucket():
             for t in (0, .5, 1): a = a0 + (a1 - a0) * t; r = R(y) + (.05 if t == .5 else 0); v.append((np.sin(a) * r, y, np.cos(a) * r))
         for y in (4.4, .4):
             for t in (0, 1): a = a0 + (a1 - a0) * t; r = R(y) - .28; v.append((np.sin(a) * r, y, np.cos(a) * r))
-        o.append(P((A(v), A(quads(3, 3, flip=True).tolist() + [(6, 9, 10), (6, 10, 8), (9, 11, 12), (9, 12, 10)])), 'wood', C[rs.integers(4)], tone=.12, soft=.2, r=.75, uv='up'))
+        o.append(P((A(v), A(quads(3, 3, flip=True).tolist() + [(6, 10, 9), (6, 8, 10), (9, 12, 11), (9, 10, 12)])), 'wood', C[rs.integers(4)], tone=.12, soft=.2, r=.75, uv='up'))
     for y in (.8, 3.4): o.append(iron(cut(lathe([(R(y - .25) + .05, y - .25), (R(y + .25) + .1, y + .25)], 22), 60), 0x565058, uv='round', two=True))
-    o.append(P(lathe([(0, .42), (R(.4) - .2, .42)], 13)[0:2], 'wood', 0x5a3a20, r=.9)) ; o.append(P(tube(spline([(2.45, 4.1, 0), (2.1, 5.6, .3), (0, 6.6, .5), (-2.1, 5.6, .3), (-2.45, 4.1, 0)], 15), .15, 5), 'sack', 0xc8a870, r=.9, tile=.4)); return o
+    o.append(P(lathe([(R(.4) - .2, .42), (0, .42)], 13)[0:2], 'wood', 0x5a3a20, r=.9)) ; o.append(P(tube(spline([(2.45, 4.1, 0), (2.1, 5.6, .3), (0, 6.6, .5), (-2.1, 5.6, .3), (-2.45, 4.1, 0)], 15), .15, 5), 'sack', 0xc8a870, r=.9, tile=.4)); return o
 @thing('cutboard')
 def cutboard(): return [P(cut(box(5.2, .45, 3.2, .16, 1), 70, .03, .8, 40), 'wood', 0xb07c4a, 0xcf9c66, tone=.08, soft=.18, r=.6, uv='x')]
 @thing('stool')
