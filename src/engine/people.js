@@ -58,6 +58,28 @@ function strokes(l) {
   for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) { const a = F[t * 3 + k], b = F[t * 3 + (k + 1) % 3], key = a < b ? a * 65536 + b : b * 65536 + a, o = E.get(key); if (o === undefined) E.set(key, t); else if (l.M[o] === l.M[t] && N[o * 3] * N[t * 3] + N[o * 3 + 1] * N[t * 3 + 1] + N[o * 3 + 2] * N[t * 3 + 2] > 0.9955) up[root(o)] = root(t); }
   for (let t = 0; t < n; t++) up[t] = root(t); return up;
 }
+/**
+ * The normal of every corner of every face: faces round a vertex that look nearly the same way melt into one soft surface, a real edge (the side of a nose, a cheekbone, a fold) stays an edge.
+ * MELT: for skin, hair and the rest [cos up to which two faces are one surface, cos from which they are two]
+ */
+const MELT = { [SKIN]: [0.86, 0.40], [HAIR]: [0.90, 0.45], 0: [0.965, 0.76] };
+function corners(l, kinds) {
+  const { nf, nv, F, P, M } = l, N = new Float32Array(nf * 3), A = new Float32Array(nf), at = new Uint32Array(nv + 1), who = new Uint32Array(nf * 3), out = new Int8Array(nf * 9);
+  for (let t = 0; t < nf; t++) {
+    const a = F[t * 3] * 3, b = F[t * 3 + 1] * 3, c = F[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, k = Math.hypot(x, y, z), q = 1 / (k || 1);
+    N[t * 3] = x * q; N[t * 3 + 1] = y * q; N[t * 3 + 2] = z * q; A[t] = Math.sqrt(k); for (let j = 0; j < 3; j++) at[F[t * 3 + j] + 1]++;
+  }
+  for (let v = 0; v < nv; v++) at[v + 1] += at[v]; const put = at.slice(); for (let t = 0; t < nf; t++) for (let j = 0; j < 3; j++) who[put[F[t * 3 + j]]++] = t;
+  for (let t = 0; t < nf; t++) {
+    const kd = kinds[M[t]], [c0, c1] = MELT[kd] || MELT[0], nx = N[t * 3], ny = N[t * 3 + 1], nz = N[t * 3 + 2], w0 = 1 / (c0 - c1);
+    for (let j = 0; j < 3; j++) {
+      const v = F[t * 3 + j]; let x = 0, y = 0, z = 0;
+      for (let i = at[v]; i < at[v + 1]; i++) { const o = who[i]; if (o !== t && kinds[M[o]] !== kd) continue; const ox = N[o * 3], oy = N[o * 3 + 1], oz = N[o * 3 + 2]; let w = (nx * ox + ny * oy + nz * oz - c1) * w0; if (w <= 0) continue; w = (w < 1 ? w * w * (3 - 2 * w) : 1) * A[o]; x += ox * w; y += oy * w; z += oz * w; }
+      const q = 127 / (Math.hypot(x, y, z) || 1), i = t * 9 + j * 3; out[i] = x * q; out[i + 1] = y * q; out[i + 2] = z * q;
+    }
+  }
+  return out;
+}
 const cache = new Map();           // what does not depend on the colours or the face is shared by everybody with the same body and head
 /**
  * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
@@ -70,11 +92,11 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
   if (!S) {
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567;
     for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
-      const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map();
+      const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map(), CN = corners(l, p.mats.map((m) => m[4]));
       for (let t = 0; t < l.nf; t++) {
         const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; if (!tones.has(one[t])) tones.set(one[t], seed >>> 24); let tone = tones.get(one[t]); if (kind === SKIN) tone = 128 + ((tone - 128) >> 2);      // (skin is calmer than cloth)
         for (let c = 0; c < 3; c++, o++) {
-          const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = l.N[v * 3 + k]; }
+          const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = CN[t * 9 + c * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }
           const a = l.ao ? l.ao[v] / 63 : 1; misc[o * 4] = 255 * (kind === HAIR || m[0] === 'mouth' ? 0.55 + 0.45 * a : 0.72 + 0.28 * a); misc[o * 4 + 1] = STUFF(m[0], kind, m[3]); misc[o * 4 + 2] = kind === HAIR ? 204 : 0; misc[o * 4 + 3] = kind === SKIN ? 255 : 0; fac[o] = tone;
         }

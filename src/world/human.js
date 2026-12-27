@@ -75,6 +75,18 @@ const ONLY_VIEW = 1, ONLY_MIRROR = 1 << MIRROR_LAYER;
 
 const MATS = {}; /** the material of all people (one for all, so that they are drawn in one go); k: how much of the floor's light the skin takes; star: his own lamp, 0..1 */ function material(k = 1, star = 0) { return MATS[k + '|' + star] ||= makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide, bounce: k, star }); }
 const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
+const FAN = [0.165, 0.03, -0.115, -0.275], CURL = new Float32Array(8);
+/** bends the fingers of one hand. c: [knuckles, middle joints, thumb in, thumb out to the side, thumb tip, index knuckle, index middle, spread 0..1], radians.
+ *  No two fingers do the same: half closed, the ring finger and the little one are ahead of the others, and the last joints follow the middle ones (tools/people/hands.py: curl) */
+export function curl(f, c) {
+  const L = f.last; let d = 0; for (let k = 0; k < 8; k++) d = Math.max(d, Math.abs(c[k] - L[k])); if (d < 2e-4) return; for (let k = 0; k < 8; k++) L[k] = c[k];
+  const x = f.side, k = c[0], m = c[1], sp = c[7], e = clamp(1 - Math.abs(k - 0.45) / 0.6), put = (b, u, v, w) => { if (b) { b.rotation.set(u, v, w); b.updateMatrix(); } }, B = f.bones;
+  put(B[0][0], -c[2], -x * (0.55 + 0.5 * clamp(c[2] - 0.2, 0, 0.8)), x * c[3]); put(B[0][1], -(0.12 + 0.55 * c[4]), 0, 0); put(B[0][2], -(0.05 + 0.85 * c[4]), 0, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = i === 0 ? c[5] : i === 1 ? k : i === 2 ? k + 0.07 * e + 0.02 : k + 0.16 * e + 0.05, b = i === 0 ? c[6] : i === 1 ? m : i === 2 ? m + 0.06 * e : m * 0.94 + 0.08 * e, q = B[i + 1];
+    put(q[0], -a, 0, x * FAN[i] * sp); put(q[1], -b, 0, 0); put(q[2], -(0.64 * b + 0.04 * clamp(b * 10)), 0, 0);
+  }
+}
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
 
 // the old wardrobe's names, for the scenes that dress somebody themselves
@@ -121,15 +133,15 @@ export class Human {
     // ---- the skeleton. Bound with the arms out (the clothes are cut in that pose); at rest every limb hangs straight down
     const B = this.B = {}, list = [], index = {}, hk = HAND_SCALE;
     for (const [name, parent, pos, rot] of body.bones) {
-      const b = new THREE.Bone(), inHand = parent && /^hand/.test(parent), deep = /^(i2|f2|thumb2)/.test(name); b.name = name; b.position.fromArray(name === 'hairB' && head.meta.hair ? head.meta.hair : pos); if (inHand || deep) b.position.multiplyScalar(1 / hk);
+      const b = new THREE.Bone(), inHand = parent && (/^hand/.test(parent) || B[parent].userData.paw); b.name = name; if (inHand) b.userData.paw = true; b.position.fromArray(name === 'hairB' && head.meta.hair ? head.meta.hair : pos); if (inHand) b.position.multiplyScalar(1 / hk);
       b.rotation.set(rot[0], rot[1], rot[2]); if (/^hand/.test(name)) b.scale.setScalar(hk); b.userData.restPos = b.position.clone(); b.userData.rest = new THREE.Quaternion(); index[name] = list.length; list.push(b); B[name] = b; if (parent) B[parent].add(b);
     }
     B.hips.updateMatrixWorld(true); const inverses = list.map((b) => b.matrixWorld.clone().invert()); this.headAt = new THREE.Vector3().setFromMatrixPosition(B.head.matrixWorld).toArray(); this.index = index;
-    for (const b of list) b.rotation.set(0, 0, 0);
+    for (const b of list) { b.rotation.set(0, 0, 0); if (b.userData.paw) { b.matrixAutoUpdate = false; b.rotation.order = /^t/.test(b.name) ? 'ZXY' : 'ZYX'; b.updateMatrix(); } }
     root.add(B.hips); const skeleton = this.skeleton = new THREE.Skeleton(list, inverses);
     this.HIP = body.bones[0][2][1]; this.UP = Math.abs(B.elL.position.y); this.FORE = Math.abs(B.handL.position.y);
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
-    this.fingers = ['L', 'R'].map((S) => ({ hand: B['hand' + S], i1: B['i1' + S], i2: B['i2' + S], f1: B['f1' + S], f2: B['f2' + S], thumb: B['thumb' + S], thumb2: B['thumb2' + S] }));
+    this.fingers = ['L', 'R'].map((S) => ({ side: S === 'L' ? 1 : -1, bones: ['t', 'i', 'm', 'r', 'p'].map((f) => [1, 2, 3].map((k) => B[f + k + S])), last: new Float32Array(8).fill(9) }));
     for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
     { const P = (n) => B[n].userData.restPos || B[n].position, A = this.ap[0][0].userData.restPos, len = -this.ap[0][1].userData.restPos.y, L = Math.abs(P('kneeL').y), hd = -P('hipL').y; if (len < L + hd + A.y - 0.2) this.drape = { L, h: A.y + hd, w: A.z + 0.45, x: Math.abs(P('hipL').x), r: 0.37 * L, len }; }      // (an apron hinged at its string: _follow)
 
@@ -238,10 +250,10 @@ export class Human {
   }
   /** curls the fingers of a hand (0 left, 1 right): others = middle, ring and little finger. All 0 (open) .. 1 (fist); spread 0..1; ease 0..1: how loosely an open hand hangs */
   fingersTo(i, others, index = others, thumb = others, spread = 0, ease = 0) {
-    const F = this.fingers[i], k = i ? -1 : 1, e = ease * clamp(1 - others * 1.5) * (1 - spread), ei = ease * clamp(1 - index * 1.5) * (1 - spread), et = ease * clamp(1 - thumb * 1.5) * (1 - spread);
-    F.f1.rotation.set(-(0.2 + others * 1.15 + 0.24 * e) + 0.12 * spread, 0, -k * 0.13 * spread); F.f2.rotation.x = -(0.26 + others * 1.45 + 0.46 * e) + 0.16 * spread;
-    F.i1.rotation.set(-(0.16 + index * 1.15 + 0.12 * ei) + 0.1 * spread, 0, k * 0.17 * spread); F.i2.rotation.x = -(0.22 + index * 1.45 + 0.34 * ei) + 0.14 * spread;
-    F.thumb.rotation.set(-0.3 - thumb * 0.5 - 0.12 * et, k * -0.35 * thumb, k * (0.62 - thumb * 0.62 + 0.3 * spread - 0.24 * et)); F.thumb2.rotation.x = -(0.18 + thumb * 0.7 + 0.18 * et) + 0.12 * spread;
+    if (ease > 0) { others *= lerp(1, others, 0.6 * ease); index *= lerp(1, index, 0.6 * ease); }          // (a hand that holds nothing is only half as closed as the pose says)
+    const e = ease * clamp(1 - others * 1.5) * (1 - spread), ei = ease * clamp(1 - index * 1.5) * (1 - spread), et = ease * clamp(1 - thumb * 1.5) * (1 - spread), C = CURL;
+    C[0] = 0.12 + others * 1.25 + 0.2 * e - 0.16 * spread; C[1] = 0.2 + others * 1.5 + 0.36 * e - 0.16 * spread; C[2] = 0.18 + thumb * 0.62 + 0.14 * et - 0.1 * spread; C[3] = 0.62 - thumb * 0.52 + 0.3 * spread - 0.16 * et; C[4] = 0.14 + thumb * 0.72 + 0.16 * et - 0.1 * spread;
+    C[5] = 0.08 + index * 1.27 + 0.1 * ei - 0.14 * spread; C[6] = 0.14 + index * 1.56 + 0.26 * ei - 0.12 * spread; C[7] = Math.max(spread, 0.4 * clamp(1 - others * 1.3)); curl(this.fingers[i], C);
   }
 
   // ------------------------------------------------------------------ the face

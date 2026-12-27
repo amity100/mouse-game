@@ -76,6 +76,21 @@ def brow(skin, pts, n=8, w=0.14, t=0.10, sides=5, stand=0.02):
     return tube(P[i], N[i], c[i, 2] * w, c[i, 3] * t, sides)
 
 
+def brushed(skin, pts, w=.14, t=.10, k=1.0, bushy=0.0, sides=5):
+    """a brow the way a painter sees it. -> (near, middle), lists of (v, f), the long lock first (5 or 4 corners round, the others 4).
+    One long lock, soft and narrow at the nose, full over the pupil, running out to a point; short hairs that stand up at its inner end; wisps that leave its upper edge outwards. k: how full; bushy: an old man's, the wisps longer"""
+    c = curve(np.array(pts, float), 41); u = np.linspace(0, 1, 41); E = skin.h.eyes[0]['pos']; a, e = np.radians(c[16, 0]), np.radians(c[16, 1]); q = skin.shoot_in(E, np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)]), 6)
+    g0 = np.degrees(w / np.linalg.norm(q[0] - E)); g = g0 * k; c[:, 1] -= (g0 - g) * .62; A = lambda x: np.interp(x, u, c[:, 0]); B = lambda x: np.interp(x, u, c[:, 1]); wide = w * k; th = t * (.45 + .40 * k)
+    full = np.interp(u, [0, .06, .22, .48, .76, 1], [.44, .70, 1.0, .98, .56, .05]); high = np.interp(u, [0, .15, .45, .8, 1], [.40, .85, 1, .55, .10])
+    main = lambda n, s: brow(skin, np.stack([c[:, 0], c[:, 1], full, high], 1), n=n, w=wide, t=th, sides=s)
+    wisp = lambda rows, n: brow(skin, rows, n=n, w=wide, t=th, sides=4, stand=.035); L = 1 + .5 * bushy
+    up = lambda n: wisp([(A(0) + .15 * g, B(0) - .45 * g, .30, .5), (A(.05) + .35 * g, B(.05) + .30 * g, .42, .75), (A(.14) + .85 * g, B(.14) + .95 * g, .06, .15)], n)
+    near = [main(9, sides), up(4), wisp([(A(.10), B(.10) + .05 * g, .32, .6), (A(.16) + .35 * g, B(.16) + .66 * g, .34, .75), (A(.27) + .8 * g, B(.27) + 1.12 * g * L, .05, .15)], 4)]
+    for x in ((.30, .56) if not bushy else (.26, .44, .62)): near.append(wisp([(A(x), B(x) + .30 * g, .34, .6), (A(x + .14), B(x + .14) + .86 * g, .30, .65), (A(min(1, x + .30 * L)), B(min(1, x + .30 * L)) + 1.30 * g * L, .04, .12)], 4))
+    near.append(wisp([(A(.66), B(.66) - .22 * g, .34, .5), (A(.86), B(.86) - .42 * g, .24, .4), (A(1) + .4 * g, B(1) - .75 * g, .04, .10)], 4))
+    return near, [main(6, 4), up(3)]
+
+
 def lashes(h, st=None, size=1.0, wing=1.0, n=9, thick=1.0, a0=0.0, a1=0.985, skin=None):
     """the dark line of the upper lid with its wing, for one eye state (st: kwargs of Head.rim); left eye, head-space.
     A ridge that lies on the front of the lid's edge: thickest above the outer third, running out into a wing"""

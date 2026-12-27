@@ -19,6 +19,8 @@
 //   m.release(0.3);                                                        // gives the bones back to human.apply
 import * as THREE from 'three';
 import { MotionLibrary, Pose, BONES, NB, PARENT, CANON } from './motionlib.js';
+import { curl } from './human.js';
+import { noise1 } from '../engine/util.js';
 export { MotionLibrary };
 
 const TAU = Math.PI * 2;
@@ -75,15 +77,15 @@ export const MASKS = {
 const LEGS = new Float32Array(NB), NEAR = new Float32Array(NB); for (let b = 0; b < NB; b++) { NEAR[b] = b === 0 ? 1.5 : b < 5 ? 1 : b < 13 ? (b === 5 || b === 9 ? 0.5 : b === 8 || b === 12 ? 0.4 : 1) : b === 15 || b === 18 ? 0.3 : 0.8; if (b >= 13 && b !== 15 && b !== 18) LEGS[b] = 1; }
 /** the mark a clip is made for */
 const mainMark = (c) => { for (const n of ['hit', 'release', 'grab', 'land', 'peak']) if (c.marks[n] !== undefined) return n; return Object.keys(c.marks)[0] || 'hit'; };
-/** shapes a hand can take: how far each part is curled, radians: [knuckles, middle joints, thumb in, thumb out to the side, thumb tip, index knuckle, index middle] */
+/** shapes a hand can take: how far each part is curled, radians: [knuckles, middle joints, thumb in, thumb out to the side, thumb tip, index knuckle, index middle], and how far the fingers are spread (0..1) */
 export const HANDS = {
-  relax: [0.3, 0.45, 0.32, 0.5, 0.28, 0.2, 0.34], open: [-0.1, 0.04, 0.05, 0.95, 0.02, -0.12, 0.02], flat: [0.04, 0.06, 0.12, 0.35, 0.05, 0.03, 0.05], fist: [1.42, 1.75, 0.85, 0.12, 0.9, 1.4, 1.75],
-  grip: [1.2, 1.45, 0.68, 0.25, 0.75, 1.15, 1.35], cup: [0.72, 0.95, 0.62, 0.5, 0.35, 0.66, 0.85], pinch: [0.42, 0.62, 0.72, 0.35, 0.5, 0.85, 0.75], point: [1.3, 1.6, 0.62, 0.2, 0.75, 0.02, 0.04], claw: [0.3, 0.95, 0.15, 0.85, 0.5, 0.2, 0.9], spoon: [0.95, 1.2, 0.75, 0.22, 0.6, 0.78, 0.95],
+  relax: [0.34, 0.5, 0.32, 0.48, 0.3, 0.2, 0.36, 0.3], open: [-0.12, 0.05, 0.04, 0.95, 0.03, -0.14, 0.04, 1], flat: [0.05, 0.08, 0.12, 0.5, 0.08, 0.03, 0.07, 0.55], fist: [1.42, 1.75, 0.85, 0.12, 0.9, 1.4, 1.75, 0],
+  grip: [1.2, 1.45, 0.68, 0.25, 0.75, 1.12, 1.35, 0.05], cup: [0.72, 0.95, 0.62, 0.5, 0.35, 0.62, 0.85, 0.2], pinch: [0.42, 0.62, 0.72, 0.35, 0.5, 0.85, 0.75, 0.3], point: [1.3, 1.6, 0.62, 0.2, 0.75, 0.0, 0.06, 0.1], claw: [0.24, 0.95, 0.15, 0.85, 0.5, 0.14, 0.9, 1], spoon: [0.95, 1.2, 0.75, 0.22, 0.6, 0.78, 0.95, 0.1],
 };
 const SHAPES = Object.keys(HANDS), SHAPE = Object.fromEntries(SHAPES.map((k, i) => [k, i])), SH_A = SHAPES.map((k) => HANDS[k]);
 
 // ------------------------------------------------------------------------------------------------ measuring a body
-const girths = new WeakMap();
+const STIR = new Float32Array(8), girths = new WeakMap();
 /** how thick the trunk is at a few heights (half width, front, back), from the sculpted body itself: arms stay out of it */
 function girthOf(h, off) {
   const mesh = h.meshes?.hi?.[0], g = mesh?.geometry; if (!g || !g.attributes?.position || !g.attributes.skinIndex) return null; let r = girths.get(g); if (r) return r;
@@ -125,7 +127,7 @@ export class Mover {
     this.gaze = { at: null, now: null, w: 0, want: 0, body: 1, eyes: 1, s: f64(8), last: 0, lastP: 0, ex: 0, ey: 0, blink: 0, tb: -9 };
     this.fl = [f64(5), f64(5)]; this.fln = 0; this.leanS = f64(4); this.leanT = [0, 0]; this.swayK = 0; this.breath = { rate: 0.24 + 0.07 * hash(sd * 3 + 2), depth: 1, ph: hash(sd) }; this.life = 1; this.nT = hash(sd * 3 + 3) * 500;
     this.blinkT = 0.6 + this.rand() * 3; this.dartT = this.rand(); this.face = { mouth: null, brow: null, eye: null }; this.faceNow = f64(3); this.faceNow[2] = 1;
-    this.gripNow = [f64(7), f64(7)]; this.hands = { L: null, R: null }; for (let s = 0; s < 2; s++) this.gripNow[s].set(SH_A[0]);
+    this.gripNow = [f64(8), f64(8)]; this.hands = { L: null, R: null }; for (let s = 0; s < 2; s++) this.gripNow[s].set(SH_A[0]);
     this.goal = [0, 1].map(() => ({ at: null, w: 0, want: 0, rate: 8, q: null, out: 0, wrist: false })); this.tool = null; this.level = [0, 0]; this.apron = f64(4); this.belly = f64(2); this.hair = f64(4); this.lastV = f64(6); this.hasV = false;
     this.blow = null; this.strike = 0; this.strikeS = 1; this.wp = f64(3); this.wp2 = f64(3); this.sq2 = f64(4); this.tipT = f64(3); this.want = f64(4); this.kick = f64(3); this.kickS = -1; this.kickW = 0; this.kickT = null; this.sq = f64(4); this.way = null; this.turn = null; this.seat = f64(2); this.seatT = null; this.queue = []; this.free = false; this.placed = false; this.moved = false; this.acc = 0;
     this.crowd = false; this.ck = { on: false, t: 0, A: new Float32Array(NB * 4 + 6), B: new Float32Array(NB * 4 + 6) };
@@ -144,7 +146,7 @@ export class Mover {
     this.armR = 0.96 * this.big * (this.kind === 'baby' ? 1.1 : 1); this.toe = [B.toeL || null, B.toeR || null]; this.hairB = B.hairB || null; this.fore2 = !!B.foAL; this.half = { sh: [B.shHL, B.shHR], el: [B.elHL, B.elHR], hip: [B.hipHL, B.hipHR], knee: [B.kneeHL, B.kneeHR] };
     // a body whose shoulders or trunk are built differently from the clips' skeleton: hands that touch each other or the face need help (_touch)
     const C = this.fit[this.kind].c; let d = 0; for (const i of [CLAV[0], SH[0], EL[0], HAND[0], NECK, CHEST]) d += Math.hypot(off[i * 3] - C[i * 3] * k, off[i * 3 + 1] - C[i * 3 + 1] * k, off[i * 3 + 2] - C[i * 3 + 2] * k); this.odd = d > 0.25 * this.big;
-    this.fingers = h.fingers || null; this.thumbX = this.fingers ? this.fingers.map((f) => Math.sign(f.thumb?.userData?.restPos?.x || 1)) : [1, -1]; this.faceRig = !!(B.jaw && h.eyes);
+    this.fingers = h.fingers || null; this.faceRig = !!(B.jaw && h.eyes);
   }
   _seen() { const r = this.h.root; this.rx = r.position.x; this.rz = r.position.z; this.ry = r.position.y; this.ra = r.rotation.y; }
 
@@ -674,7 +676,9 @@ export class Mover {
     const F = this.fingers; if (!F) return; const held = this.h.gripHold, r = 1 - Math.exp(-dt * 16);
     for (let s = 0; s < 2; s++) {
       const S = SIDES[s], now = this.gripNow[s], own = this.hands[S]; let a = 0; if (own) a = SHAPE[own] ?? 0; else if (held && held[s ? 'gripR' : 'gripL']) a = SHAPE.grip; else { const l = this._gripLayer(s) || this.base, g = l.clip.grip, K = g ? g[l.mirror ? SIDES[1 - s] : S] : null; if (K) { let i = 0; while (i < K.length - 1 && l.t >= K[i + 1][0]) i++; a = SHAPE[K[i][1]] ?? 0; } }
-      const T = SH_A[a]; for (let c = 0; c < 7; c++) now[c] += (T[c] - now[c]) * r; const f = F[s], x = this.thumbX[s]; if (f.f1) f.f1.rotation.x = -now[0]; if (f.f2) f.f2.rotation.x = -now[1]; if (f.thumb) f.thumb.rotation.set(-now[2], this.fore2 ? -x * 0.7 * clamp(now[2] - 0.3, 0, 0.5) : 0, x * now[3]); if (f.thumb2) f.thumb2.rotation.x = -now[4]; if (f.i1) f.i1.rotation.x = -now[5]; if (f.i2) f.i2.rotation.x = -now[6];
+      const T = SH_A[a]; let d = 0; for (let c = 0; c < 8; c++) { const e = T[c] - now[c]; now[c] += e * r; d = Math.max(d, Math.abs(e)); } if (d < 2e-3) now.set(T);
+      // an idle hand is never quite still: a slow stir runs through its fingers
+      if (this.h.now < 2 && T[0] < 0.6) { const t = this.h.t * 0.6 + this.h.seed * 7 + s * 3; STIR.set(now); const n = noise1(t), m = noise1(t + 40); STIR[0] += 0.07 * n; STIR[1] += 0.09 * n; STIR[4] += 0.08 * m; STIR[5] += 0.06 * m; STIR[6] += 0.08 * m; curl(F[s], STIR); } else curl(F[s], now);
     }
   }
   _gripLayer(s) { for (let i = this.over.length - 1; i >= 0; i--) { const l = this.over[i]; if (l.w > 0.4 && l.mask[HAND[s]] > 0.5 && l.clip.grip) return l; } return null; }

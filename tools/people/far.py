@@ -6,7 +6,7 @@ thumb. Everything else is reduced and then pushed back out to the surface it cam
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-import tool
+import tool, hands
 from mesh import Mesh, normals, join
 from head import nrm
 
@@ -70,13 +70,14 @@ def tubes(rows, cap=True, flip=False):
     F = np.array(F); return V, F[:, ::-1] if flip else F
 
 
-def arms(T, m, t0=None, stops=(.35, .68, 1.0, 1.30, 1.62), n=6, name=None, fat=0.0, fingers=((2,), (3,), (4, 5)), joints=1):
-    """both arms from t0 (0 shoulder, 1 elbow, 2 wrist) to the finger tips. m: the fine piece (its paint is taken over); fingers: which ones make a block; joints: bends in a finger (1 or 2)"""
+def arms(T, m, t0=None, stops=(.35, .68, 1.0, 1.30, 1.62), n=6, name=None, fat=0.0, fingers=((2,), (3,), (4, 5)), joints=1, palm=True):
+    """both arms from t0 (0 shoulder, 1 elbow, 2 wrist) to the finger tips. m: the fine piece (its paint is taken over); fingers: which ones make a block; joints: bends in a finger (1 or 2); palm: False = the arms end at the wrist (the hands are hands.py's)"""
     P, G, W0, up, fore = T.P[:13380], T.bm.G, T.W0, T.rig.p['up'], T.rig.p['fore']; at = T.armt()[:13380]; b = T.bvh; out = []; kd = m.V; PW = T.PW[:13380]
     for S, sg in (('L', 1), ('R', -1)):
         H = W0['hand' + S]; X, Y, Z = H[:3, 0], H[:3, 1], H[:3, 2]; sh, el, wr = (W0[k + S][:3, 3] for k in ('sh', 'el', 'hand')); mine = P[:, 0] * sg > 0; rows, share_ = [], []; pt = lambda t: sh + (el - sh) * t if t < 1 else el + (wr - el) * (t - 1); da, db = nrm(el - sh), nrm(wr - el)
         for t in [t0] + [q for q in stops if q > t0 + .16] + [1.96]:
             ax = nrm(da + db) if abs(t - 1) < .12 else da if t < 1 else db; u = nrm(X - ax * (X @ ax)); w = np.cross(ax, u); near = mine & (np.abs(at - t) < .07); near = near if near.any() else mine & (np.abs(at - t) < .2); rows.append(ring(b, pt(t), u, w, n) + 0); share_.append(np.tile(PW[near].mean(0), (n, 1)))
+        if not palm: V, F = tubes(rows, True); out.append((V, F, np.concatenate(share_))); continue
         # the palm: from the wrist to the knuckles
         hand = G['hand' + S][:13380]; loc = lambda q: (q - H[:3, 3]) @ H[:3, :3]; q = loc(P[mine & (hand > .5)]); base = [loc(P[mine & (G[f'F{i}1{S}'][:13380] > .5)]) for i in range(2, 6)]; yk = np.mean([x[:, 1].max() for x in base]); K = loc(P[mine & (np.abs(loc(P)[:, 1] - yk) < .22) & (hand + sum(G[f'F{i}1{S}'][:13380] for i in range(2, 6)) > .6)]); c = np.array([(K[:, 0].min() + K[:, 0].max()) / 2, yk + .02, (K[:, 2].min() + K[:, 2].max()) / 2]); hw, hh = (K[:, 0].max() - K[:, 0].min()) / 2, (K[:, 2].max() - K[:, 2].min()) / 2
         a = np.arange(n) / n * 2 * np.pi; w = np.cross(db, nrm(X - db * (X @ db))); s_ = 1 if w @ Z > 0 else -1; k = np.stack([np.cos(a) * hw, np.zeros(n), s_ * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .5 * hh * .95], 1) + c; rows.append(k @ H[:3, :3].T + H[:3, 3]); share_.append(np.tile(T.w(**{'hand' + S: 1.0}), (n, 1))); V, F = tubes(rows, True); out.append((V, F, np.concatenate(share_)))
@@ -104,7 +105,7 @@ def along(T, m):
     """how far along an arm each corner of a piece lies (0 shoulder, 1 elbow, 2 wrist; -1: no arm)"""
     I = T.rig.idx; o = np.full(len(m.V), -1.0)
     for S in 'LR':
-        A, B = np.linalg.inv(T.W0['el' + S]), np.linalg.inv(T.W0['sh' + S]); e = m.A['W'][:, [i for k, i in I.items() if k[-1] == S and k[:-1] in ('el', 'elH', 'hand', 'i1', 'i2', 'f1', 'f2', 'thumb', 'thumb2')]].sum(1); u = m.A['W'][:, [I['sh' + S], I['shH' + S]]].sum(1); te = 1 - (m.V @ A[1, :3] + A[1, 3]) / T.rig.p['fore']; tu = -(m.V @ B[1, :3] + B[1, 3]) / T.rig.p['up']; w = e / np.maximum(e + u, 1e-9); o = np.where(e + u > .3, tu * (1 - w) + te * w, o)
+        A, B = np.linalg.inv(T.W0['el' + S]), np.linalg.inv(T.W0['sh' + S]); e = m.A['W'][:, [i for k, i in I.items() if k[-1] == S and k[:-1] in ('el', 'elH', 'hand', *hands.BONES)]].sum(1); u = m.A['W'][:, [I['sh' + S], I['shH' + S]]].sum(1); te = 1 - (m.V @ A[1, :3] + A[1, 3]) / T.rig.p['fore']; tu = -(m.V @ B[1, :3] + B[1, 3]) / T.rig.p['up']; w = e / np.maximum(e + u, 1e-9); o = np.where(e + u > .3, tu * (1 - w) + te * w, o)
     return o
 
 

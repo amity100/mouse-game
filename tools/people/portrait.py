@@ -6,7 +6,7 @@ import os
 import numpy as np
 import inspect
 import mh, hair as H, tool, far
-from face import Skin, brow, lashes, mirrored
+from face import Skin, brushed, lashes, mirrored
 from head import NB, LM, topo, smooth, nrm
 from mesh import Mesh, normals, join
 from garments import mat
@@ -51,7 +51,10 @@ class Portrait:
         if callable(spec['brow']):
             for v, f in spec['brow'](s): s.bound(*mirrored(v, f), 'brow', still=LIDS, ring=5)
             for v, f in spec['brow'](s, far=True): s.slips.append((s.bound(*mirrored(v, f), 'brow', still=LIDS, ring=4), 4)); s.parts.pop()
-        else: r = spec['brow'].get('sides', 5); s.slips.append((s.bound(*mirrored(*brow(sk, **spec['brow'])), 'brow', still=LIDS, ring=r), r))
+        else:
+            near, mid = brushed(sk, **spec['brow']); r = spec['brow'].get('sides', 5); P = [s.bound(*mirrored(*x), 'brow', still=LIDS, ring=r if i == 0 else 4) for i, x in enumerate(near)]; s.slips.append((P[0], r)); Q = [s.bound(*mirrored(*x), 'brow', still=LIDS, ring=4) for x in mid]; del s.parts[-len(Q):]          # (the middle model has a brow of its own: thinned out it would be a brick)
+            for x in P: x.mid = ()
+            P[0].mid = Q
         if spec.get('lash') is not None: s.lash(spec['lash'])
         if spec.get('mous'): s.bits.append((s.bound(*mirrored(*H.moustache(sk, **spec['mous'])), 'beard', upper=True), 28))
         s.lm_nose = LM['nosetip']; s.hair_pivot = None; s.farhat = None
@@ -210,7 +213,7 @@ class Portrait:
         for r, k in ((10, 4.0), (9, 2.0), (11, 1.0), (5, 1.6)): w[L[r]] = np.maximum(w[L[r]], k); w[mir[L[r]]] = np.maximum(w[mir[L[r]]], k)
         w[(s.hairF > 3)] = .16; w[(s.beardF > .06)] = .5; return w
 
-    def reduced(s, faces=(2400, 800, 260), locks=(1.0, .45, .16), small=(1.0, .5, 0.0), total=(4500, 1500, 430)):
+    def reduced(s, faces=(2400, 800, 260), locks=(1.0, .45, .16), small=(1.0, .5, 0.0), total=(4760, 1580, 430)):
         """-> one Mesh per level of detail. total: what does not fit is taken from the locks"""
         m = s.skin; ns = len(NAMES); imp = np.interp(np.arange(1), [0], [1]); w = s.importance(); wi = w[np.clip(m.A['id'][:, 0].round().astype(int), 0, NB - 1)]; S = m.A['S'].reshape(-1, ns, 3); used = [i for i in range(ns) if SHAPES[NAMES[i]][2] > 0]; at = np.concatenate([m.A['W'][:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]], m.A['blush'], m.A['stub']], 1)
         cut = lambda m, at, wi, S, n: tool.decimate(m.V, m.F, n, m.M, at, wi, [m.V + S[:, i] for i in used], [SHAPES[NAMES[i]][2] for i in used], m.mir, lenw=2e-4); R = cut(m, at, wi, S, list(faces[:2])); out = []
@@ -219,7 +222,7 @@ class Portrait:
             n = len(r['P']); SS = np.zeros((n, ns, 3)); SS[:, used] = np.transpose(r['shapes'] - r['P'][None], (1, 0, 2)); W = np.zeros((n, len(s.bm.rig.names))); a = np.clip(r['attr'], 0, 1); W[:, [s.bm.rig.idx[b] for b in ('chest', 'neck', 'head')]] = a[:, :3] / np.maximum(a[:, :3].sum(1, keepdims=True), 1e-9); o = Mesh(r['P'], r['F'], r['mat'], W=W, S=SS.reshape(n, -1), blush=a[:, 3:4], stub=a[:, 4:5]); walls = np.setdiff1d(np.unique(o.F[o.M == mat('mouth')]), np.unique(o.F[o.M != mat('mouth')])); fo = s.folded(o); o = s.behind(s.narrow(o, walls), o, .10, np.union1d(walls, fo), fo) if len(walls) and l < 2 else o; ps = [o]
             if l < 2: ps += [s.behind(q, o, (.045, .14)[i], np.arange(len(q.V)) if 'milk' in s.spec or i else None) for i, q in enumerate(s.inner[:2])] + [s.behind(q, o, .07, np.arange(len(q.V))) for q in s.inner[2:]]
             if l == 2: far.refit(o, m, 3, .12); s.neckend(o); ps += [far.slip(p, o, r) for p, r in s.slips] + ([s.flat(far.lidline(s.h, o, s.spec['lash'], s.one('head')), 'lash')] if s.spec.get('lash') is not None else []) + [s.flat(far.mouth(m, o, (s.v0[LM['stomU']] + s.v0[LM['stomL']]) / 2, mat('lip'), mat('mouth'), s.one('head'), .95 if s.spec.get('lipk', 1) > 1.05 else .66))] + [far.refit(thin(p, n), p, 3, .08) for p, n in s.bits]          # (far away the neck ends at the collar)
-            else: ps += [p if small[l] == 1 else thin(p, max(8, int(len(p.F) * small[l]))) for p in s.parts]
+            else: ps += list(s.parts) if small[l] == 1 else [q for p in s.parts for q in getattr(p, 'mid', None) or (() if hasattr(p, 'mid') else (thin(p, max(8, int(len(p.F) * small[l]))),))]
             if s.locks and l == 2: ps += s.farhair(o, total[2] - sum(len(x.F) for x in ps))
             elif s.locks:
                 hat = [x for x in s.locks if any(x.M[0] == mat(k) for k in HATS)]; hair = [x for x in s.locks if not any(x is y for y in hat)]; left = max((400, 220, 70)[l], total[l] - sum(len(x.F) for x in ps)); nh = sum(len(x.F) for x in hat); na = sum(len(x.F) for x in hair)

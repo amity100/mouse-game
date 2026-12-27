@@ -5,6 +5,7 @@ out of it with skin between them, three soft cushions each, round blunt ends, a 
 Everything is drawn for the LEFT hand at size 1, laid open: x towards the thumb, y up the arm (the wrist is 0, the fingers go down), z in front (the
 palm). Every finger has its own three joints (BONES); how far they curl is the game's business (src/world/human.js: curl)."""
 import numpy as np
+from mathutils import Vector
 from skimage.measure import marching_cubes
 import tool
 from mesh import Mesh, join
@@ -240,7 +241,7 @@ def curl(c, side=1):
     """the seven numbers of a hand shape (src/world/motion.js: HANDS) and how far the fingers are spread -> a rotation for every joint"""
     k, m, tin, tout, ttip, ik, im = c[:7]; sp = c[7] if len(c) > 7 else 0; o = {}; e = np.clip(1 - abs(k - .45) / .6, 0, 1)
     for q, a, b, fan in (('i', ik, im, .165), ('m', k, m, .03), ('r', k + .07 * e + .02, m + .06 * e, -.115), ('p', k + .16 * e + .05, m * .94 + .08 * e, -.275)):
-        d = .64 * b + .04 if b > .1 else b * .8; o[q + '1'] = Rz(side * fan * sp) @ Rx(-a); o[q + '2'] = Rx(-b); o[q + '3'] = Rx(-d)
+        d = .64 * b + .04 * np.clip(b * 10, 0, 1); o[q + '1'] = Rz(side * fan * sp) @ Rx(-a); o[q + '2'] = Rx(-b); o[q + '3'] = Rx(-d)
     o['t1'] = Rz(side * tout) @ Rx(-tin) @ Ry(-side * (.55 + .5 * np.clip(tin - .2, 0, .8))); o['t2'] = Rx(-(.12 + .55 * ttip)); o['t3'] = Rx(-(.05 + .85 * ttip)); return o
 
 
@@ -252,3 +253,69 @@ def posed(plan, h, c):
     X = {b: B[b] @ np.linalg.inv(A[b]) for b in A}; V = sum(h['W'][b][:, None] * (h['V'] @ X[b][:3, :3].T + X[b][:3, 3]) for b in X); N = nrm(sum(h['W'][b][:, None] * (h['N'] @ X[b][:3, :3].T) for b in X)); nl = None
     if 'nail' in h: P, F, G, W = h['nail']; nl = (np.stack([X[b][:3, :3] @ p + X[b][:3, 3] for p, b in zip(P, W)]), F, np.stack([X[b][:3, :3] @ g for g, b in zip(G, W)]))
     return V, N, nl
+
+
+# ---------------------------------------------------------------------------------------------------------------- on somebody's arms
+def forearm(T, n=48, ys=np.linspace(-.2, .8, 11)):
+    """the skin of the left forearm round the wrist, measured from the hand bone's axis -> stub(angle, y) for a hand of size 1"""
+    H = T.W0['handL']; h = T.rig.p['hand']; a = np.arange(n) / n * 2 * np.pi; R = np.zeros((len(ys), n))
+    for i, y in enumerate(ys):
+        c = H[:3, 3] + H[:3, 1] * y * h
+        for j, x in enumerate(a): d = H[:3, 0] * np.cos(x) + H[:3, 2] * np.sin(x); q = T.bvh.ray_cast(Vector(c), Vector(d), 2.2 * h); R[i, j] = q[3] / h if q[0] is not None else np.nan
+        m = np.nanmedian(R[i]); R[i] = np.where(np.isnan(R[i]), m, np.clip(R[i], m * .6, m * 1.5))
+    for _ in range(2): R = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+    def stub(x, y):
+        u = np.mod(x, 2 * np.pi) / (2 * np.pi) * n; i = np.floor(u).astype(int) % n; f = u - np.floor(u); v = np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001); k = np.floor(v).astype(int); g = v - k; at = lambda k: R[k, i] * (1 - f) + R[k, (i + 1) % n] * f; return at(k) * (1 - g) + at(k + 1) * g
+    return stub
+
+
+TOP = .42                                                                   # how far up the arm a hand's own skin reaches (inside the arm's, which ends a little lower)
+
+
+def pair(T, o=FINE, mat='skin', stub=None):
+    """both hands of this person, on T's bones"""
+    import garments as G
+    rg = T.rig; stub = stub or forearm(T); h = build(rg.plan, o, stub, TOP, nails=o is FINE and mat == 'skin'); I = rg.idx; H = T.W0['handL']; W = np.zeros((len(h['V']), len(rg.names)))
+    for b, w in h['W'].items(): W[:, I[b + 'L']] = w
+    P = rg.lay(h['V'], h['W']['t1'] + h['W']['t2'] + h['W']['t3']) @ H[:3, :3].T + H[:3, 3]; up = np.where((h['own'] == 'h') & (h['V'][:, 1] > -.25))[0]          # near the wrist the skin turns as the arm's does
+    A = T.P[:13380]; near = np.where(np.linalg.norm(A - H[:3, 3], axis=1) < 2.2 * rg.p['hand'])[0]
+    for i in up: u = smooth(-.25, .02, h['V'][i, 1]); W[i] = W[i] * (1 - u) + u * T.PW[near[np.linalg.norm(A[near] - P[i], axis=1).argmin()]]
+    L = Mesh(P, h['F'], G.mat(mat), W=W, dim=h['dim'][:, None], blush=h['blush'][:, None] * (mat == 'skin'), stub=np.zeros((len(P), 1)))
+    if 'nail' in h:
+        v, f, _, w = h['nail']; Q = rg.lay(v, np.array([x[0] == 't' for x in w], float)) @ H[:3, :3].T + H[:3, 3]; K = np.zeros((len(v), len(rg.names)))
+        for i, b in enumerate(w): K[i, I[b + 'L']] = 1
+        L = join([L, Mesh(Q, f, G.mat('nail'), W=K, dim=np.zeros((len(v), 1)), blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1)))])
+    R = L.copy(); R.V = R.V * [-1, 1, 1]; R.F = R.F[:, ::-1].copy(); to = [I[b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]]] if b[-1] in 'LR' and b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]] in I else i for i, b in enumerate(rg.names)]; R.A['W'] = L.A['W'][:, to]; return join([L, R])
+
+
+def fit(T, O):
+    """takes the scanned hands off whatever skin (or glove) somebody wears and puts the sculpted ones on, at all three levels"""
+    import far
+    for a in ('gloves', 'arms', 'hands', 'skin'):
+        if a not in O.P or (a == 'arms' and 'gloves' in O.P): continue
+        at = 2 - (TOP + .22) * T.rig.p['hand'] / T.rig.p['fore']; m = O.P[a]; O.far[a] = m.copy(); m = m.copy(); t = far.along(T, m); m.A['t'] = t[:, None]; m.cut(np.where(t > .3, at - t, 1.0)); t = m.A['t'][:, 0]; on = ~((t[m.F] > at - 1e-4).all(1)); n = O.n[a]; m.keep(on); del m.A['t']; O.P[a] = m; gone = {'arms': (760, 260), 'gloves': (700, 220), 'hands': (n[0], n[1]), 'skin': (700, 250)}[a]
+        for i in range(2): n[i] = 0 if a == 'hands' else max(40, min(len(m.F), n[i] - gone[i]))
+        st = forearm(T); mat = 'glove' if a == 'gloves' else 'skin'; P = [pair(T, o, mat, st) for o in (FINE, MID, FAR)]; O.add('paws', P[0], None, len(P[1].F), len(P[2].F)); O.mids['paws'] = P[1]; O.far['paws'] = P[2]; return
+
+
+def sew(T, m, a, h):
+    """closes the ring of open skin between the arm's end and the hand: one skin, so that the light runs over the wrist without a step. m: the two pieces (and others) joined; a, h: their corners' places in it"""
+    ls = rims(m); new = []; mt = []
+    for S in 'LR':
+        H = T.W0['hand' + S]; c = H[:3, 3] + H[:3, 1] * TOP * T.rig.p['hand']; best = {}
+        for k, (lo, hi) in dict(a=a, h=h).items():
+            for l in ls:
+                if l.min() >= lo and l.max() < hi and len(l) > 4:
+                    d = np.linalg.norm(m.V[l].mean(0) - c)
+                    if d < 1.2 * T.rig.p['hand'] and d < best.get(k, (9,))[0]: best[k] = (d, l)
+        if len(best) < 2: continue
+        A, B = best['a'][1], best['h'][1]; an = lambda l: np.arctan2((m.V[l] - c) @ H[:3, 2], (m.V[l] - c) @ H[:3, 0]); up = lambda x: np.concatenate([[0], np.cumsum(np.mod(np.diff(x) + np.pi, 2 * np.pi) - np.pi)])
+        B = B[::-1]; x, y = up(an(A)), up(an(B))
+        if x[-1] * y[-1] < 0: continue                                                          # (they should run round the same way once one of them is turned)
+        k = np.abs(np.mod(an(B) - an(A)[0] + np.pi, 2 * np.pi) - np.pi).argmin(); B = np.roll(B, -k); sg = np.sign(x[-1]); x = np.concatenate([up(an(A)), [sg * 2 * np.pi]]) * sg; y = np.concatenate([up(an(B)), [sg * 2 * np.pi]]) * sg + (np.mod(an(B)[0] - an(A)[0] + np.pi, 2 * np.pi) - np.pi) * sg; i = j = 0; na, nb = len(A), len(B)
+        while i < na or j < nb:
+            if j >= nb or (i < na and x[i + 1] + x[i] <= y[j + 1] + y[j]): new.append((A[(i + 1) % na], A[i], B[j % nb])); i += 1          # (an open edge runs the way its face does: the new face takes it backwards)
+            else: new.append((B[j], B[(j + 1) % nb], A[i % na])); j += 1
+            mt.append(m.M[np.where((m.F == A[0]).any(1))[0][0]])
+    if new: m.F = np.concatenate([m.F, np.array(new)]); m.M = np.concatenate([m.M, np.array(mt, m.M.dtype)])
+    return m

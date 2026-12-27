@@ -3,7 +3,7 @@ about each point: which limb, how far along it, on which side. Garments are cut 
 import numpy as np
 import mh
 from mesh import Mesh, normals
-from rig import smooth, nrm
+from rig import smooth, nrm, PAW
 
 
 class Sub:
@@ -32,7 +32,7 @@ class Shell:
     def info(s):
         r, W0, V = s.rig, s.bm.W0, s.V; s.a, s.l, s.at, s.lt, s.aa, s.la, s.ar, s.lr = {}, {}, {}, {}, {}, {}, {}, {}
         for S, k in (('L', 1), ('R', -1)):
-            up = s.bone(['shH', 'sh'], S); lo = s.bone(['elH', 'el', 'foA', 'foB', 'hand', 'i1', 'i2', 'f1', 'f2', 'thumb', 'thumb2'], S); s.a[S] = np.clip(up + lo, 0, 1); A = np.linalg.inv(W0['sh' + S]); B = np.linalg.inv(W0['el' + S]); p, q = V @ A[:3, :3].T + A[:3, 3], V @ B[:3, :3].T + B[:3, 3]; w = smooth(-.12, .12, -(p[:, 1] + r.p['up']) / r.p['up'] * .5 - q[:, 1] / r.p['fore'] * .5)
+            up = s.bone(['shH', 'sh'], S); lo = s.bone(['elH', 'el', 'foA', 'foB', 'hand', *PAW], S); s.a[S] = np.clip(up + lo, 0, 1); A = np.linalg.inv(W0['sh' + S]); B = np.linalg.inv(W0['el' + S]); p, q = V @ A[:3, :3].T + A[:3, 3], V @ B[:3, :3].T + B[:3, 3]; w = smooth(-.12, .12, -(p[:, 1] + r.p['up']) / r.p['up'] * .5 - q[:, 1] / r.p['fore'] * .5)
             s.at[S] = (1 - w) * np.minimum(-p[:, 1] / r.p['up'], 1.15) + w * (1 + np.maximum(-q[:, 1] / r.p['fore'], -.15)); c = (1 - w)[:, None] * nrm(p[:, [0, 2]]) + w[:, None] * nrm(q[:, [0, 2]]); s.aa[S] = np.degrees(np.arctan2(c[:, 1], c[:, 0] * k)); s.ar[S] = (1 - w) * np.hypot(p[:, 0], p[:, 2]) + w * np.hypot(q[:, 0], q[:, 2])
             up = s.bone(['hipH', 'hip'], S); lo = s.bone(['kneeH', 'knee', 'ankle', 'toe'], S); s.l[S] = np.clip(up + lo, 0, 1); h, kn = W0['hip' + S][:3, 3], W0['knee' + S][:3, 3]; y = V[:, 1]; s.lt[S] = np.where(y > kn[1], (h[1] - y) / r.p['thigh'], 1 + (kn[1] - y) / r.p['shin']); d = V - h; s.la[S] = np.degrees(np.arctan2(d[:, 2], d[:, 0] * k)); s.lr[S] = np.hypot(d[:, 0], d[:, 2])
         s.arm = s.a['L'] + s.a['R']; s.leg = s.l['L'] + s.l['R']; s.y = V[:, 1]; s.az = np.degrees(np.arctan2(V[:, 0], V[:, 2]))

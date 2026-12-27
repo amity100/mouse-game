@@ -4,7 +4,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import mh, tool, far
-import rig as R, garments as G, portrait as PT, paws
+import rig as R, garments as G, portrait as PT, hands
 from head import Head
 from mesh import Mesh, join, normals
 
@@ -17,7 +17,7 @@ MAT = dict(
     shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
-BUDGET = (10000, 3570, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
+BUDGET = (10500, 3850, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
 
 
 def lift(m, under, gap=.03, whole=False, up=.8, soft=3):
@@ -94,15 +94,18 @@ class Outfit:
     def dressed(s, l, k=1, more=0):
         for name, on, gap, whole in s.on:
             if name in l and any(u in l for u in on): l[name] = lift(l[name].copy(), [l[u] for u in on if u in l], gap * k + more, whole)
-        s.made = getattr(s, 'made', []) + [[(a, len(m.F)) for a, m in l.items()]]; return join(list(l.values()))
+        s.made = getattr(s, 'made', []) + [[(a, len(m.F)) for a, m in l.items()]]; m = join(list(l.values())); at, o = {}, 0
+        for a, q in l.items(): at[a] = (o, o + len(q.V)); o += len(q.V)
+        arm = next((a for a in ('gloves', 'arms', 'skin') if a in at), None); return hands.sew(s.T, m, at[arm], at['paws']) if arm and 'paws' in at and not more else m
 
     def distant(s, budget):
         """the pieces of the far model: arms and hands from rings, every other piece as many triangles as its shape needs"""
         P = {a: s.far.get(a, s.uncut.get(a, s.P[a])).copy().plain(False) for a, c in s.n.items() if c[2] or a in FAR}; l = {}
         for a in ('gloves', 'hands', 'arms', 'skin'):
             if a not in P or s.T.rig.size != 1 or (a == 'arms' and 'gloves' in P): continue
-            m = P.pop(a); t = far.along(s.T, m); t0 = float(np.quantile(t[t > -.5], .02)) if a != 'skin' else .34; l[a] = far.arms(s.T, m, t0, fat=.05 if a == 'gloves' else 0)
+            m = P.pop(a); t = far.along(s.T, m); t0 = float(np.quantile(t[t > -.5], .02)) if a != 'skin' else .34; l[a] = far.arms(s.T, m, t0, fat=.05 if a == 'gloves' else 0, palm='paws' not in P)
             if a == 'skin': P['trunk'] = m.keep(~(t[m.F] > .46).all(1))
+        if 'paws' in P: l['paws'] = P.pop('paws')
         n = far.share(P, budget - sum(len(m.F) for m in l.values()), {**LEAST, **s.least}, weigh=WEIGH)
         for a, m in P.items(): l[a] = PT.thin(m, n[a], borderw=6); l[a] = l[a] if a in THIN else far.refit(l[a], m, 4, .25)
         for a in s.n: s.n[a][2] = len(l[a].F) if a in l else 0
@@ -125,7 +128,7 @@ def eyecaps(p, sides=7):
 
 def make(q, log=print):
     """q: a recipe of cast.py -> dict(body, head): lods, contact shadow, bones, colours"""
-    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {})}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p); [T.tied(O) for _ in 'x' if any(a in O.P for a in ('sash', 'waistband'))]; paws.fit(T, O, **q.get('paws', {}))      # (grown: a child's clothes are cut that many times too large and shrunk)
+    t0 = time.time(); h = q['head']; hd = Head(h['base'](), h.get('feat', {}), h.get('eye', {}), h.get('ops', []), **{k: h[k] for k in ('soft', 'size', 'ezoff', 'chin', 'zoom') if k in h}); R.ELB = .8; rg = R.Rig(**{'neckL': 1.2, **q.get('rig', {}), 'paws': q.get('paws')}); bm = R.BodyMap(hd.raw, rg, q.get('look', {})); p = PT.Portrait(hd, h['spec'], bm); z = q.get('grown', 1); T = G.Tailor(bm.times(z) if z != 1 else bm, (p.P + p.hb) * z); O = Outfit(T); q['wear'](T, O, p); [T.tied(O) for _ in 'x' if any(a in O.P for a in ('sash', 'waistband'))]; hands.fit(T, O)      # (grown: a child's clothes are cut that many times too large and shrunk)
     head = p.reduced(**h.get('faces', {})); head[2] = join([head[2], eyecaps(p)]); body = O.body([b - len(x.F) for b, x in zip(q.get('budget', BUDGET), head)])
     f = head[2]; S = f.A['S'].reshape(len(f.V), -1, 3)
     for k, v in h.get('mien', {}).items(): sd = {'L': 1, 'R': -1}.get(k[-1], 0); f.V = f.V + S[:, PT.NAMES.index(k[:-1] if sd else k)] * (v * (np.clip(.5 + f.V[:, :1] * sd * 2.5, 0, 1) if sd else 1))                                                                 # (the far model has no shapes: his usual look is built in)
