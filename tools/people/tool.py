@@ -18,11 +18,11 @@ def _run(cmd, parts):
         subprocess.run([_exe(), cmd, i, o], check=True); return open(o, 'rb').read()
 
 
-def decimate(P, F, targets, mat=None, attr=None, imp=None, shapes=(), weights=(), mirror=None, lock=None, lenw=2e-4, borderw=1.0):
+def decimate(P, F, targets, mat=None, attr=None, imp=None, shapes=(), weights=(), mirror=None, lock=None, lenw=2e-4, borderw=1.0, loose=False):
     """P (nv,3), F (nf,3), targets [faces, ...] falling. shapes: more positions (nv,3) of the same vertices with their weights.
     -> list of dict(P, shapes (ns,nv,3), attr, F, mat, orig)"""
     nv, nf = len(P), len(F); S = np.stack([P, *shapes]).astype(np.float32); na = 0 if attr is None else attr.shape[1]; w = np.array([1.0, *weights], np.float32)
-    b = _run('decimate', [np.array([nv, nf, len(S), na, len(targets), mirror is not None, 0, 0], np.int32), np.array([lenw, borderw], np.float32), np.array(targets, np.int32), w, S,
+    b = _run('decimate', [np.array([nv, nf, len(S), na, len(targets), mirror is not None, loose, 0], np.int32), np.array([lenw, borderw], np.float32), np.array(targets, np.int32), w, S,
                           np.zeros(0, np.float32) if attr is None else attr.astype(np.float32), (np.ones(nv) if imp is None else imp).astype(np.float32), F.astype(np.int32), (np.zeros(nf) if mat is None else mat).astype(np.int32),
                           (np.full(nv, -1) if mirror is None else mirror).astype(np.int32), (np.zeros(nv) if lock is None else lock).astype(np.uint8)])
     out, o = [], 0

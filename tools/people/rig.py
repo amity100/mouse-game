@@ -47,7 +47,7 @@ class Rig:
             add('thumb' + S, 'hand' + S, (0.42 * hg * k, -b, y), (-0.3, 0, 0.62 * k)); add('thumb2' + S, 'thumb' + S, (0, -0.95 * hg, 0), (-0.18, 0, 0))
         for S, k in (('L', 1), ('R', -1)):
             add('hipH' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('hip' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0)); add('kneeH' + S, 'hip' + S, (0, -p['thigh'], 0)); add('knee' + S, 'hip' + S, (0, -p['thigh'], 0)); add('ankle' + S, 'knee' + S, (0, -p['shin'], 0)); add('toe' + S, 'ankle' + S, (0, -p['toey'], p['toez']))
-            add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -(p['thigh'] + p['hipd'] + p['apron'][1]), 0)); add('side' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0))      # side: goes forward with the thigh, hardly back with it (the sides of an apron)
+            add('apron' + S, 'hips', (p['apron'][0] * k, p['apron'][1], p['apron'][2])); add('apronK' + S, 'apron' + S, (0, -p['drape'] if p.get('drape') else -(p['thigh'] + p['hipd'] + p['apron'][1]), 0)); add('side' + S, 'hips', (p['hipx'] * k, -p['hipd'], 0))      # side: goes forward with the thigh, hardly back with it (the sides of an apron)
         for n, q in (('jaw', (0, .76, -.1)), ('browL', (.62, 2.45, 1.3)), ('browR', (-.62, 2.45, 1.3)), ('lidUL', (.7, 1.86, .9)), ('lidUR', (-.7, 1.86, .9)), ('lidDL', (.7, 1.86, .9)), ('lidDR', (-.7, 1.86, .9))): add(n, 'head', q)            # kept as nodes for the old code: nothing is skinned to them
         s.bones = B; s.idx = {b[0]: i for i, b in enumerate(B)}; s.names = [b[0] for b in B]
 

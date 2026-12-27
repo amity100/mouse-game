@@ -283,10 +283,24 @@ class Portrait:
         return o + [far.refit(thin(m, n[k], borderw=6), m, 3, .10) for k, m in ms.items()]
 
 
+def astray(m, r, k=500):
+    """how far the reduced mesh r (P, F) has left the surface it stands for: nearly the worst distance from a point of m"""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if not len(r['F']): return 9.0
+    t = m.V[m.F]; a = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1); c = np.cumsum(a); i = np.minimum(np.searchsorted(c, (np.arange(k) + .5) / k * c[-1]), len(t) - 1); b = BVHTree.FromPolygons(r['P'].tolist(), r['F'].tolist())
+    return float(np.quantile([b.find_nearest(Vector(p))[3] for p in t[i].mean(1)], .97))
+
+
 def thin(m, n, lenw=1e-3, borderw=1.0):
     """any piece to n faces, everything it carries interpolated; borderw: how firmly open edges (hems, necklines) hold their line"""
     if len(m.F) <= n: return m
-    ks = [k for k in m.A if k != 'id']; at = np.concatenate([m.A[k].reshape(len(m.V), -1) for k in ks], 1); r = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw, borderw=borderw)[0]; o = Mesh(r['P'], r['F'], r['mat']); i = 0
+    ks = [k for k in m.A if k != 'id']; at = np.concatenate([m.A[k].reshape(len(m.V), -1) for k in ks], 1); r = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw, borderw=borderw)[0]
+    e = astray(m, r)
+    if len(r['F']) > n * 1.02 + 2 or e > .3:                                                                                                                                       # (it got stuck: what it could not take in a crumpled corner it has taken from the good cloth)
+        q = tool.decimate(m.V, m.F, [n], m.M, at, lenw=lenw, borderw=borderw, loose=True)[0]; f = astray(m, q)
+        if f < e * .75 or (len(q['F']) < len(r['F']) and f < e * 1.1): r = q
+    o = Mesh(r['P'], r['F'], r['mat']); i = 0
     for k in ks: d = m.A[k].reshape(len(m.V), -1).shape[1]; o.A[k] = r['attr'][:, i:i + d].reshape((len(r['P']),) + m.A[k].shape[1:]); i += d
     if 'W' in o.A: o.A['W'] = np.maximum(o.A['W'], 0)
     return o

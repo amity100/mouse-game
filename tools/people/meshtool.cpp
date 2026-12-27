@@ -74,6 +74,15 @@ struct Dec {
   }
   void push(int a, int b) { if (lock[a] && lock[b]) return; E e; e.a = a; e.b = b; if (!cost(a, b, e.c, e.t)) return; e.va = ver[a]; e.vb = ver[b]; heap.push(e); }
   void ring(int v, vector<int> &out) { out.clear(); for (int f : vf[v]) if (!fdead[f]) for (int k = 0; k < 3; k++) { int u = F[f * 3 + k]; if (u != v) out.push_back(u); } sort(out.begin(), out.end()); out.erase(unique(out.begin(), out.end()), out.end()); }
+  // crumpled corners (tiny faces lying on their backs) can lock an edge for good; the count is then taken from the good faces until holes open. easy: such an edge may go all the same, when hardly any of the area round it turns over
+  bool easy(int a, int b, float t) {
+    vector<int> ra, rb, com; ring(a, ra); ring(b, rb); set_intersection(ra.begin(), ra.end(), rb.begin(), rb.end(), back_inserter(com)); int shared = 0; vector<int> third; for (int f : vf[a]) if (!fdead[f]) { int *q3 = &F[f * 3]; if (q3[0] == b || q3[1] == b || q3[2] == b) { shared++; for (int k = 0; k < 3; k++) if (q3[k] != a && q3[k] != b) third.push_back(q3[k]); } }
+    if (shared == 0 || shared > 2) return false; sort(third.begin(), third.end()); if (com != third) return false;
+    D all = 0, over = 0; V3 x = p(0, a) * (1 - t) + p(0, b) * t;
+    for (int side = 0; side < 2; side++) { int v = side ? b : a, o = side ? a : b; for (int f : vf[v]) { if (fdead[f]) continue; int *q3 = &F[f * 3]; if (q3[0] == o || q3[1] == o || q3[2] == o) continue; V3 c[3], d[3]; for (int k = 0; k < 3; k++) { c[k] = p(0, q3[k]); d[k] = q3[k] == v ? x : c[k]; }
+        V3 n0 = cross(c[1] - c[0], c[2] - c[0]), n1 = cross(d[1] - d[0], d[2] - d[0]); D l0 = len(n0), l1 = len(n1); all += max(l0, l1); if (dot(n0, n1) < 0.1 * l0 * l1) over += max(l0, l1); } }
+    return over < 0.12 * all;
+  }
   bool valid(int a, int b, float t) {
     vector<int> ra, rb, com; ring(a, ra); ring(b, rb); set_intersection(ra.begin(), ra.end(), rb.begin(), rb.end(), back_inserter(com)); int shared = 0; vector<int> third; for (int f : vf[a]) if (!fdead[f]) { int *q3 = &F[f * 3]; if (q3[0] == b || q3[1] == b || q3[2] == b) { shared++; for (int k = 0; k < 3; k++) if (q3[k] != a && q3[k] != b) third.push_back(q3[k]); } }
     if (shared == 0 || shared > 2) return false; sort(third.begin(), third.end()); if (com != third) return false;                                                  // link condition
@@ -92,10 +101,11 @@ struct Dec {
     vf[b].clear(); vdead[b] = 1; vector<int> n; for (int f : vf[a]) if (!fdead[f]) n.push_back(f); vf[a] = n; ver[a]++; ver[b]++;
   }
   void refresh(int a) { vector<int> r; ring(a, r); for (int u : r) { push(min(a, u), max(a, u)); } }
+  bool loose = false; priority_queue<E> later;
   void run(int target) {
-    while (alive > target && !heap.empty()) {
-      E e = heap.top(); heap.pop(); if (vdead[e.a] || vdead[e.b] || ver[e.a] != e.va || ver[e.b] != e.vb) continue; int a = e.a, b = e.b; float t = e.t;
-      if (!valid(a, b, t)) continue; int ma = -1, mb = -1; bool pair = false;
+    while (alive > target && !(heap.empty() && later.empty())) {
+      bool second = !later.empty() && (heap.empty() || heap.top().c > later.top().c * 5); auto &from = second ? later : heap; E e = from.top(); from.pop(); if (vdead[e.a] || vdead[e.b] || ver[e.a] != e.va || ver[e.b] != e.vb) continue; int a = e.a, b = e.b; float t = e.t;
+      if (second ? !easy(a, b, t) : !valid(a, b, t)) { if (loose && !second) later.push(e); continue; } int ma = -1, mb = -1; bool pair = false;
       if (sym) { ma = mir[a]; mb = mir[b]; if (ma >= 0 && mb >= 0 && !vdead[ma] && !vdead[mb] && !(ma == a && mb == b) && !(ma == b && mb == a)) { pair = true; if (!valid(ma, mb, t)) continue; } }
       bool cross_ = sym && ma == b;
       doit(a, b, t); if (cross_) { mir[a] = a; for (int s = 0; s < ns; s++) p(s, a).x = p(s, a).x; }
@@ -180,7 +190,7 @@ struct Planes {
 int main(int argc, char **argv) {
   if (argc < 4) { fprintf(stderr, "meshtool decimate|ao in out\n"); return 1; } string cmd = argv[1]; FILE *in = fopen(argv[2], "rb"), *o = fopen(argv[3], "wb"); if (!in || !o) { fprintf(stderr, "cannot open\n"); return 1; }
   if (cmd == "decimate") {
-    auto h = rd<i32>(in, 8); Dec d; d.nv = h[0]; d.nf = h[1]; d.ns = h[2]; d.na = h[3]; int nt = h[4]; d.sym = h[5]; auto par = rd<f32>(in, 2); d.lenw = par[0]; d.borderw = par[1]; auto tg = rd<i32>(in, nt); d.sw = rd<f32>(in, d.ns);
+    auto h = rd<i32>(in, 8); Dec d; d.nv = h[0]; d.nf = h[1]; d.ns = h[2]; d.na = h[3]; int nt = h[4]; d.sym = h[5]; d.loose = h[6]; auto par = rd<f32>(in, 2); d.lenw = par[0]; d.borderw = par[1]; auto tg = rd<i32>(in, nt); d.sw = rd<f32>(in, d.ns);
     auto P = rd<f32>(in, (size_t)d.ns * d.nv * 3); d.P.resize((size_t)d.ns * d.nv); for (size_t i = 0; i < d.P.size(); i++) d.P[i] = {P[i * 3], P[i * 3 + 1], P[i * 3 + 2]}; d.A = rd<f32>(in, (size_t)d.nv * d.na); d.imp = rd<f32>(in, d.nv); d.F = rd<i32>(in, (size_t)d.nf * 3); d.M = rd<i32>(in, d.nf); d.mir = rd<i32>(in, d.nv); d.lock = rd<uint8_t>(in, d.nv);
     d.init(); for (int t : tg) { d.run(t); d.out(o); }
   } else if (cmd == "ao") {

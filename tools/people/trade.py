@@ -57,6 +57,23 @@ def bib(T, over, name='apron', top=2.0, w0=2.2, w1=1.3, gap=.10, rows=9, cols=9,
     P = np.stack([X, np.repeat(Y[:, None], cols, 1), Z + gap + f * folds], -1); P[-1, :, 1] -= .10 * (1 - x ** 2); V, F = grid(P); F = facing(V, F, np.array([0, V[:, 1].mean(), -9])); m = Mesh(V, F, mat(name), W=T.near(V, ('hips', 'spine', 'chest'))); m.rim(.09); T.bibC = [P[-1, -1], P[-1, 0]]; T.bibP = P; return m
 
 
+def wrapbib(T, over, name='apron', top=2.0, a0=74, w1=1.3, gap=.10, rows=11, cols=13, seed=3, folds=1.0, tie=.5, high=1.2, press=()):
+    """the breast of an apron that goes round the belly: taut from the straps down to the sides, and drawn in at the waist by its string, so that the belly stands out above it. a0: how far round it reaches at the waist (degrees), w1: half its width at the top, tie: how much of the way to the trousers the string pulls it in, press: the pieces under it, which are pressed in with it"""
+    trees = [BVHTree.FromPolygons(m.V.tolist(), m.F.tolist()) for m in over]; cen = np.array([0, 0, -.1]); nk = T.W0['neck'][1, 3]; y0, y1 = T.belt - .14, nk - top; u = np.linspace(0, 1, rows); Y = y0 + (y1 - y0) * u; x = np.linspace(-1, 1, cols); out = lambda t, y, a: T.outer(t, y, a, (0, -.1), 1.0)
+    a1 = np.arctan2(w1, out(trees, y1, 0)); A = a1 + (np.radians(a0) - a1) * (1 - u) ** 1.7; R = np.array([[out(trees, max(y, T.belt + .3), a * q) for q in x] for y, a in zip(Y, A)])
+    for _ in range(6): e = np.pad(R, 1, 'edge'); R = np.maximum(R, (e[1:-1, :-2] + e[1:-1, 2:]) / 2); R = np.maximum(R, (e[:-2, 1:-1] + e[2:, 1:-1]) / 2)
+    low = np.array([out(trees[1:] or trees, T.belt - .35, A[0] * q) for q in x]); W0 = R[0] + (np.minimum(R[0], low + .28) - R[0]) * tie; W0 = (np.r_[W0[0], W0[:-1]] + 2 * W0 + np.r_[W0[1:], W0[-1]]) / 4; k = np.sin(np.pi / 2 * np.clip((Y - T.belt - .16) / high, 0, 1))[:, None]; R = W0[None] + (R - W0[None]) * k
+    r = np.random.RandomState(seed); f = np.zeros_like(R); hw = (A[:, None] * R)
+    for a, b, c, d in ((-.93, .97, -.42, .0), (.93, .95, .50, .0), (-.45, .5, -.86, .0), (.55, .55, .90, .0), (.05, .34, .02, .0)):      # drawn from the straps to the waist, gathered under the string
+        t = np.clip((b - u) / (b - d), 0, 1)[:, None]; xc = a + (c - a) * t; f = np.maximum(f, np.clip(1 - np.abs(x[None] - xc) * hw / .46, 0, 1) * (.13 + .07 * r.rand()) * np.sin(np.pi * np.clip(t * .82 + .08, 0, 1)))
+    G = R + gap + f * folds; az = A[:, None] * x[None]; P = np.stack([np.sin(az) * G, np.repeat(Y[:, None], cols, 1), cen[2] + np.cos(az) * G], -1); P[-1, :, 1] -= .10 * (1 - x ** 2); V, F = grid(P); F = facing(V, F, np.array([0, V[:, 1].mean(), -.6]))
+    w = T.near(V, ('hips', 'spine', 'chest')); B = V.copy(); B[:, 1] = T.belt; t = smooth(T.belt + 1.3, T.belt + .1, V[:, 1])[:, None]; w = w * (1 - t) + T.near(B, ('hips', 'spine')) * t; m = Mesh(V, F, mat(name), W=w); m.rim(.09); T.bibC = [P[-1, -1], P[-1, 0]]; T.bibP = P          # (its hem goes with the string)
+    for q in press:
+        a = np.arctan2(q.V[:, 0], q.V[:, 2] - cen[2]); y = q.V[:, 1]; i = np.clip((y - y0) / (y1 - y0), 0, 1) * (rows - 1); i0 = np.minimum(i.astype(int), rows - 2); g = i - i0; aa = A[i0] * (1 - g) + A[i0 + 1] * g; j = np.clip((a / aa + 1) / 2, 0, 1) * (cols - 1); j0 = np.minimum(j.astype(int), cols - 2); h = j - j0
+        lim = (R[i0, j0] * (1 - h) + R[i0, j0 + 1] * h) * (1 - g) + (R[i0 + 1, j0] * (1 - h) + R[i0 + 1, j0 + 1] * h) * g; d = np.hypot(q.V[:, 0], q.V[:, 2] - cen[2]); on = (y > T.belt - 1.2) & (y < T.belt + high + .5) & (np.abs(a) < aa + .25) & (d > lim); c = np.where(on, lim / np.maximum(d, 1e-6), 1); e = smooth(.25, .0, np.abs(a) - aa); c = 1 + (c - 1) * e; q.V = np.stack([q.V[:, 0] * c, y, cen[2] + (q.V[:, 2] - cen[2]) * c], 1)
+    return m
+
+
 def strap(T, over, pts, w=.17, t=.05, name='apron', n=14, bones=TRUNK + ('neck',), gap=.03, it=2):
     """a flat band laid over the clothes; pts: a rough path outside of them"""
     G = Ground(over); C = curve(np.array(pts, float), n); P, N = zip(*[G.near(p) for p in C]); P, N = np.array(P), np.array(N)

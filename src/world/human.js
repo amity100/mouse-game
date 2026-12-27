@@ -131,6 +131,7 @@ export class Human {
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
     this.fingers = ['L', 'R'].map((S) => ({ hand: B['hand' + S], i1: B['i1' + S], i2: B['i2' + S], f1: B['f1' + S], f2: B['f2' + S], thumb: B['thumb' + S], thumb2: B['thumb2' + S] }));
     for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
+    { const P = (n) => B[n].userData.restPos || B[n].position, A = this.ap[0][0].userData.restPos, len = -this.ap[0][1].userData.restPos.y, L = Math.abs(P('kneeL').y), hd = -P('hipL').y; if (len < L + hd + A.y - 0.2) this.drape = { L, h: A.y + hd, w: A.z + 0.45, x: Math.abs(P('hipL').x), r: 0.37 * L, len }; }      // (an apron hinged at its string: _follow)
 
     // ---- one mesh per level, filled when it is first wanted
     this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
@@ -289,7 +290,7 @@ export class Human {
 
   // ------------------------------------------------------------------ the small bones
   _follow() {
-    const B = this.B;
+    const B = this.B; let plumb = 0; if (this.drape) { const g = _v5.set(0, -1, 0).applyQuaternion(_qf.copy(this.root.quaternion).multiply(B.hips.quaternion).invert()); plumb = clamp(Math.atan2(g.z, Math.max(-g.y, 0.25)) * 0.9, 0, 1.0); }
     for (let i = 0; i < 2; i++) {
       const S = i ? 'R' : 'L', s = i ? -1 : 1, a = this.j.arms[i], l = this.j.legs[i]; half(B['shH' + S], a.sh); half(B['elH' + S], a.el); half(B['hipH' + S], l.hip); half(B['kneeH' + S], l.knee);
       // the forearm turns with the hand, more and more towards the wrist
@@ -298,6 +299,9 @@ export class Human {
       // the apron lies on the thigh when this comes up, and falls again from the knee; how far it swings is up to whoever moves it. It is one cloth: the leg that steps forward takes the other half along
       const e = _v5.set(0, -1, 0).applyQuaternion(this.j.legs[1 - i].hip.quaternion), ahead = Math.atan2(e.z, Math.max(-e.y, -0.6)) * 0.66;
       const d = _v5.set(0, -1, 0).applyQuaternion(l.hip.quaternion), own = Math.atan2(d.z, Math.max(-d.y, -0.6)), th = Math.max(own, Math.min(ahead, 0.62)), base = -clamp(Math.max(0, own) * 0.62 + Math.min(0, own) * 0.12, -0.3, 1.5), swing = clamp(B['apron' + S].rotation.x - base, -0.35, th > 0.15 ? 0.05 : 0.3), [A, K] = this.ap[i];
+      const R = this.drape; if (R) {      // it hangs from its string in front: as far out as the knee under it pushes it, never behind the plumb line of someone who leans forward; and from there it falls straight down
+        const a = push(R, own, d.x * s), b = push(R, Math.atan2(e.z, Math.max(-e.y, -0.6)), -e.x * s), out = clamp(Math.max(a, b * 0.6, plumb), 0, 1.6); A.rotation.set(-(out + Math.min(0, own) * 0.22) + swing * 0.7, 0, Math.asin(clamp(d.x, -1, 1)) * 0.75); K.rotation.x = (out - plumb) * 0.92 - swing * 0.4; continue;
+      }
       const x = Math.max(0, th); A.rotation.set(-(x * (0.88 + 0.12 * smooth((x - 0.2) / 0.5)) + Math.min(0, th) * 0.3) + swing * 0.7, 0, Math.asin(clamp(d.x, -1, 1)) * 0.55); K.rotation.x = x * smooth((x - 0.5) / 0.7) - swing * 0.4;
     }
   }
@@ -365,6 +369,10 @@ export class Human {
   handPos(side, out = new THREE.Vector3()) { const a = this.j.arms[side > 0 ? 0 : 1]; a.hand.updateWorldMatrix(true, false); return out.set(0, -1.6, 0.3).applyMatrix4(a.hand.matrixWorld); }
   headPos(out = new THREE.Vector3()) { this.j.head.updateWorldMatrix(true, false); return out.set(0, HEAD_Y, 0).applyMatrix4(this.j.head.matrixWorld); }
 }
+
+/** how far (an angle at the string) a thigh that has come up by p pushes the front of an apron out. side: how far the knee has swung outwards - there the apron, which goes round the belly, begins further back */
+const push = (R, p, side) => { if (p < -0.3) return 0; const x = clamp(R.x + R.L * side, 0, R.w * 0.86); return Math.max(0, Math.atan2(R.L * Math.sin(p) + R.r * Math.cos(p) + 0.6 - Math.sqrt(R.w * R.w - x * x), R.h + R.L * Math.cos(p) - R.r * Math.sin(p))); };
+const _qf = new THREE.Quaternion();
 
 // a value that repeats every cycle, eased between keys [[u, v], ...] (u from 0 to 1, first and last equal)
 function cyc(u, keys) {

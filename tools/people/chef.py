@@ -165,10 +165,11 @@ def wear(T, O, p):
     at = T.armt(); y = T.P[:, 1]; nk = T.W0['neck'][1, 3]; bow_y = T.belt - .02
     sh = T.shirt('rolled', name='jacket', blouse=.62, open_=2.7, high=.62, seed=21, end=.58, heavy=True, folds=1.25, arm=((0, 0), (.10, 1.1), (.28, 1.98), (.44, 1.80), (.56, 1.50), (2.2, 1.46))); tr = T.trousers(prof=((0, 0), (.12, 1.35), (.3, 1.98), (.6, 1.84), (1, 1.60), (1.5, 1.46), (2.0, 1.40), (2.3, 1.40)), crease=0, hem=2.0, folds=1.45, seed=22); worn = [sh, tr]
     tl = T.hang(worn, 'jacket', T.belt + .05, T.belt - 5.0, 112, 248, cols=16, rows=9, folds=((140, .8), (178, .6), (216, .9)), depth=.40, flare=.42, width=.7, corner=-.5, seed=30); worn.append(tl)
+    b = W.wrapbib(T, [sh, tr], a0=76, w1=2.05, top=3.0, tie=.55, press=(sh,))
     ap = [T.hang(worn, 'apron', T.belt + .1, T.HIP - 6.9, -112, 112, folds=((-84, .9), (-46, 1), (-6, .8), (40, 1), (82, .9)), depth=.62, width=.95, flare=.55, seed=25)]
-    b = W.bib(T, worn, w0=3.9, w1=2.05, top=3.0); lp = lapels(T, [sh]); st = W.halter(T, worn + [b], w=.27); st.keep((st.V[st.F][:, :, 1] < nk - .5).all(1)); st = T.hide(st, [lp], .7, .14, 3); sh2 = T.hide(sh, [b], .6)
-    O.add('trousers', tr, 620, 280, 90); O.add('tail', tl, 80, 40, 14); O.add('shirt', sh2, 720, 360, 120); O.add('bib', b, 170, 80, 30, on=('trousers', 'shirt'), gap=.04)
+    lp = lapels(T, [sh]); st = W.halter(T, worn + [b], w=.27); st.keep((st.V[st.F][:, :, 1] < nk - .5).all(1)); st = T.hide(st, [lp], .7, .14, 3); whole = sh.copy(); sh2 = T.hide(sh, [b], .6)
+    O.add('trousers', tr, 620, 280, 90); O.add('tail', tl, 80, 40, 14); O.add('shirt', sh2, 720, 360, 120, uncut=whole); O.add('bib', b, 210, 92, 32, on=('trousers', 'shirt'), gap=.04)
     O.add('chest', T.hide(T.skin([1.9 - np.abs(T.P[:, 0]), y - (nk - 2.6), nk + .5 - y, T.P[:, 2] - .2]), [sh], .9, .14), 150, 50, 12)
     O.add('straps', st, None, 74, 26, on=('shirt', 'bib'), gap=.035); O.add('collar', lp, None, 44, 16, on=('shirt', 'bib', 'straps'), gap=.04); O.add('kerchief', neckerchief(T, [sh, b, O.P['chest']]), None, 130, 40, on=('shirt', 'chest', 'bib', 'straps', 'collar'), gap=.03)
-    O.add('apron', ap, 420, 190, 66, on=('trousers',)); sa = T.sash(worn + ap + [b], 'string', bow_y, .74); O.add('sash', sa, None, 66, 24, on=('trousers', 'shirt', 'tail', 'apron', 'bib')); O.add('bow at the back', bigbow(T, [sh, tr, tl, sa], y=bow_y, k=1.32), None, 80, 28)
+    O.add('apron', ap, 420, 190, 66, on=('trousers',)); sa = T.sash(worn + ap + [b], 'string', bow_y, .50, gap=.02, thick=.10); O.add('sash', sa, None, 66, 24, on=('trousers', 'shirt', 'tail', 'apron', 'bib')); O.add('bow at the back', bigbow(T, [sh, tr, tl, sa], y=bow_y, k=1.32), None, 80, 28)
     laced(T, O, W=1.52, L=1.28, h=1.14, heel=.36, toe=1.15); O.add('rolls', both(lambda S: cuffs(T, S)), None, 150, 44); O.add('arms', T.skin([np.where(at > ROLL - .24, at - (ROLL - .04), -1)]), 1700, 620, 200)

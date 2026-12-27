@@ -234,8 +234,8 @@ class Tailor:
         return m
 
     def hangweights(s, V, az, over=(), leg='hip'):
-        """skin of a hanging sheet: the waist to the hips, the front to the apron bones (they lie down on the thighs when these come up), below the knee it falls again"""
-        I = s.rig.idx; n = len(s.rig.names); W = np.zeros((len(V), n)); hy = s.W0['hipL'][1, 3]; ky = s.W0['kneeL'][1, 3]; y = V[:, 1]; lr = smooth(-.85, .85, V[:, 0]); fr = smooth(-.35, .45, np.cos(az)); lo = smooth(ky + .45, ky - .75, y); up = np.tile(s.w(hips=1), (len(V), 1)); m = None
+        """skin of a hanging sheet: the waist to the hips, the front to the apron bones (they lie down on the thighs when these come up), below the knee it falls again. rig drape: the front is hinged at the string itself and falls straight down from that far below it (human.js _follow works out how far the knee pushes it)"""
+        I = s.rig.idx; n = len(s.rig.names); W = np.zeros((len(V), n)); hy = s.W0['hipL'][1, 3]; ky = s.W0['kneeL'][1, 3]; y = V[:, 1]; lr = smooth(-.85, .85, V[:, 0]); fr = smooth(-.35, .45, np.cos(az)); dr = s.rig.p.get('drape'); bend = s.HIP + s.rig.p['apron'][1] - (dr or 0); lo = smooth(bend + 1.1, bend - 1.1, y) if dr else smooth(ky + .45, ky - .75, y); up = np.tile(s.w(hips=1), (len(V), 1)); m = None
         for o in over:                                                                      # the leg of the trousers (or the leg itself) right under it
             if any((o.A['W'][:, I[b]] > .3).any() for b in ('hipL', 'hipR')): m = o
         if m is not None:
@@ -245,7 +245,17 @@ class Tailor:
             for S in 'LR': up[:, I['hip' + S]] += up[:, I['kneeH' + S]] + up[:, I['knee' + S]]; up[:, I['kneeH' + S]] = up[:, I['knee' + S]] = 0
             mid = np.exp(-(V[:, 0] / .75) ** 2)[:, None]; sw = up.copy(); l_, r_ = [[I[b + S] for b in ('hipH', 'hip')] for S in 'LR']; sw[:, l_], sw[:, r_] = (up[:, l_] + up[:, r_]) / 2, (up[:, l_] + up[:, r_]) / 2; up = up * (1 - mid) + sw * mid; up /= up.sum(1, keepdims=True)
         for S, k in (('L', lr), ('R', 1 - lr)): W[:, I['apron' + S]] = k * fr * (1 - lo); W[:, I['apronK' + S]] = k * fr * lo; W[:, I[leg + S]] = k * (1 - fr) * (1 - lo * .7); W[:, I['knee' + S]] = k * (1 - fr) * lo * .7
-        dn = smooth(hy - .6, hy - 2.6, y)[:, None]; W = up * (1 - dn) + W * dn; return W / W.sum(1, keepdims=True)
+        if dr: dn = smooth(s.belt - .1, s.belt - 1.5, y)[:, None]
+        else: dn = smooth(hy - .6, hy - 2.6, y)[:, None]
+        W = up * (1 - dn) + W * dn; return W / W.sum(1, keepdims=True)
+
+    def tied(s, O, y=None, up=1.6, down=1.0):
+        """what is tied round the waist stays on the pelvis: the string, the top of the skirt, the hem of the bib, the shirt that is tucked in. Above it the cloth goes over into the trunk's own movement, below it into the legs'"""
+        I = s.rig.idx; y = s.belt if y is None else y; T = [I[b] for b in ('spine', 'chest', 'belly')]; L = [I[b] for b in I if b.startswith(('hip', 'apron', 'knee')) and b != 'hips']; h = I['hips']
+        for m in list(O.P.values()) + list(O.far.values()) + list(O.uncut.values()):
+            W = m.A['W'].copy(); q = m.V[:, 1] - y; t = smooth(up, .12, q); k = smooth(-down, -.25, q)
+            for B, f in ((T, t), (L, k)): g = W[:, B] * f[:, None]; W[:, B] -= g; W[:, h] += g.sum(1)
+            m.A['W'] = W
 
     def sash(s, over, name, y, h=.9, gap=.12, n=22, cen=(0, -.1), thick=.12, sink=0.0, bones=None):
         """a band round the waist: apron string, belt, sash"""
