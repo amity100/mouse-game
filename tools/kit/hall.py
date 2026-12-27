@@ -194,10 +194,10 @@ def salver():
 @thing('steelpot')
 def steelpot():
     """a cook's big steel pot, as large as 'pot': upright polished panels, a turned bottom, a rolled rim, welded handles"""
-    n = 20; rs = np.random.default_rng(9); H = (np.arange(n) % 2 * 2 - 1) * rs.uniform(.03, .08, n); v, f = lathe([(0, .16), (.9, .1), (1.96, .03), (2.2, .2), (2.25, .56), (2.25, 1.9), (2.25, 3.2), (2.38, 3.42), (2.4, 3.54), (2.26, 3.56)], n)
+    n = 16; H = .035 * np.sin(np.arange(n) / n * TAU * 2 + .9); v, f = lathe([(0, .16), (.9, .1), (1.96, .03), (2.2, .2), (2.25, .56), (2.25, 1.9), (2.25, 3.2), (2.38, 3.42), (2.4, 3.54), (2.26, 3.56)], n)
     r = np.hypot(v[:, 0], v[:, 2]); k = np.round(np.arctan2(v[:, 0], v[:, 2]) / TAU * n).astype(int) % n; v = v.copy(); v[:, 1] += np.where((v[:, 1] < .15) & (r > .1), H[k] * r / 1.96, 0)
     i = lathe([(2.26, 3.56), (2.15, 3.2), (2.1, .5), (1.86, .24), (0, .22)], 16)
-    return [silver((v, f), 0x848a98, 0xdfe4ee, flat=True), silver(i, 0x5a5e6a, 0xa4aab8, flat=True)] + [silver(tube(spline([(s * 2.2, 2.62, -.72), (s * 2.62, 2.72, -.66), (s * 2.9, 2.76, 0), (s * 2.62, 2.72, .66), (s * 2.2, 2.62, .72)], 8), .12, 5), 0x9aa0ae, 0xe6eaf4, ao=.3) for s in (-1, 1)]
+    return [silver((v, f), 0x5e5a5e, 0xa8a09c, tone=.1, flat=True), silver(i, 0x46424a, 0x86807e, tone=.08, flat=True)] + [silver(tube(spline([(s * 2.2, 2.62, -.72), (s * 2.62, 2.72, -.66), (s * 2.9, 2.76, 0), (s * 2.62, 2.72, .66), (s * 2.2, 2.62, .72)], 8), .12, 5), 0x8a8480, 0xd8cec2, tone=.08, ao=.3) for s in (-1, 1)]
 @thing('steellid')
 def steellid():
     """its lid, polished in sectors; the rim at y 0, 4.6 across"""

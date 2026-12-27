@@ -57,8 +57,10 @@ def aircon():
 @thing('fusebox')
 def fusebox():
     """a grey junction box on the wall: 5 wide, 6.6 high, 2.8 deep, its back at z 0"""
-    b = move(cut(box(5, 6.6, 2.6, .3, 1), 60, .02, .8, 73), (0, 0, 1.4)); d = move(cut(box(4.3, 5.7, .35, .12, 1), 26), (0, 0, 2.8)); tri = (A([(-.9, .4, 3.0), (.9, .4, 3.0), (0, 1.95, 3.0)], float), A([(0, 1, 2)]))
-    return [P(b, 'plaster', 0x5c5e58, 0x8c8e84, tone=.1, soft=.16, r=.55), P(d, 'plaster', 0x6a6c64, 0x9c9e92, tone=.08, soft=.18, r=.5), P(tri, 'plain', 0xd8a818, 0xf0c838, tone=.05, r=.6), iron(join([move(box(.5, 1.1, .4), (1.6, -.4, 3.1)), move(box(.35, .5, .3), (-2.2, 1.9, 3.0)), move(box(.35, .5, .3), (-2.2, -1.9, 3.0))]), 0x26262a)]
+    b = move(cut(box(5, 6.6, 2.6, .3, 1), 60, .02, .8, 73), (0, 0, 1.4)); d = move(cut(box(4.3, 5.7, .35, .12, 1), 26), (0, 0, 2.8)); edge = (A([(-1.12, .28, 3.0), (1.12, .28, 3.0), (0, 2.2, 3.0)], float), A([(0, 1, 2)])); tri = (A([(-.88, .42, 3.02), (.88, .42, 3.02), (0, 1.93, 3.02)], float), A([(0, 1, 2)]))
+    bolt = (A([(.16, 1.5, 3.05), (-.3, .98, 3.05), (.04, 1.0, 3.05), (-.16, .5, 3.05), (.32, 1.1, 3.05), (-.02, 1.08, 3.05)], float), A([(0, 1, 2), (3, 4, 5)]))          # (a flash on yellow: high voltage)
+    slot = [move(box(2.7, .16, .1), (-.35, y, 3.0)) for y in (-1.3, -1.75, -2.2)]; hood = move(box(5.5, .3, 3.3), (0, 3.45, 1.6), (.09, 0, 0))
+    return [P(b, 'plaster', 0x5c5e58, 0x8c8e84, tone=.1, soft=.16, r=.55), P(d, 'plaster', 0x6a6c64, 0x9c9e92, tone=.08, soft=.18, r=.5), P(tri, 'plain', 0xd8a818, 0xf0c838, tone=.05, r=.6), P(join([edge, bolt] + slot), 'plain', 0x18161a, tone=.05, r=.7), P(hood, 'plaster', 0x54565a, 0x7c7e80, tone=.12, soft=.1, r=.5), iron(join([move(box(.5, 1.1, .4), (1.6, -.4, 3.1)), move(box(.35, .5, .3), (-2.2, 1.9, 3.0)), move(box(.35, .5, .3), (-2.2, -1.9, 3.0))]), 0x26262a)]
 
 
 @thing('vespa')

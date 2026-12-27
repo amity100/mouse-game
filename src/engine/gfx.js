@@ -77,7 +77,7 @@ const FRAG_FINAL = /* glsl */`
 precision highp float;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDof; uniform float dof;
 uniform vec2 res; uniform float time;
-uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed;
+uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed, veil;
 uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
 uniform float hueK; uniform vec3 shadowTint, highTint, flashColor, lift;
 uniform highp sampler3D tLut; uniform float lutK;
@@ -138,7 +138,7 @@ void main(){
   }
   col = min(col, vec3(48.0));
   if (dof > 0.001) { vec4 b = texture(tDof, uv); col = mix(col, b.rgb, smoothstep(0.02, 0.55, b.a) * dof); }
-  col += texture(tBloom, uv).rgb * bloom;
+  { vec3 gl = texture(tBloom, uv).rgb * bloom; col = col / (1.0 + veil * max(gl.r - gl.b, 0.0) * vec3(1.0, 1.6, 6.0)) + gl; }          // (a warm glow over the blue of the night: added alone it turns lavender; so it also takes the blue away)
   col *= exposure;
   vec2 vd = d * vec2(mix(1.0, asp, 0.5), 1.0);
   float r2 = dot(vd, vd);
@@ -273,7 +273,7 @@ export class Gfx {
     const uN = this.uN = { value: new THREE.Vector2(1, 1) }; this.mSmooth = pass(FRAG_SMOOTH, { tScene: { value: null }, uN, exposure: { value: 1 } });
     this.mFinal = pass(FRAG_FINAL, {
       tScene: { value: null }, tBloom: { value: null }, tDof: { value: null }, dof: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
-      bloom: { value: 0.6 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
+      bloom: { value: 0.6 }, veil: { value: 0 }, exposure: { value: 1.0 }, vig: { value: 0.5 }, grain: { value: 0.03 },
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
       hueK: { value: 0.5 }, shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
@@ -405,7 +405,7 @@ export class Gfx {
     u.tScene.value = this.rtScene.texture; u.tBloom.value = bloomTex; u.enc.value = 0;
     if (this.rtSmooth) { const q = this.mSmooth.uniforms; q.tScene.value = this.rtScene.texture; q.exposure.value = L.exposure; this._draw(this.mSmooth, this.rtSmooth); u.tScene.value = this.rtSmooth.texture; u.enc.value = 1; }
     u.res.value.set(this.w, this.h); u.time.value = this.time; u.aa.value = this.k < 0.99 ? 1 : 0;
-    u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
+    u.bloom.value = this.cfg.bloom ? L.bloom : 0; u.veil.value = L.veil ?? 0; u.exposure.value = L.exposure; u.vig.value = L.vig; u.grain.value = L.grain;
     u.sat.value = L.sat * (L.satK ?? 1); u.contrast.value = L.contrast; u.ca.value = L.ca; u.focus.value = L.focus; u.flash.value = L.flash; u.speed.value = L.speed ?? 0; u.edge.value.set(L.edgeL ?? 0, L.edgeR ?? 0);
     // optional grade knobs of the new look (absent = the game's own grade, untouched): look.shadowTint / highTint / lift = [r, g, b], look.dofFar = how much slower the background blurs than the foreground
     u.hueK.value = L.hueK ?? 0.5; if (L.shadowTint) u.shadowTint.value.fromArray(L.shadowTint); if (L.highTint) u.highTint.value.fromArray(L.highTint); if (L.lift) u.lift.value.fromArray(L.lift);

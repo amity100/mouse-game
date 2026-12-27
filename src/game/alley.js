@@ -331,7 +331,7 @@ export function buildAlley(game, X = {}) {
       h.step(side, F, loc(4 * side, 17, 7, _w), _v.set(0, 0, 1).applyQuaternion(_lq).lerp(_q.set(0.3 * up - 1 + up, up, 0.35 * side * up), g), _q.set(0, 1, 0).applyQuaternion(_lq).lerp(_la.set(up, 1 - up, 0), g), 1.2);
     }
   }
-  const HX = 6.5, HY = 31.5, HZc = A.gap.z0 + 11.7;      // (where on the washing line he ends up: the gap in the washing)
+  const HX = 6.5, HY = 31.5, HZc = A.gap.z0 + 8.6, HYAW = 0.95;      // (where on the washing line he ends up; and how far he hangs turned to the lens, which looks along the slot)
   // ---- the dive after him off the plank: he throws himself forward, arms out, the hand coming for the rat (CF.grab: the lane it went
   // for); then down into the slot - where a washing line catches him
   const diveStart = (c) => {
@@ -362,14 +362,17 @@ export function buildAlley(game, X = {}) {
   // ---- at the end: hanging off the washing line in the slot by one hand, legs kicking, shaking the pan up at the roof, roaring
   function hangScript(p, t, dt) {
     const r = chef.h.root, sw = Math.sin(t * 2.1), u = CF.hT += dt || 0;
-    r.position.set(OX + R.line.x - HX + 0.8 * sw, OY + R.line.y - HY + 0.5 * Math.sin(t * 4.2) * smooth(u / 0.6) - CF.hv * u * Math.exp(-20 * u), OZ + HZc - 1.2);      // (the line takes his weight: down with the speed he came at, and back up) r.rotation.set(0.08 * sw, -0.3 + 0.2 * Math.sin(t * 1.3), 0.05 * sw, 'YXZ');      // (beside the line, at arm's length under it: his hat is not on it)
+    const hy = HYAW + 0.14 * Math.sin(t * 1.3);      // (beside the line, at arm's length under it, his left fist on it; the line takes his weight: down with the speed he came at, and back up)
+    r.position.set(OX + R.line.x - 1.2 - 4.5 * Math.cos(hy) + 0.8 * sw, OY + R.line.y - HY + 0.5 * Math.sin(t * 4.2) * smooth(u / 0.6) - CF.hv * u * Math.exp(-20 * u), OZ + HZc - 0.6 + 4.5 * Math.sin(hy));
+    r.rotation.set(0.07 * sw, hy, 0.05 * Math.sin(t * 2.1 + 0.7), 'YXZ');
     HP.stand(p, t); const k = Math.sin(t * 7.5);
     p.aLp = 3.0; p.aLe = 0.2; p.aRp = 2.2 + 0.5 * Math.sin(t * 9); p.aRe = 0.9; p.lLp = 0.35 + 0.55 * k; p.lRp = 0.35 - 0.55 * k; p.lLk = 0.7 + 0.5 * Math.sin(t * 7.5 + 1); p.lRk = 0.7 - 0.5 * Math.sin(t * 7.5 + 1);
-    p.headP = -0.45; p.mouth = 0.55 + 0.45 * Math.abs(Math.sin(t * 8)); p.brow = 1; p.eye = 1.25; p.gripL = 1; p.gripR = 1; p.bend = -0.05;
+    p.headP = -0.5; p.headY = -0.45; p.mouth = 0.55 + 0.45 * Math.abs(Math.sin(t * 8)); p.brow = 1; p.eye = 1.25; p.gripL = 1; p.gripR = 1; p.bend = -0.12;      // (his face up to the rat on the ledge)
   }
   function hangPost(h, t) {
     h.root.updateMatrixWorld(true); arm(h, 1, _w.set(OX + R.line.x, OY + R.line.y - 2.2, OZ + HZc), loc(12, 12, -5, _lc), false, true, 1);
-    shoulder(h, -1, _sh); arm(h, -1, _w.copy(_sh).add(_v.set(-0.5 + (2 * Math.sin(t * 9) - 1) * smooth(CF.hT / 0.5), 7, 3)), loc(-12, 12, -5, _lc), true);
+    shoulder(h, -1, _sh); const sw = Math.sin(t * 6.5) * smooth(CF.hT / 0.5);      // (the pan after him: swipe after swipe, half a metre short)
+    arm(h, -1, _w.copy(_sh).add(_v.set(-1.5 + 2.6 * sw, 7.2 + 1.2 * Math.abs(sw), 5.2)), loc(-12, 12, -5, _lc), true);
   }
   // ---- the alley's opening: he bursts out of the door, stands over the rat with the pan up, and goes for him
   const chefS = (t) => { if (t < TB) return -6; if (t < TO) return lerp(-6, 6, 1 - (1 - (t - TB) / (TO - TB)) ** 3); const u = t - TE; return u <= 0 ? 6 : 6 + (u < 0.4 ? 14 * u * u / 0.8 : 14 * (u - 0.2)); };
@@ -574,14 +577,21 @@ export function buildAlley(game, X = {}) {
   // ================================================================== the rats on B's terrace (the real rat, many times over)
   const rats = [];
   for (let i = 0; i < 9; i++) {
-    const r = new Mouse(app.models, { tier: app.quality.tier }); r.addTo(scene); r.root.visible = false; r.tail.visible = false;
+    const r = new Mouse(app.models, { tier: 'low' }); r.addTo(scene);      // (the coarse model: there are nine of them, and never close)
+    r.root.visible = false; r.tail.visible = false;
     // (a ring about where he stops, open on the slot's side - where the lens is - with the moon and the hill town behind them)
-    const a = (-120 + i * 30) * PI / 180, rr = [4, 4.8, 4.2, 4.6, 4, 4.6, 4.2, 4.8, 4][i];
+    const a = (-98 + i * 25) * PI / 180, rr = [6.2, 6.8, 6.4, 5.9, 5.2, 5.9, 6.6, 7.2, 6.8][i], tone = [[1.1, 0.92, 0.8], [0.72, 0.72, 0.78], [1.2, 1.15, 1.1], [0.9, 0.8, 0.72], [1, 1, 1]][(i * 3) % 5];
     r.home = new THREE.Vector3(OX + R.rx + Math.sin(a) * rr, OY + YB, OZ + RING + Math.cos(a) * rr); r.root.position.copy(r.home);
-    r.root.scale.setScalar(0.82 + 0.08 * ((i * 5) % 4)); r.setDetail(false); r.ph = i * 1.37; r.groundY = OY + YB; r.cheeseVisible = false; r.setState(i % 3 ? 'idle' : 'grab', 0.01); rats.push(r);
+    r.root.scale.setScalar(mouse.root.scale.x * (0.7 + 0.07 * ((i * 5) % 4))); r.uni.uTint.value.setRGB(...tone);      // (his size, more or less; each its own coat)
+    r.setDetail(false); r.ph = i * 1.37; r.groundY = OY + YB; r.cheeseVisible = false; r.setState(i % 3 ? 'idle' : 'grab', 0.01); rats.push(r);
   }
-  // three of them come to the parapet and look down at him on his line
-  const peek = (v) => { for (let i = 0; i < 3; i++) { const r = rats[i * 3 + 1]; r.peek = v; if (v) { r.root.position.set(OX + R.line.x - 4 + i * 3.6, OY + YB + 1.1, OZ + A.gap.z1 + 1.3); r.root.rotation.set(0, PI + 0.3 * (i - 1), 0); r.setState('reach', 0.2); } } };
+  // the last picture: TOPO on the very ledge over the slot, thumbs in his ears and his tongue out at the man on the line; two friends
+  // behind him on the parapet, one with the cheese, one bending over to look
+  const LEDGE = { x: R.line.x + 11, y: A.roofB.y + 0.12, z: A.gap.z1 - 2.6 }, PALS = [[2, 4.2, 0, 0.3, -0.75, 'grab'], [5, -4.4, 0, 0.2, -0.2, 'reach']];      // (rat, dx, dy, dz, turn, what he does)
+  const peek = (v) => { for (const [i, dx, dy, dz, ry, st] of PALS) { const r = rats[i]; r.peek = v; r.cheeseVisible = v && st === 'grab'; if (v) { r.root.position.set(OX + LEDGE.x + dx, OY + LEDGE.y + dy, OZ + LEDGE.z + dz); r.groundY = r.root.position.y; r.root.rotation.set(0, PI + ry, 0); r.setState(st, 0.05); } else r.groundY = OY + YB; } };
+  const onLedge = (g) => {      // (Topo himself; the cheese is with a friend for a moment: he needs both paws)
+    mouse.root.position.set(OX + LEDGE.x, OY + LEDGE.y, OZ + LEDGE.z); mouse.root.rotation.set(0, PI - 0.55, 0); mouse.noCheese = true; mouse.cheeseVisible = false; mouse.setState('taunt', 0.05); g.groundY = OY + LEDGE.y; g.mparams.runRate = 0;
+  };
   // (they are there once the lens has come far enough up the roofs to see them)
   const showRats = (v) => { v = v && app.camera.position.z > OZ + 104; for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
   const cheerRats = (dt, k, t) => {
@@ -777,19 +787,22 @@ export function buildAlley(game, X = {}) {
   const cheer = new CineClip(game, {
     name: 'cheer', dur: 5.8, bars: true, held: 1.2, dof: 0.6, closeup: true,
     onEnter(g) {
-      g.player.reset(0); au()?.sfx('cheer', 1.3); au()?.music?.(false, 2.5); this.said = 0; this.said2 = 0; this.cut = 0; peek(false);
+      g.player.reset(0); au()?.sfx('cheer', 1.3); au()?.music?.(false, 2.5); this.said = 0; this.said2 = 0; this.cut = 0; peek(false); mouse.noCheese = false;
       if (chef.mode !== 'hang') { CF.hT = 0; CF.hv = 0; setMode('hang', hangScript, hangPost); } chef.h.root.visible = true; chef.pan.visible = true;
     },
     onUpdate(g, c, t, dt) {
-      const u = Math.min(t, 0.5), f = ROOF.at(m.end + SP * (u - u * u), _f); mouse.root.position.set(f.x, f.y, f.z); g.groundY = f.y;
-      mouse.root.rotation.set(0, f.heading + PI * 0.96 * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'victory' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20;
+      const u = Math.min(t, 0.5), f = ROOF.at(m.end + SP * (u - u * u), _f);
+      if (t <= 3.2) { mouse.root.position.set(f.x, f.y, f.z); g.groundY = f.y; mouse.root.rotation.set(0, f.heading + PI * 0.96 * smooth((t - 0.5) / 0.3), 0); mouse.setState(t > 0.9 ? 'victory' : 'run', 0.15); g.mparams.runRate = t > 0.5 ? 3 : 20; } else onLedge(g);
       peek(t > 3.2); cheerRats(dt, smooth(t / 0.4), g.playTime); armTick(dt); chef.update(dt, 0); xfade(dt);
-      if (t > 0.9 && !this.said) { this.said = 1; const p = mouse.root.position; g.say('BRAVO TOPO!', p.x + 4, p.y + 8, p.z + 4, { life: 2.2, size: 1.1, kind: 'shout' }); au()?.sfx('squeak', 1); }
-      if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); g.say('MALEDETTO!', hp.x - 6, hp.y + 10, hp.z, { life: 1.8, size: 1.0, kind: 'shout' }); }
+      if (t > 0.9 && !this.said) { this.said = 1; const p = mouse.root.position; g.say('BRAVO TOPO!', p.x + 4, p.y + 8, p.z + 4, { life: 1.8, size: 1.1, kind: 'shout' }); au()?.sfx('squeak', 1); }
+      if (t > 3.6 && !this.said2) { this.said2 = 1; au()?.voice?.('chef', 'MALEDETTO!', 2); const hp = chef.h.headPos(_v); const up = app.camera.aspect < 1; g.say('MALEDETTO!', hp.x, hp.y - (up ? 13 : 6), hp.z - (up ? 0 : 12), { life: 1.8, size: 1.0, kind: 'shout' }); }
       // the lens: low on the tiles, coming in: he turns, up on his hind legs with the cheese, the rats leaping about him under their strings of bulbs,
       // the moon and the hill town over the parapet; then the cut: down in the slot, looking up at the chef on the line, the rats peering over
       if (t < 3.2) { const k = smooth(t / 3.2); dir.free(OX + R.rx - 6.2 + 3.0 * k, OY + YB + 3.0 - 1.2 * k, OZ + 234 + 7 * k, OX + R.rx + 1.2, OY + YB + 4.4 + 0.9 * k, OZ + 254, 44 - 5 * k, 0, 76); g.focusAt(f.x, f.y + 2, f.z); }
-      else { if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6), hp = chef.h.root.position; dir.free(OX + R.line.x - 44 + 4 * k, OY + R.line.y - 50 + 3 * k, OZ + (A.gap.z0 + A.gap.z1) / 2 + 1, hp.x, hp.y + 17 + 7 * k, hp.z, 60 - 4 * k, 0, 76); g.focusAt(hp.x, hp.y + 20, hp.z); }
+      else {      // (along the slot, from the ledge's height: he is out of reach, the man under him is not amused)
+        if (!this.cut) { this.cut = 1; dir.cut(); } const k = smooth((t - 3.2) / 2.6);
+        dir.free(OX + R.line.x + 37 - 4 * k, OY + 123.6, OZ + 211.2, OX + R.line.x - 3, OY + 120.4, OZ + 208.6, 74, 0, 74); g.focusAt(OX + R.line.x + 2, OY + 120, OZ + 208);
+      }
     },
   });
   const clips = [outC, alley, climb, chefup, climb2, leap, cheer];
@@ -804,7 +817,8 @@ export function buildAlley(game, X = {}) {
     if (c.type === 'run') chefPlace(g, dt, c.s);
     cableFx();
     if (c !== cheer) cheerRats(dt, c === leap ? 0.6 : 0.25, g.playTime);
+    else if (g.state === 'results') { onLedge(g); cheerRats(dt, 1, app.time ?? 0); armTick(dt); chef.update(dt, 0); xfade(dt); }      // (behind the card they go on)
   };
-  const reset = () => { leave(); peek(false); CL.on = false; CL.vault = -1; GJ.took = false; BEL.thr = -1; WL.cine = -1; WHIP.T = 9; cableFx(); chef.side = 1; setMode('chase'); XF.t = 9; for (const h of hazards) h.onReset?.(); };
+  const reset = () => { leave(); peek(false); mouse.noCheese = false; CL.on = false; CL.vault = -1; GJ.took = false; BEL.thr = -1; WL.cine = -1; WHIP.T = 9; cableFx(); chef.side = 1; setMode('chase'); XF.t = 9; for (const h of hazards) h.onReset?.(); };
   return { clips, hazards, update, reset, owns, marks: m, set: SET, chef, path: UP, roof: ROOF };
 }

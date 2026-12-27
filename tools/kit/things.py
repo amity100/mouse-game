@@ -106,8 +106,9 @@ def skimmer():
 @thing('lamp')
 def lamp_():
     """a pendant lamp: the bulb at 0, a bell of hammered bronze over it, a short stem above (the chain is the set's)"""
-    o = cut(lathe([(3.62, -.72), (3.7, -.6), (3.5, -.4), (2.7, .35), (1.75, 1.05), (1.2, 1.62), (.95, 2.1), (.6, 2.3)], 40, 24), 170, .05, 1.0, 11); i = cut(lathe([(.4, 1.9), (1.05, 1.5), (1.6, .95), (2.55, .22), (3.4, -.5), (3.62, -.72)], 34, 14), 90, .03, 1.0, 12)
-    s = lathe([(.62, 2.25), (.72, 2.5), (.5, 2.7), (.36, 3.1), (.2, 3.3), (.2, 3.6), (0, 3.62)], 9); ring = tube([(np.sin(a) * 3.66, -.66, np.cos(a) * 3.66) for a in np.linspace(0, TAU, 25)], .1, 5, close=False); return [P(o, 'copper', 0x6a3a22, 0xa8603a, tone=.26, hue=.35, r=.34, metal=1, uv='round'), P(i, 'copper', 0xe89a4c, 0xffbe6a, tone=.2, r=.55, metal=.25, e=1.5, uv='round', grad=(.2, 1), ao=0), P(s, 'copper', 0x5a3828, tone=.2, r=.4, metal=1), P(ring, 'copper', 0xc07a44, r=.3, metal=1), P(cut(ball(.6, (1, 1.15, 1), 12), 44), 'plain', 0xffdca0, tone=.03, r=.6, e=14, ao=0)]
+    n = 13; o = lathe([(3.62, -.72), (3.74, -.62), (3.66, -.46), (2.62, .42), (1.5, 1.2), (1.14, 1.5), (1.1, 2.42), (.96, 2.62), (.5, 2.72)], n); i = lathe([(.3, 1.72), (1.02, 1.5), (1.46, 1.06), (2.5, .28), (3.4, -.5), (3.62, -.72)], n)
+    s = lathe([(.5, 2.7), (.42, 3.02), (.2, 3.24), (.2, 3.6), (0, 3.62)], 8); neck = lathe([(1.14, 1.98), (1.24, 2.04), (1.24, 2.2), (1.12, 2.26)], n); sock = lathe([(.34, 1.7), (.34, .74), (.44, .66), (.4, .5), (0, .46)], 7)
+    return [P(o, 'copper', 0x5e3018, 0x9a5630, tone=.16, soft=.24, hue=.35, r=.34, metal=1, uv='round', flat=True), P(i, 'copper', 0xa84e16, 0xf0a044, tone=.12, r=.55, metal=.25, e=.95, uv='round', grad=(.0, .9), ao=0, flat=True), P(s, 'copper', 0x5a3828, tone=.2, r=.4, metal=1), P(neck, 'copper', 0xb87a42, tone=.12, r=.3, metal=1), P(sock, 'copper', 0x8a5a2a, r=.4, metal=1, e=.3, ao=0), P(cut(ball(.6, (1, 1.15, 1), 12), 44), 'plain', 0xffdca0, tone=.03, r=.6, e=14, ao=0)]
 @thing('lantern')
 def lantern():
     """a wall lantern: the flame at 0, six-sided, hanging from a ring at y 3.1"""
@@ -203,7 +204,7 @@ def winecup(wine=True):
 def board(w, h, d, seed=0, bev=.06, n=36, wear=.03): return cut(box(w, h, d, bev, 1), n, wear, .8, seed)
 @thing('barrel')
 def barrel():
-    """5.2 round, 13 high: staves, each one bent and worn on its own, four iron hoops, sunken heads"""
+    """5.2 round, 13 high: staves, each one bent and worn on its own, four iron hoops (a flat of them on every stave, their edges rubbed bright), sunken heads"""
     N = 16; rs = np.random.default_rng(5); o = []; H = 13.0; R = lambda y: 4.15 + 1.1 * np.sin(PI * np.clip(y / H, 0, 1)) ** 1.0; cols = [0x6e4426, 0x7e5230, 0x5c3820, 0x8a5c36, 0x744a2a]
     for i in range(N):
         a0, a1 = (i + .03) / N * TAU, (i + .97) / N * TAU; ys = np.linspace(0, H, 5); q = rs.normal(0, .035); v = []
@@ -212,7 +213,7 @@ def barrel():
         for y in (0, H):                                                             # the top of the stave, and down inside to the head
             for t in (0, 1): a = a0 + (a1 - a0) * t; r = R(y) - .55; v.append((np.sin(a) * r, y, np.cos(a) * r))
         v = A(v); f = quads(5, 4, flip=True).tolist(); f += [(0, 20, 21), (0, 21, 3), (16, 23, 22), (16, 19, 23)]; d = len(v); v = np.concatenate([v, v[[22, 23]] - [0, .9, 0]]); f += [(22, d + 1, d), (22, 23, d + 1)]; o.append(P((v, A(f)), 'wood', cols[rs.integers(5)], tone=.14, soft=.2, r=.72, uv=None or 'up', tag='stave', seed=i))
-    for y in (1.1, 3.5, 9.5, 11.9): o.append(iron(cut(lathe([(R(y - .36) + .07, y - .36), (R(y - .36) + .16, y - .33), (R(y + .36) + .16, y + .33), (R(y + .36) + .07, y + .36)], 24, 0), 96), 0x4a4048, uv='round', r=.42)); o.append(rivets([(np.sin(q) * (R(y) + .16), y, np.cos(q) * (R(y) + .16)) for q in (2.6, 2.75)], .12, (.5, 0, -.8)))
+    for y in (1.1, 3.5, 9.5, 11.9): o.append(iron(lathe([(R(y - .42) + .03, y - .42), (R(y - .42) + .17, y - .35), (R(y + .42) + .17, y + .35), (R(y + .42) + .03, y + .42)], N, 0), 0x463a3e, uv='round', r=.42, flat=True)); o.append(rivets([(np.sin(q) * (R(y) + .16), y, np.cos(q) * (R(y) + .16)) for q in (2.6, 2.75)], .12, (.5, 0, -.8)))
     for s, y in ((1, H - .85), (-1, .85)):
         for k in range(5): x0, x1 = -3.9 + k * 1.56 + .04, -3.9 + (k + 1) * 1.56 - .04; q = [(x, np.sqrt(max(3.9 ** 2 - x * x, .0))) for x in np.linspace(x0, x1, 4)]; v = A([(x, y, -z) for x, z in q] + [(x, y, z) for x, z in q[::-1]]); f = A([(0, i, i + 1) for i in range(1, 7)]); o.append(P((v, f if s < 0 else f[:, ::-1]), 'wood', mix(cols[(k * 2) % 5], 0xc08a50, .35), tone=.1, r=.8, uv='z', ao=.25)) if s > 0 else None
     q = np.linspace(0, TAU, 13)[:-1]; o.append(P((np.concatenate([[(0, H - .97, 0)], np.stack([np.sin(q) * 4.0, q * 0 + H - .97, np.cos(q) * 4.0], 1)]), A([(0, 1 + i, 1 + (i + 1) % 12) for i in range(12)])), 'wood', 0x2a1810, r=.95, ao=0))          # (behind the joints of the head: dark, not a hole)

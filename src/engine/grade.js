@@ -62,7 +62,7 @@ function cube(b64, pts, gry, blu) {
     const L = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, st = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t);
     for (let k = 0, o = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
       const mx = Math.max(i, j, k), w = mx ? (1 - st(gry.from, gry.to, (mx - Math.min(i, j, k)) / mx)) * gry.k : 0; if (w <= 0) continue;
-      const Y = L([D[o], D[o + 1], D[o + 2]]), li = L([i, j, k]), M = Y < 90 ? mix([1.3, 0.86, 0.95], gry.mid, st(20, 90, Y)) : mix(gry.mid, [1.04, 0.99, 0.95], st(150, 235, Y)), c = [i, j, k].map((v, q) => (1 + gry.own * (v / li - 1)) * M[q]), lc = L(c);
+      const Y = L([D[o], D[o + 1], D[o + 2]]), li = L([i, j, k]), M = Y < 90 ? mix(gry.lo || [1.3, 0.86, 0.95], gry.mid, st(20, 90, Y)) : mix(gry.mid, gry.hi || [1.04, 0.99, 0.95], st(150, 235, Y)), c = [i, j, k].map((v, q) => (1 + gry.own * (v / li - 1)) * M[q]), lc = L(c);
       for (let q = 0; q < 3; q++) D[o + q] = Math.round(D[o + q] * (1 - w) + Math.min(255, Y * c[q] / lc) * w);
     }
   }
@@ -83,7 +83,8 @@ const TONE = {
   moon: [[0, 0], [30, 22], [45, 39], [67, 65], [96, 99], [127, 134], [160, 170], [210, 217], [255, 255]],
 };
 /** where greys go: up to which strength of colour (from .. to) a colour counts as a grey, how far it is pulled (k), towards what (mid), how much of its own colour it keeps */
-const GREY = { candle: { from: 0.36, to: 0.7, k: 1, mid: [1.16, 0.9, 0.96], own: 0.6 }, golden: { from: 0.3, to: 0.62, k: 0.7, mid: [1.1, 0.94, 0.98], own: 0.8 } };
+const GREY = { candle: { from: 0.36, to: 0.7, k: 1, mid: [1.16, 0.9, 0.96], own: 0.6 }, golden: { from: 0.3, to: 0.62, k: 0.7, mid: [1.1, 0.94, 0.98], own: 0.8 },
+  moon: { from: 0.34, to: 0.66, k: 0.85, lo: [1.3, 0.85, 1.08], mid: [1.02, 0.93, 1.28], hi: [1.03, 0.98, 1.08], own: 0.75 } };          // (moon: measured on the rat's coat, the steam and the chef's sleeve of p3: plum in the dark, lavender in the light)
 /** what a strong blue becomes, by its brightness (measured on the night windows of p1 and p2) */
 const NAVY = [[0, 0, 0, 6], [20, 22, 20, 54], [47, 39, 42, 98], [62, 53, 54, 132], [83, 62, 76, 170], [105, 104, 94, 178], [140, 158, 132, 208], [200, 214, 208, 242], [255, 255, 255, 255]];
 const BLUE = { candle: { from: 0.34, to: 0.62, k: 1, dim: 0.6, pal: NAVY } };

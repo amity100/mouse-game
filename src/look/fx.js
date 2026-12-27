@@ -10,6 +10,7 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
 
 /** Rays + glows. A ray is a quad that turns about its own axis to face the camera (a light shaft seen from the side); a glow faces the camera outright. */
 export class Rays {
+  static VEIL = { value: 1.6 };      // how much a halo hides of what is behind it
   constructor(max = 96) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -17,7 +18,7 @@ export class Rays {
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(this.a, 3)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(this.b, 4));
     g.setAttribute('iC', new THREE.InstancedBufferAttribute(this.c, 4)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(this.d, 2));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, gain: { value: 1 } },
+      uniforms: { time: { value: 0 }, gain: { value: 1 }, uVeil: Rays.VEIL },
       vertexShader: /* glsl */`
         attribute vec3 iA; attribute vec4 iB; attribute vec4 iC; attribute vec2 iD;
         varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
@@ -30,20 +31,20 @@ export class Rays {
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        uniform float time, gain; varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
+        uniform float time, gain, uVeil; varying vec2 vUv; varying vec3 vCol; varying vec2 vK;
         ${NOISE}
         void main(){
-          float a;
-          if (vK.y > 0.5) { float r = length(vUv - 0.5) * 2.0; a = pow(max(0.0, 1.0 - r), 2.6); }
+          float a, veil = 0.0;
+          if (vK.y > 0.5) { float r = length(vUv - 0.5) * 2.0; a = pow(max(0.0, 1.0 - r), 2.6); veil = min(0.85, a * uVeil * gain * max(vCol.r, max(vCol.g, vCol.b))); }      // (a halo also takes the night's blue away behind it: amber, not lavender)
           else {
             float e = sin(vUv.x * 3.14159); e *= e;                                       // soft edges
             float streak = 0.3 + 0.7 * vn(vec2(vUv.x * 7.0 + vK.x * 31.0, vK.x * 9.0 + time * 0.07));      // dusty bands that drift
             float breathe = 0.7 + 0.3 * vn(vec2(vUv.y * 2.5 - time * 0.11 + vK.x * 5.0, vUv.x * 2.0 + time * 0.05));
             a = e * streak * breathe * pow(1.0 - vUv.y, 1.15) * smoothstep(0.0, vK.y < -0.5 ? 0.3 : 0.05, vUv.y);
           }
-          gl_FragColor = vec4(vCol * a * gain, 1.0);
+          gl_FragColor = vec4(vCol * a * gain, veil);
         }`,
-      blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, transparent: true, side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; this.geo = g;
   }
@@ -59,6 +60,7 @@ export class Rays {
 
 /** FIRE as a painter does it: tongues with a pale core, golden flesh and an orange-red edge, their outline made of short straight strokes. Upright cards that turn to the lens (one draw call).
  *  list = [{ x, y, z (its foot), s, h (a single tongue: about s wide, s * h high) or w, H (half width and height of a whole fire) and n (its tongues, 1..8), fix: [x, z] = the card stays along this direction }] */
+if (typeof window !== 'undefined') window.__VEIL = Rays.VEIL;
 export class Flames {
   constructor(list) {
     const g = new THREE.InstancedBufferGeometry(), N = list.length, P = new Float32Array(N * 4), S = new Float32Array(N * 4), F = new Float32Array(N * 2);

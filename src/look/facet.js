@@ -200,12 +200,13 @@ export class FB {
   /** the finished geometry. key 'set:name': its light is looked up in the place's file; without one (a new piece, not baked yet) shade(P, N, C, B, R, i)
    *  is called for every vertex (i = offset of its x): it may repaint the colour C and writes the light B. Compact: 28 bytes a vertex. */
   build(shade, key = null) {
-    const n = this.pos.length / 3, P = new Float32Array(this.pos), C = this.col, R = this.pbr, N = new Int8Array(n * 4), Nf = shade || OVEN.raw ? new Float32Array(n * 3) : null;
+    const n = this.pos.length / 3, P = new Float32Array(this.pos), C = this.col, R = this.pbr, N = new Int8Array(n * 4), Nf = shade || OVEN.raw ? new Float32Array(n * 3) : null; let jt = 0, px = 0, py = 0, pz = 0;
     for (let i = 0, q = 0; i < P.length; i += 9, q += 12) {
       const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      if (nx * px + ny * py + nz * pz < 0.9996) jt = i / 9; px = nx; py = ny; pz = nz;          // (the two halves of a flat panel are one facet)
       if (R[i + 1] > 0.5) {                       // metal: tilt the SHADING normal of every facet a little (hammered copper: each facet mirrors another piece of the room)
-        const f = i / 9 + this.seed * 91.3, d = this.dent; nx += (hash(f, 1.7) - 0.5) * 2 * d; ny += (hash(f, 5.3) - 0.5) * 2 * d; nz += (hash(f, 9.1) - 0.5) * 2 * d;
+        const f = jt + this.seed * 91.3, d = this.dent; nx += (hash(f, 1.7) - 0.5) * 2 * d; ny += (hash(f, 5.3) - 0.5) * 2 * d; nz += (hash(f, 9.1) - 0.5) * 2 * d;
         const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2;
       }
       for (let k = 0; k < 12; k += 4) { N[q + k] = Math.round(nx * 127); N[q + k + 1] = Math.round(ny * 127); N[q + k + 2] = Math.round(nz * 127); }

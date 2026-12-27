@@ -15,6 +15,7 @@
 //   end:  B, the house over the arch, z 219..262 across the whole alley (its roof terrace at y 126: the rats) | the courtyard |
 //         C (z 320) and D (z 400) rows climbing the hill behind | the sky: moon, stars, the castle on its hill (painted, at infinity)
 //   the scaffold: x 12..34 along L2; three steel stair flights (switchbacks, rise 45 over 72) from the alley to the roof's level
+import { washing } from './washing.js';
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, OVEN as BAKE } from './facet.js';
 import { makeFloor, floorStandIn, mirrored, FLOOR } from './floor.js';
@@ -45,7 +46,7 @@ export const ALLEY = {
   arch: { uc: 2, hw: 19, sill: 0, vA: 30 },          // the arch through B (u = x)
   // the way he goes: up the flights, along the top deck to the gate (z), through it onto the roof, round to x rx, up the builders' plank
   // laid over the parapet (z p0..p1: his springboard) and over the slot onto B's terrace; the laundry line across the slot (the chef)
-  route: { gz: 149, gate: [141, 157], rx: 52, p0: 185, p1: 198, land: 225, line: { x: 52, y: 104 } },
+  route: { gz: 149, gate: [141, 157], rx: 52, p0: 185, p1: 198, land: 225, line: { x: 52, y: 121.2 } },
   // THE RAT'S WAY UP - a rat's, not the builders' stairs: a crate of empties and a wheelie bin by the red house, onto its awning, up
   // three pipes beside it (copper water, the galvanised downpipe, the yellow gas pipe: one lane apart), onto an air-conditioner, along a
   // window sill, three more pipes at the corner of the house (copper, downpipe, the black conduit into a junction box), and the builders'
@@ -67,7 +68,7 @@ export const NIGHT = {
   wet: 2.4, floorAmb: 0.4, floorEnv: 0.7, dent: 0.06, envDiffuse: 0.32, envK: 0.8, skyGain: 1,
   flowerGlow: 0.36, leafGlow: 0.14, curve: [0.5, 1.7, 1.15, 0.85],          // (pools of lamplight, blue night between them: LF.uSetCurve)
   facet: { vary: 0.12, warm: 1.15, violet: 0.5, rim: 0.8 },
-  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.42, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
+  grade: { ...MOOD.grade, lut: 'moon', exposure: 1.42, bloom: 0.42, veil: 2.5, threshold: 1.4, vig: 0.5, shadowTint: [0.88, 0.95, 1.18], highTint: [1.05, 1.0, 0.93], lift: [0.01, 0.01, 0.036] },
 };
 NIGHT.fogCorr = NIGHT.fog; NIGHT.keyCorr = [NIGHT.keyCol, NIGHT.keyK]; NIGHT.hemiCorr = NIGHT.hemi; NIGHT.ambCorr = NIGHT.amb;
 
@@ -82,7 +83,7 @@ const CREAM = [0xd8c4a0, 0xe0ceac, 0xccb892, 0xe6d6b6];
 const TERRA = [0xc0704a, 0xcc7c54, 0xb46642, 0xd48a60];
 export const GREENS = [0x40604e, 0x466653, 0x3a5848, 0x4c6c5a];                 // the persiane
 export const TRAV = [0xd4c6aa, 0xcabb9e, 0xdccfb4];                            // travertine sills and surrounds
-const GALV = { c: 0x7c7e88, m: 0.75, r: 0.38, tone: 0.12, hue: 0.1, mat: 'iron' }, COPPERP = { c: 0xb86a3e, m: 0.85, r: 0.36, tone: 0.16, hue: 0.12, pair: false, mat: 'copper' };
+const GALV = { c: 0x565862, m: 0.75, r: 0.38, tone: 0.2, hue: 0.06, mat: 'plain' }, COPPERP = { c: 0xa85c34, m: 0.85, r: 0.36, tone: 0.24, hue: 0.1, mat: 'plain' };      // (pipes: every side of them one long smooth plane)
 const TIMBER = [0x8a6440, 0x7a5636, 0x966e48, 0x6c4a2e];
 
 // ================================================================================================ walls
@@ -368,11 +369,11 @@ export function buildAlleySet(game) {
     sm.add(GEO.cyl(r, r, top - 6 - bot - 5, 8), { pos: m(u, (top - 6 + bot + 5) / 2, d), ...mat });
     sm.add(GEO.cyl(r, r, 7, 8), { pos: m(u, top - 3.5, d + 1.6), rot: F.side === 'L' ? [0, 0, 0.45] : F.side === 'R' ? [0, 0, -0.45] : F.side === 'S' ? [-0.45, 0, 0] : [0.45, 0, 0], ...mat });       // the swan-neck out to the gutter
     sm.add(GEO.cyl(r * 1.5, r, 2.4, 8), { pos: m(u, top - 0.4, d + 3.2), ...mat });
-    for (let v = bot + 9; v < top - 8; v += 17) sm.add(GEO.cyl(r * 1.18, r * 1.18, 1.2, 8), { pos: m(u, v, d), ...mat, c: 0x6a6c72 });
+    for (let v = bot + 9; v < top - 8; v += 17) sm.add(GEO.cyl(r * 1.18, r * 1.18, 1.2, 8), { pos: m(u, v, d), ...mat, c: 0x3c3d46 });
     for (let v = bot + 12; v < top - 8; v += 34) F.box(sm, u, v, d / 2, 0.7, 0.7, d, IRON, 0.1);
     // the shoe: an elbow out onto the paving
     sm.add(GEO.cyl(r, r, 5, 8), { pos: m(u, bot + 4.5, d), ...mat }); sm.add(GEO.cyl(r, r, 4, 8), { pos: m(u, bot + 1.6, d + 1.6), rot: F.side === 'L' ? [0, 0, -1.0] : F.side === 'R' ? [0, 0, 1.0] : F.side === 'S' ? [1.0, 0, 0] : [-1.0, 0, 0], ...mat });
-    sm.add(GEO.cyl(r * 1.2, r * 1.2, 1.4, 8), { pos: m(u, bot + 7.5, d), ...mat, c: 0x6a6c72 });
+    sm.add(GEO.cyl(r * 1.2, r * 1.2, 1.4, 8), { pos: m(u, bot + 7.5, d), ...mat, c: 0x3c3d46 });
   };
   /** cables: a sagging bundle along a wall or across the alley (world points), n strands */
   const cable = (a, c, sag, n = 1, th = 0.22) => {
@@ -388,6 +389,7 @@ export function buildAlleySet(game) {
     _q.setFromUnitVectors(_y, _d); _e.setFromQuaternion(_q, 'YXZ');
     b.add(GEO.cyl(r, r, len, seg, true), { pos: [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], rot: [_e.x, _e.y, _e.z], c: col, ...o });
   }
+  const wash = (a, c, h, col, q0, what) => washing(ds, sm, a, c, h, col, q0, what);
   /** a wall lantern on a curly iron bracket: wall point (u, v) on F, hangs out by `out` */
   const lantern = (F, u, v, out = 6, k = 1.7) => {
     const m = F.map, ir = { ...IRON, c: 0x1c1a20, mat: 'iron' }, p = m(u, v - 1.5, out), [x, y, z] = p, q = 1.18;
@@ -466,14 +468,14 @@ export function buildAlleySet(game) {
   chimney(70, 135, 90, 14, true); chimney(84, 135, 178, 11); aerial(86, 135, 130, 20); dish(58, 141, 120, -2.2, 3.4);
   drainpipe(L2, 191, 135, { r: 1.1 });
   // the slot between L2 and B (its walls, seen from the roofs)
-  { const z0 = A.gap.z0, z1 = A.gap.z1, N = wall('N', z0); plaster(sh, N, 35, 100, 0, 135, { pal: SALMON, seed: 43, cell: 6, flake: 1 }); fl.quad([35, 0.1, z0], [100, 0.1, z0], [100, 0.1, z1], [35, 0.1, z1], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] });
+  { const z0 = A.gap.z0, z1 = A.gap.z1, N = wall('N', z0); plaster(sh, N, 35, 100, 0, 135, { pal: [0x5e4e52, 0x54454a, 0x68575a, 0x5a4a50], seed: 43, cell: 6, flake: 1 }); fl.quad([35, 0.1, z0], [100, 0.1, z0], [100, 0.1, z1], [35, 0.1, z1], { c: 0x1a1618, r: 0.5, face: [60, 100, 212] });
     // laundry lines across the slot (the chef ends up on one), a lamp on a bracket down in it
     const Ln = A.route.line;
-    for (const [x, y, sag] of [[Ln.x, Ln.y, 2.2], [Ln.x + 13, Ln.y - 26, 1.8], [Ln.x - 9, Ln.y - 52, 2]]) {
+    for (const [x, y, sag] of [[Ln.x, Ln.y, 2.2], [Ln.x + 13, Ln.y - 43, 1.8], [Ln.x - 9, Ln.y - 69, 2]]) {
       cable([x, y, z0 + 0.4], [x, y, z1 - 0.4], sag, 1, 0.14); N.box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1); wall('S', z1).box(sm, x, y + 0.6, 0.3, 1.2, 1.2, 0.6, IRON, 0.1);
-      for (let i = 0; i < 4; i++) { if (x === Ln.x && i === 1) continue; if (x === Ln.x && i === 2) { for (let k = 0; k < 5; k++) rd(); continue; }      // (the chef's line: room for him between the washing - the same draws, nothing hung)
+      for (let i = 0; i < 4; i++) { if (x === Ln.x && i === 1) continue; if (x === Ln.x && i !== 3) { for (let k = 0; k < 5; k++) rd(); continue; }      // (the chef's line: room for him between the washing - the same draws, nothing hung)
         const za = z0 + 3 + i * 5.2 + rd() * 1.2, w = 3 + rd() * 1.6, h = 5 + rd() * 6, yy = y - sag * 4 * ((za + w / 2 - z0) / (z1 - z0)) * (1 - (za + w / 2 - z0) / (z1 - z0)), col = [0xe8dfd0, 0xdcd0c0, 0x7a98c0, 0xe0c4b8, 0xb83c34][(rd() * 5) | 0];
-        ds.quad([x, yy, za], [x, yy, za + w], [x + 0.4, yy - h, za + w + 0.2], [x + 0.3, yy - h * (0.9 + 0.2 * rd()), za], { c: col, r: 0.9, tone: 0.08, split: 0.1, mat: 'cloth', face: [x - 40, yy, za] }); }
+        wash([x, yy, za], [x, yy, za + w], h, col, rd(), x === Ln.x ? 'shirt' : null); }
     }
     lantern(N, 64, 60, 4.5, 0.9);
   }
@@ -513,11 +515,11 @@ export function buildAlleySet(game) {
   cable(R1.map(-100, 64, 1), R1.map(110, 66, 1), 3, 3, 0.24); cable(R1.map(-8, 30, 1.2), R1.map(-8, 64, 1.2), 0, 2, 0.2); cable(R1.map(-32, 36, 4), R1.map(-12, 30, 1.4), 2, 1, 0.2); cable(R1.map(-11, 34, 1.4), R1.map(-11, 140, 1.4), 0, 2, 0.18);
   aircon(R1, 34, 100); aircon(R1, -64, 96);
   { // ---- THE RAT'S WAY UP (ALLEY.up): every hold where the game's route puts his feet
-    const U = A.up, FR = U.front, GAS = { c: 0xc89a24, m: 0.35, r: 0.42, tone: 0.12, mat: 'glaze' }, CONDUIT = { c: 0x1c1c20, m: 0.2, r: 0.55, tone: 0.1, mat: 'iron' };
+    const U = A.up, FR = U.front, GAS = { c: 0xb8861c, m: 0.35, r: 0.42, tone: 0.2, mat: 'plain' }, CONDUIT = { c: 0x1c1c20, m: 0.2, r: 0.55, tone: 0.16, mat: 'plain' };
     /** a straight service pipe up the wall (its front at FR, like the downpipes'), clipped every 22, its top elbowing into the wall */
     const pipeRun = (u, v0, v1, r, mat) => {
       const d = FR - r; sm.add(GEO.cyl(r, r, v1 - v0, 8), { pos: R1.map(u, (v0 + v1) / 2, d), ...mat });
-      for (let v = v0 + 8; v < v1 - 2; v += 22) { R1.box(sm, u, v, d / 2, 0.55, 0.55, d, IRON, 0.1); sm.add(GEO.cyl(r * 1.25, r * 1.25, 0.9, 8), { pos: R1.map(u, v, d), ...mat, c: 0x55565c }); }
+      for (let v = v0 + 8; v < v1 - 2; v += 22) { R1.box(sm, u, v, d / 2, 0.55, 0.55, d, IRON, 0.1); sm.add(GEO.cyl(r * 1.25, r * 1.25, 0.9, 8), { pos: R1.map(u, v, d), ...mat, c: 0x34343c }); }
       sm.add(GEO.cyl(r, r, d + 0.2, 8), { pos: R1.map(u, v1, d / 2), rot: [0, 0, PI / 2], ...mat });
     };
     // two crates and a wine barrel with its lid on, by the wall at the awning's foot
@@ -618,7 +620,7 @@ export function buildAlleySet(game) {
   /** THE RATS' PARTY on B's terrace: strings of bulbs from pole to pole, a wine crate with a wheel of cheese on it, candles in jars, the parapet with its pots - and over it the town and the moon */
   function party() {
     const Y = A.roofB.y, bulbs = (a, c, sag, n) => { let p0 = a; for (let i = 1; i <= n * 2; i++) { const t = i / (n * 2), p = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t]; tube(sm, p0, p, 0.08, 0x141216, 3); p0 = p; if (!(i & 1)) continue;
-      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffd08a, e: 9 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 2.6, lin(0xffb860), 0.4); cards.push({ x: p[0] + OX, y: p[1] - 0.72 + OY, z: p[2] + OZ, w: 0.75, h: 1.1, c: [7, 3.6, 1.1] }); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
+      sm.add(GEO.cyl(0.16, 0.2, 0.4, 5), { pos: [p[0], p[1] - 0.2, p[2]], c: 0x1c1a1c }); sm.add(GEO.ico(0.44, 0), { pos: [p[0], p[1] - 0.72, p[2]], c: 0xffb45a, e: 8 }); ov('bulb', [p[0], p[1] - 0.8, p[2]], 1.5, { r: 0.5 }); glow([p[0], p[1] - 0.72, p[2]], 3.2, lin(0xffa040), 0.4); cards.push({ x: p[0] + OX, y: p[1] - 0.72 + OY, z: p[2] + OZ, w: 0.75, h: 1.1, c: [7, 3.6, 1.1] }); if (i % 4 === 1) bake.push({ p: [p[0], p[1] - 4, p[2]], c: lampC, k: 0.7, rad: 14 }); } };
     const pole = (x, z, h) => { sm.add(GEO.cyl(0.34, 0.42, h, 6), { pos: [x, Y + h / 2, z], c: 0x7a5636, r: 0.85, tone: 0.18, mat: 'wood' }); sm.add(GEO.cbox(2.2, 1.1, 2.2, 0.15), { pos: [x, Y + 0.55, z], c: TRAV[0], mat: 'stone' }); return [x, Y + h - 0.4, z]; };
     const a = pole(38.6, 258.6, 15.5), b = pole(68, 258.8, 17), c = pole(97, 256, 15), d = pole(39, 223.4, 15.5), e = pole(97, 224, 15);
     bulbs(a, b, 2.6, 7); bulbs(b, c, 2.4, 6); bulbs(a, d, 2.4, 7); bulbs(b, e, 3, 8);
@@ -634,7 +636,7 @@ export function buildAlleySet(game) {
   // ================================================================== THE SCAFFOLD on L2: standards, ledgers, transoms, braces, couplers;
   // three steel stair flights with timber treads and lattice handrails; plank landings with toe boards and guard rails; the tarp
   {
-    const T = (a, c, r = 0.34) => tube(sm, a, c, r, 0x70727c, 6, { m: 0.75, r: 0.38, tone: 0.1, hue: 0.1, mat: 'iron' });
+    const T = (a, c, r = 0.34) => tube(sm, a, c, r, 0x50525c, 6, { m: 0.75, r: 0.38, tone: 0.2, hue: 0.06, mat: 'plain' });
     const cpl = (p) => sm.add(GEO.box(1.1, 1.1, 1.1), { pos: p, c: 0x4a4c52, m: 0.6, r: 0.5, tone: 0.1 });
     const XO = S.x0 + 0.6, XI = S.x1 - 0.4, ZS = [S.z0, 76, 112, 136, 164, S.z1], LV = [0, 22.5, 45, 67.5, 90, 112.5, 135], TOP = 135 + 14;
     for (const z of ZS) for (const x of [XO, XI]) { T([x, 0, z], [x, TOP, z]); sm.add(GEO.box(2.4, 0.4, 2.4), { pos: [x, 0.2, z], c: 0x3a3c40 }); }
@@ -679,7 +681,7 @@ export function buildAlleySet(game) {
         tb.quad([bw(za, ya), ya, za], [bw(zb, ya), ya, zb], [bw(zb, yb), yb, zb], [bw(za, yb), yb, za], { c: 0xffffff, r: 0.8, tone: 0.06, uv: [[i / N, 1 - j / 4], [(i + 1) / N, 1 - j / 4], [(i + 1) / N, 1 - (j + 1) / 4], [i / N, 1 - (j + 1) / 4]], face: [x - 50, (ya + yb) / 2, (za + zb) / 2] }); }
       tarps.push(tb); for (const [y, z] of [[y1, z0], [y1, z1], [y0, z0], [y0, z1], [y1, (z0 + z1) / 2]]) sm.add(GEO.box(0.6, 1.4, 0.6), { pos: [x + 0.2, y, z], c: 0x1a1a1a }); }
     // what is on the decks: a builder's lamp (it lights the scaffold), buckets, a bag of cement, a wheelbarrow's tub, planks
-    const workLamp = (x, y, z) => { sm.add(GEO.box(3, 2.4, 1.2), { pos: [x, y + 6, z], c: 0x2a2a2a }); sm.add(GEO.box(2.6, 2, 0.3), { pos: [x, y + 6, z - 0.7], c: 0xfff0c8, e: 8 }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); ov('work', [x, y + 6, z - 1.6], 1, { r: 1.2, d: [0, -0.25, -0.97, 0] }); glow([x, y + 6, z - 1], 16, lin(0xffc080), 0.18); glow([x, y + 6, z - 1], 4, lin(0xfff0d0), 0.3); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
+    const workLamp = (x, y, z) => { sm.add(GEO.cbox(3.2, 2.6, 1.3, 0.3), { pos: [x, y + 6, z], c: 0xb8861c, mat: 'paint' }); sm.add(GEO.box(2.5, 1.9, 0.3), { pos: [x, y + 6, z - 0.62], c: 0xffb04a, e: 4.5 }); for (const o of [-0.8, 0, 0.8]) sm.add(GEO.box(0.12, 2.3, 0.14), { pos: [x + o, y + 6, z - 0.86], c: 0x1a1a1c }); for (const o of [-0.5, 0.5]) sm.add(GEO.box(2.9, 0.12, 0.14), { pos: [x, y + 6 + o, z - 0.86], c: 0x1a1a1c }); T([x, y, z + 0.4], [x, y + 5, z + 0.4], 0.2); ov('work', [x, y + 6, z - 1.6], 1, { r: 1.2, d: [0, -0.25, -0.97, 0] }); glow([x, y + 6, z - 1.1], 9, lin(0xffa040), 0.16); glow([x, y + 6, z - 1.1], 3, lin(0xffc880), 0.22); bake.push({ p: [x - 1, y + 5, z - 4], c: lin(0xffc890), k: 2.0, rad: 18 }, { p: [x - 6, y - 10, z - 10], c: warm, k: 0.4, rad: 30 }); practicals.push({ x: x + OX - 2, y: y + 4, z: z + OZ - 4, color: 0xffd8a0, intensity: 300, flicker: 0, keep: true, group: 'alley' }); };
     workLamp(30, 90, 180); workLamp(31, 135, 186);
     // festoon bulbs strung along the inner standards: they light the flights (the reference's scaffold glows)
     for (const y of [40, 85, 130]) { let p0 = null; for (let z = S.z0 + 4; z <= S.z1 - 4; z += 9) { const p = [XI - 0.6, y - 1.6 * Math.sin((z - S.z0) / 9 * PI) ** 2, z]; if (p0) tube(sm, p0, p, 0.1, 0x141216, 3); p0 = p;
@@ -693,7 +695,7 @@ export function buildAlleySet(game) {
   { const a = [S.x0 + 0.6, 120, 178], c = [-38 + 1, 124, 172];
     cable(a, c, 4, 1, 0.14);
     const N = 9; for (let i = 1; i < N; i++) { const t = (i + 0.5 * rd()) / N, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t - 16 * t * (1 - t), z = a[2] + (c[2] - a[2]) * t, w = 3 + rd() * 3, h = 5 + rd() * 6, col = [0xe8dfd0, 0xdcd0c0, 0x7a98c0, 0xe0c4b8, 0xb83c34][(rd() * 5) | 0];
-      ds.quad([x - w / 2, y, z - w * 0.15], [x + w / 2, y, z + w * 0.15], [x + w / 2 + 0.3, y - h, z + w * 0.15 + 0.4], [x - w / 2 + 0.3, y - h * (0.9 + 0.2 * rd()), z - w * 0.15 + 0.4], { c: col, r: 0.9, tone: 0.08, split: 0.1, mat: 'cloth', face: [x, y, z - 40] }); }
+      wash([x - w / 2, y, z - w * 0.15], [x + w / 2, y, z + w * 0.15], h, col, rd()); }
     // the chain: links along a catenary, alternately turned
     const a2 = [S.x0 + 0.6, 108, 188], c2 = [-38 + 1, 112, 182], L = 2.8, len = Math.hypot(c2[0] - a2[0], c2[2] - a2[2]), n = Math.round(len / L);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = [a2[0] + (c2[0] - a2[0]) * t, a2[1] + (c2[1] - a2[1]) * t - 14 * 4 * t * (1 - t), a2[2] + (c2[2] - a2[2]) * t], sl = -14 * 4 * (1 - 2 * t) / len; sm.add(GEO.torus(1.15, 0.32, 4, 8), { pos: p, rot: [i % 2 ? PI / 2 : 0, Math.atan2(c2[0] - a2[0], c2[2] - a2[2]) + PI / 2, Math.atan(sl)], scale: [1.5, 1, 1], c: 0x3a3a40, m: 0.85, r: 0.4, tone: 0.15, hue: 0 }); }

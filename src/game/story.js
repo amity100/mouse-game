@@ -1172,7 +1172,7 @@ export function buildStory(game) {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
     if (g.state !== 'play' && LS.shown) hand(g, null);      // (a hit: the hand goes with the picture - it is back on the next run)
     broom.root.visible = g.state !== 'title' && !broom.lapHide;      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
-    if (g.state !== 'title' && c !== opening) { if (wedge.visible) wedge.visible = false; if (!mouse.cheeseVisible) mouse.cheeseVisible = true; }      // (the cheese he found is his from then on: whatever way the opening was left - a tap, a restart, a tool jumping clips)
+    if (g.state !== 'title' && c !== opening) { if (wedge.visible) wedge.visible = false; if (!mouse.cheeseVisible && !mouse.noCheese) mouse.cheeseVisible = true; }      // (the cheese he found is his from then on: whatever way the opening was left - a tap, a restart, a tool jumping clips)
     // (round 3: before the table nobody may be on his way, or walking about beside it - "the people start only when he gets onto the
     // table". Until he is up the crate (sC0): the store porter is held at the cooler door, out of the way, and the mop man has gone
     // for clean water, his mop with him - his corner of the west floor is right beside the run. Both go and come back only while
@@ -1308,6 +1308,6 @@ export function buildStory(game) {
       }
     },
     failReset(g) { mouse.root.rotation.set(0, mouse.root.rotation.y, 0); SWAT.down = false; },
-    resultsShot(g, dt) { mouse.setState('idle', 0.3); },
+    resultsShot(g, dt) { if (g.clip?.name !== 'cheer') mouse.setState('idle', 0.3); },
   };
 }

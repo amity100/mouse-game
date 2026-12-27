@@ -7,6 +7,7 @@ import { wall, shutter, potPlant, archLine, PESCA, TRAV, GREENS } from './alley.
 import { plaster, stone, course, STONES, STONES_D } from './walls.js';
 import { arch, inArch } from './room.js';
 import { bougainvillea, lantern } from './things.js';
+import { washing } from './washing.js';
 
 const PI = Math.PI, IR = { c: 0x26222a, m: 0.7, r: 0.5, tone: 0.1, mat: 'iron' };
 /** b: the builder (double-sided); x: the door's axis; z0: the outer face of the hall's front wall; z: the house's face; place: whose light; rays: glows */
@@ -46,5 +47,5 @@ export function houseOpposite(b, { x, z0, z, place, rays, glowC }) {
   for (const [xa, ya, xb, yb, sag] of [[x - 17, 51, x + 31, 55, 5], [x + 17, 51, x - 36, 54, 5], [x + 21, 52, x + 74, 56, 6]]) { const P = (t) => [xa + (xb - xa) * t, ya + (yb - ya) * t - 4 * sag * t * (1 - t), z0 + 1.5 + (z - z0 - 2) * t], n = 10; for (let i = 0; i < n; i++) { const p = P(i / n), q = P((i + 1) / n), d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), l = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), 'YXZ');
     b.add(GEO.cyl(0.07, 0.07, l, 3, true), { pos: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], rot: [e.x, e.y, e.z], ...IR }); if (i) { b.add(GEO.ico(0.5, 1), { pos: [p[0], p[1] - 0.8, p[2]], c: 0xffd890, e: 9, mat: 'plain' }); rays.glow([p[0], p[1] - 0.8, p[2]], 3, glowC, 0.32); if (i % 3 === 1) oven(place, 'candle', [p[0], p[1] - 1, p[2]], 0.6, { r: 0.6 }); } } }
   // washing
-  { const y = 74, n = 11, zw = z0 + 44; for (let i = 0; i < n; i++) { const u = x - 44 + i * 8, sag = 3 * Math.sin(i / (n - 1) * PI), w = 3.4 + 3 * hash(i, 9), h = 7 + 5 * hash(i, 4); b.quad([u, y - sag, zw], [u + w, y - sag, zw], [u + w * 0.96, y - sag - h, zw + 0.8], [u + 0.2, y - sag - h, zw + 0.5], { c: [0xe8e0d4, 0x9ab0c8, 0xd89a8a, 0xf0e8d8][i % 4], r: 0.9, tone: 0.08, mat: 'cloth', face: [x, 20, z0 - 200] }); } b.add(GEO.box(100, 0.16, 0.16), { pos: [x, y - 0.5, zw], ...IR }); }
+  { const y = 74, n = 11, zw = z0 + 44; for (let i = 0; i < n; i++) { const u = x - 44 + i * 8, sag = 3 * Math.sin(i / (n - 1) * PI), w = 3.4 + 3 * hash(i, 9), h = 7 + 5 * hash(i, 4); washing(b, b, [u + w, y - sag, zw], [u, y - sag, zw], h, [0xe8e0d4, 0x9ab0c8, 0xd89a8a, 0xf0e8d8][i % 4], hash(i, 21)); } b.add(GEO.box(100, 0.16, 0.16), { pos: [x, y - 0.5, zw], ...IR }); }
 }

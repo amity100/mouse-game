@@ -32,7 +32,7 @@ export const MOOD = {
   wet: 1.15, floorTint: [0.8, 0.68, 0.46], corrTint: [0.56, 0.52, 0.5], floorEnv: 0.5, dent: 0.05, envDiffuse: 0.35, envK: 0.9,
   rayCol: lin(0xffd9a6), rayK: 0.36, lampRay: 0.36, flowerGlow: 0.25, leafGlow: 0.2, skyGain: 0.7,
   facet: { vary: 0.12, warm: 1.25, violet: 0.4, rim: 0.7 },
-  grade: { lut: 'golden', exposure: 1.27, bloom: 0.36, threshold: 1.5, vig: 0.5, contrast: 1.17, grain: 0.018, satK: 0.98, shadowTint: [0.97, 0.95, 1.06], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.02] },
+  grade: { lut: 'golden', exposure: 1.27, bloom: 0.36, veil: 0, threshold: 1.5, vig: 0.5, contrast: 1.17, grain: 0.018, satK: 0.98, shadowTint: [0.97, 0.95, 1.06], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.008, 0.02] },
 };
 
 // openings (u along the wall, v up): west / east walls u = z, north / south walls u = x
