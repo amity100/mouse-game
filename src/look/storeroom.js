@@ -66,7 +66,7 @@ export function buildStoreroomSet(M = MOOD) {
   const RM = { ...ROOM }; ROOM.x = ST.cx; ROOM.z = (Z0 + Z1) / 2; ROOM.dir = null;
 
   // ------------------------------------------------------------------ floor: big worn terracotta flags (the kitchen's own tint)
-  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 4.75, org: [ST.cx - 2.375, 140], pal: [0x985440, 0x82483a, 0xa8644a, 0x6a3c34], joint: 0x281713, vary: 0.36, tilt: 1.1, polish: 0.86, wet: 0.35, deep: 0.56, name: 'storeFloor' };
+  const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 3.1667, org: [ST.cx - 1.5833, 140], clay: [0.95, 1.4, 2.1, 1.1], pal: [0x985440, 0x82483a, 0xa8644a, 0x6a3c34], joint: 0x281713, vary: 0.36, tilt: 1.1, polish: 0.86, wet: 0.35, deep: 0.56, name: 'storeFloor' };
   { const n = (a, b) => { let k = 0; for (let x = a; x < b - 0.05; x += 6.5) k++; return k; }; for (let i = 9 * (n(D.x0 - 3, D.x1 + 3) * n(140, Z1) + (n(X0, D.x0 - 3) + n(D.x1 + 3, X1)) * n(Z0, Z1)); i > 0; i--) rd(); }     // (the dressing keeps its random numbers)
 
   // ------------------------------------------------------------------ walls: a stone base course, warm plaster above (the kitchen's palette)

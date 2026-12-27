@@ -97,6 +97,11 @@ def napkin():
 
 
 # ------------------------------------------------------------------------------------------------------------------------- what is eaten and drunk
+@thing('underdish')
+def underdish():
+    """what one sees of a plate (r 1.72) that flies past: its foot, the dark hollow in it, a painted line round its back"""
+    foot = P(lathe([(.80, .0), (.85, -.13), (.98, -.14), (1.05, .015)], 24), 'glaze', 0xd8c8b4, 0xf4ecde, tone=.08, r=.2, uv='round', ao=.3); hollow = P(lathe([(0, -.012), (.82, -.014)], 24), 'glaze', 0xa8907c, tone=.10, r=.3, uv='round', two=True, ao=0)
+    line = [P(lathe([(a, .052 + (a - 1.07) * .355 - .014), (b, .052 + (b - 1.07) * .355 - .014)], 30), 'glaze', c, tone=.12, r=.22, uv='round', two=True, ao=0) for a, b, c in ((1.22, 1.29, 0xc8963c), (1.42, 1.60, 0x2f5f9a))]; return [foot, hollow, *line]
 def dish(r=1.72): return P(plate(r, 7, 50), 'glaze', 0xf4ecde, tone=.05, r=.16, uv='round', ao=.3)
 def parsley(n, r, y, L=.55, seed=0): rs = np.random.default_rng(seed); return leafs([((np.sin(a) * r * rs.random(), y, np.cos(a) * r * rs.random()), (np.sin(a), .5, np.cos(a)), (0, 1, 0), L * rs.uniform(.8, 1.3)) for a in rs.random(n) * TAU], 'basil', 0x2f7a22, 0x7cc03a, seed=seed, seg=(0, 2, 4), r=.35)
 @thing('pasta')

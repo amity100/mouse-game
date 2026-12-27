@@ -121,7 +121,7 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 /** the hall's evening: candle light against the blue hour. (Both ends of the old rig's blend are the hall's own.) */
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
-  fog: [0x523d56, 0.0037], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  fog: [0x3a2745, 0.0024], rayCol: lin(0x9aa8ff), rayK: 0.42, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
   grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
@@ -175,7 +175,7 @@ export function buildDiningSet(game, X = {}) {
 
   // ------------------------------------------------------------------ the floor: big warm stone flags, polished wet (bevelled near the aisle)
   const MX = 2.88, MZ = [326.5, 555.3];      // the mosaic strip down the main aisle to the front door
-  const FT = { rects: [[X0, Z0, AISLE - MX, Z1], [AISLE + MX, Z0, X1, Z1], [AISLE - MX, Z0, AISLE + MX, MZ[0]], [AISLE - MX, MZ[1], AISLE + MX, Z1]], y: 0, place: 'dining', map: 0, kind: 'tile', tile: MX * 2, org: [AISLE - MX, MZ[0]], pal: [0xa24c2c, 0x823826, 0xb45e32, 0x6a2e28], joint: 0x24141a, vary: 0.4, tilt: 1.25, polish: 1.0, wet: 0.35, deep: 0.82, mirror: 1.75, clay: [1.05, 1.28, 2.1, 1.2], name: 'd2floor' };
+  const FT = { rects: [[X0, Z0, AISLE - MX, Z1], [AISLE + MX, Z0, X1, Z1], [AISLE - MX, Z0, AISLE + MX, MZ[0]], [AISLE - MX, MZ[1], AISLE + MX, Z1]], y: 0, place: 'dining', map: 0, kind: 'tile', tile: MX, org: [AISLE - MX, MZ[0]], pal: [0xa24c2c, 0x823826, 0xb45e32, 0x6a2e28], joint: 0x24141a, vary: 0.4, tilt: 1.25, polish: 1.0, wet: 0.35, deep: 0.82, mirror: 1.75, clay: [1.05, 1.28, 2.1, 1.2], name: 'd2floor' };
   const FM = { rects: [[AISLE - MX, MZ[0], AISLE + MX, MZ[1]]], y: 0, place: 'dining', map: 0, kind: 'mosaic', tile: 5.76, org: [AISLE - MX, MZ[0]], pal: [0xb8967c, 0x565c86, 0xa8543c, 0x33304c], joint: 0x2a1a18, vary: 0.3, tilt: 1, polish: 0.95, wet: 0.2, mirror: 1.3, name: 'd2mosaic' };
   const FA = { rects: [[DOOR.uc - 160, Z1 + 6.3, DOOR.uc + 160, Z1 + 78]], y: -0.06, place: 'dining', map: 0, kind: 'sett', pal: [0x3a3640, 0x2e2b36, 0x4a4248, 0x37323c], joint: 0x15131a, vary: 0.4, tilt: 1, polish: 0.95, wet: 0.9, name: 'd2alleyFloor' };      // the alley outside the door
   fl.add(GEO.cbox(DOOR.hw * 2 + 2, 0.5, 6.5, 0.2), { pos: [DOOR.uc, 0.2, Z1 + 3.2], c: 0xb8987a, c2: 0xd0b090, r: 0.5, tone: 0.12 });      // a worn stone threshold
@@ -528,10 +528,13 @@ export function buildDiningSet(game, X = {}) {
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
     table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0); b.add(GEO.cyl(1.1, 2.6, T.TABLE_H - 0.6, 8), { pos: [t.x, (T.TABLE_H - 0.6) / 2, t.z], c: WOOD_D, r: 0.8, tone: 0.2 }); b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
-      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const s = 1.06, u = (i - 4.5) * s, v = (j - 4.5) * s, y = T.TABLE_H + 0.24, h = (a, c) => y + 0.04 * Math.sin(a * 1.7 + c * 2.3); b.quad([t.x + u, h(u, v), t.z + v], [t.x + u, h(u, v + s), t.z + v + s], [t.x + u + s, h(u + s, v + s), t.z + v + s], [t.x + u + s, h(u + s, v), t.z + v], { c: [0xe8dccb, 0xc05a5c, 0x961c28][(i & 1) + (j & 1)], r: 0.86, tone: 0.07, mat: 'cloth', edge: 0, face: [t.x, 1e4, t.z] }); }
+      { // a checked cloth over it, corners hanging a little: small checks, as they are woven
+        const N = 20, w = 0.5, y0 = T.TABLE_H + 0.235, R1 = T.R - 0.12, at = (i, j) => { const u = (i - N / 2) * w, v = (j - N / 2) * w, q = Math.hypot(u, v); return [t.x + u, y0 + 0.028 * Math.sin(u * 1.7 + v * 2.3) + 0.018 * Math.sin(u * 3.1 - v * 1.3) - 0.9 * Math.max(0, q - R1), t.z + v]; };
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) b.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), { c: [0xe2d2bc, 0xb8545a, 0x8c1a28][(i & 1) + (j & 1)], r: 0.86, tone: 0.06, mat: 'cloth', edge: 0, face: [t.x, 1e4, t.z] });
+      }
     }, t.x, t.z, 0, { ds: true, cast: true, name: 'd2table' }),
     /** small things, each its own object with its origin at its foot: at(x, y, z) is where it is built (lit) */
-    plate: (x, y, z, k = 0) => dynOf((b) => plateAt(b, x, y, z, k), x, z, 0, { y, name: 'd2plate' }),
+    plate: (x, y, z, k = 0) => dynOf((b) => { plateAt(b, x, y, z, k); b.put('underdish', { pos: [x, y, z], seed: x }); }, x, z, 0, { y, name: 'd2plate' }),
     glass: (x, y, z, wine = true) => dynOf((b) => glass(b, x, y, z, wine), x, z, 0, { y, name: 'd2glass' }),
     bottle: (x, y, z, k = 0) => dynOf((b) => bottleAt(b, x, y, z, k), x, z, 0, { y, name: 'd2bottle' }),
     vase: (x, y, z) => dynOf((b) => flowers(b, x, y, z, 0.9), x, z, 0, { y, ds: true, name: 'd2vase' }),
