@@ -16,14 +16,14 @@ const HAIR = { black: [0x211a1b, 0x382b2c], dark: [0x2f1f1c, 0x523329], brown: [
 const gown = (dress, ruffle, o = {}) => ({ dress, ruffle, shoe: 0x4a2028, ...o }), suit = (jacket, lapel, trousers, tie, o = {}) => ({ jacket, lapel, trousers, tie, linen: 0xece5da, ...o });
 /** b body, h head (names in the pack), k scale, s skin, hair, w what they wear, hide: what they leave at home, does: what they like to do at a table */
 const WOMEN = [
-  { b: 'lady', h: 'lady', k: 0.99, s: 1, hair: 'dark', w: gown(0x1d5246, 0x2a6a58, { petal: 0xe8dccb }), does: ['chin', 'glass', 'laugh'] },
+  { b: 'lady', h: 'lady', k: 0.99, s: 1, hair: 'dark', w: gown(0x4e2434, 0x683244, { petal: 0xe8dccb }), does: ['chin', 'glass', 'laugh'] },
   { b: 'lady', h: 'waitress', k: 0.97, s: 2, hair: 'black', w: gown(0x7c1c34, 0x8e2442, { petal: 0xb41c30, ribbon: 0xb41c30 }), does: ['laugh', 'talk', 'lean'] },
   { b: 'nonna', h: 'nonna', k: 1, s: 0, w: {}, does: ['listen', 'eat', 'laugh'] },
-  { b: 'lady', h: 'ladyHat', k: 1, s: 4, hair: 'red', w: gown(0xd0cdcc, 0xdedad8), does: ['glass', 'chin', 'talk'] },
+  { b: 'lady', h: 'ladyHat', k: 1, s: 4, hair: 'red', w: gown(0xd6c2a6, 0xe2d2ba), does: ['glass', 'chin', 'talk'] },
   { b: 'lady', h: 'lady', k: 1.01, s: 4, hair: 'red', w: gown(0x6a3a52, 0x7e4a62, { petal: 0xd88a9a }), does: ['talk', 'lean', 'drink'] },
   { b: 'lady', h: 'waitress', k: 1, s: 0, hair: 'fair', w: gown(0xa85a68, 0xb86e7a, { petal: 0xe8dccb, ribbon: 0x8a3a4a }), does: ['chin', 'listen', 'glass'] },
-  { b: 'nonna', h: 'nonna', k: 0.98, s: 2, hair: 'grey', w: { dress: 0x3a3c34, shawl: 0x7e2f40 }, does: ['talk', 'lean', 'eat'] },
-  { b: 'lady', h: 'ladyHat', k: 0.98, s: 1, hair: 'dark', w: gown(0x2b626a, 0x3a767c, { hat: 0xb4727e, ribbon: 0x6a2c44, petal: 0xeadfd0 }), does: ['laugh', 'glass', 'look'] },
+  { b: 'nonna', h: 'nonna', k: 0.98, s: 2, hair: 'grey', w: { dress: 0x3e3438, shawl: 0x7e2f40 }, does: ['talk', 'lean', 'eat'] },
+  { b: 'lady', h: 'ladyHat', k: 0.98, s: 1, hair: 'dark', w: gown(0x8a4238, 0x9c5548, { hat: 0xb4727e, ribbon: 0x6a2c44, petal: 0xeadfd0 }), does: ['laugh', 'glass', 'look'] },
   { b: 'lady', h: 'lady', k: 0.98, s: 3, hair: 'black', w: gown(0x5a2a50, 0x6e3a62, { petal: 0xd8a040 }), does: ['drink', 'laugh', 'chin'] },
 ];
 const VEST = ['apron', 'string', 'bow'];
@@ -38,7 +38,7 @@ const MEN = [
   { b: 'waiterT', h: 'handB', k: 1, s: 2, hair: 'dark', w: { vest: 0x55502f, trousers: 0x4a3c34, shirt: 0xd9cdb8 }, hide: VEST, does: ['laugh', 'talk', 'eat'] },
   { b: 'uncle', h: 'uncle', k: 0.98, s: 2, w: { vest: 0x4e3c48, trousers: 0x3e3434, shirt: 0xe6ded0, hat: 0x443c40, hair: 0x4a3a34, beard: 0x5a443a, brow: 0x3a2c28 }, does: ['glass', 'listen', 'laugh'] },
   { b: 'gent', h: 'youth', k: 0.98, s: 4, hair: 'fair', w: suit(0x8e7a5c, 0xa08c6c, 0x6a5a48, 0x2f4a6a), does: ['chin', 'talk', 'glass'] },
-  { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x35493e, 0x45594c, 0x3a3029, 0xb08a3a), does: ['listen', 'drink', 'look'] },
+  { b: 'gent', h: 'gent', k: 1.02, s: 2, hair: 'grey', w: suit(0x46403a, 0x565048, 0x3a3029, 0xb08a3a), does: ['listen', 'drink', 'look'] },
   { b: 'gent', h: 'manHat', k: 0.99, s: 1, w: suit(0x6a3038, 0x7c3e46, 0x3e3034, 0x35425a, { hat: 0x34343f, band: 0x7a2434 }), does: ['drink', 'laugh', 'listen'] },
 ];
 const SIT = { gent: [1.22, 1.75], waiterT: [1.22, 1.6], uncle: [1.42, 2.05], lady: [1.12, 1.55], nonna: [1.3, 1.95] };      // from the hip joint down to the seat, and back to the chair's back
@@ -279,8 +279,9 @@ export function buildDiners(game, anchors, { DINE, root }) {
   for (const t of anchors.tables) {
     const seats = t.seats.filter((s) => s.who === 'd' && !s.actor && free(s)), first = hash(t.x, t.z) < 0.5, word = Math.floor(hash(t.z, t.x) * seats.length);
     const gone = t.long ? null : (x, y, z) => y < 10.5 && Math.hypot(x - t.x, z - t.z) < 6.7 + 0.06 * (10.5 - y);      // (under a table with a cloth to the floor)
+    // (the last chair of the long table, where the lens leaves from under it, is a man's: a skirt's lap would hang right before the lens)
     seats.forEach((s, i) => {
-      const [h, c] = (i % 2 === 0) === first ? get(WOMEN, iw++ % WOMEN.length) : get(MEN, im++ % MEN.length), r = hash(s.x * 1.7, s.z * 0.9), r2 = hash(s.z * 2.3, s.x), seat = { ...s, edge: t.long ? Math.abs(s.x - t.x) - t.r : Math.hypot(s.x - t.x, s.z - t.z) - t.r };
+      const [h, c] = s.id === 'L.16' ? get(MEN, 2) : (i % 2 === 0) === first ? get(WOMEN, iw++ % WOMEN.length) : get(MEN, im++ % MEN.length), r = hash(s.x * 1.7, s.z * 0.9), r2 = hash(s.z * 2.3, s.x), seat = { ...s, edge: t.long ? Math.abs(s.x - t.x) - t.r : Math.hypot(s.x - t.x, s.z - t.z) - t.r };
       const others = t.seats.filter((o) => o !== s && (o.actor || seats.includes(o)) && (!t.long || Math.abs(o.z - s.z) < 14)), boss = seats[word], to = others.length ? (s !== boss && others.includes(boss) && r2 < 0.8 ? boss : others[Math.floor(r2 * 0.999 * others.length)]) : null, p = new Place(h, seat, DINE);
       let act = c.does[Math.floor(r * 0.999 * c.does.length)]; if (s === boss && act !== 'laugh') act = 'talk'; if (!to) act = r < 0.4 ? 'eat' : r < 0.7 ? 'chin' : 'drink'; if (act === 'look' && !to) act = 'chin';
       const face = act === 'look' ? p.w((r2 < 0.5 ? 1 : -1) * 16, 15, 4) : to ? V(to.x + Math.sin(to.heading) * 0.8, 18.6, to.z + Math.cos(to.heading) * 0.8) : p.w(3, 13, 14), q = p.l(face), glass = t.long ? (s.x > t.x ? 1 : -1) : -1; p.turn = Math.sign(q.x) || 1;

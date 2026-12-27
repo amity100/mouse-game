@@ -82,7 +82,7 @@ export function buildDining(game, X = {}) {
     runL: add('runL', dress(0xe6dcc4, 0xd6ccb4, 0x8a5a2a, 0xf5d0b6, 0.94), { vis: [S_T1 - 2, 1e9] }),
     // (v40) the two who are on their feet at the long table's end when he comes out from under it: the panic shot's faces
     pan1: add('pan1', suit('cookC', 0xcfc4b8, 0x4e4648, 0x3a2a1a, 0xe6b494, 1.0), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
-    pan2: add('pan2', dress(0xc06a5c, 0xa8564c, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
+    pan2: add('pan2', dress(0x8a4650, 0x743842, 0x1b1310, 0xf0c9b0, 0.95), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),
   };
   // ---- props of the game's
   const cloche = fmesh((b) => b.put('cloche', { seed: 3, k: 0.86 }), { shadow: false }); G.add(cloche);
@@ -360,7 +360,7 @@ export function buildDining(game, X = {}) {
       const fm = PATH.at(MP.sHit, _f), pm = W(MP.sHit + 0.8, -7.6); put(A.wDrop, pm, Math.atan2(fm.rx, fm.rz));      // the waiter with the mop: by the door, facing across the way
       BR.has = false; BR.fly = false; MOP.p.set(0, 9, 0);
       for (const m of [breadM, mopM, mopH]) m.visible = false;
-      standHim(A.pan1, V(-41, 0, 496.5), 1.2, 'idle'); standHim(A.pan2, V(-37.5, 0, 503.5), 1.03, 'idle');
+      standHim(A.pan1, V(-41, 0, 496.5), 1.2, 'idle'); standHim(A.pan2, V(-42.6, 0, 505.4), 1.35, 'idle');      // (far enough from the lens that her skirt does not hang before it)
             const fq = PATH.at(VO[0].sBase, _f); TIP.dir.set(-Math.sin(fq.heading) * 0.95 + fq.rx * 0.3, 0, -Math.cos(fq.heading) * 0.95 + fq.rz * 0.3).normalize(); TIP.axis.set(TIP.dir.z, 0, -TIP.dir.x); }      // (v73: back along his way, towards him and the lens - its top comes up face-on beside the way, in the picture as it goes, and a good step clear of his lanes: nothing of it over the floor he has to read)
     standHim(A.runL, V(AN.aisle.x + 6, 0, 536), PI, 'idle');
     // the table that goes over, and what is on it
@@ -399,7 +399,7 @@ export function buildDining(game, X = {}) {
     hideEarlier();
     const a = au(); if (a) { if (!a.ear) a.ear = () => mouse.root.position; a.scene('dining'); }
   };
-  const leaveHall = () => { game.markers.fadeNear = null; if (!entered) return; entered = false; showEarlier(); SET.leave(); for (const a of ACT) a.h.root.visible = false; };
+  const leaveHall = () => { game.markers.fadeNear = null; dir.wallZ = undefined; if (!entered) return; entered = false; showEarlier(); SET.leave(); for (const a of ACT) a.h.root.visible = false; };
 
   // ================================================================== the clips
   const HERO = { px: ROUTE[0].x + 1.7, py: 1.75, pz: HALL.z0 + 0.9, tx: ROUTE[0].x - 0.9, ty: 6.4, tz: HALL.z0 + 60 };      // (v36: beside the hole, at his own height: he comes out past the lens and stops IN the picture, the hall over him)
@@ -452,7 +452,8 @@ export function buildDining(game, X = {}) {
   const CRASH = { ...CAM, dist: 18, height: 14, lookY: 1.4, fovH: CAM.fovH + 9, yaw: -0.14 };
   const CHASE = { ...LOW, dist: 16, height: 10.5, lookY: 3.6, fovH: CAM.fovH + 6 };      // (v73: one steady picture from the last load to the door - the bread, then the mop: nothing swings round while he has something to read)
   const uproar = new RunClip(game, { name: 'uproar', path: PATH, speed: SP_U, s0: S_T1, s1: S_END, hazards: [...VO, DK, MP], noArrow: true,
-    camKeys: [{ s: S_T1, ...PANIC, height: 15, lookY: 11.5 }, { s: S_T1 + UCUT, ...PANIC, height: 16, lookY: 12 }, { s: S_T1 + UCUT + 0.05, ...CRASH }, { s: sV0 + 2 * VGAP + 2, ...CRASH }, { s: sDK - 8, ...CHASE }, { s: S_END, ...CHASE }],
+    camKeys: [{ s: S_T1 + 1, ...PANIC, dist: 17, height: 13, lookY: 8 }, { s: S_T1 + 7, ...PANIC, yaw: PI - 0.55, dist: 18, height: 13, lookY: 8.4 }, { s: S_T1 + UCUT, ...PANIC, yaw: PI - 1.3, dist: 17, height: 12.5, lookY: 8 },      // (far enough back that he stays in the picture under the faces; it stands still as he turns off past it - swung round with him it went through the next table)
+      { s: S_T1 + UCUT + 0.05, ...CRASH }, { s: sV0 + 2 * VGAP + 2, ...CRASH }, { s: sDK - 8, ...CHASE }, { s: S_END, ...CHASE }],
     onEnter(g, c) {
       enterRun('uproar').call(this, g, c);
       // (v71) the crash's staircase starts where HE is as it begins: out on a side lane, the first volley leaves him that lane (the plates

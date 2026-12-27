@@ -59,6 +59,7 @@ export function makeFacetMaterial(opts = {}) {
   if (abs(vSf.x - 13.0) < 0.5 && vMg.y > 0.002) { vec3 sp; vec3 gls = glassLook(nGeo, ndv, alb, dot(E, vec3(0.3, 0.59, 0.11)) * 1.2, sp); reflectedLight.indirectDiffuse += gls; reflectedLight.indirectSpecular += sp; alb = vec3(0.0); roughnessFactor = min(roughnessFactor, 0.09); }          // (glass)
   // (where little light comes, it is cool) the relief: what turns towards the light takes more of it
   float stl = lfIsSteel(alb, me, vSf.x); reflectedLight.indirectDiffuse += alb * (1.0 - me) * (1.0 - stl) * lfOchre(alb, E);
+  if (abs(vSf.x - 9.0) < 0.5) reflectedLight.indirectDiffuse += uSetDark.rgb * smoothstep(1.8, 3.0, alb.r / max(alb.g, 1e-4)) * (1.0 - smoothstep(0.08, 0.2, dot(alb, vec3(0.3, 0.59, 0.11)))) * exp(-dot(alb * E, vec3(0.3, 0.59, 0.11)) * uSetDark.w);
   // reflections: the room in copper, glass and glaze, as bright as the light of the place allows
   vec3 F0 = mix(vec3(0.04), alb, me), F = F0 + (max(vec3(1.0 - roughnessFactor), F0) - F0) * pow(1.0 - ndv, 5.0), env = vec3(0.0);
   #if defined( USE_ENVMAP )
