@@ -245,13 +245,13 @@ export function buildKitchenFilm(game, X) {
   };
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
-    camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52 }, { s: 12, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
+    camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52, lag: 30 }, { s: 14, ...FRONT, lag: 24 }, { s: 34, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
     onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true;
       if (c.s > 1) { for (const [a] of ends) if (c.s < cx(58) - 20) { a.jumped = a.ducked = false; a.leave(); } for (const R of RK.list) if (R.h && c.s < R.h.sHit - 3) { R.t = -1; R.chL.visible = true; } } },          // (and so do the two at the end of the range, and the racks)
     onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.03 + c.s * 0.0012; const p = mouse.root.position, h = mouse.root.rotation.y; g.fx.wisp(p.x - Math.sin(h), p.y + 0.6, p.z - Math.cos(h), -Math.sin(h), -Math.cos(h)); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
     leave() { mouse.fear = 0; },
-    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); if (k > 0 && k < 1) { cam.dist *= 1 - 0.48 * Math.sin(Math.PI * k); cam.lookY = lerp(cam.lookY, 3, Math.sin(Math.PI * k)); } },
+    onCam(g, c, cam) { const k = clamp((c.s - TURN.a) / (TURN.b - TURN.a)); if (k > 0 && k < 1) { const q = Math.sin(Math.PI * k); cam.dist *= 1 - 0.36 * q; cam.ahead *= 1 - 0.92 * q; cam.lookY = lerp(cam.lookY, 3, q); cam.lag = lerp(cam.lag, 46, Math.min(1, 2 * q)); } },
   });
   chase.hazards.push(run1, run2, run3, run4);
   RX.forEach(([x, lat, name, sc], i) => {

@@ -1,9 +1,10 @@
 """The dining hall: the waiter with the tray, the waitress, the guests. A tailoring of its own: wide pressed trousers in big planes with turn-ups,
 polished shoes with a welt and a heel, sleeves rolled into thick cuffs, waist aprons tied behind, dresses, suits. The rat sees all this from the floor."""
+import os
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-import far, hair as H, styles as ST, trade as W, chef as CH, shoes as SH
+import far, tool, hair as H, styles as ST, trade as W, chef as CH, shoes as SH
 from face import curve, tube, mirrored
 from garments import mat
 from mesh import Mesh, grid, join
@@ -71,8 +72,15 @@ def oxford(T, S, L=1.32, W_=1.16, heel=.50, h=1.04, upper='shoe', sole='sole', w
     out[0].gauge = gauge; return out[0], join(out[1:]) if len(out) > 1 else None
 
 
+def polished(m, upper='shoe', k=30, most=.13, together=.02):
+    """polished leather in a few broad planes, each of which mirrors one thing (art/targets/p1): only the upper; the edge of the sole keeps its line"""
+    if os.environ.get('PEOPLE_FLAT') == '0': return m
+    u = np.where(m.M == mat(upper))[0]; F = m.F[u]; ids, inv = np.unique(F, return_inverse=True); other = np.setdiff1d(np.arange(len(m.F)), u); fixed = np.isin(ids, np.unique(m.F[other]))
+    v, _ = tool.planes(m.V[ids], inv.reshape(-1, 3), k, together=together, most=most); v[fixed] = m.V[ids[fixed]]; m.V[ids] = v; return m
+
+
 def feet(T, O, hi=None, mid=340, lo=100, sock='sock', **k):
-    a = [oxford(T, S, **k) for S in 'LR']; O.add('shoes', [x[0] for x in a], hi, mid, lo)
+    a = [oxford(T, S, **k) for S in 'LR']; [polished(x[0], k.get('upper', 'shoe')) for x in a]; O.add('shoes', [x[0] for x in a], hi, mid, lo)
     if a[0][1] is not None: O.add('laces', [x[1] for x in a], None, 0, 0)
     if sock: O.add('socks', both(lambda S: W.sock(T, S, r=.60, name=sock)), None, 30, 0)
 

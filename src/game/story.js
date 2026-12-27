@@ -554,8 +554,9 @@ export function buildStory(game) {
         g.focusAt(mp.x, 1, mp.z);
       } else if (shot === 2) {
         const u = k(X.take, X.look);
-        dir.held(0.25); dir.free(lerp(sx - 3.1, sx - 2.8, u), lerp(1.7, 1.6, u), lerp(sz - 5.2, sz - 4.7, u), sx - 1.3, lerp(0.85, 1.6, smooth((t - X.bite) / 0.4)), sz + 0.1, 34, 0, 90);
-        g.focusAt(sx - 1.2, 1.0, sz + 0.1);
+        const up = smooth((t - X.bite + 0.12) / 0.5);      // (as he sits back the lens goes with him: he stands in the middle of the upright picture, not on its edge)
+        dir.held(0.25); dir.free(lerp(sx - 3.1, sx - 2.8, u) + 1.0 * up, lerp(1.7, 1.6, u), lerp(sz - 5.2, sz - 4.9, u) - 0.3 * up, lerp(sx - 1.3, sx - 0.25, up), lerp(0.85, 1.75, up), sz + 0.1, 34, 0, 90);
+        g.focusAt(lerp(sx - 1.2, sx - 0.5, up), 1.2, sz + 0.1);
       } else if (shot === 3) {
         const u = k(X.look, X.way);
         dir.held(0.2); dir.free(lerp(sx - 4.9, sx - 4.4, u), lerp(2.5, 2.4, u), lerp(sz - 2.7, sz - 2.35, u), sx - 1.05, 2.1, sz, 30, 0, 90);

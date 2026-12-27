@@ -34,7 +34,8 @@ export function door(b, x, w, y0, y1, s, tl, k = 0) {
 /** an open bay: dark inside, two shelves; what stands in it (kind) */
 export function bay(b, x, w, y0, y1, dp, tl, k = 0, kind = 0) {
   const inside = { c: 0x5c4236, c2: 0x7a5848, r: 0.9, tone: 0.16 }, ym = y0 + (y1 - y0) * 0.5;
-  b.add(GEO.box(w, y1 - y0, 0.3), { pos: [x, (y0 + y1) / 2, -dp + 0.15], ...inside }); for (const s of [-1, 1]) b.add(GEO.box(0.3, y1 - y0, dp - 0.3), { pos: [x + s * (w / 2 - 0.15), (y0 + y1) / 2, -dp / 2], ...inside });
+  { const n = 4, bw = (w - 0.4) / n; for (let i = 0; i < n; i++) for (const [ya, yb] of [[y0, ym], [ym, y1]]) { const xa = x - w / 2 + 0.2 + i * bw + 0.03, xb = xa + bw - 0.06, z = -dp + 0.3 - 0.05 * h1(i, k); b.quad([xa, ya, z], [xb, ya, z], [xb, yb, z], [xa, yb, z], { ...inside, out: [x, (ya + yb) / 2, -dp - 5], tone: 0.2 }); } }      // (its back: upright boards - one great plane caught the light in a hard diagonal)
+  for (const s of [-1, 1]) b.add(GEO.box(0.3, y1 - y0, dp - 0.3), { pos: [x + s * (w / 2 - 0.15), (y0 + y1) / 2, -dp / 2], ...inside });
   for (const y of [y0 + 0.3, ym]) { b.add(GEO.box(w - 0.5, 0.5, dp - 0.6), { pos: [x, y, -dp / 2 - 0.1], ...tl(k + 1) }); b.add(GEO.cbox(w - 0.3, 0.75, 0.4, 0.1), { pos: [x, y - 0.05, -0.05], ...tl(k + 2) }); }
   const zf = -dp * 0.5, lo = y0 + 0.55, hi = ym + 0.25, l = x - w * 0.24, r = x + w * 0.24, put = (n, X, y, z, s, ry = 0, o = {}) => b.put(n, { pos: [X, y, z], rot: [0, ry, 0], scale: s, ...o }), t = h1(x, k) * 6;
   if (kind === 0) { put('plates', l, hi, zf, [1.0, 1.0, 1.0], t, DIM); put('plates4', r, hi, zf + 0.2, [0.92, 1.1, 0.92], t + 1, DIM); put('plates', l + 0.2, lo, zf, [1.08, 0.86, 1.08], t + 2, DIM); put('bowl', r, lo, zf + 0.3, 0.95, t, DIM); put('bowl', r, lo + 0.62, zf + 0.3, 0.95, t + 2, DIM); }

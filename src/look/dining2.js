@@ -54,7 +54,7 @@ const AZ0 = PIERZ[0] - PD;                                                      
 const ARCS = (() => { const e = [...PIERZ.flatMap((z) => [z - PD, z + PD]).slice(1), HALL.z1 - RD], a = []; for (let i = 0; i < e.length; i += 2) a.push({ uc: (e[i] + e[i + 1]) / 2, hw: (e[i + 1] - e[i]) / 2, sill: 0, vA: ARC.spring }); return a; })();
 const BAYS = [(HALL.z0 + AZ0) / 2, ...ARCS.map((a) => a.uc)];                         // 310.8 357.5 402.5 447.5 492.5 537.8
 const EWIN = BAYS.map((z) => ({ uc: z, hw: 9, sill: 12, vA: 44 }));                    // east windows (u = z), tops at 53
-const WNICHE = BAYS.map((z) => ({ uc: z, hw: 9.5, sill: 8, vA: 33 }));                 // blind arches in the west wall
+const WNICHE = BAYS.map((z, k) => ({ uc: z, hw: 9.5, sill: 8, vA: 33, open: k >= 1 && k <= 3 }));                 // the west wall's arches: three great windows on the night (he runs straight at the middle one), a painting in the others
 const WCLER = BAYS.map((z) => ({ uc: z, hw: 5.5, sill: 51, vA: 61 }));                 // high west windows: the low sun comes in there
 const DOOR = { uc: AISLE, hw: 15, sill: 0, vA: 33 };                                   // the front door's arch (top at 48)
 const FARWIN = [{ uc: AISLE - 36.5, hw: 11, sill: 13, vA: 41 }, { uc: 74, hw: 9, sill: 13, vA: 41 }, { uc: -30, hw: 11, sill: 13, vA: 41 }];          // the great windows of the far wall: the night town and its moon at the end of the hall
@@ -195,7 +195,7 @@ export function buildDiningSet(game, X = {}) {
     backing(sh, map, U0, U1, V0, top, keep ? keep(1.2) : null, 8, MORTAR, 0.09);
   };
   wall(east, Z0, Z1, not(EWIN), 401);
-  wall(west, Z0, Z1, (m) => (u, v) => !WNICHE.some((w) => inArch(u, v, w, m - 1.6)) && !WCLER.some((w) => inArch(u, v, w, m)), 411);
+  wall(west, Z0, Z1, (m) => (u, v) => !WNICHE.some((w) => inArch(u, v, w, w.open ? m : m - 1.6)) && !WCLER.some((w) => inArch(u, v, w, m)), 411);
   wall(south, X0, X1, not([DOOR, ...FARWIN, LUNE]), 421);
   { // the north wall: the hole at its foot (a stone is missing: a dark slot into the wall, a little rubble), the service door
     const hx0 = GAP.x - GAP.w / 2, hx1 = GAP.x + GAP.w / 2, keepN = (m) => (u, v) => !inArch(u, v, SVC, m) && !(u > hx0 - 1.5 && u < hx1 + 1.5 && v < GAP.h + 1.4);
@@ -230,8 +230,24 @@ export function buildDiningSet(game, X = {}) {
     if (k % 2) bougainvillea(fo, tq[0], tq[1], tq[2], 120, 1.5, 28, 2.8, rd, M.flowerGlow, 1.35); else vine(fo, tq[0], tq[1], tq[2], 22, 1.2, 28, 2.4, rd, M.leafGlow);
   }
   EWIN.slice(0, 2).forEach((w) => fairy((t) => { const q = PI * (0.05 + 0.9 * t); return [HALL.x1 - 2.8, w.vA + Math.sin(q) * (w.hw + 2), w.uc + Math.cos(q) * (w.hw + 2)]; }, 11));
-  // the west wall's blind arches: a recess with a gilded painting in each
+  // the west wall's arches. Three stand open on the night (art/targets/p1: a great window at the end of his way, the moon over the lit town, flowers hanging round it),
+  // the others hold a gilded painting
+  const GR = rng(6107);
   for (const [k, w] of WNICHE.entries()) {
+    if (w.open) {
+      archE(sh, west, w, { ring: 3.4, depth: 6, proud: 0.9, pal: STONE, n: 13, seed: 470 + k });
+      const d = -4.2, o = { c: 0x16121a, r: 0.6, m: 0.3, tone: 0.1, face: [20, 30, w.uc] }, bar = (u0, v0, u1, v1) => sh.quad(west(u0, v0, d), west(u1, v0, d), west(u1, v1, d), west(u0, v1, d), o);
+      for (const du of [-0.5, 0, 0.5]) { const u = w.uc + du * w.hw, t = du ? 0.17 : 0.26; bar(u - t, w.sill, u + t, w.vA + Math.sqrt(1 - du * du) * w.hw); }
+      for (let v = w.sill + 5.2; v < w.vA + w.hw * 0.85; v += 5.2) { const hw = v < w.vA ? w.hw : Math.sqrt(w.hw * w.hw - (v - w.vA) ** 2); bar(w.uc - hw, v - 0.13, w.uc + hw, v + 0.13); }
+      sm.add(GEO.cbox(6.5, 1.3, w.hw * 2 + 5, 0.4), { pos: west(w.uc, w.sill - 0.65, 1.4), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.15 });
+      ovenWin('dining', 'high', west(w.uc - w.hw, w.sill, -6.2), west(w.uc + w.hw, w.vA + w.hw, -7.2));
+      rays.glow(west(w.uc, w.vA - 2, -4), 24, lin(0x8c90ff), 0.05); wet.push({ p: west(w.uc, w.vA - 6, -6), r: 7, c: lin(0x9aa0ff, 1.0) });
+      const mid = k === 2, L = west(w.uc + w.hw * 0.62, w.vA + w.hw + 2.6, 1.6), R = west(w.uc - w.hw - 2.2, w.vA + w.hw * 0.5, 1.6);
+      if (mid) fairy((t) => { const q = PI * (0.03 + 0.94 * t); return west(w.uc + Math.cos(q) * (w.hw + 1.9), w.vA + Math.sin(q) * (w.hw + 1.9), 2.6); }, 15);
+      if (mid) { bougainvillea(fo, L[0], L[1], L[2], 200, 1.7, 26, w.hw * 0.8, GR, M.flowerGlow, 1.35); bougainvillea(fo, R[0], R[1], R[2], 110, 1.5, 27, 2.8, GR, M.flowerGlow, 1.3); }
+      else { vine(fo, L[0], L[1], L[2], 22, 1.2, 26, 3.4, GR, M.leafGlow); bougainvillea(fo, R[0], R[1], R[2], 110, 1.5, 25, 2.6, GR, M.flowerGlow, 1.3); }
+      continue;
+    }
     archE(sh, west, w, { ring: 3.0, depth: 2.4, proud: 0.8, pal: STONE, n: 11, seed: 470 + k, back: [0x6a3c34, 0x5c3640, 0x74483a][k % 3] });
     painting(sm, pics, (u, v, d) => west(u, v, d - 2.4), w.uc, w.sill + 19, 12.5, 15, k % 3);
     sm.add(GEO.cbox(3.4, 1.2, w.hw * 2 + 4, 0.3), { pos: west(w.uc, w.sill - 0.6, 0.5), c: 0x9a8e80, r: 0.7, tone: 0.12, jit: 0.12 });
@@ -401,6 +417,8 @@ export function buildDiningSet(game, X = {}) {
   // at the ends: the rat runs in under it at one end and out at the other, the whole length between two rows of shoes)
   { const { x, z0, z1, hw, seatOut, n } = PLAN.long, top = T.TABLE_H, zc = (z0 + z1) / 2, len = z1 - z0, fb = fu[band(zc)], cl = tb[band(zc)], sm = cl;
     fb.add(GEO.box(hw * 2, 0.7, len), { pos: [x, top - 0.38, zc], c: WOOD_D, c2: WOOD, r: 0.7, tone: 0.2, mat: 'wood' });
+    { const q = rng(4417), PALW = [0x7a4a2c, 0x6a3e26, 0x8a5632, 0x5c3622], bw = (hw * 2 - 1.4) / 8, n8 = 6;      // (from below: eight long boards, each a shade of its own, dark between them - he runs under them for five seconds)
+      for (let i = 0; i < 8; i++) { const xa = x - hw + 0.7 + i * bw + 0.05, xb = xa + bw - 0.1, y = top - 0.76 - 0.07 * q(), c = PALW[(q() * 4) | 0]; let za = z0 + 0.4; for (let j = 0; j < n8; j++) { const zb = z0 + 0.4 + (len - 0.8) * (j + 1) / n8; fb.quad([xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb], { c, r: 0.62, tone: 0.1, mat: 'wood', split: 0.03, face: [x, -1e4, zc] }); za = zb; } } }
     for (let i = 0; i < 6; i++) { const z = z0 + 4 + i * (len - 8) / 5; for (const s of [-1, 1]) fb.add(GEO.cbox(1.0, top - 0.7, 1.0, 0.2), { pos: [x + s * (hw - 0.8), (top - 0.7) / 2, z], c: WOOD_D, c2: WOOD, r: 0.75, tone: 0.2 }); fb.add(GEO.box(hw * 2 - 1.6, 0.9, 0.7), { pos: [x, top - 1.2, z], c: WOOD_D, r: 0.8, tone: 0.2 }); }
     for (const s of [-1, 1]) fb.add(GEO.box(0.6, 1.3, len - 6), { pos: [x + s * (hw - 0.8), top - 1.35, zc], c: WOOD_D, r: 0.8, tone: 0.2 });
     cl.put('longcloth', { pos: [x, 0, zc], seed: 5 }); cl.put('runner', { pos: [x, 0.06, zc], seed: 6 });
@@ -497,9 +515,10 @@ export function buildDiningSet(game, X = {}) {
   const skyM = backdrops(M, [
     { a: [X1 + 190, -190, Z0 - 240], b: [X1 + 190, -190, Z1 + 260], h: 520, th: 230, lo: -34, at: 0.2 },
     { a: [DOOR.uc + 420, -190, Z1 + 330], b: [DOOR.uc - 420, -190, Z1 + 330], h: 520, th: 250, lo: -40 },
-    { a: [X0 - 16, 20, Z1 + 10], b: [X0 - 16, 20, Z0 - 10], h: 110, th: 62, lo: 22, at: 0.1 },
-    { a: [LUNE.uc + LUNE.hw + 2, LUNE.sill - 1, Z1 + 5.9], b: [LUNE.uc - LUNE.hw - 2, LUNE.sill - 1, Z1 + 5.9], h: 22, th: 24, lo: LUNE.sill - 3, at: 0.22 },
-    ...FARWIN.map((w, i) => ({ a: [w.uc + w.hw + 2, w.sill - 4, Z1 + 5.9], b: [w.uc - w.hw - 2, w.sill - 4, Z1 + 5.9], h: 46, th: 45, lo: w.sill - 4, at: [0.272, 0.04, 0.63][i] })),      // (right behind the great windows of the far wall)
+    { a: [X0 - 16, -4, Z1 + 10], b: [X0 - 16, -4, Z0 - 10], h: 72, th: 56, lo: -10, at: 0.155 },      // (the moon stands in the upper right of the window he runs at, the lit town climbing up to it from the left; the only moon this wall and the far one show)
+    ...WCLER.map((w, i) => ({ a: [X0 - 7.6, w.sill - 2, w.uc + w.hw + 2.5], b: [X0 - 7.6, w.sill - 2, w.uc - w.hw - 2.5], h: 21, th: 42, lo: w.sill - 20, at: [0.56, 0.64, 0.02, 0.8, 0.14, 0.58][i] })),
+    { a: [LUNE.uc + LUNE.hw + 2, LUNE.sill - 1, Z1 + 5.9], b: [LUNE.uc - LUNE.hw - 2, LUNE.sill - 1, Z1 + 5.9], h: 22, th: 37, lo: LUNE.sill - 13, at: 0.56 },
+    ...FARWIN.map((w, i) => ({ a: [w.uc + w.hw + 2, w.sill - 4, Z1 + 5.9], b: [w.uc - w.hw - 2, w.sill - 4, Z1 + 5.9], h: 46, th: 45, lo: w.sill - 4, at: [0.56, 0.04, 0.63][i] })),      // (right behind the great windows of the far wall)
 ], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM)); root.add(paintings(pics)); Object.assign(ROOM, RM);
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { damp, dampAngle, noise1, smoother, smooth, lerp, clamp } from '../engine/util.js';
 
-const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _iv = new THREE.Matrix4(), _hp = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 export const CLOSER = 0.8; const D2R = Math.PI / 180;
 /** the chase on a computer's screen: how much farther back, how low (a share of the phone's height, between min and max over his floor), and how far down the picture he runs */
 const BODY = [['hips', 3.9], ['chest', 4.2], ['head', 3.4], ['kneeL', 2.6], ['kneeR', 2.6], ['ankleL', 2.4], ['ankleR', 2.4], ['elL', 2.0], ['elR', 2.0]], _bp = new THREE.Vector3();
@@ -49,7 +49,7 @@ export class Director {
   /** authored shot */
   free(px, py, pz, tx, ty, tz, fovH = 46, roll = 0, vmax = 72) {
     // (vmax = the tallest vertical field of view the lens may open to: a portrait frame needs ~90 for a true wide angle)
-    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = vmax; this.chase = false;
+    this.wantPos.set(px, py, pz); this.wantTgt.set(tx, ty, tz); this.wantFov = fovH; this.wantRoll = roll; this.lag = 0; this.wantVmax = vmax; this.chase = false; this.rigged = false;
   }
   /** chase rig around a path frame f ({x,y,z,fx,fz,rx,rz,heading}); px/py = the mouse's lane offset and jump height.
    *  k.turn (optional) = how far the path bends just ahead: the operator leads the turn and banks into it. */
@@ -69,7 +69,7 @@ export class Director {
     this.wantTgt.set(bx + Math.sin(this.heading) * k.ahead * Math.cos(k.yaw), by + k.lookY + 0.38, bz + Math.cos(this.heading) * k.ahead * Math.cos(k.yaw));
     const facing = Math.cos(k.yaw) < 0 ? -1 : 1;
     this.wantFov = k.fovH; this.wantRoll = k.roll - clamp(turn, -1, 1) * 0.05 * facing - clamp(this.latV * 0.0022, -0.03, 0.03) * facing; this.lag = k.lag; this.wantVmax = k.vmax;
-    this.lift = k.lift || 0; k.lift = 0; this.handWant = 1.25; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
+    this.lift = k.lift || 0; k.lift = 0; this.handWant = 1.25; this.rigged = true; this.chase = Math.cos(k.yaw) > 0.5; (this.foot || (this.foot = new THREE.Vector3())).set(bx, f.y, bz);
   }
   /** a low lens would run through what he has just jumped or run round: how high above his floor it has to be here to pass over it (0: nothing in its way) */
   over(px, pz) {
@@ -163,7 +163,21 @@ export class Director {
       if (this.wideK > 0.01 && this.foot) {      // (look up as far as his place on the floor stays well inside the picture)
         _hp.set(this.foot.x, this.foot.y + 0.9, this.foot.z).applyMatrix4(_iv.copy(c.matrixWorld).invert()); if (_hp.z < -0.5) { const T = Math.tan(c.fov * 0.5 * D2R), y = _hp.y / -_hp.z, a = Math.atan(-WIDE.foot * T) - Math.atan(y); want = lerp(want, clamp(a, -0.45, 0.6), this.wideK); } }
       this.tip = this.cutFrame || this.tip === undefined ? want : damp(this.tip, want, 9, realDt); if (Math.abs(this.tip) > 1e-3) { c.rotateX(-this.tip); c.updateMatrixWorld(); }
-    } else this.tip = 0;
+      this.panX = this.panY = 0;
+    } else {
+      // an upright screen is narrow: turn the lens until the hero - all of him, the nearer the larger he is - stands inside the frame (a chase only: an authored shot is framed as it is meant)
+      const h = this.app.game?.mouse?.root; let wx = 0, wy = 0; this.tip = 0;
+      if (h?.visible && this.rigged) {
+        _hp.set(h.position.x, h.position.y + 1.2, h.position.z).applyMatrix4(_iv.copy(c.matrixWorld).invert());
+        if (_hp.z < -3) {
+          const T = Math.tan(c.fov * 0.5 * D2R), X = T * c.aspect, x = _hp.x / -_hp.z, y = _hp.y / -_hp.z, lx = Math.max(0.3 * X, 0.94 * X + 2.1 / _hp.z), ly = -0.66 * T;
+          if (Math.abs(x) > lx) wx = (Math.atan(Math.abs(x)) - Math.atan(lx)) * Math.sign(x) * (1 - smooth((Math.abs(x) / X - 1.7) / 0.6));
+          if (y < ly) wy = (Math.atan(ly) - Math.atan(y)) * (1 - smooth((-y / T - 1.5) / 0.6));
+        }
+      }
+      const q = this.cutFrame || this.panX === undefined; this.panX = q ? wx : damp(this.panX, wx, 11, realDt); this.panY = q ? wy : damp(this.panY, wy, 11, realDt);
+      if (Math.abs(this.panX) > 1e-3) { c.rotateOnWorldAxis(_up, -this.panX); c.updateMatrixWorld(); } if (this.panY > 1e-3) { c.rotateX(-this.panY); c.updateMatrixWorld(); }
+    }
     _m.extractRotation(c.matrixWorld); this.right.set(1, 0, 0).applyMatrix4(_m);
   }
 }
