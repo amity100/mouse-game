@@ -197,6 +197,34 @@ function posed(h, k) {
     return { P, N, F: l.F, nf: l.nf };
   });
 }
+/** a skirt that hangs over the front and over the side of the seat hides the corner between them as well: where the cushion's corner would come through, the cloth is moved out
+ *  and what hangs near goes along (s: the seat; the measures are those of the chair in the kit) */
+function drape(parts, s) {
+  const { P, F, nf } = parts[0], sn = Math.sin(s.heading), cs = Math.cos(s.heading), T = [], q = new Float32Array(9), OUT = 5;
+  for (let t = 0; t < nf; t++) {
+    let lo = 1e9, hi = -1e9, far = 1e9;
+    for (let c = 0; c < 3; c++) { const v = F[t * 3 + c] * 3, x = P[v] - s.x, z = P[v + 2] - s.z; lo = Math.min(lo, P[v + 1]); hi = Math.max(hi, P[v + 1]); far = Math.min(far, Math.hypot(Math.abs(x * cs - z * sn) - 3.1, x * sn + z * cs - 3)); }
+    if (lo < 6.5 && hi > 4.5 && far < 4) T.push(t);
+  }
+  /** from outside along (-nx, -nz) to the place (x, z) at height y: how far inside of it the first cloth lies, and where that is */
+  const cloth = (x, z, nx, nz, y) => {
+    let best = null, near = OUT + 1.8; const ox = x + nx * OUT, oz = z + nz * OUT;
+    for (const t of T) {
+      for (let c = 0; c < 3; c++) { const v = F[t * 3 + c] * 3, a = P[v] - s.x, b = P[v + 2] - s.z, u = a * cs - b * sn - ox, w = a * sn + b * cs - oz; q[c * 3] = -u * nz + w * nx; q[c * 3 + 1] = P[v + 1] - y; q[c * 3 + 2] = -(u * nx + w * nz); }
+      const e0 = q[3] * q[7] - q[6] * q[4], e1 = q[6] * q[1] - q[0] * q[7], e2 = q[0] * q[4] - q[3] * q[1], e = e0 + e1 + e2; if (Math.abs(e) < 1e-6 || e0 * e < 0 || e1 * e < 0 || e2 * e < 0) continue;
+      const d = (e0 * q[2] + e1 * q[5] + e2 * q[8]) / e; if (d > 0 && d < near) { near = d; best = [d - OUT, t, e0 / e, e1 / e, e2 / e]; }
+    }
+    return best;
+  };
+  for (const g of [1, -1]) for (let k = 0; k < 6; k++) {
+    let worst = null; const nx = g * 0.72, nz = 0.69;
+    for (const y of [4.6, 5.2, 5.8, 6.3, 6.7]) { const on = (c) => c && c[0] < 0.05; if (!(on(cloth(g * 2.5, 3.0, 0, 1, y)) || on(cloth(g * 1.8, 3.0, 0, 1, y))) || !(on(cloth(g * 3.08, 2.4, g, 0, y)) || on(cloth(g * 3.08, 1.6, g, 0, y)))) continue; const c = cloth(g * 3.1, 3.02, nx, nz, y); if (c && c[0] > -0.1 && (!worst || c[0] > worst[0])) worst = c; }
+    if (!worst) break;
+    const w = (v) => { const x = P[v] - s.x, z = P[v + 2] - s.z, d = Math.hypot(x * cs - z * sn - g * 3.1, x * sn + z * cs - 3.02) / 1.6; return 1 / (1 + d * d) ** 2; }, [d, t, ...b] = worst, m = Math.min(1.6, (d + 0.14) / Math.max(0.12, b.reduce((a, x, c) => a + x * w(F[t * 3 + c] * 3), 0))), X = (nx * cs + nz * sn) * m, Z = (nz * cs - nx * sn) * m;
+    for (let v = 0; v < P.length; v += 3) if (P[v + 1] < 8.5) { const a = w(v) * Math.min(1, (8.5 - P[v + 1]) / 1.6); P[v] += X * a; P[v + 2] += Z * a; }
+  }
+  return parts;
+}
 /** ... and written out as triangles, without those that nobody can see (gone: (x, y, z) -> hidden there) */
 function write(out, parts, geo, gone) {
   const A = geo.attributes, C = A.color.array, R = A.aPbr.array, M = A.aMisc.array, T = A.aFacet.array; let from = 0;
@@ -238,10 +266,11 @@ export function buildDiners(game, anchors, { DINE, root }) {
   const made = new Map(), get = (list, i) => { const c = list[i]; if (!made.has(c)) made.set(c, dressed(models, c)); return [made.get(c), c]; };
   const far = new Soup(200000), persons = [];
   /** somebody, posed: the far model into the far mesh; the near one kept as points until they come near */
-  const put = (h, stuff, gone) => {
-    h.root.updateMatrixWorld(true); const f0 = far.n; write(far, posed(h, 2), h.levels[2].mesh.geometry, gone); for (const q of stuff) thing(far, q, 4);
+  const put = (h, stuff, gone, seat) => {
+    const skin = (k) => (seat ? drape(posed(h, k), seat) : posed(h, k));
+    h.root.updateMatrixWorld(true); const f0 = far.n; write(far, skin(2), h.levels[2].mesh.geometry, gone); for (const q of stuff) thing(far, q, 4);
     const eye = new Soup(300); eyes(eye, h); for (const q of stuff) thing(eye, q, 7);
-    persons.push({ x: h.root.position.x, z: h.root.position.z, f0, fn: far.n - f0, near: posed(h, 1), geo: h._build(1).mesh.geometry, extra: eye, gone, st: 0, slot: -1, d: 0 });
+    persons.push({ x: h.root.position.x, z: h.root.position.z, f0, fn: far.n - f0, near: skin(1), geo: h._build(1).mesh.geometry, extra: eye, gone, st: 0, slot: -1, d: 0 });
   };
   // ---- who sits where: men and women by turns, everybody as far as possible from their double; one at each table has the word, the others look at them
   let iw = 0, im = 0, crowd = 0; const taken = anchors.tables.flatMap((t) => t.seats.filter((s) => s.actor)), free = (s) => { if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 5.6)) return false; taken.push(s); return true; };      // (two chairs back to back that stand into each other: only one of them is sat on)
@@ -257,7 +286,7 @@ export function buildDiners(game, anchors, { DINE, root }) {
       const face = act === 'look' ? p.w((r2 < 0.5 ? 1 : -1) * 16, 15, 4) : to ? V(to.x + Math.sin(to.heading) * 0.8, 18.6, to.z + Math.cos(to.heading) * 0.8) : p.w(3, 13, 14), q = p.l(face), glass = t.long ? (s.x > t.x ? 1 : -1) : -1; p.turn = Math.sign(q.x) || 1;
       // (the hand with the glass: where their glass stands; the hand under the chin: on the side they look away from)
       const m = act === 'chin' ? -p.turn : act === 'talk' ? (r2 < 0.5 ? 1 : -1) : glass;
-      if (wild(s)) { const at = run(s); p.turn = Math.sign(p.l(at).x) || 1; const l = AFRAID[c.b === 'lady' || c.b === 'nonna' ? 0 : 1]; act = l[(i + Math.floor(r * 0.999 * l.length)) % l.length]; ALARM[act](p, at, r2, glass); } else ACTS[act](p, face, r2, m); p.legs(!t.long && r < 0.55, r2); put(h, p.stuff, gone); Object.assign(persons[persons.length - 1], { id: s.id, act, name: c.h }); crowd++;
+      if (wild(s)) { const at = run(s); p.turn = Math.sign(p.l(at).x) || 1; const l = AFRAID[c.b === 'lady' || c.b === 'nonna' ? 0 : 1]; act = l[(i + Math.floor(r * 0.999 * l.length)) % l.length]; ALARM[act](p, at, r2, glass); } else ACTS[act](p, face, r2, m); p.legs(!t.long && r < 0.55, r2); put(h, p.stuff, gone, s); Object.assign(persons[persons.length - 1], { id: s.id, act, name: c.h }); crowd++;
     });
   }
   // ---- two of the staff at a table: he pours, she writes down what they want
@@ -289,7 +318,7 @@ export function buildDiners(game, anchors, { DINE, root }) {
 
   // ---- per frame
   const _cam = V(), _fw = V(); let tier = 'high', dirty = true;
-  const NEAR = { high: 34, med: 22, low: 12 }, MOST = { high: 12, med: 7, low: 3 }, FARMAX = { high: 100, med: 78, low: 60 };
+  const NEAR = { high: 44, med: 28, low: 14 }, MOST = { high: 12, med: 7, low: 3 }, FARMAX = { high: 100, med: 78, low: 60 };
   const update = (dt, t, cam) => {
     if (cam) {      // each person: 0 not drawn (behind the lens, outside the frame, or a speck in the haze), 1 near, 2 far
       _cam.copy(cam.position); cam.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl, th = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect + 0.12, pitch = Math.abs(_fw.y) > 0.75; let n = 0, came = 0;

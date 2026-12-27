@@ -199,15 +199,6 @@ class Tailor:
             H = np.maximum(H, T([(top - 1.7, 26 * sg, .5), (b + 1.2, 12 * sg, 1), (b, 6 * sg, .6)], .40, .13, .3 * sg)); H = np.maximum(H, T([(top - 1.3, 60 * sg, .5), (top - 2.6, 40 * sg, 1), (b + .4, 26 * sg, .5)], .42, .13, .3 * sg)); H = np.maximum(H, T([(top - .8, 84 * sg, .6), (b + 1.4, 70 * sg, 1), (b, 58 * sg, .4)], .42, .10)); H = np.maximum(H, T([(top - 1.2, 120 * sg, .4), (b + .9, 150 * sg, 1), (b, 160 * sg, .4)], .5, .10))
         f = np.cos(np.radians(az)); fr = smooth(.1, .8, f); V = V + S.N * (ease + H)[:, None]; heart = top - dip * np.exp(-(V[:, 0] / .42) ** 2) * fr + .22 * np.exp(-((np.abs(V[:, 0]) - 1.0) / .55) ** 2) * fr - back * smooth(.1, -.7, f); s.bodF = [y - b, heart - y, .5 - S.arm]; m = s.cloth(V, name, s.bodF, rim=0); s.lastB = V; s.heart = heart; return m
 
-    def flounce(s, S, name='dress', t0=.20, t1=.60, r=.70, out=.42, n=15, seed=0, layers=2):
-        """an off-the-shoulder frill round the upper arm"""
-        M = s.W0['sh' + S]; L = s.rig.p['up']; k = 1 if S == 'L' else -1; ms = []; I = s.rig.idx
-        for l in range(layers):
-            rng = np.random.RandomState(seed + l * 7 + (S == 'R') * 3); e = t1 - l * .15; rows = [(t0 + .02 * l, r - .10, 0), (t0 - .015 * l, r + .04 + .06 * l, 0), (t0 + (e - t0) * .45, r + out * .55 + .06 * l, .10), (e, r + out + .05 * l, .20)]; m2 = n * 2; a = np.linspace(0, 2 * np.pi, m2, endpoint=False); J = rng.normal(0, .05, (len(rows), m2)); P = []
-            for i, (tt, q, z) in enumerate(rows): zz = np.where(np.arange(m2) % 2, 1, -1) * z; P.append([(np.cos(x) * (q + zz[j] + J[i, j] * (z > 0)) * k, -(tt + .10 * np.cos(x) * (1 if i else .6) + (J[i, j] * .4 if i == 3 else 0)) * L, np.sin(x) * (q + zz[j] + J[i, j] * (z > 0))) for j, x in enumerate(a)])
-            V, F = grid(np.array(P), True, flip=k < 0); W = np.zeros((len(V), len(s.rig.names))); W[:, I['sh' + S]] = .75; W[:, I['shH' + S]] = .25; ms.append(Mesh(V @ M[:3, :3].T + M[:3, 3], F, mat(name), W=W))
-        return join(ms)
-
     def necklace(s, name='gold', drop=.55, r=.045, n=22, pend=.13):
         """a thin chain on the skin with a pendant"""
         nk = s.W0['neck'][:3, 3]; a = np.linspace(0, 2 * np.pi, n, endpoint=False); P, N = [], []

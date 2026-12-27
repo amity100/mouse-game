@@ -86,7 +86,13 @@ function find(models, kind, name) {
 }
 // 'a suit' with the head of a cook, 'the lady' in another dress: other guests of the hall, so that nobody dines in a cook's cap and not every woman is the same one (the colour of her dress says who she is)
 const GUEST = { cookB: 'youth', cookC: 'manHat' }, LADIES = ['lady', 'waitress', 'ladyHat'];
-function guest(o) { if (o.body === 'suit' && GUEST[o.head]) o.head = GUEST[o.head]; if (o.body === 'lady' && o.head === 'lady' && typeof o.palette.dress === 'number') o.head = LADIES[(Math.imul(o.palette.dress, 305) >>> 2) % 3]; return o; }
+function guest(o) {
+  if (o.body === 'suit' && GUEST[o.head]) o.head = GUEST[o.head]; if (o.body !== 'lady' || typeof o.palette.dress !== 'number') return o;
+  if (o.head === 'lady') o.head = LADIES[(Math.imul(o.palette.dress, 305) >>> 2) % 3];
+  o.palette = { ...o.palette }; for (const k of ['dress', 'skirt', 'petal']) if (typeof o.palette[k] === 'number') o.palette[k] = deep(o.palette[k]); return o;
+}
+/** the candles take the blue out of a light green or turquoise and leave neon: the same gown in a deep petrol green */
+function deep(c) { const r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, k = 104 / g; return g < 120 || g < b * 0.95 || r > g * 0.6 ? c : Math.round(r * k + 5) << 16 | Math.round(98) << 8 | Math.round(Math.max(b * k, 108)); }
 let SEED = 1;
 
 /**

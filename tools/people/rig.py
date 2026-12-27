@@ -64,24 +64,6 @@ class Rig:
         """linear blend skinning of bind-pose vertices with weights W (n, bones)"""
         A, B = s.world(), s.world(pose); M = np.stack([B[n] @ np.linalg.inv(A[n]) for n in s.names]); T = np.einsum('vb,bij->vij', W, M); return np.einsum('vij,vj->vi', T[:, :3, :3], V) + T[:, :3, 3]
 
-    def full_pose(s, p):
-        """the 33 numbers of the game (radians) -> local rotations, helpers included (mirrors Human.apply)"""
-        g = lambda k, d=0.0: p.get(k, d); Q = {}; eul = lambda x, y, z: Ry(y) @ Rx(x) @ Rz(z); yzx = lambda x, y, z: Ry(y) @ Rz(z) @ Rx(x)
-        Q['hips'] = eul(g('lean'), g('turn'), g('tilt')); Q['spine'] = eul(g('bend') * .5, g('twist') * .45, g('side') * .5); Q['chest'] = eul(g('bend') * .5, g('twist') * .55, g('side') * .5); Q['neck'] = eul(g('headP') * .35, g('headY') * .35, g('headR') * .35); Q['head'] = eul(g('headP') * .65, g('headY') * .65, g('headR') * .65); Q['hips.y'] = g('y')
-        for S, k in (('L', 1), ('R', -1)):
-            a = 'a' + S; l = 'l' + S; Q['sh' + S] = yzx(-g(a + 'p'), g(a + 't'), k * g(a + 'a')); Q['el' + S] = Rx(-g(a + 'e')); lift = max(0, g(a + 'a') - .6) + max(0, g(a + 'p') - 1.2) * .5; Q['clav' + S] = Rz(k * lift * .5); roll = g('roll' + S); Q['hand' + S] = Ry(-k * roll) @ Rx(-g('wr' + S)); Q['foA' + S] = Ry(-k * roll / 3); Q['foB' + S] = Ry(-k * roll * 2 / 3)
-            gr = g('grip' + S); Q['f1' + S] = Q['i1' + S] = Rx(-(0.16 + gr * 1.15)); Q['f2' + S] = Q['i2' + S] = Rx(-(0.22 + gr * 1.45)); Q['thumb' + S] = Rx(-0.3 - gr * .35) @ Rz(k * (0.55 - gr * .5)); Q['thumb2' + S] = Rx(-(0.2 + gr * .7))
-            Q['hip' + S] = yzx(-g(l + 'p'), 0, k * g(l + 's')); Q['knee' + S] = Rx(g(l + 'k')); Q['ankle' + S] = Rx(-g(l + 'a')); th = g(l + 'p'); Q['apron' + S] = Rx(-(max(0, th) * (0.8 + .2 * smooth(.4, 1.0, max(0, th))) + min(0, th) * .3)); th = max(0, th); Q['apronK' + S] = Rx(th * smooth(.5, 1.2, th)); q = g(l + 'p'); Q['side' + S] = yzx(-q * (1 if q > 0 else .3), 0, k * g(l + 's'))
-            for j, hb in (('sh', 'shH'), ('el', 'elH'), ('hip', 'hipH'), ('knee', 'kneeH')): Q[hb + S] = half(euler(next(b[3] for b in s.bones if b[0] == j + S)), Q[j + S])
-        return Q
-
-
-def half(A, B):
-    """half way from rotation A to rotation B"""
-    D = A.T @ B; c = np.clip((np.trace(D) - 1) / 2, -1, 1); a = np.arccos(c)
-    if a < 1e-6: return A
-    ax = np.array([D[2, 1] - D[1, 2], D[0, 2] - D[2, 0], D[1, 0] - D[0, 1]]); ax = ax / max(np.linalg.norm(ax), 1e-9); h = a / 2; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); return A @ (np.eye(3) + np.sin(h) * K + (1 - np.cos(h)) * K @ K)
-
 
 # ---------------------------------------------------------------------------------------------------------------- MakeHuman -> game
 FACE = ('head', 'jaw', 'special', 'levator', 'oculi', 'orbicularis', 'oris', 'risorius', 'temporalis', 'tongue', 'eye')
