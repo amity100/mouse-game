@@ -13,6 +13,7 @@ import { VFACET, VFACET_MANY } from '../world/facetprops.js';
 import { V, TAU, H2, GRAV, mesh, win, Solid, Blow } from './stage.js';
 import { Actor, legsBody } from './actor.js';
 import * as P from './cakeprops.js';
+import { waterFilm } from '../look/fx.js';
 import { clamp, lerp, smooth, damp, ease } from '../engine/util.js';
 
 const _g = {}, _v = V(), _w = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), UP = V(0, 1, 0);
@@ -23,15 +24,14 @@ class Suds {
   constructor(game, at) {
     this.game = game; this.at = at; const b = new FacetBuilder(); P.foamLump(b, 0, 0, 0, 0.62); const N = this.N = 96;
     this.im = new THREE.InstancedMesh(b.build(), VFACET_MANY, N); this.im.castShadow = false; this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.layers.enable(3); this.im.visible = false; game.scene.add(this.im);
-    // the film of water under it: dark, wet, its edge like a map
-    this.water = mesh((b) => { const n = 26, T = []; const r = (i) => 1 + 0.09 * Math.sin(i * 2.7) + 0.06 * Math.sin(i * 5.1 + 1); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, c = ((i + 1) / n) * TAU, r0 = r(i % n), r1 = r((i + 1) % n); T.push([0, 0, 0], [Math.cos(c) * r1, 0, Math.sin(c) * r1], [Math.cos(a) * r0, 0, Math.sin(a) * r0]); } b.fadd(F.tris(T), { color: 0x5a3a34, rough: 0.05, tone: 0.05, pair: false, hue: 0 }); }, false); this.water.visible = false; this.water.position.set(at.x, 0.03, at.z); game.scene.add(this.water);
+    this.water = waterFilm(); this.water.visible = false; this.water.position.set(at.x, 0.05, at.z); game.scene.add(this.water);          // the film of water under it
     this.k = []; for (let i = 0; i < N; i++) { const rim = i < 62, a = rim ? ((i % 31) / 31) * TAU + (i < 31 ? 0 : 0.1) + 0.05 * (hash(i) - 0.5) : hash(i * 3) * TAU; this.k.push({ rim, a, f: rim ? (i < 31 ? 1 : 0.9 + 0.05 * hash(i)) : 0.2 + 0.68 * Math.sqrt(hash(i * 7 + 1)), s: rim ? 0.95 + 0.5 * hash(i + 9) : 0.4 + 0.75 * hash(i + 5), y: hash(i * 11) * TAU }); }
     this.t = -1;
   }
   /** how far out its front is, t seconds after it hit the floor; how high it stands there */
   R(t) { return 1.4 + 15 * (1 - Math.exp(-1.05 * Math.max(0, t))); } H(t) { return lerp(1.15, 0.22, smooth((t - 0.5) / 0.8)); }
   set(t) {
-    this.t = t; const on = t >= 0; this.im.visible = this.water.visible = on; if (!on) return; const R = this.R(t), H = this.H(t), at = this.at; this.water.scale.set(R * 0.94, 1, R * 0.94);
+    this.t = t; const on = t >= 0; this.im.visible = this.water.visible = on; if (!on) return; const R = this.R(t), H = this.H(t), at = this.at; this.water.scale.set(R * 0.97, 1, R * 0.97); this.water.time.value = t;
     for (let i = 0; i < this.N; i++) {
       const k = this.k[i], r = R * k.f, grow = smooth(t / 0.12), calm = smooth((t - 0.55) / 0.9), sz = k.s * grow * (k.rim ? lerp(1.35, 0.72, calm) : 0.95), wave = k.rim ? H * (0.45 + 0.25 * Math.sin(k.y + t * 13)) * (1 - 0.6 * calm) : 0;
       const x = clamp(at.x + Math.cos(k.a) * r, 51, 74.2), z = at.z + Math.sin(k.a) * r; _m.compose(_v.set(x, wave * 0.55 - 0.08, z), _q.setFromAxisAngle(UP, k.y), _s.set(sz, sz * (k.rim ? lerp(1.25, 0.7, calm) : 0.7), sz)); this.im.setMatrixAt(i, _m);
@@ -96,10 +96,10 @@ export function buildCake(game, X) {
   /** the tub: out of his hands, straight down; the water goes on without it */
   const spill = (g, dt) => {
     if (TB.t < 0) return; TB.t += dt; const t = TB.t, u = clamp(t / SUD.fall), p = tub.position; if (t < SUD.fall) { p.set(lerp(TB.p.x, SUD.at.x, u), lerp(TB.y0, 0, u * u), lerp(TB.p.z, SUD.at.z, u)); tub.rotation.set(-0.16 * u, 0, 0.1 * u); return; }
-    if (!TB.spill) { TB.spill = true; foam.visible = false; au()?.sfx('clang', 1.3); au()?.sfx('splat', 1.3); dir.impact(0.4, -1, 0.2); navigator.vibrate?.(25); for (let i = 0; i < 16; i++) { const a = i * 0.4; g.fx.chunks(p.x + Math.cos(a) * 2, 1.6, p.z + Math.sin(a) * 2, 1, [0.92, 0.96, 1.05], 11, 0.5); } g.fx.steam(p.x, 1.5, p.z, 6, 2.2); }
+    if (!TB.spill) { TB.spill = true; foam.visible = false; au()?.sfx('clang', 1.3); au()?.sfx('splat', 1.3); dir.impact(0.4, -1, 0.2); navigator.vibrate?.(25); for (let i = 0; i < 16; i++) { const a = i * 0.4; g.fx.drops(p.x + Math.cos(a) * 2, 1.6, p.z + Math.sin(a) * 2, 3, 11, 0.5); } g.fx.steam(p.x, 1.5, p.z, 6, 2.2); }
     const q = t - SUD.fall, k = Math.exp(-5 * q); p.set(SUD.at.x, 0.7 * Math.abs(Math.sin(q * 13)) * k, SUD.at.z); tub.rotation.set(-0.16 * Math.cos(q * 13) * k, 0, 0.14 * Math.sin(q * 17) * k); if (q < 3 || suds.t < 0) suds.set(q);
     // he splashes through it
-    if (g.clip === run && !pl.air && q > 0.1) { const d = Math.hypot(rat.x - SUD.at.x, rat.z - SUD.at.z); if (d < suds.R(q)) { this_.wet = (this_.wet || 0) - dt; if (this_.wet <= 0) { this_.wet = 0.05; g.fx.chunks(rat.x, 0.3, rat.z, 2, [0.9, 0.95, 1.05], 5, 0.26); } } }
+    if (g.clip === run && !pl.air && q > 0.1) { const d = Math.hypot(rat.x - SUD.at.x, rat.z - SUD.at.z); if (d < suds.R(q)) { this_.wet = (this_.wet || 0) - dt; if (this_.wet <= 0) { this_.wet = 0.05; g.fx.drops(rat.x, 0.3, rat.z, 5, 5.5, 0.32); } } }
   };
   const this_ = {};
 

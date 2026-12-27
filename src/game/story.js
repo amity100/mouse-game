@@ -93,7 +93,7 @@ const WOODR = { color: 0x9a6a3c, rough: 0.75, tone: 0.2, jit: 0.04 }, STEELR = {
 const WICKER = 0x7a4e22, WICKER_L = 0xc49a58, CANE = { color: 0x6e4420, color2: 0xa87a40, rough: 0.85, tone: 0.2, jit: 0.02 };
 /** woven: every other strand of a row in shadow, the rows offset (local coords of a lathe: the angle round it and the height) */
 const weave = (n, rows) => (x, y, z, nx, ny, nz, c) => { if (Math.sin(Math.atan2(z, x) * n + Math.floor(y * rows) * Math.PI) > 0.15) c.multiplyScalar(0.66); };
-const flakes = (b, pts, color) => { for (const [x, z, r] of pts) b.fadd(F.tris([[0, 0, 0], [0.32, 0, 0.08], [0.1, 0, 0.3]]), { pos: [x, 0.03, z], rot: [0, r, 0], color, rough: 0.9, tone: 0.1 }); };
+const flakes = (b, pts, color) => { for (const [x, z, r] of pts) b.fadd(F.rock(0.15, 0, (r * 10) | 0, 0.3), { pos: [x, 0.07, z], rot: [r, r * 2, 0], scale: [1.2, 0.7, 1], color, rough: 0.9, tone: 0.25, pair: false }); };
 /** a leek lying along +x (root at -x): the white shaft greening up, three blades fanning, the root's hairs */
 const leek = (b, x, z, ry, len, y = 0.45, s = 1) => {
   b.push([x, y, z], [0, ry, 0], s);

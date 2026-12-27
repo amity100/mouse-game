@@ -151,6 +151,36 @@ export class Steam {
   }
 }
 
+/** Soapy water let go on a floor: a clear film (the tiles show through it, a little darker), rings running out in it, the room and its lamps broken up by the rings,
+ *  rafts of bubbles towards its ragged edge. A disc of radius 1 about its own middle: scale it; userData.t: seconds since it hit the floor. */
+export function waterFilm() {
+  const n = 44, rag = (i) => 1 + 0.09 * Math.sin(i * 1.6) + 0.06 * Math.sin(i * 3.0 + 1) + 0.03 * Math.sin(i * 7.3), P = [0, 0, 0], U = [0, 0], I = [];
+  [0.55, 0.86, 1].forEach((r) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, k = r * (1 + (rag(i) - 1) * r * r); P.push(Math.cos(a) * k, 0, Math.sin(a) * k); U.push(r, 0); } });
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(0, 1 + j, 1 + i); for (let q = 0; q < 2; q++) { const a = 1 + q * n + i, b = 1 + q * n + j; I.push(a, b, a + n, b, b + n, a + n); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uMir: FLOOR.uMir, uMirOn: FLOOR.uMirOn, uMirLod: FLOOR.uMirLod, uRes: FLOOR.uRes, uT: { value: 0 } },
+    vertexShader: /* glsl */`varying vec3 vW; varying vec3 vC; varying float vR; void main(){ vR = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vC = modelMatrix[3].xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`uniform sampler2D uMir; uniform float uMirOn; uniform float uMirLod; uniform float uT; uniform vec2 uRes; varying vec3 vW; varying vec3 vC; varying float vR; ${NOISE}
+void main(){
+  vec2 p = vW.xz - vC.xz; float r = length(p); vec2 d = p / max(r, 1e-3); float an = atan(p.y, p.x), wob = 0.5 * sin(an * 5.0) + 0.3 * sin(an * 9.0 + 2.0), calm = exp(-uT * 0.5);
+  float a1 = (r + wob * 0.3) * 2.1 - uT * 9.0, a2 = (r - wob * 0.25) * 3.9 - uT * 12.0;          // the rings, and small slow waves across them
+  vec2 g = d * (cos(a1) * 0.7 + cos(a2) * 0.45) * (0.2 + 0.8 * calm) + vec2(cos(vW.x * 1.9 + uT * 2.3 + vW.z * 0.7), cos(vW.z * 2.2 - uT * 1.9 + vW.x * 0.9)) * 0.24;
+  vec3 V = normalize(cameraPosition - vW), N = normalize(vec3(-g.x * 0.17, 1.0, -g.y * 0.17)); float F = 0.06 + 0.94 * pow(1.0 - clamp(dot(V, N), 0.0, 1.0), 2.6);
+  vec2 q = (viewMatrix * vec4(g.x, 0.0, g.y, 0.0)).xy, uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; uv += vec2(-q.x, q.y) * 0.03;
+  vec4 m = uMirOn > 0.5 ? textureLod(uMir, uv, uMirLod + 1.0) : vec4(0.2, 0.17, 0.24, 0.0);
+  vec3 a = (m.rgb * 2.0 + vec3(1.0, 0.62, 0.3) * m.a * 1.6 + vec3(0.10, 0.085, 0.13)) * F; a = a / (1.0 + max(a.r, a.b) * 0.8);
+  float crest = smoothstep(0.75, 1.15, (cos(a1 + 1.4) * 0.7 + cos(a2 + 1.2) * 0.45) * (0.35 + 0.65 * calm)); a += vec3(0.30, 0.24, 0.30) * crest * (0.25 + F);
+  float s = vn(vW.xz * 1.5 - d * uT * 0.4) * 0.62 + vn(vW.xz * 4.3) * 0.38, e = smoothstep(0.5, 1.0, vR), scum = smoothstep(0.66 - 0.36 * e, 0.8 - 0.26 * e, s) * (0.3 + 0.7 * e);          // the soap: rafts of bubbles
+  vec2 bq = vW.xz * 2.3 + 1.3 * vec2(vn(vW.xz * 1.1), vn(vW.zx * 1.1 + 7.0)), bi = floor(bq), bc = fract(bq) - 0.5 - 0.5 * (vec2(h21(bi), h21(bi + 3.7)) - 0.5); float br = 0.16 + 0.26 * h21(bi + 9.1), bub = smoothstep(br, br * 0.72, length(bc)) * (0.35 + 0.65 * smoothstep(-0.1, 0.5, bc.x + bc.y + br));
+  vec3 foam = mix(vec3(0.56, 0.49, 0.58), vec3(0.26, 0.19, 0.25), bub * 0.8);
+  float edge = 1.0 - smoothstep(0.9, 1.0, vR), al = mix(0.34 + 0.3 * F, 0.8, scum) * edge; gl_FragColor = vec4(mix(a, foam, scum * 0.85) * edge, al);
+}`,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  });
+  const o = new THREE.Mesh(g, mat); o.renderOrder = 6; o.name = 'water'; o.time = mat.uniforms.uT; return o;
+}
+
 /** soft dark discs on the floor under characters and props (contact shadows that cost one draw call) */
 export class Blobs {
   constructor(list) {          // [{x, y, z, rx, rz, k}]

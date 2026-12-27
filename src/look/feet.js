@@ -12,7 +12,7 @@ export function flour(b, w, d, n, seed) {
     b.poly(pts, { c: 0xf4e8d8, r: 0.95, tone: 0.1, mat: 'plain', face: null, edges: 0 });
   }
 }
-const put = (b, n, x, y, z, s = 1, ry = 0, o = {}) => b.put(n, { pos: [x, y, z], rot: [o.rx || 0, ry, o.rz || 0], scale: s, leaves: o.fo, ...(o.metal ? { metal: o.metal } : {}) });
+const put = (b, n, x, y, z, s = 1, ry = 0, o = {}) => b.put(n, { pos: [x, y, z], rot: [o.rx || 0, ry, o.rz || 0], scale: s, leaves: o.fo, ...(o.metal ? { metal: o.metal } : {}), ...(n === 'leaf' ? { c: 0x3f8a2c, vary: 0.25 } : {}) });          // (the single leaf takes any colour: without one it is white)
 /** The still lifes. Each in its own frame: z = 0 the counter's foot, +z into the room, x along it; never deeper than 2.7 */
 export const STILL = {
   tomatoes(b, fo) { put(b, 'tomatoes', 0, 0, 1.25, 1.12, 0.6, { fo }); put(b, 'tomato', 2.7, 0, 1.75, 1.15, 2.1, { fo, rz: 0.5 }); put(b, 'leaf', -2.3, 0.05, 1.9, 1.5, 0.4, { fo }); put(b, 'leaf', -2.0, 0.09, 1.5, 1.25, 2.2, { fo }); },

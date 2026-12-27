@@ -52,6 +52,13 @@ export class Fx {
       this.ps.emit({ x, y, z, vx: Math.cos(a) * s, vy: 3 + R() * speed, vz: Math.sin(a) * s, life: 0.7 + R() * 0.6, size: (() => { const k = size * (0.4 + 0.95 * R() * R() + 0.25 * R()); return [k, k * 0.92]; })(), stretch: R() * 0.7, color: ((k) => [col[0] * k, col[1] * k, col[2] * k])(0.72 + 0.4 * R()), alpha: 1, tex: P.CRUMB, grav: 26, drag: 0.6, floor: 0.08, spin: (R() - 0.5) * 12, fadeIn: 0.02 });
     }
   }
+  /** drops of water flung up: small, round, bright */
+  drops(x, y, z, count = 6, speed = 6, size = 0.3) {
+    for (let i = 0, n = this.n(count); i < n; i++) {
+      const a = R() * 6.283, s = speed * (0.25 + R() * 0.75), k = size * (0.45 + 0.9 * R() * R());
+      this.ps.emit({ x: x + (R() - 0.5) * 0.5, y, z: z + (R() - 0.5) * 0.5, vx: Math.cos(a) * s, vy: speed * (0.45 + 0.75 * R()), vz: Math.sin(a) * s, life: 0.4 + R() * 0.35, size: [k, k * 0.7], color: [1.05, 0.98, 1.15], alpha: 0.9, add: 0.3, tex: P.GLOW, grav: 28, drag: 0.4, floor: 0.06, fadeIn: 0.02 });
+    }
+  }
   /** a pot boiling over: a rolling column of steam */
   steam(x, y, z, count = 10, spread = 1.5) {
     for (let i = 0, n = this.n(count); i < n; i++) {
