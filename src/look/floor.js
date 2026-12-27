@@ -15,7 +15,12 @@ export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const FLOOR = {
   uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
-  uF3: { value: new THREE.Vector4(1.0, 1.65, 0.9, 0.55) },          // the clay tiles' mirror: how much of its colour is left, how strong it is; a gain on the clay; how wide the worn lips are and how chipped
+  uF10: { value: new THREE.Vector4(0.3, 2.4, 0.08, 0.7) },          // what is dark in the mirror sinks into the clay (x), its lights burn (y); from ... to
+  uLamp: { value: new THREE.Vector3(1.2, 0.9, 2.5) },          // how much brighter a lamp is in the mirror than in the picture, and what counts as one
+  uF11: { value: new THREE.Vector4(0.7, 0.32, 0, 0) },          // a warm lamp's streak: pale in its middle, fire orange where it runs out (how much); how soon a lamp's light fills the grains
+  uF5: { value: new THREE.Vector4(0.03, 2.8, 0.9, 3.0) }, uF6: { value: new THREE.Vector4(0.07, 1.5, 1.0, 0.06) }, uF7: { value: new THREE.Vector4(0.05, 0.16, 0.8, 0.45) }, uF8: { value: new THREE.Vector4(0.42, 4.5, 0.4, 0.3) }, uF9: { value: new THREE.Color(1.0, 0.8, 0.9) },          // the glaze (art/targets/p2): how much its slow waves bend a reflection, how soft that is; then a lamp's streak is not a line but thousands of grains that catch it, dense in its middle, single sparks at its edge: how bright a reflection must be, how strong the grain; F6: left between the grains, on them; the range of the grain, how soft each is; F7: how long a streak is (on a shiny tile, on a dull one more), how much grain is left in its brightest middle; how much one tile differs from the next; F8, F9: the sheen, the whole room without any shapes in it: how strong, how blurred, how much of its colour is left, how strong it is even where the eye looks down on the floor; its tint
+  uF4: { value: new THREE.Vector2(0.25, 0.4) },          // the brightest a reflection may get: bent over above x, up to x + y
+  uF3: { value: new THREE.Vector4(1.0, 2.0, 0.9, 0.55) },          // the clay tiles' mirror: how much of its colour is left, how strong it is; a gain on the clay; how wide the worn lips are and how chipped
   uF1: { value: new THREE.Vector4(0.7, 0.8, 1, 1.1) },          // the clay tiles: how wide the gaps are, how bright the worn lips, how crumbly the lights in the glaze, how much every tile goes from light to dark
   planeY: 0,          // the height of the floor that mirrors (the roofs of the alley lie high up)
 };
@@ -23,15 +28,15 @@ export const FLOOR = {
 if (typeof window !== 'undefined') window.__FLOOR = FLOOR;
 
 const STREAK_V = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const STREAK_F = `precision highp float; uniform sampler2D tSrc; uniform vec2 px; in vec2 vUv; out vec4 o;
-vec3 g(float i){ vec3 c = textureLod(tSrc, vUv + vec2(0.0, i * px.y), 0.0).rgb; return min(mix(vec3(0.0), c, lessThan(abs(c), vec3(1.0e3))), vec3(9.0)); }
+const STREAK_F = `precision highp float; uniform sampler2D tSrc; uniform vec2 px; uniform vec3 uLamp; in vec2 vUv; out vec4 o;
+vec3 g(float i){ vec3 c = textureLod(tSrc, vUv + vec2(0.0, i * px.y), 0.0).rgb; c = min(mix(vec3(0.0), c, lessThan(abs(c), vec3(1.0e3))), vec3(9.0)); return c * (1.0 + uLamp.x * smoothstep(uLamp.y, uLamp.z, dot(c, vec3(0.3, 0.5, 0.2)))); }          // (a flame is many times as bright as the picture can show: its streak on the floor says so)
 void main(){ vec3 a = g(0.0) + g(px.x * 0.0); a *= 0.5; float w = 1.0;
   for (int i = 1; i < 9; i++) { float t = float(i) * 1.9, k = exp(-t * t * 0.0085); a += (g(t) + g(-t)) * k; w += 2.0 * k; } o = vec4(a / w, 1.0); }`;
 /** renders the room upside down, small; draws it out into upright streaks; the floors read it by screen position */
 export class Mirror {
   constructor(renderer, float) { this.r = renderer; this.float = float; this.cam = new THREE.PerspectiveCamera(); this.cam.matrixAutoUpdate = false; this.cam.matrixWorldAutoUpdate = false; this.cam.layers.set(MIRROR_LAYER); this.scale = 0.4; this.rt = null; this.on = true; this.y = 0; this._m = new THREE.Matrix4();
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: STREAK_V, fragmentShader: STREAK_F, uniforms: { tSrc: { value: null }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
+    this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: STREAK_V, fragmentShader: STREAK_F, uniforms: { tSrc: { value: null }, px: { value: new THREE.Vector2() }, uLamp: FLOOR.uLamp }, depthTest: false, depthWrite: false });
     this.quad = new THREE.Mesh(g, this.mat); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera(); }
   /** the part of the picture that is drawn at the moment (src/engine/gfx.js: scale) */
   view(w, h) { FLOOR.uRes.value.set(w, h); }
@@ -132,8 +137,8 @@ export function makeFloor(o) {
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC} ${GLSL_CURVE}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uDeep; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
-uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform vec4 uF1; uniform vec4 uF2; uniform vec4 uF3; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
-vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform vec4 uF1; uniform vec4 uF2; uniform vec4 uF3; uniform vec2 uF4; uniform vec4 uF5; uniform vec4 uF6; uniform vec4 uF7; uniform vec4 uF10; uniform vec4 uF11; uniform vec4 uF8; uniform vec3 uF9; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT;
+vec3 fN; vec3 fM; vec2 fW; float jM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
   vec2 g = (vW.xz - uOrg) / uTile; ${sett ? 'float row = floor(g.y); g.x += 0.5 * mod(row, 2.0) + 0.23 * texture2D(uRnd, vec2(0.5, row + 0.5) / 64.0).r;' : ''}
@@ -142,23 +147,23 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   float px = length(fwidth(vW.xz));
   ${sett ? 'f += (n2.xy - 0.5) * 0.16; ' : ''}vec2 e = ${slab ? 'vec2(vD, 9.0)' : 'min(f, 1.0 - f) * uTile'}; float d = min(e.x, e.y);
   ${sett ? 'd = min(d, (length(e) - 0.0) * 0.9 + 0.02); float gw = 0.12 + 0.1 * q.w, bw = 0.62;' : mos ? 'float gw = 0.02, bw = 0.06;' : slab ? 'float gw = 0.028 + 0.03 * n2.z, bw = 0.17;' : 'float ts = clamp(uTile.x / 4.75, 0.5, 1.0), gw = (0.062 + 0.03 * n2.z) * uF1.x * ts, bw = 0.13 * ts;'}
-  vec4 n3 = texture2D(uNoi, vW.xz * 0.83); fNo = n3; fCr = (texture(uPb, vec3(vW.xz / 8.0, 7.0)).xy * 2.0 - 1.0) * uPOn;          // two finer grains: chips; the crumbs of light in the glaze
+  vec4 n3 = texture2D(uNoi, vW.xz * 0.83); fNo = n3; { vec2 cx = dFdx(vW.xz) / 8.0, cy = dFdy(vW.xz) / 8.0; float ck = min(1.0, 0.35 * length(cx) / max(length(cy), 1e-6) + 0.2); fCr = (textureGrad(uPb, vec3(vW.xz / 8.0, 7.0), cx * 0.5, cy * ck).xy * 2.0 - 1.0) * uPOn; }          // two finer grains: chips; the crumbs of light in the glaze
   // the painted surface of this one: its own part of the picture, turned its own way
   vec2 tv = ${slab ? 'vW.xz - vCe.xy' : 'f * uTile'}, rt = r.y < 0.25 ? tv : r.y < 0.5 ? vec2(-tv.y, tv.x) : r.y < 0.75 ? -tv : vec2(tv.y, -tv.x), gx = dFdx(vW.xz) / uPT, gy = dFdy(vW.xz) / uPT; vec3 pu = vec3(rt / uPT + q.xy + r.zw, ${sett ? '1.0' : '8.0'});
   vec4 pa = textureGrad(uPa, pu, gx, gy), pb = textureGrad(uPb, pu, gx, gy); vec2 ps = (pb.xy * 2.0 - 1.0) * uPOn * uRel * 0.5; ps = r.y < 0.25 ? ps : r.y < 0.5 ? vec2(ps.y, -ps.x) : r.y < 0.75 ? -ps : vec2(-ps.y, ps.x);
   float chip = uPOn * smoothstep(0.42, 0.18, pb.z) * ${sett ? '0.1' : mos ? '0.0' : slab ? '0.13 * smoothstep(0.45, 0.8, n2.y)' : '(0.09 * smoothstep(0.45, 0.8, n2.y) + 0.10 * smoothstep(0.56, 0.86, n3.x)) * uF3.w'}; d -= chip;                                  // bites out of the edges
-  float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px);          // the joint
+  float jt = 1.0 - smoothstep(gw - px * 0.5, gw + 0.03 + px * 0.7, d), far = smoothstep(0.25, 1.1, px); jM = jt;          // the joint
   ${slab ? 'vec2 s = vCe.zw, b = (1.0 - smoothstep(gw, gw + bw, d)) * vCe.zw;' : 'vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0), b = (1.0 - smoothstep(gw, gw + bw, e)) * s;'}            // the softened edge
   // the tile's own tilt, and the fold across it
   ${slab ? 'vec2 fo = normalize(q.xy - 0.48); float side = step(0.0, dot(tv, fo) + (q.z - 0.5) * 1.6), dg = 1.0; vec2 tl = (r.xy - 0.5) * 0.04 * uTilt + (side - 0.5) * fo * 0.018 * uTilt * (0.4 + q.w);' : `float side = q.x < 0.5 ? step(f.x, f.y) : step(1.0 - f.x, f.y), dg = q.x < 0.5 ? 1.0 : -1.0;
   vec2 tl = (r.xy - 0.5) * ${mos ? '0.012' : '0.05'} * uTilt + (side - 0.5) * vec2(-dg, 1.0) * 0.012 * uTilt * (0.4 + q.y);`}
   ${sett ? 'tl = (r.xy - 0.5) * 0.16 * uTilt; vec2 dome = (f - 0.5) * 0.34; tl += dome;' : ''}
   tl += (n2.xy - 0.5) * 0.02 * uTilt; tl *= 1.0 - 0.75 * far;
-  vec2 lo = textureLod(uPb, vec3(pu.xy * 0.5 + 0.31, pu.z), ${sett ? '5.0' : '4.6'}).xy * 2.0 - 1.0; fM = vec3(tl + lo * 0.10 * uPOn * (1.0 - far) + ps * 0.05, 0.0);          // what the mirror sees: only the slow waves of the glaze
+  vec2 lo = textureLod(uPb, vec3(pu.xy * 0.5 + 0.31, pu.z), ${sett ? '5.0' : '4.6'}).xy * 2.0 - 1.0; fW = lo * 0.10 * uPOn * (1.0 - far); fM = vec3(tl${sett || slab || mos ? ' + ps * 0.05' : ''}, 0.0);          // what the mirror sees: only the slow waves of the glaze
   tl += ps * (1.0 - jt);
   fN = normalize(vec3(tl.x + b.x * ${sett ? '0.75' : '0.2'} * (1.0 - far), 1.0, tl.y + b.y * ${sett ? '0.75' : '0.2'} * (1.0 - far)));
   // colour: one of four clays, lighter or darker, a stain, the wear of a thousand shoes
-  float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];
+  float pk = r.z * 3.999; vec3 c = pk < 1.0 ? uPal[0] : pk < 2.0 ? uPal[1] : pk < 3.0 ? uPal[2] : uPal[3];${sett || slab || mos ? '' : ' c = mix((uPal[0] + uPal[1] + uPal[2] + uPal[3]) * 0.25, c, uF7.w);'}
   c *= 1.0 + uVary * (r.w - 0.5) * 1.6; c *= 1.0 + 0.05 * (side - 0.5) * (0.5 + q.z); c *= 0.8 + 0.42 * n1.x; c *= 0.93 + 0.14 * n2.w;
   ${mos ? 'c = texture2D(uPat, (vW.xz - uOrg) / uTile).rgb * uDeep * (0.80 + 0.36 * n1.x) * (0.92 + 0.16 * n2.w);' : ''}
   ${sett || slab || mos ? '' : `c *= uF2.rgb * uF3.z; { vec2 gd = normalize(q.zw - 0.5 + 1e-3); c *= 1.0 + uF1.w * (0.62 * dot(f - 0.5, gd) + 0.30 * (n3.y - 0.5));          // every tile goes from light to dark, and is painted in patches: peach, brick, a plum shade
@@ -171,7 +176,7 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   { vec2 en = e.x < e.y ? vec2(s.x, 0.0) : vec2(0.0, s.y), lu = (vW.xz - uLmR.xy) * uLmR.zw; vec3 W3 = vec3(0.4, 0.45, 0.15); float l0 = dot(lfDec(texture2D(uLm, lu).rgb), W3), lx = dot(lfDec(texture2D(uLm, lu + vec2(2.5 * uLmR.z, 0.0)).rgb), W3), lz = dot(lfDec(texture2D(uLm, lu + vec2(0.0, 2.5 * uLmR.w)).rgb), W3);
     vec2 kl = vec2(lx - l0, lz - l0) / (l0 + 0.05) * 6.0 + uKeyW.xz * 0.25; kl /= max(1.0, length(kl)); fRim = rimw * (0.05 + 1.6 * max(0.0, dot(en, kl)) + 0.35 * max(0.0, dot(en, normalize(vW.xz - cameraPosition.xz)))) * smoothstep(0.30, 0.52, n3.x * 0.55 + n2.z * 0.45) * uF1.y; }`}          // ...and the light on it: on the side the light comes from
   c = mix(c, uJoint, jt * (1.0 - 0.55 * far)); c *= 1.0 - ${sett || slab || mos ? '0.35 * uPOn * (1.0 - smoothstep(gw, gw + 0.5, d))' : '0.3 * uPOn * (1.0 - smoothstep(gw, gw + 0.26, d))'} * (1.0 - rimw) * (1.0 - far); diffuseColor.rgb = c;
-  fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85;
+  fWet = uWet * smoothstep(0.42, 0.66, n1.z * 0.75 + n2.x * 0.25); fN = normalize(mix(fN, vec3(0.0, 1.0, 0.0), fWet * 0.9)); fM *= 1.0 - fWet * 0.85; fW *= 1.0 - fWet * 0.85;
   fGl = uPolish * ${sett || slab || mos ? '(0.62 + 0.5 * q.w)' : '(0.46 + 0.82 * q.w)'} * (0.75 + 0.5 * n1.w) * mix(1.0, 1.2 - 0.4 * textureLod(uPb, vec3(pu.xy, pu.z), 3.0).w, uPOn) * (1.0 - 0.75 * jt * (1.0 - far)); fGl = mix(fGl, 1.15, fWet);
 }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fN, 0.0)).xyz);')
@@ -183,16 +188,18 @@ vec3 fN; vec3 fM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
   E *= 1.0 - uShK * mix(0.55, 1.0, kf) * (1.0 - sh); E += uAmb + lfFlare(-vViewPosition, normal);
   reflectedLight.indirectDiffuse += alb * mix(1.0, 0.45, fWet) * E; reflectedLight.indirectSpecular += E * ${sett || slab || mos ? 'vec3(1.0, 0.86, 0.68)' : 'vec3(1.0, 0.72, 0.56)'} * fRim * 0.4;
   // the mirror
-  float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy; float cs = clamp(dot(fl, vd), 0.0, 1.0);
+  float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy + (viewMatrix * vec4(fW.x, 0.0, fW.y, 0.0)).xy * ${sett || slab || mos ? '1.0' : 'uF5.x'}; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
   if (uMirOn > 0.5) {
     vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
-    float sp = 0.012 + 0.075 * rough, lod = uMirLod + 0.6 + 2.0 * rough; vec3 a = vec3(0.0);
+    float gn = 0.5, sp = ${sett || slab || mos ? '0.012 + 0.075 * rough' : 'uF7.x + uF7.y * rough'}, lod = uMirLod + ${sett || slab || mos ? '0.6' : 'uF5.y'} + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
-    { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(0.26, 1.45, smoothstep(0.12, 0.85, lb)); }          // the mirror's darks sink into the clay, its lights burn
+    { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= ${sett || slab || mos ? 'mix(0.26, 1.45, smoothstep(0.12, 0.85, lb))' : 'mix(uF10.x, uF10.y, smoothstep(uF10.z, uF10.w, lb))'}; }          // the mirror's darks sink into the clay, its lights burn
     { vec3 g1 = texture2D(uNoi, vW.xz * 0.83).xyz, g2 = texture2D(uNoi, vW.zx * 0.31 + 0.2).xyz; float gr = smoothstep(0.28, 0.78, g1.x * 0.6 + g2.y * 0.4), la = dot(a, vec3(0.3, 0.5, 0.2)); a *= mix(1.0, 0.5 + 1.15 * gr, clamp(la * 1.6, 0.25, 0.85) * (1.0 - smoothstep(0.02, 0.09, length(fwidth(vW.xz)))));
-      ${sett || slab || mos ? '' : `vec2 ve = normalize(cameraPosition.xz - vW.xz); float px = length(fwidth(vW.xz)), cr = dot(fCr, ve) * 1.4 + (fNo.y - 0.5) * 0.9, ck = uF1.z * clamp(la * 1.3, 0.0, 1.0) * (1.0 - smoothstep(0.05, 0.16, px)) * (1.0 - fWet); a *= mix(1.0, mix(0.22, 2.5, smoothstep(0.02, 0.42, cr)), clamp(ck, 0.0, 0.9)); a = mix(vec3(dot(a, vec3(0.36, 0.44, 0.2))), a, uF3.x) * uF3.y;`} }
-    reflectedLight.indirectSpecular += a * F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh));
+      ${sett || slab || mos ? '' : `vec2 ve = normalize(cameraPosition.xz - vW.xz); float px = length(fwidth(vW.xz)), nz = gn = mix(0.5, clamp(0.5 + dot(fCr, ve) * uF5.w, 0.0, 1.0), (1.0 - smoothstep(0.1, 0.4, px)) * (1.0 - fWet)), lr = uF5.z * (1.0 - exp(-la * F * uMirG * uF11.y)); a *= mix(uF6.x, uF6.y, smoothstep(nz * uF6.z - uF6.w, nz * uF6.z + uF6.w * 1.5, lr)); a = mix(vec3(dot(a, vec3(0.36, 0.44, 0.2))), a, uF3.x) * uF3.y;`} }
+    a *= F * uMirK * uMirG * (1.0 - 0.3 * (1.0 - sh)); { float rl = dot(a, vec3(0.3, 0.5, 0.2)); if (rl > uF4.x) a *= (uF4.x + uF4.y * (1.0 - exp((uF4.x - rl) / uF4.y))) / rl; ${sett || slab || mos ? '' : 'a = mix(a, min(rl, uF4.x + uF4.y) * vec3(1.9, 0.78, 0.2), clamp((a.r - a.b) / max(a.r, 1e-3), 0.0, 1.0) * (1.0 - smoothstep(0.2, 0.75, rl)) * uF11.x); '}a *= 1.0 + uF7.z * (gn - 0.5) * 2.0 * smoothstep(0.0, 0.15, rl); }${sett || slab || mos ? '' : `
+    { vec3 w0 = textureLod(uMir, uv, uMirLod + uF8.y).rgb; float wl = dot(w0, vec3(0.3, 0.5, 0.2)); w0 = mix(vec3(wl), w0, uF8.z) * uF9 * (0.35 / (0.35 + wl)); a += w0 * uF8.x * (uF8.w + F) * (0.6 + 0.8 * gn) * (1.0 - 0.8 * jM); }`}          // (a lamp in the floor is a streak of gold, never a white hole)
+    reflectedLight.indirectSpecular += a;
   }
   #if defined( USE_ENVMAP )
   else reflectedLight.indirectSpecular += getIBLRadiance(vd, normal, 0.3) * F * clamp(dot(E, vec3(0.33)) * 1.6, 0.05, 1.2);

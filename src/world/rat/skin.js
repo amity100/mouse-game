@@ -13,10 +13,11 @@ import { FACET_LOOK } from '../../engine/charmat.js';
 
 /** how he is painted (art/targets/p1, p2: a dark coat of warm brown-grey planes, lavender where they look up at the sky, a crisp line of gold round all of him) */
 export const RAT = {
-  uCoat: { value: new THREE.Vector4(1.3, 1.7, 0.62, -0.08) },       // the coat: [how much one plane differs from the next, contrast of its light, the light at which that turns, how far a plane leans towards the smooth form]
-  uCoatS: { value: new THREE.Color(1.5, 0.74, 0.78) }, uCoatT: { value: new THREE.Color(1.0, 0.76, 1.32) }, uCoatL: { value: new THREE.Vector4(1.08, 0.82, 1.04, 0.78) },      // the colour of its shade, of the planes that look up, and of the ones in the light (how far the lamp's own colour is taken back)
+  uCoat: { value: new THREE.Vector4(1.1, 1.6, 0.62, -0.08) },       // the coat: [how much one plane differs from the next, contrast of its light, the light at which that turns, how far a plane leans towards the smooth form]
+  uCoatS: { value: new THREE.Color(1.5, 0.74, 0.78) }, uCoatT: { value: new THREE.Color(1.02, 0.79, 1.2) }, uCoatL: { value: new THREE.Vector4(1.08, 0.82, 1.04, 0.78) },      // the colour of its shade, of the planes that look up, and of the ones in the light (how far the lamp's own colour is taken back)
   uGold: { value: new THREE.Vector4(1.0, 0.56, 0.24, 3.4) },       // the line of light round him: colour, strength
   uCoatK: { value: new THREE.Vector4(0.66, 0.15, 0.052, 0.045) },   // how light the whole coat is; and a breath of warm light where none falls: his darks are red-brown, never navy
+  uCoatM: { value: new THREE.Vector4(0.36, 0.3, 0.52, 0.2) },       // however strong the lamp, he stays a dark rat: light above x is bent over, up to x + y at the most; and on what is pale in him (belly, muzzle: a colour lighter than w) only z of it
   uCloak: { value: new THREE.Vector4(0.44, 0.3, 0.62, 0.09) },     // the scarf: a deeper crimson than its paint; how much light comes through it
   uSkinR: { value: new THREE.Vector4(0.68, 1.6, 1.2, 0.8) },      // tail, feet, ears: [gain, contrast of the light, how much one plane differs from the next, how far the lamp's orange is taken back]
 };
@@ -41,7 +42,7 @@ attribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid vary
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uPop; uniform float uWetK; uniform vec4 uMess; uniform float uGlow; uniform vec2 uKeep; uniform vec3 uShade; uniform vec4 uCoat; uniform vec3 uCoatS; uniform vec3 uCoatT; uniform vec4 uCoatL; uniform vec4 uCoatK; uniform vec4 uGold; uniform vec4 uCloak; uniform vec4 uSkinR;
+uniform vec3 uTint; uniform float uVary; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uPop; uniform float uWetK; uniform vec4 uMess; uniform float uGlow; uniform vec2 uKeep; uniform vec3 uShade; uniform vec4 uCoat; uniform vec3 uCoatS; uniform vec3 uCoatT; uniform vec4 uCoatL; uniform vec4 uCoatK; uniform vec4 uCoatM; uniform vec4 uGold; uniform vec4 uCloak; uniform vec4 uSkinR;
 centroid varying vec3 vPbr; centroid varying vec4 vMisc; centroid varying vec3 vSmoothN; varying vec4 vRest; uniform vec4 uFlour; float vFlour;
 float ratHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ratNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ratHash(i), ratHash(i + vec2(1.0, 0.0)), f.x), mix(ratHash(i + vec2(0.0, 1.0)), ratHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
@@ -65,9 +66,10 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
     probeLit(sh, { ao: 'vMisc.x', belly: '0.7', gloss: `${gloss.toFixed(2)} * mix(1.0, 0.5, vMisc.w) * (1.0 + 1.6 * uWetK + vPbr.y) * (1.0 - 0.9 * vFlour)`,
       paint: `{ float le = max(dot(E, vec3(0.3, 0.59, 0.11)), 1e-4);
   ${cloth ? 'float lc = le * clamp(pow(le / 0.6, 0.45), 0.5, 1.2); lc = lc > 0.5 ? 0.5 + 0.3 * (1.0 - exp(-(lc - 0.5) / 0.3)) : lc; E = lc * mix(uShade, mix(E / le, vec3(1.02, 0.86, 1.06), 0.6), mix(uKeep.x, uKeep.y, lit)) * exp2(1.5 * (vPbr.z - 0.5));' : `
-  float dry = (1.0 - vPbr.y) * (1.0 - vFlour), skn = vMisc.w, up = smoothstep(0.15, 0.95, wn.y), q = le / uCoat.z;
+  float dry = (1.0 - vPbr.y) * (1.0 - vFlour), skn = vMisc.w, up = smoothstep(0.15, 0.95, wn.y), q = le / uCoat.z, pl = smoothstep(uCoatM.w, uCoatM.w + 0.3, dot(alb, vec3(0.3, 0.59, 0.11)));
   // the coat: planes of very different light side by side; its shade a warm brown, lavender where a plane looks up, and never olive under a yellow lamp
-  vec3 hue = mix(mix(uCoatS, uCoatT, up), mix(E / le, uCoatL.rgb, uCoatL.w), mix(uKeep.x, 1.0, lit)); float lc = le * clamp(pow(q, uCoat.y - 1.0), 0.55, 1.5) * exp2(uCoat.x * (vPbr.z - 0.5));
+  vec3 hue = mix(mix(mix(uCoatS, vec3(1.16, 0.88, 0.88), 0.75 * pl), uCoatT, up), mix(E / le, uCoatL.rgb, uCoatL.w), mix(uKeep.x, 1.0, lit)); float lc = le * clamp(pow(q, uCoat.y - 1.0), 0.55, 1.5) * exp2(uCoat.x * (vPbr.z - 0.5));
+  { float cm = mix(1.0, uCoatM.z, pl), c0 = uCoatM.x * cm, c1 = uCoatM.y * cm; lc = lc > c0 ? c0 + c1 * (1.0 - exp(-(lc - c0) / c1)) : lc; }
   // bare skin: pink, not pumpkin; dark plum on the side away from the lamps
   vec3 hs2 = mix(vec3(1.05, 0.72, 0.98), mix(E / le, vec3(1.06, 0.88, 0.96), uSkinR.w), smoothstep(0.1, 0.8, lit)); float ls = le * uSkinR.x * clamp(pow(q, uSkinR.y - 1.0), 0.5, 1.35) * exp2(uSkinR.z * (vPbr.z - 0.5));
   vec3 E0 = le * mix(uShade, E / le, mix(uKeep.x, uKeep.y, lit)); E = mix(E0, mix(lc * hue * uCoatK.x + uCoatK.yzw, ls * hs2, skn), dry);`}
@@ -86,6 +88,6 @@ if (vMisc.z > 0.88) { float fc = abs(dot(normalize(vSmoothN), normalize(vViewPos
   { float nds = abs(dot(normalize(vSmoothN + 1e-5), vd)), gl0 = smoothstep(0.66, 0.9, 1.0 - nds) * smoothstep(-0.5, 0.4, wn.y + 0.35 * dot(wn, uFilmR)), g = max(gl0, hair * 0.6) * uGold.w * (0.25 + 1.2 * min(L0, 1.0)) * mix(0.4, 1.0, ao) * (1.0 - 0.7 * vFlour) * ${cloth ? '0.4' : '1.0'}; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * uGold.rgb * g; }
 }` });
   };
-  m.customProgramCacheKey = () => 'rat9' + side + gloss + cloth;
+  m.customProgramCacheKey = () => 'rat10' + side + gloss + cloth;
   return m;
 }

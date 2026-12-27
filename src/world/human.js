@@ -189,7 +189,8 @@ export class Human {
     this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i]);
     // the floor's mirror gets the next coarser model
     for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
-    this.eyeMesh.visible = show && k < 2; this.eyeMesh.layers.mask = ONLY_VIEW | (k === 0 ? ONLY_MIRROR : 0);
+    // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here)
+    { const E = this.eyeMesh, on = show && k < 2; if (on && !E.visible) { E.updateMatrix(); E.matrixWorld.multiplyMatrices(E.parent.matrixWorld, E.matrix); } E.visible = on; } this.eyeMesh.layers.mask = ONLY_VIEW | (k === 0 ? ONLY_MIRROR : 0);
   }
 
   /** attach a prop to a hand; pos/rot are in the hand's own space (palm faces +z, fingers point -y) */
