@@ -147,10 +147,10 @@ export function buildDining(game, X = {}) {
   ];
   // the others who are about (never on his lanes when he gets there): a waiter crossing with a tray further down, an old lady who waits at the aisle's edge to cross
   const AMB = {
-    wTray: { opt: { carry: { hand: -1 }, arms: 0.7 }, pts: [{ x: 56, z: 392 }, { x: 46, z: 389 }, { x: 33, z: 387 }, { x: 24, z: 388 }], walk: { t0: -0.9, period: 0.54, step: 0.95 } },      // (v71: a stride further on - clear of the rolls)
+    wTray: { opt: { gait: 'walk_elegant', carry: { hand: -1 }, arms: 0.7 }, pts: [{ x: 56, z: 392 }, { x: 46, z: 389 }, { x: 33, z: 387 }, { x: 24, z: 388 }], walk: { t0: -0.9, period: 0.54, step: 0.95 } },      // (v71: a stride further on - clear of the rolls)
     // the waitress with two glasses of red, walking away down the hall as he looks out: always a good way ahead of him; where he turns west she goes straight on
-    wGirl: { opt: { carry: { hand: -1 }, arms: 0.8, glances: [{ t: -3.3, len: 0.8, yaw: 0.5 }, { t: 1.4, len: 1, yaw: -0.5 }] }, pts: [{ x: 38, z: 330 }, { x: 35.4, z: 352 }, { x: 34.8, z: 378 }, { x: 37.5, z: 396 }, { x: 41.5, z: 414 }, { x: 43, z: 440 }, { x: 51, z: 456, stop: 40 }, { x: 52, z: 457 }], walk: { t0: -5.2, period: 0.56, step: 0.94, half: 0.6 } },
-    cplN: { opt: { arms: 0.6, amp: 0.8, glances: [{ t: -0.6, len: 1.6, yaw: -0.8 }, { t: 1.6, len: 2, yaw: 0.7 }] }, pts: [{ x: 22, z: 388 }, { x: 29, z: 381 }, { x: 29.6, z: 379, stop: 30 }, { x: 30.2, z: 378.6 }], walk: { t0: -2.4, period: 0.72, step: 0.72 } },
+    wGirl: { opt: { gait: 'walk_elegant', rest: 'idle_lady', carry: { hand: -1 }, arms: 0.8, glances: [{ t: -3.3, len: 0.8, yaw: 0.5 }, { t: 1.4, len: 1, yaw: -0.5 }] }, pts: [{ x: 38, z: 330 }, { x: 35.4, z: 352 }, { x: 34.8, z: 378 }, { x: 37.5, z: 396 }, { x: 41.5, z: 414 }, { x: 43, z: 440 }, { x: 51, z: 456, stop: 40 }, { x: 52, z: 457 }], walk: { t0: -5.2, period: 0.56, step: 0.94, half: 0.6 } },
+    cplN: { opt: { gait: 'walk_old', rest: 'idle_lady', arms: 0.6, amp: 0.8, glances: [{ t: -0.6, len: 1.6, yaw: -0.8 }, { t: 1.6, len: 2, yaw: 0.7 }] }, pts: [{ x: 22, z: 388 }, { x: 29, z: 381 }, { x: 29.6, z: 379, stop: 30 }, { x: 30.2, z: 378.6 }], walk: { t0: -2.4, period: 0.72, step: 0.72 } },
   };
   const DODGE = [];      // (the lens's reckoning of who is in its way: at, room, weight)
   const JH = { on: false, jumped: false, s: -1 };      // the jump's hand (the pounce)
@@ -347,10 +347,10 @@ export function buildDining(game, X = {}) {
     for (const a of ACT) { a.h.B.hips.position.x = 0; a.h.B.hips.position.z = 0; if (a.seat) seatHim(a); a.h.root.visible = false; }
     A.elder.act.habit = 'drink'; A.lady.act.habit = 'listen'; A.gent.act.habit = 'talk';
     // the waiter who crosses in front of the hole with the covered dish
-    standHim(A.wCross, V(64, 0, HALL.z0 + 33), -PI / 2, 'tray', { tray: cloche }); A.wCross.act.face = 'travel';
+    { const a = A.wCross; a.act = null; a.st = new Stroller(a.h, { lib: app.motion, gait: 'walk_elegant', seed: a.seed, carry: { hand: 1 }, glances: [{ t: 2.0, len: 0.9, yaw: 0.45, down: 0.1 }] }).route([{ x: 66, z: HALL.z0 + 33 }, { x: 2, z: HALL.z0 + 33 }, { x: -4, z: HALL.z0 + 33.5 }], { t0: -0.6, period: 0.68, step: 0.68 }); }
     // the feet: everyone who is walking about (their walks are functions of the clock: nothing to put back but the plan)
-    for (const w of WK) { w.a.act = null; w.a.pass = true; w.st = w.a.st = new Stroller(w.a.h, { seed: w.a.seed, carry: w.k === 0 ? { hand: -1, glass: true } : null, arms: w.k ? 1 : 0.8, glances: w.k ? [{ t: -3.4, len: 0.9, yaw: 0.6 }, { t: 1.2, len: 0.8, yaw: -0.5 }] : [{ t: -4.6, len: 0.8, yaw: -0.5 }, { t: -2.0, len: 0.7, yaw: 0, down: 0.18 }] }); w.key = ''; printsOf(w, w.hz); }
-    for (const [k, o] of Object.entries(AMB)) { const a = A[k]; a.act = null; a.st = new Stroller(a.h, { seed: a.seed, ...o.opt }).route(o.pts, o.walk); }
+    for (const w of WK) { w.a.act = null; w.a.pass = true; w.st = w.a.st = new Stroller(w.a.h, { lib: app.motion, gait: w.k ? 'walk_a' : 'walk_elegant', rest: w.k ? 'idle_a' : 'idle_lady', seed: w.a.seed, carry: w.k === 0 ? { hand: -1, glass: true } : null, arms: w.k ? 1 : 0.8, glances: w.k ? [{ t: -3.4, len: 0.9, yaw: 0.6 }, { t: 1.2, len: 0.8, yaw: -0.5 }] : [{ t: -4.6, len: 0.8, yaw: -0.5 }, { t: -2.0, len: 0.7, yaw: 0, down: 0.18 }] }); w.key = ''; printsOf(w, w.hz); }
+    for (const [k, o] of Object.entries(AMB)) { const a = A[k]; a.act = null; a.st = new Stroller(a.h, { lib: app.motion, seed: a.seed, ...o.opt }).route(o.pts, o.walk); }
     // the baby: sitting under the table's end, a little to his left, looking up the hall
     { const b = A.baby; newAct(b); b.act.mode = 'idle'; b.act.place(LT.x + 0.7, LT.z0 + 9.7, Math.atan2(-0.7, -4.2)); }      // (v39: in the middle of his way, so that her hand reaches whichever lane he comes down)
     // the uproar's people (v40)
@@ -560,7 +560,7 @@ export function buildDining(game, X = {}) {
       a.h.setLod(!hi); a.h.setShadows(tier !== 'low' && d < 42); a.d = d; for (const m of a.eyes) m.visible = hi || d < 34;
     }
     // ---- 0. the waiter with the covered dish crosses in front of the hole
-    if (A.wCross.on) { const a = A.wCross, tt = c === emerge ? c.t : 2.3 + (S - S_OUT) / SP, x = 60 - 9.2 * tt; a.h.root.position.set(Math.max(4, x), 0, HALL.z0 + 33); cloche.visible = true; a.act.update(dt, {}); }
+    if (A.wCross.on) { const a = A.wCross, tt = c === emerge ? c.t : 2.3 + (S - S_OUT) / SP; a.st.pose(tt, dt, {}); a.st.handPos(cloche.position, 1); cloche.position.y += 0.25; cloche.rotation.set(0, a.h.root.rotation.y, 0); cloche.visible = true; }
     else cloche.visible = false;
     // ---- 1. the feet: everyone walks by the clock of the first footfall (through the cine too: they are already on their way when he looks out)
     const tW = (hz) => (run ? (hz.sHit - S) / c.speed : c === emerge ? (hz.sHit - S_OUT) / SP + (emerge.dur - c.t) : 99);

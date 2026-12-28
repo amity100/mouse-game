@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Hazard } from './hazards.js';
 import { HP } from '../world/human.js';
+import { Mover } from '../world/motion.js';
 import { clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -192,10 +193,14 @@ export class Stomper {
 // Heel first, the weight rolls over the foot, the heel comes up, the toe leaves; the hips ride between the feet and dip as the
 // weight changes legs; the arms swing against the legs (or one carries a glass).
 const TAU = PI * 2, wrapA = (a) => a - TAU * Math.round(a / TAU);
+/** when the feet of a recorded walk come down, one after the other: [[second, side (+1 left)], ...] */
+const fallsOf = (c) => { if (c._falls) return c._falls; const F = []; c.feet.forEach((L, i) => { const round = L[0] <= 0.02 && L[L.length - 1] >= c.dur - 0.03; for (let k = round ? 2 : 0; k < L.length; k += 2) F.push([L[k], i ? -1 : 1]); }); return (c._falls = F.sort((a, b) => a[0] - b[0])); };
 export class Stroller {
   constructor(h, o = {}) {
     this.h = h; this.seed = o.seed ?? 1; this.prints = []; this.carry = o.carry || null; this.arms = o.arms ?? 1; this.amp = o.amp ?? 1; this.lift = o.lift ?? 1; this.sway = o.sway ?? 1;
     this.T = [V(), V()]; this.up = [0, 0]; this.fyaw = [0, 0]; this.k = 0; this.moving = 0; this.glances = o.glances || []; this.headDown = o.headDown ?? 0;
+    // (the body over the planned legs is a recorded one: how he walks, how he stands; which of its strides he begins with)
+    if (o.lib) { this.gait = o.lib.get(o.gait || 'walk_a'); this.rest = o.lib.get(o.rest || 'idle_a'); this.falls = fallsOf(this.gait); this.m = h._worn || (h._worn = new Mover(h, o.lib, { seed: Math.round(this.seed * 7) + 3, rest: this.rest.name, drive: false })); this.m.cut = true; this.list = [[this.gait.name, 0, 1], [this.rest.name, 0, 0]]; this.toes = [0, 0]; this.how = { turn: 0, nod: 0, twist: 0, carry: this.carry ? { side: this.carry.hand > 0 ? 'L' : 'R', kind: this.carry.glass ? 'glass' : 'tray', bob: 0 } : null }; if (this.how.carry) this.m.shape(this.how.carry.side, this.carry.glass ? 'stem' : 'tray'); }
   }
   /** the stride that suits him (world units) */
   get stride() { const D = legDims(this.h); return 0.74 * (D.thigh + D.shin); }
@@ -237,7 +242,14 @@ export class Stroller {
     r.position.set(rx, 0, rz); r.rotation.y = yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
     // ---- the pose over the legs
-    const ph = (A.side > 0 ? PI / 2 : 3 * PI / 2) + PI * v, tt = (o.clock ?? t) + this.seed * 3.1, sn = this.seed;
+    const ph = (A.side > 0 ? PI / 2 : 3 * PI / 2) + PI * v, tt = (o.clock ?? t) + this.seed * 3.1, sn = this.seed, m = this.m; let W = null;
+    if (m) {
+      // the recorded walk at the same moment of the same step (its own footfalls against the planned ones), and how he stands when he stops
+      const F = this.falls, nf = F.length, j = (((late ? n - 2 : k) + (F[0][1] === P[0].side ? 0 : 1)) % nf + nf) % nf, a = F[j][0], b = j + 1 < nf ? F[j + 1][0] : F[0][0] + this.gait.dur, L = this.list, H = this.how; let turn = 0.06 * noise1(tt * 0.31 + sn), nod = this.headDown;
+      L[0][1] = a + (b - a) * (late ? 1 : v) - 0.05; L[0][2] = mv; L[1][1] = tt * (0.94 + 0.12 * (sn % 1)); L[1][2] = 1 - mv;
+      for (const g of this.glances) { const gk = ease((t - g.t) / 0.3) * (1 - ease((t - g.t - g.len) / 0.35)); turn += g.yaw * gk; nod += (g.down || 0) * gk; }
+      H.turn = turn; H.nod = nod; if (H.carry) H.carry.bob = 0.09 * Math.sin(2 * ph) * mv + 0.05 * noise1(tt * 0.7 + 9); m.lookAt(o.look || null, o.lookK ?? 1); W = m.wear(dt, L, H);
+    } else {
     HP.stand(p, tt, 1); const yStand = p.y;
     if (mv > 0.01) { const w = this._w || (this._w = {}); for (const key in p) w[key] = p[key]; HP.walk(w, ph, 0.62 * this.amp, this.arms); for (const key in p) if (typeof p[key] === 'number' && typeof w[key] === 'number') p[key] = lerp(p[key], w[key], mv); }
     p.y = lerp(yStand, -0.1 - 0.3 * this.sway * Math.cos(PI * v) ** 2, mv); p.lean = lerp(p.lean, 0.045, mv); p.headP += 0.02 * mv + this.headDown;
@@ -249,7 +261,7 @@ export class Stroller {
     if (o.look) {
       const dx = o.look.x - rx, dz = o.look.z - rz, fwd = dx * fx + dz * fz, sd = dx * lx + dz * lz, lk = o.lookK ?? 1, ang = clamp(Math.atan2(sd, Math.max(0.5, fwd)), -1.1, 1.1) * lk, dn = clamp(Math.atan2(15 * s - (o.look.y || 0), Math.hypot(fwd, sd) + 0.1), 0, 1.1) * lk;
       p.headY += ang * 0.65; p.twist += ang * 0.25; p.headP += dn * 0.6; p.bend += dn * 0.1;
-    }
+    } }
     // ---- the feet
     const sd = A.side, iS = sd > 0 ? 0 : 1, iF = 1 - iS, TS = this.T[iS], TF = this.T[iF];
     // the one that carries him: heel first, flat, and the heel up again as the body goes on over it
@@ -267,6 +279,14 @@ export class Stroller {
     }
     this.fyaw[iS] = A.yaw; this.up[iS] = TS.y - D.ank; this.up[iF] = TF.y - D.ank;
     // ---- the hips: over the foot that carries him, and no higher than both legs can reach
+    if (W) {
+      // (the recorded hips turn and tip as he walks: where each leg hangs from them now decides how high they can be)
+      const O = m.off, w3 = this.w3 || (this.w3 = V()), X = W.p[0], Z3 = 0.25 * mv + clamp(W.p[2], -0.5, 0.5) * (1 - mv); let top = 1e9; _q.set(W.q[0], W.q[1], W.q[2], W.q[3]);
+      for (const [T, i] of [[TS, iS], [TF, iF]]) { const b = (i ? 16 : 13) * 3; w3.set(O[b], O[b + 1], O[b + 2]).applyQuaternion(_q); const jx = X + w3.x, jz = Z3 + w3.z, d = Math.hypot(T.x - rx - (lx * jx + fx * jz) * s, T.z - rz - (lz * jx + fz * jz) * s), L = 0.994 * Ltot; top = Math.min(top, (T.y + Math.sqrt(Math.max(0.01, L * L - d * d))) / s - w3.y); }
+      const y = lerp(W.p[1], h.HIP - 0.1 - 0.3 * this.sway * Math.cos(PI * v) ** 2, mv); W.p[0] = X; W.p[1] = Math.min(y, top); W.p[2] = Z3; this.dip = top - h.HIP; this.toes[iS] = toeS; this.toes[iF] = toeF * (this.up[iF] > 1 * s ? 0.35 : 1);
+      m.worn(dt, this.toes); r.updateWorldMatrix(true, false); _t2.set(fx, 0.1, fz); legIK(h, sd, TS, _t2, this.fyaw[iS], toeS); legIK(h, -sd, TF, _t2, this.fyaw[iF], toeF);
+      return this;
+    }
     const hb = h.B.hips, shift = sd * 0.42 * s * Math.sin(PI * v) * mv * this.sway, lead = 0.25 * s * mv; hb.position.x = shift / s; hb.position.z = lead / s;
     const hipY0 = (h.HIP + h.B.hipL.position.y) * s; let top = 1e9;
     for (const [T, sgn] of [[TS, sd], [TF, -sd]]) { const jx = rx + lx * (sgn * D.hipX + shift) + fx * lead, jz = rz + lz * (sgn * D.hipX + shift) + fz * lead, d = Math.hypot(T.x - jx, T.z - jz), L = 0.992 * Ltot; top = Math.min(top, T.y + Math.sqrt(Math.max(0.01, L * L - d * d))); }

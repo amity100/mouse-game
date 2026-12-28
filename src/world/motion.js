@@ -81,7 +81,10 @@ const mainMark = (c) => { for (const n of ['hit', 'release', 'grab', 'land', 'pe
 export const HANDS = {
   relax: [0.34, 0.5, 0.32, 0.48, 0.3, 0.2, 0.36, 0.3], open: [-0.12, 0.05, 0.04, 0.95, 0.03, -0.14, 0.04, 1], flat: [0.05, 0.08, 0.12, 0.5, 0.08, 0.03, 0.07, 0.55], fist: [1.42, 1.75, 0.85, 0.12, 0.9, 1.4, 1.75, 0],
   grip: [1.2, 1.45, 0.68, 0.25, 0.75, 1.12, 1.35, 0.05], cup: [0.72, 0.95, 0.62, 0.5, 0.35, 0.62, 0.85, 0.2], pinch: [0.42, 0.62, 0.72, 0.35, 0.5, 0.85, 0.75, 0.3], point: [1.3, 1.6, 0.62, 0.2, 0.75, 0.0, 0.06, 0.1], claw: [0.24, 0.95, 0.15, 0.85, 0.5, 0.14, 0.9, 1], spoon: [0.95, 1.2, 0.75, 0.22, 0.6, 0.78, 0.95, 0.1],
+  stem: [0.95, 1.2, 0.61, 0.26, 0.64, 0.72, 0.92, 0], tray: [0.1, 0.3, 0.1, 0.75, 0.12, 0.06, 0.28, 0.9],
 };
+/** how somebody carries a thing while he walks: the wrist from the shoulder (out, up, ahead), the elbow from the shoulder (out, up, ahead), the way the fingers point (from straight ahead outwards), for a glass how far the fingers dip */
+const CARRY = { tray: [1.9, -2.3, 3.5, 1.3, -4.7, -0.7, 0.3], glass: [0.5, -4.2, 4.5, 1.1, -4.8, -0.9, -0.35, 0.1] };
 const SHAPES = Object.keys(HANDS), SHAPE = Object.fromEntries(SHAPES.map((k, i) => [k, i])), SH_A = SHAPES.map((k) => HANDS[k]);
 
 // ------------------------------------------------------------------------------------------------ measuring a body
@@ -130,7 +133,7 @@ export class Mover {
     this.gripNow = [f64(8), f64(8)]; this.hands = { L: null, R: null }; for (let s = 0; s < 2; s++) this.gripNow[s].set(SH_A[0]);
     this.goal = [0, 1].map(() => ({ at: null, w: 0, want: 0, rate: 8, q: null, out: 0, wrist: false })); this.tool = null; this.level = [0, 0]; this.apron = f64(4); this.belly = f64(2); this.hair = f64(4); this.lastV = f64(6); this.hasV = false;
     this.blow = null; this.strike = 0; this.strikeS = 1; this.wp = f64(3); this.wp2 = f64(3); this.sq2 = f64(4); this.tipT = f64(3); this.want = f64(4); this.kick = f64(3); this.kickS = -1; this.kickW = 0; this.kickT = null; this.sq = f64(4); this.way = null; this.turn = null; this.seat = f64(2); this.seatT = null; this.queue = []; this.free = false; this.placed = false; this.moved = false; this.acc = 0;
-    this.crowd = false; this.ck = { on: false, t: 0, A: new Float32Array(NB * 4 + 6), B: new Float32Array(NB * 4 + 6) };
+    this.carry = null; this.crowd = false; this.ck = { on: false, t: 0, A: new Float32Array(NB * 4 + 6), B: new Float32Array(NB * 4 + 6) };
     const r = human.root; this.x = r.position.x; this.y = r.position.y; this.z = r.position.z; this.yaw = r.rotation.y; this._seen();
   }
 
@@ -283,6 +286,39 @@ export class Mover {
   toWorld(x, y, z, out) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), k = this.s; return out.set(this.x + (x * c + z * s) * k, this.y + y * k, this.z + (-x * s + z * c) * k); }
   /** gives the bones back to human.apply over `fade` seconds (keep calling update; `released` tells when it is done; the next play() takes over again) */
   release(fade = 0.3) { this.takeBy = -1 / Math.max(0.01, fade); }
+
+  // -------------------------------------------------------------------------------------------------------------- a recorded body over somebody else's legs
+  /**
+   * For people whose place and feet are planned to the second by the game (the walks in the hall: a footfall there is a threat that lands on a spot at a moment). The caller moves human.root and
+   * puts the feet down himself; wear() lays the recorded trunk, head and arms over that, as a function of the clips' seconds only (so a rewind costs nothing); then the caller says where the hips are
+   * (pose.p, in his own frame) and worn() puts it all on the bones - and after it the caller's legs.
+   * list: [[clip, second, weight], ...]; o: turn (his head to the side), nod (down), twist (the chest goes along), carry ({ side: 'L' | 'R', kind: 'tray' | 'glass', bob })
+   */
+  wear(dt, list, o = {}) {
+    const r = this.h.root, P = this.o; dt = clamp(dt || 0, 0, 0.1); this.s = r.scale.x; if (!this.own) this._grab(); const far = Math.hypot(r.position.x - this.x, r.position.z - this.z) > 6 * this.s;
+    this.x = r.position.x; this.y = r.position.y; this.z = r.position.z; this.yaw = r.rotation.y; this._seen(); this.time += dt; if (dt > 0) this.dt = dt; if (far || !this.moved) { this.cut = true; for (const S of [this.gaze.s, this.leadS, this.leanS, this.apron, this.hair]) S.fill(0); }
+    const W = this.worn4 || (this.worn4 = {}); let sum = 0, top = -1;
+    for (const [name, at, w] of list) {
+      if (w <= 0.001) continue; const t = W[name] || (W[name] = this._track(this._clip(name), { at: 0 })), A = sum > 0 ? this.tA : P; t.t = t.clip.wrap(at); this._sample(t, t.t, A);
+      if (sum > 0) { const k = w / (sum + w); for (let b = 0; b < NB; b++) qto(P.q, b * 4, A.q, b * 4, k); for (let c = 0; c < 3; c++) P.p[c] += (A.p[c] - P.p[c]) * k; } sum += w; if (w > top) { top = w; this.base = t; }
+    }
+    const q = P.q, y = o.turn || 0, tw = o.twist || 0, v = this.v; let n = o.nod || 0; this._life(P, dt);
+    // (a recorded walker looks at whatever there was in his hall: most of that is taken out again, he looks where he is going - a little down)
+    this._fk(P, 0, 5); rot(v, 0, this.Q, HEAD * 4, 0, 0, 1); n += (Math.asin(clamp(v[1], -1, 1)) - (o.level ?? -0.07)) * (o.calm ?? 0.8);
+    { pre(q, SPINE * 4, n * 0.08, y * 0.1 + tw * 0.45, 0); pre(q, CHEST * 4, n * 0.12, y * 0.16 + tw * 0.55, 0); pre(q, NECK * 4, n * 0.32, y * 0.36, 0); pre(q, HEAD * 4, n * 0.48, y * 0.46, -y * 0.07); }
+    this._gaze(P, dt); this.carry = o.carry || null; return P;
+  }
+  /** the arm that carries something: held off the body, the thing level, whatever the walk does under it (the hand goes with the shoulder, not with every turn of the chest). Returns the side */
+  _carry(C) {
+    const s = C.side === 'L' ? 0 : 1, g = SGN[s], P = this.P, W = this.W, E = this.E, big = this.big, j = s * 3, S = SH[s] * 3, T = C.kind === 'tray', K = C.at || CARRY[C.kind], f = K[6] * g, c = Math.cos(f), n = Math.sin(f);
+    W[j] = P[S] + g * K[0] * big; W[j + 1] = P[S + 1] + (K[1] + (C.bob || 0)) * big; W[j + 2] = P[S + 2] * 0.6 + K[2] * big; E[j] = P[S] + g * K[3] * big; E[j + 1] = P[S + 1] + K[4] * big; E[j + 2] = P[S + 2] + K[5] * big;
+    if (T) qaxes(this.Q, HAND[s] * 4, -n, 0, -c, 0, 1, 0); else { const d = Math.sin(K[7]), e = Math.cos(K[7]); qaxes(this.Q, HAND[s] * 4, -n * e, d, -c * e, -g * c, 0, g * n); }      // (a tray: the palm up. A glass: the thumb up, the palm to the middle)
+    return s;
+  }
+  /** ... and onto the bones; toes: how far each heel is up (radians) */
+  worn(dt, toes) {
+    const o = this.o; dt = clamp(dt || 0, 0, 0.1); this._fk(o, 0, 13); this._arms(o, dt); this._write(o, dt); if (toes) for (let s = 0; s < 2; s++) if (this.toe[s]) this.toe[s].rotation.x = -clamp(toes[s], 0, 0.9); this.cut = false; this.moved = true; this._seen();
+  }
   get released() { return !this.own; }
 
   // ============================================================================================================== every frame
@@ -614,6 +650,7 @@ export class Mover {
       }
       if (this.level[s] > 0) { this._level(s, this.level[s]); dirty |= 1 << s; }
     }
+    if (this.carry) dirty |= 1 << this._carry(this.carry);
     const main = T && T.m === 0 ? 0 : 1;
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? main : 1 - main; if (i === 1 && T && T.w > 0) { const m = HAND[T.m], w = smooth(T.w); if (T.q) { v[12] = T.q.x; v[13] = T.q.y; v[14] = T.q.z; v[15] = T.q.w; qmul(q4, 0, Q, m * 4, v, 12); qto(Q, HAND[s] * 4, q4, 0, w); } rot(v, 0, Q, m * 4, T.at[0], T.at[1], T.at[2]); rot(v, 3, Q, HAND[s] * 4, this.palm[0], this.palm[1], this.palm[2]); for (let c = 0; c < 3; c++) W[s * 3 + c] += (P[m * 3 + c] + v[c] - v[3 + c] - W[s * 3 + c]) * w; dirty |= 1 << s; exact |= 1 << s; }
