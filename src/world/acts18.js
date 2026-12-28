@@ -169,6 +169,8 @@ export class BabyActor {
     this.tiltHabit = R.range(-0.12, 0.12);           // the side her head likes
     this.kLag = R.range(0.03, 0.09);                 // the knee comes a little after its hand
     this.ph = 0; this.v = 0; this.vTarget = 0; this.yawV = 0; this.boost = 0; this.act = null; this.queue = []; this.cool = R.range(1, 2.5); this.missed = 0;
+    this.vMax = 1e9;                                 // the fastest she ever goes, lurches and all
+    this.shy = null;                                 // the one she runs after (his place, read live): her hands come down beside him, never on him
     this.hipZ = 0; this.hipY = null; this.hipYv = 0; this.eyeOn = V(0, 1, 6); this.headQ = null; this.face = { mouth: 0.1, eye: 1.1, brow: -0.2 };
     // hands and knees: off = when in the cycle it is in the air; home = where it wants to be (root space, units of her scale)
     const mk = (kind, side, off, home) => ({ kind, side, off, home, lock: V(), from: V(), cur: V(), to: V(), up: false, u: 1, lift: 0, jx: 0, jz: 0, w: 1 });
@@ -187,6 +189,14 @@ export class BabyActor {
   _home(l, out, lead = 0, jx = 0, jz = 0) {
     const r = this.h.root, s = this.s, c = Math.cos(r.rotation.y), sn = Math.sin(r.rotation.y), x = (l.home[0] + jx) * s, z = (l.home[2] + jz) * s + lead;
     return out.set(r.position.x + x * c + z * sn, l.kind === 'hand' ? 0 : this.kneeY, r.position.z - x * sn + z * c);
+  }
+  /** a hand that would come down on the one she is after goes to its own side of him - or, where her arm does not reach so far, short of him */
+  _aside(l, out) {
+    const q = this.shy, r = this.h.root, s = this.s, c = Math.cos(r.rotation.y), sn = Math.sin(r.rotation.y), dx = q.x - r.position.x, dz = q.z - r.position.z, rx = dx * c - dz * sn, rz = dx * sn + dz * c;
+    if (rz < 0.3 * s || rz > 7.4 * s) return;
+    const px = out.x - r.position.x, pz = out.z - r.position.z, hx = px * c - pz * sn, room = 1.65 * s, beside = l.side * rx + room, x = l.side * hx;
+    if (x >= beside || x <= beside - 2 * room) return;
+    const d = l.side * (beside <= 2.85 * s ? beside : beside - 2 * room) - hx; out.x += d * c; out.z -= d * sn;
   }
   _queue(a) { if (this.queue.length < 2) this.queue.push(a); return a.len; }
   grab(both = false, hand = 0) { return this._queue({ type: 'grab', both, hand, len: both ? 1.0 : 0.85, t: 0 }); }
@@ -228,7 +238,10 @@ export class BabyActor {
       if (a.type === 'grab') {
         // back a little as the hand comes up ... the whole of her thrown forward after it ... down on it, and held there
         moving = false; const tu = a.t, wind = ease(tu / 0.16), go = ease((tu - 0.16) / 0.11), rec = ease((tu - (a.len - 0.3)) / 0.3);
-        hipZ = (-0.35 * wind + 1.5 * go) * (1 - rec) * s; lean += (-0.1 * wind + 0.28 * go) * (1 - rec); bend += 0.2 * go * (1 - rec);
+        // (she throws herself only as far as the thing is away: what lies right under her chin she takes with her arm alone, her head stays up over it)
+        const g0 = a.hands[0]; if (g0.spot && tu < 0.18) a.far = clamp(((g0.spot.x - r.position.x) * Math.sin(yaw0) + (g0.spot.z - r.position.z) * Math.cos(yaw0) - 3.4 * s) / (2.6 * s), 0.12, 1);
+        const thr = go * (a.far ?? 1);
+        hipZ = (-0.35 * wind + 1.5 * thr) * (1 - rec) * s; lean += (-0.1 * wind + 0.28 * thr) * (1 - rec); bend += 0.2 * thr * (1 - rec);
         mouth = lerp(mouth, 0.75, wind * (1 - rec)); eye = lerp(eye, 1.45, wind * (1 - rec)); brow = -0.6;
         for (const g of a.hands) {
           const tt = tu - g.delay, l = g.limb;
@@ -309,7 +322,7 @@ export class BabyActor {
     this.busy = !!this.act || this.queue.length > 0;
     // ---- over the floor: she turns towards it as she goes (a baby does not turn on the spot: she crawls round)
     const near = this.mode === 'chase' || this.mode === 'crawl' ? smooth((fwdD - 2.6 * s) / (2.5 * s)) : 0;
-    this.vTarget = moving ? spd * Math.max(near, Math.abs(off) > 0.6 ? 0.45 : 0) + spd * this.boost : spd * this.boost;
+    this.vTarget = Math.min(this.vMax, moving ? spd * Math.max(near, Math.abs(off) > 0.6 ? 0.45 : 0) + spd * this.boost : spd * this.boost);
     this.v += (this.vTarget - this.v) * (1 - Math.exp(-(this.vTarget > this.v ? 7 : 11) * dt));
     const turn = clamp(off * 3.2, -2.4, 2.4) * clamp(this.v / 3, 0, 1) * (moving || this.boost > 0 ? 1 : 0);
     this.yawV += (turn - this.yawV) * (1 - Math.exp(-8 * dt)); r.rotation.y += this.yawV * dt;
@@ -329,7 +342,7 @@ export class BabyActor {
       const u = frac(this.ph - l.off);
       if (!l.up && u < swing && adv > 0) { l.up = true; l.from.copy(l.cur); l.jx = R.range(-0.14, 0.14) * this.wob; l.jz = R.range(-0.12, 0.12); }
       if (l.up) {
-        const e = clamp(u / swing); this._home(l, l.to, lead, l.jx, l.jz);
+        const e = clamp(u / swing); this._home(l, l.to, lead, l.jx, l.jz); if (this.shy && l.kind === 'hand') this._aside(l, l.to);
         if (u >= swing || e >= 1) { l.up = false; l.lock.copy(l.to); l.cur.copy(l.to); l.lift = 0; this._ev(l.kind, l.lock); }
         else { const ee = e * e * (3 - 2 * e); l.cur.lerpVectors(l.from, l.to, ee); l.lift = Math.sin(PI * e); l.cur.y += (l.kind === 'hand' ? 0.75 : 0.22) * s * l.lift; }
       } else { l.cur.copy(l.lock); l.lift = 0;
@@ -391,7 +404,8 @@ export class BabyActor {
       if (wIK > 0.001) {
         const out = 0.42 + 0.25 * up; _t2.set(fx * Math.cos(sd * out) + fz * Math.sin(sd * out), 0, fz * Math.cos(sd * out) - fx * Math.sin(sd * out));       // the fingers' way
         _t.set(tx - _t2.x * 0.3 * s, ty + this.wristY + 0.25 * s * up, tz - _t2.z * 0.3 * s);
-        _t4.set(-fx * 1.0 + _t3.x * sd * -(0.55 + 1.6 * plopK), 0.25, -fz * 1.0 + _t3.z * sd * -(0.55 + 1.6 * plopK));     // (her left is -x of _t3... see below)
+        wpos(h.j.arms[i].sh, _p); const low = clamp((2.6 - _p.y / s) / 1.2);                      // (down on her chest the elbows stand up and out, as in a push-up: never under the floor)
+        _t4.set(-fx * (1 - 0.6 * low) + _t3.x * sd * -(0.55 + 1.6 * plopK + 0.5 * low), 0.25 + 1.3 * low, -fz * (1 - 0.6 * low) + _t3.z * sd * -(0.55 + 1.6 * plopK + 0.5 * low));     // (her left is -x of _t3... see below)
         armIK(h, sd, _t, _t4, wIK);
         _t4.set(0, -1, 0).addScaledVector(_t2, -0.5 * up).normalize(); _t2.y = -0.55 * up; handAim(h, sd, _t2, _t4, wIK);
       } else handRest(h, sd);

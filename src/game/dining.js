@@ -477,7 +477,7 @@ export function buildDining(game, X = {}) {
 
   // ================================================================== the baby's chase
   /** after the cut under the table: she has turned and is after him (the cut hides the turn) */
-  function turnBaby(s) { const b = A.baby, f = PATH.at(s, _f); b.act.mode = 'crawl'; b.act.place(LT.x + 0.9, f.z - 7.5, 0); BB.turned = true; }
+  function turnBaby(s) { const b = A.baby, f = PATH.at(s, _f); b.act.mode = 'crawl'; b.act.vMax = 30; b.act.shy = mouse.root.position; b.act.place(LT.x + 0.9, f.z - 7.5, 0); BB.turned = true; }
   const _car = V();
   function babyFrame(g, c, dt, S) {
     const b = A.baby, ba = b.act, r = b.h.root, rat = mouse.root.position;
@@ -502,7 +502,7 @@ export function buildDining(game, X = {}) {
           if (tti <= POUNCE_T + POUNCE_PRE + 0.02 && !hz.fired && tti > 0.1) { hz.fired = true; ba.pounce(W(PN.sHit, 0, _v), 1.1, mouse.root.position, c.speed, Math.max(0, tti - POUNCE_T)); BB.haz = hz; }
         } else {
           if (tti <= 1.0 && !hz.told) { hz.told = true; ba.lurch(); sfx(hz.id === 'grab3' ? 'babyBaba' : 'babySqueal', 1); }
-          if (tti <= 1.0) want = lerp(7.6, 4.2, smooth((1.0 - tti) / 0.62));
+          if (tti <= 1.0) want = lerp(7.6, 4.7, smooth((1.0 - tti) / 0.62));
           if (tti <= 0.3 && !hz.fired && hz.spot) { hz.fired = true; ba.grab(false, 0); BB.haz = hz; }
         }
       }
@@ -512,7 +512,7 @@ export function buildDining(game, X = {}) {
       if (done && !F.plop) { F.plop = true; if (!PN.fired) ba.plop(1.4); ba.giggle(2.4); }
       ba.speed = done && !out2 ? 0 : out2 ? (S > S_T1 + 30 ? 8 : 0) : clamp(c.speed + 6.5 * (gap - want), 1.5, 26);
       if (out2 && r.position.z > LT.z1 + 4 && !F.sat) { F.sat = true; ba.mode = 'idle'; ba.giggle(3.2); }
-      _car.set(lerp(LT.x, rat.x, 0.75), 0, Math.max(rat.z, r.position.z + 6) + 6); target = _car;
+      _car.set(lerp(LT.x, rat.x, 0.85), 0, Math.max(rat.z, r.position.z + 6) + 6); target = _car;
       if (hz && hz !== PN && hz.fired && hz.spot && tti > -0.12) target = hz.spot;
     }
     ba.update(dt, target);
