@@ -169,7 +169,7 @@ export class UI {
   fingerOff() { if (this.fingerEl) { this.fingerEl.classList.remove('on'); this.fingerEl.style.opacity = ''; } this.fingerDir = null; this.fingerU = 0; }
 
   /** comic speech bubble at a screen position (0..1). Returns the element. */
-  bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null } = {}) {
+  bubble(text, x, y, { life = 1.3, size = 1, kind = 'shout', tilt = null, pin = false } = {}) {      // (pin: exactly there - a shot whose empty sky is known)
     const b = el('div', `bubble ${kind}`, `<span>${text}</span>`);
     b.style.setProperty('--s', size); b.style.setProperty('--r', (tilt ?? (Math.random() * 14 - 7)) + 'deg');
     this.bubbles.append(b); { const up = this.live.filter((r) => !r.out); for (let i = 0; i <= up.length - 2; i++) up[i].t = Math.max(up[i].t, up[i].life); }          // two voices at a time are a conversation, four are a wall of text
@@ -184,8 +184,8 @@ export class UI {
       py = o.box.y + (o.box.h + bh) / 2 + 4; if (py > H - bh / 2 - m) { py = cl(o.box.y - (o.box.h + bh) / 2 - 4, top + bh / 2, H - bh / 2 - m); break; }
     }
     // ...and never over a face, or over the hero: beside the head, above it or under it, whichever is nearest to where it was wanted
-    const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh }, W, H, top, cl, vx: 0, vy: 0 };
-    if (this.free(rec, px, py, px, py)) { px = rec.tx; py = rec.ty; } rec.box.x = px; rec.box.y = py; rec.tx = px; rec.ty = py;
+    const rec = { el: b, life, t: 0, box: { x: px, y: py, w: bw, h: bh }, W, H, top, cl, vx: 0, vy: 0, pin };
+    if (!pin && this.free(rec, px, py, px, py)) { px = rec.tx; py = rec.ty; } rec.box.x = px; rec.box.y = py; rec.tx = px; rec.ty = py;
     b.style.left = px + 'px'; b.style.top = py + 'px';
     this.live.push(rec);
     return rec;
@@ -217,7 +217,7 @@ export class UI {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const r = this.live[i]; r.t += dt;
       // people move on while the words are still up: whoever's face comes under them makes them slide aside (softly, and only when it is really covered; at once in their first moment and after a cut)
-      if (!r.out && r.box && r.W && dt > 0) {
+      if (!r.out && r.box && r.W && dt > 0 && !r.pin) {
         now = now || this.heads(r.W, r.H, dt); if (this.free(r, r.tx, r.ty, r.box.x, r.box.y, 6, now)) r.on = true;
         if (r.on) { if (r.t < 0.07 || now.cut) { r.box.x = r.tx; r.box.y = r.ty; r.vx = r.vy = 0; } else { const k = 210, c = 27, h = Math.min(dt, 0.033); r.vx += ((r.tx - r.box.x) * k - r.vx * c) * h; r.vy += ((r.ty - r.box.y) * k - r.vy * c) * h; r.box.x += r.vx * h; r.box.y += r.vy * h; } r.el.style.left = r.box.x.toFixed(1) + 'px'; r.el.style.top = r.box.y.toFixed(1) + 'px'; }
       }

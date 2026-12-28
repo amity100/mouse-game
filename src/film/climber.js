@@ -4,7 +4,7 @@
 // the other one is hitched up with its knee, the shoulder of the arm that reaches goes up ahead of it -; and hanging by his hands he is a weight on a string: left behind when they set off, swinging
 // through when they stop, dropping towards the hand that still holds each time the other lets go. His head stays on the rat whatever the rest of him does.
 import { clamp, lerp, smooth } from '../engine/util.js';
-import { Mover, MASKS, qmul, qimul, irot, pre } from '../world/motion.js';
+import { Mover, MASKS, qmul, qimul, rot, irot, pre } from '../world/motion.js';
 import { PARENT } from '../world/motionlib.js';
 
 const PI = Math.PI, RAD = PI / 180, UP = MASKS.upper, HIPS = 0, SPINE = 1, CHEST = 2, NECK = 3, HEAD = 4, HIP = [13, 16], KNEE = [14, 17];
@@ -49,10 +49,10 @@ export function buildClimber(game, h) {
     const G = 140, LB = 17, one = W.one || 0, gx = W.ax * by * 1.3, gz = W.az * by * 1.3, w2 = Math.sqrt(G / LB), H = W.hand, son = H[0][3] + H[1][3] || 1, mx = (H[0][0] * H[0][3] + H[1][0] * H[1][3]) / son, off = (H[1][3] - H[0][3]) * by * (1 - one);      // (off: +1 only the right holds, the left one reaches; -1 the other way)
     const s0 = spring(S, 0, 0, w2, 0.16, dt, -gx / LB), f0 = spring(S, 2, 0, w2, 0.2, dt, gz / LB), s1 = spring(S, 4, s0, 4.1, 0.22, dt, -gx / LB), f1 = spring(S, 6, f0, 4.1, 0.25, dt, gz / LB), tx = spring(S, 8, clamp(mx, -4, 4) * 0.42 * by, 13, 0.55, dt), rl = spring(S, 10, off, 13, 0.6, dt);
     if (by > 0.001) {
-      const cx = (H[0][0] + H[1][0]) / 2, cy = Math.max(H[0][1], H[1][1]), cz = (H[0][2] + H[1][2]) / 2, sd = clamp(s0 * by, -0.42, 0.42), fa = clamp(f0 * by, -W.room, 0.4);
+      const cx = (H[0][0] + H[1][0]) / 2, cy = Math.max(H[0][1], H[1][1]), cz = (H[0][2] + H[1][2]) / 2, sd = clamp(s0 * by, -(W.roomR ?? 0.42), 0.42), fa = clamp(f0 * by, -W.room, 0.4);
       q[0] = P.p[0] - cx; q[1] = P.p[1] - cy; q[2] = P.p[2] - cz; const l = q[1]; P.p[0] += -Math.sin(sd) * l + tx; P.p[1] += (Math.cos(sd) * Math.cos(fa) - 1) * l - 0.5 * Math.abs(rl) * big + (0.5 * W.haul - 1.3 * W.slam) * big; P.p[2] += Math.sin(fa) * l;
       const R = 1 / RAD; trunk(P, fa * R + 2 * W.slam, 6 * rl, sd * R - 5 * rl + 7 * one, fa * R + 13 * W.slam - 8 * W.haul, -11 * rl + (-12 * W.haul + 14 * W.slam) + (W.wring || 0), sd * R * 0.8 + 10 * rl + (10 * W.haul - 8 * W.slam) + 17 * one);      // (one: by his left hand alone, all his weight on that shoulder)
-      const lx = clamp((s1 - s0) * by, -0.4, 0.4), lz = clamp((f1 - f0) * by, -0.5, 0.6), up = 0.75 * W.haul - 0.25 * W.slam;      // (hauling at the cable he draws his knees up; bringing it down he kicks)
+      const lx = clamp((s1 - s0) * by, -(W.roomR ?? 0.4), 0.4), lz = clamp((f1 - f0) * by, -0.5, 0.6), up = 0.75 * W.haul - 0.25 * W.slam;      // (hauling at the cable he draws his knees up; bringing it down he kicks)
       for (let i = 0; i < 2; i++) { turn(P, HIP[i], lz - up * (i ? 1.15 : 0.85), 0, lx); if (up > 0) turn(P, KNEE[i], up * 1.5, 0, 0); }
     }
     if (W.tuck > 0.001) for (let i = 0; i < 2; i++) { turn(P, HIP[i], -(i ? 1.75 : 1.95) * W.tuck, 0, (i ? -0.16 : 0.16) * W.tuck); turn(P, KNEE[i], (i ? 1.9 : 1.75) * W.tuck, 0, 0); }
@@ -63,9 +63,11 @@ export function buildClimber(game, h) {
    * W: d (how far he has run), low (0..1: how much of that), up, left, ex, ey (his face, as on the wall)
    */
   const lib = game.app.motion, J = lib.get('jog_b'), C = lib.get('chase_low'), RL = [['jog_b', 0, 1], ['chase_low', 0, 0, UP]];
-  const run = (dt, W) => {
+  const TOES = [0, 0], run = (dt, W) => {
     let u = (W.d / (J.speed * J.dur)) % 1; if (u < 0) u += 1; RL[0][1] = u * J.dur; RL[1][1] = ((u + 0.375) % 1) * C.dur; RL[1][2] = W.low;      // (.375: there the same foot is down in both)
-    const P = m.wear(dt, RL, O); face(P, W.up, W.left, 0, dt); eyes(W.ex, W.ey); m.worn(dt); fresh = false;
+    const P = m.wear(dt, RL, O); face(P, W.up, W.left, 0, dt); eyes(W.ex, W.ey);
+    m._fk(P, 0, 19); for (let i = 0; i < 2; i++) { const b = (i ? 18 : 15), y = m.P[b * 3 + 1]; rot(q, 0, m.Q, b * 4, 0, 0, 1); TOES[i] = Math.max(0, Math.asin(clamp(-q[1], -1, 1))) * (1 - 0.6 * smooth((y - 4.2) / 3)); }      // (the heel up, the toes flat on the ground)
+    m.worn(dt, TOES); fresh = false;
   };
   /** thrown after the rat, over nothing: k: 0 (off his feet) .. 1 (flat out), fall: 0..1 (dropping: upright again, his legs going), t: his clock */
   const DL = [['dive', 0, 1], ['hang_a', 0, 0]];
