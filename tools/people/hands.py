@@ -50,13 +50,13 @@ def ball(p, c, r, R=None):
 
 
 #           along the finger: 0 the knuckle, 1 and 2 the joints, 3 the tip      half width | towards the palm | towards the back
-PROFILE = np.array([(-.4, .98, .98, .98), (0, 1.02, 1.04, 1.06), (.32, 1.01, 1.07, .98), (.62, 1.0, 1.05, .93), (.88, 1.00, .98, .95), (1, 1.00, .92, .97), (1.14, .99, .95, .94), (1.45, .97, 1.00, .87), (1.82, .955, .94, .85), (2, .95, .88, .85), (2.16, .945, .93, .83), (2.5, .965, 1.02, .77), (3, .95, .97, .70)])
-THUMBP = np.array([(-.4, 1.15, 1.10, 1.05), (0, 1.15, 1.15, 1.05), (.45, 1.08, 1.12, 1.00), (.85, 1.0, 1.02, 1.00), (1, .99, .99, 1.00), (1.4, .95, .99, .91), (1.82, .98, .95, .89), (2, 1.00, .90, .89), (2.18, 1.03, .95, .84), (2.5, 1.12, 1.04, .75), (3, 1.05, .96, .66)])
+PROFILE = np.array([(-.4, .98, .98, .98), (0, 1.02, 1.04, 1.06), (.32, 1.01, 1.07, .98), (.62, 1.0, 1.05, .93), (.88, 1.00, .98, .95), (1, 1.00, .92, .97), (1.14, .99, .95, .94), (1.45, .97, 1.00, .87), (1.82, .955, .95, .85), (2, .95, .915, .85), (2.16, .945, .94, .83), (2.42, .945, .985, .775), (2.7, .90, .93, .70), (3, .84, .84, .62)])
+THUMBP = np.array([(-.4, 1.15, 1.10, 1.05), (0, 1.15, 1.15, 1.05), (.45, 1.08, 1.12, 1.00), (.85, 1.0, 1.02, 1.00), (1, .99, .99, 1.00), (1.4, .95, .99, .91), (1.82, .98, .96, .89), (2, 1.00, .925, .89), (2.18, 1.03, .96, .84), (2.42, 1.07, 1.01, .765), (2.7, 1.02, .95, .69), (3, .94, .85, .60)])
 PLUMPP = np.array([(-.4, 1.08, 1.08, 1.05), (0, 1.12, 1.14, 1.05), (.5, 1.16, 1.20, 1.02), (.9, 1.04, 1.0, .98), (1, 1.00, .90, .97), (1.12, 1.02, .98, .95), (1.5, 1.02, 1.05, .90), (1.85, .95, .93, .86), (2, .93, .85, .84), (2.5, .88, .90, .74), (3, .74, .74, .60)])
 
 
-def tube(p, f, prof, pw=2.35, cap=.90):
-    """a finger: its cross section between a circle and a rounded square, its end round and blunt"""
+def tube(p, f, prof, pw=2.35, cap=1.42):
+    """a finger: its cross section between a circle and a rounded square; its last cushion narrows softly to a round, blunt end (never a ball on a stalk)"""
     q = (p - f['o']) @ f['R']; s = -q[..., 1]; L = f['L']; st = np.concatenate([[0], np.cumsum(L)]); hw = f['hw']; r = cap * hw * prof[-1, 1]; end = st[3] - r
     u = np.interp(np.minimum(s, end), [-.4 * L[0], *st], [-.4, 0, 1, 2, 3]); w, a, b = (np.interp(u, prof[:, 0], prof[:, k]) * hw for k in (1, 2, 3)); z = q[..., 2]; t = np.where(z > 0, a, b); m = (w + t) / 2
     k = (np.abs(q[..., 0] / w) ** pw + np.abs(z / t) ** pw) ** (1 / pw); over = np.maximum(s - end, 0) / r; under = np.maximum(-.35 * L[0] - s, 0) / hw; return (np.sqrt(k * k + over * over + under * under) - 1) * m
@@ -146,7 +146,9 @@ def build(plan, o=FINE, stub=None, top=.40, nails=True, log=False):
     for q in (*FINGERS, 't'):
         f = plan.f[q]; L = f['L']; st = np.concatenate([[0], np.cumsum(L)]); R = f['R']; g = (lambda p, q=q: S.one(p, q)); rows = []; s0 = go[q]
         for a, d in o['thumb' if q == 't' else 'rings']:
-            s_ = s0 if a == 'b' else st[2] + L[2] * d if a == 't' else np.interp(a, [0, 1, 2, 3], st) + d * (plan.long if a != 'b' else 1); c = f['o'] - R[:, 1] * s_; e = R[:, 0] * np.cos(an)[:, None] + R[:, 2] * np.sin(an)[:, None]
+            s_ = s0 if a == 'b' else st[2] + L[2] * d if a == 't' else np.interp(a, [0, 1, 2, 3], st) + d * (plan.long if a != 'b' else 1)
+            if a in (.5, 1.45): s_ = (s0 + st[1 if a == .5 else 2] - .105 * plan.long) / 2          # (always between its neighbours: on thick, short fingers the web reaches past the middle of the first bone)
+            c = f['o'] - R[:, 1] * s_; e = R[:, 0] * np.cos(an)[:, None] + R[:, 2] * np.sin(an)[:, None]
             if a == 't' and d > .7:                                                              # near the end the rays fan out, or the cap would get no corners
                 c = f['o'] - R[:, 1] * (st[2] + L[2] * .50); k = (d - .5) / .5; e = nrm(e * np.cos(k * 1.30) * [1, 1, 1] - R[:, 1] * np.sin(k * 1.30))
             x = S.ray(np.broadcast_to(c, (n, 3)), e, (lambda p, q=q: S.finger(p, q)) if a == 't' or (a != 'b' and a >= 1) else g)
@@ -199,7 +201,7 @@ def build(plan, o=FINE, stub=None, top=.40, nails=True, log=False):
         i = own == q
         if i.any(): N[i] = S.grad(V[i], f=None if q == 'h' else (lambda p, q=q: S.one(p, q)))
     W, dim, blush = paint(plan, V, N, own); r = dict(V=V, F=F, N=N, W=W, dim=dim, blush=blush, own=own, S=S, loop=back[[to[locked[('w', j)]] for j in range(pn)]])
-    if nails: r['nail'] = plates(plan, S)
+    if nails: r['nail'] = plates(plan, S); r['line'] = lines(plan, S, V, F, W)
     return r
 
 
@@ -214,8 +216,8 @@ def paint(plan, V, N, own):
         x, s = loc[q]; f = plan.f[q]; L = f['L']; st = np.cumsum(L); sh = g[q] / np.maximum(tot, 1e-6); c = .155 * smooth(-.16, .16, x[:, 2]) + .02; k1 = smooth(c - .19, c + .19, s) * sh * np.minimum(1, tot / .05); k2 = smooth(st[0] - BEND, st[0] + BEND, s); k3 = smooth(st[1] - BEND * .85, st[1] + BEND * .85, s)
         B[q + '1'] = k1 * (1 - k2); B[q + '2'] = k1 * k2 * (1 - k3); B[q + '3'] = k1 * k2 * k3
         front = smooth(-.02, .12, x[:, 2]) * (own == q)
-        for j, a in ((0, .46), (1, .38)): dim = np.maximum(dim, a * front * smooth(.075, .02, np.abs(s - st[j])))
-        dim = np.maximum(dim, .22 * front * smooth(.10, .02, np.abs(s - .47 * L[0]))); bl += (own == q) * (.10 + .30 * smooth(st[1] + .06, st[2], s) + .22 * smooth(.14, .03, np.abs(s - st[0])) * smooth(.0, -.12, x[:, 2]))
+        for j, a in ((0, .34), (1, .28)): dim = np.maximum(dim, a * front * smooth(.075, .02, np.abs(s - st[j])))
+        dim = np.maximum(dim, .16 * front * smooth(.10, .02, np.abs(s - .47 * L[0]))); bl += (own == q) * (.10 + .30 * smooth(st[1] + .06, st[2], s) + .22 * smooth(.14, .03, np.abs(s - st[0])) * smooth(.0, -.12, x[:, 2]))
     x, s = loc['t']; f = plan.f['t']; L = f['L']; st = np.cumsum(L); r = np.hypot(x[:, 0], x[:, 2]); k = np.where(own == 't', 1.0, np.where(own == 'h', smooth(.72, .30, r) * smooth(-.18, .40, s), 0)); rest = 1 - sum(B[q + n_] for q in FINGERS for n_ in '123'); k = k * np.where(own == 't', 1, np.clip(rest * 1.2, 0, 1)); k2 = smooth(st[0] - .20, st[0] + .16, s); k3 = smooth(st[1] - BEND * .9, st[1] + BEND * .9, s)
     B['t1'] = k * (1 - k2); B['t2'] = k * k2 * (1 - k3); B['t3'] = k * k2 * k3
     for q in FINGERS:
@@ -226,14 +228,52 @@ def paint(plan, V, N, own):
 
 
 def plates(plan, S):
-    """the nails: small shining plates, round at the front, that follow the back of the finger"""
-    V, F, N, W, k = [], [], [], [], 0
+    """the nails: small ovals that follow the back of the finger; their edge lies in the skin (dim), only the middle is pale"""
+    V, F, N, W, D, k = [], [], [], [], [], 0; ring = [(-.98, .30), (-.72, .06), (0, 0), (.72, .06), (.98, .30), (1.0, .74), (.62, .97), (0, 1.03), (-.62, .97), (-1.0, .74)]; mid = [(-.40, .40), (.40, .40), (.42, .78), (-.42, .78)]
+    T0 = [(0, 1, 10), (1, 2, 10), (2, 11, 10), (2, 3, 11), (3, 4, 11), (4, 5, 11), (5, 12, 11), (5, 6, 12), (6, 7, 12), (7, 13, 12), (7, 8, 13), (8, 9, 13), (9, 10, 13), (9, 0, 10), (10, 11, 12), (10, 12, 13)]
     for q in (*FINGERS, 't'):
-        f = plan.f[q]; L = f['L']; st = np.concatenate([[0], np.cumsum(L)]); R = f['R']; fn = lambda p, q=q: S.finger(p, q); a0, a1, wd = (.40, .90, .60) if q != 't' else (.36, .88, .66); pts = []
-        for t, x in ((0, -.82), (0, 0), (0, .82), (.62, -1), (.62, 0), (.62, 1), (.94, -.62), (1.04, 0), (.94, .62)):
+        f = plan.f[q]; L = f['L']; st = np.concatenate([[0], np.cumsum(L)]); R = f['R']; fn = lambda p, q=q: S.finger(p, q); a0, a1, wd = (.30, .90, .62) if q != 't' else (.26, .88, .70); pts = []
+        for x, t in ring + mid:
             s_ = st[2] + L[2] * (a0 + (a1 - a0) * t); an = -np.pi / 2 + x * wd; c = f['o'] - R[:, 1] * min(s_, st[2] + L[2] * .60); d = nrm(R[:, 0] * np.cos(an) + R[:, 2] * np.sin(an) - R[:, 1] * max(0, s_ - (st[2] + L[2] * .60)) / f['hw'] * 1.0); pts.append(S.ray(c[None], d[None], fn)[0])
-        P = np.array(pts); G = S.grad(P, f=fn); P = P + G * .016; T = np.array([(0, 1, 4), (0, 4, 3), (1, 2, 5), (1, 5, 4), (3, 4, 7), (3, 7, 6), (4, 5, 8), (4, 8, 7)]); t = P[T]; T = T if np.einsum('ij,ij->', np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), G[T].mean(1)) > 0 else T[:, ::-1]; V.append(P); F.append(T + k); N.append(G); W += [q + '3'] * len(P); k += len(P)
-    return np.concatenate(V), np.concatenate(F), np.concatenate(N), np.array(W)
+        P = np.array(pts); G = S.grad(P, f=fn); P = P + G * np.array([.004] * 10 + [.020] * 4)[:, None]; T = np.array(T0); t = P[T]; T = T if np.einsum('ij,ij->', np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), G[T].mean(1)) > 0 else T[:, ::-1]; V.append(P); F.append(T + k); N.append(G); W += [q + '3'] * len(P); D += [.55] * 10 + [0] * 4; k += len(P)
+    return np.concatenate(V), np.concatenate(F), np.concatenate(N), np.array(W), np.array(D)
+
+
+def hits(V, F, o, d):
+    """where rays from inside leave the hand's own faces -> points (nan where they miss), normals, faces, shares of the three corners"""
+    t = V[F]; e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; n = nrm(np.cross(e1, e2)); X, G = np.full((len(o), 3), np.nan), np.zeros((len(o), 3)); at = np.zeros(len(o), int); be = np.zeros((len(o), 3))
+    for i, (a, b) in enumerate(zip(o, d)):
+        h = np.cross(b, e2); det = (e1 * h).sum(1); ok = np.abs(det) > 1e-9; inv = np.where(ok, 1 / np.where(ok, det, 1), 0); s_ = a - t[:, 0]; u = (s_ * h).sum(1) * inv; q = np.cross(s_, e1); v = (q @ b) * inv; w = (e2 * q).sum(1) * inv; on = ok & (u > -1e-4) & (v > -1e-4) & (u + v < 1 + 1e-4) & (w > 1e-3) & (n @ b > 0)
+        if on.any(): j = np.where(on, w, 9).argmin(); X[i] = a + b * w[j]; G[i] = n[j]; at[i] = j; be[i] = (1 - u[j] - v[j], u[j], v[j])
+    return X, G, at, be
+
+
+#        the lines of the palm: across it (thumb's side +), along it (down to the fingers): round the ball of the thumb, the head's line, the heart's line
+PALM = [([(.74, -1.12), (.42, -1.10), (.16, -.96), (.00, -.72), (-.06, -.44), (-.04, -.20)], .026), ([(.66, -1.20), (.34, -1.20), (.02, -1.10), (-.30, -.98), (-.58, -.90)], .019), ([(-.86, -1.14), (-.62, -1.19), (-.34, -1.24), (-.02, -1.33), (.26, -1.50)], .022)]
+
+
+def lines(plan, S, V, F, B):
+    """the creases: thin dark lines that taper off, where a finger folds and in the palm (art/targets/p3: they are what makes it a hand and not a glove) -> V, F, normals, {bone: weight}"""
+    P, T, N, W, k = [], [], [], {b: [] for b in B}, 0
+    def ribbon(c, d, along, w):
+        nonlocal k
+        X, G, at, be = hits(V, F, c, d); ok = ~np.isnan(X[:, 0])
+        if ok.sum() < 3: return
+        X, G, w = X[ok], G[ok], w[ok]; al = np.broadcast_to(along, X.shape) if along is not None else None
+        if al is None: tn = nrm(np.gradient(X, axis=0)); al = nrm(np.cross(G, tn))
+        al = nrm(al - G * (al * G).sum(1, keepdims=True)); X = X + G * .012; m = len(X); P.append(np.concatenate([X - al * w[:, None], X + al * w[:, None]])); N.append(np.concatenate([G, G])); t = []
+        for b in B: x = (B[b][F[at[ok]]] * be[ok]).sum(1); W[b].append(np.concatenate([x, x]))
+        for i in range(m - 1): t += [(i, i + 1, m + i + 1), (i, m + i + 1, m + i)]
+        t = np.array(t); tt = P[-1][t]; t = t if np.einsum('ij,ij->', np.cross(tt[:, 1] - tt[:, 0], tt[:, 2] - tt[:, 0]), N[-1][t].mean(1)) > 0 else t[:, ::-1]; T.append(t + k); k += 2 * m
+    fine = .62 if plan.plump else float(np.clip(plan.fat, .62, 1.05)) ** 1.6          # (a child's hand and a lady's have finer ones)
+    for q in (*FINGERS, 't'):
+        f = plan.f[q]; L = f['L']; st = np.concatenate([[0], np.cumsum(L)]); R = f['R']
+        for s_, reach, w in (((st[1], 1.1, .024), (st[2], 1.05, .021)) if plan.plump and q != 't' else ((st[1], 1.25, .024), (st[1] - .085 * plan.long, .72, .013), (st[2], 1.20, .021), (.57 * L[0], 1.0, .019)) if q != 't' else ((st[2], 1.25, .026), (st[2] - .09, .7, .014), (st[1] + .10, 1.0, .019))):
+            a = np.linspace(-reach, reach, 7); e = R[:, 0] * np.sin(a)[:, None] + R[:, 2] * np.cos(a)[:, None]; c = f['o'] - R[:, 1] * s_ + R[:, 1] * (.028 * (1 - (a / reach) ** 2))[:, None]; ribbon(c, e, -R[:, 1], w * fine * (1 - np.abs(a / reach) ** 2.6 * .92))
+    for pts, w in PALM:
+        X = np.array(pts) * [plan.wide, 1]; u = np.linspace(0, len(X) - 1, 4 * len(X) - 3); i = np.clip(np.floor(u).astype(int), 0, len(X) - 2); g = (u - i)[:, None]; at = lambda j: X[np.clip(j, 0, len(X) - 1)]
+        Y = .5 * (2 * at(i) + (at(i + 1) - at(i - 1)) * g + (2 * at(i - 1) - 5 * at(i) + 4 * at(i + 1) - at(i + 2)) * g ** 2 + (3 * at(i) - at(i - 1) - 3 * at(i + 1) + at(i + 2)) * g ** 3); v = np.linspace(0, 1, len(Y)); ribbon(np.stack([Y[:, 0], Y[:, 1], 0 * v - .02], 1), np.tile([0., 0, 1], (len(Y), 1)), None, w * fine * np.minimum(1, np.minimum(v * 5 + .12, (1 - v) * 3 + .06)))
+    return np.concatenate(P), np.concatenate(T), np.concatenate(N), {b: np.concatenate(x) for b, x in W.items()}
 
 
 # ---------------------------------------------------------------------------------------------------------------- how a hand is held (the same sums as src/world/human.js: curl)
@@ -251,7 +291,8 @@ def posed(plan, h, c):
     for b, par, pos, rot in plan.bones():
         M = np.eye(4); R0 = Rx(rot[0]) @ Ry(rot[1]) @ Rz(rot[2]); M[:3, :3] = R0; M[:3, 3] = pos; A[b] = A[par] @ M; M = M.copy(); M[:3, :3] = q[b]; B[b] = B[par] @ M
     X = {b: B[b] @ np.linalg.inv(A[b]) for b in A}; V = sum(h['W'][b][:, None] * (h['V'] @ X[b][:3, :3].T + X[b][:3, 3]) for b in X); N = nrm(sum(h['W'][b][:, None] * (h['N'] @ X[b][:3, :3].T) for b in X)); nl = None
-    if 'nail' in h: P, F, G, W = h['nail']; nl = (np.stack([X[b][:3, :3] @ p + X[b][:3, 3] for p, b in zip(P, W)]), F, np.stack([X[b][:3, :3] @ g for g, b in zip(G, W)]))
+    if 'nail' in h: P, F, G, W, _ = h['nail']; nl = (np.stack([X[b][:3, :3] @ p + X[b][:3, 3] for p, b in zip(P, W)]), F, np.stack([X[b][:3, :3] @ g for g, b in zip(G, W)]))
+    if 'line' in h: P, F, G, W = h['line']; h['lines'] = (sum(W[b][:, None] * (P @ X[b][:3, :3].T + X[b][:3, 3]) for b in X), F, nrm(sum(W[b][:, None] * (G @ X[b][:3, :3].T) for b in X)))
     return V, N, nl
 
 
@@ -282,9 +323,12 @@ def pair(T, o=FINE, mat='skin', stub=None):
     for i in up: u = smooth(-.25, .02, h['V'][i, 1]); W[i] = W[i] * (1 - u) + u * T.PW[near[np.linalg.norm(A[near] - P[i], axis=1).argmin()]]
     L = Mesh(P, h['F'], G.mat(mat), W=W, dim=h['dim'][:, None], blush=h['blush'][:, None] * (mat == 'skin'), stub=np.zeros((len(P), 1)))
     if 'nail' in h:
-        v, f, _, w = h['nail']; Q = rg.lay(v, np.array([x[0] == 't' for x in w], float)) @ H[:3, :3].T + H[:3, 3]; K = np.zeros((len(v), len(rg.names)))
+        v, f, _, w, dm = h['nail']; Q = rg.lay(v, np.array([x[0] == 't' for x in w], float)) @ H[:3, :3].T + H[:3, 3]; K = np.zeros((len(v), len(rg.names)))
         for i, b in enumerate(w): K[i, I[b + 'L']] = 1
-        L = join([L, Mesh(Q, f, G.mat('nail'), W=K, dim=np.zeros((len(v), 1)), blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1)))])
+        L = join([L, Mesh(Q, f, G.mat('nail'), W=K, dim=dm[:, None], blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1)))])
+        v, f, _, w = h['line']; Q = rg.lay(v, w['t1'] + w['t2'] + w['t3']) @ H[:3, :3].T + H[:3, 3]; K = np.zeros((len(v), len(rg.names)))
+        for b, x in w.items(): K[:, I[b + 'L']] = x
+        L = join([L, Mesh(Q, f, G.mat('crease'), W=K, dim=np.zeros((len(v), 1)), blush=np.zeros((len(v), 1)), stub=np.zeros((len(v), 1)))])
     R = L.copy(); R.V = R.V * [-1, 1, 1]; R.F = R.F[:, ::-1].copy(); to = [I[b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]]] if b[-1] in 'LR' and b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]] in I else i for i, b in enumerate(rg.names)]; R.A['W'] = L.A['W'][:, to]; return join([L, R])
 
 

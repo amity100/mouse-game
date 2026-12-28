@@ -10,7 +10,7 @@ from mesh import Mesh, join, normals, weld
 
 # colour, roughness, metal, kind (skin, hair, cloth, hard). A person's own colours come on top
 MAT = dict(
-    skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), gum=(0xd07c78, .42, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
+    skin=(0xdeb296, .62, 0, 'skin'), lip=(0xbe7666, .5, 0, 'skin'), mouth=(0x541c20, .5, 0, 'skin'), tongue=(0xc46060, .45, 0, 'skin'), gum=(0xd07c78, .42, 0, 'skin'), nail=(0xf0cfc0, .42, 0, 'skin'), crease=(0x7a3a28, .7, 0, 'skin'), teeth=(0xf4efe4, .35, 0, 'hard'),
     hair=(0x3c2822, .5, 0, 'hair'), hair2=(0x5a3c2c, .5, 0, 'hair'), beard=(0x3c2822, .55, 0, 'hair'), brow=(0x32221e, .55, 0, 'hair'), lash=(0x221818, .6, 0, 'cloth'), white=(0xf4eee6, .3, 0, 'hard'), iris=(0x2a1810, .25, 0, 'hard'),
     shirt=(0xe6e0d6, .85, 0, 'cloth'), collar=(0xeee9e0, .85, 0, 'cloth'), cuff=(0xeee9e0, .85, 0, 'cloth'), jacket=(0xe6e0d6, .85, 0, 'cloth'), vest=(0x2a2a32, .8, 0, 'cloth'), trousers=(0x33333d, .85, 0, 'cloth'), apron=(0x8e1c2c, .85, 0, 'cloth'), string=(0x8e1c2c, .85, 0, 'cloth'),
     dress=(0xb01c30, .7, 0, 'cloth'), ruffle=(0xba1a2a, .7, 0, 'cloth'), bow=(0x1c1c22, .6, 0, 'cloth'), tie=(0x9c1c2a, .6, 0, 'cloth'), scarf=(0xb4202c, .8, 0, 'cloth'), cap=(0xeae5da, .85, 0, 'cloth'), band=(0xf0ebe0, .85, 0, 'cloth'), hat=(0x4a4038, .85, 0, 'cloth'), towel=(0xe2dccb, .9, 0, 'cloth'), ribbon=(0xa02438, .7, 0, 'cloth'), skirt=(0x5c3050, .85, 0, 'cloth'), stocking=(0x4a3440, .7, 0, 'cloth'), lapel=(0x2a2c38, .8, 0, 'cloth'), linen=(0xece5da, .85, 0, 'cloth'), shawl=(0x6a4a5a, .9, 0, 'cloth'), napkin=(0xf0eae0, .85, 0, 'cloth'), lace=(0x8c8074, .8, 0, 'cloth'), stripe=(0xa83038, .9, 0, 'cloth'), sock=(0x7a2028, .9, 0, 'cloth'), belt=(0x3a2418, .5, 0, 'hard'),
@@ -150,7 +150,8 @@ def make(q, log=print):
     for k, v in q.get('col', {}).items():
         if isinstance(v, int): col.setdefault(k, list(MAT['shirt']))[0] = v
         else: col[k] = list(v)
-    if 'nail' not in q.get('col', {}): a, b = col['skin'][0], 0xffe6d8; col['nail'][0] = sum(int(((a >> i) & 255) * .62 + ((b >> i) & 255) * .38) << i for i in (16, 8, 0))
+    if 'nail' not in q.get('col', {}): a, b = col['skin'][0], 0xffe6d8; col['nail'][0] = sum(int(((a >> i) & 255) * .82 + ((b >> i) & 255) * .18) << i for i in (16, 8, 0))
+    a = col['skin'][0]; col['crease'][0] = sum(int(((a >> i) & 255) * k) << i for i, k in ((16, .62), (8, .42), (0, .38)))
     if 'iris' not in q.get('col', {}): a = q.get('iris', {}).get('iris', 0x4a2d16); col['iris'][0] = sum(int(((a >> b) & 255) * .5 + 10) << b for b in (16, 8, 0))
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
     log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: (v[0], v[2]) for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)

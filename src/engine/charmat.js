@@ -196,7 +196,9 @@ lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;      
   ${P ? `if (lea > 0.01) { // leather: a dark mirror. A plane that looks at the lamps is orange, one that looks at a window violet, the rest nearly black
     vec3 rw = (vec4(reflect(-vd, normal), 0.0) * viewMatrix).xyz, mr = lfRoom(rw, 0.34) * vec3(1.3, 0.8, 0.8); mr *= 0.25 + 1.5 * dot(mr, vec3(0.3, 0.59, 0.11)); mr = mr / (1.0 + dot(mr, vec3(0.3, 0.59, 0.11)) * 0.45); reflectedLight.indirectSpecular += mr * (uLea.z + uLea.w * pow(1.0 - ndv, 4.0) * edge) * clamp(0.35 + 0.8 * L0, 0.0, 1.3) * ao * lea; }
   if (skin < 0.5 && me < 0.5 && vMisc.z < 0.5 && lea < 0.5) { // no cloth goes black or navy in the shade: it keeps a deep, warm rest of its own colour (art/targets/p1, p2: wine, plum, dark brown)
-    vec3 own = alb / max(max(alb.r, alb.g), max(alb.b, 1e-4)); float os = smoothstep(0.2, 0.6, 1.0 - min(own.r, min(own.g, own.b))); reflectedLight.indirectDiffuse += mix(vec3(0.34, 0.09, 0.09), own, os) * uClothD.rgb * exp(-dot(alb * E, vec3(0.3, 0.59, 0.11)) * uClothD.w); }` : ''}
+    vec3 own = alb / max(max(alb.r, alb.g), max(alb.b, 1e-4)); float os = smoothstep(0.2, 0.6, 1.0 - min(own.r, min(own.g, own.b))); reflectedLight.indirectDiffuse += mix(vec3(0.34, 0.09, 0.09), own, os) * uClothD.rgb * exp(-dot(alb * E, vec3(0.3, 0.59, 0.11)) * uClothD.w); }
+  if (skin > 0.5) { // nor does a face or a hand go flat brown in it: the shade side of skin glows deep orange-red, and the planes still show (art/targets/p2, p3, p5)
+    vec3 own = alb / max(alb.r, 1e-4); reflectedLight.indirectDiffuse += uSkinD.rgb * mix(vec3(1.0), own / vec3(1.0, 0.55, 0.4), 0.5) * mix(0.45, 1.2, ndv) * mix(0.8, 1.2, vFacet) * mix(0.55, 1.0, ao) * smoothstep(0.0, 0.3, alb.r) * exp(-dot(alb * E, vec3(0.3, 0.59, 0.11)) * uSkinD.w) * skin; }` : ''}
   // light through thin flesh: an ear held against the light glows
   float back = clamp(-ndl * 0.6 + 0.5, 0.0, 1.0) * vMisc.y * skin; reflectedLight.directDiffuse += alb * vec3(1.0, 0.4, 0.24) * keyC * back * 0.42;
   // faceted hair of the version-2 heads (fur 0.8): near-black hair would swallow its planes, so the facets that face the light catch a warm brown light and a broad sheen
@@ -206,13 +208,14 @@ lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;      
     reflectedLight.directSpecular += vec3(0.05, 0.035, 0.024) * hk * pow(max(dot(wn, normalize(keyD + wv)), 0.0), 6.0) * hairV2 * ao * 0.45 * sh; reflectedLight.indirectDiffuse += vec3(0.006, 0.005, 0.009) * hairV2;
   }
   ${P ? `{ // where the lamps strike it full on, skin is pale and a little moist: a crisp peach light on knuckles, nose, brow and forearm (art/targets/p3, p5)
-    float g = smoothstep(mix(uSkinH.x, 0.72, LIMB), mix(uSkinH.y, 0.98, LIMB), dot(wn, normalize(uFilmK * 1.4 + wv))) * smoothstep(0.15, 0.55, dot(wn, uFilmK));
+    vec3 hn = normalize(mix(wn, (vec4(normalize(vSmoothN), 0.0) * viewMatrix).xyz, 0.9 * LIMB));      // (on a hand it lies softly over the round of it, never as one bright pane)
+    float g = smoothstep(mix(uSkinH.x, 0.72, LIMB), mix(uSkinH.y, 0.99, LIMB), dot(hn, normalize(uFilmK * 1.4 + wv))) * smoothstep(0.15, 0.55, dot(hn, uFilmK));
     reflectedLight.directDiffuse += vec3(1.0, 0.76, 0.6) * min(dot(E, vec3(0.3, 0.59, 0.11)), uBurn.z) * g * mix(uSkinH.z, uLimb.w, LIMB) * skin * ao * mix(uSkinH.w, 1.0, sh);
   }` : ''}
   // a soft warm rim on the side of the light: it lifts him off the room
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl) * edge; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
 }` });
   };
-  m.customProgramCacheKey = () => 'facet19' + (o.side || 0) + (P ? 'p' : o.star ? 's' : '') + (o.crowd ? 'c' : '');
+  m.customProgramCacheKey = () => 'facet21' + (o.side || 0) + (P ? 'p' : o.star ? 's' : '') + (o.crowd ? 'c' : '');
   return m;
 }

@@ -11,6 +11,7 @@ for view in (0, 1, 2):
     row = []
     for n, c in SH.items():
         V, N, nl = H.posed(pl, h, c); T = V[h['F']]; C = np.array([.80, .42, .26]) * (1 - .55 * h['dim'][:, None]) * (1 - h['blush'][:, None] * [.05, .35, .4]); parts = [(T, C[h['F']], None if flat else N[h['F']])]
+        if 'lines' in h: LL = h['lines']; parts.append((LL[0][LL[1]], np.full((len(LL[1]), 3, 3), [.40, .15, .09]), LL[2][LL[1]]))
         if nl is not None: parts.append((nl[0][nl[1]], np.full((len(nl[1]), 3, 3), [.9, .6, .5]), nl[2][nl[1]]))
         a = [0, np.pi, np.pi * 1.5][view]; R = H.Ry(a) @ H.Rx(-.18); M = np.eye(4); M[:3, :3] = R; M[:3, 3] = np.array([.15, -1.35, .25]) + R @ np.array([0, 0, 9.0]); row.append(rend.draw(parts, M, 27, W, HH, light=[(*(R @ np.array(l[:3])), l[3]) for l in ((-.5, .75, .45, .8), (.6, .2, .7, .25))]))
     rows.append(np.concatenate(row, 1))

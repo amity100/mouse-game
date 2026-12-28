@@ -63,6 +63,8 @@ function strokes(l) {
  * MELT: for skin, hair and the rest [cos up to which two faces are one surface, cos from which they are two]
  */
 const MELT = { [SKIN]: [0.86, 0.40], [HAIR]: [0.90, 0.45], 0: [0.965, 0.76] };
+/** arms and hands (their rest pose stretches them out to the sides) are round all over: no fingertip has a flat pane */
+const HANDS = [0.86, 0.3];
 function corners(l, kinds) {
   const { nf, nv, F, P, M } = l, N = new Float32Array(nf * 3), A = new Float32Array(nf), at = new Uint32Array(nv + 1), who = new Uint32Array(nf * 3), out = new Int8Array(nf * 9);
   for (let t = 0; t < nf; t++) {
@@ -71,7 +73,7 @@ function corners(l, kinds) {
   }
   for (let v = 0; v < nv; v++) at[v + 1] += at[v]; const put = at.slice(); for (let t = 0; t < nf; t++) for (let j = 0; j < 3; j++) who[put[F[t * 3 + j]]++] = t;
   for (let t = 0; t < nf; t++) {
-    const kd = kinds[M[t]], [c0, c1] = MELT[kd] || MELT[0], nx = N[t * 3], ny = N[t * 3 + 1], nz = N[t * 3 + 2], w0 = 1 / (c0 - c1);
+    const kd = kinds[M[t]], [c0, c1] = kd === SKIN && Math.abs(P[F[t * 3] * 3]) > 4 ? HANDS : MELT[kd] || MELT[0], nx = N[t * 3], ny = N[t * 3 + 1], nz = N[t * 3 + 2], w0 = 1 / (c0 - c1);
     for (let j = 0; j < 3; j++) {
       const v = F[t * 3 + j]; let x = 0, y = 0, z = 0;
       for (let i = at[v]; i < at[v + 1]; i++) { const o = who[i]; if (o !== t && kinds[M[o]] !== kd) continue; const ox = N[o * 3], oy = N[o * 3 + 1], oz = N[o * 3 + 2]; let w = (nx * ox + ny * oy + nz * oz - c1) * w0; if (w <= 0) continue; w = (w < 1 ? w * w * (3 - 2 * w) : 1) * A[o]; x += ox * w; y += oy * w; z += oz * w; }

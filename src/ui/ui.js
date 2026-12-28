@@ -221,6 +221,8 @@ export class UI {
         now = now || this.heads(r.W, r.H, dt); if (this.free(r, r.tx, r.ty, r.box.x, r.box.y, 6, now)) r.on = true;
         if (r.on) { if (r.t < 0.07 || now.cut) { r.box.x = r.tx; r.box.y = r.ty; r.vx = r.vy = 0; } else { const k = 210, c = 27, h = Math.min(dt, 0.033); r.vx += ((r.tx - r.box.x) * k - r.vx * c) * h; r.vy += ((r.ty - r.box.y) * k - r.vy * c) * h; r.box.x += r.vx * h; r.box.y += r.vy * h; } r.el.style.left = r.box.x.toFixed(1) + 'px'; r.el.style.top = r.box.y.toFixed(1) + 'px'; }
       }
+      // (two that have come to lie on one another - a small screen, faces everywhere: the older one goes, nobody can read half a line)
+      if (!r.out && r.box) for (const o of this.live) if (o !== r && !o.out && o.box && o.t > r.t && (o.box.w + r.box.w) / 2 - Math.abs(o.box.x - r.box.x) > 12 && (o.box.h + r.box.h) / 2 - Math.abs(o.box.y - r.box.y) > 10) o.t = Math.max(o.t, o.life);
       if (r.t > r.life && !r.out) { r.out = true; r.el.classList.add('out'); }
       if (r.t > r.life + 0.25) { r.el.remove(); this.live.splice(i, 1); }
     }

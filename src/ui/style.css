@@ -10,14 +10,18 @@
 /* hud */
 .hud { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; right: 70px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(-20px); transition: opacity .3s, transform .3s; z-index: 6; }
 .hud.on { opacity: 1; transform: none; }
-.cheese { display: flex; align-items: center; gap: 8px; padding: 5px 16px 5px 8px; border-radius: 40px; background: rgba(20,10,4,.55); border: 3px solid #1b0e06; box-shadow: 0 3px 0 rgba(0,0,0,.35); font-size: 30px; line-height: 1; letter-spacing: .04em; text-shadow: 0 2px 0 #1b0e06; backdrop-filter: blur(3px); }
+.cheese { display: flex; align-items: center; gap: 8px; padding: 5px 16px 5px 8px; border-radius: 40px; background: rgba(20,10,4,.62); border: 3px solid #1b0e06; box-shadow: 0 3px 0 rgba(0,0,0,.35); font-size: 30px; line-height: 1; letter-spacing: .04em; text-shadow: 0 2px 0 #1b0e06; }
 .cheese i { width: 34px; height: 30px; display: block; background: linear-gradient(160deg,#ffe36a,#f7b21c); clip-path: polygon(0 100%, 100% 100%, 100% 18%); position: relative; filter: drop-shadow(0 2px 0 #1b0e06); }
 .cheese i::after { content: ''; position: absolute; right: 18%; bottom: 22%; width: 22%; height: 26%; border-radius: 50%; background: #c98312; box-shadow: -11px 4px 0 -1px #c98312; }
 .cheese.pop { animation: pop .22s ease-out; }
 .hud { align-items: flex-start; }
-.hl { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
-/* his lives: hearts under the cheese; the one he loses pops, cracks and empties */
-.lives { display: none; gap: 5px; padding-left: 7px; }
+.hl { display: flex; align-items: center; gap: 9px; }
+/* (one row, and small on a phone: nothing of it over the faces of the people he runs among) */
+@media (max-width: 520px) {
+  .hud .cheese { gap: 6px; padding: 4px 12px 4px 7px; font-size: 25px; } .hud .cheese i { width: 28px; height: 25px; } .hud .lives i { width: 22px; height: 20px; } .hud .hl { gap: 6px; } .hud .close { padding: 3px 9px 3px 7px; font-size: 17px; } .hud .close i { width: 18px; height: 12px; }
+}
+/* his lives: hearts beside the cheese; the one he loses pops, cracks and empties */
+.lives { display: none; gap: 4px; }
 .lives.on { display: flex; }
 .lives { transition: opacity .3s; }
 .hud.nolives .lives.on { opacity: 0; }
@@ -136,7 +140,7 @@
 @keyframes cueR { 0%, 100% { transform: rotate(90deg) translateY(14px) scale(.96); } 50% { transform: rotate(90deg) translateY(-14px) scale(1.04); } }
 
 /* pause: the button in the corner and the card it opens */
-.pz { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 50%; background: rgba(20,10,4,.55) !important; border: 3px solid #1b0e06 !important; box-shadow: 0 3px 0 rgba(0,0,0,.35); backdrop-filter: blur(3px); z-index: 11; opacity: 0; visibility: hidden; transform: scale(.6); transition: opacity .25s, transform .25s, visibility .25s; -webkit-tap-highlight-color: transparent; }
+.pz { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 50%; background: rgba(20,10,4,.62) !important; border: 3px solid #1b0e06 !important; box-shadow: 0 3px 0 rgba(0,0,0,.35); z-index: 11; opacity: 0; visibility: hidden; transform: scale(.6); transition: opacity .25s, transform .25s, visibility .25s; -webkit-tap-highlight-color: transparent; }
 .pz.on { opacity: 1; visibility: visible; transform: none; }
 .pz i { display: block; width: 7px; height: 19px; border-radius: 2px; background: #fff; box-shadow: 0 2px 0 #1b0e06; }
 .pz:active { transform: scale(.9); }
