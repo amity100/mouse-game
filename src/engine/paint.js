@@ -97,7 +97,7 @@ export const altByte = (h) => { const b = Math.round((Math.log2(h < 0.0157 ? 0.0
 /** writes the altitudes over the three edges of a triangle into o */
 export function altitudes(A, B, C, o) {
   const ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = C.x - A.x, vy = C.y - A.y, vz = C.z - A.z, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, S = Math.sqrt(x * x + y * y + z * z);
-  o[0] = altByte(S / (Math.hypot(C.x - B.x, C.y - B.y, C.z - B.z) || 1)); o[1] = altByte(S / (Math.hypot(vx, vy, vz) || 1)); o[2] = altByte(S / (Math.hypot(ux, uy, uz) || 1));
+  const wx = C.x - B.x, wy = C.y - B.y, wz = C.z - B.z; o[0] = altByte(S / (Math.sqrt(wx * wx + wy * wy + wz * wz) || 1)); o[1] = altByte(S / (Math.sqrt(vx * vx + vy * vy + vz * vz) || 1)); o[2] = altByte(S / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1));
 }
 const fr = (v) => v - Math.floor(v), hs = (x, y) => fr(Math.sin(x * 127.1 + y * 311.7) * 43758.5453), GRAIN = { [KIND.wood]: 1, [KIND.paint]: 1 };
 /** Places the triangles of one piece on its picture. sx sy sz: how much the piece is enlarged; ext: its size [x, y, z]; seed: another part of the picture for every piece */

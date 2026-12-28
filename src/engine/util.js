@@ -88,5 +88,25 @@ export class Spring {
   kick(v) { this.v += v; }
   snap(x) { this.x = x; this.target = x; this.v = 0; }
 }
+/** a long list of numbers that grows: a typed array inside, so that a whole place (some millions of numbers) neither fills the memory nor keeps the page busy tidying up */
+export class Rows {
+  constructor(T, n = 768) { this.T = T; this.a = new T(n); this.n = 0; }
+  get length() { return this.n; }
+  /** room for k more: where they go in .a */
+  more(k) { const i = this.n, m = i + k; if (m > this.a.length) this._grow(m); this.n = m; return i; }
+  _grow(m) {      // (a list that is done with is taken again by the next one: Rows.spare, emptied when everything stands)
+    const L = Rows.spare.get(this.T) || []; let k = -1, c = this.a.length * 2; while (c < m) c *= 2; for (let j = 0; j < L.length; j++) if (L[j].length >= c && (k < 0 || L[j].length < L[k].length)) k = j;
+    const b = k < 0 ? new this.T(c) : L.splice(k, 1)[0], old = this.a; b.set(old.subarray(0, this.n)); this.a = b; Rows.keep(old);
+  }
+  static keep(a) { if (a.length < 6000) return; const T = a.constructor, L = Rows.spare.get(T) || []; L.push(a); Rows.spare.set(T, L); }
+  /** done with it */
+  free() { Rows.keep(this.a); this.a = null; this.n = 0; }
+  push2(x, y) { const i = this.more(2), a = this.a; a[i] = x; a[i + 1] = y; }
+  push3(x, y, z) { const i = this.more(3), a = this.a; a[i] = x; a[i + 1] = y; a[i + 2] = z; }
+  push4(x, y, z, w) { const i = this.more(4), a = this.a; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = w; }
+  /** what is in it (no copy) */
+  all() { return this.a.subarray(0, this.n); }
+}
+Rows.spare = new Map();
 /** a builder that pauses between its parts (a generator), all in one go */
 export const run = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };

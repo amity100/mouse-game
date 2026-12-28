@@ -26,6 +26,7 @@ import { makeCharMaterial, updateCharUniforms, FACET_LOOK } from './engine/charm
 import { makeCast } from './world/cast.js';
 import { HP, HUMANS, LENS } from './world/human.js';
 import { warm } from './engine/warm.js';
+import { Rows } from './engine/util.js';
 import { Game } from './game/game.js';
 import { LookDev } from './look/lookdev.js';
 
@@ -115,7 +116,7 @@ export class App {
       // the other places, one after the other; then the game itself, which takes them as they stand
       const at = { app: this, scene }; this.early = {};
       if (!P.has('oldgame')) { this.early.storeroom = await this.slices(storeroomSteps(), 0.36, 0.4, 7); this.early.dining = await this.slices(diningSteps(at, {}), 0.4, 0.52, 13); this.early.alley = await this.slices(alleySteps(at), 0.52, 0.63, 8); }
-      await nextFrame(); this.game = new Game(this); this.early = null;
+      await nextFrame(); this.game = new Game(this); this.early = null; Rows.spare.clear();
     }
     // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
     scene.traverse((o) => { if (o.isMesh && !o.userData.set && !o.userData.floor && o.material?.isMeshStandardMaterial && !o.material.transparent) o.layers.enable(MIRROR_LAYER); });

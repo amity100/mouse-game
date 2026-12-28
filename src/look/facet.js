@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { xform } from '../engine/pbr.js';
 import { LF, LIGHT, enc, GLSL_DEC, GLSL_CURVE, GLSL_FRAG_PARS, probeLit, noSceneLights } from '../engine/lightfield.js';
+import { Rows } from '../engine/util.js';
+import { bound } from './sight.js';
 import { KIND, kindOf, edgeFlags, geoKey, altitudes, Lay, uv16, paintInto, paintGlass } from '../engine/paint.js';
 
 const _c = new THREE.Color(), _c2 = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _al = [0, 0, 0], _lay = new Lay(), _uvs = [];
@@ -94,22 +96,27 @@ function relief(P, L, n) {
   const K = RELIEF.k, S = RELIEF.cell, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; if (!(K > 0) || !n) return;
   for (let i = 0; i < n * 3; i += 3) for (let c = 0; c < 3; c++) { const v = P[i + c]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; }
   const nx = Math.ceil((hi[0] - lo[0]) / S) + 2, ny = Math.ceil((hi[1] - lo[1]) / S) + 2, nz = Math.ceil((hi[2] - lo[2]) / S) + 2; if (nx * ny * nz > 4e6) return;
-  const A = new Float32Array(nx * ny * nz), W = new Float32Array(nx * ny * nz), q = new Int32Array(8), w = new Float32Array(8);
-  const at = (i) => { const x = (P[i * 3] - lo[0]) / S, y = (P[i * 3 + 1] - lo[1]) / S, z = (P[i * 3 + 2] - lo[2]) / S, X = x | 0, Y = y | 0, Z = z | 0, u = x - X, v = y - Y, t = z - Z; for (let c = 0; c < 8; c++) { q[c] = X + (c & 1) + nx * (Y + ((c >> 1) & 1) + ny * (Z + (c >> 2))); w[c] = (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? t : 1 - t); } };
+  // (G: for every point of the grid the mean light round it, and 1 where there is any)
+  const N = nx * ny * nz, G = new Float32Array(N * 2), dy = nx * 2, dz = nx * ny * 2, k0 = 1 / S, lx = lo[0], ly = lo[1], lz = lo[2];
   for (let i = 0; i < n; i += 3) {      // (each triangle counts by its area: a hundred tiny ones are not the room)
-    const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], ar = Math.min(12, Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)) + 0.02;
-    for (let k = 0; k < 3; k++) { const o = (i + k) * 4, l = L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11; at(i + k); for (let c = 0; c < 8; c++) { A[q[c]] += l * w[c] * ar; W[q[c]] += w[c] * ar; } }
+    const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx, ar = Math.min(12, Math.sqrt(cx * cx + cy * cy + cz * cz)) + 0.02;
+    for (let k = i; k < i + 3; k++) {
+      const o = k * 4, l = L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11, x = (P[k * 3] - lx) * k0, y = (P[k * 3 + 1] - ly) * k0, z = (P[k * 3 + 2] - lz) * k0, X = x | 0, Y = y | 0, Z = z | 0, u = x - X, v = y - Y, t = z - Z, q = X * 2 + Y * dy + Z * dz;
+      const w0 = (1 - v) * (1 - t) * ar, w1 = v * (1 - t) * ar, w2 = (1 - v) * t * ar, w3 = v * t * ar; let w = w0 * (1 - u); G[q] += l * w; G[q + 1] += w; w = w0 * u; G[q + 2] += l * w; G[q + 3] += w;
+      let p = q + dy; w = w1 * (1 - u); G[p] += l * w; G[p + 1] += w; w = w1 * u; G[p + 2] += l * w; G[p + 3] += w; p = q + dz; w = w2 * (1 - u); G[p] += l * w; G[p + 1] += w; w = w2 * u; G[p + 2] += l * w; G[p + 3] += w; p += dy; w = w3 * (1 - u); G[p] += l * w; G[p + 1] += w; w = w3 * u; G[p + 2] += l * w; G[p + 3] += w;
+    }
   }
-  for (let c = 0; c < A.length; c++) if (W[c] > 0) A[c] /= W[c];
+  for (let c = 0; c < N * 2; c += 2) if (G[c + 1] > 0) { G[c] /= G[c + 1]; G[c + 1] = 1; }
+  const max = RELIEF.max, mu = max * 0.8;
   for (let i = 0; i < n; i++) {
-    at(i); let m = 0, s = 0; for (let c = 0; c < 8; c++) if (W[q[c]] > 0) { m += A[q[c]] * w[c]; s += w[c]; } if (s < 1e-4) continue;
-    const o = i * 4, d = L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11 - m / s, e = Math.max(-RELIEF.max, Math.min(RELIEF.max * 0.8, d * K)), b8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
-    L[o] = b8(L[o] + e * 1.08); L[o + 1] = b8(L[o + 1] + e); L[o + 2] = b8(L[o + 2] + e * 0.72);
+    const x = (P[i * 3] - lx) * k0, y = (P[i * 3 + 1] - ly) * k0, z = (P[i * 3 + 2] - lz) * k0, X = x | 0, Y = y | 0, Z = z | 0, u = x - X, v = y - Y, t = z - Z, q = X * 2 + Y * dy + Z * dz, p = q + dy, r = q + dz, f = r + dy, u1 = 1 - u, v1 = 1 - v, t1 = 1 - t;
+    const m = ((G[q] * u1 + G[q + 2] * u) * v1 + (G[p] * u1 + G[p + 2] * u) * v) * t1 + ((G[r] * u1 + G[r + 2] * u) * v1 + (G[f] * u1 + G[f + 2] * u) * v) * t, s = ((G[q + 1] * u1 + G[q + 3] * u) * v1 + (G[p + 1] * u1 + G[p + 3] * u) * v) * t1 + ((G[r + 1] * u1 + G[r + 3] * u) * v1 + (G[f + 1] * u1 + G[f + 3] * u) * v) * t; if (s < 1e-4) continue;
+    const o = i * 4, e = Math.max(-max, Math.min(mu, (L[o] * 0.3 + L[o + 1] * 0.59 + L[o + 2] * 0.11 - m / s) * K)), a = L[o] + e * 1.08, b = L[o + 1] + e, c = L[o + 2] + e * 0.72; L[o] = a < 0 ? 0 : a > 255 ? 255 : a; L[o + 1] = b < 0 ? 0 : b > 255 ? 255 : b; L[o + 2] = c < 0 ? 0 : c > 255 ? 255 : c;
   }
 }
 
 export class FB {
-  constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = []; this.col = []; this.pbr = []; this.uv = []; this.tu = []; this.sf = []; this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
+  constructor(seed = 1, useUv = false) { this.useUv = useUv; this.pos = new Rows(Float64Array); this.col = new Rows(Float32Array); this.pbr = new Rows(Float32Array); this.uv = new Rows(Float32Array, 8); this.tu = new Rows(Int16Array); this.sf = new Rows(Uint8Array); this.stack = [new THREE.Matrix4()]; this.seed = seed; this.tris = 0; this.jit = 0; this.jitK = 1; this.face = null; this.dent = 0.24; }
   get top() { return this.stack[this.stack.length - 1]; }
   push(pos, rot, scale) { this.stack.push(this.top.clone().multiply(xform(pos, rot, scale))); return this; }
   pop() { this.stack.pop(); return this; }
@@ -135,20 +142,21 @@ export class FB {
           const qx = Math.round(_v.x * 16), qy = Math.round(_v.y * 16), qz = Math.round(_v.z * 16);
           _v.x += (hash(qx, qy, qz) - 0.5) * 2 * jit; _v.y += (hash(qy, qz, qx + 7) - 0.5) * 2 * jit; _v.z += (hash(qz, qx, qy + 13) - 0.5) * 2 * jit;
         }
-        this.pos.push(_v.x, _v.y, _v.z); _w[v].copy(_v);
+        this.pos.push3(_v.x, _v.y, _v.z); _w[v].copy(_v);
         let cr = _c.r, cg = _c.g, cb = _c.b; if (grad) { cr += (_c2.r - cr) * ty; cg += (_c2.g - cg) * ty; cb += (_c2.b - cb) * ty; }
-        this.col.push(cr * k * (1 + w), cg * k, cb * k * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) this.uv.push(0, 0);
+        this.col.push3(cr * k * (1 + w), cg * k, cb * k * (1 - w)); this.pbr.push3(r, m, e); if (this.useUv) this.uv.push2(0, 0);
       }
       altitudes(_w[0], _w[1], _w[2], _al); const q = t * 9, uv = lay.tri(a, q, q + 3, q + 6, U, t * 6, t * 6 + 2, t * 6 + 4); let f = fl ? fl[t] : 0; if (flip) f = ((f & 3) << 4) | (f & 12) | (f >> 4);
-      for (let v = 0; v < 3; v++) { const s = flip ? 2 - v : v; this.tu.push(uv16(uv[s * 2]), uv16(uv[s * 2 + 1])); this.sf.push(kind, _al[v], f, 0); }
+      for (let v = 0; v < 3; v++) { const s = flip ? 2 - v : v; this.tu.push2(uv16(uv[s * 2]), uv16(uv[s * 2 + 1])); this.sf.push4(kind, _al[v], f, 0); }
     }
     this.tris += n; if (g !== geo) g.dispose(); geo.dispose();
     return this;
   }
   /** this builder's triangles dealt out to several, by where they lie along an axis (0 x, 2 z): the camera then leaves out what is behind it */
   split(axis, cuts) {
-    const out = [...cuts, 0].map(() => { const f = new FB(this.seed, this.useUv); f.dent = this.dent; return f; }), cp = (a, b, i, n) => { for (let k = i * n; k < i * n + n; k++) b.push(a[k]); };
-    for (let t = 0; t < this.tris; t++) { const o = t * 9 + axis, c = (this.pos[o] + this.pos[o + 3] + this.pos[o + 6]) / 3; let i = cuts.findIndex((q) => c < q); if (i < 0) i = cuts.length; const f = out[i]; cp(this.pos, f.pos, t, 9); cp(this.col, f.col, t, 9); cp(this.pbr, f.pbr, t, 9); cp(this.tu, f.tu, t, 6); cp(this.sf, f.sf, t, 12); if (this.useUv) cp(this.uv, f.uv, t, 6); f.tris++; }
+    const out = [...cuts, 0].map(() => { const f = new FB(this.seed, this.useUv); f.dent = this.dent; return f; }), n = this.tris, to = new Uint16Array(n), P = this.pos.a, L = [['pos', 9], ['col', 9], ['pbr', 9], ['tu', 6], ['sf', 12], ...(this.useUv ? [['uv', 6]] : [])];
+    for (let t = 0; t < n; t++) { const o = t * 9 + axis, c = (P[o] + P[o + 3] + P[o + 6]) / 3; let i = 0; while (i < cuts.length && !(c < cuts[i])) i++; to[t] = i; out[i].tris++; }
+    for (const [k, w] of L) { const S = this[k].a, D = out.map((f) => { f[k].more(f.tris * w); return f[k].a; }), at = new Uint32Array(out.length); for (let t = 0; t < n; t++) { const i = to[t], d = D[i]; let q = at[i]; at[i] = q + w; for (let j = t * w, e = j + w; j < e; j++) d[q++] = S[j]; } }
     return out;
   }
   /** a hand-made polygon (fan) from local-space points [[x,y,z]...]. o as in add(), plus face: [x,y,z] a world point the front must look at, uv: [[u,v]...], cs: a THREE.Color per corner instead of c */
@@ -173,9 +181,9 @@ export class FB {
     const k = 1 + tone * (hash(0.5, sd) * 2 - 1), w = tone * 0.6 * (hash(1.3, sd + 3.1) * 2 - 1), nW = W.length, kind = matOf(this, o, o.c ?? 0xffffff, r, m, e), pu = o.puv || _lay.poly(W, kind, o, sd * 5.17 + this.tris * 0.73, _uvs), rim = o.edge ?? (kind === KIND.plaster ? 0 : 2);
     for (let i = 1; i < nW - 1; i++) {
       _w[0].set(W[0][0], W[0][1], W[0][2]); _w[1].set(W[i][0], W[i][1], W[i][2]); _w[2].set(W[i + 1][0], W[i + 1][1], W[i + 1][2]); altitudes(_w[0], _w[1], _w[2], _al); const Ed = o.edges, f = Ed ? Ed[i] | (i === nW - 2 ? Ed[nW - 1] << 2 : 0) | (i === 1 ? Ed[0] << 4 : 0) : rim | (i === nW - 2 ? rim << 2 : 0) | (i === 1 ? rim << 4 : 0); let q = 0;
-      for (const j of [0, i, i + 1]) { this.tu.push(uv16(pu[j * 2]), uv16(pu[j * 2 + 1])); this.sf.push(kind, _al[q++], f, 0); }
+      for (const j of [0, i, i + 1]) { this.tu.push2(uv16(pu[j * 2]), uv16(pu[j * 2 + 1])); this.sf.push4(kind, _al[q++], f, 0); }
       const k2 = k * (1 + (o.split ?? 0.035) * (i % 2 ? 1 : -1));                // the two halves of a quad differ a touch: the triangulation shows, as in a paper model
-      for (const j of [0, i, i + 1]) { const q = o.cs ? o.cs[j] : _c; this.pos.push(W[j][0], W[j][1], W[j][2]); this.col.push(q.r * k2 * (1 + w), q.g * k2, q.b * k2 * (1 - w)); this.pbr.push(r, m, e); if (this.useUv) { if (o.uv) this.uv.push(o.uv[j][0], o.uv[j][1]); else this.uv.push(0, 0); } }
+      for (const j of [0, i, i + 1]) { const q = o.cs ? o.cs[j] : _c; this.pos.push3(W[j][0], W[j][1], W[j][2]); this.col.push3(q.r * k2 * (1 + w), q.g * k2, q.b * k2 * (1 - w)); this.pbr.push3(r, m, e); if (this.useUv) { if (o.uv) this.uv.push2(o.uv[j][0], o.uv[j][1]); else this.uv.push2(0, 0); } }
       this.tris++;
     }
     return this;
@@ -205,10 +213,10 @@ export class FB {
   /** the finished geometry. key 'set:name': its light is looked up in the place's file; without one (a new piece, not baked yet) shade(P, N, C, B, R, i)
    *  is called for every vertex (i = offset of its x): it may repaint the colour C and writes the light B. Compact: 28 bytes a vertex. */
   build(shade, key = null) {
-    const n = this.pos.length / 3, P = new Float32Array(this.pos), C = this.col, R = this.pbr, N = new Int8Array(n * 4), Nf = shade || OVEN.raw ? new Float32Array(n * 3) : null; let jt = 0, px = 0, py = 0, pz = 0;
+    const n = this.pos.length / 3, P = new Float32Array(this.pos.all()), C = this.col.all(), R = this.pbr.all(), Sf = this.sf.a, N = new Int8Array(n * 4), Nf = shade || OVEN.raw ? new Float32Array(n * 3) : null; let jt = 0, px = 0, py = 0, pz = 0;
     for (let i = 0, q = 0; i < P.length; i += 9, q += 12) {
       const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
-      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
       if (nx * px + ny * py + nz * pz < 0.9996) jt = i / 9; px = nx; py = ny; pz = nz;          // (the two halves of a flat panel are one facet)
       if (R[i + 1] > 0.5) {                       // metal: tilt the SHADING normal of every facet a little (hammered copper: each facet mirrors another piece of the room)
         const f = jt + this.seed * 91.3, d = this.dent; nx += (hash(f, 1.7) - 0.5) * 2 * d; ny += (hash(f, 5.3) - 0.5) * 2 * d; nz += (hash(f, 9.1) - 0.5) * 2 * d;
@@ -236,7 +244,7 @@ export class FB {
     }
     // the narrow slanting rims of the stones run down into the joint, where no light was found: they may not fall off into black (a joint is a soft line, a shade darker than the stone)
     if (bk && bk.n === n) for (let i = 0; i < n; i += 3) {
-      if (this.sf[i * 4] !== 1) continue; const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], w2 = (P[a + 6] - P[a + 3]) ** 2 + (P[a + 7] - P[a + 4]) ** 2 + (P[a + 8] - P[a + 5]) ** 2;
+      if (Sf[i * 4] !== 1) continue; const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], w2 = (P[a + 6] - P[a + 3]) ** 2 + (P[a + 7] - P[a + 4]) ** 2 + (P[a + 8] - P[a + 5]) ** 2;
       const A2 = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), e = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, w2)); if (A2 / (e || 1) > 0.62) continue;
       for (let c = 0; c < 3; c++) { const o = i * 4 + c, m = Math.max(L[o], L[o + 4], L[o + 8]) - 21; for (let k = 0; k < 12; k += 4) if (L[o + k] < m) L[o + k] = m; }
     }
@@ -245,10 +253,10 @@ export class FB {
     for (let i = 0; i < n; i++) { const a = i * 3, o = i * 4; Cb[o] = b8(Math.sqrt(C[a])); Cb[o + 1] = b8(Math.sqrt(C[a + 1])); Cb[o + 2] = b8(Math.sqrt(C[a + 2])); Cb[o + 3] = b8(R[a]); Mg[o] = b8(R[a + 1]); Mg[o + 1] = b8(Math.sqrt(R[a + 2] / 16)); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
     g.setAttribute('aCol', new THREE.BufferAttribute(Cb, 4, true)); g.setAttribute('aMg', new THREE.BufferAttribute(Mg, 4, true)); g.setAttribute('aLit', new THREE.BufferAttribute(L, 4, true));
-    g.setAttribute('aUv', new THREE.BufferAttribute(new Int16Array(this.tu), 2, true)); g.setAttribute('aSf', new THREE.BufferAttribute(new Uint8Array(this.sf), 4, true));
-    if (this.uv.length) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    g.computeBoundingSphere(); g.computeBoundingBox();
-    this.pos = this.col = this.pbr = this.uv = this.tu = this.sf = null;
+    g.setAttribute('aUv', new THREE.BufferAttribute(this.tu.a.slice(0, n * 2), 2, true)); g.setAttribute('aSf', new THREE.BufferAttribute(Sf.slice(0, n * 4), 4, true));
+    if (this.uv.length) g.setAttribute('uv', new THREE.BufferAttribute(this.uv.a.slice(0, n * 2), 2));
+    bound(g);
+    for (const l of [this.pos, this.col, this.pbr, this.uv, this.tu, this.sf]) l.free(); this.pos = this.col = this.pbr = this.uv = this.tu = this.sf = null;
     return g;
   }
   /** o.set: which place it belongs to (its light is baked under 'set:name'); o.kind: 'leaf' lets some light through */

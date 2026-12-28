@@ -65,19 +65,39 @@ function touches(K, G) {
   const y = G.ys.find((q) => Math.abs(a[1] - q) < 0.16), rx = (b[0] - a[0]) / 2, rz = (b[2] - a[2]) / 2; if (y === undefined || b[1] - a[1] < 0.35 || Math.min(rx, rz) < 0.3) return;
   G.list.push({ x: (a[0] + b[0]) / 2, y: y - 0.085, z: (a[2] + b[2]) / 2, rx: rx * 1.32 + 0.2, rz: rz * 1.32 + 0.2, k: rx > 2.4 ? 1.7 : 2.3 });
 }
+/** the altitudes of a part's triangles as bytes that are not rounded yet: a thing that is placed larger or smaller only adds to them (paint.js altByte: they are logarithms) */
+function alts(P, n) {
+  const H = new Float32Array(n * 3), K = 255 / 14;
+  for (let t = 0, a = 0, q = 0; t < n; t++, a += 9, q += 3) {
+    const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, S = Math.sqrt(x * x + y * y + z * z);
+    H[q] = (Math.log2(S / (Math.sqrt(wx * wx + wy * wy + wz * wz) || 1) || 1e-9) + 6) * K; H[q + 1] = (Math.log2(S / (Math.sqrt(vx * vx + vy * vy + vz * vz) || 1) || 1e-9) + 6) * K; H[q + 2] = (Math.log2(S / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1) || 1e-9) + 6) * K;
+  }
+  return H;
+}
+// (nearly everything in the places comes through here, some hundred thousand triangles: written out by hand for speed)
 FB.prototype.put = function (name, o = {}) {
   const K = KIT.get(name); if (!K) { console.warn('kit: no ' + name); return this; }
   if (window.__put) { const q = window.__put[name] || (window.__put[name] = [0, 0]); q[0]++; q[1] += K.tris; }
-  const seed = o.seed ?? (o.pos ? o.pos[0] * 0.71 + o.pos[1] * 1.37 + o.pos[2] * 0.93 : SEED++), du = Math.round(hs(seed, 1.3) * 2047), dv = Math.round(hs(seed, 7.7) * 2047); let last = null, D = null, T = this;
-  walk(K, this.top, o, (p, t, flip, f) => {
-    if (p !== last) { last = p; D = dye(p, o, seed); T = p.two && o.leaves ? o.leaves : this; }
-    altitudes(_w[0], _w[1], _w[2], _al); const leaf = p.kind === KIND.leaf;
-    for (let v = 0; v < 3; v++) {
-      const i = t * 3 + (flip ? 2 - v : v), w = _w[v], a = i * 3; T.pos.push(w.x, w.y, w.z); let r = p.col[a], g = p.col[a + 1], b = p.col[a + 2]; if (D[3]) r = g = b = r * 0.3 + g * 0.59 + b * 0.11;
-      T.col.push(r * D[0], g * D[1], b * D[2]); T.pbr.push(p.r, p.m, p.e * (o.e ?? 1)); if (T.useUv) T.uv.push(0, 0); T.tu.push(p.uv[i * 2] + (leaf ? 0 : du), p.uv[i * 2 + 1] + (leaf ? 0 : dv)); T.sf.push(p.kind, _al[v], f, 0);
+  const seed = o.seed ?? (o.pos ? o.pos[0] * 0.71 + o.pos[1] * 1.37 + o.pos[2] * 0.93 : SEED++), du = Math.round(hs(seed, 1.3) * 2047), dv = Math.round(hs(seed, 7.7) * 2047), glow = o.e ?? 1;
+  _m.copy(this.top); if (o.pos || o.rot || o.scale !== undefined) _m.multiply(xform(o.pos, o.rot, o.scale)); const flip = _m.determinant() < 0, [a0, a1, a2, , b0, b1, b2, , c0, c1, c2, , d0, d1, d2] = _m.elements;
+  // (is it only turned and enlarged? then its triangles keep their shape)
+  const la = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2), lb = Math.sqrt(b0 * b0 + b1 * b1 + b2 * b2), lc = Math.sqrt(c0 * c0 + c1 * c1 + c2 * c2), e = la * 1e-5, even = Math.abs(la - lb) < e && Math.abs(la - lc) < e && Math.abs(a0 * b0 + a1 * b1 + a2 * b2) < e * la && Math.abs(a0 * c0 + a1 * c1 + a2 * c2) < e * la && Math.abs(b0 * c0 + b1 * c1 + b2 * c2) < e * la, up = Math.log2(la || 1e-9) * 255 / 14;
+  for (const p of K.parts) {
+    if (o.only && !o.only(p)) continue; const n = p.n, P = p.pos, F = p.fl || (p.fl = edgeFlags(P, n, null, p.two ? 0 : 2)), H = even ? p.alt || (p.alt = alts(P, n)) : null, D = dye(p, o, seed), [kr, kg, kb, grey] = D, T = p.two && o.leaves ? o.leaves : this, leaf = p.kind === KIND.leaf, Du = leaf ? 0 : du, Dv = leaf ? 0 : dv, C = p.col, U = p.uv, kind = p.kind, pr = p.r, pm = p.m, pe = p.e * glow;
+    let ip = T.pos.more(n * 9), it = T.tu.more(n * 6), is = T.sf.more(n * 12); const ic = T.col.more(n * 9), ib = T.pbr.more(n * 9), pos = T.pos.a, col = T.col.a, pbr = T.pbr.a, tu = T.tu.a, sf = T.sf.a; if (T.useUv) { const i = T.uv.more(n * 6); T.uv.a.fill(0, i, i + n * 6); }
+    for (let t = 0, w = 0; t < n; t++) {
+      const at = ip;
+      for (let v = 0; v < 3; v++, w += 3) {
+        const i = t * 3 + (flip ? 2 - v : v), q = i * 3, x = P[q], y = P[q + 1], z = P[q + 2]; pos[ip++] = a0 * x + b0 * y + c0 * z + d0; pos[ip++] = a1 * x + b1 * y + c1 * z + d1; pos[ip++] = a2 * x + b2 * y + c2 * z + d2;
+        let r = C[q], g = C[q + 1], b = C[q + 2]; if (grey) r = g = b = r * 0.3 + g * 0.59 + b * 0.11; col[ic + w] = r * kr; col[ic + w + 1] = g * kg; col[ic + w + 2] = b * kb; pbr[ib + w] = pr; pbr[ib + w + 1] = pm; pbr[ib + w + 2] = pe; tu[it++] = U[i * 2] + Du; tu[it++] = U[i * 2 + 1] + Dv;
+      }
+      let f = F[t]; if (flip) f = ((f & 3) << 4) | (f & 12) | (f >> 4);
+      if (H) { const h = t * 3; for (let v = 0; v < 3; v++) { const s = Math.round(H[h + (flip ? 2 - v : v)] + up); _al[v] = s < 0 ? 0 : s > 255 ? 255 : s; } }
+      else { _w[0].set(pos[at], pos[at + 1], pos[at + 2]); _w[1].set(pos[at + 3], pos[at + 4], pos[at + 5]); _w[2].set(pos[at + 6], pos[at + 7], pos[at + 8]); altitudes(_w[0], _w[1], _w[2], _al); }
+      for (let v = 0; v < 3; v++) { sf[is++] = kind; sf[is++] = _al[v]; sf[is++] = f; sf[is++] = 0; }
     }
-    T.tris++;
-  });
+    T.tris += n;
+  }
   if (this.ground) touches(K, this.ground);
   return this;
 };

@@ -1,6 +1,7 @@
 // WHAT NO LENS EVER SEES IS NOT DRAWN: the backs of the cupboards, the far side of every pot on its shelf, the inside of the walls. Which triangles those are was found out by looking: the whole
 // run was played many times, in every shape of screen and with every silly way to run, and each time it was noted which triangle was behind which pixel (tools/light/sight.cjs, sightpack.mjs).
 // One bit a triangle for the picture and one for the floor's mirror. A mesh that has changed since is left whole (?see=all: everything is).
+import { Box3, Sphere } from 'three';
 import { gunzipSync } from 'fflate';
 
 export const SIGHT = { all: typeof location !== 'undefined' && /[?&](see=all|oven=)/.test(location.search), meshes: null };
@@ -18,9 +19,17 @@ export function eyes(mesh, which) {
   return m[which];
 }
 
+/** the box and the ball round a geometry (what three.js computes, read straight from the list: these models are large) */
+export function bound(g) {
+  const P = g.attributes.position.array, n = g.attributes.position.count * 3, b = g.boundingBox || (g.boundingBox = new Box3()), s = g.boundingSphere || (g.boundingSphere = new Sphere()); b.makeEmpty(); if (!n) { s.makeEmpty(); return; }
+  let ax = 1e9, ay = 1e9, az = 1e9, bx = -1e9, by = -1e9, bz = -1e9, m = 0; for (let i = 0; i < n; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; if (z < az) az = z; if (z > bz) bz = z; }
+  b.min.set(ax, ay, az); b.max.set(bx, by, bz); const cx = (ax + bx) / 2, cy = (ay + by) / 2, cz = (az + bz) / 2; for (let i = 0; i < n; i += 3) { const x = P[i] - cx, y = P[i + 1] - cy, z = P[i + 2] - cz, d = x * x + y * y + z * z; if (d > m) m = d; } s.center.set(cx, cy, cz); s.radius = Math.sqrt(m);
+}
+/** two lists of the same kind, four bytes at a time where that is possible: a vertex's colour is then one number to copy, not four */
+export const words = (s, d) => (s.byteLength % 4 || d.byteLength % 4 || s.byteOffset % 4 || d.byteOffset % 4 || (s.BYTES_PER_ELEMENT < 4 && (s.length * s.BYTES_PER_ELEMENT) % 12) ? [s, d] : [new Uint32Array(s.buffer, s.byteOffset, s.byteLength / 4), new Uint32Array(d.buffer, d.byteOffset, d.byteLength / 4)]);
 /** a geometry's arrays with only those triangles left (into: another geometry, or the same) */
 export function only(g, bits, into = g) {
   const n = g.attributes.position.count / 3; let k = 0; for (let t = 0; t < n; t++) if (bits[t >> 3] >> (t & 7) & 1) k++;
-  for (const [nm, a] of Object.entries(g.attributes)) { const w = a.itemSize * 3, s = a.array, d = new s.constructor(k * w); for (let t = 0, o = 0; t < n; t++) if (bits[t >> 3] >> (t & 7) & 1) for (let i = t * w, e = i + w; i < e; i++) d[o++] = s[i]; if (into === g) { a.array = d; a.count = k * 3; } else into.setAttribute(nm, new a.constructor(d, a.itemSize, a.normalized)); }
+  for (const [nm, a] of Object.entries(g.attributes)) { const S = a.array, D = new S.constructor(k * a.itemSize * 3), [s, d] = words(S, D), w = s.length / n; for (let t = 0, o = 0; t < n; t++) if (bits[t >> 3] >> (t & 7) & 1) for (let i = t * w, e = i + w; i < e; i++) d[o++] = s[i]; if (into === g) { a.array = D; a.count = k * 3; } else into.setAttribute(nm, new a.constructor(D, a.itemSize, a.normalized)); }
   return into;
 }
