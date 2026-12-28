@@ -695,6 +695,7 @@ export function buildAlley(game, X = {}) {
       g.focusAt(mp.x, OY + 1, mp.z);
     },
   });
+  const squat = () => { const a = app.camera.aspect; return smooth((a - 0.47) / 0.08) * (1 - smooth((a - 0.8) / 0.4)); };      // (an upright window that is not so tall - the game inside another app: 384 x 684 -: there is less above and below, so the lens takes in more)
   const alley = new CineClip(game, {
     name: 'alley', dur: CD, bars: true, held: 0.4, dof: 0.6, closeup: true, prime: true,
     onEnter(g) {
@@ -710,19 +711,19 @@ export function buildAlley(game, X = {}) {
       leaf.rotation.y = t < TB ? -0.035 * Math.abs(Math.sin(t * 38)) * smooth((t - TB + 0.3) / 0.3) : doorAng(t - TB);
       if (t > TB && !this.bang) { this.bang = 1; au()?.sfx('door', 1.5); au()?.sfx('crash', 0.6); dir.shake?.(0.32); game.fx.dust(OX + A.door.x - 2, OY + 1, OZ + A.door.z, 14, 5, 0.9); }
       if (t > TO + 0.05 && !this.said) { this.said = 1; au()?.voice?.('chef', ITA.replace('<br>', ' '), 1.9); }
-      if (t > TO + 0.58 && !this.told) { this.told = 1; const bx = app.camera.aspect > 1.2 ? 0.78 : 0.5, by = app.camera.aspect > 1.2 ? 0.14 : 0; g.ui.bubble(ITA, bx, 0.1 + by, { life: RUN0 - TO - 0.62, size: 0.66, kind: 'shout', tilt: -2 }); g.ui.bubble(HEB, bx, 0.18 + by * 1.5, { life: RUN0 - TO - 0.62, size: 0.66, kind: 'shout', tilt: 0 }); }
+      if (t > TO + 0.58 && !this.told) { this.told = 1; const bx = app.camera.aspect > 1.2 ? 0.78 : 0.5, by = app.camera.aspect > 1.2 ? 0.14 : 0; g.ui.bubble(ITA, bx, 0.1 + by, { life: RUN0 - TO - 0.62, size: 0.66 - 0.07 * squat(), kind: 'shout', tilt: -2, pin: app.camera.aspect < 1 }); g.ui.bubble(HEB, bx, 0.18 + by * 1.5, { life: RUN0 - TO - 0.62, size: 0.66 - 0.07 * squat(), kind: 'shout', tilt: 0, pin: app.camera.aspect < 1 }); }
       if (FK) FK.intensity = t < RUN0 ? 520 * smooth((t - TB) / 0.5) : 0;
       // the lens: low in the alley, the rat in past it flat out toward the door; the door bursts - a snap in on it - and the chef is out
       // over him, the lens creeping in and up to his face through the rant; then the cut: the red house and his way up it
       if (t < RUN0) {
         const z = t < TB ? 0 : 1 - (1 - Math.min(1, (t - TB) / 0.22)) ** 3, k = smooth(t / RUN0), w = smooth((t - TO + 0.25) / 0.7), dn = smooth((t - 1.72) / 0.42), hp = _chd.set(OX + lerp(32.2, 27.4, dn), OY + lerp(21.4, 18.8, dn), OZ + 8.6);      // (dn: down over the rat)
-        const wide = smooth(((g.app ?? app).camera.aspect - 1) / 0.45);      // (a computer's wide picture: from across the alley, so that he is in it from his boots to his hat)
-        dir.free(OX + lerp(15 + 4 * k, -11 + 5 * k, wide), OY + lerp(2.6 + 1.6 * k, 4 + 1.5 * k, wide), OZ - lerp(20 - 6 * k, 17 - 4 * k, wide), lerp(OX + 32, hp.x, w), lerp(OY + lerp(9, 11, wide), hp.y - lerp(2, 6.6 - 0.8 * k, wide), w), lerp(OZ + A.door.z, hp.z, w), 60 - 11 * z - 5 * k, 0, 120);
+        const wide = smooth(((g.app ?? app).camera.aspect - 1) / 0.45), sq = squat();      // (a computer's wide picture: from across the alley, so that he is in it from his boots to his hat)
+        dir.free(OX + lerp(15 + 4 * k, -11 + 5 * k, wide), OY + lerp(2.6 + 1.6 * k, 4 + 1.5 * k, wide), OZ - lerp(20 - 6 * k, 17 - 4 * k, wide), lerp(OX + 32, hp.x, w), lerp(OY + lerp(9, 11, wide), hp.y - lerp(2 + 1.6 * sq, 6.6 - 0.8 * k, wide), w), lerp(OZ + A.door.z, hp.z, w), 60 - 11 * z - 5 * k + 5.5 * sq * w, 0, 120);
         const mp = mouse.root.position; if (t < TB) g.focusAt(mp.x, OY + 1, mp.z); else g.focusAt(hp.x, hp.y - 4, hp.z);
       }
       else {
         if (!this.cut) { this.cut = 1; dir.cut(); }
-        const k = smooth((t - RUN0) / (CD - RUN0)), wide = smooth((app.camera.aspect - 1) / 0.45); dir.free(OX + lerp(24 - 2 * k, 16 - 1.5 * k, wide), OY + lerp(6 + 2 * k, 6 + k, wide), OZ - lerp(14 - 5 * k, 33 - 6 * k, wide), OX + lerp(-24, 9 - 2 * k, wide), OY + lerp(37, 15.5, wide), OZ + lerp(80, 30, wide), lerp(72 - 4 * k, 74 - 2 * k, wide), 0, 76);      // (the rat across the foot of the picture, the man after him, the house he will go up over them; a wide picture from further back: he is in it from his boots to his hat)
+        const k = smooth((t - RUN0) / (CD - RUN0)), wide = smooth((app.camera.aspect - 1) / 0.45); dir.free(OX + lerp(24 - 2 * k, 16 - 1.5 * k, wide), OY + lerp(6 + 2 * k, 6 + k, wide), OZ - lerp(14 - 5 * k, 33 - 6 * k, wide), OX + lerp(-24, 9 - 2 * k, wide), OY + lerp(37, 15.5, wide), OZ + lerp(80, 30, wide), lerp(72 - 4 * k, 74 - 2 * k, wide), 0, 82);      // (the rat across the foot of the picture, the man after him, the house he will go up over them; a wide picture from further back: he is in it from his boots to his hat)
         g.focusAt(mouse.root.position.x, OY + 3, mouse.root.position.z);
       }
     },
@@ -845,7 +846,7 @@ export function buildAlley(game, X = {}) {
         if (!this.rev) { this.rev = 1; dir.cut(); }
         const u = (c.s - grab.sHit) / c.speed, dn = smooth((u - 0.12) / 0.62), in2 = smooth((u - 0.5) / 0.42), wide = smooth((app.camera.aspect - 0.8) / 0.6), mp = mouse.root.position;
         const mid = Math.sin(PI * clamp((u + 0.02) / 0.72));      // (he comes nearer: a little round after him)
-        dir.free(OX + 70 - 5 * in2, OY + 130 - 0.8 * in2, OZ + 236 + 2.5 * in2, lerp(OX + 49.5 + dn - 2.6 * mid, mp.x - 3, in2 * 0.7), OY + lerp(147 - 7 * dn + 2.2 * mid, 130.5, in2), OZ + lerp(208 + 4 * dn + 1.8 * mid, 219, in2), lerp(34 + 2 * mid, 72, wide) + 5 * in2, 0, 84);
+        dir.free(OX + 70 - 5 * in2, OY + 130 - 0.8 * in2, OZ + 236 + 2.5 * in2, lerp(OX + 49.5 + dn - 2.6 * mid, mp.x - 3, in2 * 0.7), OY + lerp(147 - 7 * dn + 2.2 * mid, 130.5, in2) + 1.8 * squat(), OZ + lerp(208 + 4 * dn + 1.8 * mid, 219, in2), lerp(34 + 2 * mid, 72, wide) + 5 * in2, 0, 84);
         if (u > 0.3 && !this.cry) { this.cry = 1; g.ui.bubble('NOOO!', lerp(0.77, 0.75, wide), lerp(0.17, 0.2, wide), { life: 0.72, size: 1.1, kind: 'shout', tilt: 4, pin: true }); }
       } else if (this.rev) { this.rev = 0; dir.cut(); }      // (down on the other side: behind him again, his friends before him)
     },

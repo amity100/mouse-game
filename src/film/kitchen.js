@@ -171,9 +171,9 @@ export function buildKitchenFilm(game, X) {
       pileMid.burst(V(FLX + 3.5, 2.4, AS), V(-14, 0, 0), 1.25); sled.root.visible = false; D.spawn('silver', V(this.p0.x, 1.2, this.p0.z), V(-9, 26, 9), V(3, 9, -7), {});
       g.stop(0.07); dir.impact(1.1, 1, 0.8); au()?.sfx('crash', 1.2); au()?.sfx('thud', 1.4); navigator.vibrate?.(60);
       for (let i = 0; i < 7; i++) cloud(FLX + 3 + i * 0.9, 1 + (i % 3) * 2.2, AS + ((i * 2.6) % 9) - 4.5, 14, 9);
-      baker.enter(BAKER.x, BAKER.z, -H2, 'idle_a');
     },
     onUpdate(g, c, t, dt) {
+      if (once('in', true)) baker.enter(BAKER.x, BAKER.z, -H2, 'idle_a');      // (with the cut: a picture earlier the lens still stands where he is going to stand)
       const r = mouse.root, gx = GH.x, gz = GH.z, C2 = t >= GH.cut, m = baker.m;
       g.app.gfx.look.flash = t < 0.5 ? 0.96 * smooth(t / 0.07) : 0.96 * (1 - smooth((t - 0.5) / 0.5)); mouse.flour = 1; g.groundY = 0;
       if (once('ring', t > 0.55)) au()?.sfx('trayDrop', 0.8); if (once('cough', t > 1.35)) { cloud(gx + 1.2, 1.2, gz, 5, 2.4); au()?.sfx('squeak', 0.5); }
@@ -268,7 +268,8 @@ export function buildKitchenFilm(game, X) {
   const chase = new RunClip(game, {
     name: 'chase', path: PC, speed: SP, s1: C_END,
     camKeys: [{ s: 0, ...FRONT, dist: 12, height: 3.4, lookY: 6.4, fovH: 52, lag: 30 }, { s: 14, ...FRONT, lag: 24 }, { s: 34, ...FRONT }, { s: TURN.a, ...FRONT }, { s: TURN.b, ...BACK }, { s: C_END - 12, ...BACK }, { s: C_END, ...CAM }],
-    onEnter(g, c) { g.quiet = true; staging(true); mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true;
+    onEnter(g, c) { g.quiet = true; staging(true); if (!baker.on) { baker.enter(BAKER.x, BAKER.z, -H2, 'idle_a'); baker.play('recoil_sit', { at: 1.2, fade: 0.01 }); }      // (begun here, after the last heart: the pastry cook is where the flour left him, not at his table by the way)
+      mouse.cheeseVisible = true; dir.headingInit = false; dir.blend(c.s < 1 ? 0.3 : 0.01); mouse.root.visible = true;
       if (c.s > 1) { for (const [a] of ends) if (c.s < cx(58) - 20) { a.jumped = a.ducked = false; a.leave(); } for (const R of RK.list) if (R.h && c.s < R.h.sHit - 3) { R.t = -1; R.chL.visible = true; } } },          // (and so do the two at the end of the range, and the racks)
     onUpdate(g, c, dt) { mouse.fear = 0.8; mouse.flour = clamp(1 - (c.s - 40) / 100, 0.12, 1); if (c.s < 90) { this.pf = (this.pf || 0) - dt; if (this.pf <= 0) { this.pf = 0.03 + c.s * 0.0012; const p = mouse.root.position, h = mouse.root.rotation.y; g.fx.wisp(p.x - Math.sin(h), p.y + 0.6, p.z - Math.cos(h), -Math.sin(h), -Math.cos(h)); } } mouse.lookBack = c.s > 8 && c.s < TURN.a ? win(c.s, 30, 42, 3, 3) + win(c.s, 56, 66, 3, 3) + win(c.s, 78, 88, 3, 3) : 0; },
     // the lens lets him run past: it turns round on the spot as the pan flies over, close by his side - and is behind him
