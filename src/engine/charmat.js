@@ -37,7 +37,7 @@ export function makeCharMaterial(o = {}) {
       .replace('#include <common>', `#include <common>
 attribute vec3 aPbr; attribute vec4 aMisc; centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying vec3 vRest;
 ${fur ? 'attribute vec3 aFlow; uniform float uShell; uniform float uFurLen; uniform vec3 uComb; uniform float uLean; varying vec3 vFlow; varying vec3 vFurT;' : ''}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vRest = position;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr.xyz; vMisc = aMisc; vRest = position;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
 ${fur ? `{ // shells: push the surface out along the hair - which leans the way the coat lies, a little more towards the tip
   vec3 fl = aFlow;
@@ -150,6 +150,32 @@ export function facetAttr(g, model = null, seed = 7) {
   g.setAttribute('aFacet', new THREE.BufferAttribute(a, 1, true));
   return g;
 }
+/**
+ * An apron or a skirt lies ON the legs: no knee ever comes through it, whatever he does. Every point of such cloth (aPbr.w > 0: src/engine/people.js) that a thigh or a shin has passed moves out,
+ * away from the middle of the body, until it is in front of the leg again; beside the leg it slopes back to where it hung. The joints and how thick the legs are come at the end of the bones' texture (src/world/human.js).
+ */
+const OVER_LEGS = `#ifdef USE_SKINNING
+vec4 legAt(int i) { int n = textureSize(boneTexture, 0).x, j = n * n - 8 + i; vec4 q = texelFetch(boneTexture, ivec2(j % n, j / n), 0); return vec4((bindMatrixInverse * vec4(q.xyz, 1.0)).xyz, q.w); }
+float legR(vec4 r, float u) { float k = clamp(u, 0.0, 1.0) * 3.0; return k < 1.0 ? mix(r.x, r.y, k) : k < 2.0 ? mix(r.y, r.z, k - 1.0) : mix(r.z, r.w, k - 2.0); }
+// how far p has to go along n to be in front of both thighs (or both shins) and of what a cloth stretched from the one to the other would cover
+float legsOut(vec3 p, vec3 n, vec3 aL, vec3 bL, vec3 aR, vec3 bR, vec4 r, float gap, float side) {
+  vec3 eL = bL - aL, eR = bR - aR; float qL = 1.0 / dot(eL, eL), qR = 1.0 / dot(eR, eR), t = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 q = p + n * t; float uL = clamp(dot(q - aL, eL) * qL, 0.0, 1.0), uR = clamp(dot(q - aR, eR) * qR, 0.0, 1.0); vec3 cL = aL + eL * uL, dL = p - cL, dR = p - aR - eR * uR; float RL = legR(r, uL) + gap, RR = legR(r, uR) + gap, o = 0.0;
+    float bl = dot(dL, n), hl = sqrt(max(dot(dL, dL) - bl * bl, 0.0)), br = dot(dR, n), hr = sqrt(max(dot(dR, dR) - br * br, 0.0));          // (h: how far from the middle of the leg it passes)
+    if (hl < RL + side) o = max(o, (sqrt(max(RL * RL - hl * hl, 0.0)) - bl) * (1.0 - smoothstep(RL, RL + side, hl)));
+    if (hr < RR + side) o = max(o, (sqrt(max(RR * RR - hr * hr, 0.0)) - br) * (1.0 - smoothstep(RR, RR + side, hr)));
+    vec3 ab = dL - dR; float L2 = dot(ab, ab) + 1e-4; vec3 dp = dL - ab * (dot(dL, ab) / L2), np = n - ab * (dot(n, ab) / L2); float A = dot(np, np);
+    if (A > 0.05) { float B = dot(dp, np), h2 = max(dot(dp, dp) - B * B / A, 0.0), k = 0.5, x = 0.0; for (int j = 0; j < 2; j++) { float R = mix(RL, RR, k); x = (sqrt(max(R * R - h2, 0.0) * A) - B) / A; k = clamp(dot(dL + n * x, ab) / L2, 0.0, 1.0); if (j == 1) { float w = dot(dL + n * x, ab) / L2, R1 = mix(RL, RR, k), h = sqrt(h2); if (w > 0.0 && w < 1.0) o = max(o, x * (1.0 - smoothstep(R1, R1 + side, h))); } } }
+    t = o;
+  }
+  return min(t, 6.0);
+}
+vec3 overLegs(vec3 p, vec3 n, float k, float front) {
+  vec4 hl = legAt(0), kl = legAt(1), al = legAt(2), hr = legAt(3), kr = legAt(4), ar = legAt(5), e = legAt(6); float gap = k * mix(0.12, 0.5, front);          // (at his sides it lies close)
+  return p + n * max(legsOut(p, n, hl.xyz, kl.xyz, hr.xyz, kr.xyz, vec4(hl.w, kl.w, al.w, hr.w), gap, 1.5), legsOut(p, n, kl.xyz, al.xyz, kr.xyz, ar.xyz, vec4(hr.w, kr.w, ar.w, e.w), gap, 2.2)) * min(1.0, k * 4.0);
+}
+#endif`;
 /** o: { person, tint, side, vary (multiplies the global tone variation), gloss (0..1: how much highlight survives), pop (light gain: 1; the hero a little more), rim (gain of the rim light), bounce (gain of the floor's light on skin) } */
 export function makeFacetMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, flatShading: true, side: o.side ?? THREE.FrontSide });
@@ -159,9 +185,11 @@ export function makeFacetMaterial(o = {}) {
     if (P) { Object.assign(sh.uniforms, PAINT); }
     Object.assign(sh.uniforms, uni, { uVary: FACET_LOOK.vary, uSoft: FACET_LOOK.soft, uWarm: FACET_LOOK.warm, uRim: FACET_LOOK.rim });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying float vFacet; centroid varying vec3 vSmoothN;' + (P ? ' varying vec3 vRest; flat varying float vKind;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vMisc = aMisc; vFacet = aFacet;' + (P ? ' vRest = position; vKind = aMisc.y * 255.0; vMisc.y = 0.0;' : ''))
-      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;');
+      .replace('#include <common>', '#include <common>\nattribute ' + (P ? 'vec4' : 'vec3') + ' aPbr; attribute vec4 aMisc; attribute float aFacet; centroid varying vec3 vPbr; centroid varying vec4 vMisc; varying float vFacet; centroid varying vec3 vSmoothN;' + (P ? ' varying vec3 vRest; flat varying float vKind;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr.xyz; vMisc = aMisc; vFacet = aFacet;' + (P ? ' vRest = position; vKind = aMisc.y * 255.0; vMisc.y = 0.0;' : ''))
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvSmoothN = transformedNormal;')
+    if (P && !o.crowd) sh.vertexShader = sh.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + OVER_LEGS)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\nif (aPbr.w > 0.002) transformed = overLegs(transformed, normalize((skinMatrix * vec4(position.x, 0.0, position.z + 0.1, 0.0)).xyz), aPbr.w, smoothstep(0.05, 0.75, position.z / length(position.xz + vec2(0.0, 0.01))));\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uTint; uniform float uVary; uniform float uVaryK; uniform float uSoft; uniform float uWarm; uniform float uRim; uniform float uRimK; uniform float uGloss; uniform float uPop; uniform float uBncK; uniform float uStar; uniform vec2 uTop;
@@ -217,6 +245,6 @@ lfFront = gl_FrontFacing ? 1.0 : 0.0; if (lfFront < 0.5) normal = -normal;      
   float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.6, 0.35, ndl) * edge; reflectedLight.directDiffuse += (alb * 0.75 + 0.05) * keyC * rim * uRim * uRimK * ao * 0.7 * (0.35 + 0.65 * sh);
 }` });
   };
-  m.customProgramCacheKey = () => 'facet22' + (o.side || 0) + (P ? 'p' : o.star ? 's' : '') + (o.crowd ? 'c' : '');
+  m.customProgramCacheKey = () => 'facet26' + (o.side || 0) + (P ? 'p' : o.star ? 's' : '') + (o.crowd ? 'c' : '');
   return m;
 }

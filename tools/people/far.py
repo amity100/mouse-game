@@ -136,6 +136,36 @@ def shell(locks, skin, na=52, ne=28, c=(0, 1.75, -.15), dip=.25, gap=.03, mat=No
     return Mesh(V, np.array(F), g.M[0] if mat is None else mat).used()
 
 
+def mane(locks, skin, na=112, ne=60, c=(0, 1.75, -.15), deep=1.5, gap=.0, low=None, blur=2):
+    """all the locks of a hairdo as ONE closed surface, strands and all: the farthest hair in every direction from the middle of the skull. No plank stands off, there is no gap to look through and no underside. deep: how much deeper the furrows between the strands are made; low: at the nape it ends at this elevation"""
+    c = np.array(c, float); hb, sb = tree(join(locks)), tree(skin); E = np.radians(np.linspace(-74, 87, ne)); A = np.arange(na) / na * 2 * np.pi; D = np.stack([np.cos(E)[:, None] * np.sin(A), np.sin(E)[:, None] * np.ones(na), np.cos(E)[:, None] * np.cos(A)], -1); RH, RS = np.zeros((ne, na)), np.zeros((ne, na))
+    for i in range(ne):
+        for j in range(na):
+            d = Vector(D[i, j]); o = Vector(c) + d * 9
+            for b, R in ((hb, RH), (sb, RS)): h, _, _, k = b.ray_cast(o, -d, 9); R[i, j] = 9 - k if h is not None else 0
+    on = RH > np.maximum(RS - .01, .2); back = np.abs((A + np.pi) % (2 * np.pi) - np.pi) > 1.5
+    if low is not None: on &= (E[:, None] > np.radians(low)) | ~back
+    ring = lambda a, pad: np.stack([np.pad(np.roll(a, s, 1), ((1, 1), (0, 0)), constant_values=pad)[1 + r:1 + r + ne] for s in (-1, 0, 1) for r in (-1, 0, 1)])
+    big = ring(on, False).max(0); full = ring(big, True).min(0) | on; R = np.where(on, RH, 0)                       # (small gaps between the locks are closed)
+    for _ in range(4): w = ring(np.where(R > 0, 1.0, 0), 0).sum(0); s = ring(R, 0).sum(0); R = np.where((R == 0) & full & (w > 0), s / np.maximum(w, 1), R)
+    mean = lambda a: ring(np.where(full, a, 0), 0).sum(0) / np.maximum(ring(np.where(full, 1.0, 0), 0).sum(0), 1)
+    M = R.copy()
+    for _ in range(5): M = np.where(full, mean(M), 0)
+    R = np.where(full, M + (R - M) * deep, 0)
+    for _ in range(blur): R = np.where(full, R * .6 + .4 * mean(R), 0)
+    dp, k = np.zeros((ne, na)), full.copy()                                                                      # how many cells from the edge: hair rises from the hairline
+    for _ in range(10): dp += k; k = ring(k, True).min(0) & k
+    R = np.where(full, np.minimum(R + gap, RS + .05 + dp * .11), np.maximum(RS, .3) - .10); edge = ring(full, False).max(0); V = c + D * R[..., None]; q = lambda i, j: i * na + j % na; F = []
+    for i in range(ne - 1):
+        for j in range(na):
+            a, b, g, h = (i, j), (i, (j + 1) % na), (i + 1, (j + 1) % na), (i + 1, j)
+            if edge[a] and edge[b] and edge[g] and edge[h] and (full[a] or full[b] or full[g] or full[h]):
+                F += [(q(*a), q(*b), q(*g)), (q(*a), q(*g), q(*h))] if abs(R[a] - R[g]) < abs(R[b] - R[h]) else [(q(*a), q(*b), q(*h)), (q(*b), q(*g), q(*h))]          # (the diagonal runs along the strand, not across it)
+    V = np.concatenate([V.reshape(-1, 3), [c + [0, R[-1].mean(), 0]]])
+    if full[-1].any(): F += [(q(ne - 1, j), q(ne - 1, j + 1), ne * na) for j in range(na)]
+    return Mesh(V, np.array(F), locks[0].M[0]).used()
+
+
 def crest(x, R, k, n):
     """a lock (a tube: rings of points, their undersides last) as a ridge of n rings with k points across; a thin end closes to a tip"""
     m = R.shape[1]; pick = {4: [[0], [1], [2]], 5: [[0], [1, 2], [3]], 6: [[0], [1, 2, 3], [4]]}.get(m, [[0], [m // 4], [m // 2]])

@@ -559,7 +559,7 @@ export class Mover {
       const near = f.mode === PLANTED ? 1 : f.mode === STEP ? ss(0.6, 1, f.t / f.T) : f.want || !loco ? 0 : 1 - ss(0, 0.14, f.down); if (near <= 0) continue; rot(v, 0, o.q, 0, off[HIP[s] * 3], off[HIP[s] * 3 + 1], off[HIP[s] * 3 + 2]); const x = o.p[0] + v[0], y = o.p[1] + v[1], z = o.p[2] + v[2]; if (f.mode === PLANTED) { f.extra = 0; this._heel(f, s, x, y, z, L); }
       const dh = Math.hypot(f.a[0] - x, f.a[2] - z), dy = y - f.a[1]; if (dy > 0) { const n = (dy - (dh < L ? Math.sqrt(L * L - dh * dh) : 0)) * near; if (n > drop) drop = n; }
     }
-    this.kickS = -1; drop = Math.min(drop, 0.3 * L); this.drop = drop > this.drop ? this.drop + (drop - this.drop) * (1 - Math.exp(-dt * 45)) : Math.max(drop, this.drop * Math.exp(-dt * 9)); o.p[1] -= this.drop; this._fk(o, 0, 1); this._leg(o, 0, F[0]); this._leg(o, 1, F[1]);
+    this.kickS = -1; drop = Math.min(drop, 0.3 * L); this.drop = drop > this.drop ? this.drop + (drop - this.drop) * (1 - Math.exp(-dt * 45)) : Math.max(drop, this.drop * Math.exp(-dt * 9)); o.p[1] -= this.drop; this._fk(o, 0, 1); this._leg(o, 0, F[0]); this._leg(o, 1, F[1]); this._knees(o, F);
   }
   /** a leg that is too short for a foot behind him lifts its heel (over the ball) before the hips have to come down */
   _heel(f, s, hx, hy, hz, L) {
@@ -567,6 +567,17 @@ export class Mover {
     const v = this.v, T = this.w8, q = f.q, A = this.ankleH, bz = this.sole.bz; rot(v, 0, q, 0, 0, -A, bz); const bx = f.a[0] + v[0], by = f.a[1] + v[1], z = f.a[2] + v[2]; let lo = 0, hi = most, ax = 0, ay = 0, az = 0;
     for (let i = 0; i < 7; i++) { const m = i === 6 ? hi : (lo + hi) / 2; T[0] = q[0]; T[1] = q[1]; T[2] = q[2]; T[3] = q[3]; post(T, 0, m, 0, 0); rot(v, 0, T, 0, 0, -A, bz); ax = bx - v[0]; ay = by - v[1]; az = z - v[2]; dx = ax - hx; dy = ay - hy; dz = az - hz; if (dx * dx + dy * dy + dz * dz > L2) lo = m; else hi = m; }
     f.a[0] = ax; f.a[1] = ay; f.a[2] = az; q[0] = T[0]; q[1] = T[1]; q[2] = T[2]; q[3] = T[3]; f.pit += hi; f.extra = hi;
+  }
+  /** knees go past each other, never through each other: where a slighter man's legs came together, both knees turn outwards about the line from hip to ankle */
+  _knees(o, F) {
+    const P = this.P, v = this.v, G = 1.5 * Math.abs(this.off[HIP[0] * 3]), kl = KNEE[0] * 3, kr = KNEE[1] * 3; rot(v, 0, this.Q, 0, 1, 0, 0); const l = Math.hypot(v[0], v[2]); if (l < 0.3) return; const ux = v[0] / l, uz = v[2] / l;
+    for (let i = 0; i < 3; i++) {
+      const dx = P[kl] - P[kr], dy = P[kl + 1] - P[kr + 1], dz = P[kl + 2] - P[kr + 2], a = dx * ux + dz * uz, x = G - a; if (x <= 0) return; const e = (x < 0.3 * G ? x * x / (0.6 * G) : x - 0.15 * G) * ss(0, 0.6, 1 - (dx * dx + dy * dy + dz * dz - a * a) / (2 * G * G)); if (e < 0.02) return;
+      for (let s = 0; s < 2; s++) {
+        const h = HIP[s] * 3, k = KNEE[s] * 3, j = ANK[s] * 3, f = F[s]; let nx = P[j] - P[h], ny = P[j + 1] - P[h + 1], nz = P[j + 2] - P[h + 2]; const d = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= d; ny *= d; nz *= d; const bx = P[k] - P[h], by = P[k + 1] - P[h + 1], bz = P[k + 2] - P[h + 2], t = bx * nx + by * ny + bz * nz, c = ux * nx + uz * nz, m = SGN[s] * 0.5 * e / Math.max(0.35, 1 - c * c);
+        f.k[0] = bx - nx * t + (ux - nx * c) * m; f.k[1] = by - ny * t - ny * c * m; f.k[2] = bz - nz * t + (uz - nz * c) * m; this._leg(o, s, f);
+      }
+    }
   }
   _leg(o, s, f) {
     const v = this.v, P = this.P, Q = this.Q, H = HIP[s], K = KNEE[s], A = ANK[s], a = this.thigh, b = this.shin, off = this.off; rot(v, 0, Q, 0, off[H * 3], off[H * 3 + 1], off[H * 3 + 2]); const hx = P[0] + v[0], hy = P[1] + v[1], hz = P[2] + v[2];

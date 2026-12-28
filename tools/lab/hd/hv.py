@@ -10,7 +10,9 @@ from head import Head
 from mesh import join
 E=dict(calm={},smile=dict(smile=.75,squint=.12),laugh=dict(smile=1,open=.66,upper=.35,squint=.4,browUp=.4),surprise=dict(open=.62,oo=.55,browUp=1,wide=1),fear=dict(open=.42,ee=.6,frown=.45,lower=.35,browSad=1,browUp=.35,wide=1),rage=dict(open=.8,ee=.5,lower=.45,upper=.55,sneer=.9,browDown=1.1,wide=.25),anger=dict(press=.7,frown=.45,sneer=.35,browDown=1,squint=.35),scream=dict(open=1.05,ee=.35,lower=.45,upper=.4,browUp=.7,browSad=.5,wide=1.1),shout=dict(open=1.35,ee=.35,lower=.45,upper=.55,sneer=.9,browDown=1.1,wide=.25))
 out,who,ex,ya=sys.argv[1:5]; lod=sys.argv[5] if len(sys.argv)>5 else 'raw'; C=int(sys.argv[6]) if len(sys.argv)>6 else 520; t0=time.time()
-q=cast.CAST[who]; h=q['head']; hd=Head(h['base'](),h.get('feat',{}),h.get('eye',{}),h.get('ops',[]),**{k:h[k] for k in ('soft','size','ezoff','chin','zoom') if k in h}); R.ELB=.8; rg=R.Rig(**{'neckL':1.2,**q.get('rig',{}),'paws':q.get('paws')}); bm=R.BodyMap(hd.raw,rg,q.get('look',{})); p=PT.Portrait(hd,h['spec'],bm)
+q=cast.CAST[who]; h=q['head'];
+if os.environ.get('SPEC'): h['spec'].update(eval('dict('+os.environ['SPEC']+')'))
+hd=Head(h['base'](),h.get('feat',{}),h.get('eye',{}),h.get('ops',[]),**{k:h[k] for k in ('soft','size','ezoff','chin','zoom') if k in h}); R.ELB=.8; rg=R.Rig(**{'neckL':1.2,**q.get('rig',{}),'paws':q.get('paws')}); bm=R.BodyMap(hd.raw,rg,q.get('look',{})); p=PT.Portrait(hd,h['spec'],bm)
 if lod=='raw':
     ps=[p.skin]+list(p.inner)+list(p.parts)+list(p.locks); L=[]
     for m in ps: m=m.copy(); m.A={k:v for k,v in m.A.items() if k in ('S',)}; L.append(m)

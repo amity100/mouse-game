@@ -299,11 +299,14 @@ class Portrait:
         if len(pile) > 6 and not getattr(s, 'palm', 0): out.append(far.heap(pile, 96))
         else: lumps += pile
         fl = sorted((pet[i:i + 15] for i in range(0, len(pet) - 14, 15)), key=lambda q: -np.ptp(np.concatenate([x.V for x in q]), 0).max()); out += [far.bloom(q) if i < 3 else far.blossom(q) for i, q in enumerate(fl)]
-        g = [x for x, R in tubes if s.spec.get('mass') and abs(np.arctan2(R[0, :, 0].mean(), R[0, :, 2].mean() + .15)) > 1.6]
-        if g:                                                                              # (at the nape the few locks that are left would stand apart like a comb: there is one closed mass behind them)
-            m = far.shell(g, skin, gap=-.05, mat=mat('hair')); a = join(g); d = np.linalg.norm(m.V[:, None] - a.V[None], axis=2).argmin(1); m.A = {k: x[d] for k, x in a.A.items()}; out.append(far.refit(thin(m, s.spec['mass'], borderw=4), m, 3, .10))
+        cap = s.spec.get('cap'); g = [x for x, R in tubes if cap or s.spec.get('mass') and abs(np.arctan2(R[0, :, 0].mean(), R[0, :, 2].mean() + .15)) > 1.6]
+        if cap: g = [x for x, R in zip(g, (R for _, R in tubes)) if np.linalg.norm(R[:, 0] - R[:, (R.shape[1] + 1) // 2], axis=1).max() > .32]                       # (what has fallen loose keeps its own shape)
+        if g:                                                                              # (the few locks that are left would stand apart like a comb: there is one closed mass behind them; mass: only at the nape, cap: over the whole head)
+            m = far.mane(g, skin, low=s.spec.get('caplow'), deep=s.spec.get('deep', 1.5)) if cap else far.shell(g, skin, gap=-.05, mat=mat('hair')); a = join(g); d = np.linalg.norm(m.V[:, None] - a.V[None], axis=2).argmin(1); m.A = {k: x[d] for k, x in a.A.items()}; out.append(far.refit(thin(m, cap or s.spec['mass'], borderw=4), m, 3, .10))
         out += [thin(join(v), max(10, min(44, int(.4 * sum(len(x.F) for x in v))))) for v in bits.values()] + [thin(x, max(12, int(.3 * len(x.F)))) for x in lumps]; left -= sum(len(x.F) for x in out); T = []
-        for x, R in tubes: w = np.linalg.norm(R[:, 0] - R[:, (R.shape[1] + 1) // 2], axis=1); T.append([x, R, np.linalg.norm(np.diff(R.mean(1), axis=0), axis=1).sum(), w.max(), 2 if w.max() < .30 else 3 if w.max() < .62 else 4])
+        for x, R in tubes:
+            if cap and any(x is y for y in g): continue
+            w = np.linalg.norm(R[:, 0] - R[:, (R.shape[1] + 1) // 2], axis=1); T.append([x, R, np.linalg.norm(np.diff(R.mean(1), axis=0), axis=1).sum(), w.max(), 2 if w.max() < .30 else 3 if w.max() < .62 else 4])
         T.sort(key=lambda t: -t[2] * t[3]); cost = lambda t, d: 2 * (t[4] - 1) * (int(np.clip(1 + np.ceil(t[2] / d), 3, len(t[1]))) - 1); d = .22
         while T and sum(cost(t, d) for t in T) > left:
             d *= 1.06

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeFacetMaterial } from '../engine/charmat.js';
 import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
-import { assemble, forget, lit, pose as poseHead, SHAPES } from '../engine/people.js';
+import { assemble, forget, legsOf, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import { place } from '../engine/gfx.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
@@ -142,6 +142,9 @@ export class Human {
     B.hips.updateMatrixWorld(true); const inverses = list.map((b) => b.matrixWorld.clone().invert()); this.headAt = new THREE.Vector3().setFromMatrixPosition(B.head.matrixWorld).toArray(); this.index = index;
     for (const b of list) { b.rotation.set(0, 0, 0); if (b.userData.paw) { b.matrixAutoUpdate = false; b.rotation.order = /^t/.test(b.name) ? 'ZXY' : 'ZYX'; b.updateMatrix(); } }
     root.add(B.hips); const skeleton = this.skeleton = new THREE.Skeleton(list, inverses);
+    // (what hangs over the legs lies on them: the joints, and how thick the legs are, at the end of the bones' texture - charmat.js OVER_LEGS)
+    { const { r } = legsOf(body), J = [B.hipL, B.kneeL, B.ankleL, B.hipR, B.kneeR, B.ankleR], up = skeleton.update; if (list.length * 4 + 8 > (Math.max(4, Math.ceil(Math.sqrt(list.length * 4) / 4) * 4)) ** 2) throw new Error('no room behind the bones');
+      skeleton.computeBoneTexture(); skeleton.update = function () { up.call(this); const m = this.boneMatrices, o = m.length - 32; for (let i = 0; i < 7; i++) { const e = J[i]?.matrixWorld.elements; if (e) { m[o + i * 4] = e[12]; m[o + i * 4 + 1] = e[13]; m[o + i * 4 + 2] = e[14]; } m[o + i * 4 + 3] = r[i]; } }; }
     this.HIP = body.bones[0][2][1]; this.UP = Math.abs(B.elL.position.y); this.FORE = Math.abs(B.handL.position.y);
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
     this.fingers = ['L', 'R'].map((S) => ({ side: S === 'L' ? 1 : -1, bones: ['t', 'i', 'm', 'r', 'p'].map((f) => [1, 2, 3].map((k) => B[f + k + S])), last: new Float32Array(8).fill(9) }));

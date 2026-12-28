@@ -95,6 +95,21 @@ function joined(b, h, at, kb, kh) {
   for (let i = 0; i < h.nf * 3; i++) F[b.nf * 3 + i] = to[h.F[i]];
   return [{ nf: b.nf + h.nf, nv: b.nv + h.nv, F, P, M }, [...kb, ...kh]];
 }
+/** cloth that hangs from the waist over the legs, and how far it stays off them (the more lies under it, the further): see OVER_LEGS in charmat.js */
+const HANGS = { skirt: 0.24, dress: 0.28, apron: 0.6, string: 0.68, towel: 0.72, stripe: 0.72 }, LEGS = new Set(['trousers', 'skin', 'stocking', 'stockings', 'sock']);
+const placed = (body, name) => { const by = body.byName ||= new Map(body.bones.map((b) => [b[0], b])); let b = by.get(name), y = 0, x = 0, z = 0; for (; b; b = by.get(b[1])) { x += b[2][0]; y += b[2][1]; z += b[2][2]; } return [x, y, z]; };          // (the hips, the legs and the apron are not turned in the bind pose)
+const beltOf = (body) => placed(body, 'apronL')[1];
+/** where the joints of the left leg are in the bind pose, and how thick the leg is in what it wears: the greatest distance of the cloth in front from the bone, at four places of the thigh and (from the knee) four of the shin */
+export function legsOf(body) {
+  if (body.legs) return body.legs; const J = ['hipL', 'kneeL', 'ankleL'].map((n) => placed(body, n)), l = body.level(1), r = new Float32Array(7), seen = new Uint8Array(l.nv);
+  for (let t = 0; t < l.nf; t++) { if (!LEGS.has(body.mats[l.M[t]][0])) continue; for (let c = 0; c < 3; c++) seen[l.F[t * 3 + c]] = 1; }
+  for (let v = 0; v < l.nv; v++) { if (!seen[v]) continue; const s = l.P[v * 3] < 0 ? -1 : 1, x = l.P[v * 3] * s, y = l.P[v * 3 + 1], z = l.P[v * 3 + 2];
+    for (let q = 0; q < 2; q++) { const a = J[q], b = J[q + 1], u = (y - a[1]) / (b[1] - a[1]); if (u < (q ? 0 : 0.12) || u > 1) continue; const dx = x - (a[0] + (b[0] - a[0]) * u), dz = z - (a[2] + (b[2] - a[2]) * u); if (Math.abs(x) > 6 || dz < -0.1 * Math.abs(dx)) continue; const d = Math.hypot(dx, dz); for (let k = 0; k < 4; k++) if (Math.abs(u * 3 - k) < 0.62) { const i = q * 3 + k; r[i] = Math.max(r[i], d); } } }
+  for (let i = 1; i < 7; i++) if (!r[i] && r[i - 1]) { let n = i + 1; while (n < 7 && !r[n]) n++; r[i] = n < 7 ? r[i - 1] + (r[n] - r[i - 1]) / (n - i + 1) : r[i - 1]; }          // (no corner of the cloth just there)
+  r[5] += 0.15; r[6] += 0.3;          // (the turn-ups; and the cloth is made of flat pieces that cut its curve short)
+  for (let i = 0; i < 4; i++) r[i] ||= 1.3;          // (under a skirt nothing is drawn: a knee all the same)
+  return body.legs = { r, J };
+}
 const cache = new Map();           // what does not depend on the colours or the face is shared by everybody with the same body and head
 /**
  * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
@@ -105,7 +120,7 @@ export const forget = () => cache.clear();
 export function assemble(body, head, lod, bones, at, palette, { own = true, hide = null } = {}) {
   const bl = body.level(lod), h = head.level(lod), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
   if (!S) {
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567; const kinds = (p) => p.mats.map((m) => m[4]), CO = corners(...joined(b, h, at, kinds(body), kinds(head)));
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv), leg = new Uint8Array(nv), belt = beltOf(body); let o = 0, seed = 1234567; const kinds = (p) => p.mats.map((m) => m[4]), CO = corners(...joined(b, h, at, kinds(body), kinds(head)));
     for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
       const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map(), CN = p === body ? CO : CO.subarray(b.nf * 9);
       for (let t = 0; t < l.nf; t++) {
@@ -114,10 +129,11 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
           const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = CN[t * 9 + c * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }
           const a = l.ao ? l.ao[v] / 63 : 1; misc[o * 4] = 255 * (kind === HAIR || m[0] === 'mouth' ? 0.55 + 0.45 * a : 0.72 + 0.28 * a); misc[o * 4 + 1] = STUFF(m[0], kind, m[3]); misc[o * 4 + 2] = kind === HAIR ? 204 : 0; misc[o * 4 + 3] = kind === SKIN ? 255 : 0; fac[o] = tone;
+          if (p === body && HANGS[m[0]] && Math.abs(l.P[v * 3]) < 5.5) leg[o] = 255 * Math.min(1, Math.max(0, (belt - 0.1 - l.P[v * 3 + 1]) / 1.2)) * Math.min(1, HANGS[m[0]] + 0.2 * lod);
         }
       }
     }
-    S = { pos: new THREE.BufferAttribute(pos, 3), nor: new THREE.BufferAttribute(nor, 4, true), si: new THREE.BufferAttribute(si, 4), sw: new THREE.BufferAttribute(sw, 4, true), misc: new THREE.BufferAttribute(misc, 4, true), fac: new THREE.BufferAttribute(fac, 1, true) }; cache.set(key, S);
+    S = { pos: new THREE.BufferAttribute(pos, 3), nor: new THREE.BufferAttribute(nor, 4, true), si: new THREE.BufferAttribute(si, 4), sw: new THREE.BufferAttribute(sw, 4, true), misc: new THREE.BufferAttribute(misc, 4, true), fac: new THREE.BufferAttribute(fac, 1, true), leg }; cache.set(key, S);
   }
   // colours: one per face, blush and stubble painted into the skin
   const col = new Uint16Array(nv * 4), pbr = new Uint8Array(nv * 4), put = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535))); let o = 0;
@@ -129,7 +145,7 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
       for (let c = 0; c < 3; c++, o++) {
         let r = m.r, g = m.g, u = m.b;
         if (m === sk) { const v = l.F[t * 3 + c], x = l.blush ? l.blush[v] / 31 : 0, y = l.stub ? l.stub[v] / 31 : 0; r += (br - r) * x; g += (bg - g) * x; u += (bb - u) * x; r += (sr - r) * y; g += (sg - g) * y; u += (sb - u) * y; }
-        col[o * 4] = put(r); col[o * 4 + 1] = put(g); col[o * 4 + 2] = put(u); col[o * 4 + 3] = 65535; pbr[o * 4] = m.rough * 255; pbr[o * 4 + 1] = m.metal * 255;
+        col[o * 4] = put(r); col[o * 4 + 1] = put(g); col[o * 4 + 2] = put(u); col[o * 4 + 3] = 65535; pbr[o * 4] = m.rough * 255; pbr[o * 4 + 1] = m.metal * 255; pbr[o * 4 + 3] = S.leg[o];
       }
     }
   }

@@ -38,10 +38,17 @@ def masks():
     return _m
 
 
+def _offear():
+    """how far every vertex is from the ear (a beard goes round it in a curve: a border along whole faces would be a staircase)"""
+    M = masks()
+    if 'off' not in M: P = M['ref'][M['lobe']]; M['off'] = np.array([np.sqrt(((P - q) ** 2).sum(1).min()) for q in M['ref']])
+    return M['off']
+
+
 def beard_mask(line=((0, .52), (.2, .50), (.34, .45), (.45, .48), (.54, .58), (.59, .74), (.635, 1.0), (.95, 1.08)), under=.30, back=((-.3, .50), (.0, .40), (.30, .40), (.60, .60), (1.1, .60))):
     """0..1 on the skin (NB,), and how deep inside the beard a vertex is (in face heights): below the cheek line, round the lips, down to the throat; back: how far to the rear it goes (z) at each height: under the jaw to the neck, before the ear not behind it"""
-    M = masks(); v, L = M['ref'], M['refl']; t = (v[:, 1] - L['menton'][1]) / (L['nasion'][1] - L['menton'][1]); ax = np.abs(v[:, 0]); T = np.interp(ax, [a for a, _ in line], [b for _, b in line])
-    front = v[:, 2] - np.interp(t, [a for a, _ in back], [b for _, b in back]); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.where(M['lobe'], -1, d); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (1.0 - M['lipv']) * .30)
+    M = masks(); v, L = M['ref'], M['refl']; t = (v[:, 1] - L['menton'][1]) / (L['nasion'][1] - L['menton'][1]); ax = np.abs(v[:, 0]); T = np.interp(ax, [a for a, _ in line], [b for _, b in line]); T = np.maximum(T, 1.05 * smooth(.80, .68, v[:, 2]) * smooth(.40, .52, ax)) if line[-1][1] > .9 else T          # (behind the side of the jaw the head grows narrower again: that is no cheek)
+    front = v[:, 2] - np.interp(t, [a for a, _ in back], [b for _, b in back]); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.minimum(d, (_offear() - .035) * .9); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (1.0 - M['lipv']) * .30)
     return d
 
 

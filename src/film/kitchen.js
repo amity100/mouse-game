@@ -254,6 +254,7 @@ export function buildKitchenFilm(game, X) {
     const c = Math.cos(ORB.a), q = Math.sin(ORB.a), bx = f.x + f.rx * lx, bz = f.z + f.rz * lx, ox = bx + D * (c * f.fx - q * f.rx), oz = bz + D * (c * f.fz - q * f.rz), A = cam.ahead * c, tx = bx - f.fx * A - ox, tz = bz - f.fz * A - oz, L = Math.hypot(tx, tz), ux = tx / L, uz = tz / L;
     const ang = (x, z) => Math.atan2((z - oz) * ux - (x - ox) * uz, (x - ox) * ux + (z - oz) * uz), H = Math.tan(cam.fovH * Math.PI / 360), h = chef.m.headPos(_oh), tc = ang(h.x, h.z), tr = ang(rat.x, rat.z), i1 = Math.atan(0.62 * H), i2 = Math.atan(0.56 * H);
     const p = Math.abs(tc) > 1.1 ? 0 : tc < 0 ? Math.max(Math.min(0, tc + i1), Math.min(0, tr - i2)) : Math.min(Math.max(0, tc - i1), Math.max(0, tr + i2)); ORB.p = lerp(ORB.p, p, e); cam.yaw += ORB.a * up; cam.aim = L * Math.tan(ORB.p) * up;
+    { const r = 2.6 * up * (1 - smooth((Math.hypot(ox + 47.8, oz + 64.4) - 1.6) / 6.5)); cam.height += r / 0.64; cam.lookY += r * 0.35; }          // (over the copper pot that stands at the foot of the range, not through it)
   };
   // (a wide screen would cut the man off at the belt: there the lens lies low and opens as wide as it takes, the rat at the foot of the picture, the chef towering over him with his whole figure and his face: art/targets/p3, p5)
   const TOW = { v: 57, c: 14, s: -99 }, _th = V(), tower = (g, s, cam, k) => {
