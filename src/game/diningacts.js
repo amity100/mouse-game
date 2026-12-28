@@ -243,7 +243,9 @@ export class Stroller {
     p.y = lerp(yStand, -0.1 - 0.3 * this.sway * Math.cos(PI * v) ** 2, mv); p.lean = lerp(p.lean, 0.045, mv); p.headP += 0.02 * mv + this.headDown;
     p.headY += 0.05 * noise1(tt * 0.31 + sn); p.side += 0.015 * noise1(tt * 0.23 + sn * 2);
     for (const g of this.glances) { const gk = ease((t - g.t) / 0.3) * (1 - ease((t - g.t - g.len) / 0.35)); p.headY += g.yaw * gk * 0.75; p.twist += g.yaw * gk * 0.2; p.headP += (g.down || 0) * gk; }
-    if (this.carry) { const R = this.carry.hand > 0 ? 'aL' : 'aR'; p[R + 'p'] = 0.42 + 0.03 * Math.sin(2 * ph) * mv; p[R + 'e'] = 1.48; p[R + 'a'] = 0.1; p[R + 't'] = 0; p[this.carry.hand > 0 ? 'gripL' : 'gripR'] = 0.75; }
+    if (this.carry) { const R = this.carry.hand > 0 ? 'aL' : 'aR'; p[R + 'p'] = 0.42 + 0.03 * Math.sin(2 * ph) * mv; p[R + 'e'] = 1.48; p[R + 'a'] = 0.1; p[R + 't'] = 0; p[this.carry.hand > 0 ? 'gripL' : 'gripR'] = 0.75;
+      // (a glass: the forearm level, the thumb up, the fingers loosely round the stem)
+      if (this.carry.glass) { const H = h.hand[this.carry.hand > 0 ? 0 : 1]; p[R + 'p'] = 0.34 + 0.02 * Math.sin(2 * ph) * mv; p[R + 'e'] = 1.5; p[R + 'a'] = 0.16; H.turn = 1.3; H.k = 1; H.wrist = -0.1; H.grip = 0.66; H.index = 0.5; H.thumb = 0.7; } }
     if (o.look) {
       const dx = o.look.x - rx, dz = o.look.z - rz, fwd = dx * fx + dz * fz, sd = dx * lx + dz * lz, lk = o.lookK ?? 1, ang = clamp(Math.atan2(sd, Math.max(0.5, fwd)), -1.1, 1.1) * lk, dn = clamp(Math.atan2(15 * s - (o.look.y || 0), Math.hypot(fwd, sd) + 0.1), 0, 1.1) * lk;
       p.headY += ang * 0.65; p.twist += ang * 0.25; p.headP += dn * 0.6; p.bend += dn * 0.1;
@@ -279,6 +281,8 @@ export class Stroller {
     const s = this.h.opt.scale;
     for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1; if (only && sd !== only) continue; const T = this.T[i], up = this.up[i]; if (up > 2.2 * s) continue; const yaw = this.fyaw[i], fx = Math.sin(yaw), fz = Math.cos(yaw), y = up + 0.55; cols.add(T.x - fx * 1.0 * s, y, T.z - fz * 1.0 * s, T.x + fx * 2.3 * s, y, T.z + fz * 2.3 * s, 0.68 * s); }
   }
+  /** the middle of his closed fist (a stem, a handle) */
+  fistPos(out, side = -1) { const a = this.h.j.arms[side > 0 ? 0 : 1], F = this.h.fist; a.hand.updateWorldMatrix(true, false); return out.set(F[0], F[1], F[2]).applyMatrix4(a.hand.matrixWorld); }
   /** where his hand is (for what he carries) */
   handPos(out, side = -1) { const a = this.h.j.arms[side > 0 ? 0 : 1]; a.hand.updateWorldMatrix(true, false); return out.set(0, -1.5, 0.5).applyMatrix4(a.hand.matrixWorld); }
   release() { const hb = this.h.B.hips; hb.position.x = 0; hb.position.z = 0; }

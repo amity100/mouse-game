@@ -84,7 +84,7 @@ def brushed(skin, pts, w=.14, t=.10, k=1.0, bushy=0.0, sides=5):
     full = np.interp(u, [0, .06, .22, .48, .76, 1], [.44, .70, 1.0, .98, .56, .05]); high = np.interp(u, [0, .15, .45, .8, 1], [.40, .85, 1, .55, .10])
     main = lambda n, s: brow(skin, np.stack([c[:, 0], c[:, 1], full, high], 1), n=n, w=wide, t=th, sides=s)
     wisp = lambda rows, n: brow(skin, rows, n=n, w=wide, t=th, sides=4, stand=.035); L = 1 + .5 * bushy
-    up = lambda n: wisp([(A(0) + .15 * g, B(0) - .45 * g, .30, .5), (A(.05) + .35 * g, B(.05) + .30 * g, .42, .75), (A(.14) + .85 * g, B(.14) + .95 * g, .06, .15)], n)
+    up = lambda n: wisp([(A(.03), B(.03) - .12 * g, .30, .5), (A(.10) + .2 * g, B(.10) + .42 * g, .40, .72), (A(.20) + .75 * g, B(.20) + .98 * g, .05, .15)], n)
     near = [main(9, sides), up(4), wisp([(A(.10), B(.10) + .05 * g, .32, .6), (A(.16) + .35 * g, B(.16) + .66 * g, .34, .75), (A(.27) + .8 * g, B(.27) + 1.12 * g * L, .05, .15)], 4)]
     for x in ((.30, .56) if not bushy else (.26, .44, .62)): near.append(wisp([(A(x), B(x) + .30 * g, .34, .6), (A(x + .14), B(x + .14) + .86 * g, .30, .65), (A(min(1, x + .30 * L)), B(min(1, x + .30 * L)) + 1.30 * g * L, .04, .12)], 4))
     near.append(wisp([(A(.66), B(.66) - .22 * g, .34, .5), (A(.86), B(.86) - .42 * g, .24, .4), (A(1) + .4 * g, B(1) - .75 * g, .04, .10)], 4))

@@ -5,7 +5,7 @@
 // So: only a window FULL of late pictures counts, stops are left out, our own slow moments (JavaScript) are told apart from the chip's, and every step is taken back in time.
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** chips by name -> the picture they begin with (points to the pixel) */
-const CHIPS = [[/Adreno.*?\b(7[3-9]\d|[89]\d\d)\b/i, 1.7], [/Adreno.*?\b(6[5-9]\d|7[0-2]\d)\b/i, 1.45], [/Adreno.*?\b(6[1-4]\d)\b/i, 1.1], [/Immortalis|Mali-G(7[1-9]\d|9\d\d)\b/i, 1.6], [/Mali-G7[6-8]\b|Mali-G6[1-9]\d\b/i, 1.3], [/Xclipse 9/i, 1.5], [/Apple/i, 1.8]];
+const CHIPS = [[/Adreno.*?\b(7[3-9]\d|[89]\d\d)\b/i, 1.6], [/Adreno.*?\b(6[5-9]\d|7[0-2]\d)\b/i, 1.45], [/Adreno.*?\b(6[1-4]\d)\b/i, 1.1], [/Immortalis|Mali-G(7[1-9]\d|9\d\d)\b/i, 1.6], [/Mali-G7[6-8]\b|Mali-G6[1-9]\d\b/i, 1.3], [/Xclipse 9/i, 1.5], [/Apple/i, 1.8]];
 
 export class Quality {
   constructor(gfx, forced) {
@@ -27,7 +27,7 @@ export class Quality {
     };
     this.s = { bloom: true, ...T[tier] }; this.fine = tier === 'high' && !touch;      // (fine: the big pictures of the painted surfaces, src/engine/paint.js)
     this.pr = this.s.maxPR; this.locked = false; this.onChange = null; this.undo = []; this.first = this.known = 0; if (touch) for (const [re, pr] of CHIPS) if (re.test(this.gpu)) { this.known = Math.min(pr, this.s.maxPR); break; }
-    this.want = 1 / 60; this.lean = 0; this.cpu = 0; this.fps = 60; this.where = ''; this.at = null; this.know = {}; this.steps = []; this.hold = 1.5; this.good = 0; this.strain = 0; this.skip = 0; this.trial = null; this.clock = 0; this.chip = 0; this.reset(); this.clear();
+    this.want = 1 / 60; this.lean = 0; this.cpu = 0; this.fps = 60; this.where = ''; this.at = null; this.know = {}; this.steps = []; this.hold = 2.5; this.good = 0; this.strain = 0; this.skip = 0; this.trial = null; this.clock = 0; this.chip = 0; this.reset(); this.clear();
     gfx.configure({ samples: this.s.samples, bloom: this.s.bloom, aa: touch || !this.s.samples, small: touch });
   }
   _chip() { const gl = this.gfx.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); return String(n || '').replace(/^ANGLE \((.*)\)$/, '$1').split(',').slice(0, 2).join(' ').replace(/\(TM\)|Direct3D.*|OpenGL.*|Vulkan.*/g, '').replace(/\s+/g, ' ').trim().slice(0, 28); }
@@ -74,7 +74,7 @@ export class Quality {
 
   _note(what, share, avg) { if (this.steps.length < 90) this.steps.push([+this.clock.toFixed(1), this.where, what, +this.pr.toFixed(2), +share.toFixed(2), +(avg * 1000).toFixed(1), +this.cpu.toFixed(1), +this.chip.toFixed(1)]); }
   /** another scene: what was learned about it earlier in this visit counts, a trial of the scene before does not */
-  _enter() { this.at = this.where; const K = this.know[this.at] || (this.know[this.at] = { cap: 9, pr: 0 }); this.trial = null; this.good = Math.min(this.good, 0.5); this.hold = 1.5; this.strain = 0; if (K.pr && !this.locked) { if (K.pr < this.pr) this.set(K.pr); else if (K.pr > this.pr) this.set(Math.min(K.pr, this.pr * 1.25)); } this.reset(); }
+  _enter() { this.at = this.where; const K = this.know[this.at] || (this.know[this.at] = { cap: 9, pr: 0 }); this.trial = null; this.good = Math.min(this.good, 0.5); this.hold = 2.5; this.strain = 0; if (K.pr && !this.locked) { if (K.pr < this.pr) this.set(K.pr); else if (K.pr > this.pr) this.set(Math.min(K.pr, this.pr * 1.25)); } this.reset(); }
 
   /** every picture: dt = the real time since the last one (seconds), cpu = how long our own work on it took (ms) */
   tick(dt, cpu = 0) {
@@ -88,17 +88,17 @@ export class Quality {
     const s = this.s, K = this.know[this.at], tr = this.trial;
     if (share >= 0.2 || (share >= 0.07 && ++this.strain >= 2) || (tr && share >= 0.07)) {      // too much for the chip: at once when every fifth picture is late, after two windows when it is only strained
       this.good = 0; this.strain = 0;
-      if (tr) { this.hold = Math.min(16, this.hold * 1.8); K.cap = tr.from * 1.03; this.trial = null; this.set(tr.from); this._note('back', share, avg); return; }
+      if (tr) { this.hold = Math.min(24, this.hold * 2.2); K.cap = tr.from * 1.03; this.trial = null; this.set(tr.from); this._note('back', share, avg); return; }
       // (a phone that saves its battery shows 30 pictures a second however little there is to draw: steps that change nothing are taken back, and 30 is what it gets)
       if (this.last && avg > this.last.avg * 0.96) this.vain = (this.vain || 0) + 1; else this.vain = 0; if (this.vain >= 2 && avg > 0.0305 && avg < 0.0365) { this.want = 1 / 30; this.set(this.last.pr); this.vain = 0; this.last = null; this._note('thirty', share, avg); return; }
       const from = this.last?.pr ?? this.pr; if (this.pr > s.minPR + 0.01) { this.set(this.pr * (share >= 0.2 ? clamp(Math.sqrt(want / avg) * 0.97, 0.74, 0.93) : 0.94)); this._note('down', share, avg); } else { const ok = this.lighten(); this._note(ok ? 'lighter' : 'end', share, avg); }
       this.last = { avg, pr: from }; K.pr = this.pr; return;
     }
     this.last = null; if (share < 0.07) this.strain = 0; if (mine > 0.2) { this.mine = (this.mine || 0) + 1; if (this.mine >= 4 && !this.few) { this.few = true; this.onChange?.('people', true); this.undo.push(() => { this.few = false; this.onChange?.('people', false); }); this.lean++; this.mine = 0; this._note('people', mine, avg); } } else this.mine = 0;
-    if (share > 0.03) { this.good *= 0.5; return; } this.good += T; if (tr && (tr.t += T) > 1.7) { this.trial = null; this.hold = Math.max(1.2, this.hold * 0.8); } K.pr = this.trial ? this.trial.from : this.pr; if (this.trial) return;
+    if (share > 0.03) { this.good *= 0.5; return; } this.good += T; if (tr && (tr.t += T) > 1.7) { this.trial = null; this.hold = Math.max(1.8, this.hold * 0.8); } K.pr = this.trial ? this.trial.from : this.pr; if (this.trial) return;
     if (this.good < this.hold) return; const room = this.chip > 0 && this.chip < want * 520;      // (the chip tells how long it works, and it is less than half the time there is)
     if (this.lean > 0 && this.good > 5 && this.pr >= Math.min(1.35, s.maxPR)) { this.good = 0; this.richen(); this._note('richer', share, avg); return; }
-    const to = Math.min(s.maxPR, this.pr * (room ? 1.16 : 1.08), K.cap + (this.clock - (K.when || 0) > 25 ? 9 : 0)); if (to > this.pr * 1.01) { this.trial = { from: this.pr, t: 0 }; this.set(to); this.good = 0; K.when = this.clock; this._note('up', share, avg); }
+    const to = Math.min(s.maxPR, this.pr * (room ? 1.14 : 1.06), K.cap + (this.clock - (K.when || 0) > 25 ? 9 : 0)); if (to > this.pr * 1.01) { this.trial = { from: this.pr, t: 0 }; this.set(to); this.good = 0; K.when = this.clock; this._note('up', share, avg); }
   }
 
   // ---- how long the chip itself works on a picture, where the browser tells: every 24th one is timed, the answer comes some pictures later

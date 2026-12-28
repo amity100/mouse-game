@@ -349,7 +349,7 @@ export function buildDining(game, X = {}) {
     // the waiter who crosses in front of the hole with the covered dish
     standHim(A.wCross, V(64, 0, HALL.z0 + 33), -PI / 2, 'tray', { tray: cloche }); A.wCross.act.face = 'travel';
     // the feet: everyone who is walking about (their walks are functions of the clock: nothing to put back but the plan)
-    for (const w of WK) { w.a.act = null; w.a.pass = true; w.st = w.a.st = new Stroller(w.a.h, { seed: w.a.seed, carry: w.k === 0 ? { hand: -1 } : null, arms: w.k ? 1 : 0.8, glances: w.k ? [{ t: -3.4, len: 0.9, yaw: 0.6 }, { t: 1.2, len: 0.8, yaw: -0.5 }] : [{ t: -4.6, len: 0.8, yaw: -0.5 }, { t: -2.0, len: 0.7, yaw: 0, down: 0.18 }] }); w.key = ''; printsOf(w, w.hz); }
+    for (const w of WK) { w.a.act = null; w.a.pass = true; w.st = w.a.st = new Stroller(w.a.h, { seed: w.a.seed, carry: w.k === 0 ? { hand: -1, glass: true } : null, arms: w.k ? 1 : 0.8, glances: w.k ? [{ t: -3.4, len: 0.9, yaw: 0.6 }, { t: 1.2, len: 0.8, yaw: -0.5 }] : [{ t: -4.6, len: 0.8, yaw: -0.5 }, { t: -2.0, len: 0.7, yaw: 0, down: 0.18 }] }); w.key = ''; printsOf(w, w.hz); }
     for (const [k, o] of Object.entries(AMB)) { const a = A[k]; a.act = null; a.st = new Stroller(a.h, { seed: a.seed, ...o.opt }).route(o.pts, o.walk); }
     // the baby: sitting under the table's end, a little to his left, looking up the hall
     { const b = A.baby; newAct(b); b.act.mode = 'idle'; b.act.place(LT.x + 0.7, LT.z0 + 9.7, Math.atan2(-0.7, -4.2)); }      // (v39: in the middle of his way, so that her hand reaches whichever lane he comes down)
@@ -568,7 +568,7 @@ export function buildDining(game, X = {}) {
       if (!w.a.on || !w.st) continue; const tti = tW(w.hz); printsOf(w, w.hz); w.st.pose(-tti, dt, {});
       if (run && c === feet && !w.hz.landed && tti <= 0 && tti > -0.2) { w.hz.landed = true; const q = w.prints.find((x) => x.k === 0); sfx('thud', 0.8); dir.shake(0.1); game.fx.dust(q.x + Math.sin(q.yaw), 0, q.z + Math.cos(q.yaw), 4, 2.5, 0.5); }
     }
-    { const g0 = trayGlasses[0], on = A.stepL.on && !!WK[0].st; g0.visible = on; if (on) { WK[0].st.handPos(g0.position, -1); g0.position.y -= 0.9; g0.rotation.set(0, 0, 0); } }
+    { const g0 = trayGlasses[0], on = A.stepL.on && !!WK[0].st; g0.visible = on; if (on) { WK[0].st.fistPos(g0.position, -1); g0.position.y -= 0.6; g0.rotation.set(0, 0, 0); } }
     const tA = -tW(FT[0]);
     for (const k in AMB) { const a = A[k]; if (a.on && a.st) a.st.pose(tA, dt, {}); }
     { const on = A.wTray.on && !!A.wTray.st; tray1.visible = on; trayGlasses[1].visible = on; if (on) { A.wTray.st.handPos(tray1.position, -1); tray1.position.y += 0.25; tray1.rotation.set(0, A.wTray.h.root.rotation.y, 0); trayGlasses[1].position.copy(tray1.position); trayGlasses[1].position.y += 0.25; trayGlasses[1].rotation.set(0, 0, 0); } }

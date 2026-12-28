@@ -74,7 +74,10 @@ const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THR
 const ONLY_VIEW = 1, ONLY_MIRROR = 1 << MIRROR_LAYER;
 
 const MATS = {}; /** the material of all people (one for all, so that they are drawn in one go); k: how much of the floor's light the skin takes; star: his own lamp, 0..1 */ function material(k = 1, star = 0) { return MATS[k + '|' + star] ||= makeFacetMaterial({ person: true, gloss: 0.35, side: THREE.DoubleSide, bounce: k, star }); }
+const Z1 = new THREE.Vector3(0, 0, 1);
 const HEAD_Y = 1.8, HAND_SCALE = 0.78, PALM = [0, -1.6, 0.5];
+// the middle of a closed fist, where a handle lies (in the hand bone's frame, for a hand whose middle finger begins at 2.07), and how much a handle slants across the palm: at the little finger it is nearer the wrist
+const FIST = [0, -1.46, 0.675], SLANT = 0.145;
 const FAN = [0.165, 0.03, -0.115, -0.275], CURL = new Float32Array(8);
 /** bends the fingers of one hand. c: [knuckles, middle joints, thumb in, thumb out to the side, thumb tip, index knuckle, index middle, spread 0..1], radians.
  *  No two fingers do the same: half closed, the ring finger and the little one are ahead of the others, and the last joints follow the middle ones (tools/people/hands.py: curl) */
@@ -142,6 +145,7 @@ export class Human {
     this.HIP = body.bones[0][2][1]; this.UP = Math.abs(B.elL.position.y); this.FORE = Math.abs(B.handL.position.y);
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
     this.fingers = ['L', 'R'].map((S) => ({ side: S === 'L' ? 1 : -1, bones: ['t', 'i', 'm', 'r', 'p'].map((f) => [1, 2, 3].map((k) => B[f + k + S])), last: new Float32Array(8).fill(9) }));
+    { const k = Math.abs(B.m1L.position.y) / 2.07; this.fist = FIST.map((x) => x * k); }
     for (const S of 'LR') { const c = new THREE.Object3D(); c.userData.restPos = B['apron' + S].position.clone(); c.userData.rest = new THREE.Quaternion(); (this.ap = this.ap || []).push([B['apron' + S], B['apronK' + S]]); B['apron' + S] = c; }      // (whoever moves the apron says how far it swings; how it lies on the thigh is worked out in _follow)
     { const P = (n) => B[n].userData.restPos || B[n].position, A = this.ap[0][0].userData.restPos, len = -this.ap[0][1].userData.restPos.y, L = Math.abs(P('kneeL').y), hd = -P('hipL').y; if (len < L + hd + A.y - 0.2) this.drape = { L, h: A.y + hd, w: A.z + 0.45, x: Math.abs(P('hipL').x), r: 0.37 * L, len }; }      // (an apron hinged at its string: _follow)
 
@@ -210,7 +214,9 @@ export class Human {
     const a = this.j.arms[side > 0 ? 0 : 1];
     // the hand bone is scaled: keep the prop its own size, and its grip point in the middle of the (smaller) palm
     const hs = this.opt.handScale || 1;
-    const g = new THREE.Group(); g.position.set(PALM[0] + (pos[0] - PALM[0]) / hs, PALM[1] + (pos[1] - PALM[1]) / hs, PALM[2] + (pos[2] - PALM[2]) / hs); g.rotation.set(rot[0], rot[1], rot[2]); g.scale.setScalar(1 / hs);
+    // (pos: from the middle of the palm; what lies across it - a handle - lies in the crook of the fingers, slanting as it does in a fist)
+    const F = this.fist, sl = Math.abs(pos[0]) > 0.7 ? -side * SLANT : 0, c = Math.cos(sl), s = Math.sin(sl), dx = (pos[0] - PALM[0]) / hs, dy = (pos[1] - PALM[1]) / hs;
+    const g = new THREE.Group(); g.position.set(F[0] + dx * c - dy * s, F[1] + dx * s + dy * c, F[2] + (pos[2] - PALM[2]) / hs); g.rotation.set(rot[0], rot[1], rot[2]); if (sl) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Z1, sl)); g.scale.setScalar(1 / hs);
     g.add(obj); a.hand.add(g); this.pose[side > 0 ? 'gripL' : 'gripR'] = 1; this.gripHold = this.gripHold || {}; this.gripHold[side > 0 ? 'gripL' : 'gripR'] = 1; return g;
   }
 

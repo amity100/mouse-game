@@ -18,7 +18,8 @@ const _sc = {}, _a = V(), _b = V(), _q = new THREE.Quaternion(), _s = V(), _m = 
 /** how a thing lies in a hand: pos / rot of its origin in the hand's own frame (fingers -y, palm +z, thumb: +x on the left hand, -x on the right). Made for the right hand */
 export const HOLD = {
   // (a pan, a saucepan, a ladle: built with the handle along +x from its middle: turned round, so that the pan is on the thumb's side - as one holds a hammer)
-  pan: (reach) => ({ pos: [-reach, -1.6, 0.5], rot: [0, 0, 0] }),
+  // reach: how far from the pan's middle he holds it; there the handle is `up` above the pan's middle and rises by the angle `rise`: it is the handle that lies in the fist
+  pan: (reach, up = 0.9, rise = 0.126) => { const c = Math.cos(rise), s = Math.sin(rise); return { pos: [-(reach * c + up * s), -1.6 - (up * c - reach * s), 0.5], rot: [0, 0, -rise] }; },
 };
 
 export class Actor {
