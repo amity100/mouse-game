@@ -347,7 +347,7 @@ export function buildStoreroom(game, X) {
     SR.B.forEach((zb, i) => { const t = (zb - rz) / SP, L = LEAN[i], w = smooth((L[2] - t) / 0.3) * (1 - smooth((L[3] - t) / 0.22)); wa += w * L[0]; wp += w * L[1]; wf += w * L[4]; ws += w; });
     if (ws > 1) { wa /= ws; wp /= ws; wf /= ws; }
     SR.B.forEach((zb, i) => { const t = (rz - zb) / SP; const k = PAST[i] * smooth((t + 0.12) / 0.3) * (1 - smooth((t - 0.68) / 0.45)); wp += k; wa -= k * 0.3; });
-    const f = c.frame; dir.wantTgt.y -= 5.4 * (dir.wideK || 0) * smooth((rz - SR.N0 - 4) / 10);      // (a wide window is low: he must not stand on its edge)
+    const f = c.frame; dir.wantTgt.y -= 7 * (dir.wideK || 0) * smooth((rz - SR.N0 - 4) / 10);      // (a wide window is low: he must not stand on its edge)
     dir.wantTgt.x += f.rx * wa; dir.wantTgt.z += f.rz * wa; dir.wantPos.x += f.rx * wp; dir.wantPos.z += f.rz * wp; dir.wantFov += wf;
     // the last stretch: the lens drifts over to his right (where the gap is) - the young one on the floor goes out on the left
     const ke = smooth((rz - SR.B[3] - 1) / 9); if (ke > 0) { dir.wantTgt.x += f.rx * 6 * ke; dir.wantTgt.z += f.rz * 6 * ke; const kp = 5 - 6.5 * (dir.wideK || 0); dir.wantPos.x += f.rx * kp * ke; dir.wantPos.z += f.rz * kp * ke; }      // (on a wide screen the lens runs low: it passes beside him, not over him - he would hide the rat)
