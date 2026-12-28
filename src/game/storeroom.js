@@ -283,7 +283,7 @@ export function buildStoreroom(game, X) {
       if (CT.done[i] || hz.off || !hz.locked || t > w[0] || t < w[1]) continue;
       // (the rule: is he where this blow can hit him at all? Where it says no, only a blow that goes well INTO him still lands - a
       // jump left too late, the forearm through his flank - so nothing is seen to pass through him and leave him running)
-      const ok = (hz.rule || Hazard.prototype.hits).call(hz, pl, g.forgive), m = ok ? 0 : i > 1 && y > 1.2 ? 0.4 : CT.deep;      // (the two that are jumped over: a jump over them may brush them with his feet)
+      const ok = (hz.rule || Hazard.prototype.hits).call(hz, pl, g.forgive), m = ok ? 0 : y > 1.2 ? (i === 3 ? 1.25 : 0.4) : CT.deep;      // (a jump over them may brush them with his feet; over the dive, whose arms bend as they slide, a little more)
       const rb = body(c, s, x, y, pl.sliding); weapon(i, ok, t < -0.1);
       for (let a = 0; a < CT.wn; a++) { const [p, r] = CT.ws[a]; for (const q of CT.bs) if (p.distanceTo(q) < r + rb - m) return i; }
     }

@@ -49,8 +49,9 @@ export function storeMen(game, K) {
     W(lerp(-5, lerp(1.4, 3.2, Math.sin(Math.min(1, k * 1.1) * H2)) - 1.2 * smooth((k - 0.6) / 0.4), a), SR.B[3] + sh + lerp(5.2, -5.4, k) + 4 * (1 - a), T.h); T.h.y = lerp(9, 0.95, smooth((1.0 - t) / 0.5));
     flat(T.hq, T.h.x - (ST.cx - DV - 6), T.h.z - (SR.B[3] + sh)); return T.h;
   };
-  // (where the pan and the pin come down: a little on their own side of the lane's middle, so that neither reaches over into the next one)
-  const aimA = () => { target(B2, 0, T.a); T.a.x += 0.74; T.a.y = 0.8; }, aimB = () => { target(B1, 1, T.b); T.b.x -= 0.55; T.b.y = 0.85; };
+  // (where they come down. The pan: on the middle of its lane; once he has left that lane, a little to the side away from him - it never reaches over into the lane he fled to.
+  // The pin: a little on its man's own side of the middle)
+  const aimA = () => { target(B2, 0, T.a); T.a.x -= 0.74 * Math.max(-1, Math.min(1, (rat.x - T.a.x) / 2.2)); T.a.y = 0.8; }, aimB = () => { target(B1, 1, T.b); T.b.x -= 0.55; T.b.y = 0.85; };
   // ---------------------------------------------------------------------------------------------------------------- their parts: [[tau, what he does then], ...]
   const parts = () => {
     const [tA, tB, tC, tD] = SR.T, [rc, rh] = SR.rt, back = Math.max(rh + 0.46, tB - 2.3), L = Math.max(0.5, tB - 1.14 - back);
@@ -63,7 +64,7 @@ export function storeMen(game, K) {
       [tA + 0.34, () => { S.ba = null; mood(A, CRY, 0.1); A.play('grab_floor_a', { at: 0.12, fade: 0.2, travel: 0.6 }); }],
       // (past it, wide on its left, to cut off its way: there he turns round and spreads himself like a goalkeeper)
       [tA + 0.68, () => { mood(A, RAGE, 0.2); go(A, [[-13.5, Z(tA) + 18], [-13, Z(tD) - 8], [DV, Z(tD) + 26.3]], tD - 1.85, PI); }],
-      [tD - 1.5, () => { S.bd = A.m.play('dive', { marker: 'grab', by: 1.0, travel: 0.42, fade: 0.2, hold: true }); A.m.shape('L', 'open'); A.m.handTo('L', sweep(tD - 1.5), { rate: 3.2, pole: [0, -4, 2], q: T.hq }); mood(A, { scream: 0.6, rage: 0.4 }, 0.15); }],
+      [tD - 1.5, () => { S.bd = A.m.play('dive', { marker: 'grab', by: 1.0, travel: 0.42, fade: 0.2, hold: true }); A.m.shape('L', 'open'); A.m.handTo('L', sweep(tD - 1.5), { rate: 3.2, elbow: [3.6, -4.2, 1.2], q: T.hq }); mood(A, { scream: 0.6, rage: 0.4 }, 0.15); }],
       [tD - 0.56, () => { S.lean = 1; A.m.shape('R', 'flat'); A.m.handTo('R', T.r, { rate: 7, q: T.rq }); }],
       [tD - 0.46, () => { S.slide = 1; if (loud()) { au()?.sfx('thud', 1.1); fx.dust(A.pos.x, 0, A.pos.z - 6, 8, 5, 0.5); game.director.shake(0.12); } }],
     ];
