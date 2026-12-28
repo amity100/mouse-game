@@ -58,7 +58,13 @@ const steel = { metal: 1, rough: 0.26, tone: 0.16 };
 export const FILM_KINDS = {
   flourSack: { build: (b) => b.put('floursack', { pos: [0, -1.12, 0] }), box: [2.0, 1.1, 2.9], e: 0.03, mu: 0.9, m: 7, snd: 'thud' },
   silver: { build: (b) => { b.push([0, -0.28, 0]); tray(b); b.pop(); }, round: 'disc', r: 2.5, h: 0.5, e: 0.34, mu: 0.22, m: 1.6, snd: 'clang' },
-  stockpot: { build: (b) => PR.pot(b, 0, -1.7, 0, { r: 1.75, h: 3.4, color: 0xb9bec6, seg: 14, ...steel }), round: 'disc', r: 1.8, h: 3.4, e: 0.3, mu: 0.3, m: 4, snd: 'clang' },
+  // (its bottom goes by right before the lens: a turned step, a paler ring and the brown the flames have left)
+  stockpot: { build: (b) => {
+    PR.pot(b, 0, -1.7, 0, { r: 1.75, h: 3.4, color: 0xb9bec6, seg: 14, ...steel });
+    b.fadd(F.cyl(1.52, 1.4, 0.09, 16), { pos: [0, -1.735, 0], color: 0xa79ba2, rough: 0.34, metal: 0.6, tone: 0.2 });
+    b.fadd(F.cyl(1.16, 1.08, 0.05, 14), { pos: [0, -1.795, 0], color: 0x8a6a5e, rough: 0.42, metal: 0.5, tone: 0.3 });
+    b.fadd(F.cyl(0.58, 0.5, 0.05, 10), { pos: [0, -1.835, 0], color: 0xb39c94, rough: 0.34, metal: 0.6, tone: 0.24 });
+  }, round: 'disc', r: 1.8, h: 3.4, e: 0.3, mu: 0.3, m: 4, snd: 'clang' },
 };
 Object.assign(KINDS, FILM_KINDS);
 
