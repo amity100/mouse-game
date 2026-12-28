@@ -19,7 +19,8 @@ void main(){
   float ti = iSRT.z;
   vec2 cell = vec2(mod(ti, 4.0), floor(ti / 4.0));
   vUv = vec2((cell.x + uv.x) * 0.25, 1.0 - (cell.y + 1.0 - uv.y) * 0.5);
-  vCol = iCol; vTo = vec3(-0.34 * c + 0.94 * s, 0.34 * s + 0.94 * c, (ti < 0.5 || abs(ti - 6.0) < 0.5) ? 1.0 : abs(ti - 2.0) < 0.5 ? 2.0 : 0.0);      // where the light is, as the turned picture sees it
+  vCol = iCol * (ti > 6.5 ? smoothstep(1.5, 6.0, -mv.z) : 1.0);          // (a mote that drifts past the very lens would be a blot of light on somebody's face)
+  vTo = vec3(-0.34 * c + 0.94 * s, 0.34 * s + 0.94 * c, (ti < 0.5 || abs(ti - 6.0) < 0.5) ? 1.0 : abs(ti - 2.0) < 0.5 ? 2.0 : 0.0);      // where the light is, as the turned picture sees it
   // dust, steam and crumbs show the light they float in (sparks and flames - additive, alpha 0 - are light themselves)
   if (iCol.a > 1e-5) vCol.rgb *= clamp(lfDec(texture(uLfA, (clamp((iPos - uLfLo) * uLfInv, 0.0, 1.0) * (uLfN - 1.0) + 0.5) / uLfN).rgb) * uLfGain * 1.7, 0.02, 2.4);
 }`;

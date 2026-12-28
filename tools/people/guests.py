@@ -143,34 +143,12 @@ person('waiterT', head=dict(base=man(muscle=.65, weight=.45), soft=4, size=4.35,
 
 
 # ------------------------------------------------------------------------------------------------------------------ the waitress
-def pump(T, S, L=1.10, W_=.90, heel=.62, h=1.0, upper='shoe', sole='sole', welt='welt', strap=True, st=.10, turn=7, foot='stocking'):
-    """a lady's shoe: cut low over the instep, a strap with a button, a waisted heel"""
-    k = 1 if S == 'L' else -1; an = T.rig.p['ankle']; Z = np.array([-.98, -.86, -.45, .12, .66, 1.12, 1.55, 2.05, 2.55, 2.90, 3.08]); hw = np.array([.28, .50, .60, .50, .56, .72, .82, .80, .62, .38, .12]) * W_; off = np.array([0, 0, 0, .02, .05, .09, .11, .09, .02, -.03, -.05]); top = np.array([.62, .72, .70, .56, .52, .56, .64, .62, .50, .38, .24]) * h; cr = np.array([.5, .5, .5, .56, .60, .56, .40, .34, .34, .36, .4])
-    yb = np.interp(Z, [-1.1, -.10, .40, 1.15, 2.0, 2.6, 3.08], [heel, heel * .97, heel * .74, .06, .0, .05, .18])
-    def ring(w, o, b, t, c): g = b + st; r = [(w * .92, b), (w * 1.07, b + .03), (w * 1.07, g), (w * 1.0, g + .02), (w * 1.02, g + t * .45), (w * (c + .40), g + t * .90), (w * c * .6, g + t * (1.0 if c < .5 else .72))]; return [(-x + o, y) for x, y in r] + [(x + o, y) for x, y in r[::-1]]
-    P = np.array([[(x, y - an, z * L) for x, y in ring(*q)] for z, q in zip(Z, zip(hw, off, yb, top, cr))]); n, c = P.shape[:2]; V = P.reshape(-1, 3); F, M = [], []; su, ss, sw = mat(upper), mat(sole), mat(welt)
-    for i in range(n - 1):
-        for j in range(c): a, b, d, e = i * c + j, i * c + (j + 1) % c, (i + 1) * c + (j + 1) % c, (i + 1) * c + j; F += [(a, b, d), (a, d, e)] if (i + j) % 2 else [(a, b, e), (b, d, e)]; M += [sw if j in (1, c - 3) else ss if j in (0, 2, c - 2, c - 4, c - 1) else su] * 2
-    for i, fl in ((0, 1), (n - 1, 0)):
-        ct = len(V); V = np.concatenate([V, P[i].mean(0)[None] + [0, 0, -.04 if fl else .03]])
-        for j in range(c): a, b = i * c + j, i * c + (j + 1) % c; F.append((b, a, ct) if fl else (a, b, ct)); M.append(su)
-    a = np.linspace(0, 2 * np.pi, 7, endpoint=False) + .3; rows = np.array([[(np.cos(x) * r * W_, y - an, zc * L + np.sin(x) * r * 1.08 * L) for x in a] for r, y, zc in ((.33, .0, -.62), (.31, .10, -.62), (.34, heel * .45, -.58), (.50, heel + .04, -.50))]); v, f = grid(rows, True); f = W.facing(v, f, np.array([0, heel / 2 - an, -.58 * L])); o = len(V); V = np.concatenate([V, v]); F += (f + o).tolist(); M += [ss] * len(f); F += [(o, o + j, o + j + 1) for j in range(1, 6)]; M += [ss] * 5; m = Mesh(V, np.array(F), np.array(M))
-    t = m.V[m.F]; m.F = m.F[:, ::-1] if (t[:, 0] * np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])).sum() < 0 else m.F; ms = [m]
-    if strap:                                                                              # over the instep, from side to side, on the skin
-        b = np.linspace(-.10 * np.pi, 1.10 * np.pi, 9); z0 = .46; r = float(np.interp(z0, Z, hw)); y0 = float(np.interp(z0, Z, yb)) + st + .42 * h - an; X = np.array([[np.cos(x) * (r + .10) + .03, y0 + np.sin(x) * .60 * h, z0 * L + .11 + .10 * np.sin(x)] for x in b]); R_, A_ = Ry(np.radians(turn) * k), T.W0['ankle' + S][:3, 3]; flip = np.array([k, 1, 1]); up = np.stack([np.cos(b), np.sin(b), 0 * b + .15], 1)
-        for q in range(1, 8): w0 = (X[q] * flip) @ R_.T + A_; o = nrm((up[q] * flip) @ R_.T); hit = T.bvh.ray_cast(Vector(w0 + o * .8), Vector(-o), 2.0); X[q] = ((np.array(hit[0]) + o * .07 - A_) @ R_) * flip if hit[0] is not None else X[q]
-        v, f = W.band(X, up, .11, .05); ms.append(Mesh(v, W.facing(v, f, np.array([0, y0 - .3, z0 * L])), su)); d = T.disc(X[1] + nrm(up[1]) * .06, up[1], .085, .05, 6, 'gold'); ms.append(d)
-    m = join([Mesh(x.V, x.F, x.M) for x in ms]); A = T.W0['ankle' + S]
-    if k < 0: m.V = m.V * [-1, 1, 1]; m.F = m.F[:, ::-1]
-    z = m.V[:, 2]; t = smooth(T.rig.p['toez'] - .5, T.rig.p['toez'] + .3, z); m.V = m.V @ Ry(np.radians(turn) * k).T + A[:3, 3]; w = np.zeros((len(m.V), len(T.rig.names))); w[:, T.rig.idx['toe' + S]] = t; w[:, T.rig.idx['ankle' + S]] = 1 - t; m.A['W'] = w
-    m.gauge = dict(S=S, L=L, W=W_, Z=Z, hw=hw, off=off, top=top, cr=np.minimum(cr, .5), yb=yb, st=st, at=(-.96, -.45, .12, .72, 1.30, 1.95, 2.62, 3.08), block=(SH.NEAT, .62, heel, -.60), mats=(upper, sole, welt), turn=turn, foot=foot, open=1.3, strap=.42 if strap else None); return m
+pump = SH.pump
 
 
 def stockings(T, top, shoes, name='stocking', n=(300, 120, 34)):
-    """the legs in stockings, from the skirt down into the shoes"""
-    q = T.P; f = np.full(len(q), 9.0); an = T.rig.p['ankle']
-    for S in 'LR': A = T.W0['ankle' + S][:3, 3]; near = np.hypot(q[:, 0] - A[0], q[:, 2] - A[2] - .6) < 2.6; f = np.where(near, q[:, 1] - (A[1] - an) - .80 + .42 * smooth(-.2, .9, q[:, 2] - A[2]), f)          # (no sole under the arch of the shoe)
-    return T.hide(T.skin([top - q[:, 1], f], name), shoes, .5)
+    """the legs, bare or in stockings, from the skirt down, and the feet in the shoes"""
+    return join([SH.leg(T, x.gauge, top, name) for x in shoes])
 
 
 def pile(c, r, n, g, dark=.35, squash=1.0):
@@ -211,7 +189,7 @@ def wear_waitress(T, O, p):
     f = np.minimum(np.radians(62) - np.abs((sk.A['uv'][:, 1] + np.pi) % (2 * np.pi) - np.pi), (sk.V[:, 1] - (T.HIP - 8.0)) * .3); far_ = T.painted(sk, f, 'apron', .10); n_ = np.minimum(f, (sk.V[:, 1] - (T.HIP - 7.8)) * .3); sk.V = sk.V - sk.N * (np.clip(n_ / .05, 0, 1) * .34)[:, None]; sk.keep(~sk.split(np.minimum(f - .045, (sk.V[:, 1] - (T.HIP - 7.55)) * .3)))          # (no skirt where the apron hides it, and what is left at its edges dives under: nothing can come through)
     O.add('shirt', sh, 700, 300, 130, far=one, least=150); O.add('rolls', both(lambda S: CH.cuffs(T, S, t0=.62, t1=1.0, R=.95, name='shirt')), None, 140, 44); O.add('vest', ve, 400, 160, 0); O.add('collar', T.collar(points=.55, spread=.42, h=.5), None, 40, 22, on=('shirt', 'vest'), gap=.01); O.small('bow', T.bowtie('ribbon', k=.95), 14); O.small('buttons', T.buttons(vV, [T.belt + .45 + .62 * i for i in range(4)], r=.10), on=('vest',), gap=0, whole=True)
     O.add('skirt', sk, 900, 420, 180, far=far_); O.add('apron', ap, 300, 130, 0, on=('skirt', 'vest'), gap=.05); O.add('sash', sa, None, 66, 28, on=('skirt', 'vest', 'apron')); O.add('bow at the back', CH.bigbow(T, [sh, ve, sk, sa], y=T.belt, k=1.12, tails=(6.4, 5.5)), None, 90, 34)
-    O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + 4.6, shoes), 260, 90, 26); O.add('arms', T.skin([np.where(at > .78, at - .96, -1)]), 1150, 400, 150)
+    O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + 4.6, shoes), 340, 124, 30); O.add('arms', T.skin([np.where(at > .78, at - .96, -1)]), 1150, 400, 150)
 
 
 person('waitress', head=dict(base=woman(), soft=7, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.70, .30, .12), total=(4300, 1540, 420)),
@@ -504,7 +482,7 @@ def wear_nonna(T, O, p, long=2.2):
     y = T.P[:, 1]; at = T.armt(); ank = T.W0['ankleL'][1, 3]; sh = T.shirt('long', blouse=.12, heavy=True, name='dress', folds=1.1, seed=51, length=T.belt - .1); V = T.last; hips = T.skin([T.HIP + 1.4 - y, .4 - np.where(at > 0, 1, 0)])
     sk = T.hang([hips, sh], 'dress', T.belt + .10, ank + long, 0, 360, cols=48, rows=20, wrap=True, folds=[(a, .7 + .4 * (i % 2)) for i, a in enumerate(range(10, 360, 45))], depth=.9, width=1.25, flare=.95, cen=(0, 0), seed=27, gap=.12); shoes = [pump(T, S, W_=1.04, heel=.34, strap=True) for S in 'LR']
     O.add('dress', sh, 900, 380, 110); O.add('skirt', sk, 760, 340, 120); O.add('sash', T.sash([sh, sk], 'dress', T.belt + .05, .70, gap=.08), None, 50, 22, on=('dress', 'skirt')); O.add('shawl', shawl(T, [sh, sk]), None, 220, 96, on=('dress',), gap=.05, least=86); O.add('collar', T.collar('linen', h=.42, points=.50, spread=.7), None, 40, 22, on=('dress', 'shawl'), gap=.02)
-    q, n = T.front(V, T.W0['neck'][1, 3] - .10, 0); d = T.disc(q + n * .16, n, .20, .10, 7, 'gold'); d.A['W'] = np.tile(T.w(chest=.6, neck=.4), (len(d.V), 1)); O.small('brooch', d, 8, on=('dress', 'collar'), gap=.02, whole=True); O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + long + 2.0, shoes), 260, 100, 28); hands(T, O)
+    q, n = T.front(V, T.W0['neck'][1, 3] - .10, 0); d = T.disc(q + n * .16, n, .20, .10, 7, 'gold'); d.A['W'] = np.tile(T.w(chest=.6, neck=.4), (len(d.V), 1)); O.small('brooch', d, 8, on=('dress', 'collar'), gap=.02, whole=True); O.add('shoes', shoes, None, 170, 56); O.add('legs', stockings(T, ank + long + 2.0, shoes), 340, 124, 30); hands(T, O)
 
 
 person('nonna', head=dict(base=woman(age=OLD(.80), weight=.8), soft=6, size=4.3, faces=dict(faces=(2200, 700, 250), locks=(.70, .34, .14), total=(4200, 1720, 420)),

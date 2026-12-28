@@ -62,11 +62,11 @@ def flat(a, m, n):
 
 class Outfit:
     """what somebody wears, piece by piece, each with its own number of triangles per level"""
-    def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least, s.mids, s.uncut = T, {}, {}, [], {}, {}, {}, {}
+    def __init__(s, T): s.T, s.P, s.n, s.on, s.far, s.least, s.mids, s.uncut, s.asis = T, {}, {}, [], {}, {}, {}, {}, set()
     def add(s, name, m, hi=None, mid=None, lo=None, on=(), gap=.03, whole=False, far=None, least=None, uncut=None):
         """hi: triangles near the lens (None: as built); mid: a third, lo: a tenth, unless given; 0: gone at that level. on: the pieces it lies on (it is lifted out of them at every level). far: another mesh for the far model; least: its triangles there, at least; uncut: the piece with what lies hidden under others still on it: the smaller models are made of that (a narrow strip that is left between two cuts would melt away)"""
         if isinstance(m, (list, tuple)):
-            if m and all(hasattr(q, 'gauge') for q in m): import shoes; s.mids[name] = join([shoes.coarse(s.T, q.gauge) for q in m]); mid = len(s.mids[name].F)          # (shoes: the middle model is drawn, not reduced)
+            if m and all(hasattr(q, 'gauge') for q in m): import shoes; s.mids[name] = join([shoes.coarse(s.T, q.gauge) for q in m]); mid = len(s.mids[name].F); s.asis |= {name} if all('pump' in q.gauge for q in m) else set()          # (shoes: the middle model is drawn, not reduced)
             m = join(list(m))
         full = len(m.F); hi = full if hi is None else hi; mid = int(np.ceil(min(hi, full) * .36)) if mid is None else mid; lo = int(np.ceil(min(hi, full) * .1)) if lo is None else lo; m.A = {k: a for k, a in m.A.items() if k in ('W', 'blush', 'stub', 'dim')}; s.P[name] = m; s.n[name] = [min(hi, full), min(mid, full), min(lo, full)]
         if on: s.on.append((name, on, gap, whole))
@@ -81,12 +81,12 @@ class Outfit:
             for name, m in s.P.items(): t = m.V[m.F]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); q = np.array([s.T.bvh.find_nearest(Vector(c))[1] for c in t.mean(1)]); w = np.linalg.norm(n, axis=1); d = (n * q).sum(1); print('   ', name, round(float(w[d > 0].sum() / w.sum()), 2))
         out = []
         for k in range(2):
-            n = {a: float(c[k]) for a, c in s.n.items() if c[k]}; keep = (200, 70)[k]
+            n = {a: float(c[k]) for a, c in s.n.items() if c[k]}; keep = (200, 70)[k]; asis = {a: n.pop(a) for a in s.asis if a in n}; budget = [b - sum(asis.values()) if b and i == k else b for i, b in enumerate(budget)]          # (a lady's shoe is drawn, never worn down)
             if budget[k] and sum(n.values()) > budget[k]:
                 fix = sum(min(v, keep) for v in n.values()); f = max(.3, (budget[k] - fix) / max(1, sum(n.values()) - fix)); n = {a: min(v, keep) + max(0, v - keep) * f for a, v in n.items()}; f = min(1, (budget[k] - 4) / sum(n.values())); n = {a: v * f for a, v in n.items()}
-            l = {}
+            l = {}; n.update(asis)
             for a, c in n.items():
-                own = a == 'paws' or (k and a in s.mids); m = (s.mids.get(a, s.uncut.get(a, s.P[a])) if k else s.P[a]).copy().plain(); m = m if own else flat(a, m, int(c)); l[a] = m if own else PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
+                own = a == 'paws' or a in asis or (k and a in s.mids); m = (s.mids.get(a, s.uncut.get(a, s.P[a])) if k else s.P[a]).copy().plain(); m = m if own else flat(a, m, int(c)); l[a] = m if own else PT.thin(m, int(c), borderw=(1, 3)[k]); s.n[a][k] = len(l[a].F)
                 if k and a not in THIN and not own: far.refit(l[a], m, 3, .12)
             out.append(s.dressed(l))
         out.append(s.dressed(s.distant(budget[2]), 2, .03)); return out
