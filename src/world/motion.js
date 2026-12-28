@@ -160,7 +160,7 @@ export class Mover {
   /**
    * o: fade (s; 0 = a cut), speed, at (second to begin with; 'match': where the legs are most like now; default: the beginning, loops begin somewhere of his own), mirror, loop (other than the
    *    clip's own), weight, mask ('upper' | 'lower' | 'arms' | 'armL' | 'armR' | 'head' | 'trunk': plays over the body clip), then (what comes after it: a name, 'name@second', or a list; default this.rest),
-   *    root ('go': he goes where the recording went; 'pin': he stays on the spot), hold (true: stays in the last pose), on(mark, handle) (called as marks go by), key (layers: replaces the one with the same key)
+   *    root ('go': he goes where the recording went; 'pin': he stays on the spot), travel (0..1: only so much of the way it went: there is a wall behind him), hold (true: stays in the last pose), on(mark, handle) (called as marks go by), key (layers: replaces the one with the same key)
    * Returns the handle { clip, t, speed, weight, done, passed(mark), left(mark) in seconds, stop(fade) }
    */
   play(name, o = {}) {
@@ -174,7 +174,7 @@ export class Mover {
   }
   _track(clip, o) {
     const self = this, loop = o.loop ?? clip.loop, mk = o.marker || (o.by !== undefined ? mainMark(clip) : null), tm = mk ? clip.marks[mk] : -1; if (mk && tm === undefined && !missing.size) throw new Error(`clip ${clip.name} has no mark ${mk}`);
-    const t = { clip, name: clip.name, t: 0, speed: (o.speed ?? 1) * (loop && !clip.speed && o.speed === undefined ? this.tempo : 1), rate: 1, stride: 1, mirror: !!o.mirror, loop, weight: o.weight ?? 1, w: 0, then: o.then, hold: !!(o.hold ?? clip.m.hold), root: o.root || 'go', on: o.on || null, done: false, ended: false, over: false, fadeIn: o.fade ?? 0.25, fadeOut: o.out ?? o.fade ?? 0.3, key: o.key || null, mask: null, names: Object.keys(clip.marks),
+    const t = { clip, name: clip.name, t: 0, speed: (o.speed ?? 1) * (loop && !clip.speed && o.speed === undefined ? this.tempo : 1), rate: 1, stride: 1, mirror: !!o.mirror, loop, weight: o.weight ?? 1, w: 0, then: o.then, hold: !!(o.hold ?? clip.m.hold), root: o.root || 'go', travel: o.travel ?? 1, on: o.on || null, done: false, ended: false, over: false, fadeIn: o.fade ?? 0.25, fadeOut: o.out ?? o.fade ?? 0.3, key: o.key || null, mask: null, names: Object.keys(clip.marks),
       mk, tm, top: tm >= 0 ? clip.marks.hold ?? Math.max(0, tm - 0.3) : 0, by: o.by ?? null, phase: '', wait: 0, met: false,
       passed(n) { const m = clip.marks[n]; return m !== undefined && t.t >= m; }, left(n) { const m = clip.marks[n]; if (m === undefined) return -1; return t.by !== null && !t.met && m === tm ? t.by : (m - t.t) / (t.speed * t.rate || 1); }, stop(f = 0.3) { if (t.mask) { t.fadeOut = f; t.over = true; } else if (self.base === t) self.play(self._rest(), { fade: f }); } };
     t.t = o.at === 'match' || o.at === 'near' ? this._match(clip, t.mirror, o.at === 'near') : o.at !== undefined ? o.at : loop && !clip.speed ? hash(this.seed * 5 + clip.n) * clip.dur : 0;
@@ -310,10 +310,10 @@ export class Mover {
   }
   /** the arm that carries something: held off the body, the thing level, whatever the walk does under it (the hand goes with the shoulder, not with every turn of the chest). Returns the side */
   _carry(C) {
-    const s = C.side === 'L' ? 0 : 1, g = SGN[s], P = this.P, W = this.W, E = this.E, big = this.big, j = s * 3, S = SH[s] * 3, T = C.kind === 'tray', K = C.at || CARRY[C.kind], f = K[6] * g, c = Math.cos(f), n = Math.sin(f);
-    W[j] = P[S] + g * K[0] * big; W[j + 1] = P[S + 1] + (K[1] + (C.bob || 0)) * big; W[j + 2] = P[S + 2] * 0.6 + K[2] * big; E[j] = P[S] + g * K[3] * big; E[j + 1] = P[S + 1] + K[4] * big; E[j + 2] = P[S + 2] + K[5] * big;
-    if (T) qaxes(this.Q, HAND[s] * 4, -n, 0, -c, 0, 1, 0); else { const d = Math.sin(K[7]), e = Math.cos(K[7]); qaxes(this.Q, HAND[s] * 4, -n * e, d, -c * e, -g * c, 0, g * n); }      // (a tray: the palm up. A glass: the thumb up, the palm to the middle)
-    return s;
+    const s = C.side === 'L' ? 0 : 1, g = SGN[s], P = this.P, W = this.W, E = this.E, big = this.big, j = s * 3, S = SH[s] * 3, T = C.kind === 'tray', K = C.at || CARRY[C.kind], f = K[6] * g, c = Math.cos(f), n = Math.sin(f), w = C.w === undefined ? 1 : smooth(C.w), q = this.aq;      // (w: how far the arm has taken it up)
+    W[j] += (P[S] + g * K[0] * big - W[j]) * w; W[j + 1] += (P[S + 1] + (K[1] + (C.bob || 0)) * big - W[j + 1]) * w; W[j + 2] += (P[S + 2] * 0.6 + K[2] * big - W[j + 2]) * w; E[j] += (P[S] + g * K[3] * big - E[j]) * w; E[j + 1] += (P[S + 1] + K[4] * big - E[j + 1]) * w; E[j + 2] += (P[S + 2] + K[5] * big - E[j + 2]) * w;
+    if (T) qaxes(q, 0, -n, 0, -c, 0, 1, 0); else { const d = Math.sin(K[7]), e = Math.cos(K[7]); qaxes(q, 0, -n * e, d, -c * e, -g * c, 0, g * n); }      // (a tray: the palm up. A glass: the thumb up, the palm to the middle)
+    qto(this.Q, HAND[s] * 4, q, 0, w); return s;
   }
   /** ... and onto the bones; toes: how far each heel is up (radians) */
   worn(dt, toes) {
@@ -332,7 +332,7 @@ export class Mover {
   _tick(dt, near) {
     this.time += dt; if (dt > 0) this.dt = dt; this._external(); this._advance(dt); this._root(dt);
     const c = this.cur, t = this.base, o = this.o; this.prev.copy(c); this._sample(t, t.t, c); if (near && this.unrest > 0) this._homes(c); if (dt > 0) this._settle(dt); this._apply(c);
-    o.copy(c); this._layers(o); this._pinned(o); this._feetWant(o); this._sit(o, dt); this._life(o, dt); this._gaze(o, dt); this._blowBody(o); this._ground(o); if (near || this.blow) this._feet(o, dt); this._fk(o, 0, 13); if (near || this.tool || this.goal[0].want || this.goal[1].want) this._arms(o, dt); this._write(o, dt); this.cut = false; this.moved = true;
+    o.copy(c); this._layers(o); this._pinned(o); this._feetWant(o); this._sit(o, dt); this._life(o, dt); this._gaze(o, dt); this._blowBody(o); this._ground(o); if (near || this.blow) this._feet(o, dt); this._fk(o, 0, 13); if (near || this.tool || this.goal[0].want || this.goal[1].want || this.carry) this._arms(o, dt); this._write(o, dt); this.cut = false; this.moved = true;
   }
   /** far from the camera: 16 poses a second, blended in between */
   _far(dt) {
@@ -385,7 +385,7 @@ export class Mover {
     else if (this.drive) {
       const c = t.clip; let ax = 0, az = 0, aa = 0;
       if (t.root === 'go' && (c.moves || c.speed)) {
-        const A = this.rA, B = this.rB, k = this.fit[c.rig].k * this.s; c.rootAt(this.t0, A); c.rootAt(t.t, B); if (c.speed && c.loop && t.t < this.t0) B[1] += c.speed * c.dur; if (t.mirror) { A[0] = -A[0]; A[2] = -A[2]; B[0] = -B[0]; B[2] = -B[2]; }
+        const A = this.rA, B = this.rB, k = this.fit[c.rig].k * this.s * t.travel; c.rootAt(this.t0, A); c.rootAt(t.t, B); if (c.speed && c.loop && t.t < this.t0) B[1] += c.speed * c.dur; if (t.mirror) { A[0] = -A[0]; A[2] = -A[2]; B[0] = -B[0]; B[2] = -B[2]; }
         const dx = (B[0] - A[0]) * k, dz = (B[1] - A[1]) * k * (c.speed ? t.stride : 1), a = this.yaw - A[2], cy = Math.cos(a), sy = Math.sin(a); ax = dx * cy + dz * sy; az = -dx * sy + dz * cy; aa = B[2] - A[2];
       }
       // what is left of the way he was going before this clip took over
@@ -437,7 +437,7 @@ export class Mover {
 
   /** where the striking point will be at the mark, seen from where he is now (own frame) */
   _contact(b) {
-    const t = b.track, A = this.tB, C = b.C; b.yet = 0; this._sample(t, b.tm, A); this._tip(b, A, C); if (t.root !== 'go' || !t.clip.moves) return; const R0 = this.rA, R1 = this.rB, k = this.fit[t.clip.rig].k; t.clip.rootAt(t.t, R0); t.clip.rootAt(b.tm, R1); if (t.mirror) { R0[0] = -R0[0]; R0[2] = -R0[2]; R1[0] = -R1[0]; R1[2] = -R1[2]; }
+    const t = b.track, A = this.tB, C = b.C; b.yet = 0; this._sample(t, b.tm, A); this._tip(b, A, C); if (t.root !== 'go' || !t.clip.moves) return; const R0 = this.rA, R1 = this.rB, k = this.fit[t.clip.rig].k * t.travel; t.clip.rootAt(t.t, R0); t.clip.rootAt(b.tm, R1); if (t.mirror) { R0[0] = -R0[0]; R0[2] = -R0[2]; R1[0] = -R1[0]; R1[2] = -R1[2]; }
     const y = (b.yet = R1[2] - R0[2]), c0 = Math.cos(R0[2]), s0 = Math.sin(R0[2]), dx = (R1[0] - R0[0]) * k, dz = (R1[1] - R0[1]) * k, cy = Math.cos(y), sy = Math.sin(y), X = C[0], Z = C[2]; C[0] = X * cy + Z * sy + dx * c0 - dz * s0; C[2] = -X * sy + Z * cy + dx * s0 + dz * c0;
   }
   /** the striking point of a pose (own frame): the tip of the tool, the palm, the toe */
@@ -469,7 +469,7 @@ export class Mover {
   }
   /** a clip that goes somewhere while his root is pinned: the body goes, the root stays */
   _pinned(o) {
-    const t = this.base, p = this.pin; if (t.root === 'pin' && t.clip.moves) { const A = this.rA, k = this.fit[t.clip.rig].k, m = t.mirror ? -1 : 1; t.clip.rootAt(t.t, A); p[0] = A[0] * k * m; p[1] = A[1] * k; p[2] = A[2] * m; }
+    const t = this.base, p = this.pin; if (t.root === 'pin' && t.clip.moves) { const A = this.rA, k = this.fit[t.clip.rig].k * t.travel, m = t.mirror ? -1 : 1; t.clip.rootAt(t.t, A); p[0] = A[0] * k * m; p[1] = A[1] * k; p[2] = A[2] * m; }
     else if (p[0] || p[1] || p[2]) { const e = Math.exp(-this.dt * 6); for (let i = 0; i < 3; i++) p[i] = Math.abs(p[i]) < 1e-3 ? 0 : p[i] * e; } else return;
     const c = Math.cos(p[2]), s = Math.sin(p[2]), x = o.p[0], z = o.p[2]; o.p[0] = x * c + z * s + p[0]; o.p[2] = -x * s + z * c + p[1]; pre(o.q, 0, 0, p[2], 0);
   }
@@ -650,7 +650,7 @@ export class Mover {
       }
       if (this.level[s] > 0) { this._level(s, this.level[s]); dirty |= 1 << s; }
     }
-    if (this.carry) dirty |= 1 << this._carry(this.carry);
+    if (this.carry && this.carry.w !== 0) dirty |= 1 << this._carry(this.carry);
     const main = T && T.m === 0 ? 0 : 1;
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? main : 1 - main; if (i === 1 && T && T.w > 0) { const m = HAND[T.m], w = smooth(T.w); if (T.q) { v[12] = T.q.x; v[13] = T.q.y; v[14] = T.q.z; v[15] = T.q.w; qmul(q4, 0, Q, m * 4, v, 12); qto(Q, HAND[s] * 4, q4, 0, w); } rot(v, 0, Q, m * 4, T.at[0], T.at[1], T.at[2]); rot(v, 3, Q, HAND[s] * 4, this.palm[0], this.palm[1], this.palm[2]); for (let c = 0; c < 3; c++) W[s * 3 + c] += (P[m * 3 + c] + v[c] - v[3 + c] - W[s * 3 + c]) * w; dirty |= 1 << s; exact |= 1 << s; }

@@ -21,11 +21,11 @@ import { Path } from './path.js';
 import { Contact, Stomper, Stroller, footCols } from './diningacts.js';
 import { Lying } from './hazards.js';
 import * as KIT from './dinekit.js';
-import { throwPose, fallPose, upright, mopPose, cheeksPose, pointPose } from './uproaracts.js';
 import * as PR from '../world/props.js';
 import { F as FP, fmesh } from '../world/facetprops.js';
 import { Human } from '../world/human.js';
-import { BabyActor, DinerActor, POUNCE_T } from '../world/acts18.js';
+import { BabyActor, POUNCE_T } from '../world/acts18.js';
+import { GuestActor, ROSE, uproar as uproarParts } from './guests.js';
 import { buildDiningSet, DINE, ROUTE, PLAN, HALL, clocheTray } from '../look/dining2.js';
 import { L } from '../world/layout.js';
 import { clamp, lerp, smooth, ease, mulberry32 } from '../engine/util.js';
@@ -216,7 +216,7 @@ export function buildDining(game, X = {}) {
   /** how far the chair has to go: its back legs onto the lane beside it and a little past its middle (c0 - 4.3 + deep), or onto the middle one */
   function chairGo(a, mid, now = false) {
     const D = chDice(), c0 = Math.abs(ratLat(a.chair.userData.home.x, a.chair.userData.home.z)[1]), total = c0 - (mid ? 0 : L.lane) - 2.55 + (mid ? 0.4 : 1) * D.deep, slide = mid ? total - 2.6 : D.slide, back = total - slide;
-    a.act.pushBack(slide, D.push, { len: D.len, back, skew: D.skew });
+    a.act.pushBack(slide, D.push, { len: D.len, back, skew: D.skew }); a.act.then = ROSE[a.name]();
     if (now) for (let i = 0; i < 120; i++) a.act.update(0.03, {});
   }
   // ---- 3. the baby
@@ -259,12 +259,14 @@ export function buildDining(game, X = {}) {
   // mirrored or not: never aimed at him). Each load has ONE mark on the floor (two lanes side by side are one wide mark), lit only
   // once the load before it is down - never two loads' marks at once; the crumbs run along the free lane.
   // (No arrows here, the owner: the light on the floor is the reading.)
-  const VGAP = 18, sV0 = S_T1 + 33.4, VFLY = [1.2, 1.25, 1.25], VHY = [7.5, 8, 8], VTA = 0.3, VAH = 7;      // (v76: no mark on the floor - each load is up and OVER ITS OWN LANES by a third of its flight, well ahead of him, and comes down the lane toward him with its shadow under it)
-  const VTH = [null, { w: 1, a: A.stC, hand: V(), line: 'ECCOLO LÌ!', role: 'handAB', at: [12, -12.5] }, { w: 2, a: A.stB, hand: V(), line: null, role: 'cook', at: [11, 12.8] }];      // who throws each load (the first is the table's)
+  const BREL = 1.0, VGAP = 18, sV0 = S_T1 + 33.4, VFLY = [1.2, 1.25, 1.25], VHY = [7.5, 8, 8], VTA = 0.3, VAH = 7;      // (v76: no mark on the floor - each load is up and OVER ITS OWN LANES by a third of its flight, well ahead of him, and comes down the lane toward him with its shadow under it)
+  const VTH = [null, { w: 1, a: A.stC, hand: V(), q: new THREE.Quaternion(), line: 'ECCOLO LÌ!', role: 'handAB', at: [12, -12.5] }, { w: 2, a: A.stB, hand: V(), q: new THREE.Quaternion(), line: null, role: 'cook', at: [11, 12.8] }];      // who throws each load (the first is the table's)
   const VFREE = () => (RUN.vm ? [1, 0, -1] : [-1, 0, 1]);      // the free lane of each volley
   const _tt = V();
   /** where a thing leaves the table: a point on its top as it is NOW (going over), off its middle by `off` */
   const tableTop = (out, off) => { _tt.set(R1.x - tipG.position.x + off.x, TH + 0.4, R1.z - tipG.position.z + off.z).applyQuaternion(tipG.quaternion); return out.set(tipG.position.x + _tt.x, Math.max(1.5, _tt.y), tipG.position.z + _tt.z); };
+  /** a thrower's load on his palm: one on the other, as the hand turns */
+  const _n = V(), ride = (f, T) => { f.m.quaternion.copy(T.q); f.m.position.copy(T.hand).addScaledVector(_n.set(0, 1, 0).applyQuaternion(T.q), 0.12 + f.j * 0.24); f.m.rotateY(f.i * 1.7); };
   const mkVolley = (w) => new Contact(game, { type: 'plates', id: 'plates' + (w + 1), sHit: sV0 + w * VGAP, aim: 'fixed', lanes: [0, 1], tele: 0.76, shadow: true, postPre: false, marker: true, markWide: true, markerSize: [1.9, 2.8], zone: [2.4, 2.4], fail: 'squash',
     onReset(g, passed) { for (const f of flyers) if (f.w === w) { f.done = !!passed; f.had = false; f.m.visible = false; } },      // (a load already behind him at a rewind has burst: not again)
     anim(tti) {
@@ -273,7 +275,7 @@ export function buildDining(game, X = {}) {
         if (f.w !== w) continue;
         const t = tti - f.dt;                                    // this one's own seconds to the floor
         const T = VTH[w];
-        if (t > TL) { f.had = false; f.m.scale.setScalar(1); f.m.visible = !!T && T.a.h.root.visible; if (f.m.visible) { f.m.position.copy(T.hand); f.m.position.y += 0.25 + f.j * 0.2; f.m.rotation.set(0.25, f.i, 0); } continue; }      // (a thrower's load rides in his hand until he lets go)
+        if (t > TL) { f.had = false; f.m.scale.setScalar(1); f.m.visible = !!T && T.a.h.root.visible; if (f.m.visible) ride(f, T); continue; }      // (a thrower's load rides in his hand until he lets go)
         if (!f.had) { f.had = true; if (T) f.p0.copy(T.hand); else tableTop(f.p0, f.off); }
         if (t <= 0) { if (!f.done) { f.done = true; f.m.visible = false; smash(f.kind, f.p1); } continue; }
         const u = 1 - t / TL; f.m.visible = true; f.m.scale.setScalar(f.kind === 'plate' ? 1 + 0.6 * clamp(u / 0.2) : 1.3);
@@ -339,7 +341,8 @@ export function buildDining(game, X = {}) {
 
   // ================================================================== staging: everyone back to where the section begins
   const F = {};
-  const newAct = (a, o = {}) => { a.act = a.baby ? new BabyActor(a.h, { seed: a.seed }) : new DinerActor(a.h, { seed: a.seed, seatY: DINE.SEAT_TOP - 0.2, tableY: DINE.TABLE_H, ...o }); return a.act; };
+  const REST = { lady: 'idle_lady', mother: 'idle_lady', pan2: 'idle_lady', sit1: 'idle_lady', runL: 'idle_lady', stB: 'idle_hips' };      // (how each of them stands when nothing is happening)
+  const newAct = (a, o = {}) => { a.act = a.baby ? new BabyActor(a.h, { seed: a.seed }) : new GuestActor(a.h, { lib: app.motion, rest: REST[a.name], seed: a.seed, seatY: DINE.SEAT_TOP - 0.2, tableY: DINE.TABLE_H, ...o }); return a.act; };
   const seatHim = (a) => { const s = a.seat, sc = a.h.opt.scale; newAct(a).sitAt(s.x + Math.sin(s.heading) * 0.3 * sc, s.z + Math.cos(s.heading) * 0.3 * sc, s.heading); a.st = null; };
   const standHim = (a, p, yaw, mode = 'idle', o = {}) => { newAct(a, o).standAt(p.x, p.z, yaw); a.act.mode = mode; a.act.face = yaw; a.st = null; };
   function stage() {
@@ -354,15 +357,16 @@ export function buildDining(game, X = {}) {
     // the baby: sitting under the table's end, a little to his left, looking up the hall
     { const b = A.baby; newAct(b); b.act.mode = 'idle'; b.act.place(LT.x + 0.7, LT.z0 + 9.7, Math.atan2(-0.7, -4.2)); }      // (v39: in the middle of his way, so that her hand reaches whichever lane he comes down)
     // the uproar's people (v40)
-    { const put = (a, p, yaw) => { a.act = null; a.st = null; a.lying = false; upright(a.h); a.h.root.position.set(p.x, 0, p.z); a.h.root.rotation.y = yaw; a.h.B.hips.position.x = 0; a.h.B.hips.position.z = 0; };
-      const pa = W(DK.sHit + 10, -13), ta = W(DK.sHit, 0, _v); put(A.stA, pa, Math.atan2(ta.x - pa.x, ta.z - pa.z));      // the one with the bread: ahead of him, beside his way
-      for (const T of VTH) if (T) { const H = VO[T.w], pc = W(H.sHit + T.at[0], T.at[1]), tc = W(H.sHit + 1, 0, _v); put(T.a, pc, Math.atan2(tc.x - pc.x, tc.z - pc.z)); T.hand.set(pc.x, 9, pc.z); }      // the two with the plates: each ahead of where his load comes down, beside the way
-      const fm = PATH.at(MP.sHit, _f), pm = W(MP.sHit + 0.8, -7.6); put(A.wDrop, pm, Math.atan2(fm.rx, fm.rz));      // the waiter with the mop: by the door, facing across the way
+    { const pa = W(DK.sHit + 10, -13), ta = W(DK.sHit, 0, _v); standHim(A.stA, pa, Math.atan2(ta.x - pa.x, ta.z - pa.z));      // the one with the bread: ahead of him, beside his way
+      for (const T of VTH) if (T) { const H = VO[T.w], pc = W(H.sHit + T.at[0], T.at[1]), tc = W(H.sHit + 1, 0, _v); standHim(T.a, pc, Math.atan2(tc.x - pc.x, tc.z - pc.z)); T.hand.set(pc.x, 9, pc.z); }      // the two with the plates: each ahead of where his load comes down, beside the way
+      const fm = PATH.at(MP.sHit, _f), pm = W(MP.sHit + 0.8, -7.6); standHim(A.wDrop, pm, Math.atan2(fm.rx, fm.rz));      // the waiter with the mop: by the door, facing across the way
       BR.has = false; BR.fly = false; MOP.p.set(0, 9, 0);
       for (const m of [breadM, mopM, mopH]) m.visible = false;
       standHim(A.pan1, V(-41, 0, 496.5), 1.2, 'idle'); standHim(A.pan2, V(-42.6, 0, 505.4), 1.35, 'idle');      // (far enough from the lens that her skirt does not hang before it)
             const fq = PATH.at(VO[0].sBase, _f); TIP.dir.set(-Math.sin(fq.heading) * 0.95 + fq.rx * 0.3, 0, -Math.cos(fq.heading) * 0.95 + fq.rz * 0.3).normalize(); TIP.axis.set(TIP.dir.z, 0, -TIP.dir.x); }      // (v73: back along his way, towards him and the lens - its top comes up face-on beside the way, in the picture as it goes, and a good step clear of his lanes: nothing of it over the floor he has to read)
     standHim(A.runL, V(AN.aisle.x + 6, 0, 536), PI, 'idle');
+    // what each of them does in the uproar, on its clock (guests.js)
+    { const rel = (h, fly) => (h.sHit - S_T1) / SP_U - fly, P = uproarParts({ first: RUN.first, LT, out: { x: AN.aisle.x + 14, z: 500 }, rel: { stC: rel(VO[1], VFLY[1]), stB: rel(VO[2], VFLY[2]), stA: rel(DK, BREL), mop: rel(MP, 1.05) }, at: { stC: W(VO[1].sHit, 0).setY(6), stB: W(VO[2].sHit, 0).setY(6), stA: W(DK.sHit, 0).setY(4) } }); for (const k in P) A[k].act.learn(P[k]); }
     // the table that goes over, and what is on it
     tipG.position.set(R1.x + TIP.dir.x * 2, 0, R1.z + TIP.dir.z * 2); tipG.quaternion.identity(); tipG.updateMatrixWorld(true);
     for (const m of [tableM, ...tableItems]) { const hm = m.userData.home; m.position.set(hm.x, hm.y, hm.z); m.rotation.set(0, hm.h, 0); m.visible = true; SET.root.add(m); m.updateMatrixWorld(true); tipG.attach(m); m.userData.loc = m.position.clone(); m.userData.broke = false; }
@@ -430,7 +434,7 @@ export function buildDining(game, X = {}) {
   function stageFor(c) {
     stage();
     if (c === baby) turnBaby(c.s); else if (c === uproar) turnBaby(S_T1 - 2);
-    if (c === uproar && VO[0].passed) { TIP.t = 2.2; F.jump = F.sitUp = true; for (const m of tableItems) { m.userData.broke = true; m.visible = false; } for (const a of [A.sit1, A.sit2]) { a.act.standUp(); for (let i = 0; i < 100; i++) a.act.update(0.03, {}); } }      // (a rewind to after the table went: it lies there)
+    if (c === uproar && VO[0].passed) { TIP.t = 2.2; F.jump = F.sitUp = true; for (const m of tableItems) { m.userData.broke = true; m.visible = false; } }      // (a rewind to after the table went: it lies there)
     if (CH.passed && CHS.a) chairGo(CHS.a, CHS.mid, true);      // (a rewind to after the man got up: he is on his feet, his chair where he left it)
     if (CH.passed && CHS.o && CHS.oWent && chDice().oScoot && CHS.o.act.scoot(chDice().oD)) for (let i = 0; i < 40; i++) CHS.o.act.update(0.03, {});      // (and the other man's chair where he hitched it)
   }
@@ -552,7 +556,7 @@ export function buildDining(game, X = {}) {
       if (v && a.baby && c === uproar && S > S_T1 + UCUT && S < S_T1 + 25 && a.h.root.position.z > rat.z - 16) v = false;      // (v39: she lies where she pounced, behind the lens as it turns round: never drawn there)
       if (v && a.baby && c !== baby) { const px = a.h.root.position.x - camP.x, pz = a.h.root.position.z - camP.z; if (Math.hypot(px, pz) < (c === chairs ? 4.2 : 8)) v = false; }      // (v36: the lens never goes into her)
       if (v && c === uproar && S < S_T1 + UCUT && a !== A.pan1 && a !== A.pan2 && Math.hypot(a.h.root.position.x - camP.x, a.h.root.position.z - camP.z) < 23) v = false;      // (v41: the panic shot - nobody out of focus in front of the lens)
-      if (a.h.root.visible !== v) a.h.root.visible = v;
+      if (a.h.root.visible !== v) a.h.root.visible = v; if (a.act) a.act.d = v ? a.d || 0 : 99;
       if (a.chair) a.chair.visible = seen(a.chair.position.x, a.chair.position.z, 9) && !(a === CHS.a && S > CH.sHit + 2.5 && Math.hypot(a.chair.position.x - camP.x, a.chair.position.z - camP.z) < 11);      // (the chair he left in the way: the lens does not go through it)
       if (!v) continue;
       const d = Math.hypot(a.h.root.position.x - camP.x, a.h.root.position.z - camP.z), full = S >= a.full[0] && S <= a.full[1];
@@ -601,10 +605,12 @@ export function buildDining(game, X = {}) {
         F.dodX = best; const d = best - cl; wp.x += f.rx * d; wp.z += f.rz * d;
       } else F.dodX = cl;
     }
+    // ---- the uproar's clock: 0 as he is out from under the long table (under it he runs slower)
+    const U = S - S_T1, TT = U < 0 ? U / SP_B : U / SP_U;
     // ---- the seated
     for (const a of [A.lady, A.gent, A.elder, A.push1, A.push2, A.sit1, A.sit2]) {
       if (!a.on || !a.act) continue;
-      a.act.update(dt, a.act.seated ? {} : { look: lookRat });
+      const cx = a.act.seated ? {} : { look: lookRat }; if (a.act.part) a.act.clock(TT, dt, cx); else a.act.update(dt, cx);
       for (const e of a.act.events) if (e.type === 'chair' && a.d < 70) sfx('chairScrape', clamp(1.3 - a.d / 70, 0.3, 1));
       if (a.chair) { a.chair.position.set(a.act.chair.x, 0, a.act.chair.z); a.chair.rotation.y = a.act.chair.yaw; }
     }
@@ -619,38 +625,34 @@ export function buildDining(game, X = {}) {
     if (A.baby.on && (c === chairs || c === baby || c === uproar)) babyFrame(g, c, dt, S);
     for (const a of [A.mother, A.father]) {
       if (!a.on) continue;
-      a.act.update(dt, a.act.seated ? {} : { look: lookRat, target: a.act.mode === 'panic' ? null : lookRat });
+      a.act.clock(TT, dt, a.act.seated ? {} : { look: lookRat });
       for (const e of a.act.events) if (e.type === 'chair') sfx('chairScrape', 1);
       if (a.chair) { a.chair.position.set(a.act.chair.x, 0, a.act.chair.z); a.chair.rotation.y = a.act.chair.yaw; }
     }
     // ---- 4. the uproar
-    const U = S - S_T1, first = A[RUN.first], second = RUN.first === 'mother' ? A.father : A.mother;
-    if (S > S_T1 - 14 && !F.seen) { F.seen = true; first.act.startle(); }
-    if (U > -8 && !F.up1) { F.up1 = true; if (first.act.seated) first.act.standUp(); sfx('crowdGasp', 1); say(first, RUN.first === 'mother' ? 'woman' : 'cook', RUN.lines[RUN.first], 1.5, true); au()?.scene?.('panic'); }
-    if (U > -3 && !F.up2) { F.up2 = true; if (second.act.seated) second.act.standUp(); say(second, RUN.first === 'mother' ? 'cook' : 'woman', RUN.lines[RUN.first === 'mother' ? 'father' : 'mother'], 1.4, true); }
-    if (U > 13 && !F.up3) { F.up3 = true; sfx('crowdScream', 1); au()?.music?.(true, 0.5); A.runL.act.mode = 'panic'; A.runL.act.face = 'travel'; A.runL.act.goTo(AN.aisle.x + 14, 500, 15); say(A.runL, 'womanB', RUN.lines.woman, 1.2); }
-    for (const a of [A.mother, A.father]) if (a.act && !a.act.seated && !a.act.busy && a.act.mode === 'idle' && F.up1) a.act.mode = 'shout';
-    if (U > 26 && !F.mum) { F.mum = true; A.mother.act.mode = 'panic'; A.mother.act.face = 'travel'; A.mother.act.goTo(LT.x + 4, LT.z1 + 9, 12); }
+    const first = A[RUN.first], second = RUN.first === 'mother' ? A.father : A.mother;      // (what they all do: their parts, guests.js; here is what is heard)
+    if (U > -8 && !F.up1) { F.up1 = true; sfx('crowdGasp', 1); say(first, RUN.first === 'mother' ? 'woman' : 'cook', RUN.lines[RUN.first], 1.5, true); au()?.scene?.('panic'); }
+    if (U > -3 && !F.up2) { F.up2 = true; say(second, RUN.first === 'mother' ? 'cook' : 'woman', RUN.lines[RUN.first === 'mother' ? 'father' : 'mother'], 1.4, true); }
+    if (U > 13 && !F.up3) { F.up3 = true; sfx('crowdScream', 1); au()?.music?.(true, 0.5); say(A.runL, 'womanB', RUN.lines.woman, 1.2); }
     // the panic shot's two, at the table's end
     if (A.pan1.on || A.pan2.on) {
       const bub = (a, text) => { const hp = a.h.headPos(_v); game.say?.(text, hp.x, hp.y + 3, hp.z, { life: 1.1, size: 0.8, kind: 'shout', lead: true }); };
       const bub2 = (a, text) => { const hp = a.h.headPos(_v); game.say?.(text, hp.x, hp.y - 5.5, hp.z, { life: 0.95, size: 0.9, kind: 'shout', lead: true }); };
-      for (const a of [A.pan1, A.pan2]) if (a.act) a.act.update(dt, { look: lookRat, target: lookRat });
-      if (U > -6 && !F.pan2) { F.pan2 = true; A.pan2.act.startle(); A.pan2.act.mode = 'shout'; sfx('chairScrape', 1); au()?.voice('womanB', 'UN TOPO!', 1.5, headOf(A.pan2)); }
+      for (const a of [A.pan1, A.pan2]) if (a.act) a.act.clock(TT, dt, { look: lookRat });
+      if (U > -6 && !F.pan2) { F.pan2 = true; sfx('chairScrape', 1); au()?.voice('womanB', 'UN TOPO!', 1.5, headOf(A.pan2)); }
       if (U > 0.5 && !F.pan2b && c === uproar) { F.pan2b = true; bub2(A.pan2, 'TOPO! TOPO!'); }
-      if (U > 2 && !F.pan1) { F.pan1 = true; A.pan1.act.startle(); A.pan1.act.mode = 'shout'; sfx('chairScrape', 0.8); au()?.voice('cook', 'UN TOPO IN SALA!', 1.4, headOf(A.pan1)); }
-      if (A.pan2.act && F.pan2) cheeksPose(A.pan2.h, time); if (A.pan1.act && F.pan1) pointPose(A.pan1.h, lookRat);
+      if (U > 2 && !F.pan1) { F.pan1 = true; sfx('chairScrape', 0.8); au()?.voice('cook', 'UN TOPO IN SALA!', 1.4, headOf(A.pan1)); }
     }
     if (c === uproar) { const after = U > UCUT + 0.05; if (after !== F.cutB) { F.cutB = after; dir.cut(); } }
-    if (A.stA.on) uproarFrame(g, c, dt, S); else for (const m of [breadM, mopM, mopH]) if (m.visible) m.visible = false;
+    if (A.stA.on) uproarFrame(g, c, dt, S, TT); else for (const m of [breadM, mopM, mopH]) if (m.visible) m.visible = false;
   };
-  function uproarFrame(g, c, dt, S) {
+  function uproarFrame(g, c, dt, S, TT) {
     const sp = c === uproar ? c.speed : SP_U, tOf = (h) => (h.sHit - S) / sp;
     // ---- THE TABLE GOES OVER: she leaps up from it and takes it with her. On the clock of the crockery that comes off it
     if (c === uproar) { const tp = tOf(VO[0]);      // (v71: on the clock of the first volley - its plates leave the top as it starts to go)
-      if (tp <= 1.45 && tp > 0.3 && !F.jump) { F.jump = true; if (A.sit1.act.seated) A.sit1.act.standUp({ len: 0.5 }); say(A.sit1, 'womanC', 'AIUTO!', 1.2, true); }
-      if (tp <= 1.3 && tp > 0.3 && TIP.t < 0) { TIP.t = 0; sfx('tableCrash', 1.3); dir.shake(0.3); A.sit2.act.startle(); } }
-    A.runL.act.update(dt, {});
+      if (tp <= 1.45 && tp > 0.3 && !F.jump) { F.jump = true; say(A.sit1, 'womanC', 'AIUTO!', 1.2, true); }
+      if (tp <= 1.3 && tp > 0.3 && TIP.t < 0) { TIP.t = 0; sfx('tableCrash', 1.3); dir.shake(0.3); } }
+    A.runL.act.clock(TT, dt, { look: lookRat });
     if (TIP.t >= 0) {      // towards him; what was on it slides off and breaks, the plates are flung on (the threat)
       TIP.t += dt; const lie = 1.15, tl = 0.62 * Math.sqrt(lie / 1.52), th = Math.min(1.52 * ease.inQuad(clamp(TIP.t / 0.62)), lie) - 0.085 * Math.abs(Math.sin(clamp((TIP.t - tl) / 0.42) * PI)) - 0.022 * Math.abs(Math.sin(clamp((TIP.t - tl - 0.42) / 0.24) * PI));      // (it comes to lie on the rim of its top and the edge of its foot, as a round table does - never through the floor - and bounces twice)
       tipG.quaternion.setFromAxisAngle(TIP.axis, th);
@@ -658,14 +660,13 @@ export function buildDining(game, X = {}) {
         if (m.userData.broke) return; const sl = Math.max(0, th - 0.15 - i * 0.03) ** 2 * 26; m.position.copy(m.userData.loc); m.position.x += TIP.dir.x * sl; m.position.z += TIP.dir.z * sl;
         if (th > 0.72 + i * 0.06) { m.userData.broke = true; m.visible = false; m.getWorldPosition(_v); if (i === 0) smash('plate', _v.setY(0.3)); else game.fx.chunks(_v.x, 0.3, _v.z, 3, [0.9, 0.88, 0.84], 4, 0.3); }      // (v41: one crash by the table, not six - the noise was in the way of the plates that matter)
       });
-      if (TIP.t > 0.45 && !F.sitUp) { F.sitUp = true; for (const s of [A.sit1, A.sit2]) if (s.act.seated) s.act.standUp(); }
     }
     // ---- THE BREAD
-    { const a = A.stA, h = a.h, tti = tOf(DK), m = breadM, REL = 1.0;
-      const hp = throwPose(h, tti - REL, -1, _v, { t: time, dt, look: lookRat, seed: a.seed });
+    { const a = A.stA, h = a.h, tti = tOf(DK), m = breadM, REL = BREL;
+      a.act.clock(TT, dt, { look: lookRat });
       if (c === uproar && tti < 1.8 && tti > 1.1) once('brd', () => say(a, 'handA', 'SCHIACCIALO!', 1.5, true));
       m.rotation.order = 'YXZ'; BR.fly = tti < REL && tti > -0.3;
-      if (tti >= REL) { m.visible = a.on; m.position.copy(hp); BR.rel.copy(hp); BR.has = true; m.rotation.set(0, h.root.rotation.y + 0.5, 0.45); }
+      if (tti >= REL) { m.visible = a.on; a.act.carries(m.position, m.quaternion, 'bar'); m.position.addScaledVector(_v.set(1, 0, 0).applyQuaternion(m.quaternion), 2.1); BR.rel.copy(m.position); BR.has = true; }      // (held by its end, like a club)
       else {
         if (!BR.has) { BR.rel.set(h.root.position.x, 13, h.root.position.z); BR.has = true; }
         const hd = headingAt(DK.sHit); m.visible = tti > -4;
@@ -676,17 +677,18 @@ export function buildDining(game, X = {}) {
     { const m = breadM; if (m.visible && m.position.y > 0.9 && tOf(DK) < 1.0) for (const q of [-2, 0, 2]) game.markers.shade(m.position.x + q * Math.cos(m.rotation.y), m.position.y, m.position.z - q * Math.sin(m.rotation.y), 0.9, 0, 12); }      // (its own soft shadow: it is plainly in the air)
     // ---- THE TWO WITH THE PLATES: each lets his load go as it has to leave to come down on its beat
     for (const T of VTH) { if (!T) continue; const tti = tOf(VO[T.w]), tau = tti - VFLY[T.w];
-      throwPose(T.a.h, tau, -1, T.hand, { t: time, dt, look: lookRat, seed: T.a.seed });
+      T.a.act.clock(TT, dt, { look: lookRat }); T.a.act.carries(T.hand, T.q, 'dish'); if (tau > 0) for (const f of flyers) if (f.w === T.w && f.m.visible && !f.had) ride(f, T);
       if (T.line && c === uproar && tau < 0.5 && tau > 0) once('thr' + T.w, () => say(T.a, T.role, T.line, 1.4, true)); }
     // ---- THE MOP
     { const a = A.wDrop, tti = tOf(MP), f = PATH.at(MP.sHit, _f), sd = -1; _ac.set(-sd * f.rx, 0, -sd * f.rz); _al.set(Math.sin(f.heading), 0, Math.cos(f.heading));
       const tm = tti > 1.75 ? 1.25 : tti > 1.05 ? 1.25 * ease.inOutQuad((tti - 1.05) / 0.7) : 0;      // (the pose's own clock: up and round, down across the way - and held)
-      upright(a.h); mopPose(a.h, tm, W(MP.sHit, 0, _v2), _ac, _al, mopM, MOPL, MOP.p, { t: time, dt, look: lookRat, seed: a.seed }); mopM.visible = mopH.visible = a.on; mopH.position.copy(MOP.p); mopH.position.y = Math.max(0, MOP.p.y - 0.6); mopH.quaternion.copy(mopM.quaternion).slerp(_mq.setFromAxisAngle(_my, Math.atan2(f.rx, f.rz)), 1 - smooth((tm - 0.1) / 0.6));
+      a.act.mops(tm, W(MP.sHit, 0, _v2), _ac, _al, mopM, MOPL, MOP.p); a.act.clock(TT, dt, { look: lookRat }); mopM.visible = mopH.visible = a.on; mopH.position.copy(MOP.p); mopH.position.y = Math.max(0, MOP.p.y - 0.6); mopH.quaternion.copy(mopM.quaternion).slerp(_mq.setFromAxisAngle(_my, Math.atan2(f.rx, f.rz)), 1 - smooth((tm - 0.1) / 0.6));
       if (c === uproar && tti < 2.0 && tti > 1.2) once('mopL', () => say(a, 'waiter', 'UN TOPO! IN SALA!', 1.4, true)); if (tti < 1.08 && tti > 0.6) once('mopS', () => { sfx('thunk', 0.9); game.fx.dust(MOP.p.x, 0, MOP.p.z, 4, 2, 0.5); }); }
   }
 
   const overhead = ['foliage', 'street'].map((k) => SET.meshes?.[k]).filter(Boolean); { const sp = SET.root.getObjectByName('d2streetPeople'); if (sp) overhead.push(sp); }
   const reset = () => { leaveHall(); stage(); for (const h of hazards) h.reset(-999, game); };
+  for (const m of [breadM, mopM, mopH, ...flyers.map((f) => f.m)]) m.userData.held = true;      // (the tools' lens: a person's own things stay with him in his picture)
   plan(); stage();
   if (typeof window !== 'undefined') window.__dn = { THREE, ACT, A, BB, RUN, breadM, ratLat, F, SET, BR, MOP, VO, DK, MP, TIP, tipG, R1, PATH, CANE, BALL, Stroller, WK, FT, CH, CHS, PN, lanesT: (i, l, pre, foot) => { const w = WK[i], f0 = RUN.foot[i]; RUN.foot[i] = foot; const hz = { sHit: FT[i].sHit, lock: l, pre }; w.key = ""; const P = printsOf(w, hz), r = lanesOf(w, P, hz.sHit, l); RUN.foot[i] = f0; w.key = ""; return r.join(""); }, A, hazards, RUN, PATH, HALL, TIP, R1, tableM, marks: { S_OUT, S_F1, S_T0, S_T1, S_END }, clips };
   return { clips, hazards, update, reset, reroll, owns: (c) => clips.includes(c), set: SET };
