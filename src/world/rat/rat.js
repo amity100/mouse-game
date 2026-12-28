@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { Spring, clamp, lerp, smooth, ss, noise1, mulberry32, TAU } from '../../engine/util.js';
 import { makeFacetMaterial, facetAttr } from '../../engine/charmat.js';
 import { makeEyeMaterial, aimEye } from '../../engine/eyes.js';
+import { once } from '../../engine/flat.js';
 import { POSE_KEYS, makePose, copyPose, stand, BACK } from './pose.js';
 import { FACE_KEYS, FACES, wear } from './face.js';
 import { Gait } from './gait.js';
@@ -32,7 +33,7 @@ export class Mouse {
     this.tier = tier; const root = this.root = new THREE.Group(); root.name = 'mouse'; this.size = 1.55; const pivot = this.pivot = new THREE.Group(); root.add(pivot);
     const N = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     // ---- skeleton and skin: two levels of detail on one skeleton. (Built at size 1, so that the rest pose is the pack's own)
-    const hi = models.get('rat'), lo = models.get('rat.lo'), sk = hi.bones(), B = this.B = sk.byName, X = this.X = hi.meta.extra; pivot.add(sk.roots[0]); root.updateMatrixWorld(true); this.skeleton = new THREE.Skeleton(sk.list);
+    const hi = models.get('rat'), lo = models.get('rat.lo'), sk = hi.bones(), B = this.B = sk.byName, X = this.X = hi.meta.extra; pivot.add(sk.roots[0]); root.updateMatrixWorld(true); this.skeleton = once(new THREE.Skeleton(sk.list));
     const at = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
     this.HIP = B.hips.position.clone(); this.rest = {}; for (const n in B) this.rest[n] = { p: B[n].position.clone(), q: B[n].quaternion.clone() };
     this.leg = { a: B.kneeL.position.length(), b: B.ankleL.position.length(), foot: B.toeL.position.clone(), joint: B.hipL.position.clone(), home: at(B.toeL) }; this.arm = { a: B.elL.position.length(), b: B.handL.position.length(), grip: B.gripL.position.clone(), home: at(B.gripL) };

@@ -8,6 +8,7 @@ import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
 import { assemble, forget, legsOf, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import { place } from '../engine/gfx.js';
+import { once } from '../engine/flat.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
@@ -90,6 +91,8 @@ export function curl(f, c) {
     put(q[0], -a, 0, x * FAN[i] * sp); put(q[1], -b, 0, 0); put(q[2], -(0.64 * b + 0.04 * clamp(b * 10)), 0, 0);
   }
 }
+/** three.js works out a bone's three angles anew at every touch of its quaternion (forty times a person and picture): here only when somebody asks for them */
+function lazy(b) { const r = b.rotation, q = b.quaternion; let old = false; q._onChange(() => { old = true; }); Object.defineProperty(b, 'rotation', { configurable: true, enumerable: true, get() { if (old) { old = false; r.setFromQuaternion(q, undefined, false); } return r; } }); }
 function half(h, joint) { h.quaternion.copy(h.userData.rest).slerp(joint.quaternion, 0.5); }      // helper bones turn half as far as their joint
 
 // the old wardrobe's names, for the scenes that dress somebody themselves
@@ -119,7 +122,7 @@ let SEED = 1;
 export const HUMANS = [];
 export class Human {
   constructor(models, o = {}) {
-    HUMANS.push(this);
+    this.turn = HUMANS.push(this);
     const opt = this.opt = guest(Object.assign({ body: 'waiter', head: o.body || 'waiter', palette: {}, headScale: 1, handScale: HAND_SCALE }, o));
     const head = this.headPart = find(models, 'head', opt.head), on = opt.body === opt.head && head.meta.on, body = this.bodyPart = find(models, 'body', on || opt.body); opt.scale ??= body.meta.scale ?? 1;      // (some share a body: the head knows whose, and which colours are worn on it)
     const root = this.root = new THREE.Group(); root.scale.setScalar(opt.scale);
@@ -141,10 +144,11 @@ export class Human {
     }
     B.hips.updateMatrixWorld(true); const inverses = list.map((b) => b.matrixWorld.clone().invert()); this.headAt = new THREE.Vector3().setFromMatrixPosition(B.head.matrixWorld).toArray(); this.index = index;
     for (const b of list) { b.rotation.set(0, 0, 0); if (b.userData.paw) { b.matrixAutoUpdate = false; b.rotation.order = /^t/.test(b.name) ? 'ZXY' : 'ZYX'; b.updateMatrix(); } }
+    for (const b of list) lazy(b);
     root.add(B.hips); const skeleton = this.skeleton = new THREE.Skeleton(list, inverses);
     // (what hangs over the legs lies on them: the joints, and how thick the legs are, at the end of the bones' texture - charmat.js OVER_LEGS)
     { const { r } = legsOf(body), J = [B.hipL, B.kneeL, B.ankleL, B.hipR, B.kneeR, B.ankleR], up = skeleton.update; if (list.length * 4 + 8 > (Math.max(4, Math.ceil(Math.sqrt(list.length * 4) / 4) * 4)) ** 2) throw new Error('no room behind the bones');
-      skeleton.computeBoneTexture(); skeleton.update = function () { up.call(this); const m = this.boneMatrices, o = m.length - 32; for (let i = 0; i < 7; i++) { const e = J[i]?.matrixWorld.elements; if (e) { m[o + i * 4] = e[12]; m[o + i * 4 + 1] = e[13]; m[o + i * 4 + 2] = e[14]; } m[o + i * 4 + 3] = r[i]; } }; }
+      skeleton.computeBoneTexture(); skeleton.update = function () { up.call(this); const m = this.boneMatrices, o = m.length - 32; for (let i = 0; i < 7; i++) { const e = J[i]?.matrixWorld.elements; if (e) { m[o + i * 4] = e[12]; m[o + i * 4 + 1] = e[13]; m[o + i * 4 + 2] = e[14]; } m[o + i * 4 + 3] = r[i]; } }; once(skeleton); }
     this.HIP = body.bones[0][2][1]; this.UP = Math.abs(B.elL.position.y); this.FORE = Math.abs(B.handL.position.y);
     if (opt.headScale !== 1) B.head.scale.setScalar(opt.headScale); B.handL.scale.setScalar(opt.handScale); B.handR.scale.setScalar(opt.handScale);
     this.fingers = ['L', 'R'].map((S) => ({ side: S === 'L' ? 1 : -1, bones: ['t', 'i', 'm', 'r', 'p'].map((f) => [1, 2, 3].map((k) => B[f + k + S])), last: new Float32Array(8).fill(9) }));
@@ -205,7 +209,7 @@ export class Human {
       if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.all || LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
       if (k === 0 && !this.levels[0].head) k = 1; if (show && main) { if (k === 0) LENS.count++; if (k < 2) LENS.mids++; }
     }
-    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i]);
+    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
     // the floor's mirror gets the next coarser model
     for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
     // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here)
@@ -307,7 +311,8 @@ export class Human {
     for (let i = 0; i < w.length; i++) w[i] = clamp(w[i], -0.2, 1.25);
     const U = this.eyeMat.userData.uniforms.uPupil, P0 = this.pupil0 ?? (this.pupil0 = U.value); U.value = P0 * clamp(pupil, 0.5, 1.3);
   }
-  _morph(L) { const w = this.w, o = L.w; let d = 0; for (let i = 0; i < w.length; i++) { const x = Math.abs(w[i] - o[i]); if (x > d) d = x; } if (d < 0.004) return; o.set(w); poseHead(L.mesh.geometry, L.head, w); }
+  /** (a face costs as much as the rest of him: small changes wait for every second picture - half the people in this one, the other half in the next - and the face in the floor's mirror hardly ever moves) */
+  _morph(L, mirrored = false) { const w = this.w, o = L.w; let d = 0; for (let i = 0; i < w.length; i++) { const x = Math.abs(w[i] - o[i]); if (x > d) d = x; } if (d < (mirrored ? 0.45 : 0.004) || (d < 0.1 && (LENS.frame + this.turn) & 1)) return; o.set(w); poseHead(L.mesh.geometry, L.head, w); }
 
   // ------------------------------------------------------------------ the small bones
   _follow() {

@@ -115,9 +115,9 @@ export class Falling extends Hazard {
     const lat = o.lat ?? 0, lw = path.lw || L.lane; this.half = path.half || BODY.w; this.lanes = [-1, 0, 1].filter((l) => Math.abs(l * lw - lat) < this.R * 0.85 + this.half); this.baseLanes = this.lanes.slice(); this.zone = [this.R + 0.6, this.R + 0.4]; this.lat = lat;
     this.to = V(f.x + f.rx * lat, f.y + this.hy, f.z + f.rz * lat); const d = o.drift || V(); this.from = V(this.to.x + f.rx * d.x + f.fx * d.z, this.y, this.to.z + f.rz * d.x + f.fz * d.z);
     this.tf = Math.sqrt((2 * (this.y - this.to.y)) / GRAV); this.body = null; this.closest = 9;
-    this.hang = o.hang || propMesh(o.name, this.scale); this.hang.visible = !!o.always; if (!o.hang) game.scene.add(this.hang); this.q0 = o.q0 || new THREE.Quaternion(); game.debris?.warm([o.name]); if (K.breaks) game.debris?.warm([K.breaks[0]]);
+    this.hang = o.hang || propMesh(o.name, this.scale); this.hang.visible = !!o.always; if (!o.hang) game.scene.add(this.hang); this.q0 = o.q0 || new THREE.Quaternion(); this.hang.position.copy(this.from); this.hang.quaternion.copy(this.q0); game.debris?.warm([o.name]); if (K.breaks) game.debris?.warm([K.breaks[0]]);
   }
-  onReset(game, passed) { this.closest = 9; this.done = false; this.body = null; this.gone = passed; if (this.hang) this.hang.visible = !!this.always && !passed; }
+  onReset(game, passed) { this.closest = 9; this.done = false; this.body = null; this.gone = passed; if (this.hang) { this.hang.visible = !!this.always && !passed; this.hang.position.copy(this.from); this.hang.quaternion.copy(this.q0); } }      // (it hangs in its place from the first picture of the game, long before its scene)
   onShow() { if (!this.gone) this.hang.visible = true; } onHide() { if (!this.always) this.hang.visible = false; }
   update(s, dt, game, clip) {
     if (this.off) return null;

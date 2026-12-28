@@ -2,6 +2,7 @@
 //   scene (HDR, MSAA) -> bloom pyramid -> grade / filmic tone map / vignette / grain / iris -> screen
 import * as THREE from 'three';
 import { lut } from './grade.js';
+import { flat } from './flat.js';
 
 /** how many pixels high the picture is that is drawn now (it follows the device's speed) */
 export const PICTURE = { value: 1200 };
@@ -370,10 +371,8 @@ export class Gfx {
   render(scene, camera, dt = 0) {
     const r = this.renderer;
     this.time += dt;
-    r.info.reset(); const auto = scene.matrixWorldAutoUpdate; if (auto) { place(scene); scene.matrixWorldAutoUpdate = false; }
-    this.mirror?.render(scene, camera);          // (the floors' mirror: src/look/floor.js)
-    r.setRenderTarget(this.rtScene);
-    r.render(scene, camera); scene.matrixWorldAutoUpdate = auto;
+    r.info.reset(); const auto = scene.matrixWorldAutoUpdate, mirror = () => { this.mirror?.render(scene, camera); }, main = () => { r.setRenderTarget(this.rtScene); r.render(scene, camera); };          // (the floors' mirror: src/look/floor.js)
+    if (auto) { place(scene); scene.matrixWorldAutoUpdate = false; flat(r, scene, camera, mirror, main); scene.matrixWorldAutoUpdate = true; } else { mirror(); main(); }
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
 
     let bloomTex = this.blank;

@@ -66,7 +66,7 @@ class Pickups {
     const fb = new FacetBuilder(); PR.cheeseCrumb(fb); const g = fb.build();
     const pb = g.attributes.aPbr.array; for (let i = 2; i < pb.length; i += 3) pb[i] = 0.1;      // a little self-light: a crumb is found even in a dark aisle
     this.mesh = new THREE.InstancedMesh(g, VFACET_MANY, max);
-    this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false;
+    this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));      // (white, all of them: with a colour of its own like everything else that shares this material - three.js would look the shader up anew at every change between the two kinds)
     this.glint = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glintTex(), color: 0xfff0c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), max);
     this.glint.count = 0; this.glint.frustumCulled = false; this.glint.renderOrder = 4;
     scene.add(this.mesh, this.glint);
@@ -121,8 +121,7 @@ class Pickups {
       _p.y = py + 0.36 * sc; _s.setScalar(g); if (cq) _q.copy(cq);
       _m.compose(_p, _q, _s); this.glint.setMatrixAt(n++, _m);
     }
-    this.mesh.count = n; this.glint.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true; this.glint.instanceMatrix.needsUpdate = true;
+    this.mesh.count = n; this.glint.count = n; if (n) for (const m of [this.mesh, this.glint]) { const a = m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; }      // (only as many places as there are crumbs in sight, not all 460)
   }
 }
 

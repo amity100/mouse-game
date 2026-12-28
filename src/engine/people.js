@@ -117,14 +117,20 @@ const cache = new Map();           // what does not depend on the colours or the
  */
 /** the shared parts of the models put together so far are let go (somebody new would be put together from the start) */
 export const forget = () => cache.clear();
+/** a head's faces in the order they are drawn: first those some expression moves - only these are worked out and sent again while the face is alive (half of a head is hair, hat, ears and neck) */
+function lively(l) {
+  if (l.rank) return l; const F = l.F, mv = new Uint8Array(l.nv), rank = l.rank = new Uint32Array(l.nf), on = (t) => mv[F[t * 3]] | mv[F[t * 3 + 1]] | mv[F[t * 3 + 2]]; for (const x of l.X || []) if (x) for (let i = 0; i < x.u.length; i++) mv[x.u[i]] = 1;
+  let n = 0; for (let t = 0; t < l.nf; t++) if (on(t)) rank[t] = n++; l.live = new Uint32Array(n * 3); for (let t = 0; t < l.nf; t++) if (on(t)) for (let c = 0; c < 3; c++) l.live[rank[t] * 3 + c] = F[t * 3 + c]; for (let t = 0; t < l.nf; t++) if (!on(t)) rank[t] = n++; return l;
+}
 export function assemble(body, head, lod, bones, at, palette, { own = true, hide = null } = {}) {
-  const bl = body.level(lod), h = head.level(lod), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
+  const bl = body.level(lod), h = lively(head.level(lod)), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
   if (!S) {
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv), leg = new Uint8Array(nv), belt = beltOf(body); let o = 0, seed = 1234567; const kinds = (p) => p.mats.map((m) => m[4]), CO = corners(...joined(b, h, at, kinds(body), kinds(head)));
     for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
       const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map(), CN = p === body ? CO : CO.subarray(b.nf * 9);
       for (let t = 0; t < l.nf; t++) {
         const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; if (!tones.has(one[t])) tones.set(one[t], seed >>> 24); let tone = tones.get(one[t]); if (kind === SKIN) tone = 128 + ((tone - 128) >> 3);      // (skin is calmer than cloth)
+        o = p === body ? t * 3 : (b.nf + h.rank[t]) * 3;
         for (let c = 0; c < 3; c++, o++) {
           const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = CN[t * 9 + c * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }
@@ -141,7 +147,7 @@ export function assemble(body, head, lod, bones, at, palette, { own = true, hide
     const ms = dress(p, palette), sk = ms.find((m) => m.name === 'skin'); let br = 0, bg = 0, bb = 0, sr = 0, sg = 0, sb = 0;
     if (sk) { _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(0xd2564e), 0.55); br = _c.r; bg = _c.g; bb = _c.b; _c.setRGB(sk.r, sk.g, sk.b).lerp(_d.set(palette.stubble?.color ?? palette.stubble ?? p.meta.stub ?? 0x4c4040), p.meta.stub > 0xd00000 ? 0.92 : 0.6); sr = _c.r; sg = _c.g; sb = _c.b; }
     for (let t = 0; t < l.nf; t++) {
-      const m = ms[l.M[t]];
+      const m = ms[l.M[t]]; o = p === body ? t * 3 : (b.nf + h.rank[t]) * 3;
       for (let c = 0; c < 3; c++, o++) {
         let r = m.r, g = m.g, u = m.b;
         if (m === sk) { const v = l.F[t * 3 + c], x = l.blush ? l.blush[v] / 31 : 0, y = l.stub ? l.stub[v] / 31 : 0; r += (br - r) * x; g += (bg - g) * x; u += (bb - u) * x; r += (sr - r) * y; g += (sg - g) * y; u += (sb - u) * y; }
@@ -166,7 +172,7 @@ export function pose(geo, head, w) {
     if (Math.abs(a - b) < 1e-3) for (let i = 0; i < u.length; i++) { const v = u[i] * 3, j = i * 3; C[v] += d[j] * a; C[v + 1] += d[j + 1] * a; C[v + 2] += d[j + 2] * a; }
     else for (let i = 0; i < u.length; i++) { const v = u[i] * 3, j = i * 3, k = b + (a - b) * sd[u[i]]; C[v] += d[j] * k; C[v + 1] += d[j + 1] * k; C[v + 2] += d[j + 2] * k; }
   }
-  const A = geo.attributes.position, p = A.array, F = l.F, N = l.nf * 3; let o = start * 3; const [ax, ay, az] = at;
+  const A = geo.attributes.position, p = A.array, F = l.live, N = F.length; let o = start * 3; const [ax, ay, az] = at;
   for (let i = 0; i < N; i++) { const v = F[i] * 3; p[o++] = C[v] + ax; p[o++] = C[v + 1] + ay; p[o++] = C[v + 2] + az; }
   A.clearUpdateRanges(); A.addUpdateRange(start * 3, N * 3); A.needsUpdate = true;
 }
