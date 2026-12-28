@@ -217,7 +217,7 @@ export function buildKitchenFilm(game, X) {
   const run4 = new Blow(game, PC, { s: TH4.s, id: 'run4', kind: 'high', lanes: [-1, 0, 1], how: 'bonk', lead: 30, linger: 34, lockAt: 1.1, tele: 1.1, zone: [2.2, 2.2],
     body: (tti) => (PAN2.t < 9 && tti < 0.2 && tti > -0.22 ? PAN2.body() : null),
     perform(tti, dt, g) {
-      if (tti <= 1.35 && !TH4.b && tti > 0.4) { const f = PC.at(TH4.s, _g); TH4.hit.set(f.x, 1.32, f.z); TH4.b = chef.m.hit('throw_b', { target: TH4.hit, time: tti - TH4.rel, onHit: () => { chef.hand.R?.mesh.getWorldPosition(TH4.from); chef.empty('R'); PAN2.t = 0; PAN2.m.visible = true; au()?.sfx('whoosh', 1.3); } }); chef.say('PRENDI QUESTO!', { key: 'r4', quiet: true }); }
+      if (tti <= 0.94 && !TH4.b && tti > 0.4) { const f = PC.at(TH4.s, _g); TH4.hit.set(f.x, 1.32, f.z); TH4.b = chef.m.hit('throw_b', { target: TH4.hit, time: tti - TH4.rel, at: 0.46, travel: 0.6, fade: 0.2, onHit: () => { chef.hand.R?.mesh.getWorldPosition(TH4.from); chef.empty('R'); PAN2.t = 0; PAN2.m.visible = true; au()?.sfx('whoosh', 1.3); } }); chef.say('PRENDI QUESTO!', { key: 'r4', quiet: true }); }
       if (TH4.b && !TH4.b.hit) TH4.b.time = Math.max(0.001, tti - TH4.rel);
       if (PAN2.t < 9 && PAN2.m.visible) flyPan(g, tti, dt);
     }, restore() { TH4.b = null; PAN2.t = 9; PAN2.m.visible = false; this.rang = this.rack = false; } });
@@ -233,12 +233,13 @@ export function buildKitchenFilm(game, X) {
   };
   // --- the men at the range and at the table, along whose backs all this comes: they are moved where the lens will not run into them while nobody looks, and get out of the way as he comes
   const beside = [of('chop', { seed: 40 }), of('sauce', { seed: 43, keep: true }), of('fry', { seed: 46 }), of('expo', { seed: 49 })]; folk.push(...beside);
-  const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 19, -4.3], [beppe, -65.5, -34, 25, 3.6]], ends = [[longCook, 77.2, -73.4, -1.05], [redCook, 75.0, -69.8, -1.2]];
+  const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 28, -4.3], [beppe, -65.5, -34, 34, 3.6]], ends = [[longCook, 77.2, -73.4, -1.05], [redCook, 75.0, -69.8, -1.2]];
   const runCast = (g, c, dt) => {
     if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
     // (from the front we see his face, however deep he bends: he never takes his eyes off the rat - art/targets/p3)
     if (chef.on) chef.stare(s < TURN.a + 4 ? _st.copy(g.app.camera.position).sub(rat).multiplyScalar(0.55).add(rat).setY(5.5) : null, { max: 0.5, chest: 0, rate: 9 });
-    if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: 0.26 }); else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
+    if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: s > run3.sHit ? 0.08 : 0.26 });      // (after the third blow he comes on, round the table's corner into the aisle: there he throws, where everybody sees him)
+    else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
     // (everybody who hears it comes running: round the table's corner, after the chef)
     tail.forEach(([a, x, z, gap, lat], i) => { if (!a.on && s > 57 + 3 * i && s < 100) { a.enter(x, z, Math.PI - 0.2, 'run_a'); a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
     // (and at the end of the range two of them see everything that hangs there come down, one after the other, towards them)

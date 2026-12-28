@@ -78,7 +78,7 @@ export function buildDining(game, X = {}) {
     wDrop: add('wDrop', C.waiterS(), { vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }),
     sit1: add('sit1', dress(0x6a2a5a, 0x5a224c, 0x23150e, 0xe6b494, 0.92), { seat: sit[0], vis: [S_T1 - 2, 1e9], full: [S_T1 - 2, 1e9] }), sit2: add('sit2', suit('elder', 0x5c4a46, 0x42363a, 0xb4b1ac, 0xd9a58c, 0.98), { seat: sit[1], vis: [S_T1 - 2, 1e9] }),
     stB: add('stB', suit('cookB', 0xe2d8c0, 0x857560, 0x1b1310, 0xcc9773, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 20, 1e9] }),
-    stC: add('stC', suit('handB', 0x5a3a26, 0x2b2622, 0x8a3d14, 0xf5d0b6, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 30, 1e9] }),
+    stC: add('stC', suit('handB', 0x5a3a26, 0x2b2622, 0x5c2c18, 0xf5d0b6, 1.0), { vis: [S_T1 - 2, 1e9], full: [S_T1 + 30, 1e9] }),
     runL: add('runL', dress(0xe6dcc4, 0xd6ccb4, 0x6a3a24, 0xf5d0b6, 0.94), { vis: [S_T1 - 2, 1e9] }),
     // (v40) the two who are on their feet at the long table's end when he comes out from under it: the panic shot's faces
     pan1: add('pan1', suit('cookC', 0xcfc4b8, 0x4e4648, 0x3a2a1a, 0xe6b494, 1.0), { vis: [S_T1 - 18, S_T1 + 15], full: [S_T1 - 18, S_T1 + 15] }),

@@ -17,7 +17,7 @@ MAT = dict(
     shoe=(0x241c1e, .42, 0, 'hard'), sole=(0x3c2c24, .8, 0, 'hard'), welt=(0x6a4a34, .7, 0, 'hard'), clog=(0xb88a5a, .7, 0, 'hard'), boot=(0xd8a828, .38, 0, 'hard'), bootband=(0xb88414, .5, 0, 'hard'), glove=(0xe2b23a, .42, 0, 'hard'), freckle=(0xb07050, .7, 0, 'skin'), flour=(0xf6f1e8, .95, 0, 'skin'), undershirt=(0xe8e4da, .9, 0, 'cloth'), button=(0xb8a284, .5, 0, 'hard'), gold=(0xe0ac4a, .32, .85, 'hard'), steel=(0xb8bcc2, .32, .85, 'hard'), petal=(0xbe1e30, .7, 0, 'cloth'), pearl=(0xf0ebe0, .25, 0, 'hard'))
 
 
-BUDGET = (10500, 3850, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
+BUDGET = (10500, 4010, 1098)                    # triangles of a whole person: near the lens, across the room, in the crowd
 
 
 def lift(m, under, gap=.03, whole=False, up=.8, soft=3):

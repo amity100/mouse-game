@@ -278,7 +278,7 @@ class Portrait:
                     hair = [far.crest(x, x.V.reshape(-1, 4, 3), 3, len(x.V) // 4) if int(x.F[0].max()) == 5 and len(x.F) == 2 * len(x.V) - 4 else x for x in hair]; na = sum(len(x.F) for x in hair)
                 if l == 0:                                                                  # (spectacles are not hair: they keep their rings)
                     wire = [x for x in hair if x.M[0] == mat('steel')]; hair = [x for x in hair if x.M[0] != mat('steel')]; ps += wire; left -= sum(len(x.F) for x in wire); na = sum(len(x.F) for x in hair)
-                if l == 1 and getattr(s, 'midmop', 0): ps += [s.rigid(*x) for x in s.midmop]; hair = []
+                if l == 1 and getattr(s, 'midmop', 0) and not s.spec.get('cap'): ps += [s.rigid(*x) for x in s.midmop]; hair = []
                 if l == 1 and hair: ps += s.midhair(hair, int(left * (1 if not hat else na / (nh + na))), o); hair = []
                 for g, n in ((hat, nh), (hair, na)):
                     if g: a = join(g); q = min(int(n * locks[l]), int(left * (1 if not hat or not hair else n / (nh + na)))); q = max(q, min(n, 300)) if l == 1 and g is hat and s.farhat else q; ps.append(a if q >= n else thin(a, q, borderw=(1, 3, 12)[l]))

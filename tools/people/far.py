@@ -6,6 +6,7 @@ thumb. Everything else is reduced and then pushed back out to the surface it cam
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from scipy.ndimage import label
 import tool, hands
 from mesh import Mesh, normals, join
 from head import nrm
@@ -147,7 +148,10 @@ def mane(locks, skin, na=112, ne=60, c=(0, 1.75, -.15), deep=1.5, gap=.0, low=No
     if low is not None: on &= (E[:, None] > np.radians(low)) | ~back
     ring = lambda a, pad: np.stack([np.pad(np.roll(a, s, 1), ((1, 1), (0, 0)), constant_values=pad)[1 + r:1 + r + ne] for s in (-1, 0, 1) for r in (-1, 0, 1)])
     big = ring(on, False).max(0); full = ring(big, True).min(0) | on; R = np.where(on, RH, 0)                       # (small gaps between the locks are closed)
-    for _ in range(4): w = ring(np.where(R > 0, 1.0, 0), 0).sum(0); s = ring(R, 0).sum(0); R = np.where((R == 0) & full & (w > 0), s / np.maximum(w, 1), R)
+    lab, nl = label(~full); rim = set(lab[0]) | set(lab[-1]) | set(lab[:, 0]) | set(lab[:, -1])
+    for i in range(1, nl + 1):
+        if i not in rim and (lab == i).sum() < 60: full |= lab == i                                                  # (... and so is every hole in the middle of the hair)
+    for _ in range(9): w = ring(np.where(R > 0, 1.0, 0), 0).sum(0); s = ring(R, 0).sum(0); R = np.where((R == 0) & full & (w > 0), s / np.maximum(w, 1), R)
     mean = lambda a: ring(np.where(full, a, 0), 0).sum(0) / np.maximum(ring(np.where(full, 1.0, 0), 0).sum(0), 1)
     M = R.copy()
     for _ in range(5): M = np.where(full, mean(M), 0)
@@ -155,7 +159,7 @@ def mane(locks, skin, na=112, ne=60, c=(0, 1.75, -.15), deep=1.5, gap=.0, low=No
     for _ in range(blur): R = np.where(full, R * .6 + .4 * mean(R), 0)
     dp, k = np.zeros((ne, na)), full.copy()                                                                      # how many cells from the edge: hair rises from the hairline
     for _ in range(10): dp += k; k = ring(k, True).min(0) & k
-    R = np.where(full, np.minimum(R + gap, RS + .05 + dp * .11), np.maximum(RS, .3) - .10); edge = ring(full, False).max(0); V = c + D * R[..., None]; q = lambda i, j: i * na + j % na; F = []
+    R = np.where(full, np.maximum(np.minimum(R + gap, RS + .05 + dp * .11), RS + .035 * np.minimum(dp, 3)), np.maximum(RS, .3) - .10); edge = ring(full, False).max(0); V = c + D * R[..., None]; q = lambda i, j: i * na + j % na; F = []
     for i in range(ne - 1):
         for j in range(na):
             a, b, g, h = (i, j), (i, (j + 1) % na), (i + 1, (j + 1) % na), (i + 1, j)

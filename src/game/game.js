@@ -100,13 +100,15 @@ class Pickups {
   }
   update(dt, focus, clip, s) {
     this.time += dt;
-    const t = this.time, cq = this.camera ? this.camera.quaternion : null;
+    const t = this.time, cq = this.camera ? this.camera.quaternion : null, now = this.order ? this.order(clip) : -1;
+    if (now !== this.now) { this.was = this.now; this.now = now; this.turn = t; }      // (a new scene: what he left hanging in the air, or up on a table, of the scenes before does not hang there for good)
     let n = 0;
     for (let k = 0; k < this.items.length; k++) {
       const i = this.items[k];
       if (i.taken || (i.x - focus.x) ** 2 + (i.z - focus.z) ** 2 > 70 * 70) continue;
       if (this.hide && this.hide(i, clip)) continue;      // (the lap: the crumbs of the run that follows lie on its first strides - not yet)
-      const behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
+      let behind = clip === i.clip ? Math.max(0, Math.min(1, (i.s - s + 3.2) / 1.6)) : 1;
+      if (now >= 0 && clip !== i.clip && i.y > 2) { const o = i.o ?? (i.o = this.order(i.clip)); if (o < now) behind = o === this.was ? Math.max(0, 1 - (t - this.turn) / 0.35) : 0; }
       if (behind <= 0) continue;
       const air = i.y - i.gy > 1.2, py = air ? i.y - 0.25 : i.gy + 0.03, lensK = this.camera ? Math.max(0, Math.min(1, (Math.hypot(i.x - this.camera.position.x, py - this.camera.position.y, i.z - this.camera.position.z) - 3.5) / 3)) : 1, sc = (i.big ? 2.3 : 1.4) * behind * lensK;      // (lensK: a wedge never swells into the lens - a shot that looks back at him runs over the ones ahead of him)
       if (lensK <= 0) continue;
@@ -291,7 +293,7 @@ export class Game {
     this.mparams = { u: 0, vy: 0, lateral: 0, runRate: 20.5 };
     this.rng = mulberry32(+(app.params?.get('seed') ?? 0) || (Math.random() * 1e9) | 0);
     this.fx.cheeseGeo = this.mouse.cheeseGeo;
-    this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera;
+    this.pickups = new Pickups(this.scene, this.fx); this.pickups.camera = app.camera; this.pickups.order = (c) => (this.clips ? this.clips.indexOf(c) : -1);
     this.state = 'boot'; this.timeScale = 1; this.slowTarget = 1; this.hitstop = 0; this.react = 1; this.reactTarget = 1;
     this.dodgeSlow = !!app.params?.has('oldgame'); this.arrowsOn = !!app.params?.has('arrows'); this.ud = 1; this.udTarget = 1;
     this.readK = this.dodgeSlow ? 1 : READ_K;      // (the rejected old level keeps its slow-motion dodges)
