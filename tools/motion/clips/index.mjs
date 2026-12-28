@@ -9,6 +9,7 @@ import './scuffle.mjs';
 import './slips.mjs';
 import './chef.mjs';
 import './baby.mjs';
+import './climb.mjs';
 /** ids of the recordings a clip uses, read out of its recipe */
 const sources = (c) => [...new Set([...(c.recipe.match(/'\d+_\d+'/g) || []), ...((c.src || []).map((s) => `'${s}'`))].map((s) => s.slice(1, -1)))];
 export const CLIPS = LIST.map((c) => ({ ...c, sources: sources(c) }));

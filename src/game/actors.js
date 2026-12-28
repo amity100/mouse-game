@@ -217,7 +217,7 @@ export class Chaser {
   update(dt, heroS) {
     this.t += dt; const h = this.h, p = h.pose, g = this.game, t = this.t;
     HP.stand(p, t);
-    if (this.script) { this.script(p, t, dt, this); h.apply(); this.post?.(h, t); return; }      // post: hand placement (IK) for staged scenes
+    if (this.script) { this.script(p, t, dt, this); if (this.body) this.body(dt); else h.apply(); this.post?.(h, t); return; }      // post: hand placement (IK) for staged scenes; body: whoever poses him from recordings instead of from p
     if (this.mode !== 'chase') { h.apply(); return; }
     // close in on formation
     const go = this.launch > 0; let ns = damp(this.s, heroS - this.back, 3.2, dt);
@@ -231,7 +231,7 @@ export class Chaser {
     const sw = this.swing, k = sw ? sw.k : 0;
     p.bend = 0.3 + 0.95 * k; p.lean = 0.22 + 0.42 * k; p.y -= 2.4 * k + 0.6; p.headP = -0.2 + 0.35 * k; p.brow = 1; p.mouth = 0.6 + 0.3 * Math.sin(t * 13); p.eye = 1.1;
     p.twist += this.side * 0.25 * k; p.gripL = 1; p.gripR = 1;          // one fist on the pan's handle, the other pumping
-    h.apply();
+    if (this.body) this.body(dt); else h.apply();
     // the pan: carried high, then slammed onto the hero's lane; the near hand follows its handle with IK
     const arm = this.arm || -this.side;                       // the arm that swings the pan (the stand-off decides which hand took it off the rail)
     const a = h.j.arms[arm > 0 ? 0 : 1]; a.sh.updateWorldMatrix(true, false);
@@ -252,6 +252,6 @@ export class Chaser {
     }
     const hand = this._hand.copy(pan).addScaledVector(dir, 4.3);
     this._pole.set(sh.x - f.rx * this.side * 6, sh.y + 2, sh.z - f.rz * this.side * 6);
-    h.reach(arm, hand, this._pole);
+    if (!this.free) h.reach(arm, hand, this._pole);      // (free: whoever poses him sees to that arm himself)
   }
 }

@@ -303,14 +303,15 @@ export class Mover {
    * For people whose place and feet are planned to the second by the game (the walks in the hall: a footfall there is a threat that lands on a spot at a moment). The caller moves human.root and
    * puts the feet down himself; wear() lays the recorded trunk, head and arms over that, as a function of the clips' seconds only (so a rewind costs nothing); then the caller says where the hips are
    * (pose.p, in his own frame) and worn() puts it all on the bones - and after it the caller's legs.
-   * list: [[clip, second, weight], ...]; o: turn (his head to the side), nod (down), twist (the chest goes along), carry ({ side: 'L' | 'R', kind: 'tray' | 'glass', bob })
+   * list: [[clip, second, weight, mask], ...]; o: turn (his head to the side), nod (down), twist (the chest goes along), carry ({ side: 'L' | 'R', kind: 'tray' | 'glass', bob })
    */
   wear(dt, list, o = {}) {
     const r = this.h.root, P = this.o; dt = clamp(dt || 0, 0, 0.1); this.s = r.scale.x; if (!this.own) this._grab(); const far = Math.hypot(r.position.x - this.x, r.position.z - this.z) > 6 * this.s;
     this.x = r.position.x; this.y = r.position.y; this.z = r.position.z; this.yaw = r.rotation.y; this._seen(); this.time += dt; if (dt > 0) this.dt = dt; if (far || !this.moved) { this.cut = true; for (const S of [this.gaze.s, this.leadS, this.leanS, this.apron, this.hair]) S.fill(0); }
     const W = this.worn4 || (this.worn4 = {}); let sum = 0, top = -1;
-    for (const [name, at, w] of list) {
+    for (const [name, at, w, mask] of list) {
       if (w <= 0.001) continue; const t = W[name] || (W[name] = this._track(this._clip(name), { at: 0 })), A = sum > 0 ? this.tA : P; t.t = t.clip.wrap(at); this._sample(t, t.t, A);
+      if (mask) { for (let b = 0; b < NB; b++) if (mask[b] > 0) qto(P.q, b * 4, A.q, b * 4, w * mask[b]); continue; }      // (one of MASKS: laid over what there is so far, on those bones only)
       if (sum > 0) { const k = w / (sum + w); for (let b = 0; b < NB; b++) qto(P.q, b * 4, A.q, b * 4, k); for (let c = 0; c < 3; c++) P.p[c] += (A.p[c] - P.p[c]) * k; } sum += w; if (w > top) { top = w; this.base = t; }
     }
     const q = P.q, y = o.turn || 0, tw = o.twist || 0, v = this.v; let n = o.nod || 0; this._life(P, dt);
@@ -776,3 +777,4 @@ function smoothPath(x, z, points, round) {
   const L = [0]; for (let i = 1; i < r.length; i++) L.push(L[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1])); let k = 0;
   const o = { len: L[L.length - 1], dx: 0, dz: 1, at(s, out) { while (k > 0 && s < L[k]) k--; while (k < L.length - 2 && s > L[k + 1]) k++; const a = r[k], b = r[k + 1] || a, d = (L[k + 1] ?? L[k]) - L[k], t = d > 1e-6 ? clamp((s - L[k]) / d) : 0; out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t; if (d > 1e-6) { o.dx = (b[0] - a[0]) / d; o.dz = (b[1] - a[1]) / d; } } }; return o;
 }
+export { qmul, qimul, rot, irot, pre, post, qto };
