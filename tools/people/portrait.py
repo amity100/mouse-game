@@ -45,7 +45,7 @@ class Portrait:
         for _ in range(3): i = np.zeros(len(m.V), bool); i[np.unique(m.F[m.M == mat('lip')])] = True; m.M[(m.M == mat('mouth')) & i[m.F].any(1)] = mat('lip')      # the inside of the lips is lip, too
         hairy = np.zeros(len(m.V), bool); hairy[np.unique(m.F[np.isin(m.M, [mat('hair'), mat('beard')])])] = True; m.A['blush'][hairy] *= .0; s.skin = m
         # ---- teeth and tongue
-        row = lambda *each: [s.teeth('helper-upper-teeth', 1, dy=-.05 - spec.get('teeth', 0), each=each[0]), s.teeth('helper-lower-teeth', -1, dy=-.17 + spec.get('teethL', 0), each=each[1]), s.tongue(spec.get('tongue', 0))]
+        row = lambda *each: [s.teeth('helper-upper-teeth', 1, dy=.01 - spec.get('teeth', 0), each=each[0]), s.teeth('helper-lower-teeth', -1, dy=-.17 + spec.get('teethL', 0), each=each[1]), s.tongue(spec.get('tongue', 0))]
         s.inner = s.milk(**spec['milk']) if 'milk' in spec else row(8, 6); s.inner2 = s.inner if 'milk' in spec else row(0, 0)
         # ---- brows, lashes, moustache, locks
         s.lids = {}; s.parts = []; s.slips = []; s.bits = []                                 # (slips: the brows of the far model, bits: what else rides on its skin)
@@ -112,7 +112,8 @@ class Portrait:
         rows = [np.stack([X, np.full(n, root), Z - (0 if up > 0 else .03)], 1), np.stack([X, cut + bow, Z], 1), np.stack([X * .80, cut + bow + (root - cut) * .16, Z - .15], 1)]
         if up > 0: rows.insert(1, np.stack([X, y1 + s.spec.get('gum', .02) + .5 * bow - .03 * gr, Z + .004], 1))                    # (above the teeth: the gum)
         V, F = grid(np.array(rows), False, flip=up > 0); d = np.linalg.norm(V[:, None] - v[None], axis=2).argmin(1); S = s.shapes[i[d]]
-        if up < 0: S = np.broadcast_to(s.jawed(), S.shape).copy()                                 # (the lower row goes down as one piece: turned with the jaw, its teeth lay down flat)
+        if up < 0: j = s.jawed(); j[NAMES.index('oo'), 1] -= s.spec.get('sink', .26); S = np.broadcast_to(j, S.shape).copy()                                 # (the lower row goes down as one piece: turned with the jaw, its teeth lay down flat)
+        else: S = S.copy(); S[:, NAMES.index('open'), 1] -= .15; S[:, NAMES.index('oo'), 1] += .10                      # (behind the closed lips nothing of the upper row peeps out; it comes down as the mouth opens, less in an O)
         m = s.loose(V, F, 'teeth', S); m.row = n; m.low = up < 0
         if up > 0: m.M[(m.F < 2 * n).all(1)] = mat('gum')
         return m
@@ -137,7 +138,7 @@ class Portrait:
         from mesh import grid
         i = np.unique(mh.group('helper-lower-teeth')); v = s.P[i]; hw = np.abs(v[:, 0]).max(); y1 = v[:, 1].max() - .15 + dy; zf = v[:, 2].max(); a = np.linspace(-1, 1, 5); rows, k = [], []
         for t, w, y in ((0, .34, -.20), (.07, .50, -.06), (.30, .60, .02), (.55, .60, -.06), (.85, .52, -.30)): rows.append(np.stack([a * hw * w, y1 + y - .15 * a ** 2 - .035 * np.exp(-(a / .3) ** 2), np.full(5, zf - .32 - t * .72)], 1)); k += [1 - .6 * t] * 5
-        V, F = grid(np.array(rows), False, flip=False); f = s.jawed(.10); return s.loose(V, F, 'tongue', f[None] * np.array(k)[:, None, None])
+        V, F = grid(np.array(rows), False, flip=False); f = s.jawed(.10); f[NAMES.index('oo'), 1] -= .77 * s.spec.get('sink', .26); return s.loose(V, F, 'tongue', f[None] * np.array(k)[:, None, None])
 
     def behind(s, t, skin, eps=.045, only=None, lips=None):
         """the teeth t kept behind the lips and cheeks of the reduced skin: in the calm face, in every single expression and in the wide open ones that mix several.
