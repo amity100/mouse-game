@@ -126,6 +126,7 @@ export class Mover {
     // the person in the world, how he is moving, what is left of the way he was going, how hard he is being pushed
     this.x = 0; this.z = 0; this.yaw = 0; this.y = 0; this.vx = 0; this.vz = 0; this.va = 0; this.gx = 0; this.gz = 0; this.ga = 0; this.gk = 6; this.took = false; this.lead = 0; this.leadS = f64(4); this.pin = f64(3);
     this.base = null; this.over = []; this.own = false; this.taken = 0; this.takeBy = 0; this.cut = true; this.t0 = 0;
+    this.sink = 0;      // (how much of him gives way when he lies with all his weight on the floor)
     this.feet = [0, 1].map(() => ({ mode: -1, want: false, a: f64(3), q: f64(4), k: f64(3), by: null, air: false, fx: 0, fz: 0, ox: 0, oz: 0, pz: 0, psi: 0, pit: 0, low: 0, wh: 0, wx: 0, wz: 0, wa: 0, vx: 0, vz: 0, va: 0, lx: 0, lz: 0, la: 0, sx: 0, sz: 0, sa: 0, sh: 0, t: 0, T: 0.2, high: 0.5, far: 0, h: 0, ho: 0, bad: 0, tw: 0, up0: 0, px: 0, py: 0, pa: 0, extra: 0, x: 0, z: 0, ang: 0, up: 9, down: 0, fl: 0 })); this.drop = 0; this.lastStep = -1; this.landed = -9; this.sh = f64(4);
     this.gaze = { at: null, now: null, w: 0, want: 0, body: 1, eyes: 1, s: f64(8), last: 0, lastP: 0, ex: 0, ey: 0, blink: 0, tb: -9 };
     this.fl = [f64(5), f64(5)]; this.fln = 0; this.leanS = f64(4); this.leanT = [0, 0]; this.swayK = 0; this.breath = { rate: 0.24 + 0.07 * hash(sd * 3 + 2), depth: 1, ph: hash(sd) }; this.life = 1; this.nT = hash(sd * 3 + 3) * 500;
@@ -224,7 +225,7 @@ export class Mover {
    */
   walkAlong(points, o = {}) {
     const path = smoothPath(this.x, this.z, points, o.round ?? 5), clip = o.style ? this._clip(o.style) : this._gait(o.speed || (o.time ? path.len / Math.max(0.2, o.time - 0.35) : 0)), own = clip.speed * this.fit[clip.rig].k * this.s, moving = this.base && this.base.clip.speed > 0 && Math.hypot(this.vx, this.vz) > 0.35 * own;
-    path.at(0, this.rA); const v0 = Math.max(0, this.vx * path.dx + this.vz * path.dz), W = { clip, own, speed: o.speed || own, path, len: path.len, s: 0, v: v0, w: this.va, face: o.face ?? null, stop: o.stop !== false, stopT: o.stopT ?? 0, time: o.time ?? null, then: o.then || null, done: false, ending: false, low: false, top: null, x1: 0, z1: 0, a1: 0, rest: 0, off: new Float64Array(4), onDone: o.onDone || null }; W.stopT ||= clamp(0.48 + W.speed / (110 * this.s), 0.56, 0.95); if (W.time !== null) W.speed = this._pace(W, W.len);
+    path.at(0, this.rA); const v0 = Math.max(0, this.vx * path.dx + this.vz * path.dz), W = { clip, own, speed: o.speed || own, path, len: path.len, s: 0, v: v0, w: this.va, face: o.face ?? null, stop: o.stop !== false, stopT: o.stopT ?? 0, time: o.time ?? null, then: o.then || null, done: false, ending: false, low: false, top: null, x1: 0, z1: 0, a1: 0, rest: 0, off: new Float64Array(4), max: o.max ?? 3.5 * own, onDone: o.onDone || null }; W.stopT ||= clamp(0.48 + W.speed / (110 * this.s), 0.56, 0.95); if (W.time !== null) W.speed = this._pace(W, W.len);
     if (clip.has('run') && v0 < 0.45 * own) { const g = this._gait(0.42 * own, 'walk'); W.top = { clip, own }; W.low = true; W.clip = g; W.own = g.speed * this.fit[g.rig].k * this.s; }      // (nobody runs from a stand: the first steps are strides)
     W.off[1] = this.vx - path.dx * v0; W.off[3] = this.vz - path.dz * v0; this.way = W; this.turn = null; this.blow = null; this.gx = this.gz = this.ga = 0;
     if (W.stop && W.len < 5.5 * this.s && !moving) { this._arrive(W, W.time ?? 0.42 + 0.07 * W.len / this.s); return W; }      // (that near: only a step or two)
@@ -242,19 +243,19 @@ export class Mover {
   /** stops walking (he takes the steps he needs) */
   stop(fade = 0.45) { this.play(this._rest(), { fade }); }
   /** the speed that brings him there in time, starting and stopping included */
-  _pace(W, left) { let V = W.speed; const T = Math.max(0.05, W.time); for (let i = 0; i < 5; i++) { const u = Math.max(0, V - W.v), lost = (W.stop ? W.stopT / 2 : 0) + u * u / (2 * V * Math.min(2.4 * V, 62 * this.s)); V = T > lost + 0.02 ? clamp(left / (T - lost), 1, 3.5 * W.own) : 3.5 * W.own; } return V; }
+  _pace(W, left) { let V = W.speed; const T = Math.max(0.05, W.time); for (let i = 0; i < 5; i++) { const u = Math.max(0, V - W.v), lost = (W.stop ? W.stopT / 2 : 0) + u * u / (2 * V * Math.min(2.4 * V, 62 * this.s)); V = T > lost + 0.02 ? clamp(left / (T - lost), 1, W.max) : W.max; } return V; }
 
   // -------------------------------------------------------------------------------------------------------------- blows, throws
   /**
    * A blow (or a throw, a kick, a grab) whose mark falls on a moment and a place: the wind-up is stretched, the top of it held, the blow itself keeps its speed; he turns
    * and steps to where it will reach, the whole body goes towards the target, the arm only does the rest.
    * o: marker ('hit' / 'release'), time (seconds from now; keep correcting handle.time as the rat comes), target (Vector3, read every frame, may be null), side ('R' / 'L' / 'both' / 'footR' / 'footL' / 'head'),
-   *    tool: { tip: [x, y, z] } the striking point in the hand's frame, step (how far he may move to reach it, default 5 units), aim (false: does not turn), reach (0..1: how exactly it goes to the target), onHit
+   *    tool: { tip: [x, y, z] } the striking point in the hand's frame, step (how far he may move to reach it, default 5 units), aim (false: does not turn), reach (0..1: how exactly it goes to the target), dip (radians: how steeply the tool points down from the hand as it lands - the hand stays that much higher), onHit
    */
   hit(name, o = {}) {
     let clip = this._clip(name, o.target ? Math.hypot(o.target.x - this.x, o.target.z - this.z) / (this.s * this.fit[this.kind].k) : -1); if (missing.has(name) && this.lib.has('smash_a')) clip = this._clip('smash_a'); const mk = o.marker && !missing.has(name) ? o.marker : mainMark(clip), tm = clip.marks[mk]; if (tm === undefined) throw new Error(`clip ${name} has no mark ${mk}`);
     const t = this.play(clip.name, { ...o, mask: null, marker: mk, by: o.time ?? o.by ?? tm, fade: o.fade ?? 0.28, blow: true }); let side = o.side || clip.m.hands || 'R'; if (!o.side && t.mirror) side = side.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L'));
-    const foot = side.startsWith('foot'), head = side === 'head', hs = foot || head ? 1 : this.handS, tl = o.tool?.tip || clip.m.tip || null, b = this.blow = { track: t, clip, tm, top: t.top, target: o.target || null, throw: mk === 'release', dir: (clip.m.dir || 0) * (t.mirror ? -1 : 1), foot, head, both: mk !== 'release' && !foot && !head && clip.has('two-hands'), side: side.endsWith('L') ? 0 : 1, tip: tl ? [tl[0] * hs, tl[1] * hs, tl[2] * hs] : null, step: (o.step ?? 5) * this.s, aim: o.aim !== false, reach: o.reach ?? 1, look: o.look !== false, C: new Float64Array(3), e: new Float64Array(3), E: new Float64Array(4), yet: 0, ma: 0, mx: 0, mz: 0, go: false, gone: 0, set: false, fire: false, onHit: o.onHit || null,
+    const foot = side.startsWith('foot'), head = side === 'head', hs = foot || head ? 1 : this.handS, tl = o.tool?.tip || clip.m.tip || null, b = this.blow = { track: t, clip, tm, top: t.top, target: o.target || null, throw: mk === 'release', dir: (clip.m.dir || 0) * (t.mirror ? -1 : 1), foot, head, both: mk !== 'release' && !foot && !head && clip.has('two-hands'), side: side.endsWith('L') ? 0 : 1, tip: tl ? [tl[0] * hs, tl[1] * hs, tl[2] * hs] : null, step: (o.step ?? 5) * this.s, aim: o.aim !== false, reach: o.reach ?? 1, dip: o.dip ?? null, look: o.look !== false, C: new Float64Array(3), e: new Float64Array(3), E: new Float64Array(4), yet: 0, ma: 0, mx: 0, mz: 0, go: false, gone: 0, set: false, fire: false, onHit: o.onHit || null,
       get time() { return t.by; }, set time(v) { t.by = v; }, get hit() { return t.met; }, get phase() { return t.phase; }, get done() { return t.done; } };
     return b;
   }
@@ -271,8 +272,8 @@ export class Mover {
   lean(x = 0, z = 0) { this.leanT[0] = x; this.leanT[1] = z; }
   /** keeps shifting his weight from side to side by himself (0..1) */
   sway(k = 1) { this.swayK = k; }
-  /** brings a hand to a place in the world and keeps it there: at = Vector3 (live) or null to let go; o: w, rate (how fast, 1 / s), q (the hand's turn in the world), out (elbow further out), wrist (true: the wrist goes there, not the palm) */
-  handTo(side, at, o = {}) { const g = this.goal[side === 'L' ? 0 : 1]; if (!at) { g.want = 0; return; } g.at = at; g.want = o.w ?? 1; g.rate = o.rate ?? 9; g.q = o.q || null; g.out = o.out || 0; g.wrist = !!o.wrist; }
+  /** brings a hand to a place in the world and keeps it there: at = Vector3 (live) or null to let go; o: w, rate (how fast, 1 / s), q (the hand's turn in the world), out (elbow further out), pole ([x, y, z] in his own frame: the way the elbow is pulled), wrist (true: the wrist goes there, not the palm) */
+  handTo(side, at, o = {}) { const g = this.goal[side === 'L' ? 0 : 1]; if (!at) { g.want = 0; return; } g.at = at; g.want = o.w ?? 1; g.rate = o.rate ?? 9; g.q = o.q || null; g.out = o.out || 0; g.pole = o.pole || null; g.wrist = !!o.wrist; }
   /** both hands on one tool: `main` ('L' | 'R') carries it; the other palm goes to the point `at` of the main hand's frame. null: lets go. o.turn: a quaternion for that hand in the main hand's frame */
   bothHands(main, at, o = {}) { if (!main) { if (this.tool) this.tool.want = 0; return; } const hs = this.handS; this.tool = { m: main === 'L' ? 0 : 1, at: [at[0] * hs, at[1] * hs, at[2] * hs], q: o.turn || null, w: this.tool ? this.tool.w : 0, want: o.w ?? 1, rate: o.rate ?? 7 }; }
   /** keeps what the hand carries level (a tray, a glass): 0..1 */
@@ -481,7 +482,7 @@ export class Mover {
   _ground(o) {
     this.lift = 0; if (o.p[1] > this.off[1] * 0.68 || this.seatT !== null) return; const P = this.P, Q = this.Q, v = this.v, R = this.rings, big = this.big; this._fk(o, 0, 5); let d = 0;
     for (let i = 0; i < R.length; i++) { const r = R[i], b = r[0]; rot(v, 0, Q, b * 4, 0, r[1], 0); const y = P[b * 3 + 1] + v[1]; const q = b * 4, x0 = Q[q], y0 = Q[q + 1], z0 = Q[q + 2], w0 = Q[q + 3], gx = -2 * (x0 * y0 + w0 * z0), gz = -2 * (y0 * z0 - w0 * x0); d = Math.max(d, 0.9 * Math.hypot(r[2] * gx, (gz > 0 ? r[3] : r[4]) * gz) - y); }
-    rot(v, 0, Q, HEAD * 4, 0, 1.9 * big, 0.25 * big); d = Math.max(d, 2.05 * big - P[HEAD * 3 + 1] - v[1]); if (d > 0) { this.lift = d; o.p[1] += d; }
+    rot(v, 0, Q, HEAD * 4, 0, 1.9 * big, 0.25 * big); d = Math.max(d, 2.05 * big - P[HEAD * 3 + 1] - v[1]); d -= this.sink * big; if (d > 0) { this.lift = d; o.p[1] += d; }
   }
   _fk(o, from, to) {
     const P = this.P, Q = this.Q, off = this.off, q = o.q;
@@ -639,7 +640,9 @@ export class Mover {
     if (!b.set) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), wx = (b.target.x - this.x) / this.s, wz = (b.target.z - this.z) / this.s; e[0] = wx * c - wz * s - b.C[0]; e[1] = (b.target.y - this.y) / this.s - b.C[1]; e[2] = wx * s + wz * c - b.C[2]; const l = Math.hypot(e[0], e[1], e[2]), m = 10 * big; if (l > m) { e[0] *= m / l; e[1] *= m / l; e[2] *= m / l; } if (k.met) b.set = true; }
     this._sample(k, t, this.tB); this._tip(b, this.tB, D); D[0] += e[0]; D[1] += e[1]; D[2] += e[2]; const D2 = this.wp2, q2 = this.sq2, h2 = HAND[1 - b.side]; if (b.both) { D2[0] = P[h2 * 3] + e[0]; D2[1] = P[h2 * 3 + 1] + e[1]; D2[2] = P[h2 * 3 + 2] + e[2]; }
     if (b.foot) { const f = this.feet[b.side]; this.kick[0] = D[0]; this.kick[1] = D[1]; this.kick[2] = D[2]; this.kickS = b.side; this.kickW = w; this.kickT = b.tip; o.p[0] += clamp(e[0] * 0.3 * w, -1.1 * big, 1.1 * big); o.p[2] += clamp(e[2] * 0.4 * w, -1.4 * big, 1.6 * big); f.up = 9; return; }
-    this._tip(b, o, N); let mx = (D[0] - N[0]) * w, my = (D[1] - N[1]) * w, mz = (D[2] - N[2]) * w; const H = HAND[b.side] * 4, q = this.sq, T = b.tip || this.palm; q[0] = Q[H]; q[1] = Q[H + 1]; q[2] = Q[H + 2]; q[3] = Q[H + 3]; rot(v, 0, q, 0, T[0], T[1], T[2]); D[0] = N[0] + mx - v[0]; D[1] = N[1] + my - v[1]; D[2] = N[2] + mz - v[2];
+    this._tip(b, o, N); let mx = (D[0] - N[0]) * w, my = (D[1] - N[1]) * w, mz = (D[2] - N[2]) * w; const H = HAND[b.side] * 4, q = this.sq, T = b.tip || this.palm; q[0] = Q[H]; q[1] = Q[H + 1]; q[2] = Q[H + 2]; q[3] = Q[H + 3]; rot(v, 0, q, 0, T[0], T[1], T[2]);
+    if (b.dip !== null) { const h = Math.hypot(v[0], v[2]) || 1e-6, a = (b.dip - Math.atan2(-v[1], h)) * w / 2, s = Math.sin(a) / h, q4 = this.aq; q4[0] = v[2] * s; q4[1] = 0; q4[2] = -v[0] * s; q4[3] = Math.cos(a); for (let c = 0; c < 4; c++) q4[4 + c] = q[c]; qmul(q, 0, q4, 0, q4, 4); rot(v, 0, q, 0, T[0], T[1], T[2]); }
+    D[0] = N[0] + mx - v[0]; D[1] = N[1] + my - v[1]; D[2] = N[2] + mz - v[2];
     if (b.both) { for (let c = 0; c < 3; c++) D2[c] = P[h2 * 3 + c] + (D2[c] - P[h2 * 3 + c]) * w; for (let c = 0; c < 4; c++) q2[c] = Q[h2 * 4 + c]; }      // (the other hand goes along)
     // hips and knees first, then the bend of the back; the head stays on the target
     const lev = 6.5 * big, B = o.q, low = Math.min(o.p[1], this.off[1] * 0.4); o.p[0] += clamp(mx * 0.28, -1.2 * big, 1.2 * big); o.p[1] = Math.max(low, o.p[1] + clamp(my * 0.4, -3.2 * big, 0.5 * big)); o.p[2] += clamp(mz * 0.32, -1.2 * big, 1.6 * big); this._bend(B, clamp((-my * 0.42 + mz * 0.2) / lev, -0.4, 0.55), clamp(-mx * 0.3 / lev, -0.3, 0.3));
@@ -660,7 +663,7 @@ export class Mover {
       const g = this.goal[s], h = HAND[s] * 4; g.w += clamp(g.want - g.w, -g.rate * dt * 0.8, g.rate * dt);
       if (g.w > 0 && g.at) {
         const w = smooth(g.w), c = Math.cos(this.yaw), d = Math.sin(this.yaw), wx = (g.at.x - this.x) / this.s, wz = (g.at.z - this.z) / this.s; let x = wx * c - wz * d, y = (g.at.y - this.y) / this.s, z = wx * d + wz * c; if (g.q) { q4[0] = 0; q4[1] = Math.sin(-this.yaw / 2); q4[2] = 0; q4[3] = Math.cos(-this.yaw / 2); v[12] = g.q.x; v[13] = g.q.y; v[14] = g.q.z; v[15] = g.q.w; qmul(q4, 4, q4, 0, v, 12); qto(Q, h, q4, 4, w); }
-        if (!g.wrist) { rot(v, 0, Q, h, this.palm[0], this.palm[1], this.palm[2]); x -= v[0]; y -= v[1]; z -= v[2]; } W[s * 3] += (x - W[s * 3]) * w; W[s * 3 + 1] += (y - W[s * 3 + 1]) * w; W[s * 3 + 2] += (z - W[s * 3 + 2]) * w; if (g.out) E[s * 3] += SGN[s] * g.out * w; dirty |= 1 << s; if (!g.wrist) exact |= 1 << s;
+        if (!g.wrist) { rot(v, 0, Q, h, this.palm[0], this.palm[1], this.palm[2]); x -= v[0]; y -= v[1]; z -= v[2]; } W[s * 3] += (x - W[s * 3]) * w; W[s * 3 + 1] += (y - W[s * 3 + 1]) * w; W[s * 3 + 2] += (z - W[s * 3 + 2]) * w; if (g.out) E[s * 3] += SGN[s] * g.out * w; if (g.pole) for (let c = 0; c < 3; c++) E[s * 3 + c] += g.pole[c] * w; dirty |= 1 << s; if (!g.wrist) exact |= 1 << s;
       }
       if (this.level[s] > 0) { this._level(s, this.level[s]); dirty |= 1 << s; }
     }
