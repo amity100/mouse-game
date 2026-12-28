@@ -80,10 +80,10 @@ export function buildStoreroom(game, X) {
   const scene = game.scene, mouse = game.mouse, dir = game.director, SP = X.speed, CAM = X.cam;
   globalThis.__SR = SR;      // (for the probes in tools/)
   // THE LENSES: the approach pushes in through the doorway on the row (longer, a little lower, the rat at the bottom of the
-  // frame); at the notice it goes up and out to the ROOM lens - higher, wider, looking down the room - so that a man planted
+  // frame); at the notice it goes out to the ROOM lens - wider, close behind him and low enough that the two men are giants (v90: it stood twice as high, and he was a speck on an empty floor), looking down the room - so that a man planted
   // beside the way ahead of the rat is a whole figure from his wind-up to his blow
   const APPROACH = { ...CAM, dist: 23.75, height: 15.6, ahead: 60, lookY: 1.3, fovH: 27, vmax: 64, follow: 0.6 };
-  const ROOM = { ...CAM, dist: 25, height: 29.7, ahead: 20, lookY: -0.9, fovH: 50, vmax: 88, follow: 0.7 };
+  const ROOM = { ...CAM, dist: 17, height: 14, ahead: 34, lookY: 2, fovH: 50, vmax: 88, follow: 0.7 };
 
   // ================================================================== the route: on exactly from where the traffic leaves him
   const f0 = X.path.at(X.s, {});
@@ -336,7 +336,8 @@ export function buildStoreroom(game, X) {
   /** the lens leans to whoever is about to act (in place before his cause, until his blow has landed) */
   // per blow (in the order of SR.B: the pan, the pin, the flat swing, the dive): [aim, lens] sideways (+ his right), and the tti it
   // comes in from / goes out from (the flat swing lets go at once: the dive's man is coming up on the other side by then)
-  const LEAN = [[-3, 0, 1.75, -0.15, 0], [3, 2.5, 1.75, -0.15, 0], [3.2, -2.4, 1.75, -0.45, 2], [-2.6, 2.6, 1.15, -0.15, 8]];      // (v77: the bat from behind the rat, not from behind the man - his pin, wound back low and then round across the way, is never behind his own body; the dive from the far side of the way - the arm on the floor, not his back. The swing now from the other side: the man who swings bends right down into the lanes, his head stays out of the lens)      // (+ the lens a little wider for the dive: [4])
+  const PAST = [6.6, -3.4, 0, 0];      // (and once his blow has landed the lens swings out round the man it has to pass: sideways, + his right)
+  const LEAN = [[-3, 0.8, 1.75, -0.15, 0], [3, 0, 1.75, -0.15, 0], [7, -1.6, 1.75, -0.3, 3], [-2.6, 2.6, 1.15, -0.15, 8]];      // (v77: the bat from behind the rat, not from behind the man - his pin, wound back low and then round across the way, is never behind his own body; the dive from the far side of the way - the arm on the floor, not his back. The swing now from the other side: the man who swings bends right down into the lanes, his head stays out of the lens)      // (+ the lens a little wider for the dive: [4])
   const lean = (c) => {
     if (c !== store) return;
     // (each blow's striker well inside the frame from before his wind-up to the blow: the lens leans its aim, and slides over, to
@@ -345,7 +346,9 @@ export function buildStoreroom(game, X) {
     const rz = PR_.at(c.s, _g).z; let wa = 0, wp = 0, wf = 0, ws = 0;
     SR.B.forEach((zb, i) => { const t = (zb - rz) / SP, L = LEAN[i], w = smooth((L[2] - t) / 0.3) * (1 - smooth((L[3] - t) / 0.22)); wa += w * L[0]; wp += w * L[1]; wf += w * L[4]; ws += w; });
     if (ws > 1) { wa /= ws; wp /= ws; wf /= ws; }
-    const f = c.frame; dir.wantTgt.x += f.rx * wa; dir.wantTgt.z += f.rz * wa; dir.wantPos.x += f.rx * wp; dir.wantPos.z += f.rz * wp; dir.wantFov += wf;
+    SR.B.forEach((zb, i) => { const t = (rz - zb) / SP; const k = PAST[i] * smooth((t + 0.12) / 0.3) * (1 - smooth((t - 0.68) / 0.45)); wp += k; wa -= k * 0.3; });
+    const f = c.frame; dir.wantTgt.y -= 5.4 * (dir.wideK || 0) * smooth((rz - SR.N0 - 4) / 10);      // (a wide window is low: he must not stand on its edge)
+    dir.wantTgt.x += f.rx * wa; dir.wantTgt.z += f.rz * wa; dir.wantPos.x += f.rx * wp; dir.wantPos.z += f.rz * wp; dir.wantFov += wf;
     // the last stretch: the lens drifts over to his right (where the gap is) - the young one on the floor goes out on the left
     const ke = smooth((rz - SR.B[3] - 1) / 9); if (ke > 0) { dir.wantTgt.x += f.rx * 6 * ke; dir.wantTgt.z += f.rz * 6 * ke; const kp = 5 - 6.5 * (dir.wideK || 0); dir.wantPos.x += f.rx * kp * ke; dir.wantPos.z += f.rz * kp * ke; }      // (on a wide screen the lens runs low: it passes beside him, not over him - he would hide the rat)
   };
