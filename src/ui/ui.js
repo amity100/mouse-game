@@ -200,11 +200,13 @@ export class UI {
   /** is there a face (or the hero) under a bubble that stands at x, y? Then the place nearest to X, Y that is clear of all of them goes into r.tx, r.ty */
   free(r, x0, y0, X, Y, slack = 0, now = null) {
     const { W, H, top, cl } = r, bw = r.box.w, bh = r.box.h, m = 12, F = (now || this.faces?.(W, H) || []).filter((f) => !slack || f.h > H * 0.024), lap = (x, y, f, s = 0) => Math.max(0, Math.min(f.x + f.w, x + bw / 2) - Math.max(f.x - f.w, x - bw / 2) - s) * Math.max(0, Math.min(f.y + f.h, y + bh / 2) - Math.max(f.y - f.h, y - bh / 2) - s);
-    if (!F.some((f) => lap(x0, y0, f, slack) > 0)) return false;
+    // (whoever is near: his chest and arms too - what he does with them is worth seeing. Not as strictly as a face: only where the words are placed, and only as far as there is room)
+    const B = F.filter((f) => f.id?.headPos && f.h > H * 0.03).map((f) => { const q = f.h / 2.2; return { x: f.x, y: f.y + f.h + 4.4 * q, w: 4.2 * q, h: 4.4 * q }; }), body = (x, y) => { let k = 0; for (const f of B) k += lap(x, y, f); return k / (bw * bh); };
+    if (!F.some((f) => lap(x0, y0, f, slack) > 0) && (slack || body(x0, y0) < 0.25)) return false;
     const L = this.live.filter((o) => o !== r && !o.out && o.box).map((o) => ({ x: o.box.x, y: o.box.y, w: o.box.w / 2, h: o.box.h / 2 })), C = [[X, Y]], g = 5;
     for (const f of [...F, ...L]) for (const [i, j] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7]]) C.push([f.x + i * (f.w + bw / 2 + g), f.y + (i && j ? j * f.h : j * (f.h + bh / 2 + g))]);
     let best = 1e18; for (let [x, y] of C) { x = cl(x, bw / 2 + m, W - bw / 2 - m); y = cl(y, top + bh / 2, Math.max(H * 0.47, y0) - bh / 2);          // (in the upper half: the floor is where he plays)
-      let s = Math.hypot(x - X, (y - Y) * 1.2); for (const f of F) s += lap(x, y, f) * 4 * (f.k || 1); for (const f of L) s += lap(x, y, f) * 8; if (s < best) { best = s; r.tx = x; r.ty = y; } }
+      let s = Math.hypot(x - X, (y - Y) * 1.2); s += Math.min(1, body(x, y)) * H * 0.22; for (const f of F) s += lap(x, y, f) * 4 * (f.k || 1); for (const f of L) s += lap(x, y, f) * 8; if (s < best) { best = s; r.tx = x; r.ty = y; } }
     return true;
   }
   toast(text, cls = '') {
