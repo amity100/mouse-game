@@ -70,25 +70,26 @@ def curls(p, seed=5, r=1.0, front=True, rows=((85, 3, .60), (67, 9, .62), (47, 1
 
 
 def mop(p, seed=5, k=1.0, second=.30):
-    """thick curly hair in big shapes: every lock leaves the scalp, swells, and rolls up at its end like a wave breaking; the rows lie over one another like tiles from the crown down, the ends stand out all round the head. (Few and large: across a room they still read as curls.)"""
+    """thick curly hair: every lock springs from the scalp and falls in a loose corkscrew that ends in a hook; the rows lie over one another from the crown down, the ends stand out all round the head"""
     s = p.sc; g = np.random.RandomState(seed); pts = p.spec['scalp']['pts']; out = []; p.ridges = True; p.midmop = []; hl = lambda a: H.hairline(pts, a); lay_ = lambda P, h: s.on(H.nrm(np.asarray(P) - H.C), h)
     def share(c): e = H.polar(np.asarray(c)[None])[1][0]; return np.clip((e - 20) / 60, 0, 1) * .55
-    def wave(a, e, L, w, h, lean, name, wind=290):
-        """a, e: where it springs from; L: length down the head; w: half its width; h: how high its back stands; lean: degrees off straight down"""
-        c = s.at(a, e, 0)[0]; n = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + n * n[1] + 1e-3 * n); side = np.cross(n, down); t = np.radians(lean); d = H.nrm(down * np.cos(t) + side * np.sin(t)); x = np.cross(n, d)
-        q = np.linspace(0, 1, 5); P = lay_(c + d * (L * q)[:, None], h * np.interp(q, [0, .25, .7, 1], [-.10, .34, .54, .50])); e0 = P[-1]; f = H.nrm(e0 - P[-2]); m = H.nrm(e0 - H.C); m = H.nrm(m - f * (m @ f)); r = h * .36; o = e0 - m * r                      # the roll: round a centre under its back
-        P = np.concatenate([P, [o + (m * np.cos(b) + f * np.sin(b)) * r * (1 - .55 * b / 6.28) for b in np.radians(np.linspace(0, wind, 6)[1:])]]); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; N = np.cross(np.tile(H.nrm(np.cross(d, m)), (len(P), 1)), T); N /= np.linalg.norm(N, axis=1)[:, None]; N = N if N[2] @ n > 0 else -N
-        u = np.linspace(0, 1, len(P)); K = share(c); v, F = tube(P, N, w * np.interp(u, [0, .15, .4, .7, 1], [.40, .86, 1, .88, .46]), h * np.interp(u, [0, .15, .4, .6, 1], [.20, .42, .46, .36, .16]), 6); out.append((v, F, name, np.full(len(v), K)))
-        # from a distance: a cushion
-        b = lambda y, z, l: lay_((c + d * L * y + x * w * z)[None], l * h)[0]; V = np.array([b(-.12, 0, -.1), b(.35, 1.0, -.1), b(1.0, .95, -.05), b(1.42, 0, -.05), b(1.0, -.95, -.05), b(.35, -1.0, -.1), b(.30, .05, .74), b(1.0, .46, .92), b(1.0, -.46, .92)]); F = np.array([(0, 1, 6), (1, 7, 6), (1, 2, 7), (2, 3, 7), (3, 8, 7), (3, 4, 8), (4, 5, 8), (5, 6, 8), (5, 0, 6), (6, 7, 8)])
-        O = (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]) @ n).sum(); p.midmop.append((V, F if O > 0 else F[:, ::-1], name, np.full(9, K)))
+    def ringlet(a, e, L, w, lean, name, lift=.30, away=.16, turns=1.25, m=9):
+        """a, e: where it springs from; L: length down the head; w: half its width; lean: degrees off straight down; lift: how high it lies; away: how far its end stands out"""
+        c = s.at(a, e, 0)[0]; n = H.nrm(c - H.C); down = H.nrm(np.array([0, -1.0, 0]) + n * n[1] + 1e-3 * n); side = np.cross(n, down); t = np.radians(lean); d = H.nrm(down * np.cos(t) + side * np.sin(t)); x = np.cross(n, d); q = np.linspace(0, 1, m); sg = 1 if g.rand() < .5 else -1
+        f = sg * (2 * np.pi * turns * q ** .9) + g.uniform(-.5, .5); amp = w * np.interp(q, [0, .2, .8, 1], [.15, .85, .95, .7]); P = c + d * (L * q)[:, None] + x * (amp * np.sin(f))[:, None]
+        P = lay_(P, lift * np.interp(q, [0, .22, .6, 1], [-.12, .75, 1, .95]) + away * q ** 2 + amp * .55 * np.cos(f)); up = H.nrm(P - H.C); N = H.nrm(up + x * (.55 * np.sin(f))[:, None] + d * (.25 * np.cos(f))[:, None])
+        W = w * np.interp(q, [0, .18, .5, .82, 1], [.42, .92, 1, .78, .16]); T = w * np.interp(q, [0, .18, .5, .82, 1], [.30, .80, .92, .72, .16]); K = share(c); v, F = tube(P, N, W, T, 4); out.append((v, F, name, np.full(len(v), K)))
+        r = np.array([0, 2, 5, m - 1]); R = v[:4 * m].reshape(m, 4, 3)[r][:, :3] * 1.0; R[:3, 0] += (R[:3, 0] - R[:3, 2]) * .10; R[:3, 2] += (R[:3, 2] - R[:3, 0]) * .10; V = np.concatenate([R[:3].reshape(-1, 3), R[3].mean(0, keepdims=True)]); G = []      # (from a distance: the same line, fewer bends)
+        for i in range(2):
+            for b in (0, 1): z = i * 3 + b; G += [(z, z + 1, z + 4), (z, z + 4, z + 3)]
+        G = np.array(G + [(6, 7, 9), (7, 8, 9)]); o = (np.cross(V[G[:, 1]] - V[G[:, 0]], V[G[:, 2]] - V[G[:, 0]]) @ n).sum(); p.midmop.append((V, G if o > 0 else G[:, ::-1], name, np.full(len(V), K)))
     pick = lambda: 'hair2' if g.rand() < second else 'hair'
-    rows = ((83, 3, .86, .56, .58), (64, 7, .98, .56, .60), (44, 11, 1.02, .58, .66), (24, 13, .95, .54, .60), (5, 12, .84, .48, .50), (-13, 9, .70, .42, .40))
-    for i, (el, n, L, w, h) in enumerate(rows):
+    rows = ((84, 4, 1.05, .30, .24, .02), (68, 8, 1.15, .31, .30, .05), (50, 12, 1.15, .31, .32, .10), (32, 14, 1.10, .30, .30, .15), (13, 13, .95, .27, .24, .20), (-6, 10, .78, .24, .18, .22))
+    for i, (el, n, L, w, lift, away) in enumerate(rows):
         for j in range(n):
-            a = 360 * (j + .5 * (i % 2)) / n + g.normal(0, 5); a = (a + 180) % 360 - 180; e = el + g.normal(0, 3); z = (1 + g.normal(0, .13)) * k
-            if el >= hl(a) + 5: wave(a, e, L * z, w * z, h * z, g.normal(0, 26), pick())
-    for a in (-52, -38, -25, -11, 3, 17, 31, 45, 56): z = (1 + g.normal(0, .14)) * k; wave(a + g.normal(0, 2), hl(a) + 17 + g.normal(0, 2), .78 * z, .42 * z, .52 * z, g.normal(0, 24), pick(), 270)
+            a = 360 * (j + .5 * (i % 2)) / n + g.normal(0, 5); a = (a + 180) % 360 - 180; e = el + g.normal(0, 3); z = (1 + g.normal(0, .12)) * k
+            if el >= hl(a) + 5: ringlet(a, e, L * z, w * z, 14 + g.normal(0, 24), pick(), lift * k, away)
+    for a in (-54, -41, -28, -15, -2, 11, 24, 37, 50): z = (1 + g.normal(0, .14)) * k; ringlet(a + g.normal(0, 2), hl(a) + 15 + g.normal(0, 2), .92 * z, .25 * z, 10 + g.normal(0, 22), pick(), .26 * k, .10, 1.1)
     p.hair_pivot = (H.C + [0, .5, 0]).tolist(); return out
 
 
