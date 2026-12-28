@@ -47,7 +47,7 @@ export class GuestActor extends DinerActor {
   feels(mood, time = 0.14) { this.h.feel(mood, 1, time); return this; }
   goes(x, z, o = {}) { this.body.walkTo(x, z, o); return this; }
   /** the whole body winds up and lets go at second T of the scene's clock, towards a point */
-  throws(name, T, target, o = {}) { this.feels(o.mood || { rage: 0.9 }, 0.12); if (this.load) this.load.want = 0; this.throwing = { T, b: this.body.hit(name, { time: Math.max(0.05, T - this.T), target, side: 'R', travel: o.travel ?? 0.32, fade: 0.26, step: 0 }) }; return this; }
+  throws(name, T, target, o = {}) { this.feels(o.mood || { rage: 0.9 }, 0.12); if (this.load) this.load.want = 0; this.throwing = { T, b: this.body.hit(name, { time: Math.max(0.05, T - this.T), target, side: 'R', travel: o.travel ?? 0.32, fade: 0.26, step: 0, low: 1.5 }) }; return this; }
   /** he has a stack of something up on his right hand until he throws it */
   holds(shape = 'tray', at = STACK) { const m = this.body; m.shape('R', shape); if (at) { this.load = { side: 'R', kind: 'tray', at, w: 1, want: 1 }; m.carry = this.load; } return this; }
   /** empty hands again */

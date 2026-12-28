@@ -174,7 +174,7 @@ export class Mover {
   }
   _track(clip, o) {
     const self = this, loop = o.loop ?? clip.loop, mk = o.marker || (o.by !== undefined ? mainMark(clip) : null), tm = mk ? clip.marks[mk] : -1; if (mk && tm === undefined && !missing.size) throw new Error(`clip ${clip.name} has no mark ${mk}`);
-    const t = { clip, name: clip.name, t: 0, speed: (o.speed ?? 1) * (loop && !clip.speed && o.speed === undefined ? this.tempo : 1), rate: 1, stride: 1, mirror: !!o.mirror, loop, weight: o.weight ?? 1, w: 0, then: o.then, hold: !!(o.hold ?? clip.m.hold), root: o.root || 'go', travel: o.travel ?? 1, on: o.on || null, done: false, ended: false, over: false, fadeIn: o.fade ?? 0.25, fadeOut: o.out ?? o.fade ?? 0.3, key: o.key || null, mask: null, names: Object.keys(clip.marks),
+    const t = { clip, name: clip.name, t: 0, speed: (o.speed ?? 1) * (loop && !clip.speed && o.speed === undefined ? this.tempo : 1), rate: 1, stride: 1, mirror: !!o.mirror, loop, weight: o.weight ?? 1, w: 0, then: o.then, hold: !!(o.hold ?? clip.m.hold), low: o.low || 0, root: o.root || 'go', travel: o.travel ?? 1, on: o.on || null, done: false, ended: false, over: false, fadeIn: o.fade ?? 0.25, fadeOut: o.out ?? o.fade ?? 0.3, key: o.key || null, mask: null, names: Object.keys(clip.marks),
       mk, tm, top: tm >= 0 ? clip.marks.hold ?? Math.max(0, tm - 0.3) : 0, by: o.by ?? null, phase: '', wait: 0, met: false,
       passed(n) { const m = clip.marks[n]; return m !== undefined && t.t >= m; }, left(n) { const m = clip.marks[n]; if (m === undefined) return -1; return t.by !== null && !t.met && m === tm ? t.by : (m - t.t) / (t.speed * t.rate || 1); }, stop(f = 0.3) { if (t.mask) { t.fadeOut = f; t.over = true; } else if (self.base === t) self.play(self._rest(), { fade: f }); } };
     t.t = o.at === 'match' || o.at === 'near' ? this._match(clip, t.mirror, o.at === 'near') : o.at !== undefined ? o.at : loop && !clip.speed ? hash(this.seed * 5 + clip.n) * clip.dur : 0;
@@ -498,6 +498,9 @@ export class Mover {
       // the way the knee points: off the line from hip to ankle (a straight leg: the way the thigh faces)
       const ax = x - hx, ay = y - hy, az = z - hz, L = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1), n0 = ax * L, n1 = ay * L, n2 = az * L, d = kx * n0 + ky * n1 + kz * n2, px = kx - n0 * d, py = ky - n1 * d, pz = kz - n2 * d, l = Math.sqrt(px * px + py * py + pz * pz); rot(v, 0, T, 0, 0, 0, 1);
       const d2 = v[0] * n0 + v[1] * n1 + v[2] * n2, qx = v[0] - n0 * d2, qy = v[1] - n1 * d2, qz = v[2] - n2 * d2, m = 1 / (Math.sqrt(qx * qx + qy * qy + qz * qz) || 1), w = ss(0.12 * k, 0.7 * k, (px * qx + py * qy + pz * qz) * m), lq = (1.0001 - w) * m, li = l > 1e-6 ? w / l : 0; f.k[0] = px * li + qx * lq; f.k[1] = py * li + qy * lq; f.k[2] = pz * li + qz * lq;
+      // (a pitcher's leg, thrown up to his chest, is for the ball field: low = how high over the floor this foot goes at the most)
+      const low = this.base.low, up = y - this.ankleH;
+      if (low > 0 && up > 0) { y = this.ankleH + low * (1 - Math.exp(-up / low)); rot(v, 0, f.q, 0, 0, 0, 1); const h = Math.hypot(v[0], v[2]) || 1, p = Math.asin(clamp(v[1], -1, 1)), d = p > 0 ? p - 0.45 * (1 - Math.exp(-p / 0.45)) : 0; if (d > 0) pre(f.q, 0, v[2] / h * d, 0, -v[0] / h * d); }
       f.a[0] = x + sg * wide; f.a[1] = y; f.a[2] = z * stride;
     }
   }
