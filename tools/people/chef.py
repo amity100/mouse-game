@@ -13,13 +13,17 @@ ROLL = .86                        # where his rolled sleeves end (1: the elbow)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the bones of his face
-def beak(hump=.20, tip=.13, droop=.17, wing=.30, ball=.26):
-    """a big hooked nose: a hump on the bridge, a heavy tip that hangs over the moustache, wide nostrils (decimetres of the raw head)"""
+def beak(hump=.17, tip=.15, droop=.13, bridge=.95, ball=1.10, wing=1.0, round_=.105):
+    """a big hooked nose the way he is painted: a narrow bridge with a hump, that widens into a heavy round ball hanging over the moustache; the wings are small, sit behind it and higher (decimetres of the raw head).
+    bridge, ball, wing: how wide each becomes, against what the head had"""
     def f(v, s):
         n, t, b = s.lm['nasion'], s.lm['nosetip'], s.lm['subnasale']; x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; u = (n[1] + .12 - y) / (n[1] + .12 - t[1]); o = v.copy()
         a = np.exp(-(x / np.interp(u, [0, .5, .9, 1.4], [.13, .15, .25, .26])) ** 4) * smooth(-.35, .1, u) * smooth(1.62, 1.25, u) * smooth(b[2] - .22, b[2] - .02, z)
-        k = np.exp(-(np.linalg.norm((v - t + [0, .02, .10]) / [.24, .20, .30], axis=1)) ** 3)
-        o[:, 2] += a * (hump * np.exp(-((u - .46) / .27) ** 2) + tip * smooth(.45, 1.0, u)); o[:, 1] -= a * droop * smooth(.35, 1.05, u); o[:, 0] += v[:, 0] * (a * wing * smooth(.55, 1.1, u) + k * ball); return o
+        w = np.exp(-(x / np.interp(u, [0, .5, .9, 1.4], [.24, .27, .34, .34])) ** 6) * smooth(-.30, .12, u) * smooth(1.55, 1.25, u) * smooth(b[2] - .30, b[2] - .10, z)          # the nose with its wings: what is made narrower
+        q = np.linalg.norm((v - t + [0, .01, .07]) / [.17, .17, .20], axis=1); k = smooth(1.25, .55, q); side = smooth(.09, .17, x) * smooth(.62, .85, u) * (1 - k)
+        nar = np.interp(u, [-.2, .15, .62, .95], [1, bridge, bridge * 1.04, ball]); nar = nar + (wing - nar) * side; o[:, 0] = v[:, 0] * (1 + (nar - 1) * w)
+        o[:, 2] += a * (hump * np.exp(-((u - .42) / .24) ** 2) + tip * smooth(.45, 1.0, u)); o[:, 1] -= a * droop * smooth(.35, 1.05, u) * (1 - .55 * side); o[:, 2] -= .05 * side * w
+        c = t + [0, -.02 - droop * .9, tip * .45]; d = o - c; l = np.linalg.norm(d, axis=1, keepdims=True); o += d / np.maximum(l, 1e-6) * (round_ * k)[:, None]; return o          # (the ball swells evenly to all sides)
     return f
 
 
@@ -74,12 +78,11 @@ def brows(p, far=False):
 
 def tash(p, far=False):
     """a thick moustache: two great lobes from under the nose, broad over the mouth, whose ends curl up on the cheeks (they stay with the face: longer ones ran through his collar); a lock over them, loose hair along the lower edge"""
-    k = dict(reach=1.24, back=.80, zmax=2.05); y = p.sk.v[LM['uplip']][1]; q = lambda rows: [(a, y + b, l, w, t) for a, b, l, w, t in rows]
+    k = dict(reach=1.20, back=1.10, zmax=2.05); y = p.sk.v[LM['uplip']][1]; q = lambda rows: [(a, y + b, l, w, t) for a, b, l, w, t in rows]
     if far: v, f = lick(p.sk, q([(.0, .20, .10, .20, .18), (.66, .20, .18, .33, .28), (1.30, -.08, .14, .25, .22), (1.80, -.06, .06, .15, .13), (1.98, .40, .02, .02, .03)]), 6, 4, **k); return (*mirrored(v, f), 'beard', (), 0, True)
-    S = [lick(p.sk, q([(.00, .24, .04, .05, .05), (.16, .25, .11, .15, .15), (.42, .24, .17, .25, .24), (.82, .15, .19, .32, .28), (1.22, -.07, .15, .275, .24), (1.58, -.18, .10, .195, .18), (1.87, -.05, .05, .125, .115), (2.00, .26, .01, .07, .065), (1.87, .47, -.01, .012, .02)]), 14, 6, **k),
-         lick(p.sk, q([(.52, .40, .17, .02, .02), (.80, .37, .30, .12, .10), (1.08, .23, .29, .145, .12), (1.38, .06, .22, .10, .09), (1.70, .02, .14, .015, .02)]), 8, 5, **k),
-         lick(p.sk, q([(.50, .02, .15, .10, .10), (.84, -.13, .17, .15, .13), (1.12, -.39, .11, .10, .09), (1.27, -.66, .04, .012, .02)]), 7, 5, **k),
-         lick(p.sk, q([(1.06, -.12, .15, .08, .07), (1.42, -.36, .11, .085, .07), (1.70, -.50, .06, .012, .02)]), 5, 4, **k)]
+    S = [lick(p.sk, q([(.00, .24, .04, .05, .05), (.16, .25, .11, .15, .15), (.42, .24, .17, .25, .24), (.82, .15, .19, .32, .28), (1.20, -.06, .15, .27, .24), (1.52, -.17, .09, .185, .17), (1.76, -.05, .04, .11, .10), (1.87, .20, .01, .055, .05), (1.79, .40, -.01, .010, .015)]), 14, 6, **k),
+         lick(p.sk, q([(.52, .40, .17, .02, .02), (.80, .37, .30, .12, .10), (1.08, .23, .29, .145, .12), (1.36, .06, .22, .10, .09), (1.64, .02, .13, .015, .02)]), 8, 5, **k),
+         lick(p.sk, q([(.50, .02, .15, .10, .10), (.82, -.10, .18, .16, .14), (1.12, -.29, .13, .11, .10), (1.34, -.47, .06, .012, .02)]), 7, 5, **k)]
     return (*mirrored(*H.join(S)), 'beard', (), 0, True)
 
 
@@ -93,14 +96,17 @@ def mushroom(p, f=43, b=18, h=1.52, shape=((1.0, .0), (1.32, .0), (1.60, .24), (
     out = [W.built(p, [B.row(bw, .0, .0), B.row(1.05 * bw, h, .0)] if far else [B.row(1, .0, -.10), B.row(1, .0, .0), B.row(1.03, h, .0), B.row(1.03, h, -.12)], 'band')]; rows, ks = [], []; T = shape[-1][1]
     for i, ((k, y), a) in enumerate(zip(shape, deep)):
         u = max(0, y / T); w = min(1, 2.2 * u + .15 * (i > 0)); r = R.row(1.03 * k * (1 + a * s) * (1 + ((big - 1) + wob) * w), h + y + .05 * s * (a > .06) + 1.1 * wob * u, 0, (lean[0] * u, lean[1] * u)); rows.append(r); ks.append(.10 + .55 * u)
-    c = R.c + R.up * (h + top) + R.x * lean[0] + R.fw * lean[1]; out.append(W.built(p, rows, 'cap', np.array(ks), c)); p.hair_pivot = (R.c + R.up * h * .9).tolist(); return out
+    c = R.c + R.up * (h + top) + R.x * lean[0] + R.fw * lean[1]; out.append(W.built(p, rows, 'cap', np.array(ks), c)); p.hair_pivot = (R.c + R.up * h * .9).tolist(); p.ring = B; return out
 
 
 def do(p):
     """what shows under the hat: sideburns, wings over the ears, curls at the nape"""
     s = p.sc; p.farhat = mushroom(p, far=True); L = mushroom(p); hair = []
     for k in (1, -1):
-        hair += [s.lock([(k * 60, 38, .02), (k * 65, 22, .10), (k * 68, 6, .12), (k * 65, -10, .04)], .30, .17, 7, base=.8, tip=.1), s.lock([(k * 69, 34, .04), (k * 74, 20, .14), (k * 76, 8, .16), (k * 73, -2, .10)], .22, .14, 6, tip=.1),
+        # the sideburn: one mass that narrows to a point beside the lobe, small tufts along its front, a few hairs that fly off
+        hair += [s.lock([(k * 63, 38, .02), (k * 68, 22, .10), (k * 72, 6, .12), (k * 73, -9, .03)], .27, .15, 7, base=.9, tip=.04), s.lock([(k * 72, 34, .04), (k * 77, 20, .14), (k * 78, 7, .14), (k * 76, -3, .05)], .17, .12, 6, tip=.05),
+                 s.lock([(k * 57, 37, .02), (k * 59, 27, .09), (k * 62, 17, .10), (k * 61, 8, .02)], .13, .08, 5, tip=.04), s.lock([(k * 63, 20, .07), (k * 65, 9, .12), (k * 66, -1, .11), (k * 63, -9, .02)], .11, .08, 5, tip=.04), s.lock([(k * 70, 8, .10), (k * 74, -3, .12), (k * 72, -13, .05), (k * 68, -18, .01)], .10, .07, 5, tip=.04),
+                 s.lock([(k * 80, 27, .10), (k * 85, 25, .24), (k * 89, 27, .35)], .045, .035, 4, sides=4, tip=.15), s.lock([(k * 78, 22, .12), (k * 83, 17, .26), (k * 88, 16, .36)], .04, .03, 4, sides=4, tip=.15), s.lock([(k * 102, 20, .32), (k * 109, 19, .48), (k * 113, 23, .60)], .045, .035, 4, sides=4, tip=.15),
                  s.lock([(k * 80, 36, .02), (k * 92, 28, .20), (k * 106, 18, .34), (k * 116, 12, .42), (k * 122, 18, .60)], .30, .20, 9, tip=.05), s.lock([(k * 100, 32, .02), (k * 114, 14, .24), (k * 124, 0, .36), (k * 134, -4, .52), (k * 140, 6, .70)], .32, .22, 9, tip=.05),
                  s.lock([(k * 118, 30, .02), (k * 130, 6, .20), (k * 138, -12, .30), (k * 146, -20, .50), (k * 152, -10, .72)], .36, .24, 9, tip=.05), s.lock([(k * 142, 30, .02), (k * 150, 4, .18), (k * 155, -16, .26), (k * 162, -28, .46), (k * 168, -20, .68)], .40, .25, 9, tip=.05), s.lock([(k * 168, 30, .02), (k * 171, 2, .18), (k * 173, -18, .24), (k * 178, -32, .42)], .42, .25, 8, tip=.05)]
     return L + ST.tag(hair, 'hair')

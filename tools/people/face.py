@@ -110,4 +110,44 @@ def lashes(h, st=None, size=1.0, wing=1.0, n=9, thick=1.0, a0=0.0, a1=0.985, ski
     return v, (f[:, ::-1] if ((c - ctr[d]) * fn).sum() < 0 else f)
 
 
+def wrinkles(p, glab=0, fold=0, crow=0, bag=0, wing=0, front=0, chin=0, end=1.0, coarse=False):
+    """the few dark lines a painter puts on a face, thin and tapered, lying on the skin (art/targets/p3): glab: upright between the brows; fold: from the wing of the nose past the corner of the mouth; crow: from the outer corner of the eye;
+    bag: under the eye; wing: round the wing of the nose; front: across the forehead; chin: under the lower lip. Each number: how strong (0: not there); end: how far down the fold goes (a moustache hides the rest). coarse: the few that are still seen across the room. -> v, f of the left half and the middle"""
+    sk, h = p.sk, p.h; E = np.asarray(h.eyes[0]['pos'], float); r = h.eyes[0]['r']; L = {k: sk.v[i] for k, i in LM.items()}; V, F = [], []; mo = (L['stomU'] + L['stomL']) / 2; k = lambda c: max(3, len(c) + (0 if coarse else 2))
+    lip = sk.v[:, :][(np.abs(sk.v[:, 1] - mo[1]) < .25) & (hm()['lipv'] > 1)]; mw = float(np.abs(lip[:, 0]).max()) if len(lip) else .5
+    z = lambda x, y: (lambda q: q[0][2] if q else -9)(sk.ray([x, y, 6], [0, 0, -1], 12)); xs = np.linspace(.08, .9, 42); zs = np.array([z(x, L['nosetip'][1] + .10) for x in xs]); d = np.gradient(zs, xs); steep = np.where(d < -.9)[0]; steep = steep[xs[steep] < .62]; nw = float(xs[steep[-1]]) if len(steep) else .30
+    def ribbon(P, N, w):
+        P, N = np.array(P), nrm(np.array(N)); 
+        for _ in range(2): N[1:-1] = N[1:-1] * .5 + (N[:-2] + N[2:]) * .25
+        N = nrm(N); t = nrm(np.gradient(P, axis=0)); al = nrm(np.cross(N, t)); u = np.linspace(0, 1, len(P)); w = w * np.minimum(1, np.minimum(u * 3.2 + .06, (1 - u) * 2.4 + .05)); P = P + N * .014; o = sum(len(v) for v in V); V.append(np.concatenate([P - al * w[:, None], P + al * w[:, None]])); c = len(P); f = []
+        for i in range(c - 1): f += [(i, i + 1, c + i + 1), (i, c + i + 1, c + i)]
+        f = np.array(f); q = V[-1][f]; s_ = np.einsum('ij,ij->', np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), N[np.minimum(f[:, 0] % c, c - 1)]); F.append((f if s_ > 0 else f[:, ::-1]) + o)
+    def flat(pts, w):                                                                         # seen from the front: x, y
+        c = curve(np.array(pts, float), k(pts)); H = [sk.ray([x, y, 6], [0, 0, -1], 12) for x, y in c]
+        if all(H): ribbon([q[0] for q in H], [q[1] for q in H], w)
+    def polar(pts, w):                                                                        # seen from the eyeball: azimuth, elevation
+        c = np.radians(curve(np.array(pts, float), k(pts))); H = [sk.shoot_in(E, np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)]), 6) for a, e in c]
+        if all(H): ribbon([q[0] for q in H], [q[1] for q in H], w)
+    def side(pts, a, w):                                                                      # seen from the side, a degrees off the front: u to the back, y
+        a = np.radians(a); d = np.array([np.sin(a), 0, np.cos(a)]); e = np.array([np.cos(a), 0, -np.sin(a)]); c = curve(np.array(pts, float), k(pts)); H = [sk.ray(e * u + [0, y, 0] + d * 6, -d, 9) for u, y in c]
+        if all(H): ribbon([q[0] for q in H], [q[1] for q in H], w)
+    b, t = L['brow'], L['nosetip']
+    if glab: flat([(.105, b[1] + .30), (.075, b[1] + .10), (.10, b[1] - .12), (.16, b[1] - .30)], .019 * glab); not coarse and flat([(.20, b[1] + .34), (.165, b[1] + .20), (.17, b[1] + .06)], .013 * glab)
+    if fold: flat([(nw + .03, t[1] + .30), (nw + .17, t[1] + .10), (max(nw + .26, mw + .10), mo[1] + .16), (max(nw + .30, mw + .17), mo[1] - .14)][:4 if end >= 1 else 3], .024 * fold)
+    if bag and not coarse: polar([(-11, -31), (2, -35), (16, -34), (33, -26)], .015 * bag)
+    if coarse: return (np.concatenate(V), np.concatenate(F)) if V else None
+    if crow:
+        for a, w in (([(61, 12), (72, 17), (82, 24)], .012), ([(62, 2), (73, 3), (84, 5)], .014), ([(60, -9), (70, -13), (79, -20)], .012)): polar(a, w * crow)
+    if wing:
+        w0 = np.array([nw * .86, t[1] + .03, (t[2] + L['subnasale'][2]) / 2 - .06]); a = np.radians(58); u0 = w0[0] * np.cos(a) - w0[2] * np.sin(a); side([(u0 + .15 * -np.cos(x), w0[1] + .15 * np.sin(x)) for x in np.radians([205, 170, 125, 85, 55])], 58, .014 * wing)
+    if front:
+        for dy, x0, x1, w in ((.36, .10, .62, .014), (.54, .02, .50, .013), (.70, .16, .66, .011)): flat([(x0, b[1] + dy), ((x0 + x1) / 2, b[1] + dy + .05), (x1, b[1] + dy + .01)], w * front)
+    if chin: flat([(.03, L['sulcus'][1] + .01), (.16, L['sulcus'][1] + .03), (.30, L['sulcus'][1] + .10)], .014 * chin)
+    return np.concatenate(V), np.concatenate(F)
+
+
+def hm():
+    import hair; return hair.masks()
+
+
 def mirrored(v, f): return np.concatenate([v, v * [-1, 1, 1]]), np.concatenate([f, f[:, ::-1] + len(v)])

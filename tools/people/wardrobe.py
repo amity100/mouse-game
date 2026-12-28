@@ -143,6 +143,7 @@ def make(q, log=print):
     for ms, off in ((body, 0), (head, p.hb)):
         a = []
         for m in ms: V = m.V + off; a.append(tool.ao(V + m.N * .02, m.N, OV, OF, 80, 2.2, .03) * (1 - .55 * m.A['dim'][:, 0] if 'dim' in m.A else 1))
+        for m, x in zip(ms, a): t = np.unique(m.F[np.isin(m.M, [G.mat('teeth')])]); x[t] = np.maximum(x[t], .80)                          # (teeth are white in a dark mouth)
         aos.append(a)
     for k, two in enumerate(seam):
         for i, j in two: aos[0][k][i] = aos[1][k][j] = (aos[0][k][i] + aos[1][k][j]) / 2
