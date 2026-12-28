@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const http = require('node:http'), f
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: CW, height: CH }, deviceScaleFactor: 1 })).newPage();
   p.on('pageerror', (e) => console.log('pageerror: ' + (e.stack || e.message).slice(0, 900)));
-  await p.goto(`http://localhost:${srv.address().port}/?shot=1&q=high&pr=1&seed=1&see=all${q}`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+  await p.goto(`http://localhost:${srv.address().port}/?shot=1&q=high&pr=1${/seed=/.test(q) ? '' : '&seed=1'}&see=all${q}`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
   await p.evaluate((t) => { if (window.__LENS) window.__LENS.all = true; const a = window.__app, g = a.game; g.startRun(false); document.querySelectorAll('#ui > *').forEach((e) => (e.style.display = 'none')); for (let n = 0; n < t * 60; n++) { if (g.state === 'play') a.bot(); const dt = g.update(1 / 60) ?? 0; a.ambient.update(dt, a.camera.position); a.particles.update(dt); a.lights.update(a.focus, dt, a.camera); } window.bone = (H, n) => { let r = null; H.root.traverse((o) => { if (o.isBone && o.name === n) r = o; }); H.root.updateMatrixWorld(true); const v = H.root.position.clone(); return r ? r.getWorldPosition(v) : v; }; }, +t);
   const C = cams.split(';'), J = js.split(';;'), files = [];
   for (const j of J) for (const c of C) {

@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const http = require('node:http'), f
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: +(process.env.VW || 412), height: +(process.env.VH || 883) }, deviceScaleFactor: +dpr, isMobile: true, hasTouch: true })).newPage();
   p.on('pageerror', (e) => console.log('pageerror: ' + (e.stack || e.message).slice(0, 600)));
-  await p.goto(`http://localhost:${srv.address().port}/?shot=1&q=high&pr=${dpr}&seed=1${q}`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 170000 });
+  await p.goto(`http://localhost:${srv.address().port}/?shot=1&q=high&pr=${dpr}${/seed=/.test(q) ? '' : '&seed=1'}${q}`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 170000 });
   await p.evaluate(() => { if (window.__LENS) window.__LENS.all = true; window.__app.game.startRun(false); });
   let i = 0, done = 0; for (const t1 of t.split(',').map(Number)) {
     const n = Math.round(t1 * 60) - done; done += n; await p.evaluate((n) => { const a = window.__app, g = a.game; for (let i = 0; i < n - 1; i++) { if (g.state === 'play') a.bot(); const dt = g.update(1 / 60) ?? 0; a.ambient.update(dt, a.camera.position); a.particles.update(dt); a.lights.update(a.focus, dt); } if (g.state === 'play') a.bot(); a.frame(1 / 60); }, n);

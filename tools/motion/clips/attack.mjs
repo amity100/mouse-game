@@ -23,6 +23,15 @@ clip('slam_a', { local: true, tags: ['slam', 'attack', 'two-hands'], root: 'stil
   const a = snap(mark(m, { hold: up, hit }), hit, { of: 'palms', at: up }), r = join(a, frozen(a, hit, 0.8), hit, 0.04, { align: false }); shift(r, [[hit, [0, 0, 0]], [hit + 0.1, [0, -0.9, 0.3]], [hit + 0.4, [0, -0.5, 0.2]]]); turn(r, 'spine', [[hit, [0, 0, 0]], [hit + 0.09, [7, 0, 0]], [hit + 0.4, [3, 0, 0]]]); turn(r, 'head', [[0, [0, 0, 0]], [hit, [-6, 0, 0]], [hit + 0.1, [-16, 0, 0]], [hit + 0.5, [-10, 0, 0]]]);
   const P = [0, 1].map((s) => palmOf(r, r.fk(r.frame(hit)), s)); for (const s of [0, 1]) hand(r, s, () => ({ p: P[s], q: palmDown(s, 14, 8) }), [[hit - 0.01, 0], [hit + 0.02, 1]]); return bounce(mark(r, { hold: up, hit }), hit, 0.5);
 });
+clip('slam_b', { local: true, tags: ['slam', 'attack', 'two-hands'], root: 'still', hold: 1, desc: 'swings a rolling pin up over his brow in both fists, where it stands upright, and slams it flat onto the counter in front of him; stays there', hands: 'L', grip: { L: [[0, 'grip']], R: [[0, 'grip']] }, face: rage }, () => {
+  // (the same woodcutter: his body, his timing. His hands go where a pin wants them: at the brow the pin stands up - a wrist does not let it stand on top of stretched arms -, at the end it lies flat, the fists on the table)
+  const m = face(retarget('80_71', { from: 5.36, to: 6.62 })), up = when(m, 0.3, 0.85, (X) => X.P[12][1] + X.P[8][1]), hit = up + 0.12, GAP = 2.5;
+  turn(m, 'spine', [[up, [0, 0, 0]], [hit, [15, 0, 0]], [m.dur, [13, 0, 0]]]); turn(m, 'chest', [[up, [0, 0, 0]], [hit, [11, 0, 0]], [m.dur, [9, 0, 0]]]); turn(m, 'head', [[up, [0, 0, 0]], [hit, [-20, 0, 0]], [m.dur, [-18, 0, 0]]]); shift(m, [[up, [0, 0, 0]], [hit, [0, -1.1, -0.9]], [m.dur, [0, -0.9, -0.8]]]);
+  const P = curve([[0, [1.2, 14.6, 7.6]], [0.2, [2.2, 17.5, 8.6]], [0.36, [2.0, 23.4, 6.4]], [up - 0.12, [1.1, 26.5, 2.8]], [up, [0.9, 26.9, 2.2]], [up + 0.05, [0.9, 24.6, 7.4]], [hit, [0.9, 14.1, 7.6]], [m.dur, [0.9, 14.1, 7.6]]]);
+  const A = curve([[0, 96], [0.2, 78], [0.36, 34], [up - 0.12, -10], [up, -16], [up + 0.05, 26], [hit, 91], [m.dur, 91]]);
+  for (let i = 0; i < 2; i++) for (const s of [0, 1]) hand(m, s, (t) => { const a = A(t) * Math.PI / 180, T = [-0.05, Math.cos(a), Math.sin(a)], p = P(t); return { p: p.map((v, c) => v + (s ? GAP * T[c] : 0)), q: fist(s, T, [0, -T[2], T[1]]), out: [(s ? -1 : 1) * 1.2, 0.4, 0] }; }, [[0, 0.6], [0.2, 1]]);
+  const r = join(m, frozen(m, hit, 0.7), hit, 0.06, { align: false }); return bounce(mark(r, { hold: up, hit }), hit, 0.35);
+});
 clip('sweep_a', { tags: ['sweep', 'attack', 'two-hands', 'low'], root: 'path', desc: 'a long low swing across the floor, round behind him and through', face: rage }, () => {
   const m = retarget('64_01', { from: 1.2, to: 4.2 }), low = (X) => -X.P[12][1] - X.P[8][1]; return mark(m, { hold: when(m, 0.3, 1.2, (X) => X.P[12][1] + X.P[8][1]), hit: when(m, 1.2, 1.9, low) });
 });
