@@ -357,7 +357,7 @@ export function buildChaos(game, X) {
   const END_T = 72;
   // THE PANIC (chef.js): the chef as a frightened man, and the three accidents of his panic that the rat has to get past.
   // What is thrown is a real prop: lying on the table, taken in a hand, let go, flying on its own.
-  const PN = buildPanic(game, { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd: X.quietCrowd, bowl });
+  const PN = buildPanic(game, { chef, PT, SP, T, X_LAND, X_SHOCK, XC, ZC, POT, END_T, crowd, quietCrowd: X.quietCrowd, bowl, inView });
   const TH = PN.hazards;
   const place = () => { PN.place(); CH.flipX = PN.chefX(xOf(END_T) + 0.1 * SP); };
   const BOWL0 = V(0, T, -38.0);
@@ -545,9 +545,9 @@ export function buildChaos(game, X) {
     if (CH.mode === 'work' || CH.mode === 'table') CH.xr = xr;
     const u = (xr - X_LAND) / SP;            // seconds since he landed on the table
     // at his pot, the panic along the table, and his elbow coming back onto the bowl: chef.js (one performance, no cut)
-    if (CH.mode === 'work' || CH.mode === 'table' || (CH.mode === 'flip' && CH.tf < FL.hit + 0.06)) {
+    if (CH.mode === 'work' || CH.mode === 'table' || CH.mode === 'flip') {
       const xe = CH.mode === 'flip' ? CH.xr + SP * CH.tf : xr; PN.perform(g, dt, t, (xe - X_LAND) / SP, xe); CH.x = r.position.x;
-      if (CH.mode === 'flip') { bowlAt(CH.tf); const cp = g.app.camera.position; r.visible = (cp.x - CH.x) ** 2 + (cp.z - r.position.z) ** 2 > 12 * 12; }
+      if (CH.mode === 'flip') { bowlAt(CH.tf); const cp = g.app.camera.position; r.visible = (cp.x - CH.x) ** 2 + (cp.z - r.position.z) ** 2 > 11 * 11; }      // (his empty hands, and the bowl on its way: he stays in the picture as long as the lens looks at him)
       return;
     }
     HP.stand(p, t);
@@ -596,7 +596,7 @@ export function buildChaos(game, X) {
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
     // the dishwasher's corner is the traffic's: he steps out of the way while the rat is down there
     // (... and only while he is out of the picture: he never vanishes in front of us - he is simply not there when we look back)
-    const down = c === fling1 || c === traffic || (LAP && c === LAP.clip); if (X.dishW && !X.dishW.h._film) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
+    const down = (c === fling1 && !KF) || c === traffic || (LAP && c === LAP.clip); if (X.dishW && !X.dishW.h._film) { const r = X.dishW.h.root; if (r.visible !== !down && (!down || !inView(g, r.position.x, r.position.z))) r.visible = !down; }
     LAP?.update(g, dt);      // LAP HOOK (6/6)
     CF?.update(g, dt); KF?.update(g, dt);
     SR.update(g, dt);      // STOREROOM HOOK (3/5)

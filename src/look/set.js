@@ -420,7 +420,8 @@ export function* setSteps(M = MOOD) {
     big.pop(); sm.pop();
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fires.push({ x: C.x + Math.cos(a) * 5.7 * C.k, y: 0.6, z: C.z + Math.sin(a) * 5.7 * C.k, w: 1.5, H: 2.3 + 0.7 * (i % 3), n: 4 }); }
     bake.push({ p: [C.x, 1.0, C.z], c: fire, k: 0.8, rad: 8 }, { p: [C.x + 6, 2, C.z - 5], c: fire, k: 0.5, rad: 7 }); wet.push({ p: [C.x + 3, 1.5, C.z - 4], r: 3, c: lin(0xff5a18, 2.2) }); for (let i = 0; i < 6; i++) oven('kitchen', 'cauldron', [C.x + Math.cos(i * 1.047) * 6.4 * C.k, 1.6, C.z + Math.sin(i * 1.047) * 6.4 * C.k], 1, { r: 1.2 }); rays.glow([C.x + 3, 2, C.z - 4], 20, lin(0xff5a18), 0.1);
-    fx.steam.push({ x: C.x, y: 9.4, z: C.z, w: 8.6, H: 22, k: 0.56, mouth: 0.52, c: [0.74, 0.47, 0.37] }); fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
+    for (const [dx, dz, w, H, k] of [[-0.4, -3.7, 4.6, 19, 0.5], [0.4, 3.9, 4.8, 21, 0.52], [1.6, 0.2, 6.4, 7.5, 0.4]]) fx.steam.push({ x: C.x + dx, y: 9.3, z: C.z + dz, w, H, k, mouth: 0.5, c: [0.74, 0.47, 0.37] });      // (to both sides of the man who stirs it, and a low veil between: his face stays free)
+    fx.practicals.push({ x: C.x + 7, y: 5, z: C.z - 6, color: 0xff8c3a, intensity: 420, flicker: 0.25, keep: true });
     barrel(big, -107, 0, -34, 0.95); barrel(big, -107.4, 0, 17.5, 1.0); barrel(big, -107.2, 0, -50.5, 0.8); sack(sm, -107.5, 0, -16.5, 1.0, 0.4); sack(sm, -108, 0, -11, 0.85, 1.9); crate(big, -107.6, 0, -25, 7, 4.4, 8, 0.05, null); crate(sm, -107.4, 4.4, -25.3, 6.2, 3.8, 6.4, -0.1, null); basket(sm, -107.4, 8.2, -25.3, 1.0);
     basilPot(sm, fo, -110.5, 19.7, -42.5, 0.75, rd); basilPot(sm, fo, -110.5, 19.7, -4, 0.7, rd); pot(sm, -110.6, 19.7, -27.5, 1.6, 2.2);
     // what lies at the counters' feet (feet.js), clear of the lanes and of where the cooks stand (crowd.js STATIONS)

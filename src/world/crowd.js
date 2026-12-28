@@ -1,99 +1,40 @@
-// The rest of the kitchen brigade: background workers going about their jobs.
-// buildCrowd(game) is called once by the level; update(dt, game) every frame.
-// Nobody here ever stands on (or within 7 units of) the hero's routes: they work the north side of the prep table,
-// the stove line, the dish station in the east, the store corner in the west and the dining-room side of the pass.
+// THE KITCHEN'S PEOPLE AT THEIR WORK: ten of them, moved by recorded human motion (world/motion.js). buildCrowd(game) is called once by the level; update(dt, game) every frame.
+// Each one has a station and something to do there - the work itself is a recording (chopping, stirring, mopping ...); where a hand has to be exactly somewhere (a ladle in this pot, a
+// piping bag over that puff, both fists on a mop) it is led there (reach). And each one sees the rat, in his own time and his own way: he jumps, he shouts, he stares at it for as long as it
+// is about, and goes back to his work when it has gone.
+//      work -> fright (the first sight of it) -> watch (his eyes never leave it) -> back (to his place) -> work
+// Nobody stands on (or within 7 units of) the hero's routes. A scene of the film takes some of them over (film/actor.js: h._film); given back, they are put down at their work again.
 import * as THREE from 'three';
 import { Builder, FacetBuilder, G, VPBR } from '../engine/pbr.js';
-import { VFACET } from './facetprops.js';
+import { VFACET, F } from './facetprops.js';
 import * as PR from './props.js';
-import { HP, HQ } from './human.js';
+import { washtub, tubFoam } from '../film/cakeprops.js';
+import { Mover } from './motion.js';
 import { makeCast } from './cast.js';
 import { L } from './layout.js';
-import { clamp, lerp, smooth, damp, TAU } from '../engine/util.js';
+import { clamp, lerp, smooth } from '../engine/util.js';
 
-const { C } = PR;
-const PI = Math.PI, H = PI / 2;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const { C } = PR, PI = Math.PI, H = PI / 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+const _a = V(), _b = V(), _c = V(), _d = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), UP = V(0, 1, 0), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // where the standing workers are (the set builder keeps these spots clear and dresses them)
 export const STATIONS = {
   chop: { x: -12, z: -55.3 }, pastry: { x: 27, z: -55.3 }, sauce: { x: -19.4, z: -64.5 }, fry: { x: 17.2, z: -64.5 },
   dish: { x: 74.2, z: -24 }, mop: { x: -92, z: -19 }, expo: { x: -30, z: 28.5 },
 };
+/** the pots on the range before the two cooks there (look/set.js): the middle, the rim; the cauldron in the west (its middle, what is in it, its rim) */
+const POT_A = V(-22.3, 17.0, -71.1), POT_B = V(14.3, 17.0, -71.1), CAUL = V(-99, 9.2, 1.5), TUB = V(82.2, 13, -26);
 
-const mk = (fn, shadow = true) => { const b = new Builder(); fn(b); const m = b.mesh(VPBR); m.castShadow = shadow; m.receiveShadow = true; m.userData.tool = true; return m; };      // (a tool of his trade: put away when the film takes him - film/actor.js)
-const wave = (t, f, ph = 0) => Math.sin(t * f + ph);
+const made = (b, mat, shadow) => { const m = b.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.userData.tool = true; return m; };      // (a tool of his trade: put away when the film takes him - film/actor.js)
+const mk = (fn, shadow = true) => { const b = new Builder(); fn(b); return made(b, VPBR, shadow); };
 const pulse = (u, a, b, edge = 0.08) => smooth((u - a) / edge) * (1 - smooth((u - b) / edge));      // 1 between a and b of a 0..1 cycle
+/** the turn of a fist in the world (side: 1 left, -1 right): the stick in it runs along T on the thumb's side, the knuckles look as near to F as that allows */
+export const fist = (side, T, F, q) => { _x.copy(T).normalize().multiplyScalar(side); _y.copy(F).addScaledVector(_x, -F.dot(_x)).normalize().negate(); _z.crossVectors(_x, _y); return q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); };
+/** the turn of an open hand: its fingers point along F, its palm looks as near to P as that allows */
+const open = (F, P, q) => { _y.copy(F).normalize().negate(); _z.copy(P).addScaledVector(_y, -P.dot(_y)).normalize(); _x.crossVectors(_y, _z); return q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); };
 
 export function buildCrowd(game) {
-  const cast = makeCast(game.app.models, game.people), scene = game.scene, list = [];
-  // who: a name of the cast (cast.js), or a function that makes him. role: his station, so that a scene can find him (workers.find((w) => w.role === 'sauce'))
-  const make = (who, x, z, heading, role) => {
-    const h = typeof who === 'function' ? who() : cast[who]();
-    h.root.position.set(x, 0, z); h.root.rotation.y = heading; scene.add(h.root);
-    const baseLod = h.setLod.bind(h); h.farLod = true; h.setLod = (lo) => baseLod(lo || h.farLod);      // background people drop to the light meshes sooner than the principals
-    const w = { h, t: Math.random() * 20, seen: 0, said: false, ph: Math.random() * 6, vel: 0, amt: 0, state: 0, wait: 0, n: 0, home: heading, alarm: 30, lines: SHOUTS, seenAt: -99, yell: 0, walkPh: 0, carry: 0, role };
-    list.push(w); return w;
-  };
-  // local (his own left / up / forward) -> world
-  const toWorld = (w, lx, ly, lz, out) => { const r = w.h.root, s = Math.sin(r.rotation.y), c = Math.cos(r.rotation.y), k = w.h.opt.scale; return out.set(r.position.x + (lx * c + lz * s) * k, ly * k, r.position.z + (-lx * s + lz * c) * k); };
-  let shoutCool = 0;
-
-  // ------------------------------------------------------------------ shared acting layers
-  // idle life: weight shifts, small looks around - so nobody loops like a machine
-  const life = (w, p, k = 1) => {
-    const t = w.t;
-    p.tilt += 0.025 * k * wave(t, 0.43, w.ph); p.side += 0.03 * k * wave(t, 0.31, w.ph * 2); p.headR += 0.04 * k * wave(t, 0.53, 1 + w.ph);
-    p.headY += 0.1 * k * wave(t, 0.37, w.ph * 3) * (0.5 + 0.5 * wave(t, 0.11, w.ph)); p.lookX += 0.25 * wave(t, 0.71, w.ph);
-  };
-  // the mouse is near: look, startle, point and shout (once per pass)
-  const react = (w, p, dt, g) => {
-    const r = w.h.root, m = g.mouse.root.position, dx = m.x - r.position.x, dz = m.z - r.position.z, d = Math.hypot(dx, dz);
-    const near = d < w.alarm && g.mouse.root.visible;
-    w.seen = damp(w.seen, near ? 1 : 0, near ? 7 : 2.5, dt);
-    const k = w.seen;
-    if (k > 0.01) {
-      let dy = Math.atan2(dx, dz) - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      const down = clamp(Math.atan2(24 - m.y, d), 0, 1.1);
-      p.headY += clamp(dy, -1.25, 1.25) * 0.85 * k; p.twist += clamp(dy, -1.3, 1.3) * 0.4 * k; p.turn += clamp(dy, -2.2, 2.2) * 0.25 * k;
-      p.headP += down * 0.5 * k; p.lookY -= down * 0.3 * k; p.bend -= 0.1 * k * Math.exp(-((w.t - w.seenAt) * 2.5 || 0));
-      p.eye = lerp(p.eye, 1.4, k); p.brow = lerp(p.brow, -0.6, k); p.mouth = lerp(p.mouth, 0.55 + 0.3 * Math.abs(wave(w.t, 9)), k * w.yell);
-      p.y += 0.6 * k * Math.exp(-(w.t - w.seenAt) * 3) * Math.abs(wave(w.t, 13));        // the jolt of the first look
-      w.yell = Math.max(0, w.yell - dt * 0.7);
-      // (v69 - the owner: "people should look frightened of it". The first sight of it is a real start - up off his heels, the weight
-      //  thrown back, a hand snatched up - in each man's own way; it fades as he gets over it. A man whose hands are on a thing keeps
-      //  them there: the body starts)
-      const f = startK(w), j = Math.exp(-(w.t - w.seenAt) * 6);
-      if (f > 0.01) HQ.startle(p, f * k, j * k, w.fright?.side ?? -1, w.fright?.style ?? 0, w.fright?.amp ?? 1);
-    }
-    if (near && !w.said) { w.said = true; w.seenAt = w.t; w.yell = 1; w.cryT = 1.4; }      // (his cry: now, or as soon as the one before it is done - a second at most)
-    if (w.cryT > 0) {
-      w.cryT -= dt;
-      if (g.state === 'play' && shoutCool <= 0 && w.lines) {
-        w.cryT = 0; shoutCool = 2.2; const hp = w.h.headPos(_a), line = w.lines[(Math.random() * w.lines.length) | 0];
-        g.say(line, hp.x, hp.y + 3, hp.z, { life: 1.0, size: 0.7, kind: 'shout' }); g.audio?.voice(w.voice || 'cook', line);
-      }
-    }
-    if (!near && d > w.alarm + 22) w.said = false;
-    return k;
-  };
-  // how far into his start a man is (0..1): in at once on the first sight of the rat, held a beat, then he gets over it
-  const startK = (w) => { const u = w.t - w.seenAt; return u < 0 || u > 2.2 ? 0 : smooth(u / 0.07) * (1 - smooth((u - 0.9) / 1.0)); };
-  // walking that covers real ground: turn towards the target, then step; returns true on arrival
-  const stepTo = (w, tx, tz, speed, dt) => {
-    const r = w.h.root, dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz);
-    if (d < 0.35) { w.vel = damp(w.vel, 0, 10, dt); return true; }
-    let dy = Math.atan2(dx, dz) - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    r.rotation.y += dy * (1 - Math.exp(-6 * dt));
-    const align = clamp(1.25 - Math.abs(dy) / 1.1, 0.12, 1);
-    w.vel = damp(w.vel, speed * align * clamp(d / 5, 0.3, 1), 5, dt);
-    const v = Math.min(w.vel * dt, d);
-    r.position.x += dx / d * v; r.position.z += dz / d * v;
-    w.walkPh += v * TAU / (25 * w.h.opt.scale);
-    return false;
-  };
-  const faceTo = (w, heading, dt) => { const r = w.h.root; let dy = heading - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * (1 - Math.exp(-6 * dt)); };
-  const legs = (w, p, speed, dt, arms = 1) => { w.amt = damp(w.amt, clamp(w.vel / speed, 0, 1), 8, dt); if (w.amt > 0.02) HP.walk(p, w.walkPh, w.amt * 0.95, arms * w.amt); };
+  const cast = makeCast(game.app.models, game.people), scene = game.scene, list = [], rat = game.mouse.root.position; let shoutCool = 0, G_ = game;
 
   // ------------------------------------------------------------------ station props: one merged mesh
   const set = new Builder(), T = L.A.top, S = STATIONS;
@@ -129,219 +70,219 @@ export function buildCrowd(game) {
   }
   const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; scene.add(setMesh);
 
+  // ------------------------------------------------------------------ one of them
+  const hand = () => ({ at: V(), q: null, Q: Q(), el: null, w: 0, shape: null, had: false });
+  /**
+   * who: a name of the cast (cast.js); role: his station, so that a scene can find him (workers.find((w) => w.role === 'sauce')). o: { work: [clips], rest, voice, start: how he jumps, room (how much of that way
+   * there is behind him), acts: [[seconds after the fright, (w) => ...], ...] what he does while he stares at it, reach(w, dt): where his hands have to be (w.L, w.R: at, q, el, w, shape), after(w, dt, g): his things,
+   * put(w): his things as they are when he is at work, scared(w) }
+   */
+  const man = (who, role, x, z, yaw, o = {}) => {
+    const h = cast[who](); h.root.position.set(x, 0, z); h.root.rotation.y = yaw; scene.add(h.root);
+    const baseLod = h.setLod.bind(h); h.farLod = true; h.setLod = (lo) => baseLod(lo || h.farLod);      // background people drop to the light meshes sooner than the principals
+    const w = { h, role, spot: { x, z, yaw }, home: yaw, seed: list.length * 7 + 3, t: Math.random() * 20, T: 0, k: 1, phase: 'work', said: false, last: 99, cryT: 0, sw: 0, n: 0, d: 999, to: 0, i: 0, alarm: 30, lines: SHOUTS, voice: 'cook', film: true, L: hand(), R: hand(), start: 'startle_back_b', room: 0.25, rest: 'idle_a', acts: [], m: null, ...o };
+    w.update = (dt, g) => live(w, dt, g); w.mover = () => body(w); list.push(w); return w;      // (lead: a chapter of the story that has him for itself says where his hands go - story.js, the mop man at the climb)
+  };
+  const body = (w) => {
+    if (w.m) return w.m; const m = w.m = new Mover(w.h, game.app.motion, { seed: w.seed, rest: w.rest }), S = [['L', w.L, m.goal[0]], ['R', w.R, m.goal[1]]]; for (const [s, K] of S) m.handTo(s, K.at, { w: 0 });
+    m.reaching = (dt) => { w.L.w = w.R.w = 0; (w.lead || w.reach)?.(w, dt); for (const [s, K, g] of S) { g.w = g.want = clamp(K.w); g.q = K.q; g.elbow = K.el; if (K.shape && K.w > 0.05) { m.shape(s, K.shape); K.had = true; } else if (K.had) { m.shape(s, null); K.had = false; } } };
+    return m;
+  };
+  /** at his work, as if he had never done anything else (a cut: nobody is looking, or a scene begins) */
+  const put = (w) => {
+    const m = body(w), h = w.h; h.moods.length = 0; h.ikOff(1); h.ikOff(-1); m.lookAt(null); m.lean(0, 0); m.sway(0); m.hush(null, 0); m.over.length = 0; m.bothHands(null); m.ledBy(null); m.carry = null; w.lead = null; m.shape('L', null); m.shape('R', null);
+    w.phase = 'work'; w.T = 0; w.k = 1; w.said = false; w.cryT = 0; w.film = false; m.place(w.spot.x, w.spot.z, w.spot.yaw, 0); h.root.rotation.set(0, w.spot.yaw, 0); w.put?.(w); if (w.work) at(w, 0);
+  };
+  /** the next of his ways to do it, from somewhere in the middle of it */
+  const at = (w, fade) => { const n = w.work[w.n++ % w.work.length], c = game.app.motion.get(n); w.sw = 7 + 6 * Math.random(); w.m.play(n, { fade, at: Math.random() * c.dur * 0.9 }); };
+  const feel = (w, what, time = 0.1) => w.h.feel(what, 1, time);
+  /** he sees it. quiet: he only starts (somebody else has cried out already) */
+  const scare = (w, quiet) => {
+    const m = body(w), a = wrap(w.to - m.yaw), behind = Math.abs(a) > 1.35; w.said = true; w.cryT = quiet ? 0 : 1.4; w.phase = 'fright'; w.T = 0; w.i = 0; m.lookAt(rat, 1, { body: 0.3 }); feel(w, 'surprise', 0.05);
+    w.beats = behind ? [[0.4, () => jump(w, 0.12)]] : []; if (behind) { m.play(w.rest, { fade: 0.18 }); m.turnTo(w.to, { speed: 8 }); m.flinch(rat, 1.1); } else { jump(w, 0); if (Math.abs(a) > 0.5) m.turnTo(m.yaw + a * 0.8, { speed: 5 }); }
+    w.len = (behind ? 0.4 : 0) + 1.25; w.scared?.(w);
+  };
+  const jump = (w, from) => { const t = w.m.turn; w.m.play(w.start, { fade: 0.1, at: from, travel: w.room, then: w.rest }); if (t && !t.done) w.m.turn = t; };
+  /** his cry: now, or as soon as the one before it is done - a second at most */
+  const cry = (w, dt, g) => {
+    w.cryT -= dt; if (g.state !== 'play' || shoutCool > 0 || !w.lines) return;
+    w.cryT = 0; shoutCool = 2.2; const p = w.m.headPos(_a), line = w.lines[(Math.random() * w.lines.length) | 0]; g.say(line, p.x, p.y + 3, p.z, { life: 1.0, size: 0.7, kind: 'shout' }); g.audio?.voice(w.voice, line);
+  };
+  /** a frame of his life */
+  const live = (w, dt, g) => {
+    const m = body(w), r = w.h.root.position; w.t += dt; w.T += dt; if (w.film || Math.hypot(r.x - m.x, r.z - m.z) > 1.2) put(w);
+    { const dx = rat.x - m.x, dz = rat.z - m.z; w.d = Math.hypot(dx, dz); w.to = Math.atan2(dx, dz); }
+    const near = g.mouse.root.visible && w.alarm > 0 && w.d < w.alarm + (w.phase === 'work' ? 0 : 8); w.last = near ? 0 : w.last + dt; if (w.cryT > 0) cry(w, dt, g); if (!near && w.d > w.alarm + 22) w.said = false;
+    if (w.phase === 'work' || w.phase === 'back') {
+      if (near && !w.said && w.phase === 'work') scare(w); else if (near && w.phase === 'work' && w.stare !== false && !(w.hear > 0)) { w.phase = 'watch'; w.T = 1; w.i = 0; m.play(w.rest, { fade: 0.4 }); m.lookAt(rat, 1, { body: 0.3 }); feel(w, 'fear', 0.3); }
+      else if (w.phase === 'work' && w.work && w.work.length > 1 && (w.sw -= dt) < 0) at(w, 0.5);
+    }
+    if (w.phase === 'fright') { while (w.beats.length && w.T >= w.beats[0][0]) w.beats.shift()[1](); if (w.T > 0.32 && !w.cried) { w.cried = true; feel(w, w.mood || 'scream', 0.08); } if (w.T > w.len) { w.phase = 'watch'; w.T = 0; w.cried = false; feel(w, w.after2 || 'fear', 0.35); } }
+    else if (w.phase === 'watch') {
+      const a = wrap(w.to - m.yaw); if (!m.turn && Math.abs(a) > 0.75) m.turnTo(w.to, { speed: 3.4 }); while (w.i < w.acts.length && w.T >= w.acts[w.i][0]) w.acts[w.i++][1](w);
+      if (w.last > 1.3) { w.phase = 'back'; w.T = 0; m.lookAt(null); m.hush(null, 0.3); w.h.moods.length = 0; const s = w.spot; m.walkTo(s.x, s.z, { face: s.yaw, speed: 9 }); }
+    } else if (w.phase === 'back' && (!m.way || w.T > 6) && !m.turn) { w.phase = 'work'; w.T = 0; if (w.work) at(w, 0.45); w.resume?.(w); }
+    w.k = clamp(w.k + (w.phase === 'work' ? 2.6 : -8) * dt); w.job?.(w, dt, g); m.update(dt); w.after?.(w, dt, g);
+  };
+  /** a stick (its foot at its origin, +y up it) laid through two hands: from the lower one's end down to the height y */
+  const lay = (mesh, up, lo, y, min, max) => { _d.subVectors(up, lo).normalize(); if (_d.y < 0.2) { _d.y = 0.2; _d.normalize(); } const n = clamp((up.y - y) / _d.y, min, max); mesh.position.copy(up).addScaledVector(_d, -n); mesh.quaternion.setFromUnitVectors(UP, _d); };
+  /** a pose of a stick between two others (k 0..1) */
+  const blend = (mesh, p, q, k) => { mesh.position.lerp(p, k); mesh.quaternion.slerp(q, k); };
+  const local = (w, x, y, z, out) => { const c = Math.cos(w.m.yaw), s = Math.sin(w.m.yaw); return out.set(x * c + z * s, y, -x * s + z * c); };      // (a direction: his left, up, before him)
+
   // ------------------------------------------------------------------ the people
-  // 1) Rosa, the prep cook: chops fast at a board on the prep table, scrapes the pile into a bowl, starts again
+  // 1) Rosa, the prep cook: chops at a board on the long table. The knife falls on the board when she sees it
   {
-    const w = make('rosa', S.chop.x, S.chop.z, 0, 'chop');
-    const knife = mk((b) => PR.knife(b, { len: 3.3, handle: 1.5 })); w.h.hold(-1, knife, [0.75, -1.5, 0.55], [0, 0, 0]);
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, u = (t % 9) / 9;
-      HP.stand(p, t); life(w, p, 0.5);
-      const chop = pulse(u, 0.02, 0.66), scrape = pulse(u, 0.72, 0.86), rest = 1 - Math.max(chop, scrape);
-      const beat = Math.abs(wave(t, 19)), drift = wave(t, 0.7);
-      p.bend = 0.3 - 0.1 * rest; p.headP = 0.55 - 0.3 * rest; p.lean = 0.08; p.lookY = -0.4 * (1 - rest);
-      p.aRp = 0.74 + 0.16 * beat * chop + 0.1 * scrape; p.aRe = 1.12 - 0.22 * beat * chop; p.aRa = 0.06 + 0.1 * drift * chop + 0.5 * wave(t, 7) * scrape; p.aRt = -0.3;
-      p.aLp = 0.8; p.aLe = 1.05; p.aLa = -0.28 - 0.08 * drift * chop; p.aLt = 0.35; p.gripL = 0.5;
-      p.y += -0.05 * beat * chop; p.twist = 0.08 * drift * chop - 0.35 * scrape; p.headR += 0.03 * beat * chop;
-      if (rest > 0.5) { p.aLp = lerp(p.aLp, 2.2, rest * pulse(u, 0.9, 0.97, 0.03)); p.aLe = lerp(p.aLe, 2.0, rest * pulse(u, 0.9, 0.97, 0.03)); }      // wipes his brow with the back of his wrist
-      react(w, p, dt, g); h.apply(dt);
-      // both hands stay on the board at the table's edge - well clear of the runway down the middle
-      const bz = (L.A.z0 + 1.7 - S.chop.z), wipe = rest * pulse(u, 0.9, 0.97, 0.03);
-      h.reach(-1, toWorld(w, -1.5 - 0.5 * drift * chop - 2.2 * scrape * wave(t, 7), T + 2.2 + 1.1 * beat * chop, bz - 0.9, _a), toWorld(w, -10, 12, 0, _b));
-      if (wipe < 0.05) h.reach(1, toWorld(w, 1.6 - 0.4 * drift * chop, T + 1.5, bz - 0.6, _a), toWorld(w, 10, 12, 0, _b)); else h.ikOff(1);
-    };
+    const cut = () => mk((b) => PR.knife(b, { len: 3.3, handle: 1.5 })), knife = cut(), left = cut(), LIE = V(S.chop.x - 0.6, T + 0.62, L.A.z0 + 1.5), LQ = Q().setFromEuler(new THREE.Euler(H, 0, 0.35)), from = V(), fromQ = Q();
+    left.userData.tool = false; left.visible = false; scene.add(left);
+    const w = man('rosa', 'chop', S.chop.x - 0.4, -56.2, 0, { work: ['chop_a', 'chop_b'], rest: 'idle_lady', room: 0.22, start: 'startle_back_b',
+      put() { knife.visible = true; left.visible = false; }, scared() { knife.updateWorldMatrix(true, false); knife.matrixWorld.decompose(from, fromQ, _a); knife.visible = false; left.visible = true; w.fall = 0; },
+      acts: [[0.5, (w) => w.m.play('argue_b1', { mask: 'upper', key: 'g', at: 0.45, fade: 0.25 })], [1.7, (w) => w.m.hush('g', 0.5)]],
+      resume() { w.take = 0; },
+      after(w, dt) {
+        if (!left.visible) return; const u = clamp((w.fall += dt) / 0.2); left.position.lerpVectors(from, LIE, u); left.position.y = lerp(from.y, LIE.y, u * u); left.quaternion.copy(fromQ).slerp(LQ, u); if (u >= 1 && !w.rang) { w.rang = true; if (w.d < 60) G_.audio?.sfx('clang', 0.35); }
+        if (w.phase === 'work' && w.k > 0.8) { left.visible = false; knife.visible = true; w.rang = false; }
+      } });
+    w.h.hold(-1, knife, [-0.3, -1.6, 0.5], [H, 0, PI]);
   }
-  // 2) pastry cook: pipes cream along a tray, puff by puff
+  // 2) the pastry cook: pipes cream along a tray, puff by puff
   {
-    const w = make('pastry', S.pastry.x, S.pastry.z, 0, 'pastry');
-    const bag = mk((b) => { b.add(G.cone(0.75, 3.4, 10), { pos: [0, 1.7, 0], rot: [PI, 0, 0], color: 0xf7f3ea, rough: 0.55 }); b.add(G.sphere(0.75, 10, 6), { pos: [0, 3.5, 0], scale: [1, 0.8, 1], color: 0xf7f3ea, rough: 0.55 }); b.add(G.cone(0.14, 0.5, 6), { pos: [0, 0.05, 0], rot: [PI, 0, 0], color: C.steel, rough: 0.3, metal: 1 }); });
-    w.h.root.add(bag);
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;
-      HP.stand(p, t); life(w, p, 0.4);
-      const row = (t * 0.55) % 6, i = Math.floor(row), f = row - i, dab = pulse(f, 0.25, 0.7, 0.18);
-      const lx = 3.4 - (i + smooth(clamp(f * 4 - 3))) * 1.36, ly = (L.A.top + 2.3 - dab * 0.75) / sc, lz = (L.A.z0 + 2.0 - S.pastry.z) / sc;
-      bag.position.set(lx / sc, ly, lz); bag.rotation.set(0.25, 0, 0.12 - lx * 0.02);
-      p.bend = 0.42; p.lean = 0.1; p.headP = 0.6; p.lookY = -0.5; p.twist = -lx * 0.03; p.headY -= lx * 0.03; p.y -= 0.1 * dab; p.gripL = p.gripR = 0.8 + 0.2 * dab;
-      p.mouth = 0.12 + 0.1 * dab;                                                           // the tip of the tongue of concentration
-      react(w, p, dt, g); h.apply(dt);
-      h.reach(-1, toWorld(w, lx / sc - 0.2, ly + 3.9, lz - 0.2, _a), toWorld(w, -9, 14, -2, _b));
-      h.reach(1, toWorld(w, lx / sc + 0.5, ly + 1.6, lz + 0.1, _a), toWorld(w, 9, 12, -2, _b));
-    };
+    const GRIP = 4.9, tip = V(), ax = V(), bag = (() => {
+      const b = new FacetBuilder(), W = { color: 0xe9dfcc, color2: 0xfff8ea, rough: 0.7, tone: 0.16 }; b.fadd(F.lathe([[0, 0], [0.13, 0.02], [0.24, 0.62], [0, 0.66]], 7), { color: 0xa9a7a4, color2: 0xf2ece0, rough: 0.3, metal: 1 });
+      b.fadd(F.lathe([[0.2, 0.55], [0.42, 1.2], [0.86, 2.3], [1.22, 3.25], [1.26, 3.8], [0.95, 4.35], [0.42, 4.7], [0.34, 5.1], [0.62, 5.7], [0.95, 6.3], [0.8, 6.35], [0, 5.8]], 9), W); return made(b, VFACET, true);
+    })();
+    const w = man('pastry', 'pastry', S.pastry.x, -55.9, 0, { work: ['chop_b'], rest: 'idle_lady', room: 0.2, start: 'startle_back_a',
+      reach(w) {
+        const t = w.t, row = (t * 0.55) % 6, i = Math.floor(row), f = row - i, dab = pulse(f, 0.25, 0.7, 0.18), x = w.spot.x + 3.4 - (i + smooth(clamp(f * 4 - 3))) * 1.36; tip.set(x, T + 1.85 - dab * 0.7, L.A.z0 + 1.35 + 0.05 * Math.sin(t * 3)); ax.set(-0.42, 1, -0.62).normalize();
+        const R = w.R, K = w.L; R.w = w.k; R.at.copy(tip).addScaledVector(ax, GRIP - 0.25 * dab); R.q = fist(-1, ax, _c.set(0.75, 0.1, 0.65), R.Q); R.shape = 'grip'; R.el = EL_R;
+        K.w = w.k; K.at.copy(tip).addScaledVector(ax, 2.5); K.at.x += 0.95; K.at.y -= 0.35; K.at.z += 0.2; K.q = open(_c.set(-0.62, -0.1, 0.78), _d.set(-0.8, 0.5, -0.5), K.Q); K.shape = 'cup'; K.el = EL_L;
+      } });
+    w.h.hold(-1, bag, [GRIP, -1.6, 0.5], [0, 0, H]);
   }
-  // 3) Beppe, the saucier on the stove line: stirs, lifts the spoon, blows, tastes, thinks about it
+  // 3) Beppe, the saucier at the range: stirs, tastes, thinks about it. The ladle stays in his fist
   {
-    const w = make('beppe', S.sauce.x, S.sauce.z, PI, 'sauce');
-    const spoon = mk((b) => PR.ladle(b, 0, 0, 0, { s: 1.2, color: C.steel })); w.h.hold(-1, spoon, [0, -1.7, 0.9], [0.25, 0, 0]);
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, u = (t % 11) / 11;
-      HP.stand(p, t); life(w, p, 0.6);
-      const taste = pulse(u, 0.5, 0.72, 0.07), think = pulse(u, 0.72, 0.84, 0.04), stir = 1 - Math.max(taste, think);
-      p.aRp = lerp(1.05 + 0.12 * wave(t, 5), 1.55, taste); p.aRa = lerp(0.25 + 0.14 * Math.cos(t * 5), -0.25, taste); p.aRe = lerp(1.0, 2.25, taste); p.aRt = -0.5 * taste;
-      p.aLp = lerp(0.5, 0.9, taste); p.aLe = lerp(0.9, 1.5, taste); p.aLa = -0.1 * taste;                    // the other hand cups under the spoon
-      p.bend = 0.2 * stir + 0.06; p.headP = 0.35 * stir + 0.18 * taste - 0.2 * think; p.mouth = 0.05 + 0.4 * taste * (0.5 + 0.5 * wave(t, 6));
-      p.headR += 0.14 * think; p.brow = 0.3 * think - 0.2 * taste; p.lookY = 0.5 * think; p.headY += 0.25 * think;
-      if (think > 0.3) { p.aRp = lerp(p.aRp, 0.7, think); p.aRe = lerp(p.aRe, 1.3, think); p.headP += 0.08 * wave(t, 7) * think; }      // a small nod: more salt
-      react(w, p, dt, g); h.apply(dt);
-    };
+    const ladle = mk((b) => PR.ladle(b, 0, 0, 0, { s: 1.2, color: C.steel })), GRIP = 3.1, mouth = V();
+    const w = man('beppe', 'sauce', POT_A.x + 0.9, POT_A.z + 6.5, PI, { work: ['stir_a'], room: 0.1, start: 'startle_back_a',
+      reach(w) {
+        const R = w.R, K = w.L, u = (w.t % 10.5) / 10.5, sip = pulse(u, 0.55, 0.72, 0.07), a = w.t * 3.7; R.w = w.k; R.shape = 'grip'; R.el = EL_R;
+        R.at.set(POT_A.x + 0.35 + Math.cos(a) * 0.85, POT_A.y + 2.1 + 0.1 * Math.sin(a * 2), POT_A.z + 0.5 + Math.sin(a) * 0.7); _c.set(-0.12 * Math.cos(a), 1, 0.28 - 0.12 * Math.sin(a));
+        if (sip > 0) { w.m.headPos(mouth); mouth.y -= 1.1; mouth.z -= 2.1; _c.lerp(_b.set(0.72, -0.42, -0.3), sip).normalize(); R.at.lerp(_b.copy(mouth).addScaledVector(_c, GRIP), sip); }
+        R.q = fist(-1, _c, _d.set(-0.5, 0.1 + 0.5 * sip, -0.8), R.Q);
+        K.w = w.k; K.at.set(POT_A.x - 2.15, POT_A.y + 0.35, POT_A.z + 0.7); K.q = open(_c.set(0.35, -0.35, -0.9), _d.set(0.5, -0.8, 0), K.Q); K.shape = 'cup'; K.el = EL_L;
+      },
+      job(w) { if (w.phase !== 'work') return; const u = (w.t % 10.5) / 10.5; if (u > 0.55 && u < 0.86) { if (!w.sip) { w.sip = true; w.h.feel('curious', 0.8, 0.2); } } else if (w.sip) { w.sip = false; w.h.moods.length = 0; } },
+      acts: [[0.35, (w) => w.m.play('argue_a2', { mask: 'upper', key: 'g', at: 2.0, fade: 0.2 })], [1.3, (w) => w.m.hush('g', 0.4)]] });
+    w.h.hold(-1, ladle, [GRIP, -1.6, 0.5], [0, 0, H]);
   }
-  // 4) fry cook: lifts the basket out of the oil, shakes it, hangs it to drain, drops it back
+  // 4) the pasta cook, next to him: a hand on his hip, the other one dips the basket into the boiling water, lifts it, shakes it off
   {
-    const w = make('cookB', S.fry.x, S.fry.z, PI, 'fry');
-    const basket = mk((b) => {
-      for (const [sx, sz, wx, wz] of [[1, 0, 0.08, 3.2], [-1, 0, 0.08, 3.2], [0, 1, 3.2, 0.08], [0, -1, 3.2, 0.08]]) b.add(G.box(wx, 1.6, wz), { pos: [sx * 1.6, 0, sz * 1.6], color: 0x9aa1a6, rough: 0.4, metal: 1 });
-      b.add(G.box(3.2, 0.08, 3.2), { pos: [0, -0.8, 0], color: 0x8d9499, rough: 0.45, metal: 1 }); b.add(G.box(2.9, 0.7, 2.9), { pos: [0, -0.4, 0], color: 0xd9a43a, color2: 0xe9c05a, rough: 0.7 });
-      b.add(G.capsule(0.14, 4.2, 6, 2), { pos: [0, 0.9, -3.4], rot: [-(H - 0.25), 0, 0], color: 0x1b1b1e, rough: 0.5 });
-    });
-    w.h.root.add(basket);
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, u = (t % 8) / 8, sc = h.opt.scale;
-      HP.stand(p, t); life(w, p, 0.6);
-      const up = pulse(u, 0.1, 0.55, 0.1), shake = pulse(u, 0.22, 0.42, 0.05) * wave(t, 21);
-      const by = (L.hot.top + 1.2 + up * 3.6 + shake * 0.35) / sc;
-      basket.position.set(-2.6 / sc, by, 9.6 / sc + up * 0.4); basket.rotation.set(-0.12 * up + shake * 0.06, 0, shake * 0.05);
-      p.bend = 0.22 - 0.1 * up; p.headP = 0.4 - 0.1 * up; p.lean = 0.06; p.y += 0.05 * shake; p.gripR = 1; p.twist = -0.12;
-      p.aLp = 0.35 + 0.2 * up; p.aLe = 0.8; p.aLa = 0.25;
-      p.eye = 1 - 0.25 * up;                                                                 // squints into the heat
-      react(w, p, dt, g); h.apply(dt);
-      h.reach(-1, toWorld(w, -2.6 / sc, by + 1.7, 9.6 / sc - 5.2 + up * 0.4, _a), toWorld(w, -10, 12, 0, _b));
-    };
+    const LONG = 5.0, TILT = 1.12, basket = mk((b) => {
+      b.add(G.capsule(0.15, LONG - 0.6, 6, 2), { pos: [0, -LONG / 2 + 0.6, 0], color: 0x3a2f2a, rough: 0.5 }); b.push([0.98, -LONG - 0.9, 0], [0, 0, TILT]);
+      const W = { color: 0xa9a7a4, color2: 0xd8d2c8, rough: 0.36, metal: 1, tone: 0.2 }; b.fadd(F.lathe([[0, -1.7], [1.0, -1.65], [1.28, -1.2], [1.36, 0], [1.44, 0.02], [1.4, 0.16], [1.28, 0.1], [1.18, -1.1], [0.9, -1.5], [0, -1.55]], 14), W); for (const y of [-1.2, -0.75, -0.3]) b.fadd(F.torus(1.36, 0.05, 3, 14), { pos: [0, y, 0], rot: [H, 0, 0], ...W });
+      for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.25 + 0.05 * (i % 14); b.add(G.torus(0.42 + 0.02 * i, 0.075, 4, 9, 4.2), { pos: [Math.cos(a) * r * 0.7, -0.35 + 0.03 * i, Math.sin(a) * r * 0.7], rot: [H + 0.5 * Math.sin(i), 0.4 * Math.cos(i * 1.7), a], color: 0xe8c46a, color2: 0xf6dc94, rough: 0.55 }); } b.pop();
+    }), ax = V(), wt = V();
+    const w = man('cookB', 'fry', POT_B.x + 0.9, POT_B.z + 6.5, PI, { work: ['stir_a'], room: 0.1, start: 'startle_back_b',
+      reach(w) {
+        const R = w.R, u = (w.t % 8) / 8, up = pulse(u, 0.1, 0.55, 0.1), shake = pulse(u, 0.22, 0.42, 0.05) * Math.sin(w.t * 21); R.w = w.k; R.shape = 'grip'; R.el = EL_R;
+        // (the basket's mouth: just over the rim, or up by a hand's length; the handle comes back to him from there)
+        wt.set(POT_B.x + 0.1 * Math.sin(w.t * 1.3), POT_B.y - 0.2 + up * 3.0 + shake * 0.3, POT_B.z + 0.2 + 0.4 * up); ax.set(0.1, Math.cos(TILT), Math.sin(TILT)).normalize();
+        R.at.copy(wt).addScaledVector(ax, LONG + 0.2); R.q = fist(-1, ax, _d.set(-0.12, 0.75, -0.66), R.Q);
+        const K = w.L; K.w = w.k; K.at.set(POT_B.x - 2.2, POT_B.y + 0.2, POT_B.z + 0.8); K.q = open(_c.set(0.35, -0.35, -0.9), _d.set(0.5, -0.8, 0), K.Q); K.shape = 'cup'; K.el = EL_L;
+      },
+      acts: [[0.45, (w) => w.m.play('argue_a1', { mask: 'armL', key: 'g', at: 9.98, fade: 0.2 })], [1.3, (w) => w.m.hush('g', 0.4)]] });
+    w.h.hold(-1, basket, [0, -1.6, 0.5], [0, 0, H]);
   }
-  // 5) dishwasher at the sinks: scrubs a plate, dunks it, racks it, reaches for the next
+  // 5) the dish man at the counter under the window: scrubs plate after plate over a tub of hot suds. He sees it, and it is out of his hand
   {
-    const w = make('cookC', S.dish.x, S.dish.z, H, 'dish');
-    const plate = mk((b) => PR.plate(b, 0, 0, 0, { r: 1.9 }), false); w.h.root.add(plate);
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, u = (t % 6.5) / 6.5, sc = h.opt.scale;
-      HP.stand(p, t); life(w, p, 0.5);
-      const dunk = pulse(u, 0.5, 0.64, 0.06), rack = pulse(u, 0.72, 0.9, 0.07), scrub = 1 - Math.max(dunk, rack) * 1;
-      const px = lerp(0.6, -5.5, rack), py = 15.6 - 2.3 * dunk + 1.2 * rack, pz = 6.3 + 0.6 * dunk;
-      plate.position.set(px / sc, py / sc, pz / sc); plate.rotation.set(-0.9 + 0.5 * dunk + 0.6 * rack, 0.2, 0.25 * wave(t, 2.3) * scrub); plate.visible = u < 0.9 || u > 0.97;
-      p.bend = 0.24 + 0.14 * dunk; p.headP = 0.45; p.twist = -0.55 * rack; p.headY -= 0.3 * rack; p.lean = 0.06; p.gripL = 0.7; p.gripR = 0.6;
-      p.y -= 0.12 * dunk;
-      react(w, p, dt, g); h.apply(dt);
-      h.reach(1, toWorld(w, px / sc + 1.7, py / sc - 0.6, pz / sc - 0.6, _a), toWorld(w, 10, 11, 0, _b));
-      const a = t * 9;
-      if (rack < 0.3) h.reach(-1, toWorld(w, px / sc - 0.5 + 0.9 * Math.cos(a) * scrub, py / sc + 0.5 + 0.7 * Math.sin(a) * scrub, pz / sc - 1.2, _a), toWorld(w, -10, 11, 0, _b)); else h.ikOff(-1);
-    };
+    const plate = mk((b) => PR.plate(b, 0, 0, 0, { r: 1.75 }), false), sponge = mk((b) => b.add(G.rbox(1.5, 0.55, 1.0, 0.15, 1), { color: 0xe0b04a, color2: 0xf0cc70, rough: 0.9 }), false);
+    const tub = new THREE.Group(); { const b = new Builder(); washtub(b); const m = b.mesh(VPBR), c = new Builder(); tubFoam(c); const f = c.mesh(VPBR); m.castShadow = true; m.receiveShadow = f.receiveShadow = true; tub.add(m, f); tub.position.copy(TUB); scene.add(tub); }
+    const w = man('cookC', 'dish', 75.6, -25.3, H, { work: ['stir_b'], start: 'startle_back_b', room: 0.12,
+      put() { plate.visible = true; w.gone = false; },
+      reach(w) {      // (his hands do what they do in the recording - a hand's breadth higher, over the rim of the tub; now and then the plate goes in)
+        const u = (w.t % 7) / 7, dip = pulse(u, 0.62, 0.78, 0.06); for (const [s, K] of [['L', w.L], ['R', w.R]]) { K.w = w.k; K.q = null; K.el = null; w.m.handPos(s, K.at); K.at.y += 2.6 - 2.3 * dip; K.at.x += 0.5 * dip; }
+        w.L.shape = 'pinch'; w.R.shape = 'cup';
+      },
+      scared(w) { const p = plate.getWorldPosition(_a), q = plate.getWorldQuaternion(Q()), D = G_.debris; plate.visible = false; w.gone = true; if (D && w.d < 90) D.spawn('plate', p.clone(), V(-3, 9, 5 * (w.seed % 2 ? 1 : -1)), V(5, 2, -4), { q }); },
+      after(w) { tub.visible = true; if (w.gone && w.phase === 'work' && w.k >= 1 && (w.t % 7) / 7 > 0.68 && (w.t % 7) / 7 < 0.74) { w.gone = false; plate.visible = true; } },
+      acts: [[0.3, (w) => w.m.play('argue_b1', { mask: 'upper', key: 'g', at: 5.5, fade: 0.2 })], [1.0, (w) => w.m.hush('g', 0.4)]] });
+    w.h.hold(1, plate, [0, -2.5, 0.75], [H, 0, 0]); w.h.hold(-1, sponge, [0, -1.9, 0.75], [H, 0, 0]); w.tub = tub;
   }
-  // 6) the cleaner: mops the floor by the store shelves in long S-strokes, wrings, shuffles on
+  // 6) the cleaner: mops the floor between the cauldron and the sign that says so. The mop comes up before him like a shield
   {
-    const w = make('cleaner', S.mop.x, S.mop.z, 1.9, 'mop');
-    const mop = (() => { const b = new FacetBuilder(); b.put('mop', {}); const m = b.mesh(VFACET); m.castShadow = true; m.userData.tool = true; return m; })();
-    scene.add(mop); w.prop = mop;      // (round 3: the story sends him off for clean water - his mop goes with him)
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;
-      HP.stand(p, t); life(w, p, 0.5);
-      const sx = Math.sin(t * 1.5), sz = Math.sin(t * 3.0 + 0.6);
-      w.shortK = damp(w.shortK ?? 1, w.short ? 1 : 0, 1.5, dt); const sk = w.shortK, st = startK(w) * w.seen;
-      // feet shuffle sideways a little with every few strokes (short ones while the rat's run passes his corner: v69 - he is there
-      // now, and his mop keeps to his side of it)
-      const head = toWorld(w, sx * lerp(5.2, 3.4, sk), 0, lerp(10.5 + sz * 1.6, 5.0 + sz * 0.8, sk), _c), top = toWorld(w, -1.2 + sx * 1.5, 16.5 / sc, lerp(5.6, 2.6, sk), _d);
-      { const m = g.mouse.root.position, r = h.root; let dy = Math.atan2(m.x - r.position.x, m.z - r.position.z) - w.home; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y = w.home + clamp(dy, -1.3, 1.3) * 0.75 * st; }      // (he wheels round to it)
-      if (st > 0) { head.lerp(toWorld(w, 1.6, 7.0 / sc, 4.4, _a), st); top.lerp(toWorld(w, -1.0, 18.0 / sc, 1.2, _a), st); }      // (the start: the mop snatched up off the floor, in front of him)
-      mop.position.copy(head); _a.subVectors(top, head).normalize(); mop.quaternion.setFromUnitVectors(_up, _a);
-      p.bend = 0.3 + 0.05 * sz; p.twist = 0.4 * sx; p.turn = 0.12 * sx; p.headP = 0.45; p.headY -= 0.2 * sx; p.side = -0.08 * sx; p.lean = 0.1;
-      p.lLs = 0.16; p.lRs = 0.16; p.lLk = 0.2 + 0.12 * Math.max(0, sx); p.lRk = 0.2 + 0.12 * Math.max(0, -sx); p.y -= 0.35; p.gripL = p.gripR = 1;
-      react(w, p, dt, g); h.apply(dt);
-      h.reach(-1, _b.copy(head).lerp(top, 0.98), toWorld(w, -9, 8, 0, _a));
-      h.reach(1, _b.copy(head).lerp(top, 0.72), toWorld(w, 9, 7, 2, _a));
-    };
+    const mop = (() => { const b = new FacetBuilder(); b.put('mop', {}); return made(b, VFACET, true); })(), up = V(), lo = V(), gp = V(), gq = Q(); scene.add(mop);
+    const w = man('cleaner', 'mop', S.mop.x, S.mop.z, 0.6, { work: ['mop_a'], room: 0.3, start: 'startle_back_a', prop: mop, guard: 0,
+      reach(w, dt) {      // (frightened: both fists on it still, held across his chest, its wet end at the thing on the floor)
+        const g = w.guard; if (g <= 0) return; const R = w.R, K = w.L; local(w, 0.5, 0.86, -0.42, _c).normalize(); local(w, 0.2, 0.1, 1, _d); w.m.toWorld(1.7 + 0.15 * Math.sin(w.t * 9), 16.4, 5.0, K.at); K.w = R.w = smooth(g); K.q = fist(1, _b.copy(_c).negate(), _d, K.Q); R.at.copy(K.at).addScaledVector(_c, -6.2); R.q = fist(-1, _c, _d, R.Q); K.shape = R.shape = 'grip'; K.el = R.el = null;
+      },
+      job(w, dt) { w.guard = clamp(w.guard + (w.phase === 'fright' || w.phase === 'watch' ? 7 : -2.2) * dt); },
+      put() { w.guard = 0; },
+      after(w) { w.m.handPos('L', up); w.m.handPos('R', lo); lay(mop, up, lo, 0.05, 12, 16.6); } });
   }
-  // 7) store porter: carries crates from the walk-in to the shelves and walks back for the next
+  // 7) and the man behind the big cauldron: stirs it with a paddle as long as an oar. (Role 'porter': the story knows him by that name.) He is what one sees at the end of the aisle, all the way down it
   {
-    const w = make('porter', -106, -41.5, -H, 'porter');
-    const A = { x: -106, z: -41.5 }, B = { x: -99.5, z: -3 };
-    const crate = mk((b) => { PR.crate(b, 0, 0, 0, { w: 6.6, h: 3.6, d: 4.6 }); PR.tomato(b, -1.8, 3.3, 0.4, 1.2); PR.tomato(b, -0.3, 3.3, -0.6, 1.1); PR.tomato(b, 1.2, 3.4, 0.5, 1.2); PR.pepper(b, 2.2, 3.3, -0.7, 1, C.pepperG); PR.tomato(b, 0.4, 3.3, 0.9, 1.0); });
-    w.h.root.add(crate); w.state = 0; w.wait = 1; w.alarm = 26; // (role 'porter': the story holds him at the cooler door while the rat sneaks past: w.hold)
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale, SPEED = 10.5;
-      if (w.hold) { if (w.state === 1 || w.state === 2) w.state = 3; else if (w.state === 0) w.wait = Math.max(w.wait, 0.95); }      // (held: back to the cooler door, and he waits there, a crate in his arms)
-      HP.stand(p, t); life(w, p, 0.4);
-      let carry = 0, dip = 0;
-      if (w.state === 0) { faceTo(w, -H, dt); w.vel = damp(w.vel, 0, 10, dt); w.wait -= dt; dip = pulse(1 - w.wait / 1.8, 0.1, 0.7, 0.25); carry = w.wait < 0.9 ? 1 : 0; if (w.wait <= 0) w.state = 1; }      // picks one up at the cooler door
-      else if (w.state === 1) { carry = 1; if (stepTo(w, B.x, B.z, SPEED, dt)) { w.state = 2; w.wait = 2.0; } }
-      else if (w.state === 2) { faceTo(w, -H, dt); w.vel = damp(w.vel, 0, 10, dt); w.wait -= dt; dip = pulse(1 - w.wait / 2.0, 0.2, 0.75, 0.25); carry = w.wait > 0.9 ? 1 : 0; if (w.wait <= 0) w.state = 3; }      // slides it onto the shelf
-      else { if (stepTo(w, A.x, A.z, SPEED * 1.15, dt)) { w.state = 0; w.wait = 1.8; } }
-      legs(w, p, SPEED, dt, carry ? 0 : 1);
-      w.carry = damp(w.carry, carry, 9, dt); const c = w.carry;
-      crate.visible = carry === 1;
-      const cy = (11.6 - dip * 5.5) / sc + p.y * 0.6, cz = (5.4 + dip * 2.2) / sc; crate.position.set(0, cy, cz); crate.rotation.set(0, 0, 0.03 * wave(w.walkPh, 1));
-      p.bend += dip * 0.55 + 0.05 * c - 0.1 * c * (1 - dip); p.lLk += dip * 0.5; p.lRk += dip * 0.5; p.lLp += dip * 0.35; p.lRp += dip * 0.35; p.y -= dip * 1.4; p.headP += 0.2 * dip; p.gripL = p.gripR = 0.6 * c;
-      react(w, p, dt, g); h.apply(dt);
-      if (crate.visible) { h.reach(1, toWorld(w, 3.5, cy + 1.3 / sc, cz, _a), toWorld(w, 11, 9, 0, _b)); h.reach(-1, toWorld(w, -3.5, cy + 1.3 / sc, cz, _a), toWorld(w, -11, 9, 0, _b)); } else { h.ikOff(1); h.ikOff(-1); }
-    };
+    const pad = (() => { const b = new FacetBuilder(), W = { color: 0x9a6232, color2: 0xd8a468, rough: 0.55, tone: 0.16 }, R = { color: 0x8a2a14, color2: 0xb8451f, rough: 0.4, tone: 0.16 }; b.fadd(F.lathe([[0, 2.4], [0.3, 2.4], [0.27, 8], [0.3, 18.2], [0.36, 18.5], [0.3, 19], [0, 19.05]], 7), W); b.push([0, 1.5, 0], [0, 0, 0], [1, 1, 0.24]); b.fadd(F.lathe([[0, -1.6], [0.7, -1.5], [1.05, -0.7], [1.0, 0.6], [0.3, 1.5], [0, 1.6]], 8), R); b.pop(); return made(b, VFACET, true); })();
+    const up = V(), lo = V(), LP = V(CAUL.x + 3.2, CAUL.y - 2.2, CAUL.z - 2.6), LQ = Q().setFromUnitVectors(UP, V(-0.86, 0.3, 0.1).normalize()); scene.add(pad);      // (left alone it lies against the rim)
+    man('porter', 'porter', -109.4, CAUL.z, H, { work: ['stir_big'], room: 0.08, start: 'startle_back_b', prop: pad, let: 0, alarm: 58,
+      put(w) { w.let = 0; }, job(w, dt) { w.let = clamp(w.let + (w.phase === 'fright' || w.phase === 'watch' || w.phase === 'back' ? 4.5 : -3) * dt); },
+      after(w) { w.m.handPos('L', up); w.m.handPos('R', lo); lay(pad, up, lo, CAUL.y - 2.2, 11, 15.5); if (w.let > 0) blend(pad, LP, LQ, smooth(w.let)); },
+      acts: [[0.25, (w) => w.m.play('argue_b1', { mask: 'upper', key: 'g', at: 0.4, fade: 0.25 })], [1.5, (w) => w.m.hush('g', 0.5)], [1.9, (w) => w.m.play('argue_a2', { mask: 'upper', key: 'g', at: 7.2, fade: 0.3 })], [2.9, (w) => w.m.hush('g', 0.5)]] });
   }
   // 8) the expediter, on the dining-room side of the pass: reads the tickets, calls the orders, slaps the bell
   {
-    const w = make('cookA', S.expo.x, S.expo.z, PI, 'expo');
-    const ticket = mk((b) => b.add(G.box(1.3, 2.6, 0.03), { pos: [0, 0, 0], color: C.paper, rough: 0.8 }), false); w.h.root.add(ticket);
-    w.callT = 3 + Math.random() * 4; w.call = 0; w.alarm = 0; w.li = 0;
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale;
-      HP.stand(p, t); life(w, p, 0.8);
-      w.callT -= dt; if (w.callT <= 0) {
-        w.callT = 7 + Math.random() * 7; w.call = 1.6;
-        const m = g.mouse.root.position, hp = h.headPos(_a);
-        if (g.state === 'play' && shoutCool <= 0 && Math.hypot(m.x - hp.x, m.z - hp.z) < 62) { const line = ORDERS[w.li++ % ORDERS.length]; shoutCool = 1.5; g.say(line, hp.x, hp.y + 3, hp.z, { life: 1.3, size: 0.55 }); g.audio?.voice('waiter', line, 0.6); }
-      }
-      const k = smooth(clamp(w.call / 0.3)) * smooth(clamp((1.6 - w.call) / 0.25)); w.call = Math.max(0, w.call - dt);
-      const bell = pulse(1 - w.call / 1.6, 0.72, 0.9, 0.06) * (w.call > 0 ? 1 : 0);
-      ticket.position.set(2.6 / sc, (17.8 + 1.5 * k) / sc, 5.6 / sc); ticket.rotation.set(-0.5, 0.3, 0.1);
-      p.headP = lerp(0.35, -0.12, k); p.headY += lerp(0.25, 0.5 * wave(t, 1.7), k); p.lookY = -0.3 * (1 - k);
-      if (k > 0.05) HP.shout(p, t, k * 0.8 * (1 - bell)); p.brow = 0.3 * k;
-      p.aRp = lerp(0.3, 1.5, k) - 0.7 * bell; p.aRe = lerp(0.6, 0.5, k) + 0.5 * bell; p.aRa = 0.2 + 0.25 * k; p.aRt = -0.2 * k;     // the free hand cuts the air, then comes down on the bell
-      react(w, p, dt, g); h.apply(dt);
-      h.reach(1, toWorld(w, 2.9 / sc, (16.6 + 1.5 * k) / sc, 5.2 / sc, _a), toWorld(w, 10, 10, 0, _b));
-    };
+    const ticket = mk((b) => b.add(G.box(1.3, 0.03, 2.6), { color: C.paper, rough: 0.8 }), false), BELL = V(S.expo.x + 3.4, L.pass.top + 1.3, L.pass.z1 + 0.6);
+    const w = man('cookA', 'expo', S.expo.x, S.expo.z, PI, { work: ['idle_a'], alarm: 0, callT: 3 + Math.random() * 4, call: 0, li: 0, stare: false,
+      reach(w) {
+        const K = w.L, R = w.R, k = smooth(clamp(w.call / 0.3)) * smooth(clamp((1.6 - w.call) / 0.25)), bell = pulse(1 - w.call / 1.6, 0.74, 0.92, 0.07) * (w.call > 0 ? 1 : 0);
+        K.w = 1; w.m.toWorld(1.9, 16.4 + 1.2 * k, 5.4, K.at); K.q = open(local(w, -0.45, 0.5, 0.75, _c), local(w, -0.2, 0.75, -0.6, _d), K.Q); K.shape = 'pinch'; K.el = EL_L; if (bell > 0) { R.w = bell; R.at.copy(BELL); R.q = open(local(w, 0.1, -0.2, 1, _c), _d.set(0, -1, 0), R.Q); R.shape = 'flat'; R.el = null; }
+      },
+      job(w, dt, g) {
+        if (w.phase !== 'work') { w.call = 0; return; } w.callT -= dt; w.call = Math.max(0, w.call - dt); if (w.callT > 0) return; w.callT = 7 + Math.random() * 7; w.call = 1.6; const p = w.m.headPos(_a); w.m.play('argue_b2', { mask: 'armR', key: 'g', at: 2.5, fade: 0.2 }); w.m.hush('g', 0.7);
+        if (g.state === 'play' && shoutCool <= 0 && Math.hypot(rat.x - p.x, rat.z - p.z) < 62) { const line = ORDERS[w.li++ % ORDERS.length]; shoutCool = 1.5; g.say(line, p.x, p.y + 3, p.z, { life: 1.3, size: 0.55 }); g.audio?.voice('waiter', line, 0.6); w.h.feel('talk', 1, 0.1); w.hushT = 1.2; }
+      },
+      after(w, dt) { if (w.hushT > 0 && (w.hushT -= dt) <= 0) w.h.moods.length = 0; } });
+    w.h.hold(1, ticket, [0, -2.7, 0.7], [H, 0, 0]);
   }
-  // 9-10) waiters: arrive at the pass from the dining room, pick up a plate, carry it away shoulder-high
-  const waiter = (who, pocket, spots, speed, delay) => {
-    const w = make(who, pocket.x, pocket.z, pocket.x < 0 ? H : -H, 'waiter');
-    const dish = mk((b) => PR.pastaDish(b, 0, 0, 0, 1, pocket.x), false); w.h.root.add(dish); dish.visible = false;
-    w.walkPh = 0; w.state = 3; w.wait = delay; w.alarm = 0; w.voice = 'waiter';
-    w.update = (dt, g) => {
-      const h = w.h, p = h.pose, t = w.t, sc = h.opt.scale, spot = spots[w.n % spots.length];
-      HP.stand(p, t); life(w, p, 0.5);
-      let take = 0;
-      if (w.state === 0) { if (stepTo(w, spot, 28.7, speed, dt)) { w.state = 1; w.wait = 2.4; } }
-      else if (w.state === 1) { faceTo(w, PI, dt); w.vel = damp(w.vel, 0, 10, dt); w.wait -= dt; take = pulse(1 - w.wait / 2.4, 0.25, 0.7, 0.2); if (w.wait < 1.1) dish.visible = true; if (w.wait <= 0) w.state = 2; }
-      else if (w.state === 2) { if (stepTo(w, pocket.x, pocket.z, speed, dt)) { w.state = 3; w.wait = 2 + Math.random() * 5; w.n++; dish.visible = false; } }
-      else { w.vel = damp(w.vel, 0, 10, dt); w.wait -= dt; if (w.wait <= 0) w.state = 0; }
-      legs(w, p, speed, dt, 1);
-      const hold = dish.visible ? 1 : 0; w.carry = damp(w.carry, hold, 6, dt);
-      const dy = lerp(15.5, 21.5, w.carry * (1 - take)), dz = lerp(6.4, 3.2, w.carry * (1 - take));
-      dish.position.set(4.2 / sc, dy / sc + p.y * 0.5, dz / sc);
-      p.bend += 0.2 * take; p.aRp = lerp(p.aRp, 1.1, take); p.aRe = lerp(p.aRe, 0.5, take); p.headP += 0.25 * take; p.gripL = 0.3;
-      react(w, p, dt, g); h.apply(dt);
-      if (dish.visible || take > 0.05) h.reach(1, toWorld(w, 4.2 / sc, dy / sc - 0.5, dz / sc - 0.6, _a), toWorld(w, 12, 8, -2, _b)); else h.ikOff(1);
-    };
-    return w;
+  // 9-10) waiters: arrive at the pass from the dining room, pick up a plate, carry it away on the flat of the hand
+  const waiter = (who, pocket, spots, style, delay) => {
+    const dish = mk((b) => PR.pastaDish(b, 0, 0, 0, 1, pocket.x), false), P = V();
+    const w = man(who, 'waiter', pocket.x, pocket.z, pocket.x < 0 ? H : -H, { alarm: 0, voice: 'waiter', stare: false, state: 3, wait: delay, up: 0,
+      scared(w) { if (!dish.visible) return; const p = dish.getWorldPosition(_a), q = dish.getWorldQuaternion(Q()); dish.visible = false; w.up = 0; if (w.d < 110) G_.debris?.spawn('plate', p.clone(), V(2, 7, 4), V(4, 1, 5), { q }); },
+      resume(w) { w.state = 3; w.wait = 1.5; dish.visible = false; },
+      put(w) { w.state = 3; w.wait = Math.min(w.wait, 2); w.up = 0; dish.visible = false; w.m.play(w.rest, { fade: 0 }); },
+      reach(w) { const K = w.L; if (w.state !== 1) return; const u = 2.2 - w.wait, k = pulse(u / 2.2, 0.22, 0.6, 0.16); K.w = k; K.at.copy(P); K.q = open(local(w, 0, -0.1, 1, _c), UP, K.Q); K.shape = 'tray'; K.el = null; if (u > 0.95 && !dish.visible) dish.visible = true; },
+      job(w, dt) {
+        const m = w.m, C_ = m.carry || (m.carry = { side: 'L', kind: 'tray', w: 0, want: 0 }); if (w.phase !== 'work') { C_.w = w.up = 0; return; } w.up = clamp(w.up + (dish.visible && w.state !== 1 ? 2.4 : w.state === 1 && w.wait < 0.9 ? 1.6 : -3) * dt); C_.w = w.up; m.shape('L', w.up > 0.05 ? 'tray' : null);
+        if (w.state === 0) { if (!m.way) { w.state = 1; w.wait = 2.2; P.set(w.spots[w.n % w.spots.length] + 1.2, L.pass.top + 0.35, L.pass.z1 - 0.8); m.lookAt(P, 0.8, { body: 0.2 }); } }
+        else if (w.state === 1) { if ((w.wait -= dt) <= 0) { w.state = 2; m.lookAt(null); m.walkTo(pocket.x, pocket.z, { style }); } }
+        else if (w.state === 2) { if (!m.way) { w.state = 3; w.wait = 2 + Math.random() * 5; w.n++; dish.visible = false; } }
+        else if ((w.wait -= dt) <= 0) { w.state = 0; m.walkTo(w.spots[w.n % w.spots.length], 28.9, { style, face: PI }); }
+      } });
+    w.spots = spots; w.h.hold(1, dish, [0, -1.9, 0.75], [H, 0, 0]); dish.visible = false; return w;
   };
-  waiter('waiterB', { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 12.5, 1.5);
-  waiter('waiterC', { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 11.5, 5);
+  waiter('waiterB', { x: -106.3, z: 32.5 }, [-78.4, -51.2, -64.8], 'walk_a', 1.5);
+  waiter('waiterC', { x: 43.3, z: 32 }, [16.8, 3.2, 30.4], 'walk_elegant', 5);
 
-  // each man starts in his own way (HP.startle: 0 thrown back, 1 recoiling, 2 shrinking) and with his own hand
-  list.forEach((w, i) => { w.fright = { style: [1, 0, 2, 0, 1, 2, 1, 0, 2, 0][i % 10], side: i % 2 ? 1 : -1, amp: 0.9 + 0.1 * (i % 3) }; });
   // ------------------------------------------------------------------ per frame
-  const cp = new THREE.Vector3();
+  const cp = V(); if (game.app.params?.has('shot')) window.__crowd = { workers: list, put, scare };      // (the film's own stills: a handle for them)
   return {
     workers: list,
+    /** somebody has screamed: every head in the kitchen goes round, one a little after the other - and nobody says a word */
+    scream() { for (const w of list) { w.said = true; if (w.alarm > 0 && w.phase === 'work' && !w.h._film) w.hear = 0.04 + 0.34 * Math.random(); } },
+    /** a run begins: everybody at his work */
+    restart() { for (const w of list) { w.film = true; w.hear = 0; w.said = false; } },
     update(dt, g) {
-      if (!(dt > 0)) return;
-      dt = Math.min(dt, 0.05); shoutCool = Math.max(0, shoutCool - dt);
-      cp.copy(g.app.camera.position);
+      if (!(dt > 0)) return; dt = Math.min(dt, 0.05); shoutCool = Math.max(0, shoutCool - dt); cp.copy(g.app.camera.position); G_ = g;
       for (let i = 0; i < list.length; i++) {
-        const w = list[i], r = w.h.root.position; if (w.h._film) continue;      // (a scene has taken him over: film/actor.js)
-        w.t += dt;
-        const cd = Math.hypot(r.x - cp.x, r.z - cp.z), far = cd > 150; w.h.farLod = cd > 27;
-        // off-screen people keep walking their rounds but skip the expensive acting every other frame
-        if ((far || !w.h.skin.visible) && ((w.skip = !w.skip))) { w.t += 0; w.lag = (w.lag || 0) + dt; continue; }
-        const d2 = dt + (w.lag || 0); w.lag = 0;
-        w.update(Math.min(d2, 0.1), g);
+        const w = list[i], r = w.h.root.position; if (w.h._film) { w.film = true; if (w.tub) w.tub.visible = false; continue; }      // (a scene has taken him over: film/actor.js)
+        w.lag = (w.lag || 0) + dt; if (!w.h.root.visible && !w.film) { w.lag = Math.min(w.lag, 0.1); continue; }
+        // (who is out of the picture goes on with his work, ten poses a second)
+        const cd = Math.hypot(r.x - cp.x, r.z - cp.z), out = !w.h.skin.visible; w.h.farLod = cd > 27; if (out && w.lag < 0.095 && !w.film) continue; const d2 = Math.min(w.lag, 0.1); w.lag = 0;
+        if (w.m) w.m.distance(cd); if (w.hear > 0 && (w.hear -= d2) <= 0 && w.phase === 'work' && w.m && !w.lead) scare(w, true); w.update(d2, g);
       }
     },
   };
 }
+/** how the elbows go when a hand is led to its work: out and down (from the shoulder: his left, up, before him) */
+const EL_L = [4.6, -5.2, 1.6], EL_R = [-4.6, -5.2, 1.6];
 const SHOUTS = ['MAMMA MIA!', 'UN TOPO!', 'ODDIO!', 'CHE SCHIFO!', 'MADONNA!', 'PRENDILO!', 'EHI! LADRO!'];
 const ORDERS = ['DUE CARBONARA!', 'TAVOLO SEI!', 'VIA! VIA!', 'UN RISOTTO!', 'TRE MARGHERITA!', 'SERVIZIO!', 'FORZA RAGAZZI!'];

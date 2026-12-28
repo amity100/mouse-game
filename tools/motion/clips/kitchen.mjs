@@ -1,5 +1,5 @@
 // The people of the kitchen at work. Everybody who works at a counter has its top at y 13 (field `top`): the runtime lifts or lowers the hands for another one.
-import { book, retarget, best, cycle, amp, ampHips, turn, shift, shiftFoot, turnFoot, knees, layer, join, face, carry, hand, palmOf, pole, plant, mark, when, scaleTurn, straight, pitchTo, handQ, living, load, palmUp, palmDown, palmIn, series, keysOf, loop, curve, mq, FPS } from './kit.mjs';
+import { book, retarget, fist, best, cycle, amp, ampHips, turn, shift, shiftFoot, turnFoot, knees, layer, join, face, carry, hand, palmOf, pole, plant, mark, when, scaleTurn, straight, pitchTo, handQ, living, load, palmUp, palmDown, palmIn, series, keysOf, loop, curve, mq, FPS } from './kit.mjs';
 import { UPPER, ARMS } from '../rig.mjs';
 const clip = book('kitchen.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qrot, qfromEuler } = mq, RAD = Math.PI / 180;
 const both = (g) => ({ L: [[0, g]], R: [[0, g]] });
@@ -26,6 +26,20 @@ clip('wipe_a', { local: true, tags: ['wipe', 'work', 'stand'], top: 13, hands: '
   const src = face(retarget('13_21', { from: 2, to: 20 }), { avg: 18 }), X0 = series(src, (X) => palmOf(src, X, 1)[0], 0.03), Y0 = series(src, (X) => palmOf(src, X, 1)[1], 0.03), far = (t) => clamp((Y0(t) - 12) / 15), slow = series(src, (X) => clamp((palmOf(src, X, 1)[1] - 12) / 15), 0.22), side = series(src, (X) => clamp((palmOf(src, X, 1)[0] + 3.5) / 10, -1, 1), 0.22), d = src.dur, m = calmLegs(0, 18);
   turn(m, 'hips', keysOf(d, (t) => [7 + 9 * slow(t), 0, 0])); turn(m, 'spine', keysOf(d, (t) => [5 + 8 * slow(t), 7 * side(t), -4 * side(t)])); turn(m, 'chest', keysOf(d, (t) => [5 + 8 * slow(t), 9 * side(t), -4 * side(t)])); shift(m, keysOf(d, (t) => [0.5 * side(t), -0.25, -0.9 - 0.7 * slow(t)])); turn(m, 'head', keysOf(d, (t) => [6 - 8 * slow(t), 5 * side(t), 0]));
   hand(m, 1, (t) => ({ p: [clamp(X0(t) * 0.62 + 0.6, -8.5, 4.6), 13.35, lerp(5.2, 12, far(t))], q: palmDown(1, 18 + 22 * side(t), -6) })); hand(m, 0, (t) => ({ p: [4.3 + 0.35 * side(t), 13.35, 5.7 + 0.3 * slow(t)], q: palmDown(0, 24, -4), out: [0.2, -1.4, -0.8] })); return best(m, { from: 0, to: 17, min: 8, max: 14 });
+});
+
+// ---------------------------------------------------------------------------------------------------------------- the floor
+/** both hands on a long stick whose end goes about on the floor: the way he works it (which way it points, how far out) is recorded; he stands straighter than the man who only had it in his mind */
+const stick = (m, o) => { scaleTurn(m, ['spine', 'chest'], 0.72); turn(m, 'hips', [[0, [-5, 0, 0]]]); turn(m, 'neck', [[0, [4, 0, 0]]]); turn(m, 'head', [[0, [5, 0, 0]]]); return pole(m, o); };
+clip('mop_a', { local: true, tags: ['mop', 'work', 'stand', 'two-hands'], prop: 'mop', grip: both('grip'), desc: 'mops the floor in front of him: long strokes from side to side, his weight goes with them' }, () => best(stick(face(retarget('14_13', { from: 15.6, to: 27 }), { avg: 9 }), { up: 0, gap: 6.4, len: 17, lift: 3.2 }), { from: 0, to: 10.8, min: 4, max: 9, blend: 0.6 }));
+
+/** stirs a cauldron that stands before him with a paddle as long as an oar: the man who mops, upright, his fists on a pole whose end goes round in the pot (its middle 10.3 before him, what is in it 9.2 high) */
+clip('stir_big', { local: true, tags: ['stir', 'work', 'stand', 'two-hands'], prop: 'mop', grip: both('grip'), src: ['14_13'], desc: 'stirs a cauldron with a long paddle held in both fists, his whole weight goes with it' }, () => {
+  const m = face(retarget('14_13', { from: 15.6, to: 27 }), { avg: 9 }); scaleTurn(m, ['spine', 'chest'], 0.55); turn(m, 'hips', [[0, [-7, 0, 0]]]); turn(m, 'neck', [[0, [6, 0, 0]]]); turn(m, 'head', [[0, [2, 0, 0]]]);
+  const X = series(m, (B) => palmOf(m, B, 1)[0], 0.12), Z = series(m, (B) => palmOf(m, B, 1)[2], 0.12), mean = (f) => { let a = 0; for (let t = 0; t < m.dur; t += 0.1) a += f(t) * 0.1; return a / m.dur; }, x0 = mean(X), z0 = mean(Z), px = series(m, (B) => B.P[0][0], 0.2), pz = series(m, (B) => B.P[0][2], 0.2);
+  const end = (t) => [clamp((X(t) - x0) * 1.0, -4.2, 4.2), 7.6, 10.2 + clamp((Z(t) - z0) * 0.7, -2.6, 2.6)], top = (t) => { const e = end(t); return [px(t) * 0.8 + 0.9 + e[0] * 0.3, 17.5, pz(t) * 0.6 + 4.6 + (e[2] - 10.2) * 0.35]; };
+  for (const s of [0, 1]) hand(m, s, (t, B) => { const e = end(t), u = top(t), d = mq.norm(sub(u, e)), p = s ? sub(u, mul(d, 6)) : u; return { p, q: fist(s, s ? d : mul(d, -1), mq.norm(sub(B.P[s ? 12 : 8], B.P[s ? 11 : 7]))) }; });
+  m.meta.stick = ['R', 6, 13]; return best(m, { from: 0, to: 10.8, min: 4, max: 9, blend: 0.6 });
 });
 
 // ---------------------------------------------------------------------------------------------------------------- something heavy between two men

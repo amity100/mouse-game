@@ -182,7 +182,7 @@ export function buildPanic(game, X) {
   const lensHide = (hm, tti) => {      // (once his beat is over, a cook the lens is coming up to would be a giant cut by the frame's edge: gone)
     const cp = game.app.camera.position, r = hm.root.position; if (!hm.root.visible) return;
     game.app.camera.getWorldDirection(_d); _d.y = 0; _d.normalize(); const al = (r.x - cp.x) * _d.x + (r.z - cp.z) * _d.z;
-    if (al < (tti < -0.2 ? 20 : 11)) hm.root.visible = false;
+    if (al < 3 || (al < (tti < -0.2 ? 20 : 11) && !X.inView(game, r.x, r.z, 9))) hm.root.visible = false;      // (never in front of us: only once he has left the picture)
   };
   /** how much the lens should lean to a cook (0..1): in place before his cause (the pin going up, the throw) and back on the
    *  chef before the chef's own next cause - which comes ~1.1 s later; what the cook let fly lands beside the rat, in frame anyway */
@@ -209,7 +209,7 @@ export function buildPanic(game, X) {
     }
     if (g.state === 'play') {
       if (CS.said === 0 && u > 0.42 && u < 0.6) { CS.said = 1; shout(g, h, 'chef', 'EH?!', 0.75); }
-      if (CS.said <= 1 && u > 0.6 && u < 1.0) { CS.said = 2; g.ui.clearBubbles(); shout(g, h, 'chef', RUN.scream, 1.0); g.audio?.sfx('sting'); dir.impact(0.25, 1, 0.1); quietCrowd(false); for (const w of crowd.workers) { w.said = true; w.seenAt = w.t; w.yell = 0.5; } }
+      if (CS.said <= 1 && u > 0.6 && u < 1.0) { CS.said = 2; g.ui.clearBubbles(); shout(g, h, 'chef', RUN.scream, 1.0); g.audio?.sfx('sting'); dir.impact(0.25, 1, 0.1); quietCrowd(false); crowd.scream(); }
       if (CS.said === 2 && u > 0.86 && u < 1.1) { CS.said = 3; g.audio?.sfx('stomp', 0.8); }
       const SC = SL.find((S) => S.i > 0 && CHEF_KINDS.includes(S.kind)) || SL[SL.length - 1], uh = TAU0 + (SC.hz.sHit - 4) / SP; if (CS.said === 3 && u > uh && u < uh + 0.3) { CS.said = 4; shout(g, h, 'chef', RUN.hunt, 0.9); }
       if (CS.said === 4 && u > U_END - 0.36 && u < U_END) { CS.said = 5; shout(g, h, 'chef', 'PRESO!', 0.9); }

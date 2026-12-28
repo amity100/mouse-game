@@ -22,7 +22,7 @@ import { POSES, POSE_KEYS, makePose } from '../world/mouse.js';
 import { ThrowHazard, TS, Hazard, Lying } from './hazards.js';
 import * as K from './lapkit.js';
 import { Chef, lookAt } from './actors.js';
-import { buildCrowd } from '../world/crowd.js';
+import { buildCrowd, fist } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
 import { buildChaos, inView, sideRng } from './chaos.js';
@@ -425,7 +425,7 @@ export function buildStory(game) {
   const dist2 = (w, x, z) => (w.h.root.position.x - x) ** 2 + (w.h.root.position.z - z) ** 2;
   const nearestWorker = (x, z) => crowd.workers.reduce((a, w) => (dist2(w, x, z) < dist2(a, x, z) ? w : a));
   const answer = [nearestWorker(27, -55.3), nearestWorker(-12, -55.3), nearestWorker(17.2, -64.5), nearestWorker(-19.4, -64.5)], dishW = nearestWorker(74.2, -24);      // the cooks who may answer him
-  const porter = crowd.workers.find((w) => w.role === 'porter'); if (porter) porter.h._owner = { get active() { return !porter.hold; } };
+  const porter = crowd.workers.find((w) => w.role === 'porter');      // (the man who stirs the big cauldron)
   const mopW = nearestWorker(-92, -19); if (mopW) { mopW.away = false; mopW.h._owner = { get active() { return !mopW.away; } }; }
   game.climbDbg = { PA, sC0, sCrate, sStool, sTable, plats, mopW };      // (the tools' handle on the climb)
   const pastryW = answer[0]; pastryW.off = false; pastryW.h._owner = { get active() { return !pastryW.off; } };      // (the pastry cook: off in the runs where a cook at the table needs her spot)
@@ -795,7 +795,7 @@ export function buildStory(game) {
   // up over his shoulder and brings the mop down on the step. He swings once per step he waits on; a swing that has started is
   // finished. When the rat is up on the table and the man is out of the picture he goes back to his corner.
   const MW = { walk: 0.75, wind: 0.45, strike: 0.2, follow: 0.55, reach: 2.5 };      // (s after the rat stops: the walk in, the wind-up, the blow; the mop head's reach on him)
-  const MM = { on: false, ph: 'off', k: 0, sk: 0, st: 0, walkPh: 0, said: false, home: mopW ? mopW.h.root.position.clone() : V(0, 0, 0), homeYaw: mopW ? mopW.h.root.rotation.y : 0, vel: 0, hit: false, spot: V(), rat: V(), head: V(), dir: V(0, -1, 0), len: 10, pivot: V(), th: -1.2 };
+  const MM = { on: false, ph: 'off', k: 0, sk: 0, st: 0, walkPh: 0, said: false, home: mopW ? mopW.h.root.position.clone() : V(0, 0, 0), homeYaw: mopW ? mopW.h.root.rotation.y : 0, vel: 0, hit: false, spot: V(), rat: V(), head: V(), dir: V(0, -1, 0), len: 10, led: { x: 0, z: 0, yaw: 0 }, go: '', blow: null, mood: null };
   const _m1 = V(), _m2 = V(), _m3 = V(), _mA = V(), _mB = V(), _mC = V(), _dR = V(), _dU = V(), _dI = V(), _mf = {}, UPV = V(0, 1, 0), _q1 = new THREE.Quaternion(), _q0 = new THREE.Quaternion();
   const slerpDir = (out, a, b, t) => { _q1.setFromUnitVectors(a, b); _q0.identity().slerp(_q1, t); return out.copy(a).applyQuaternion(_q0); };
   const manSpot = (k, out) => { const f = PA.at(CL.at[k], _mf), al = k ? 9.5 : 7.8, lat = k ? -5.5 : -1.8; return out.set(f.x - f.fx * al + f.rx * lat, 0, f.z - f.fz * al + f.rz * lat); };
@@ -803,17 +803,22 @@ export function buildStory(game) {
   const manLurk = (k, out) => { manSpot(k, out); return out.set(out.x + 3, 0, L.hot.z1 + 1.7); };      // (he comes from the stove fronts, on the far side: never past the lens, out of its picture until it swings)
   const ratOn = (k, out) => { const f = PA.at(CL.at[k], _mf); return out.set(f.x, plats[k + 1].y + 1.0, f.z); };
   const manOff = () => { if (!mopW) return; MM.on = false; MM.ph = 'off'; MM.said = false; const r = mopW.h.root; r.position.copy(MM.home); r.rotation.set(0, MM.homeYaw, 0); r.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; };
+  const manOn = (k) => {      // (put there with a cut, both fists on the mop as one holds an axe: the thumbs towards its wet end)
+    const m = mopW.mover(), at = MM.led, h = mopW.h; Object.assign(MM, { on: true, ph: 'stand', said: false, hit: false, k, go: '', mood: null }); manLurk(k, _w); at.x = _w.x; at.z = _w.z; manSpot(k, _w); at.yaw = Math.atan2(_w.x - at.x, _w.z - at.z);
+    h.moods.length = 0; m.hush(null, 0); m.ledBy(null); m.place(at.x, at.z, at.yaw, 0); m.ledBy(at); h.root.visible = true; h._lensHid = false; if (mopW.prop) mopW.prop.visible = true; MM.dir.set(0, -1, 0); MM.head.set(at.x, 0, at.z); MM.len = 11;
+    mopW.lead = (w) => { const R = w.R, K = w.L; _mA.set(Math.sin(at.yaw), 0.15, Math.cos(at.yaw)); R.w = K.w = 1; R.shape = K.shape = 'grip'; R.el = K.el = null; R.at.copy(MM.head).addScaledVector(MM.dir, -(MM.len + 1.8)); K.at.copy(MM.head).addScaledVector(MM.dir, -(MM.len - 1.6)); R.q = fist(-1, MM.dir, _mA, R.Q); K.q = fist(1, MM.dir, _mA, K.Q); };
+  };
   if (mopW) { const base = mopW.update; mopW.update = (dt, g) => { if (!MM.on) base(dt, g); }; }
   /** the man's acting at the climb, every frame (from the level's update: never skipped, the blow is checked here) */
   const manUpdate = (g, dt) => {
-    const h = mopW.h, p = h.pose, r = h.root, mop = mopW.prop, k = CL.hold, play = g.state === 'play' && g.clip === runA;
+    const h = mopW.h, r = h.root, mop = mopW.prop, k = CL.hold, play = g.state === 'play' && g.clip === runA;
     // what he does
     if (MM.ph === 'strike' || MM.ph === 'follow') MM.st += dt;
     else if (k >= 0 && play) {
       if (MM.k !== k || MM.ph === 'stand' || MM.ph === 'off') MM.k = k;
       const T = CL.holdT; manSpot(k, MM.spot);
-      if (T < MW.walk) { MM.ph = 'walk'; const dx = MM.spot.x - r.position.x, dz = MM.spot.z - r.position.z, d = Math.hypot(dx, dz), v = Math.min(18, d / Math.max(0.12, MW.walk - T)); if (d > 0.05) { const st = Math.min(d, v * dt); r.position.x += dx / d * st; r.position.z += dz / d * st; MM.walkPh += dt * (4 + 0.55 * v); } MM.vel = v; }
-      else if (T < MW.walk + MW.wind) { MM.ph = 'wind'; r.position.lerp(MM.spot, 1 - Math.exp(-12 * dt)); }
+      if (T < MW.walk) { MM.ph = 'walk'; const dx = MM.spot.x - MM.led.x, dz = MM.spot.z - MM.led.z, d = Math.hypot(dx, dz), v = Math.min(18, d / Math.max(0.12, MW.walk - T)); if (d > 0.05) { const st = Math.min(d, v * dt); MM.led.x += dx / d * st; MM.led.z += dz / d * st; MM.walkPh += dt * (4 + 0.55 * v); } MM.vel = v; }
+      else if (T < MW.walk + MW.wind) { MM.ph = 'wind'; const e = 1 - Math.exp(-12 * dt); MM.led.x += (MM.spot.x - MM.led.x) * e; MM.led.z += (MM.spot.z - MM.led.z) * e; }
       else { MM.ph = 'strike'; MM.st = 0; MM.sk = k; g.audio?.sfx('swish', 1.3); }
     } else if (MM.ph === 'wind') { MM.ph = 'strike'; MM.st = 0; MM.sk = MM.k; g.audio?.sfx('swish', 1.3); }      // (he has wound up: he brings it down anyway, on the empty step)
     else if (MM.ph === 'walk') MM.ph = 'stand';
@@ -822,34 +827,29 @@ export function buildStory(game) {
     // he faces the rat (where he waits, or where he is)
     ratOn(MM.ph === 'strike' || MM.ph === 'follow' ? MM.sk : MM.k, MM.rat);
     const tgt = k >= 0 || MM.ph === 'strike' || MM.ph === 'follow' ? MM.rat : mouse.root.position;
-    r.rotation.y = dampAngle(r.rotation.y, Math.atan2(tgt.x - r.position.x, tgt.z - r.position.z), MM.ph === 'walk' ? 8 : 12, dt);
-    // the body
-    HP.stand(p, mopW.t);
-    const yaw = r.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw), M = r.position;
+    MM.led.yaw = dampAngle(MM.led.yaw, Math.atan2(tgt.x - MM.led.x, tgt.z - MM.led.z), MM.ph === 'walk' ? 8 : 12, dt);
+    // the body: a recorded man (world/motion.js) - where he is and which way he looks is the story's
+    const m = mopW.mover(), yaw = MM.led.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw), M = MM.led, go = MM.ph === 'walk' ? 'walk_hurry' : MM.ph === 'wind' || MM.ph === 'strike' || MM.ph === 'follow' ? 'smash_a' : 'idle_a';
+    if (MM.go !== go) { MM.go = go; MM.blow = m.play(go, go === 'smash_a' ? { fade: 0.14, marker: 'hit', by: MW.wind + MW.strike, then: 'idle_a' } : { fade: 0.2 }); }
+    if (go === 'smash_a' && !MM.blow.met && MM.ph !== 'follow') MM.blow.by = MM.ph === 'strike' ? Math.max(0.001, MW.strike - MM.st) : Math.max(MW.strike, MW.walk + MW.wind + MW.strike - CL.holdT);
     const wk = MM.ph === 'wind' ? smooth((CL.holdT - MW.walk) / MW.wind) : MM.ph === 'strike' || MM.ph === 'follow' ? 1 : 0;
     const sk = MM.ph === 'strike' ? ease.inCubic(clamp(MM.st / MW.strike)) : MM.ph === 'follow' ? 1 - 0.6 * smooth(MM.st / MW.follow) : 0;
-    if (MM.ph === 'walk') HP.walk(p, MM.walkPh, Math.min(1.1, 0.4 + MM.vel * 0.06), 0);
-    HP.smash(p, wk * (1 - sk), sk, 1);
-    p.twist += 0.3 * wk * (1 - sk) - 0.25 * sk; p.lean += -0.08 * wk * (1 - sk) + 0.12 * sk; p.bend += 0.25 * sk; p.brow = lerp(p.brow, 0.9, Math.max(wk, 0.4)); p.mouth = Math.max(p.mouth, 0.45 * wk);
-    lookAt(h, MM.rat, 0.8);
+    m.lookAt(MM.rat, 1, { body: 0.35 }); if (MM.mood !== (wk > 0)) { MM.mood = wk > 0; h.feel(wk > 0 ? 'rage' : 'anger', 1, 0.15); }
     // the mop: a handle swung round his hands (the pivot) - ready (the head down on the tiles in front of him, his hands half way
     // up the handle), raised (his hands slide to its end, the head swung up his right side to high behind his right shoulder),
     // brought down over the top onto the step where the rat is (the hands slide back), and dragged off it
     const fk = MM.ph === 'follow' ? smooth(MM.st / MW.follow) : 0, sw = MM.ph === 'strike' ? sk : MM.ph === 'follow' ? 1 : 0;
     const at = (o, a, b, c, y) => o.set(M.x + fx * a + rx * b, y, M.z + fz * a + rz * b);
-    const pv = _m1.copy(at(_mA, 2.0, 0.6, 0, 10.5)).lerp(at(_mB, 0.3, 1.3, 0, 16), wk * (1 - sw)).lerp(at(_mC, 2.6, 0.8, 0, 11.5), sw * (1 - fk)).lerp(at(_mA, 2.2, 0.6, 0, 10.8), fk);
+    const pv = _m1.copy(at(_mA, 4.4, 0.6, 0, 12.5)).lerp(at(_mB, 2.0, 1.6, 0, 20.5), wk * (1 - sw)).lerp(at(_mC, 5.0, 0.8, 0, 13.0), sw * (1 - fk)).lerp(at(_mA, 4.6, 0.6, 0, 12.6), fk);
     _dR.set(fx * 0.34 + rx * 0.1, -0.94 + 0.03 * Math.sin(MM.walkPh), fz * 0.34 + rz * 0.1).normalize();      // ready
     _dU.set(-fx * 0.35 + rx * 0.5, 0.79, -fz * 0.35 + rz * 0.5).normalize();                                // raised
     _dI.set(MM.rat.x - pv.x, MM.rat.y - 0.55 - pv.y, MM.rat.z - pv.z); const lenImp = Math.min(15, _dI.length()); _dI.normalize();      // onto the step
     let len;
     if (MM.ph === 'strike') { slerpDir(MM.dir, _dU, _dI, sk); len = lerp(14, lenImp, sk); }
     else if (MM.ph === 'follow') { slerpDir(MM.dir, _dI, _dR, 0.85 * fk); len = lerp(lenImp, 10, fk); }
-    else { slerpDir(MM.dir, _dR, _dU, wk); len = lerp(10, 14, wk); }
+    else { slerpDir(MM.dir, _dR, _dU, wk); len = lerp(11.6, 14, wk); }
     MM.head.copy(pv).addScaledVector(MM.dir, len); MM.len = len;
-    h.apply(dt);
-    if (mop) { mop.position.copy(MM.head); mop.quaternion.setFromUnitVectors(UPV, _m2.copy(MM.dir).negate()); mop.visible = r.visible; }
-    h.reach(-1, _m2.copy(MM.head).addScaledVector(MM.dir, -(len + 2.0)), _m3.set(M.x + rx * 9, 8, M.z + rz * 9));
-    h.reach(1, _m2.copy(MM.head).addScaledVector(MM.dir, -(len - 1.0)), _m3.set(M.x - rx * 9, 7, M.z - rz * 9));
+    m.update(dt); if (mop) { mop.position.copy(MM.head); mop.quaternion.setFromUnitVectors(UPV, _m2.copy(MM.dir).negate()); mop.visible = r.visible; }
     // his line, as he winds up (heard from where he is)
     if (MM.ph === 'wind' && !MM.said && play) { MM.said = true; const hp = h.headPos(_m3); g.say('SCIÒ! SCIÒ!', hp.x, hp.y + 3, hp.z, { life: 0.9, size: 0.7, kind: 'shout', lead: true }); const at = V(); g.audio?.voice('waiter', 'SCIÒ! SCIÒ!', 1, () => h.headPos(at)); }
     // THE BLOW: the mop head on him while he still stands on that step
@@ -1179,15 +1179,10 @@ export function buildStory(game) {
     // for clean water, his mop with him - his corner of the west floor is right beside the run. Both go and come back only while
     // out of the picture.)
     const early = g.state === 'title' || c === opening || c === tutorial || (c === runA && runA.s < sC0);
-    // (the store porter is held at the cooler door - in the walk-in, out of the way - while the rat sneaks the west floor: a man a few
-    // strides from the lens would be a giant in the picture. He goes in and comes out only while out of the picture)
     // (v69 - the owner: "people should start to notice it after ten seconds or so; a little more human presence". The two men of
-    //  the west floor are back at their work from the start - seen far down the passage through the tutorial - and the kitchen run
-    //  goes by them: each starts at the rat and cries out (the store porter well off to the side of the run, the mop man's stroke
-    //  kept short so the mop never reaches its lanes). Nobody else stirs before the table)
-    if (early) { if (mopW && !MM.on) { mopW.alarm = 30; mopW.lines = MOP_LINE; } if (porter) { porter.alarm = 30; porter.lines = PORTER_LINE; } }
-    if (mopW) mopW.short = early || c === runA;
-    if (porter) { porter.hold = false; const pp = porter.h.root.position; if (porter.h.root.visible === porter.hold && !porter.h._lensHid && !inView(g, pp.x, pp.z)) porter.h.root.visible = !porter.hold; }
+    //  the west floor are at their work from the start: the one behind the big cauldron, at the end of the aisle, all through the
+    //  tutorial - he is the first to see it - and the mop man round the corner. Nobody else stirs before the table)
+    if (early) { if (mopW && !MM.on) { mopW.alarm = 30; mopW.lines = MOP_LINE; } if (porter) { porter.alarm = 58; porter.lines = PORTER_LINE; } }
     // (... and the mop man has gone for clean water: his station is on the sneak's south-west corner, and as the lens swings round
     // it he would be a giant a few strides away. Away and back only while out of the picture)
     // (the sneak's things are behind him for the rest of the run: put away as soon as they are out of the picture - the phone budget)
@@ -1195,7 +1190,7 @@ export function buildStory(game) {
     else for (const m of aisleDress) if (m.visible && !inView(g, m.userData.at[0], m.userData.at[1], 9, 3)) m.visible = false;
     if (c !== tutorial && c !== opening) for (const L of lessons) if (L.root.visible && !inView(g, L.root.position.x, L.root.position.z, 9, 3)) L.root.visible = false;
     // (... except at the climb: while the rat waits on a step he comes up behind him - spawned behind the lens, out of the picture)
-    if (mopW && !MM.on && c === runA && g.state === 'play' && CL.hold >= 0) { MM.on = true; MM.ph = 'stand'; MM.said = false; MM.hit = false; MM.k = CL.hold; manLurk(CL.hold, mopW.h.root.position); { const sp = manSpot(CL.hold, _w), lp = mopW.h.root.position; mopW.h.root.rotation.set(0, Math.atan2(sp.x - lp.x, sp.z - lp.z), 0); } mopW.h.root.visible = true; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = true; }
+    if (mopW && !MM.on && c === runA && g.state === 'play' && CL.hold >= 0) { manOn(CL.hold); }
     if (mopW && MM.on) { mopW.away = false; manUpdate(g, dt); if ((c !== runA || runA.s > sTable + 4 || g.state === 'title') && g.state !== 'fail' && !inView(g, mopW.h.root.position.x, mopW.h.root.position.z)) manOff(); }
     else if (mopW) { mopW.away = false; const mp2 = mopW.h.root.position; if (mopW.h.root.visible === mopW.away && !mopW.h._lensHid && !inView(g, mp2.x, mp2.z)) mopW.h.root.visible = !mopW.away; if (mopW.prop) mopW.prop.visible = mopW.h.root.visible; }
     // nothing may swell in front of the lens: a thrown thing he has passed is taken out as soon as it nears the camera
@@ -1229,13 +1224,15 @@ export function buildStory(game) {
     } else if (c === runC) { chef.mode = 'rage'; chef.script = null; if (runC.s > S2.uturn) { chef.h.root.position.set(80, 0, -27.5); } chef.update(dt, SPEED); for (const v of VEG) v.m.visible = false; }      // (once he is round the counter, the chef waits for him at the far end of the south aisle)
     crowd.update?.(dt, g);
     // ... and nobody standing beside the route may fill the side of the frame as the low lens passes: hidden for those frames
-    const run = play && c.type === 'run'; game.app.camera.getWorldDirection(camF); camF.y = 0; camF.normalize();
+    const run = play && c.type === 'run'; game.app.camera.getWorldDirection(camF); camF.y = 0; camF.normalize(); const cut = lensWas.distanceToSquared(camP) > 25; lensWas.copy(camP);
     for (const h of lensPeople) {
       if (h._film) continue;      // (in a scene of the film: he is where he is, the lens keeps clear of him - film/actor.js)
       // (near the lens and off to the side: a figure cut by the frame edge, towering over the rat)
       const p = h.root.position, vx = p.x - camP.x, vz = p.z - camP.z, al = vx * camF.x + vz * camF.z, lat = Math.abs(vx * camF.z - vz * camF.x);
       const hide = run && ((al > -6 && al < (h._lensAl || 22) && lat < 11.5 && !(h === chef.h && (c === runB || c === runA || chaos.owns(c))) && !(mopW && h === mopW.h && MM.on)) || (c === runC && runC.s < S2.t1 + 12 && (h === chef.h || h === dishW.h)));      // (the run to the door passes between them: they stay out of it)
-      if (hide && h.root.visible) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
+      // (and nobody is switched while we look at him: off only once he has left the picture - or would stand right before the lens; on again the same way, or with a cut)
+      if (hide === !!h._lensHid) continue; const seen = !cut && inView(g, p.x, p.z, 9), close = al > -2 && al < 7 && lat < 4;
+      if (hide && h.root.visible && (!seen || close)) { h.root.visible = false; h._lensHid = true; } else if (!hide && h._lensHid && !seen) { h.root.visible = !h._owner || h._owner.active; h._lensHid = false; }      // (a waiter whose trolley has gone stays gone)
     }
   };
   chaos = buildChaos(game, { chef, bowl, VEG, CAM, WIDE, lowCam, X_SHOCK, X_LAND: PA.at(sTable, {}).x, crowd, quietCrowd, dishW, runA , LESSON_PROPS, broom, climbCrate, k1Crates });
@@ -1246,7 +1243,7 @@ export function buildStory(game) {
     KH.push(wine); runA.hazards.push(wine);
   }
   clips.splice(3); clips.push(...chaos.clips);      // (opening, the tutorial, the kitchen, then the chaos)
-  const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1);
+  const lensPeople = [chef.h, cook.h, cookP.h, T1.w, T1b.w, T2.w, T3.w, ...crowd.workers.map((w) => w.h)], camF = V(0, 0, 1), lensWas = V();
 
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
@@ -1258,11 +1255,11 @@ export function buildStory(game) {
     restart(g) {
       // (round 3: while the iris is shut - nothing is switched in front of him: the tutorial's things are put away (a fresh run's
       // opening lays them out again), and the people who must not be about before the table are gone already - the mop man and his
-      // mop off for water, the porter back at the cooler door)
+      // mop off for water)
       LS.fromTut = false; for (const Ls of lessons) Ls.root.visible = false;
       if (mopW) { manOff(); mopW.away = true; mopW.h.root.visible = false; mopW.h._lensHid = false; if (mopW.prop) mopW.prop.visible = false; }
       CL.reset();
-      if (porter) { porter.hold = true; porter.h.root.visible = false; porter.h._lensHid = false; porter.state = 0; porter.wait = 0.95; porter.vel = 0; porter.h.root.position.set(-106, 0, -41.5); porter.h.root.rotation.set(0, -Math.PI / 2, 0); }
+      crowd.restart(); if (porter) { porter.h.root.visible = true; porter.h._lensHid = false; }
       for (const h of [...KH, ...lessons]) { h.reset(-999, g); h.active = false; } chaos.restart(g); bowl.position.copy(BOWL0); bowl.rotation.set(0, 0, 0); bowl.visible = true; for (const v of VEG) v.m.visible = false;
       chef.h.root.visible = true; chef.h._lensHid = false;      // (the bowl fling hides him from its lens: he is back at his pot)
     },

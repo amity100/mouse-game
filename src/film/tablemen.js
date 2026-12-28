@@ -77,7 +77,7 @@ export function buildTableMen(game, K) {
     if (S.kind === 'grab') { z -= 1.5 * bump(tti, T_GRIP - 0.3, T_REACH + 0.1, 0.25, 0.3); yaw = lerp(yaw, -2.25, bump(tti, 0.75, 1.62, 0.25, 0.25)); }
     else if (S.kind === 'bump') { z -= 1.4 * bump(tti, REL - 0.25, REL + 0.3, 0.25, 0.3); yaw = lerp(yaw, -2.2, bump(tti, REL - 0.3, REL + 0.35, 0.25, 0.25)); }
     else if (S.kind === 'crash') z += 1.5 * bump(tti, REL + 0.1, REL + 1.0, 0.3, 0.2) - 1.0 * bump(tti, REL - 0.14, REL + 0.08, 0.12, 0.12) + 4.6 * bump(tti, REL - 0.95, REL - 0.02, 0.3, 0.26);
-    out.x = lerp(XC, chefX(X_LAND + SP * u), go); out.z = ZC + Math.max(-0.35, lerp(z, 1.9, end)); out.yaw = lerp(yaw + 0.07 * n1(u * 0.8, 2) * go, -2.88, end); return out;
+    out.x = lerp(XC, chefX(X_LAND + SP * u), go); out.z = ZC + Math.max(-0.35, lerp(z, 1.9, end)); out.yaw = lerp(yaw + 0.07 * n1(u * 0.8, 2) * go, -2.88, end) - 1.16 * smooth((u - U_END - 0.3) / 0.55); return out;      // (and round after the bowl as it flies)
   };
   /** the table's edge is where the thing lies that he shoves at it: down beside it, and through */
   const shoving = (S, tti) => {
@@ -104,6 +104,8 @@ export function buildTableMen(game, K) {
       [Us + 0.74, () => g('argue_b2', 0.42, { mask: MASK_L, key: 'l' })], 
       [mad, () => { m.hush('l', 0.22); m.hush('r', 0.22); g(rage[0], rage[1], { fade: 0.2 }); feel(C, { rage: 0.95 }, 0.12); }], [Math.min(mad + 0.85, U_END - 1.0), () => { m.hush('g', 0.3); g('argue_a1', 10.05, { key: 'l', fade: 0.25 }); }],
       [U_END - 0.98, () => { for (const k of ['g', 'l', 'r']) m.hush(k, 0.2); rim(); slam = m.hit('slam_a', { target: RIM, time: U_END + 0.06 - C.u, side: 'R', aim: false, step: 0, fade: 0.22, look: false }); feel(C, { rage: 1, scream: 0.2 }, 0.15); }],
+      // gone: his hands fly to his head
+      [U_END + 0.4, () => { m.lookAt(rat, 1, { body: 0.4 }); g('argue_b1', 0.42, { fade: 0.2 }); feel(C, { surprise: 1, scream: 0.7 }, 0.1); }], [U_END + 1.35, () => { m.hush('g', 0.3); feel(C, 'rage', 0.2); }],
     ];
     if (S.kind === 'grab') P.push([M2 - T_REACH - 0.12, () => { m.hush('r', 0.22); m.lookAt(S.rest, 0.9, { body: 0.6 }); g('argue_b2', 0.52, { mask: MASK_L, key: 'l', speed: 0.3 }); }], [M2 - T_LIFT, () => { m.lookAt(rat, 1, { body: 0.5 }); feel(C, { rage: 0.7, fear: 0.3 }, 0.15); }], [M2 - T_COCK - 0.02, () => m.lean(0, 0.7)], [M2 - T_FOLLOW, () => m.lean(0, 0)]);
     else if (S.kind === 'bump') P.push([M2 - REL - 0.62, () => { m.hush('r', 0.2); m.lookAt(S.rest, 0.8, { body: 0.5 }); g('argue_b2', 0.52, { mask: MASK_L, key: 'l', speed: 0.3 }); }], [M2 - REL - 0.2, () => m.lean(-0.7, 0.3)], [M2 - REL + 0.08, () => { m.lookAt(rat, 1, { body: 0.5 }); feel(C, { rage: 0.7, fear: 0.3 }, 0.12); }], [M2 - REL + 0.3, () => m.lean(0, 0)]);
