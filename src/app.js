@@ -6,10 +6,13 @@ import { Input } from './engine/input.js';
 import { Particles } from './engine/particles.js';
 import * as TX from './engine/textures.js';
 import { buildEnvironment, LightRig } from './world/lighting.js';
-import { buildKitchen } from './world/kitchen.js';
+import { kitchenSteps } from './world/kitchen.js';
+import { storeroomSteps } from './look/storeroom.js';
+import { diningSteps } from './look/dining2.js';
+import { alleySteps } from './look/alley.js';
 import { Ambient } from './world/ambient.js';
 import { Mouse } from './world/mouse.js';
-import { UI } from './ui/ui.js';
+import { UI, T as STR } from './ui/ui.js';
 import { AudioSys } from './engine/audio.js';
 import { Models } from './engine/models.js';
 import { loadLight, useProbes } from './engine/lightfield.js';
@@ -26,7 +29,8 @@ import { warm } from './engine/warm.js';
 import { Game } from './game/game.js';
 import { LookDev } from './look/lookdev.js';
 
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+/** what was just written on the page (the bar) is really on the screen before the heavy work goes on */
+const nextFrame = () => new Promise((r) => (document.hidden ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0))));
 
 export class App {
   constructor() {
@@ -35,8 +39,17 @@ export class App {
     this.ui = document.getElementById('ui');
     this.bootBar = document.getElementById('bootbar');
     this.debug = this.params.has('shot') || this.params.has('debug');
+    const sub = document.getElementById('bootsub'); if (sub) sub.textContent = STR.sub;
   }
-  progress(p) { if (this.bootBar) this.bootBar.style.width = Math.round(p * 100) + '%'; }
+  /** the loading bar. Only its transform changes, gently: that goes on by itself while we are busy building (index.html). The shares are the time each part takes on a phone. */
+  progress(p) { if (this.bootBar) this.bootBar.style.transform = `translateX(${(Math.min(1, p) * 100 - 100).toFixed(1)}%)`; }
+  /** builds a place a slice at a time (its builder pauses n times), the bar going from a to b */
+  async slices(steps, a, b, n) {
+    let t = performance.now(), k = 0;
+    for (;;) { const r = steps.next(); if (r.done) { this.progress(b); return r.value; } k++; if (performance.now() - t > 90) { this.progress(a + (b - a) * Math.min(1, k / n)); await nextFrame(); t = performance.now(); } }
+  }
+  /** the loading screen goes: its picture is the title's own, so it only comes to life */
+  opened() { const b = document.getElementById('boot'); if (!b || b.dataset.off) return; b.dataset.off = 1; if (this.params.has('shot')) { b.style.display = 'none'; return; } b.classList.add('off'); setTimeout(() => { b.style.display = 'none'; }, 700); }
 
   async init() {
     const P = this.params;
@@ -47,7 +60,7 @@ export class App {
     if (P.has('samples')) { this.quality.s.samples = +P.get('samples'); this.gfx.configure({ samples: this.quality.s.samples }); }
     TX.setMaxAnisotropy(this.gfx.renderer.capabilities.getMaxAnisotropy());
     this.quality.resize();
-    this.progress(0.15); await nextFrame();
+    this.progress(0.1); await nextFrame();
     // the generated sound (ElevenLabs sprites, src/engine/audio.js): the small manifest now, the sprites from the moment the models
     // are in (downloaded and decoded while the set is built, so the first tap already has its voices and room; whenReady below)
     this.audio = new AudioSys(); if (!P.has('shot') && !P.has('look')) this.audio.manifest();
@@ -57,7 +70,7 @@ export class App {
     const pack = (n) => new URL(window['__' + n + 'Url'] || n + '.pack', document.baseURI).href, moves = MotionLibrary.load(pack('motion'));
     this.models = new Models(); await Promise.all([loadKit(pack('kit')), loadTown(new URL(window.__townUrl || 'town/*.webp', document.baseURI).href), ...['models', 'rat', 'cast'].map((n) => this.models.load(pack(n)))]); await lit; await painted; this.motion = await moves; useProbes('kitchen');
     this.diary?.mark('files');
-    this.progress(0.25); await nextFrame();
+    this.progress(0.17); await nextFrame();
 
     const scene = this.scene = new THREE.Scene();
     if (P.has('look')) {
@@ -75,11 +88,11 @@ export class App {
     scene.environment = buildEnvironment(this.gfx.renderer, !P.has('oldset'));
     scene.environmentIntensity = 1.0;
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.4, 420);
-    this.progress(0.3); await nextFrame();
+    this.progress(0.2); await nextFrame();
 
     this.lights = new LightRig(scene, this.quality.shadowSize); this.gfx.mirror = new Mirror(this.gfx.renderer, this.gfx.floatOK); this.quality.mirror(); this.gfx.mirror.setSize(this.gfx.w, this.gfx.h);
     this.lights.camera = this.camera; const all = {}; this.quality.onChange = (what, few) => { if (what === 'people') { if (few) { Object.assign(all, { k: LENS.k, most: LENS.most, some: LENS.some }); LENS.k = 0.75; LENS.most = Math.min(LENS.most, 3); LENS.some = Math.min(LENS.some, 7); } else Object.assign(LENS, all); } };
-    this.kitchen = buildKitchen();
+    this.kitchen = await this.slices(kitchenSteps(), 0.2, 0.36, 13);
     scene.add(this.kitchen.root);
     const M = this.kitchen.mood;
     if (M) {            // the new look: the set brings its mood (sun, fill, haze, grade, how the characters' facets are painted)
@@ -89,7 +102,7 @@ export class App {
       Object.assign(this.gfx.look, M.grade);
       if (this.debug) console.log('SET ' + JSON.stringify(this.kitchen.stats));
     }
-    this.progress(0.4); await nextFrame();
+    await nextFrame();
 
     this.particles = new Particles(800);
     this.particles.scale = this.quality.particleScale;
@@ -98,12 +111,16 @@ export class App {
     this.input = new Input(document.body);
     this.uiLayer = new UI(this.ui);
     this.focus = new THREE.Vector3(0, 0, -40);
-    this.progress(0.45); await nextFrame();
-    if (!P.has('nogame')) this.game = new Game(this);
+    if (!P.has('nogame')) {
+      // the other places, one after the other; then the game itself, which takes them as they stand
+      const at = { app: this, scene }; this.early = {};
+      if (!P.has('oldgame')) { this.early.storeroom = await this.slices(storeroomSteps(), 0.36, 0.4, 7); this.early.dining = await this.slices(diningSteps(at, {}), 0.4, 0.52, 13); this.early.alley = await this.slices(alleySteps(at), 0.52, 0.63, 8); }
+      await nextFrame(); this.game = new Game(this); this.early = null;
+    }
     // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
     scene.traverse((o) => { if (o.isMesh && !o.userData.set && !o.userData.floor && o.material?.isMeshStandardMaterial && !o.material.transparent) o.layers.enable(MIRROR_LAYER); });
     this.diary?.mark('built');
-    this.progress(0.6); await nextFrame();
+    this.progress(0.7); await nextFrame();
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
@@ -173,7 +190,7 @@ export class App {
   }
   /** everything the run will show is drawn once now, so that no room makes the game stop when it opens; then the device is measured (engine/warm.js, engine/quality.js) */
   async ready() {
-    this.warmed = await warm({ gfx: this.gfx, scene: this.scene, camera: this.camera, people: HUMANS, fine: this.quality.tier !== 'low', grades: ['golden', 'candle', 'moon'] }, (p) => this.progress(0.6 + 0.35 * p)).catch((e) => { console.warn('warm: ' + (e.stack || e)); return null; });
+    this.warmed = await warm({ gfx: this.gfx, scene: this.scene, camera: this.camera, people: HUMANS, fine: this.quality.tier !== 'low', grades: ['golden', 'candle', 'moon'] }, (p) => this.progress(0.7 + 0.26 * p)).catch((e) => { console.warn('warm: ' + (e.stack || e)); return null; });
     this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.diary?.curious && this.quality.touch) { this.quality.profile(this); this.diary.curious = false; } if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
   }
   async start() {
@@ -198,11 +215,11 @@ export class App {
     const g0 = this.game, playable = g0 && !['shot', 'sim', 'clip', 'cam', 'mouse', 'human', 'sculpt'].some((k) => P.has(k));
     if (playable) { this.title(); if (!P.has('cold')) await this.ready(); this.diary?.mark('drawn'); }
     if (playable && this.audio?.whenReady) {
-      let on = true; const bar = () => { if (on) { this.progress(0.95 + 0.05 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
+      let on = true; const bar = () => { if (on) { this.progress(0.96 + 0.04 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
       await this.audio.whenReady(); on = false; this.progress(1);
       if (this.debug) console.log('AUDIO GATE ' + JSON.stringify(this.audio.gate));
     }
-    document.getElementById('boot').style.display = 'none';
+    this.opened();
     this.diary?.mark('title'); this.diary?.write('title');
     if (P.has('studio')) {
       // a bare photo studio for judging a character's form: grey backdrop, grey floor, the same key / fill / rim lights

@@ -44,7 +44,7 @@ const thing = (fn, mat = VFACET) => { const b = new FacetBuilder(); fn(b); const
 export function buildAlley(game, X = {}) {
   const scene = game.scene, mouse = game.mouse, dir = game.director, app = game.app, SP = X.speed ?? 17, CAM = X.cam || {};
   const au = () => game.audio;
-  const SET = buildAlleySet(game);
+  const SET = game.app.early?.alley || buildAlleySet(game);
   const root = new THREE.Group(); root.name = 'alleyPlay'; root.visible = false; scene.add(root);
   const P = (x, z, r = 0) => ({ x: OX + x, z: OZ + z, r });
   const Q = (x, y, z, o = {}) => ({ x: OX + x, y: OY + y, z: OZ + z, ...o });

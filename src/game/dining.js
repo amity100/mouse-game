@@ -36,7 +36,7 @@ const PI = Math.PI, _f = {}, _g = {}, _v = V(), _v2 = V();
 export function buildDining(game, X = {}) {
   const app = game.app, scene = game.scene, mouse = game.mouse, dir = game.director, models = app.models, SP = X.speed ?? 17, CAM = X.cam, SP_B = 9.2;      // (v39: under the table a little slower - she is after him for longer)
   const sideRng = X.sideRng || ((g, salt) => mulberry32(salt * 7919 + 1));
-  const SET = buildDiningSet(game, {}), AN = SET.anchors, LT = PLAN.long, camP = app.camera.position;
+  const SET = game.app.early?.dining || buildDiningSet(game, {}), AN = SET.anchors, LT = PLAN.long, camP = app.camera.position;
   const PATH = new Path(ROUTE), sAt = (x, z) => PATH.nearest(x, z);
   /** a point beside his way: s along it, lat across it (+ = his right) */
   const W = (s, lat, out = V()) => { const f = PATH.at(s, _g); return out.set(f.x + f.rx * lat, 0, f.z + f.rz * lat); };

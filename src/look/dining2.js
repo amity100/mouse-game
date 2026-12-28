@@ -37,6 +37,7 @@ import { FACET_LOOK } from '../engine/charmat.js';
 import { houseOpposite } from './frontage.js';
 import { buildDiners } from './diners2.js';
 import { MOOD } from './set.js';
+import { run } from '../engine/util.js';
 import { ST } from './storeroom.js';
 
 const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
@@ -159,7 +160,9 @@ export function clocheTray() {
  * Returns { root, update(dt, cam), reset(), enter(), leave(), setLodTier(tier), anchors, mood, stats, meshes, people }.
  * Built INVISIBLE and inert: call enter() when the lens comes through the gap, leave() to hand the game's systems back.
  */
-export function buildDiningSet(game, X = {}) {
+/** (a slice at a time: see look/set.js) */
+export const buildDiningSet = (game, X) => run(diningSteps(game, X));
+export function* diningSteps(game, X = {}) {
   const app = game.app, scene = game.scene, M = GOLD, rd = rng(1907);
   if (X.gap?.x !== undefined && Math.abs(X.gap.x - GAP.x) > 0.01) { if (Math.abs(X.gap.x - ST.gap.x) > 6) console.warn('dining2: the hall is dressed for a gap near x ' + ST.gap.x); GAP.x = X.gap.x; ROUTE[0].x = ROUTE[1].x = GAP.x; }
   const sh = new FB(301), fl = new FB(302), sm = new FB(304), fo = new FB(305), cl = new FB(306), fu = Array.from({ length: NBAND }, (_, i) => new FB(311 + i)), tb = Array.from({ length: NBAND }, (_, i) => new FB(321 + i));      // shell, wet floor, small dressing, foliage, cloth; per band: furniture (cast), the tables' cloths and settings
@@ -181,6 +184,7 @@ export function buildDiningSet(game, X = {}) {
   const FA = { rects: [[DOOR.uc - 160, Z1 + 6.3, DOOR.uc + 160, Z1 + 78]], y: -0.06, place: 'dining', map: 0, kind: 'sett', pal: [0x3a3640, 0x2e2b36, 0x4a4248, 0x37323c], joint: 0x15131a, vary: 0.4, tilt: 1, polish: 0.95, wet: 0.9, name: 'd2alleyFloor' };      // the alley outside the door
   fl.add(GEO.cbox(DOOR.hw * 2 + 2, 0.5, 6.5, 0.2), { pos: [DOOR.uc, 0.2, Z1 + 3.2], c: 0xb8987a, c2: 0xd0b090, r: 0.5, tone: 0.12 });      // a worn stone threshold
 
+  yield;
   // ------------------------------------------------------------------ walls: a base course of big stones, dressed stone above
   sh.face = IN;
   const north = (u, v, d) => [u, v, Z0 + d], south = (u, v, d) => [u, v, Z1 - d], west = (u, v, d) => [X0 + d, v, u], east = (u, v, d) => [X1 - d, v, u];
@@ -303,6 +307,7 @@ export function buildDiningSet(game, X = {}) {
     fairy((t) => { const q = PI * (-0.04 + 1.08 * t); return [DOOR.uc + Math.cos(q) * (DOOR.hw + 2.2), DOOR.vA + Math.sin(q) * (DOOR.hw + 2.2), Z1 - 3.4]; }, 22);
   }
 
+  yield;
   // ------------------------------------------------------------------ the arcade: stone arches on piers along x 52..60, the window aisle behind
   const wA = (u, v, d) => [ARC.x - ARC.hw - d, v, u], eA = (u, v, d) => [ARC.x + ARC.hw + d, v, u];
   { const keepA = (m) => (u, v) => !ARCS.some((a) => inArch(u, v, a, m));
@@ -341,6 +346,7 @@ export function buildDiningSet(game, X = {}) {
   for (const z of [PIERZ[0], PIERZ[2], PIERZ[4]]) banner(ARC.x, z - PD - 0.2, 28.6, 7, 17);      // on the arcade's piers, facing up the hall (his way)
   banner(DOOR.uc - DOOR.hw - 15, Z1 - 0.5, 50, 9, 21); banner(DOOR.uc + DOOR.hw + 15, Z1 - 0.5, 50, 9, 21);        // either side of the front door
 
+  yield;
   // ------------------------------------------------------------------ overhead: heavy timber beams on stone corbels, joists, dark boards
   sh.face = [20, 0, ZM];
   for (let z = Z0; z < Z1 - 0.1; z += 9) for (let x = X0; x < X1 - 0.1; x += 13.6) { const xb = Math.min(X1, x + 13.6), zb = Math.min(Z1, z + 9); sh.quad([x, CEIL, z], [xb, CEIL, z], [xb, CEIL, zb], [x, CEIL, zb], { c: BEAMS[(rd() * 4) | 0], r: 0.9, tone: 0.2, mat: 'wood', edge: 2 }); }
@@ -356,6 +362,7 @@ export function buildDiningSet(game, X = {}) {
   for (const [x, s] of [[X0, 1], [X1, -1]]) for (let z = Z0; z < Z1 - 0.1; z += 15) sh.add(GEO.cbox(2.6, 1.8, Math.min(15, Z1 - z) - 0.1, 0.3), { pos: [x + s * 1.1, WH - 0.4, z + Math.min(15, Z1 - z) / 2], c: STONE[(rd() * 5) | 0], r: 0.88, tone: 0.12, jit: 0.1 });
   sh.face = IN;
 
+  yield;
   // ------------------------------------------------------------------ lights: chandeliers, wall lanterns
   for (const [x, z, r, y] of CHAND) {
     const s = r / 6.8, big = Math.abs(x - AISLE) < 1; sm.put(big ? 'chandelier' : 'chandelierS', { pos: [x, y, z], rot: [0, x + z, 0], scale: s, seed: x + z }); sm.add(GEO.box(0.2, CEIL - y - 7.8 * s, 0.2), { pos: [x, (CEIL + y + 7.8 * s) / 2, z], c: 0x2a2024, mat: 'iron', tone: 0 });
@@ -375,6 +382,7 @@ export function buildDiningSet(game, X = {}) {
     practicals.push({ x: px + dx * 2, y: y - 1, z: pz + dz * 2, color: 0xffc890, intensity: 180, flicker: 0.1, keep: true, group: 'dining' });
   }
 
+  yield;
   // ------------------------------------------------------------------ the tables, the chairs, what is on them
   const T = DINE, tables = [];
   /** red velvet in walnut; h = heading (it faces the table) */
@@ -462,6 +470,7 @@ export function buildDiningSet(game, X = {}) {
     candleAt(x - 1.6, 9.95, z + 4.6, 1); OCC.push([x, z - 5, 5], [x, z + 5, 5]); props.station = { x, z, w: 5.6, d: 17 };
   }
 
+  yield;
   // ------------------------------------------------------------------ by the hole: the barrel (his left), the fallen cheese board (his right), a crate, potted lemon trees
   { const bx = GAP.x + 11.5, bz = Z0 + 19, BS = 0.6, b = fu[0];                     // a wine barrel (a small one, 0.7 m) by the open first bay, the couple's table behind it
     b.put('barrel', { pos: [bx, 0, bz], rot: [0, 1.1, 0], scale: BS, seed: 1 });
@@ -488,9 +497,11 @@ export function buildDiningSet(game, X = {}) {
   // a sideboard by the north wall, west of the service door (seen when the lens looks back)
   { const x = -30, z = Z0 + 3.5; fu[0].put('dresser', { pos: [x, 0, z], scale: [20 / 17, 1.01, 1.05], seed: 14 }); plates(sm, x - 6, 10, z, 8, 1.9); plates(sm, x - 2, 10, z + 0.3, 4, 1.9); bottleAt(sm, x + 1.4, 10, z - 0.6, 0); bottleAt(sm, x + 2.6, 10, z + 0.5, 1); candleAt(x + 6, 10, z, 3); OCC.push([x, z, 9]); props.sideboard = { x, z, w: 20, d: 6 }; }
 
+  yield;
   // ------------------------------------------------------------------ the haze: a few large faint warm glows in the air down the hall
   for (const [x, y, z, s, k] of [[AISLE - 6, 34, 400, 70, 0.03], [AISLE - 10, 30, 490, 80, 0.035], [AISLE, 26, 340, 50, 0.022]]) rays.glow([x, y, z], s, lin(0xffb070), k);
 
+  yield;
   // ------------------------------------------------------------------ bake + assemble
   bake.push({ p: [20, 40, 430], c: warm, k: 0.28, rad: 140 }, { p: [AISLE, 12, 380], c: warm, k: 0.16, rad: 80 }, { p: [72, 14, 430], c: sky, k: 0.18, rad: 90 });
   const shade = makeShade(bake, M, OCC);
@@ -520,6 +531,7 @@ export function buildDiningSet(game, X = {}) {
     { a: [LUNE.uc + LUNE.hw + 2, LUNE.sill - 1, Z1 + 5.9], b: [LUNE.uc - LUNE.hw - 2, LUNE.sill - 1, Z1 + 5.9], h: 22, th: 37, lo: LUNE.sill - 13, at: 0.56 },
     ...FARWIN.map((w, i) => ({ a: [w.uc + w.hw + 2, w.sill - 4, Z1 + 5.9], b: [w.uc - w.hw - 2, w.sill - 4, Z1 + 5.9], h: 46, th: 45, lo: w.sill - 4, at: [0.56, 0.04, 0.63][i] })),      // (right behind the great windows of the far wall)
 ], 'night'); skyM.name = 'd2sky'; root.add(mirrored(skyM)); root.add(paintings(pics)); Object.assign(ROOM, RM);
+  yield;
   // ------------------------------------------------------------------ THE ALLEY OUTSIDE THE DOOR: what he will run out into (src/look/alley.js has the real one). The red house opposite,
   // its lantern, a lit kitchen window with green shutters, the red-and-white awning, the pipes on the wall, wet setts, washing overhead
   const street = { facadeZ: Z1 + 76, people: [], lamps: [] };
@@ -532,6 +544,7 @@ export function buildDiningSet(game, X = {}) {
   rays.mesh.name = 'd2rays';
   scene.add(root);
 
+  yield;
   // ------------------------------------------------------------------ what moves (the game's: src/game/dining.js): each a mesh of its own, built in place (its light comes from the probes) and then given its own origin
   let dynN = 0;
   /** fn(b): build with an FB at world (x, z) turned h -> a Mesh whose origin is (x, 0, z) / heading h */
@@ -568,13 +581,16 @@ export function buildDiningSet(game, X = {}) {
     tray: (x, y, z) => dynOf((b) => { b.put('tray', { pos: [x, y, z], seed: 8 }); }, x, z, 0, { y, name: 'd2tray' }),
   };
 
+  yield;
   // ------------------------------------------------------------------ the anchors (the plan the game script builds on)
   const anchors = makeAnchors(tables, props, sunFloor);
   anchors.plan = { ...PLAN }; anchors.street = street;
 
+  yield;
   // ------------------------------------------------------------------ the people (placeholders from the existing cast; see diners2.js)
   const people = X.diners === false || !app.models ? null : buildDiners(game, anchors, { DINE, root, clocheTray, band, nb: NBAND });
 
+  yield;
   // ------------------------------------------------------------------ reflections: the hall itself, captured once at build (what the wet floor, the gilt and the metal mirror)
   let env = null;
   if (app.gfx?.renderer) {

@@ -1,5 +1,5 @@
-#ui { font-family: 'Bangers', 'Rubik', system-ui, sans-serif; color: #fff; }
-#ui.he { font-family: 'Rubik', 'Bangers', system-ui, sans-serif; }
+#ui, #boot { font-family: 'Bangers', 'Rubik', system-ui, sans-serif; color: #fff; }
+#ui.he, #boot.he { font-family: 'Rubik', 'Bangers', system-ui, sans-serif; }
 #ui button { font: inherit; pointer-events: auto; cursor: pointer; border: 0; }
 
 /* cinematic bars */

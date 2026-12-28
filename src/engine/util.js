@@ -88,3 +88,5 @@ export class Spring {
   kick(v) { this.v += v; }
   snap(x) { this.x = x; this.target = x; this.v = 0; }
 }
+/** a builder that pauses between its parts (a generator), all in one go */
+export const run = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };

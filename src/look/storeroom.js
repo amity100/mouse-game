@@ -21,6 +21,7 @@ import { makeFloor, floorStandIn, mirrored } from './floor.js';
 import { thrifty } from './proxy.js';
 import { OVEN, ovenWin } from './facet.js';
 import { MOOD } from './set.js';
+import { run } from '../engine/util.js';
 import { flour as dust } from './feet.js';
 
 /** the room's plan, shared with the game script (src/game/storeroom.js) and the layout tool */
@@ -57,7 +58,9 @@ function makeShade(bake, M) {
   };
 }
 
-export function buildStoreroomSet(M = MOOD) {
+/** (a slice at a time: see look/set.js) */
+export const buildStoreroomSet = (M) => run(storeroomSteps(M));
+export function* storeroomSteps(M = MOOD) {
   const rd = rng(77), bake = [], wet = [], practicals = [], little = [];          // (little: lanterns and candles, for their streaks in the floor)
   const sh = new FB(11), nf = new FB(12), wf = new FB(14);          // shell (no shadow), the middle's things (cast), floor (wet), the walls' dressing (cast)
   const ground = { ys: [0], list: [] }; nf.ground = wf.ground = ground;
@@ -70,6 +73,7 @@ export function buildStoreroomSet(M = MOOD) {
   const FT = { rects: [[X0, Z0, X1, Z1]], y: 0, place: 'kitchen', map: 1, tile: 3.1667, org: [ST.cx - 1.5833, 140], clay: [1.15, 1.7, 2.3, 1.1], pal: [0x985440, 0x82483a, 0xa8644a, 0x6a3c34], joint: 0x281713, vary: 0.36, tilt: 1.1, polish: 0.92, wet: 0.5, deep: 0.56, mirror: 1.75, name: 'storeFloor' };
   { const n = (a, b) => { let k = 0; for (let x = a; x < b - 0.05; x += 6.5) k++; return k; }; for (let i = 9 * (n(D.x0 - 3, D.x1 + 3) * n(140, Z1) + (n(X0, D.x0 - 3) + n(D.x1 + 3, X1)) * n(Z0, Z1)); i > 0; i--) rd(); }     // (the dressing keeps its random numbers)
 
+  yield;
   // ------------------------------------------------------------------ walls: a stone base course, warm plaster above (the kitchen's palette)
   oven('storeroom', 'spill', [ST.cx, 24, Z0 + 3], 1, { r: 2 });          // (what falls in from the lit passage behind him)
   const C = [ST.cx, 10, (Z0 + Z1) / 2];
@@ -100,6 +104,7 @@ export function buildStoreroomSet(M = MOOD) {
   sh.quad([D.x0, D.h, 137.4], [D.x1, D.h, 137.4], [D.x1, D.h, Z0 + 0.4], [D.x0, D.h, Z0 + 0.4], { c: 0x3a2a20, tone: 0.1, face: [ST.cx, 0, 138] });
   nf.add(GEO.cbox(D.x1 - D.x0 + 6, 2.6, 2.0, 0.4), { pos: [ST.cx, D.h + 1.3, Z0 + 1.0], c: WOOD_D, c2: WOOD, r: 0.85, tone: 0.2, jit: 0.15, mat: 'wood', edge: 2 });
 
+  yield;
   // ------------------------------------------------------------------ THE GAP: a patch of old boards nailed over the foot of the wall,
   // weathered, one of them split and pushed in at the bottom - a dark ragged slot a rat can get through. Nothing points to it.
   {
@@ -120,12 +125,14 @@ export function buildStoreroomSet(M = MOOD) {
   }
   function crateAt(b, x, y, z, w, h, d, ry = 0) { crate(b, x, y, z, w, h, d, ry, w > 5 && y > 1 ? undefined : null); }
 
+  yield;
   // ------------------------------------------------------------------ overhead: dark boards on heavy joists (across the room)
   sh.face = [ST.cx, 0, C[2]];
   for (let z = Z0; z < Z1 - 0.1; z += 6.4) for (let i = 0; i < 9; i++) { const xa = X0 + i * 8, xb = Math.min(X1, xa + 8); sh.quad([xa, H, z], [xb, H, z], [xb, H, Math.min(Z1, z + 6.4)], [xa, H, Math.min(Z1, z + 6.4)], { c: [0x4a3222, 0x54351f, 0x40291c, 0x5c3a24][(rd() * 4) | 0], r: 0.9, tone: 0.2, mat: 'wood' }); }
   for (let z = Z0 + 8; z < Z1 - 4; z += 16) sh.add(GEO.cbox(X1 - X0, 3.0, 2.4, 0.4), { pos: [ST.cx, H - 1.6, z], rot: [0, 0, 0.01 * Math.sin(z)], c: WOOD_D, c2: 0x6a4428, r: 0.85, tone: 0.22, jit: 0.2, mat: 'wood', edge: 2 });
   sh.face = C;
 
+  yield;
   // ------------------------------------------------------------------ stores (against the walls: `walls`)
   const flour = (b, x, y, z, s = 1, ry = 0) => sack(b, x, y, z, s, ry, true);
   const wheel = (b, x, y, z, r = 2.2, h = 1.4) => b.put('cheesewheel', { pos: [x, y, z], rot: [0, x * 3 + y, 0], scale: [r / 3, h / 2, r / 3], seed: y });
@@ -173,6 +180,7 @@ export function buildStoreroomSet(M = MOOD) {
     wf.add(GEO.cbox(4.6, 0.5, 14, 0.1), { pos: [X0 + 3.5, 2.6, T], c: WOOD_D, c2: WOOD, r: 0.8, tone: 0.16, jit: 0.06, mat: 'wood', edge: 2 });
     wf.add(GEO.ico(1, 2), { pos: [X0 + 3.6, 10.6, T], scale: [2.0, 0.8, 1.8], c: 0xe2d2b6, r: 0.9, tone: 0.12, mat: 'plain' }); wf.push([X0 + 3.8, 10.0, T + 2.6]); dust(wf, 1.9, 3.2, 60, 78); wf.pop(); wf.put('basket', { pos: [X0 + 3.4, 10, T - 4.4], scale: 0.7, seed: 3 }); wf.put('loaf', { pos: [X0 + 3.4, 10.6, T - 4.6], rot: [0, 0.8, 0], scale: 0.7, seed: 4 }); wf.put('loaf', { pos: [X0 + 3.0, 11.3, T - 3.8], rot: [0.2, 2.1, 0], scale: 0.66, seed: 5 });
     wf.put('jug', { pos: [X0 + 4.4, 10, T + 6.2], rot: [0, 2.2, 0], scale: 0.8, seed: 6 }); wf.put('crock', { pos: [X0 + 3.2, 2.85, T - 4], scale: 1.2, seed: 7 }); wf.put('casserole', { pos: [X0 + 3.6, 2.85, T + 2.4], rot: [0, 0.4, 0], scale: 0.85, seed: 8 }); wf.put('stool', { pos: [X0 + 10.2, 0, T + 1.5], rot: [0, 0.5, 0], seed: 9 }); }
+  yield;
   // ------------------------------------------------------------------ THE STOCK: what came in this week and is not put away yet, before the shelves. (Never nearer to the middle than x 43 and 81: the men run there. An rng of its own: everything else stays where it is)
   {
     const q = rng(515), turn = () => q() * 6.28, put = (n, x, z, k = 1, o = {}) => wf.put(n, { pos: [x, o.y || 0, z], rot: [o.rx || 0, o.ry ?? turn(), o.rz || 0], scale: k, seed: x * 3 + z });
@@ -212,6 +220,7 @@ export function buildStoreroomSet(M = MOOD) {
   for (let z = Z0 + 10; z < Z1 - 6; z += 7.5) { hang(X0 + 7 + (rd() - 0.5) * 1.5, z, (rd() * 3) | 0); hang(X1 - 7 + (rd() - 0.5) * 1.5, z + 3, (rd() * 3) | 0); }
   for (const x of [X0 + 7, X1 - 7]) wf.add(GEO.box(0.4, 0.4, Z1 - Z0 - 12), { pos: [x, H - 3.2, (Z0 + Z1) / 2], ...IRON });
 
+  yield;
   // ------------------------------------------------------------------ the light: three warm pendant lamps, the low sun through the window
   for (const [li, [x, y, z]] of ST.lamps.entries()) {
     pendant(nf, x, y, z, H);
@@ -238,6 +247,7 @@ export function buildStoreroomSet(M = MOOD) {
   }
 
   Object.assign(ROOM, RM);
+  yield;
   // ------------------------------------------------------------------ assemble
   const shade = makeShade(bake, M);
   const mat = makeFacetMaterial(), S = 'storeroom';

@@ -7,12 +7,14 @@ import { L } from './layout.js';
 import * as PR from './props.js';
 import { STATIONS } from './crowd.js';
 import { dressTrattoria } from './kitDress.js';
-import { buildSet } from '../look/set.js';
+import { buildSet, setSteps } from '../look/set.js';
 const { C } = PR;
 const PI = Math.PI, H = PI / 2;
 
 /** the set of the game: the faceted kitchen + corridor of the new look (src/look/set.js). ?oldset keeps the previous realistic kitchen reachable for comparison. */
 export function buildKitchen() { return new URLSearchParams(location.search).has('oldset') ? buildKitchenOld() : buildSet(); }
+/** the same, a slice at a time (the loading bar moves in between) */
+export function* kitchenSteps() { return new URLSearchParams(location.search).has('oldset') ? buildKitchenOld() : yield* setSteps(); }
 
 function buildKitchenOld() {
   const root = new THREE.Group(); root.name = 'kitchen';

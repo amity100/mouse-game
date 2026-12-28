@@ -174,7 +174,7 @@ export function buildStoreroom(game, X) {
   { const a = PR_.at(0, _f); console.assert(Math.abs(a.x - f0.x) < 0.05 && Math.abs(a.z - f0.z) < 0.05 && Math.abs(a.heading - f0.heading) < 0.01, 'storeroom: the route must start at the traffic end pose'); }
 
   // ================================================================== the set
-  const SET = buildStoreroomSet(); scene.add(SET.root); SET.root.visible = false;
+  const SET = game.app.early?.storeroom || buildStoreroomSet(); scene.add(SET.root); SET.root.visible = false;
   for (const p of SET.practicals) game.app.lights?.practicals.push({ ...p, color: new THREE.Color(p.color), base: p.intensity, seed: Math.random() * 100, next: 99 });
   // (THE FACES: the pendant lamps are straight overhead - under them a brow shades the whole face. The warm floor throws light
   // back up: a soft bounce from well under the floor (far from every hand and face: nothing near it burns out; the floor

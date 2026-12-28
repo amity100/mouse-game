@@ -1,7 +1,7 @@
 // video.cjs <out.mp4> [fromSec=0] [toSec=30] [fps=30] [extraQuery] [holdSec=0] : (holdSec: keep filming the end card that long)
 // play the film on the autopilot at true pacing,
 // skip ahead to fromSec without rendering, then capture every frame until toSec and encode a phone-shaped mp4 (no sound:
-// audio needs a real tap and speakers). Same conditions as film.cjs (portrait 412x915, q=high). Run from the repo root.
+// audio needs a real tap and speakers). DPR=1.7 in the environment: a sharper picture. Same conditions as film.cjs (portrait 412x915, q=high). Run from the repo root.
 const { chromium } = require('playwright');
 const http = require('node:http'); const fs = require('node:fs'); const path = require('node:path'); const { execFileSync } = require('node:child_process');
 (async () => {
@@ -14,9 +14,9 @@ const http = require('node:http'); const fs = require('node:fs'); const path = r
   const server = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
   await new Promise((r) => server.listen(0, r));
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage();
+  const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
   p.on('pageerror', (e) => console.log('pageerror: ' + (e.stack || e.message).slice(0, 400)));
-  await p.goto(`http://localhost:${server.address().port}/?shot=1&q=high&pr=1${extra}`);
+  await p.goto(`http://localhost:${server.address().port}/?shot=1&q=high&pr=${process.env.DPR || 1}${extra}`);
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
   await p.evaluate(() => window.__app.game.startRun(false));
   // skip ahead without rendering (the autopilot plays; the world, particles and lights keep stepping)

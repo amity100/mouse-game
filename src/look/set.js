@@ -17,6 +17,7 @@ import { feet } from './feet.js';
 import { thrifty } from './proxy.js';
 import { OVEN as BAKE, ovenWin } from './facet.js';
 import { L } from '../world/layout.js';
+import { run } from '../engine/util.js';
 
 const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
 const R = L.room, A = L.A, BC = L.B, PS = L.pass, K = L.corr, HOT = L.hot;
@@ -101,7 +102,9 @@ function makeShade(bake, M) {
   };
 }
 
-export function buildSet(M = MOOD) {
+/** (every place is built a slice at a time: the generator pauses between its parts, so that the loading bar can move; engine/util.js run() does it in one go) */
+export const buildSet = (M) => run(setSteps(M));
+export function* setSteps(M = MOOD) {
   const rd = rng(31), fx = { flames: [], shafts: [], steam: [], practicals: [], mood: M }, bake = [], wet = [], fires = [];
   const sh = new FB(1), big = new FB(2), sm = new FB(3), fo = new FB(4), cl = new FB(5, true), co = new FB(7), cb = new FB(8), lp = new FB(9);     // shell, big furniture (throws shadows), small dressing, foliage, cloth, wet floor, corridor shell + dressing, corridor furniture
   const ground = { ys: [0], list: [] }, groundC = { ys: [0], list: [] }; sm.ground = big.ground = ground; co.ground = cb.ground = groundC;
@@ -155,11 +158,13 @@ export function buildSet(M = MOOD) {
     fx.practicals.push({ x, y: y + 3.5, z: z + (o.dz ?? 2), color: 0xff8c3a, intensity: o.pk ?? 520, flicker: 0.3, keep: true, flare: o.flare });
   };
 
+  yield;
   // ------------------------------------------------------------------ floors: wet terracotta in the kitchen, cool stone flags in the corridor
   const solidAt = (x, z) => OCC.some((o, i) => i < 5 && x > o[0] && x < o[1] && z > o[2] && z < o[3]);
   const FT = { rects: [[R.x0, R.z0, R.x1, R.z1], [K.x0, R.z1, K.x1, K.z1 + 2]], y: 0, place: 'kitchen', map: 0, tile: 3.1667, org: [L.corrX - 1.5833, L.aisleN - 1.5833], clay: [1.2, 1.75, 2.3, 1.1], bend: 0.3, pal: FLOOR_K, joint: 0x2c1812, vary: 0.34, tilt: 1, polish: 0.92, wet: 0.5, deep: 0.76, mirror: 1.6, name: 'floor' };
   { const n = (a, b, s) => { let k = 0; for (let x = a; x < b - 0.05; x += s) k++; return k; }; for (let i = 9 * (n(R.x0, R.x1, 4) * n(R.z0, R.z1, 4) + n(K.x0, K.x1, 5.2) * n(R.z1, K.z1 + 2, 5.2)); i > 0; i--) rd(); }     // (...and the rest of the set is dressed exactly as before)
 
+  yield;
   // ------------------------------------------------------------------ walls: a stone base course, dressed stone above (warm grey / beige: the light brings the colour), arched openings
   const IN = [-12, 22, -28]; sh.face = IN;
   const north = (u, v, d) => [u, v, R.z0 + d], south = (u, v, d) => [u, v, R.z1 - d], west = (u, v, d) => [R.x0 + d, v, u], east = (u, v, d) => [R.x1 - d, v, u];
@@ -200,6 +205,7 @@ export function buildSet(M = MOOD) {
   { const S = M.sun, sl = Math.hypot(S[0], S[1], S[2]), T = [-S[0] / sl, -S[1] / sl, -S[2] / sl];
     WWIN.forEach((w, i) => { for (let j = 0; j < 2; j++) { const y0 = w.sill + 7 + j * 13, len = y0 / -T[1] * 0.96; rays.ray([R.x0 + 0.5, y0, w.uc + (j ? 2.2 : -2.2)], T.map((c, k) => (c + (k === 1 ? (j - 0.5) * 0.05 : 0)) * len), 4.2, 8.5 + j * 2, M.rayCol, M.rayK * (1.25 - 0.35 * j) * (i % 2 ? 0.85 : 1), true); } }); }
 
+  yield;
   // ------------------------------------------------------------------ overhead: timber beams, shallow plastered vaults between them
   sh.face = [-12, 0, -28];
   for (let i = 0; i < BAYS.length - 1; i++) for (let s = 0; s < 10; s++) {      // old boards, their joints staggered; above them it is dark (nothing shines through a gap)
@@ -213,6 +219,7 @@ export function buildSet(M = MOOD) {
   }
   sh.face = IN;
 
+  yield;
   // ------------------------------------------------------------------ the service room behind the pass: a warm glow, a few silhouettes
   for (let i = 0; i < 10; i++) {
     const x = R.x0 + i * 15.8;
@@ -225,6 +232,7 @@ export function buildSet(M = MOOD) {
   for (const x of [-80, -30, 15]) oven('kitchen', 'room', [x, 27, 44], 1, { r: 3 });
   bake.push({ p: [-30, 20, 42], c: warm, k: 0.55, rad: 30 }, { p: [-80, 20, 42], c: warm, k: 0.45, rad: 30 }, { p: [15, 20, 42], c: warm, k: 0.45, rad: 30 });
   
+  yield;
   // ------------------------------------------------------------------ the range line on the north wall (the cooks stand at z = -64.5)
   const HZ0 = HOT.z0, HZ1 = HOT.z1, HC = (HZ0 + HZ1) / 2, T = HOT.top, STOVES = [0, 2, 3, 5, 6, 8, 10], FLAME = [2, 5, 8, 10];
   for (let i = 0; i < 11; i++) {
@@ -272,6 +280,7 @@ export function buildSet(M = MOOD) {
   for (let x = hx0 + 2; x < hx1 - 2; x += 3.3) { const k = rd(), xx = x + (rd() - 0.5) * 0.8; if (k < 0.45) pan(sm, xx, 29.7, LZ - 0.4, 1.3 + rd() * 0.5, (Math.sin(xx * 9.7) > 0 ? -0.75 : 0.75) + (rd() - 0.5) * 0.9, 2.0 + rd()); else if (k < 0.65) ladle(sm, xx, 29.7, LZ - 0.4); else if (k < 0.8) braid(sm, xx, 29.7, LZ - 0.4, 5); else if (k < 0.92) chilli(sm, xx, 29.7, LZ - 0.4, 10); }
   bake.push({ p: [-30, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [10, 24, HC + 3], c: warm, k: 0.5, rad: 22 }, { p: [50, 24, HC + 3], c: warm, k: 0.5, rad: 22 });
 
+  yield;
   // ------------------------------------------------------------------ the long prep table: pale stone top (the runway), teal frame, a loaded lower shelf
   { // planks along the table; every plank is a chain of short boxes, so that the lamps' pools show on it
     for (let i = 0; i < 60; i++) rd(); big.boards(A.x0 - 0.3, A.x1 + 0.3, A.z0 - 0.3, A.z1 + 0.3, A.top, { pal: BLOCK, rows: 7, rd: rng(6021), cuts: 4, th: 1.3, r: 0.38 });
@@ -300,6 +309,7 @@ export function buildSet(M = MOOD) {
   }
   for (const z of [L.tableZ - 4.7, L.tableZ + 4.7]) rail(-42, 54, 36.4, z, 4.2, true);          // (high and light: from the table camera they must not fill the top of the frame)
 
+  yield;
   // ------------------------------------------------------------------ the pasta counter: a teal cabinet with open plate shelves, pale stone top
   for (let i = 0; i < 36; i++) rd(); big.boards(BC.x0 - 0.6, BC.x1 + 0.6, BC.z0 - 0.6, BC.z1 + 0.6, BC.top, { pal: BLOCK, rows: 5, rd: rng(6022), cuts: 3, th: 1.4, r: 0.4 });
   for (let i = 0; i < 5; i++) big.add(GEO.box(20.8, 11, 6), { pos: [BC.x0 + 10.5 + i * 21, 6.4, (BC.z0 + BC.z1) / 2], c: 0x66493c, c2: 0x7a5848, tone: 0.12 });
@@ -321,6 +331,7 @@ export function buildSet(M = MOOD) {
   rail(-46, 42, 32.6, BC.z0 + 4);
   for (const [x, z, s, k] of [[BC.x0 + 14, BC.z0 - 0.6, -1, 'towel'], [BC.x0 + 47, BC.z0 - 0.6, -1, 'towelred'], [BC.x0 + 80, BC.z0 - 0.6, -1, 'towel'], [BC.x0 + 26, BC.z1 + 0.6, 1, 'towel'], [BC.x0 + 62, BC.z1 + 0.6, 1, 'towelred'], [BC.x0 + 92, BC.z1 + 0.6, 1, 'towel']]) towel(sm, x, BC.top, z, 0, s, k);
 
+  yield;
   // ------------------------------------------------------------------ the pass: a teal counter under the arcade, lamps in the arches
   slabs(big, PS.x0, PS.x1, PS.z0 - 0.4, PS.z1 + 2.4, PS.top, 1.1, 24, 2);
   { // its front, as the pictures have it: doors, drawers, open bays. (Its frame looks north: x runs the other way, from the counter's east end.)
@@ -347,6 +358,7 @@ export function buildSet(M = MOOD) {
   for (const [x, k] of [[-96, 'towel'], [-36, 'gingham'], [-2, 'towelred'], [34, 'towel']]) towel(sm, x, PS.top, PS.z0 - 0.4, 0, -1, k);
   for (const i of [2, 5, 8]) towel(sm, HOT.x0 + 9 + i * 12.2, 9.2, HZ1 + 1.0, 0, 1, i === 5 ? 'towelred' : 'towel', 0.8);
 
+  yield;
   // ------------------------------------------------------------------ east end: the dish counter under the windows, the brick oven, a dresser on the pier between them
   for (let i = 0; i < 4; i++) { big.add(GEO.cbox(11.4, 1.1, 9.95, 0.25), { pos: [82.4, 12.45, -29 + i * 10], c: STN[i], r: 0.5, tone: 0.1, jit: 0 }); big.add(GEO.cbox(10.2, 11.7, 9.9, 0.3), { pos: [82.9, 5.9, -29 + i * 10], ...tl(i) }); for (let k = 0; k < 4; k++) sm.add(GEO.cbox(0.5, 9.4, 2.3, 0.15), { pos: [77.6, 6.2, -32.7 + i * 10 + k * 2.47], ...tl(i + k + 1) }); }
   for (const z of [-26, -14]) sm.add(GEO.lathe([[0, 0], [2.6, 0], [3.4, 1.6], [3.6, 1.7]], 9), { pos: [82.5, 13, z], ...COPPER, jit: 0.08 });
@@ -397,6 +409,7 @@ export function buildSet(M = MOOD) {
     for (const z of [O.z1 + 3.5]) for (let i = 0; i < 5; i++) sm.add(GEO.cyl(0.9, 1.0, 6, 5), { pos: [84.5, 1 + ((i / 3) | 0) * 1.8, z + (i % 3) * 2.0 - 2 + ((i / 3) | 0)], rot: [0, 0, 1.57], c: 0x6a4a30, c2: 0x9a7448, tone: 0.25, jit: 0.1 });      // firewood
   }
 
+  yield;
   // ------------------------------------------------------------------ west end: the copper cauldron on its embers, barrels and sacks under the windows, the delivery corner
   {
     const C = CAUL; big.push([C.x, 0, C.z], null, C.k); sm.push([C.x, 0, C.z], null, C.k);
@@ -438,6 +451,7 @@ export function buildSet(M = MOOD) {
     crate(big, -108.2, 0, -60.4, 6, 3.6, 5.6, 0.06, null); basket(sm, -108.2, 3.6, -60.4, 0.95); basilPot(sm, fo, -108.6, 0, -55.4, 1.0, rd);            // behind the rat in his first close-up            // the sun pool on the floor bounces into the corner where the film starts
   }
 
+  yield;
   // ------------------------------------------------------------------ pendant lamps over the aisles; garlic and chillies from the beams
   for (const [z, x0] of [[L.aisleN, -84], [L.aisleS, -70], [L.aisleP, -84]]) for (let i = 0; i < 6; i++) { const x = x0 + i * 28; lampAt(lp, x, 31, z, vaultY(x), { copper: (i + (z > -30 ? 1 : 0)) % 3 !== 0 }); }
   lampAt(lp, -94, 31, -41.5, vaultY(-94), { copper: true });          // the aisle under the great windows: the chase comes up it straight at the lens - he and the man behind him stand in warm light there, on a floor that shines (art/targets/p5)
@@ -450,6 +464,7 @@ export function buildSet(M = MOOD) {
   for (const x of [-65, -30, 5, 46]) lanternAt(lp, x, 27, R.z1 - 0.2, 0, -1); for (const q of [-1, 1]) lanternAt(lp, DOORA.uc + q * 11.6, 19, R.z1 - 0.2, 0, -1, 1.15);          // (a pair by the door to the corridor: the cake comes past under them)
   bougainvillea(fo, 53.5, 33, R.z1 - 2.4, 120, 3.5, 16, 1.0, rd, M.flowerGlow); vine(fo, 62, 34, R.z1 - 2.4, 26, 8, 6, 0.9, rd, M.leafGlow); vine(fo, 71, 32, R.z1 - 2.4, 16, 2, 16, 0.9, rd, M.leafGlow);
 
+  yield;
   // ------------------------------------------------------------------ the back corridor: stone and brick, low joists, wall lanterns, stores along the walls
   {
     const cw = (u, v, d) => [K.x0 + d, v, u], ce = (u, v, d) => [K.x1 - d, v, u], cn = (u, v, d) => [u, v, R.z1 + 0.3 + d * 0.5], cs = (u, v, d) => [u, v, K.z1 - d], Z0 = R.z1 + 0.3, FC = [62, 14, 80];
@@ -493,6 +508,7 @@ export function buildSet(M = MOOD) {
     for (const [x, z, dx] of [[K.x1 - 0.5, 34, -1], [K.x0 + 0.5, 100, 1]]) { for (let i = 0; i < 4; i++) pan(co, x + dx * 0.6, 26, z + i * 3.4, 1.6 + (i % 2) * 0.4, 1.57, 2.6); co.add(GEO.box(0.4, 0.4, 13), { pos: [x, 26.2, z + 5], ...IRON }); }
   }
 
+  yield;
   // ------------------------------------------------------------------ assemble
   const shade = makeShade(bake, M);
   const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), matCloth = makeFacetMaterial({ side: THREE.DoubleSide, map: gingham() });

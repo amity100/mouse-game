@@ -28,6 +28,7 @@ import { SHADE } from '../engine/pbr.js';
 import { PAINT } from '../engine/paint.js';
 import { FACET_LOOK } from '../engine/charmat.js';
 import { MOOD } from './set.js';
+import { run as built } from '../engine/util.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
@@ -220,7 +221,9 @@ function tarpTex() {
  * buildAlleySet(game): the alley. game: { scene, app }. Returns { root, update(dt, cam), reset(), enter(), leave(), anchors, mood, stats }.
  * Everything is built in the set's own units and moved to ALLEY.O at the end.
  */
-export function buildAlleySet(game) {
+/** (a slice at a time: see look/set.js) */
+export const buildAlleySet = (game) => built(alleySteps(game));
+export function* alleySteps(game) {
   const app = game.app, scene = game.scene, M = NIGHT, rd = rng(4242), [OX, OY, OZ] = A.O;
   const sh = new FB(501), fl = new FB(502), sm = new FB(503), ds = new FB(504), fo = new FB(505), far = new FB(506), cb = new FB(507);     // shell (walls), wet floor, small solid dressing, double-sided (shutters, cloth, awning), foliage, the far rows
   const ground = { ys: [0, 126, 135], list: [] }; sm.ground = ground;
@@ -431,6 +434,7 @@ export function buildAlleySet(game) {
   const vineW = (F, u, v, d, n, spread, drop, thick = 1.4, r2 = rd) => { const p = F.map(u, v, d); along(F) ? vine(fo, p[0], p[1], p[2], n, thick, drop, spread, r2, M.leafGlow) : vine(fo, p[0], p[1], p[2], n, spread, drop, thick, r2, M.leafGlow); };
   const ebox = (F, u, v, w = 4.6, h = 6.2) => { sm.put('fusebox', { pos: F.map(u, v, 0), rot: [0, F.yaw, 0], scale: [w / 5, h / 6.6, 0.95] }); F.box(sm, u, v - h / 2 - 3, 0.6, 0.9, 6, 0.9, { c: 0x2a2a2a, mat: 'iron' }, 0.1); };
 
+  yield;
   // ================================================================== LEFT: L0, L1 (the trattoria), L2 (the scaffold house)
   const L0 = Lw(37), L1 = Lw(36), L2 = Lw(35);
   front(L0, -200, -130, 140, { pal: CREAM, seed: 11, stone: 13, cols: [-180, -150], G: 46 });
@@ -506,6 +510,7 @@ export function buildAlleySet(game) {
     lantern(N, 64, 60, 4.5, 0.9);
   }
 
+  yield;
   // ================================================================== RIGHT: R0, R1 (the red house), R2
   const R0 = Rw(-37), R1 = Rw(-35), R2 = Rw(-38);
   front(R0, -200, -100, 140, { pal: ROSSO, seed: 51, stone: 13, cols: [-182, -150, -118], G: 46, doors: [{ uc: -134, hw: 7, sill: 0, vA: 24 }] });
@@ -575,6 +580,7 @@ export function buildAlleySet(game) {
   tileRoof(R2, 110, 219, 152, 44, 18, 7, 9); chimney(-70, 166, 150, 14, true); aerial(-56, 170, 200, 22); dish(-48, 160, 170, 2.2, 3.8);
   bougie(R2, 150, 112, 4, 380, 10, 34, 3, 1.0);
 
+  yield;
   // ================================================================== THE END: B over the arch, the courtyard, the rows up the hill
   const BF = wall('S', A.roofB.z0);
   const AR = A.arch;
@@ -656,6 +662,7 @@ export function buildAlleySet(game) {
     for (const [x, k, s] of [[47.6, 'red', 1.25], [52.6, 'green', 1.1], [75.6, 'pink', 1.35], [79.4, 'red', 1.1]]) potPlant(sm, fo, [x, Y + 3.1, 260.8], s, rd, k, true);
   }
 
+  yield;
   // ================================================================== THE SCAFFOLD on L2: standards, ledgers, transoms, braces, couplers;
   // three steel stair flights with timber treads and lattice handrails; plank landings with toe boards and guard rails; the tarp
   {
@@ -726,6 +733,7 @@ export function buildAlleySet(game) {
     cable([35, 104, 120], [-38, 108, 126], 6, 2, 0.2);      // (under the builders' cable, clear of the man hanging from it) cable([36, 98, 20], [-35, 104, 30], 5, 1, 0.2);
   }
 
+  yield;
   // ================================================================== the paving: big wet basalt setts (each its own tone and tilt; bevelled near his way), a gutter down the middle
   const FT = { rects: [[OX - 38, OZ - 205, OX + 37, OZ + 322]], y: OY, place: 'alley', map: 0, kind: 'sett', sett: [3.7, 3.0], pal: [0x4a4650, 0x3a3742, 0x57525a, 0x423e48], joint: 0x17151c, vary: 0.42, tilt: 0.9, polish: 0.96, wet: 0.95, mirror: 1.35, name: 'alFloor' };
   {
@@ -741,6 +749,7 @@ export function buildAlleySet(game) {
     potPlant(sm, fo, [30, 0, -88], 3.0, rd, 'green'); potPlant(sm, fo, [-28, 0, 18], 2.7, rd, 'green'); potPlant(sm, fo, [-29.4, 0, 9], 1.7, rd, 'red'); potPlant(sm, fo, [-28.6, 0, 26], 1.5, rd, 'red');
   }
 
+  yield;
   // ================================================================== lights of the windows; the alley's general warm bounce; the moon's wash is in the shade
   for (const [F, uc, v0, Wd, Ht, k] of lit) {
     bake.push({ p: F.map(uc, v0 + Ht * 0.6, -3), c: winC, k: 0.9 * k, rad: 7 }, { p: F.map(uc, v0 - 2, 5), c: warm, k: 0.35 * k, rad: 12 });
@@ -752,6 +761,7 @@ export function buildAlleySet(game) {
   // the arch's glow seen down the alley; a haze of warm light low in the alley
   glow([AR.uc, 18, A.roofB.z0 + 8], 60, lin(0xff9a50), 0.1); glow([0, 14, -50], 80, lin(0xff9050), 0.035); glow([10, 30, 120], 100, lin(0xff9060), 0.03);
 
+  yield;
   // ================================================================== bake + assemble
   const shade = makeShade(bake, M);
   const mat = makeFacetMaterial(), matDS = makeFacetMaterial({ side: THREE.DoubleSide }), S1 = 'alley';
@@ -785,6 +795,7 @@ export function buildAlleySet(game) {
   const smoke = makeSmoke(smokes.map(W)); root.add(smoke.mesh);
   scene.add(root);
 
+  yield;
   // ------------------------------------------------------------------ reflections: the alley itself, captured once
   let env = null;
   if (app.gfx?.renderer) {
