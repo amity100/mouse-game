@@ -1,7 +1,7 @@
 // HOW IT RAN ON THIS DEVICE. The game notes its own speed - pictures a second, how sharp the picture was, in which scene it stuck and for how long, how long the loading took, what
 // went wrong - in one small document per visit in the page's own store. Nothing about the player: the page is private, and only its owner (and the Claude who works for them) reads it.
 // Where the page has no store (a local build, a visitor who may not write) nothing at all happens.
-export const VERSION = '22';
+export const VERSION = '23';
 export class Diary {
   constructor(app) {
     this.app = app; this.marks = {}; this.bad = []; this.last = ''; this.next = 0; this.id = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '-' + Math.floor(performance.now() * 997 % 1e4);
