@@ -1,5 +1,5 @@
 // Fright: first the body, then the head. Everybody jumps differently.
-import { book, retarget, best, amp, ampHips, turn, turnFoot, flatFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, straight, pitchTo, handQ, footTo, palmTo, frozen, free, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
+import { book, retarget, best, cycle, FPS, amp, ampHips, turn, turnFoot, flatFoot, knees, kneeAt, living, sink, drift, face, plant, shift, shiftFoot, hand, palmOf, carry, scaleTurn, straight, pitchTo, handQ, footTo, palmTo, frozen, free, mark, when, layer, join, curve, series, keysOf, mq } from './kit.mjs';
 import { ARMS, UPPER } from '../rig.mjs';
 const clip = book('fright.mjs'), { lerp, ss, clamp, add, sub, mul, qmul, qrot, qfromEuler, qslerp, norm, cross, dot, mad } = mq, RAD = Math.PI / 180;
 const wide = { mouth: [[0, 0.1], [0.12, 0.85], [0.5, 0.6], [1.1, 0.35]], brow: [[0, -0.2], [0.1, -1], [1.2, -0.7]], eye: [[0, 1], [0.08, 1.6], [1.3, 1.4]] }, open = { L: [[0, 'open'], [0.9, 'claw']], R: [[0, 'open'], [1.0, 'claw']] };
@@ -21,6 +21,12 @@ clip('startle_back_b', { tags: ['startle_back', 'startle', 'jump'], root: 'path'
 clip('startle_back_c', { tags: ['startle_back', 'startle', 'stagger'], root: 'path', rootOpt: { turn: 0.4 }, desc: 'three hasty steps backwards, arms spread low, eyes on the floor in front of him', face: wide, grip: open }, () => {
   const m = face(retarget('76_11', { from: 0.36, to: 2.42 })), g = m.speed(1.55); return mark(g, { peak: 0.34, land: 1.1 });
 });
+
+// ---------------------------------------------------------------------------------------------------------------- backing away
+/** a loop of steps that goes BACKWARDS: cycle() lays its way along +z, so he faces -z in it: he is turned round, and the way with him (its speed is less than nothing) */
+const backwards = (m) => { const v = m.meta.travel; m.place(0, 0, Math.PI); for (let f = 0; f < m.n; f++) m.root.set([0, -v * f / FPS, 0], f * 3); m.meta.travel = -v; return m; };
+const dread = { mouth: [[0, 0.7]], brow: [[0, -0.9]], eye: [[0, 1.45]] };
+clip('back_off', { local: true, tags: ['back_off', 'backwards'], desc: 'walks backwards, quickly, his eyes on what he backs away from; the arms a little out from his sides', face: dread, grip: { L: [[0, 'open']], R: [[0, 'open']] } }, () => backwards(cycle(retarget('141_31', { from: 0.2, to: 4 }), { strides: 1, foot: 1 })));
 
 // ---------------------------------------------------------------------------------------------------------------- between his legs
 /** a hop out of the walk, both feet land wide (22_16, a jumping jack), knees over the feet; there he stands bent and looks at what runs through between them; hops back together */
