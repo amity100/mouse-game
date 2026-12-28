@@ -5,10 +5,10 @@ const R = Math.random;
 export class Fx {
   constructor(particles) { this.ps = particles; }
   n(count) { return Math.max(1, Math.round(count * this.ps.scale)); }
-  dust(x, y, z, count = 4, speed = 2, size = 0.7, col = [0.75, 0.68, 0.58]) {
+  dust(x, y, z, count = 4, speed = 2, size = 0.7, col = [1.12, 0.95, 0.76]) {
     for (let i = 0, n = this.n(count); i < n; i++) {
       const a = R() * 6.283, s = speed * (0.4 + R() * 0.8);
-      this.ps.emit({ x, y: y + 0.08, z, vx: Math.cos(a) * s, vy: 0.5 + R() * 1.2, vz: Math.sin(a) * s, life: 0.35 + R() * 0.3, size: [size * 0.5, size * 1.8], color: col, alpha: 0.32, tex: P.PUFF, drag: 3 });
+      this.ps.emit({ x, y: y + 0.08, z, vx: Math.cos(a) * s, vy: 0.5 + R() * 1.2, vz: Math.sin(a) * s, life: 0.35 + R() * 0.3, size: [size * 0.5, size * 1.8], color: col, alpha: 0.25, tex: P.PUFF, drag: 3 });
     }
   }
   ring(x, y, z, size = 2.2, col = [0.9, 0.85, 0.75], alpha = 0.5) {

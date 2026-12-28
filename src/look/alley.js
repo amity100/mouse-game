@@ -351,7 +351,7 @@ export function* alleySteps(game) {
     for (const [ax, az, bx, bz, h] of edges) {
       const len = Math.hypot(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, yaw = Math.atan2(bx - ax, bz - az);
       sh.add(GEO.box(2.4, h, len), { pos: [cx, y + h / 2, cz], rot: [0, yaw, 0], c: 0xc8a08a, r: 0.92, tone: 0.1, mat: 'plaster' });
-      sm.add(GEO.cbox(3.4, 0.9, len + 1, 0.2), { pos: [cx, y + h + 0.45, cz], rot: [0, yaw, 0], c: TRAV[1], r: 0.86, tone: 0.12, jit: 0.06, mat: 'stone' });
+      sm.add(GEO.cbox(3.4, 0.9, len + 1, 0.2), { pos: [cx, y + h + 0.45, cz], rot: [0, yaw, 0], c: 0x74564e, r: 0.86, tone: 0.12, jit: 0.06, mat: 'stone' });
     }
   };
   /** an end wall / side wall of a house (plain plaster, a few small windows) */

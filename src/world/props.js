@@ -75,7 +75,7 @@ export function sack(b, x, y, z, { ry = 0, s = 1, color = 0xc2a070 } = {}) { kit
 export function crate(b, x, y, z, { w = 6, h = 4, d = 8, ry = 0, color = C.wood, slats = true, open = true } = {}) {
   b.push([x, y, z], [0, ry, 0]);
   const t = 0.3, dark = 0x6b4426;
-  const tones = color === C.wood ? [0x9c6a3c, 0xb07c48, 0x8c5c34, 0xbc8a54] : [color, shadeHex(color, 0.86), shadeHex(color, 0.74)];
+  const tones = color === C.wood ? [0x86553a, 0x986644, 0x744832, 0xa4744e] : [color, shadeHex(color, 0.86), shadeHex(color, 0.74)];
   b.fadd(F.box(w * 0.98, t, d * 0.98), { pos: [0, t / 2, 0], ...WOODO(dark) });
   const rows = slats ? Math.max(2, Math.round(h / 1.6)) : 1, sh = slats ? (h / rows) * 0.8 : h;
   let n = 0;

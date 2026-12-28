@@ -723,7 +723,7 @@ export function buildAlley(game, X = {}) {
       }
       else {
         if (!this.cut) { this.cut = 1; dir.cut(); }
-        const k = smooth((t - RUN0) / (CD - RUN0)), wide = smooth((app.camera.aspect - 1) / 0.45); dir.free(OX + lerp(24 - 2 * k, 16 - 1.5 * k, wide), OY + lerp(6 + 2 * k, 6 + k, wide), OZ - lerp(14 - 5 * k, 33 - 6 * k, wide), OX + lerp(-24, 9 - 2 * k, wide), OY + lerp(37, 15.5, wide), OZ + lerp(80, 30, wide), lerp(72 - 4 * k, 74 - 2 * k, wide), 0, 82);      // (the rat across the foot of the picture, the man after him, the house he will go up over them; a wide picture from further back: he is in it from his boots to his hat)
+        const k = smooth((t - RUN0) / (CD - RUN0)), wide = smooth((app.camera.aspect - 1) / 0.45); dir.free(OX + lerp(24 - 2 * k, 16 - 1.5 * k, wide), OY + lerp(6 + 2 * k, 6 + k, wide), OZ - lerp(14 - 5 * k, 33 - 6 * k, wide), OX + lerp(-13, 9 - 2 * k, wide), OY + lerp(37, 15.5, wide), OZ + lerp(80, 30, wide), lerp(72 - 4 * k, 74 - 2 * k, wide), 0, 82);      // (the rat across the foot of the picture, the man after him, the house he will go up over them; a wide picture from further back: he is in it from his boots to his hat)
         g.focusAt(mouse.root.position.x, OY + 3, mouse.root.position.z);
       }
     },

@@ -14,7 +14,7 @@ void main(){
   float s = sin(iSRT.y), c = cos(iSRT.y);
   vec2 p = position.xy * vec2(1.0 + iSRT.w, 1.0);
   p = vec2(p.x * c - p.y * s, p.x * s + p.y * c) * iSRT.x;
-  mv.xy += p;
+  if (abs(iSRT.z - 3.0) < 0.5) mv = viewMatrix * vec4(iPos + vec3(p.x, 0.0, p.y), 1.0); else mv.xy += p;      // (a ring of dust lies on the floor it rolls over)
   gl_Position = projectionMatrix * mv;
   float ti = iSRT.z;
   vec2 cell = vec2(mod(ti, 4.0), floor(ti / 4.0));
