@@ -86,11 +86,11 @@ def feet(T, O, hi=None, mid=340, lo=100, sock='sock', **k):
 
 
 # ------------------------------------------------------------------------------------------------------------------ hair and moustache
-def tache(x=1.0, k=1.0, up=.0, y=.0, mat_='beard', rows=((.00, .20, .07, .10, .10), (.26, .20, .12, .17, .16), (.58, .10, .13, .19, .18), (.90, -.08, .10, .145, .14), (1.16, -.13, .06, .09, .09), (1.32, .00, .03, .05, .05), (1.36, .16, .01, .012, .02))):
+def tache(x=1.0, k=1.0, up=.0, y=.0, mat_='beard', rows=((.00, .23, .03, .03, .03), (.11, .22, .08, .10, .10), (.28, .19, .12, .17, .16), (.58, .10, .13, .19, .18), (.90, -.08, .10, .145, .14), (1.16, -.13, .06, .09, .09), (1.32, .00, .03, .05, .05), (1.36, .16, .01, .012, .02))):
     """a full moustache with ends that turn up. x: how far it reaches, k: how thick, up: how high the ends stand"""
     def f(p, far=False):
         y0 = p.sk.v[H.LM['uplip']][1] + y; q = [(a * x, y0 + b + up * smooth(.8, 1.36, np.array(a)), l, w * k, t * k) for a, b, l, w, t in rows]; kw = dict(reach=1.30, back=.60, zmax=2.05); r = CH.lick(p.sk, q[1:-1] if far else q, 5 if far else 11, 4 if far else 6, **kw); L = [r]
-        if not far: L.append(CH.lick(p.sk, [(a * x * .92 + .04, y0 + b + .09 + up * smooth(.8, 1.36, np.array(a)) * .8, l + .10 * k, w * k * .55, t * k * .6) for a, b, l, w, t in rows[:-1]], 8, 5, **kw))
+        if not far: L.append(CH.lick(p.sk, [(a * x * .92 + .04, y0 + b + .09 + up * smooth(.8, 1.36, np.array(a)) * .8, l + .10 * k * min(1, .4 + 2 * a), w * k * .55 * min(1, .3 + 2.5 * a), t * k * .6) for a, b, l, w, t in rows[1:-1]], 8, 5, **kw))
         return (*mirrored(*H.join(L)), mat_, (), 0, True)
     return f
 
@@ -104,7 +104,7 @@ def waves(p, part=24, vol=1.0, seed=2, loose=True, nape=1.0, low=0):
     for k in (1, -1):                                                                      # the temples, back over the ears
         for i, (a0, e0, e1, e2) in enumerate(((52, 8, 26, 12), (59, 13, 15, 0), (65, 20, 6, -10))): D.append(s.lock([(k * a0, hl(a0) + e0, .02), (k * (a0 + 16), hl(a0) + e0 + 3 + e1 * .25, .22), (k * 98, e1 + 6, .32), (k * 122, e2 + 2, .34), (k * 142, e2 - 6, .46)], .34, .22, 9, 5, base=.45, tip=.12))
         if nape:
-            for a, e, l in ((112, 4, .46), (128, -6, .52), (146, -14, .56), (166, -18, .58)): D.append(s.lock([(k * (a - 10), e + 34, .06), (k * a, e + 14, .24), (k * (a + 7), e - 3 - low, .30), (k * (a + 14), e - 14 - low, .44 * nape), (k * (a + 19), e - 6 - low, .30 + l * nape), (k * (a + 12), e + 3 - low, .26 + l * nape)], .33, .23, 10, 5, base=.6, tip=.06))
+            for a, e, l in ((112, 4, .46), (128, -6, .52), (146, -14, .56), (166, -18, .58)): D.append(s.lock([(k * (a - 10), e + 34, .06), (k * a, e + 14, .24), (k * (a + 7), e - 3 - low, .30), (k * (a + 13), e - 13 - low, .32 * nape), (k * (a + 18), e - 17 - low, .30 + .34 * l * nape), (k * (a + 23), e - 14 - low, .30 + .62 * l * nape)], .33, .24, 10, 5, base=.6, tip=.22))
     L += [s.lock([(-172, 54, .10), (178, 34, .32), (174, 12, .30), (178, -8, .26), (180, -20, .30)], .56, .28, 8, 6, base=.7, tip=.3), s.lock([(150, 44, .10), (154, 24, .30), (152, 6, .28), (156, -10, .28)], .44, .26, 8, 6, base=.6, tip=.25), s.lock([(-146, 42, .10), (-150, 22, .30), (-148, 4, .28), (-152, -12, .28)], .44, .26, 8, 6, base=.6, tip=.25)]
     for k in (1, -1): L.append(s.lock([(k * 46, hl(46) + 7, .02), (k * 72, 60, .24), (k * 112, 64, .24), (k * 146, 50, .22), (k * 166, 30, .20)], .50, .28, 9, 6, base=.45, tip=.3)); L.append(s.lock([(k * 53, hl(53) + 5, .02), (k * 72, 47, .20), (k * 104, 46, .22), (k * 136, 34, .20), (k * 158, 16, .20)], .46, .26, 9, 6, base=.45, tip=.25))
     if loose: D += [s.lock([(12, hl(12) + 1, .08), (6, hl(6) + 2, .40), (-4, 38, .46), (-12, 29, .30), (-9, 22, .16), (-4, 23, .14)], .15, .12, 10, 5, base=.7, tip=.05), s.lock([(20, hl(20) + 1, .08), (17, hl(17), .34), (11, 38, .34), (8, 32, .20)], .12, .10, 7, 5, base=.7, tip=.05)]
@@ -217,7 +217,7 @@ def wear_waitress(T, O, p):
 person('waitress', head=dict(base=woman(), soft=7, size=4.35, faces=dict(faces=(2100, 700, 240), locks=(.70, .30, .12), total=(4300, 1540, 420)),
         feat={'head/head-oval': .5, 'head/head-invertedtriangular': .3, 'eyebrows/eyebrows-trans-up': 1.4, 'eyes/eye-bag-decr': 1, 'nose/nose-scale-vert-decr': .3, 'nose/nose-point-up': .5, 'nose/nose-hump-incr': .2, 'nose/nose-scale-depth-incr': .2, 'nose/nose-point-width-incr': .8, 'nose/nose-flaring-decr': .4, 'cheek/cheek-volume-incr': .4, 'cheek/cheek-bones-incr': .5, 'chin/chin-width-decr': .5, 'chin/chin-prominent-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .5, 'mouth/mouth-upperlip-volume-incr': .3, 'mouth/mouth-angles-up': .7, 'mouth/mouth-scale-horiz-incr': .7, 'ears/ear-scale-decr': .3},
         eye=dict(bag=0, k=1.55, dx=.055, dy=-.01, dz=.03, up=34, lo=22, inn=44, out=50, tilt=4, apexU=.1), ops=[level('brow', 'crown', 1.05, 1.04), squash('subnasale', 'nasion', .90), grow('nosetip', (.2, .16, .25), (1.2, 1.15, 1.0))],
-        spec=dict(scalp=dict(pts=((0, 47), (25, 45), (42, 37), (54, 23), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.18, edge=10, groove=.2), brow=brow([(-34, 43, .9, .9), (-13, 51, 1.05, 1.0), (15, 57.5, 1.0, .95), (43, 56, .75, .7), (69, 44, .18, .2)], .115, .085), lash=LASH_W, blushk=1.3, amp=dict(smile=1.45, ee=1.1), locks=lambda p: updo(p, bun=(180, 27, .56), r=1.02, tie='ribbon', flowers=((56, 50, .56), (116, 44, .46), (143, 25, .72), (-132, 40, .54)), wisps=2)), mien=dict(smile=.35, browUpR=.12)),
+        spec=dict(scalp=dict(pts=((0, 47), (25, 45), (42, 37), (54, 23), (62, 8), (70, 1), (80, 8), (90, 16), (102, 14), (112, 0), (125, -22), (150, -32), (180, -34)), vol=.18, edge=10, groove=.2), brow=brow([(-34, 43, .9, .9), (-13, 51, 1.05, 1.0), (15, 57.5, 1.0, .95), (43, 56, .75, .7), (69, 44, .18, .2)], .115, .085), lash=LASH_W, blushk=1.3, amp=dict(smile=1.45, ee=1.1), locks=lambda p: updo(p, bun=(180, 27, .56), r=1.02, tie='ribbon', flowers=((56, 50, .56), (116, 44, .46), (143, 25, .72), (-132, 40, .54)))), mien=dict(smile=.35, browUpR=.12)),
     rig=dict(shx=2.35, hipx=1.45, thigh=5.85, shin=5.65, spine=1.35, chest=3.2, neck=3.35, neckL=1.45, up=4.05, fore=3.8, hand=.90), look=dict(torso=((-.25, .95, .98), (0, .92, .94), (.42, .74, .82), (.75, .93, .98), (1, .93, .95)), arm=.92, fore=.94), wear=wear_waitress,
     col=dict(skin=0xe2b49a, lip=0xc4504e, hair=0x643e2c, hair2=0x8a5a3e, brow=0x3e2820, petal=0xb8243c, ribbon=0xa02438, shirt=0xeae3d8, collar=0xf0eae0, vest=0x6a3452, skirt=0x6e3c60, apron=0xe6dac2, string=0xe6dac2, stocking=(0x6c4e5e, .7, 0, 'cloth'), button=0xc8a468, **LEATHER), iris=dict(iris=0x3a2212))
 
@@ -459,7 +459,7 @@ person('uncle', head=dict(base=man(muscle=.55, weight=1.0, age=OLD(.5)), soft=5,
 # ------------------------------------------------------------------------------------------------------------------ the grandmother
 def spectacles(p, name='steel', k=1.16, far=False, n=8):
     """round spectacles: two rings, a bridge over the nose, temples to the ears"""
-    from rig import Ry as ry; out = []; C_ = []; n = n if far else 12
+    from rig import Ry as ry; out = []; C_ = []; n = n if far else 16
     for e in p.h.eyes:
         r = e['r'] * k; sg = np.sign(e['pos'][0]); c = np.asarray(e['pos'], float) + [.05 * sg, -.05, e['r'] * 1.22]; B = ry(e['yaw'] * .55); a = np.linspace(0, 2 * np.pi, n + 1); d = np.stack([np.cos(a), np.sin(a), 0 * a], 1) @ B.T; C_.append((c, r, sg))
         if far: V = np.concatenate([c + d[:-1] * r, c + d[:-1] * (r - .11)]); F = [t for i in range(n) for t in ((i, (i + 1) % n, n + (i + 1) % n), (i, n + (i + 1) % n, n + i))]; out.append((V, np.array(F), name))

@@ -101,3 +101,45 @@ def grid(P, wrap=False, flip=False):
     for i in range(r - 1):
         for j in range(cc): a, b, d, e = i * c + j, i * c + (j + 1) % c, (i + 1) * c + (j + 1) % c, (i + 1) * c + j; F += [(a, b, d), (a, d, e)] if (i + j) % 2 else [(a, b, e), (b, d, e)]
     F = np.array(F); return P.reshape(-1, 3), F[:, ::-1] if flip else F
+
+
+def _part(m, e, t):
+    """puts a vertex into the open edge e = (a, b) of m, t of the way along: the face behind it becomes two. -> its number"""
+    a, b = e; n = len(m.V); i = next(k for k, f in enumerate(m.F) if any(f[j] == a and f[(j + 1) % 3] == b for j in range(3))); c = next(int(x) for x in m.F[i] if x != a and x != b)
+    m.V = np.concatenate([m.V, (m.V[a] * (1 - t) + m.V[b] * t)[None]]); m.A = {k: np.concatenate([x, (x[a] * (1 - t) + x[b] * t)[None]]) for k, x in m.A.items()}
+    if getattr(m, 'mir', None) is not None: m.mir = np.concatenate([m.mir, [-1]])
+    m.F[i] = (a, n, c); m.F = np.concatenate([m.F, [(n, b, c)]]); m.M = np.concatenate([m.M, [m.M[i]]]); return n
+
+
+def weld(a, b, off, y, mat, far=.30, span=.30, snap=.10, fixed=False):
+    """Two pieces of skin that end on the same line (the body's and the head's, at the neck) get the same vertices along it, however coarse each of them is: no slit, no step.
+    b lies at off; y: the height of the line; mat: the skin's material. -> pairs (vertex of a, vertex of b). (Where only one of them has an edge, under a collar, nothing happens.) fixed: a stays as it is (somebody else's body), b alone gives way"""
+    A, B = (a, np.zeros(3)), (b, np.asarray(off, float)); two = []; mats = {id(a): mat, id(b): mat} if isinstance(mat, (int, np.integer)) else {id(a): mat[0], id(b): mat[1]}
+    def rim(m, o):
+        skin = Mesh(m.V, m.F[m.M == mats[id(m)]]); E = skin.borders(); Y = m.V[:, 1] + o[1]; return [(int(p), int(q)) for p, q in E if abs(Y[p] - y) < span and abs(Y[q] - y) < span]
+    def foot(E, m, o, p):
+        """the nearest point of the open edges E to p: (distance, edge, how far along)"""
+        if not E: return 9, None, 0
+        P = m.V[[e[0] for e in E]] + o; Q = m.V[[e[1] for e in E]] + o; D = Q - P; t = np.clip(((p - P) * D).sum(1) / np.maximum((D * D).sum(1), 1e-12), 0, 1); d = np.linalg.norm(P + D * t[:, None] - p, axis=1); i = int(d.argmin()); return d[i], E[i], t[i]
+    for (m, o), (n, r), turn in ((B, A, 1), (A, B, 0)):
+        done = {q[turn] for q in two}; mine = sorted({v for e in rim(m, o) for v in e} - done)
+        for v in mine:
+            E = rim(n, r); d, e, t = foot(E, n, r, m.V[v] + o)
+            if d > far: continue
+            taken = {q[1 - turn] for q in two}; L = np.linalg.norm(n.V[e[0]] - n.V[e[1]]); w = None
+            if t * L < snap or t <= 0: w = e[0]
+            elif (1 - t) * L < snap or t >= 1: w = e[1]
+            if w is not None and w in taken:                                       # that place is somebody's already
+                if t <= 0 or t >= 1: continue
+                w = None
+            if w is None and turn and fixed:                                       # (a's edge may not be parted: b's corner is laid on it)
+                m.V[v] = n.V[e[0]] * (1 - t) + n.V[e[1]] * t + r - o; m.A['W'][v] = n.A['W'][e[0]] * (1 - t) + n.A['W'][e[1]] * t; continue
+            if w is None: w = _part(n, e, min(.96, max(.04, t)))
+            two.append((w, v) if turn else (v, w))
+    if two:
+        i, j = np.array(two).T; mid = a.V[i] if fixed else (a.V[i] + b.V[j] + off) / 2; a.V[i] = mid; b.V[j] = mid - off
+        for k in ('blush', 'stub'):
+            if k in a.A and k in b.A: x = a.A[k][i] if fixed else (a.A[k][i] + b.A[k][j]) / 2; a.A[k][i] = x; b.A[k][j] = x
+        if fixed: b.A['W'][j] = a.A['W'][i]
+        else: a.A['W'][i] = b.A['W'][j]
+    return two

@@ -7,6 +7,7 @@
 
 python = one with numpy and bpy (Blender as a module). Needs PEOPLE_DATA (fetch.py fills it). Finished people are kept in $PEOPLE_DATA/parts."""
 import os, pickle, subprocess, sys, time
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); ROOT = os.path.dirname(os.path.dirname(HERE))
 DATA = os.environ.get('PEOPLE_DATA') or os.path.join(HERE, '.data'); PARTS = os.path.join(DATA, 'parts'); JOBS = int(os.environ.get('PEOPLE_JOBS', 3))
 TOOLS = ('wardrobe', 'hands', 'far', 'trade', 'portrait', 'garments', 'shell', 'rig', 'head', 'face', 'hair', 'styles', 'chef', 'hall', 'mesh', 'mh')
@@ -22,14 +23,29 @@ def pal(r):
     o = pickle.load(open(os.path.join(PARTS, r['share'] + '.pkl'), 'rb')); used = {o['mats'][int(m)] for l in o['body']['lods'] for m in l.M}; return {m: '%06x' % r['col'][m][0] for m in sorted(used) if m in r['col'] and r['col'][m][0] != o['col'][m][0]}
 
 
+def warm(stub, skin):
+    """what a shaven beard looks like: the skin itself, darker and a little redder (a grey beard hardly so). Whatever colour the recipe names only says how dark: a blue or grey shadow turns green in lamp light"""
+    if stub is None or stub > 0xd00000: return stub                                            # (flour on a face stays white)
+    c = lambda x: np.array([(x >> i) & 255 for i in (16, 8, 0)], float); L = float(np.clip((c(stub) @ [.3, .59, .11]) / (c(skin) @ [.3, .59, .11]), .45, .85)); t = (L - .45) / .4; v = c(skin) * L * (np.array([1.16, .90, .88]) * (1 - t) + np.array([1.0, .98, 1.0]) * t)
+    return sum(int(np.clip(x, 0, 255)) << i for x, i in zip(v, (16, 8, 0)))
+
+
 def write(names, out):
     from pack import Pack, four
-    import numpy as np, portrait as PT
+    from mesh import weld
+    import portrait as PT
     P = Pack(); tot = {}
     for n in names:
         f = os.path.join(PARTS, n + '.pkl')
         if not os.path.exists(f): print('missing:', n); continue
         r = pickle.load(open(f, 'rb')); I = {b: i for i, b in enumerate(r['names'])}; tri = []
+        r['stub'] = warm(r.get('stub'), r['col']['skin'][0])
+        if r.get('share'):                                                                     # his neck joins the other one's shoulders
+            o = pickle.load(open(os.path.join(PARTS, r['share'] + '.pkl'), 'rb')); assert o['names'] == r['names']
+            for k, l in enumerate(r['head']['lods']):
+                two = weld(o['body']['lods'][k], l, o['head']['hb'], o['seam'], (o['mats'].index('skin'), r['mats'].index('skin')), fixed=True); a = r['head']['ao'][k]; a = np.concatenate([a, np.zeros(len(l.V) - len(a))])
+                for i, j in two: a[j] = o['body']['ao'][k][i]
+                r['head']['ao'][k] = a
         for kind in ('body', 'head') if not r.get('share') else ('head',):                    # (share: this head sits on somebody else's body)
             a = r[kind]; L = a['lods']; used = sorted({int(m) for l in L for m in np.unique(l.M)}); new = {m: i for i, m in enumerate(used)}; bones = r['bones'] if kind == 'body' else [(b, None, [0, 0, 0], [0, 0, 0]) for b in ('chest', 'neck', 'head', 'hairB')]
             for l in L:

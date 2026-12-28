@@ -84,11 +84,10 @@ def brushed(skin, pts, w=.14, t=.10, k=1.0, bushy=0.0, sides=5):
     full = np.interp(u, [0, .06, .22, .48, .76, 1], [.44, .70, 1.0, .98, .56, .05]); high = np.interp(u, [0, .15, .45, .8, 1], [.40, .85, 1, .55, .10])
     main = lambda n, s: brow(skin, np.stack([c[:, 0], c[:, 1], full, high], 1), n=n, w=wide, t=th, sides=s)
     wisp = lambda rows, n: brow(skin, rows, n=n, w=wide, t=th, sides=4, stand=.035); L = 1 + .5 * bushy
-    up = lambda n: wisp([(A(.03), B(.03) - .12 * g, .30, .5), (A(.10) + .2 * g, B(.10) + .42 * g, .40, .72), (A(.20) + .75 * g, B(.20) + .98 * g, .05, .15)], n)
-    near = [main(9, sides), up(4), wisp([(A(.10), B(.10) + .05 * g, .32, .6), (A(.16) + .35 * g, B(.16) + .66 * g, .34, .75), (A(.27) + .8 * g, B(.27) + 1.12 * g * L, .05, .15)], 4)]
-    for x in ((.30, .56) if not bushy else (.26, .44, .62)): near.append(wisp([(A(x), B(x) + .30 * g, .34, .6), (A(x + .14), B(x + .14) + .86 * g, .30, .65), (A(min(1, x + .30 * L)), B(min(1, x + .30 * L)) + 1.30 * g * L, .04, .12)], 4))
+    near = [main(9, sides), wisp([(A(.03), B(.03) - .10 * g, .28, .5), (A(.13), B(.13) + .36 * g, .40, .72), (A(.29), B(.29) + .78 * g, .05, .15)], 4), wisp([(A(.12), B(.12) + .05 * g, .32, .6), (A(.24), B(.24) + .52 * g, .34, .75), (A(.42), B(.42) + .84 * g * L, .05, .15)], 4)]
+    for x in ((.32, .56) if not bushy else (.28, .46, .62)): near.append(wisp([(A(x), B(x) + .25 * g, .34, .6), (A(x + .15), B(x + .15) + .64 * g, .30, .65), (A(min(1, x + .34 * L)), B(min(1, x + .34 * L)) + .92 * g * L, .04, .12)], 4))
     near.append(wisp([(A(.66), B(.66) - .22 * g, .34, .5), (A(.86), B(.86) - .42 * g, .24, .4), (A(1) + .4 * g, B(1) - .75 * g, .04, .10)], 4))
-    return near, [main(6, 4), up(3)]
+    return near, [main(8, 4)]
 
 
 def lashes(h, st=None, size=1.0, wing=1.0, n=9, thick=1.0, a0=0.0, a1=0.985, skin=None):

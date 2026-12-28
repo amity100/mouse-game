@@ -6,7 +6,7 @@ from mathutils.bvhtree import BVHTree
 import mh, tool, far
 import rig as R, garments as G, portrait as PT, hands
 from head import Head
-from mesh import Mesh, join, normals
+from mesh import Mesh, join, normals, weld
 
 # colour, roughness, metal, kind (skin, hair, cloth, hard). A person's own colours come on top
 MAT = dict(
@@ -136,12 +136,16 @@ def make(q, log=print):
         m.V = m.V / z
         for k in ('blush', 'stub', 'dim'):
             if k not in m.A: m.A[k] = np.zeros((len(m.V), 1))
+    # the neck: head and body are one skin
+    ny = rg.world()['neck'][1, 3] + h['spec'].get('cut', .45); seam = [weld(b, x, p.hb, ny, G.mat('skin')) for b, x in zip(body, head)]
     # how open everything lies, against the whole person near the lens
     hv = head[0].V + p.hb; OV = np.concatenate([body[0].V, hv]); OF = np.concatenate([body[0].F, head[0].F + len(body[0].V)]); aos = []
     for ms, off in ((body, 0), (head, p.hb)):
         a = []
         for m in ms: V = m.V + off; a.append(tool.ao(V + m.N * .02, m.N, OV, OF, 80, 2.2, .03) * (1 - .55 * m.A['dim'][:, 0] if 'dim' in m.A else 1))
         aos.append(a)
+    for k, two in enumerate(seam):
+        for i, j in two: aos[0][k][i] = aos[1][k][j] = (aos[0][k][i] + aos[1][k][j]) / 2
     col = {**{k: list(v) for k, v in MAT.items()}}
     for k, v in q.get('col', {}).items():
         if isinstance(v, int): col.setdefault(k, list(MAT['shirt']))[0] = v
@@ -150,4 +154,4 @@ def make(q, log=print):
     if 'iris' not in q.get('col', {}): a = q.get('iris', {}).get('iris', 0x4a2d16); col['iris'][0] = sum(int(((a >> b) & 255) * .5 + 10) << b for b in (16, 8, 0))
     bones = [(n, par, [round(x, 4) for x in pos], [round(x, 4) for x in rot]) for n, par, pos, rot in rg.bones]
     log(q['name'], 'body', [len(m.F) for m in body], 'head', [len(m.F) for m in head], {k: (v[0], v[2]) for k, v in O.n.items()}, round(time.time() - t0, 1), 's', flush=True)
-    return dict(name=q['name'], pieces=O.made, body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0), share=q.get('share'), off=list(q.get('off', ())))
+    return dict(name=q['name'], seam=ny, pieces=O.made, body=dict(lods=body, ao=aos[0]), head=dict(lods=head, ao=aos[1], hb=p.hb.tolist(), hair=p.hair_pivot, eyes=[dict(pos=[round(float(x), 4) for x in e['pos']], r=round(float(e['r']), 4), yaw=round(float(e['yaw']), 4)) for e in hd.eyes]), bones=bones, names=rg.names, mats=list(G.MATS), col=col, eye=q.get('iris', {}), mien=h.get('mien', {}), stub=q.get('col', {}).get('stubble'), scale=q.get('scale', 1.0), share=q.get('share'), off=list(q.get('off', ())))

@@ -66,30 +66,33 @@ def brows(p, far=False):
     """angry brows that grow out of the ridge: three flat locks, low and heavy at the nose, a peak over the outer corner, a short tail"""
     E = p.h.eyes[0]['pos']; r = p.h.eyes[0]['r']; q = lambda rows: [(E[0] + u * r, E[1] + v * r, l, w, t) for u, v, l, w, t in rows]
     if far: return [lick(p.sk, q([(-1.02, .74, .03, .10, .05), (-.30, 1.02, .03, .19, .07), (.45, 1.50, .03, .17, .07), (1.22, 1.62, .03, .02, .02)]), 5, 4)]
-    return [lick(p.sk, q([(-1.10, .66, .01, .10, .06), (-.72, .80, .02, .185, .11), (-.10, 1.08, .03, .22, .13), (.52, 1.46, .03, .17, .11), (.98, 1.80, .03, .03, .03)]), 9, 5),
-            lick(p.sk, q([(-.45, 1.10, .02, .06, .05), (.10, 1.38, .05, .13, .10), (.55, 1.72, .05, .09, .08), (.78, 2.06, .04, .01, .02)]), 6, 5),
-            lick(p.sk, q([(.05, 1.12, .03, .10, .08), (.62, 1.42, .05, .15, .10), (1.12, 1.46, .04, .10, .08), (1.52, 1.18, .02, .01, .02)]), 6, 5)]
+    return [lick(p.sk, q([(-1.22, .50, .01, .025, .02), (-.92, .70, .02, .125, .05), (-.52, .90, .03, .20, .08), (.02, 1.17, .03, .215, .09), (.52, 1.48, .03, .16, .07), (1.00, 1.84, .02, .02, .02)]), 10, 5),
+            lick(p.sk, q([(-1.02, .92, .02, .02, .02), (-.70, 1.02, .04, .09, .06), (-.25, 1.22, .05, .10, .06), (.15, 1.48, .03, .02, .02)]), 5, 4),
+            lick(p.sk, q([(-.55, 1.04, .02, .05, .04), (.04, 1.36, .05, .12, .07), (.50, 1.72, .05, .08, .05), (.76, 2.08, .04, .01, .02)]), 6, 5),
+            lick(p.sk, q([(.05, 1.12, .03, .09, .06), (.62, 1.42, .05, .15, .075), (1.14, 1.48, .04, .09, .055), (1.58, 1.20, .02, .01, .02)]), 6, 5)]
 
 
 def tash(p, far=False):
-    """a thick moustache of a few clean curls: two great lobes from under the nose that end in hooks, a lock over them, a tuft at the corner of the mouth"""
-    k = dict(reach=1.28, back=.60, zmax=2.05); y = p.sk.v[LM['uplip']][1]; q = lambda rows: [(a, y + b, l, w, t) for a, b, l, w, t in rows]
-    if far: v, f = lick(p.sk, q([(.0, .18, .10, .22, .18), (.75, .16, .18, .33, .28), (1.55, -.16, .14, .27, .24), (2.25, -.08, .06, .16, .14), (2.46, .50, .02, .02, .03)]), 6, 4, **k); return (*mirrored(v, f), 'beard', (), 0, True)
-    S = [lick(p.sk, q([(.00, .20, .08, .15, .15), (.42, .22, .16, .24, .25), (.95, .10, .18, .28, .29), (1.48, -.18, .14, .25, .25), (1.98, -.26, .08, .19, .19), (2.40, .00, .04, .125, .12), (2.50, .40, .0, .07, .07), (2.26, .62, -.02, .015, .02)]), 13, 6, **k),
-         lick(p.sk, q([(.05, .30, .16, .08, .08), (.46, .40, .29, .15, .15), (1.00, .25, .32, .17, .17), (1.52, .02, .25, .12, .13), (1.94, -.02, .16, .02, .03)]), 8, 5, **k),
-         lick(p.sk, q([(.66, .02, .16, .10, .12), (1.02, -.12, .17, .14, .15), (1.34, -.38, .11, .10, .11), (1.50, -.66, .04, .02, .03)]), 7, 5, **k)]
+    """a thick moustache: two great lobes from under the nose, broad over the mouth, whose ends curl up on the cheeks (they stay with the face: longer ones ran through his collar); a lock over them, loose hair along the lower edge"""
+    k = dict(reach=1.24, back=.80, zmax=2.05); y = p.sk.v[LM['uplip']][1]; q = lambda rows: [(a, y + b, l, w, t) for a, b, l, w, t in rows]
+    if far: v, f = lick(p.sk, q([(.0, .20, .10, .20, .18), (.66, .20, .18, .33, .28), (1.30, -.08, .14, .25, .22), (1.80, -.06, .06, .15, .13), (1.98, .40, .02, .02, .03)]), 6, 4, **k); return (*mirrored(v, f), 'beard', (), 0, True)
+    S = [lick(p.sk, q([(.00, .24, .04, .05, .05), (.16, .25, .11, .15, .15), (.42, .24, .17, .25, .24), (.82, .15, .19, .32, .28), (1.22, -.07, .15, .275, .24), (1.58, -.18, .10, .195, .18), (1.87, -.05, .05, .125, .115), (2.00, .26, .01, .07, .065), (1.87, .47, -.01, .012, .02)]), 14, 6, **k),
+         lick(p.sk, q([(.52, .40, .17, .02, .02), (.80, .37, .30, .12, .10), (1.08, .23, .29, .145, .12), (1.38, .06, .22, .10, .09), (1.70, .02, .14, .015, .02)]), 8, 5, **k),
+         lick(p.sk, q([(.50, .02, .15, .10, .10), (.84, -.13, .17, .15, .13), (1.12, -.39, .11, .10, .09), (1.27, -.66, .04, .012, .02)]), 7, 5, **k),
+         lick(p.sk, q([(1.06, -.12, .15, .08, .07), (1.42, -.36, .11, .085, .07), (1.70, -.50, .06, .012, .02)]), 5, 4, **k)]
     return (*mirrored(*H.join(S)), 'beard', (), 0, True)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the hat and the hair
-def mushroom(p, f=43, b=18, h=1.55, shape=((1.0, .0), (1.26, -.10), (1.60, .06), (1.82, .52), (1.74, 1.14), (1.36, 1.70), (.74, 2.02)), top=1.94, m=11, deep=(.02, .12, .115, .09, .095, .12, .17), lean=(.10, -.30), seed=3, gap=.05, far=False):
-    """a cook's hat as painters see it: a tall plain band, and a wide crown of clean pleats, deep where they leave the band, gone on the crown. far: the same in a hundred triangles"""
-    if far: m, shape, deep = 6, ((1.0, .0), (1.60, .02), (1.84, .62), (1.46, 1.58)), (.0, .12, .06, .05)
-    # every pleat is a full round puff between two sharp valleys, all the way to the middle of the crown (he bends down so often that one sees it from above)
-    q4 = 2 if far else 4; R = W.Ring(p, f, b, gap, 0, m * q4); g = np.random.RandomState(seed); s = np.array([-1.0, 1.0] if far else [-1.0, .42, 1.0, .42])[np.arange(R.n) % q4]; big = 1 + g.normal(0, .035 if far else .05, m).repeat(q4); B = W.Ring(p, f, b, gap, 0, 8 if far else 16); bw = 1.06 if far else 1
+def mushroom(p, f=43, b=18, h=1.52, shape=((1.0, .0), (1.32, .0), (1.60, .24), (1.76, .70), (1.66, 1.20), (1.26, 1.58), (.66, 1.78)), top=1.82, m=13, deep=(.0, .105, .085, .055, .04, .05, .07), lean=(.12, -.34), seed=3, gap=.05, far=False):
+    """a cook's hat as painters see it: a tall plain band, and a wide soft crown. Its pleats are sharp and dark where they leave the band and die out on the way up: the crown itself is a few broad, quiet planes. far: the same in a hundred triangles"""
+    if far: m, shape, deep = 6, ((1.0, .0), (1.60, .02), (1.80, .66), (1.40, 1.50)), (.0, .08, .04, .04)
+    # a pleat: a broad flat back between two narrow valleys (he bends down so often that one sees the crown from above, and from the floor one sees its underside)
+    q = 2 if far else 3; R = W.Ring(p, f, b, gap, 0, m * q); g = np.random.RandomState(seed); s = np.array([-1.0, 1.0] if far else [-1.35, .7, .7])[np.arange(R.n) % q]; big = 1 + g.normal(0, .03, m).repeat(q); B = W.Ring(p, f, b, gap, 0, 8 if far else 16); bw = 1.06 if far else 1
+    A = np.linspace(0, 2 * np.pi, R.n, endpoint=False); wob = .055 * np.sin(2 * A + 1.1) + .045 * np.sin(3 * A - .6)                       # (it has been worn: it hangs a little to one side)
     out = [W.built(p, [B.row(bw, .0, .0), B.row(1.05 * bw, h, .0)] if far else [B.row(1, .0, -.10), B.row(1, .0, .0), B.row(1.03, h, .0), B.row(1.03, h, -.12)], 'band')]; rows, ks = [], []; T = shape[-1][1]
-    for (k, y), a in zip(shape, deep):
-        u = max(0, y / T); q = R.row(1.03 * k * (1 + a * s) * (1 + (big - 1) * min(1, 2 * u)), h + y + .04 * s * (a > .05), 0, (lean[0] * u, lean[1] * u)); rows.append(q); ks.append(.10 + .55 * u)
+    for i, ((k, y), a) in enumerate(zip(shape, deep)):
+        u = max(0, y / T); w = min(1, 2.2 * u + .15 * (i > 0)); r = R.row(1.03 * k * (1 + a * s) * (1 + ((big - 1) + wob) * w), h + y + .05 * s * (a > .06) + 1.1 * wob * u, 0, (lean[0] * u, lean[1] * u)); rows.append(r); ks.append(.10 + .55 * u)
     c = R.c + R.up * (h + top) + R.x * lean[0] + R.fw * lean[1]; out.append(W.built(p, rows, 'cap', np.array(ks), c)); p.hair_pivot = (R.c + R.up * h * .9).tolist(); return out
 
 
@@ -169,7 +172,7 @@ def wear(T, O, p):
     ap = [T.hang(worn, 'apron', T.belt + .1, T.HIP - 6.9, -112, 112, folds=((-84, .9), (-46, 1), (-6, .8), (40, 1), (82, .9)), depth=.62, width=.95, flare=.55, seed=25)]
     lp = lapels(T, [sh]); st = W.halter(T, worn + [b], w=.27); st.keep((st.V[st.F][:, :, 1] < nk - .5).all(1)); st = T.hide(st, [lp], .7, .14, 3); whole = sh.copy(); sh2 = T.hide(sh, [b], .6)
     O.add('trousers', tr, 620, 280, 90); O.add('tail', tl, 80, 40, 14); O.add('shirt', sh2, 720, 360, 120, uncut=whole); O.add('bib', b, 210, 92, 32, on=('trousers', 'shirt'), gap=.04)
-    O.add('chest', T.hide(T.skin([1.9 - np.abs(T.P[:, 0]), y - (nk - 2.6), nk + .5 - y, T.P[:, 2] - .2]), [sh], .9, .14), 150, 50, 12)
+    O.add('chest', T.hide(T.skin([1.9 - np.abs(T.P[:, 0]), y - (nk - 2.6), nk - .3 - y, T.P[:, 2] - .2]), [sh], .9, .14), 150, 50, 12)
     O.add('straps', st, None, 74, 26, on=('shirt', 'bib'), gap=.035); O.add('collar', lp, None, 44, 16, on=('shirt', 'bib', 'straps'), gap=.04); O.add('kerchief', neckerchief(T, [sh, b, O.P['chest']]), None, 130, 40, on=('shirt', 'chest', 'bib', 'straps', 'collar'), gap=.03)
     O.add('apron', ap, 420, 190, 66, on=('trousers',)); sa = T.sash(worn + ap + [b], 'string', bow_y, .50, gap=.02, thick=.10); O.add('sash', sa, None, 66, 24, on=('trousers', 'shirt', 'tail', 'apron', 'bib')); O.add('bow at the back', bigbow(T, [sh, tr, tl, sa], y=bow_y, k=1.32), None, 80, 28)
     laced(T, O, W=1.52, L=1.28, h=1.14, heel=.36, toe=1.15); O.add('rolls', both(lambda S: cuffs(T, S)), None, 150, 44); O.add('arms', T.skin([np.where(at > ROLL - .24, at - (ROLL - .04), -1)]), 1700, 620, 200)

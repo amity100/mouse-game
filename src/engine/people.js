@@ -80,6 +80,19 @@ function corners(l, kinds) {
   }
   return out;
 }
+/** head and body as one surface: where the head's skin ends on the very same points as the body's (tools/people/mesh.py: weld) it uses the body's vertices, and the neck has no seam. -> what corners() wants, both parts one after the other */
+function joined(b, h, at, kb, kh) {
+  const Q = 24, key = (x, y, z) => (Math.round(x * Q) + 512) * 1048576 + (Math.round(y * Q) + 512) * 1024 + Math.round(z * Q) + 512, near = new Map(), y0 = at[1] - 4, F = new Uint32Array((b.nf + h.nf) * 3), M = new Uint8Array(b.nf + h.nf), P = new Float32Array((b.nv + h.nv) * 3), to = new Uint32Array(h.nv);
+  P.set(b.P); F.set(b.F); M.set(b.M); for (let t = 0; t < h.nf; t++) M[b.nf + t] = h.M[t] + kb.length;
+  for (let t = 0; t < b.nf; t++) if (kb[b.M[t]] === SKIN) for (let k = 0; k < 3; k++) { const v = b.F[t * 3 + k]; if (b.P[v * 3 + 1] > y0) near.set(key(b.P[v * 3], b.P[v * 3 + 1], b.P[v * 3 + 2]), v); }
+  for (let v = 0; v < h.nv; v++) {
+    const x = h.P[v * 3] + at[0], y = h.P[v * 3 + 1] + at[1], z = h.P[v * 3 + 2] + at[2]; let o = b.nv + v, best = 0.0009; P[o * 3] = x; P[o * 3 + 1] = y; P[o * 3 + 2] = z;
+    if (near.size && h.P[v * 3 + 1] < 0) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const u = near.get(key(x + i / Q, y + j / Q, z + k / Q)); if (u === undefined) continue; const d = (b.P[u * 3] - x) ** 2 + (b.P[u * 3 + 1] - y) ** 2 + (b.P[u * 3 + 2] - z) ** 2; if (d < best) { best = d; o = u; } }
+    to[v] = o;
+  }
+  for (let i = 0; i < h.nf * 3; i++) F[b.nf * 3 + i] = to[h.F[i]];
+  return [{ nf: b.nf + h.nf, nv: b.nv + h.nv, F, P, M }, [...kb, ...kh]];
+}
 const cache = new Map();           // what does not depend on the colours or the face is shared by everybody with the same body and head
 /**
  * One level of a person: { geometry, head: { start, level } }. bones: name -> index in the person's skeleton; at: where the head bone sits in the
@@ -90,11 +103,11 @@ export const forget = () => cache.clear();
 export function assemble(body, head, lod, bones, at, palette, { own = true, hide = null } = {}) {
   const bl = body.level(lod), h = head.level(lod), gone = hide && body.mats.some((m) => hide.has(m[0])), b = gone ? without(bl, body.mats.map((m) => hide.has(m[0]))) : bl, nv = (b.nf + h.nf) * 3, key = body.name + '|' + head.name + '|' + lod + (gone ? '|' + [...hide].join() : ''); let S = cache.get(key);
   if (!S) {
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567;
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), misc = new Uint8Array(nv * 4), fac = new Uint8Array(nv); let o = 0, seed = 1234567; const kinds = (p) => p.mats.map((m) => m[4]), CO = corners(...joined(b, h, at, kinds(body), kinds(head)));
     for (const [p, l, d] of [[body, b, [0, 0, 0]], [head, h, at]]) {
-      const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map(), CN = corners(l, p.mats.map((m) => m[4]));
+      const map = p.bones.map((q) => bones[q[0]] ?? 0), one = strokes(l), tones = new Map(), CN = p === body ? CO : CO.subarray(b.nf * 9);
       for (let t = 0; t < l.nf; t++) {
-        const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; if (!tones.has(one[t])) tones.set(one[t], seed >>> 24); let tone = tones.get(one[t]); if (kind === SKIN) tone = 128 + ((tone - 128) >> 2);      // (skin is calmer than cloth)
+        const m = p.mats[l.M[t]], kind = m[4]; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; if (!tones.has(one[t])) tones.set(one[t], seed >>> 24); let tone = tones.get(one[t]); if (kind === SKIN) tone = 128 + ((tone - 128) >> 3);      // (skin is calmer than cloth)
         for (let c = 0; c < 3; c++, o++) {
           const v = l.F[t * 3 + c]; for (let k = 0; k < 3; k++) { pos[o * 3 + k] = l.P[v * 3 + k] + d[k]; nor[o * 4 + k] = CN[t * 9 + c * 3 + k]; }
           for (let k = 0; k < 4; k++) { si[o * 4 + k] = map[l.I[v * 4 + k]]; sw[o * 4 + k] = l.W[v * 4 + k]; }

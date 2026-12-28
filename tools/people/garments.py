@@ -161,7 +161,7 @@ class Tailor:
         for sg in (1, -1): H = np.maximum(H, T([(b + 1.9, 8 * sg, .8), (b + 2.4, 40 * sg, 1), (b + 2.6, 80 * sg, .2)], .42, .10)); H = np.maximum(H, T([(b + 1.7, 8 * sg, .8), (b + 1.1, 40 * sg, 1), (b + .9, 85 * sg, .2)], .42, .10)); H = np.maximum(H, T([(ah, 118 * sg, .4), (ah - 1.6, 140 * sg, 1), (b + 1.2, 164 * sg, .3)], .5, .12))
         V = V + S.N * (ease + H)[:, None]; top = s.W0['neck'][1, 3] + .1
         if over is not None: d = ((over - V) * S.N).sum(1); tr = smooth(.35, .1, S.arm); V = V + S.N * (np.clip(np.minimum(d, .34) + .11, 0, 9) * tr)[:, None]
-        front_ = np.abs(az) < 90; x = np.abs(V[:, 0]); neck = np.where(front_, x - np.clip((y - (top - vneck)) * .46, -.5, 3), np.where(y > top - .7, x - .95, 1.0)); bottom = np.where(front_, y - (b - .28 - .62 * np.clip(1 - np.abs(x - .55) / 1.1, 0, 1)), y - (b - .15)) if points else y - (b - .3); s.vestF = [bottom, neck, .24 - S.arm, top + .35 - y]; m = s.cloth(V, name, s.vestF, rim=.13); s.lastV = V; return m
+        front_ = np.abs(az) < 90; x = np.abs(V[:, 0]); neck = np.where(front_, x - np.clip((y - (top - vneck)) * .46, -.5, 3), np.maximum(x - 1.1, top - .16 + .30 * (x / 1.1) ** 2 - y)); bottom = np.where(front_, y - (b - .28 - .62 * np.clip(1 - np.abs(x - .55) / 1.1, 0, 1)), y - (b - .15)) if points else y - (b - .3); s.vestF = [bottom, neck, .24 - S.arm, top + .35 - y]; m = s.cloth(V, name, s.vestF, rim=.13); s.lastV = V; return m
 
     def front(s, V, y, x=0.0):
         """a point on the front of a garment (V: its vertices) at height y; -> point, normal"""
@@ -180,7 +180,13 @@ class Tailor:
         R = np.convolve(np.r_[R[0], R, R[-1]], [.25, .5, .25], 'valid') + r; back = (1 - np.cos(A)) / 2; rows = []
         f = np.exp(-(np.degrees(np.abs(A)) / 34) ** 2)                                                                    # towards the points
         for k, (rr, yy) in enumerate((( -.06, -.10), (-.04, h * .62), (.05, h * .72))): rows.append([C + [np.sin(x) * (q + rr), y0 + yy * (1 + .35 * b) + .12 * b, np.cos(x) * (q + rr)] for x, q, b in zip(A, R, back)])
-        low = [C + [np.sin(x) * (q + .26 + .12 * g) + np.sign(np.sin(x)) * spread * g, y0 - .06 - points * g + .18 * b, np.cos(x) * (q + .24) + .16 * g] for x, q, b, g in zip(A, R, back, f)]; rows.append(low); rows.append([p - np.array([np.sin(x) * .1, -.05, np.cos(x) * .1]) for p, x in zip(low, A)]); V, F = grid(np.array(rows), False, flip=True); m = Mesh(V, F, mat(name)); W = np.tile(s.w(neck=.45, chest=.55), (len(V), 1)); m.A['W'] = W; return m
+        low = [C + [np.sin(x) * (q + .26 + .12 * g) + np.sign(np.sin(x)) * spread * g, y0 - .06 - points * g - .12 * b, np.cos(x) * (q + .24) + .16 * g] for x, q, b, g in zip(A, R, back, f)]; low = s.lie(low) if getattr(s, 'last', None) is not None else low; rows.append(low); rows.append([p - np.array([np.sin(x) * .1, -.05, np.cos(x) * .1]) for p, x in zip(low, A)]); V, F = grid(np.array(rows), False, flip=True); m = Mesh(V, F, mat(name)); W = np.tile(s.w(neck=.45, chest=.55), (len(V), 1)); m.A['W'] = W; return m
+
+    def lie(s, P, off=.09, reach=.75):
+        """the edge of a collar's leaves comes to rest on the shirt"""
+        t = BVHTree.FromPolygons(s.last.tolist(), s.S.F.tolist()); o = []
+        for p in P: q, n, i, d = t.find_nearest(Vector(p)); q, n = np.array(q), np.array(n); k = float(smooth(reach, reach * .6, d)); o.append(np.array(p) * (1 - k) + (q + n * off) * k)
+        o = np.array(o); m = o.copy(); m[1:-1] = .25 * o[:-2] + .5 * o[1:-1] + .25 * o[2:]; return list(m)
 
     def bowtie(s, name='bow', y=.30, z=.38, k=1.0):
         nk = s.W0['neck'][:3, 3]; p, *_ = s.bvh.ray_cast(Vector((0, nk[1] + y, 6)), Vector((0, 0, -1)), 9); c = np.array(p) + [0, 0, z]; V, F = [], []

@@ -30,7 +30,7 @@ def masks():
         r = find(t[0])
         for x in t[1:]: par[find(x)] = r
     root = np.array([find(t[0]) for t in ft]); cav = root[np.where((f == 673).any(1))[0][0]]; _m['cavity'] = root == cav
-    e = np.maximum(np.abs(mh.target('ears/l-ear-wing-incr')[:NB]).sum(1), np.abs(mh.target('ears/r-ear-wing-incr')[:NB]).sum(1)); _m['ear'] = _m['earIn'] = e > .02 * e.max()      # (the target that folds the ear out moves the ear and nothing else)
+    e = np.maximum(np.abs(mh.target('ears/l-ear-wing-incr')[:NB]).sum(1), np.abs(mh.target('ears/r-ear-wing-incr')[:NB]).sum(1)); _m['ear'] = _m['earIn'] = e > .02 * e.max(); _m['lobe'] = e > .22 * e.max()      # (the target that folds the ear out moves the ear and nothing else)
     r = b['v'] + mh.dense(mh.macro('male')); _m['ref'] = r[:NB]; _m['refl'] = {k: r[i] for k, i in LM.items()}
     # the red of the lips, drawn: from corner to corner, a bow above, a full curve below. 1 on its outline, more inside, 0 a finger's breadth outside
     v = _m['ref']; o = _m['refl']['stomU']; x, y = np.abs(v[:, 0]) / .236, v[:, 1] - o[1]; line = lambda P: (lambda c: np.interp(x, c[:, 0], c[:, 1], right=-.017))(curve(np.array(P, float), 40)); up = line([(0, .076), (.12, .083), (.27, .094), (.50, .077), (.75, .042), (.92, .006), (1, -.017)]); lo = line([(0, -.108), (.25, -.106), (.50, -.093), (.75, -.066), (.92, -.036), (1, -.017)])
@@ -38,10 +38,10 @@ def masks():
     return _m
 
 
-def beard_mask(line=((0, .52), (.2, .50), (.34, .45), (.45, .48), (.54, .58), (.59, .74), (.635, 1.0), (.95, 1.08)), under=.30, back=((.30, .22), (.60, .60), (1.1, .60))):
+def beard_mask(line=((0, .52), (.2, .50), (.34, .45), (.45, .48), (.54, .58), (.59, .74), (.635, 1.0), (.95, 1.08)), under=.30, back=((-.3, .50), (.0, .40), (.30, .40), (.60, .60), (1.1, .60))):
     """0..1 on the skin (NB,), and how deep inside the beard a vertex is (in face heights): below the cheek line, round the lips, down to the throat; back: how far to the rear it goes (z) at each height: under the jaw to the neck, before the ear not behind it"""
     M = masks(); v, L = M['ref'], M['refl']; t = (v[:, 1] - L['menton'][1]) / (L['nasion'][1] - L['menton'][1]); ax = np.abs(v[:, 0]); T = np.interp(ax, [a for a, _ in line], [b for _, b in line])
-    front = v[:, 2] - np.interp(t, [a for a, _ in back], [b for _, b in back]); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.where(M['ear'], -1, d); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (1.0 - M['lipv']) * .30)
+    front = v[:, 2] - np.interp(t, [a for a, _ in back], [b for _, b in back]); d = np.minimum(T - t, front * 0.9); d = np.minimum(d, (t + under + 0.35 * np.clip(v[:, 2] - 0.9, 0, 1)) * 0.9); d = np.where(M['lobe'], -1, d); d = np.where(v[:, 2] < 0, -1, d); d = np.minimum(d, (1.0 - M['lipv']) * .30)
     return d
 
 
@@ -111,10 +111,10 @@ def join(parts):
 
 
 def moustache(skin, w=.16, t=.15, span=.62, drop=.10, up=.0, n=7, gap=.03, y=None, sides=5, tip=.15):
-    """two tufts from under the nose out over the corners of the mouth (head space); up: the ends curl upwards"""
+    """two tufts from under the nose, where they meet in a point, out over the corners of the mouth (head space); up: the ends curl upwards"""
     h = skin.h; m = h.to_head(h.neutral[LM['uplip']]); s0 = h.to_head(h.neutral[LM['subnasale']]); y0 = (m[1] * .45 + s0[1] * .55) if y is None else y; u = np.linspace(0, 1, n * 3); X = gap + span * u; Y = y0 - drop * u ** 1.6 + up * u ** 3; P, N = [], []
     for x, yy in zip(X, Y):
         q = skin.ray([x, yy, 6], [0, 0, -1], 12); P.append(q[0]); N.append(q[1])
     P, N = np.array(P), np.array(N)
     for _ in range(6): P[1:-1] = P[1:-1] * .5 + (P[:-2] + P[2:]) * .25; N[1:-1] = N[1:-1] * .5 + (N[:-2] + N[2:]) * .25
-    i = np.linspace(0, len(P) - 1, n).round().astype(int); u = u[i]; return tube(P[i] + N[i] * .02, nrm(N[i] + [0, .12, .3]), w * np.interp(u, [0, .3, .7, 1], [.75, 1, .7, tip]), t * np.interp(u, [0, .3, .7, 1], [.8, 1, .7, tip]), sides)
+    i = np.linspace(0, len(P) - 1, n).round().astype(int); u = u[i]; return tube(P[i] + N[i] * .02, nrm(N[i] + [0, .12, .3]), w * np.interp(u, [0, .14, .34, .7, 1], [.26, .82, 1, .7, tip]), t * np.interp(u, [0, .14, .34, .7, 1], [.30, .84, 1, .7, tip]), sides)

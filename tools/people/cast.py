@@ -47,7 +47,8 @@ def kitchen(jacket='jacket', sleeves='rolled', neck='stand', r=1.0, blouse=.3, l
         else: laced(T, O, W=1.24)
         if sleeves == 'rolled': O.add('rolls', [T.rolled(S, t=roll, name=jacket, r=1.06 * r, fat=fat) for S in 'LR'], None, 90, 30); arms = T.skin([np.where(at > roll - .22, at - roll, -1)]); O.add('arms', W.dust(T, arms) if flour else arms, 1300, 420, 130)
         else: O.small('cuffs', both(T.cuff), 60); hands(T, O)
-        if neck == 'open': O.add('chest', T.hide(T.skin([1.3 - np.abs(T.P[:, 0]), y - (nk - 2.0), nk + .45 - y, T.P[:, 2] - .2]), [sh], .9, .14), 130, 36, 0)
+        if neck == 'open': O.add('chest', T.hide(T.skin([1.7 - np.abs(T.P[:, 0]), y - (nk - 2.0), nk + .45 - y, T.P[:, 2] - .2]), [sh], .9, .14, rings=2), 150, 46, 0)
+        else: O.add('chest', T.skin([np.where(at > .05, -1, 1.0), 1.05 - np.abs(T.P[:, 0]), T.P[:, 2] - .05, y - (nk - .55), nk + .45 - y]), 40, 16, 0)          # (between the ends of a stand-up collar one sees his neck go down, not a hole)
     return wear
 
 
