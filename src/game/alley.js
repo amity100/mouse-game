@@ -498,9 +498,9 @@ export function buildAlley(game, X = {}) {
     }
   };
   const LIMBS = ['handL', 'handR', 'elL', 'elR'], _lens = new THREE.Vector3();
-  const lens = () => {      // (nobody swells in front of the lens)
+  const lens = () => {      // (nobody swells in front of the lens. On the wall he climbs INTO the picture from below, hands first: there only what would touch the glass is taken away)
     const cp = app.camera.position, r = chef.h.root.position;
-    let near = Math.hypot(r.x - cp.x, r.z - cp.z) < 11 && Math.abs(r.y + 12 - cp.y) < 16;
+    let near = Math.hypot(r.x - cp.x, r.z - cp.z) < (chef.mode === 'wall' ? 7 : 11) && Math.abs(r.y + 12 - cp.y) < 16;
     if (!near && game.clip === climb && chef.mode !== 'wall') for (const n of LIMBS) if (_lens.setFromMatrixPosition(chef.h.B[n].matrixWorld).distanceTo(cp) < (CF.hid ? 11 : 9.5)) { near = true; break; }      // (at the foot of the crates he runs past the lens, close behind it: nor the hand he holds out ahead of him)
     CF.hid = near; if (near) { chef.h.root.visible = false; chef.pan.visible = false; }
   };
@@ -606,15 +606,28 @@ export function buildAlley(game, X = {}) {
   // THE PIGEONS: two of them asleep on the pipes' brackets. Round them - and they are up and away in his face.
   const pigeon = (tone) => {
     const G = new THREE.Group(), c = [[0x7c86a2, 0x9aa4be], [0x8a7c86, 0xb0a2a8]][tone], dk = 0x3c4258;
+    // a feather: a long kite from its quill to its tip, a little roof along its middle, seen from both sides
+    const feather = (b, from, to, w, y, o) => {
+      const dx = to[0] - from[0], dz = to[1] - from[1], l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, at = (u, sd, h = 0) => [from[0] + dx * u + nx * sd, y + h, from[1] + dz * u + nz * sd], T = [];
+      const A = at(0, 0.5), B = at(0, -0.5), C = at(0.72, 0.62), D = at(0.72, -0.62), E = at(1, 0), M = at(0, 0, 0.05), N = at(0.72, 0, 0.07);
+      for (const [p, q, r] of [[A, C, N], [A, N, M], [M, N, D], [M, D, B], [C, E, N], [N, E, D]]) T.push(p, q, r, p, r, q);
+      b.fadd(FP.tris(T), { rough: 0.8, tone: 0.16, ...o });
+    };
     G.add(thing((b) => {
-      b.fadd(FP.ico(1.15, 1), { pos: [0, 1.25, 0], scale: [0.86, 0.9, 1.25], rot: [-0.25, 0, 0], color: c[0], color2: c[1], rough: 0.7, tone: 0.2 });
-      b.fadd(FP.ico(0.78, 1), { pos: [0, 1.75, 0.85], scale: [0.95, 1.05, 0.9], color: 0x4a7a72, color2: 0x7a5a92, rough: 0.35, metal: 0.25, tone: 0.24 });
-      b.fadd(FP.ico(0.56, 1), { pos: [0, 2.45, 1.05], color: dk, color2: 0x596280, rough: 0.6, tone: 0.18 });
-      b.fadd(FP.cyl(0.02, 0.15, 0.55, 5), { pos: [0, 2.36, 1.7], rot: [PI / 2 + 0.2, 0, 0], color: 0x2a2624, rough: 0.6 });
-      for (const q of [-1, 1]) { b.fadd(FP.ico(0.13, 1), { pos: [q * 0.46, 2.55, 1.3], color: 0xf08a2a, rough: 0.3 }); b.fadd(FP.cyl(0.09, 0.09, 0.7, 5), { pos: [q * 0.35, 0.25, 0.2], color: 0xc0504a, rough: 0.7 }); }
-      b.fadd(FP.tbox(1.1, 0.2, 1.7, 0, 0), { pos: [0, 1.05, -1.75], rot: [0.3, 0, 0], color: dk, color2: c[0], rough: 0.8, tone: 0.2 });
+      b.fadd(FP.lump(1.15, 1, (v) => { const t = (v.z + 1.15) / 2.3; v.x *= 0.5 + 0.46 * Math.sin(PI * Math.min(1, t * 0.78 + 0.1)); v.y *= 0.5 + 0.5 * Math.sin(PI * Math.min(1, t * 0.8 + 0.08)); v.z *= 1.42; }), { pos: [0, 1.25, -0.1], rot: [-0.25, 0, 0], color: c[0], color2: c[1], rough: 0.7, tone: 0.1, edge: 0 });
+      b.fadd(FP.ico(0.74, 1), { pos: [0, 1.78, 0.92], scale: [0.92, 1.1, 0.86], rot: [0.35, 0, 0], color: 0x4a7a72, color2: 0x7a5a92, rough: 0.35, metal: 0.25, tone: 0.24, edge: 0 });
+      b.fadd(FP.ico(0.52, 1), { pos: [0, 2.5, 1.2], scale: [0.92, 0.96, 1.08], color: dk, color2: 0x596280, rough: 0.6, tone: 0.14, edge: 0 });
+      b.fadd(FP.cyl(0.03, 0.15, 0.5, 5), { pos: [0, 2.4, 1.9], rot: [PI / 2 + 0.22, 0, 0], color: 0x2a2624, rough: 0.6 }); b.fadd(FP.ico(0.13, 0), { pos: [0, 2.5, 1.72], scale: [1.1, 0.7, 1], color: 0xe8dccb, rough: 0.8 });
+      for (const q of [-1, 1]) { b.fadd(FP.ico(0.13, 1), { pos: [q * 0.42, 2.6, 1.42], color: 0xf08a2a, rough: 0.3 }); b.fadd(FP.cyl(0.07, 0.08, 0.6, 5), { pos: [q * 0.34, 0.28, 0.05], rot: [0.5, 0, 0], color: 0xc0605a, rough: 0.7 }); }
+      for (let i = -2; i <= 2; i++) feather(b, [i * 0.12, -1.2], [i * 0.42, -2.75 + 0.07 * i * i], 0.46, 1.02 - 0.03 * Math.abs(i), { color: i % 2 ? c[0] : c[1], color2: dk, split: 0.1 });
     }));
-    G.w = [1, -1].map((q) => { const w = new THREE.Group(); w.position.set(q * 0.72, 1.7, 0.1); w.add(thing((b) => { b.fadd(FP.tbox(1.7, 0.2, 1.7, 0, 0), { pos: [q * 0.85, 0, -0.1], color: c[1], color2: c[0], rough: 0.8, tone: 0.2 }); b.fadd(FP.tbox(1.6, 0.16, 1.25, 0, 0), { pos: [q * 2.35, 0, -0.35], rot: [0, q * 0.25, 0], color: c[0], color2: dk, rough: 0.8, tone: 0.2 }); b.fadd(FP.tbox(1.1, 0.12, 0.8, 0, 0), { pos: [q * 3.45, 0, -0.75], rot: [0, q * 0.5, 0], color: dk, color2: 0x2a2e40, rough: 0.8, tone: 0.2 }); })); G.add(w); return w; });
+    // the wing: down on the arm, the arm's feathers behind it with the pigeon's two dark bars, the long dark ones of the hand spread like fingers
+    G.w = [1, -1].map((q) => { const w = new THREE.Group(); w.position.set(q * 0.62, 1.75, 0.15); w.add(thing((b) => {
+      const X = (x) => q * x;
+      for (let i = 0; i < 5; i++) { const x = 0.2 + i * 0.36; feather(b, [X(x), 0.35], [X(x + 0.12 + i * 0.05), -1.35 - 0.05 * i], 0.5, -0.02 * i, { color: c[1], color2: c[0], split: 0.12 }); if (i > 0) feather(b, [X(x + 0.02), -0.62], [X(x + 0.1), -1.02], 0.44, 0.075 - 0.02 * i, { color: dk, color2: 0x2a2e40 }); }
+      for (let i = 0; i < 6; i++) { const a = 1.35 - i * 0.215, l = 1.75 + 0.42 * i - 0.03 * i * i; feather(b, [X(1.95 + 0.09 * i), 0.35], [X(1.95 + 0.09 * i + l * Math.cos(a)), 0.35 - l * Math.sin(a)], 0.42, -0.1 - 0.018 * i, { color: i < 2 ? c[0] : dk, color2: i < 2 ? dk : 0x2a2e40 }); }
+      b.fadd(FP.lump(0.62, 1, (v) => { v.x *= 1.9; v.y *= 0.24; v.z *= 0.72; }), { pos: [X(1.05), 0.03, 0.3], rot: [0, X(-0.12), 0], color: c[1], color2: c[0], rough: 0.8, tone: 0.12, edge: 0 });
+    })); G.add(w); return w; });
     return G;
   };
   const doves = (s) => {

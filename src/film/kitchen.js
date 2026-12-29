@@ -11,6 +11,7 @@ import { Path } from '../game/path.js';
 import { L } from '../world/layout.js';
 import * as PR from '../world/props.js';
 import * as K from '../game/lapkit.js';
+import { inView } from '../game/chaos.js';
 import { V, TAU, H2, GRAV, mesh, propMesh, win, Solid, Falling, Blow, Stack } from './stage.js';
 import * as FP from './props.js';
 import { Actor, HOLD, discBody, legsBody, handsBody } from './actor.js';
@@ -254,7 +255,7 @@ export function buildKitchenFilm(game, X) {
     else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
     { const tti = (TH4.s - s) / sp, on = chef.on && !run4.passed && tti < 1.42 && tti > 0.62; claw(on); if (chef.on && tti < 1.5 && tti > 0.2) clawAt(s / sp); }
     // (everybody who hears it comes running: round the table's corner, after the chef)
-    tail.forEach(([a, x, z, gap, lat], i) => { if (!a.on && s > 57 + 3 * i && s < 100) { a.enter(x, z, Math.PI - 0.2, 'run_a'); a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
+    tail.forEach(([a, x, z, gap, lat], i) => { const at = !a.on && s > 54 + 3 * i && s < 76 && [[x, z], [-58, -30], [-53, -27.5], [-46, -26]].find((q) => !inView(g, q[0], q[1], 15)); if (at) { a.enter(at[0], at[1], at[0] === x ? Math.PI - 0.2 : -2.3, 'run_a');      /* (from where the lens does not see him begin, however wide the picture) */ a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
     // (and at the end of the range two of them see everything that hangs there come down, one after the other, towards them)
     ends.forEach(([a, x, z, h], i) => { if (!a.on && s < C_END - 6) { a.enter(x, z, h, 'idle_a'); } if (!a.on) return; const d = cx(58) - s; a.look(rat); a.h.feel?.(d > 60 ? 'surprise' : 'fear', 1, 0.3); if (d < 58 - 9 * i && !a.jumped) { a.jumped = true; a.play('startle_a', { fade: 0.15, root: 'stay' }); if (!i) a.say('AIUTO!', { key: 'jump' }); } if (d < 34 - 13 * i && !a.ducked) { a.ducked = true; a.play('cover_head', { fade: 0.18 }); } });
   };

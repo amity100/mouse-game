@@ -1,0 +1,12 @@
+const { chromium } = require('playwright'), http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+(async () => { const [docs] = process.argv.slice(2), root = path.resolve(docs), mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+  const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p); if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }); await new Promise((r) => srv.listen(0, r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
+  for (const [W, H] of [[384, 684], [1201, 677], [1600, 720]]) { const p = await (await b.newContext({ viewport: { width: W, height: H } })).newPage();
+  await p.goto(`http://localhost:${srv.address().port}/?sim=0,0&shot=1&seed=2&from=chase`); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+  console.log(W, H); console.log(await p.evaluate(() => { const a = window.__app, g = a.game, cam = a.camera, out = [], V = cam.position.clone(); g.startRun(false); let next = 54;
+    for (let i = 0; i < 1200 && next <= 80; i++) { if (g.state === 'play') a.bot(); g.update(1 / 60); if (g.clip.name !== 'chase' || g.clip.s < next) continue; next += 3; cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      const see = (x, z) => { let m = 9; for (const [dx, dz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) for (const y of [2, 13, 25]) { V.set(x + dx, y, z + dz).applyMatrix4(cam.matrixWorldInverse); if (V.z > -0.5) continue; V.applyMatrix4(cam.projectionMatrix); m = Math.min(m, Math.max(Math.abs(V.x), Math.abs(V.y))); } return m; };
+      const r = g.people.filter((h) => ['beppe', 'rosa'].includes(h.opt?.body)).map((h) => `${h.opt.body} ${h.root.position.x.toFixed(0)},${h.root.position.z.toFixed(0)}${h.root.visible ? '' : ' off'}`).join(' ; ');
+      out.push(`s ${g.clip.s.toFixed(0)} lens ${cam.position.x.toFixed(0)},${cam.position.z.toFixed(0)} | ` + [[-62, -39], [-65.5, -34], [-70, -32], [-74, -30], [-78, -30], [-72, -40], [-58, -30], [-54, -34], [-64, -26], [-66, -20]].map(([x, z]) => `${x},${z}:${see(x, z).toFixed(1)}`).join(' ') + ' | ' + r); } return out.join('\n'); })); await p.close(); }
+  await b.close(); srv.close(); })();

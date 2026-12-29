@@ -222,8 +222,8 @@ export class Human {
     }
     this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
     // the floor's mirror gets the next coarser model
-    for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
-    // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here)
+    for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh, on = i === k || i === mk; if (on && !m.visible) { m.updateMatrix(); m.matrixWorld.multiplyMatrices(m.parent.matrixWorld, m.matrix); m.bindMatrixInverse.copy(m.matrixWorld).invert(); } m.visible = on; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
+    // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here, and above a model that takes over from another was put where he stands NOW - else he was gone for one picture)
     { const E = this.eyeMesh, on = show && k < 2; if (on && !E.visible) { E.updateMatrix(); E.matrixWorld.multiplyMatrices(E.parent.matrixWorld, E.matrix); } E.visible = on; } this.eyeMesh.layers.mask = ONLY_VIEW | (k === 0 ? ONLY_MIRROR : 0);
   }
 
