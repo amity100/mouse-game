@@ -6,4 +6,4 @@ cp $D/assets/$js $D/assets/$css $D/assets/*.woff $D/assets/*.woff2 $O/assets/; c
 for n in models cast motion rat kit; do base64 -w0 $D/$n.pack > $O/data/$n.b64.txt; done; for n in kitchen dining alley sight; do base64 -w0 $D/light/$n.bin > $O/data/$n.light.txt; done
 mkdir -p $O/boot; cp $D/boot/*.webp $O/boot/; python3 -I $S/w/pubpage.py $D/index.html $O/index.html
 grep -n "assets/\|__kitUrl" $O/index.html | cut -c1-240; du -sh $O; find $O -type f | wc -l; ls $O/assets | head; (cd $O && find . -type f -size +3M | xargs ls -la | awk '{print $5,$9}')
-cp $S/thumb.jpg $O/thumb.jpg
+[ -f $S/thumb.jpg ] && cp $S/thumb.jpg $O/thumb.jpg
