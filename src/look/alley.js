@@ -559,7 +559,7 @@ export function* alleySteps(game) {
       sm.put('barrel', { pos: [B.x, 0, B.z], rot: [0, 0.6, 0], scale: [0.95, (B.h - 0.5) / 13.2, 0.95] }); for (let i = 0; i < 5; i++) { const w = 1.86, x = (i - 2) * w, l = 2 * Math.sqrt(Math.max(4, 4.75 * 4.75 - x * x * 0.8)); sm.add(GEO.cbox(w - 0.1, 0.7, l, 0.12), { pos: [B.x + x, B.h + 0.05, B.z], c: TIMBER[i % 4], r: 0.86, tone: 0.16, mat: 'wood' }); }
     }
     // three pipes beside the awning: copper water (+z side ... -3), the galvanised downpipe, the yellow gas pipe
-    pipeRun(U.p1 - 3, 0, 116, 0.85, COPPERP); drainpipe(R1, U.p1, 142, { r: 1.3 }); pipeRun(U.p1 + 3, 0, 104, 0.75, GAS);
+    pipeRun(U.p1 - 3, 0, 136, 0.85, COPPERP); drainpipe(R1, U.p1, 142, { r: 1.3 }); pipeRun(U.p1 + 3, 0, 134, 0.75, GAS);
     aircon(R1, U.ac[0], U.ac[1]);
     // three more at the corner of the house: copper, the downpipe, the black conduit into the junction box
     pipeRun(U.p2 - 3, 12, 138, 0.85, COPPERP); drainpipe(R1, U.p2, 142, { r: 1.3 }); pipeRun(U.p2 + 3, 0, U.box[1] - 3, 0.7, CONDUIT);
