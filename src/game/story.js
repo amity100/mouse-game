@@ -1264,6 +1264,7 @@ export function buildStory(game) {
   return {
     clips, firstRun: 1, titleShot, update, hazards: chaos.hazards, routes: { PA, PB, PC },
     retry: RETRY,
+    returns: ['uproar', 'climb2'],
     scenes: ['sled', 'chase', 'traffic', 'storeroom', 'feet', 'climb'],      // (v61: where a scene starts - all hearts back, and where the last one sends him)
     /** while the iris opens on the restart (tLeft s still to go): the kitchen's first threat is already on its way, on the run's clock */
     retryPreroll() {},      // (the retry point is on an empty stretch - nothing needs to be on its way yet: the broom goes ~2 s later)

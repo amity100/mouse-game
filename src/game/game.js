@@ -178,7 +178,7 @@ export class RunClip {
   }
   update(dt, dtReal) {
     const g = this.game, pl = g.player, path = this.path;
-    this.s += this.speed * dt * (1 + (g.flowK || 0)) * g.hurtSpeed() * (this.pace ? this.pace(this.s) : 1);      // (flowK: he is on a roll - Game.flow; hurtSpeed: he has just been hit)
+    this.s += this.speed * dt * (1 + (g.flowK || 0)) * g.hurtSpeed() * (this.pace ? this.pace(this.s) : 1) * g.fromRest(dt);      // (flowK: he is on a roll - Game.flow; hurtSpeed: he has just been hit)
     const locked = path.locked ? path.locked(this.s) : path.lockFrom !== undefined && this.s > path.lockFrom && this.s < path.lockTo;      // (Path3: several stretches)
     if (locked && !pl.locked) { pl.lane = 0; pl.locked = true; }
     else if (!locked && pl.locked) pl.locked = false;
@@ -380,6 +380,7 @@ export class Game {
     if (this.clip.prime) this.clip.onUpdate?.(this, this.clip, 0, 0);      // (v56: a cut's first frame is already the new shot - its lens set before the director moves)
     if (this.clip.type === 'run') { this.cp = { ci: this.ci, s: this.clip.s0 }; this.cheeseAtCp = this.cheese; }
     // (v61: a new scene - the storeroom, the dining room, the alley - is a fresh start: all his hearts back, and that is where the last one sends him)
+    if (this.level.returns?.includes(this.clip.name)) { this.sceneCi = this.ci; this.cheeseAtScene = this.cheese; }      // (a place to come back to inside a long scene: the hearts stay what they are)
     if (this.level.scenes?.includes(this.clip.name)) { this.sceneCi = this.ci; this.cheeseAtScene = this.cheese; if (this.lives < this.maxLives) { this.lives = this.maxLives; this.oneHit = this.maxLives <= 1; this.ui.setLives?.(this.lives, this.maxLives); } }
   }
   finish() {
@@ -582,10 +583,13 @@ export class Game {
     this.level.failReset?.(this);
     this.level.restart?.(this);      // (every clip's threats and people back to where they were at the start)
     this.director.cut();      // (before the clip frames its shot: the lens takes the run's own heading, not the one it died facing)
-    clip.enter(R.s);
+    clip.enter(R.s); { const n = clip.type === 'run' ? Math.min(...clip.hazards.map((h) => h.sHit).filter((q) => q > clip.s)) : 1e9; this.restT = (n - clip.s) / (clip.speed || 1) < 1.2 ? 0 : undefined; }
     this.mouse.resetTail();
     this.director.cut();
   }
+
+  /** back at the start of a scene where something is close at once he sets off from where he stands: half a second more to see it coming */
+  fromRest(dt) { if (this.restT === undefined || this.restT > 1.1) return 1; this.restT += dt; const k = Math.min(1, this.restT / 1.1); return 0.22 + 0.78 * k * k * (3 - 2 * k); }
 
   // ----- per frame
   update(dtReal) {

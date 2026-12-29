@@ -94,6 +94,7 @@ export function buildKitchenFilm(game, X) {
 
   // ------------------------------------------------------------------ the people of the ride
   const cast = game.cast, rat = mouse.root.position, hands = (X.crowd?.workers || []), of = (role, o) => { const w = hands.find((w) => w.role === role); return new Actor(game, w.h, { worker: w, voice: 'cook', ...o }); }, chef = new Actor(game, X.chef.h, { voice: 'chef', seed: 3, standing: true, power: 1.3, rest: 'idle_a' });
+  if (game.app.params?.has('shot')) window.__kf = { chef };      // (the tests' handle on him)
   const trayMan = new Actor(game, cast.waiterA(), { voice: 'waiter', seed: 5 }), plateMan = new Actor(game, cast.waiterK({ cloth: false }), { voice: 'waiter', seed: 8 }), potMan = new Actor(game, cast.cookF(), { voice: 'cook', seed: 12 });
   const tunaN = new Actor(game, cast.handC(), { voice: 'handB', seed: 21 }), tunaS = new Actor(game, cast.handA(), { voice: 'handA', seed: 34 });
   const baker = of('pastry', { seed: 17 }), folk = [chef, trayMan, plateMan, potMan, tunaN, tunaS, baker];
@@ -246,7 +247,7 @@ export function buildKitchenFilm(game, X) {
     at.copy(sh).addScaledVector(f, 7.4 + sn).add(x.set(f.z, 0, -f.x).multiplyScalar(2.3)).setY(sh.y - 4.6 + 0.4 * Math.sin(t * 9)); n.copy(f).multiplyScalar(0.72); n.y = -0.7; f.multiplyScalar(0.72); f.y = 0.7; f.addScaledVector(x, 0.12); n.addScaledVector(f, -n.dot(f)).normalize(); f.negate(); x.crossVectors(f, n); q.setFromRotationMatrix(m.makeBasis(x, f, n));
   };
   const runCast = (g, c, dt) => {
-    if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
+    if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { const q = PC.at(Math.max(0, s - 14), _g), d = Math.max(0, 14 - s); chef.enter(q.x - q.fx * d, q.z - q.fz * d, q.heading, 'idle_a'); panIn(); }      // (the way begins under the rat's own feet: he stands before its beginning)
     // (from the front we see his face, however deep he bends: he never takes his eyes off the rat - art/targets/p3)
     if (chef.on) chef.stare(s < TURN.a + 4 ? _st.copy(g.app.camera.position).sub(rat).multiplyScalar(0.55).add(rat).setY(5.5) : null, { max: 0.5, chest: 0, rate: 9 });
     if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: s > run3.sHit ? 0.08 : 0.26 });      // (after the third blow he comes on, round the table's corner into the aisle: there he throws, where everybody sees him)
