@@ -3,16 +3,14 @@
 //   c: colour of the part that may have any (the glaze of a jar);  tint: a colour over everything;  metal: another metal instead of copper (0xa9a9b4);  k: brighter / darker;  e: gain of the glow;  leaves: another
 //   FB for the leaves and flowers (its material must show both sides)
 import * as THREE from 'three';
-import { gunzipSync } from 'fflate';
+import { fetchBytes } from '../engine/bytes.js';
 import { FB } from './facet.js';
 import { Builder, xform } from '../engine/pbr.js';
 import { KIND, edgeFlags, altitudes } from '../engine/paint.js';
 
 export const KIT = new Map();
 export async function loadKit(url) {
-  const res = await fetch(url); if (!res.ok) throw new Error('could not load ' + url); let bytes;
-  if (url.split('?')[0].endsWith('.txt')) { const bin = atob((await res.text()).trim()); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } else bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes);
+  let bytes = await fetchBytes(url);
   if (bytes.byteOffset & 3) bytes = bytes.slice();
   const jl = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + jl))).kit; let o = 4 + jl;
   for (const [name, m] of Object.entries(meta)) {

@@ -41,7 +41,7 @@ export class Mouse {
     this.sole(hi, sk.list);          // how high the balls of paw and foot are above their soles
     BACK.hip = this.HIP.y; { const v = BACK.v, a = B.loin.position, b = B.spine.position, c = B.chest.position, sh = at(B.shL), ch = at(B.chest); v[0] = a.y; v[1] = a.z; v[2] = b.y; v[3] = b.z; v[4] = c.y; v[5] = c.z; v[6] = sh.y - ch.y; v[7] = sh.z - ch.z; BACK.sh = sh.y; BACK.neck[0] = B.neck.position.y; BACK.neck[1] = B.neck.position.z; BACK.nz0 = ch.z + B.neck.position.z - this.HIP.z; }
     const uni = this.uni = ratUniforms(); this.facetMat = makeRatMaterial(uni);
-    const shade = sits(new THREE.MeshDepthMaterial(), uni), skin = (model) => { const m = new THREE.SkinnedMesh(facetAttr(model.geometry(), model), this.facetMat); m.customDepthMaterial = shade; m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; pivot.add(m); return m; };
+    const shade = sits(new THREE.MeshDepthMaterial(), uni), skin = (model) => { const m = new THREE.SkinnedMesh(facetAttr(model.geometry(), model), this.facetMat); m.customDepthMaterial = shade; m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), 8); m.castShadow = true; m.receiveShadow = true; pivot.add(m); return m; };
     this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo'; shadeOf(this.lodHi, () => this.lodLo.geometry);
     // the tail hangs from the root, not from the squashed and stretched body: its links are moved by the chain, in his size
     this.tailRoot = N(root); this.tailRoot.add(B.tail0); this.tb = []; for (let i = 0; i < X.tail.n; i++) this.tb.push(B['tail' + i]);

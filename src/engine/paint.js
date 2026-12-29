@@ -34,13 +34,13 @@ if (typeof window !== 'undefined') window.__PAINT = PAINT;
 // ------------------------------------------------------------------ the files
 /** url: '.../paint/*.webp' (the * is the surface). size: 1024 or 512 a layer */
 export async function loadPaint(url, size, aniso = 4) {
-  const n = size, L = KINDS.length + 1, A = new Uint8Array(n * n * 4 * L), B = new Uint8Array(n * n * 4 * L);
+  const n = size, L = KINDS.length + 1, A = new Uint8Array(n * n * 4 * L), B = new Uint8Array(n * n * 4 * L), A4 = new Uint32Array(A.buffer), B4 = new Uint32Array(B.buffer);
   const cv = document.createElement('canvas'); cv.width = n * 3; cv.height = n * 2; const cx = cv.getContext('2d', { willReadFrequently: true });
   const imgs = KINDS.map((k) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('no surface ' + k)); i.src = url.replace('*', k); }));
   for (let l = 0; l < KINDS.length; l++) {
-    const im = await imgs[l]; cx.drawImage(im, 0, 0, n * 3, n * 2); const d = cx.getImageData(0, 0, n * 3, n * 2).data, W = n * 3 * 4, o = (l + 1) * n * n * 4;
-    for (let y = 0; y < n; y++) for (let x = 0, a = y * W, b = (y + n) * W, q = o + y * n * 4; x < n; x++, a += 4, b += 4, q += 4) {
-      A[q] = d[a]; A[q + 1] = d[a + 1]; A[q + 2] = d[a + 2]; A[q + 3] = d[b + n * 4]; B[q] = d[a + n * 4]; B[q + 1] = d[a + n * 8]; B[q + 2] = d[b]; B[q + 3] = d[b + n * 8];
+    const im = await imgs[l]; cx.drawImage(im, 0, 0, n * 3, n * 2); const d = new Uint32Array(cx.getImageData(0, 0, n * 3, n * 2).data.buffer), W = n * 3, o = (l + 1) * n * n, E = n * 2;      // (four bytes at a time)
+    for (let y = 0; y < n; y++) for (let x = 0, a = y * W, b = (y + n) * W, q = o + y * n; x < n; x++, a++, b++, q++) {
+      A4[q] = (d[a] & 0xffffff) | (d[b + n] << 24); B4[q] = (d[a + n] & 255) | ((d[a + E] & 255) << 8) | ((d[b] & 255) << 16) | (d[b + E] << 24);
     }
   }
   A.fill(128, 0, n * n * 4); B.fill(128, 0, n * n * 4); for (let i = 3; i < n * n * 4; i += 4) A[i] = 0;

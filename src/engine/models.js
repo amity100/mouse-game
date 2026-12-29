@@ -1,6 +1,6 @@
 // Loads the sculpted character pack (public/models.pack) and turns its entries into skinned geometry + skeletons.
 import * as THREE from 'three';
-import { gunzipSync } from 'fflate';
+import { fetchBytes } from './bytes.js';
 import { Part } from './people.js';
 
 const _c = new THREE.Color();
@@ -75,14 +75,7 @@ export class Models {
   constructor() { this.models = {}; }
   /** adds the models of a pack to the ones that are here already */
   async load(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('could not load ' + url);
-    let bytes;
-    if (url.split('?')[0].endsWith('.txt')) {            // some hosts only serve text: the same pack, base64-encoded
-      const bin = atob((await res.text()).trim()); bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    } else bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes);      // (a server may already have decompressed it)
+    const bytes = await fetchBytes(url);
     const jl = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
     const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + jl)));
     const base = 4 + jl + ((4 - ((4 + jl) % 4)) % 4);

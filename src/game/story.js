@@ -261,10 +261,11 @@ class Lesson extends Hazard {
     super({ type: 'lesson', kind: 'lane', lanes: [0], aim: 'fixed', tele: 1.3, zone: [2.5, 2.5], marker: false, slow: false, slowScale: 1, lead: 140, linger: 30, sHit: 0, fail: 'trip' });
     this.game = game; this.path = path; this.what = null; this.prop = null; this.knockT = -1; this.off = true;
     this.root = new THREE.Group(); this.root.visible = false; game.scene.add(this.root);
-    this.m = {};
+    this.m = {}; const first = game._lessonProps, own = (j, fn) => { this.m[j] = first ? first[j].clone() : mesh(fn); };      // (three lessons, one set of models)
+    if (!first) game._lessonProps = this.m;
     for (const k of Object.values(LESSON_KIND).flat()) {      // (only what a lesson may be: not the lap's and the storeroom's pieces)
-      if (k === 'trolley') { for (let i = 0; i < 3; i++) this.m['trolley' + i] = mesh((b) => LESSON_PROPS.trolley(b, i)); }
-      else this.m[k] = mesh((b) => (HEAPS[k] || LESSON_PROPS[k])(b));
+      if (k === 'trolley') { for (let i = 0; i < 3; i++) own('trolley' + i, (b) => LESSON_PROPS.trolley(b, i)); }
+      else own(k, (b) => (HEAPS[k] || LESSON_PROPS[k])(b));
       for (const j in this.m) this.m[j].name ||= 'lesson:' + j;
     }
     for (const k in this.m) { this.m[k].visible = false; this.m[k].castShadow = k in HEAPS; this.root.add(this.m[k]); }      // (the phone budget: the low things and the trolley cast no shadow draw - the baked floor and the lens carry them)

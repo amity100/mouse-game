@@ -2,14 +2,13 @@
 // run was played many times, in every shape of screen and with every silly way to run, and each time it was noted which triangle was behind which pixel (tools/light/sight.cjs, sightpack.mjs).
 // One bit a triangle for the picture and one for the floor's mirror. A mesh that has changed since is left whole (?see=all: everything is).
 import { Box3, Sphere } from 'three';
-import { gunzipSync } from 'fflate';
+import { fetchBytes } from '../engine/bytes.js';
 
 export const SIGHT = { all: typeof location !== 'undefined' && /[?&](see=all|oven=)/.test(location.search), meshes: null };
 
 export async function loadSight(url) {
-  if (SIGHT.all) return; const res = await fetch(url); if (!res.ok) throw new Error('no sight ' + url); let b;
-  if (url.split('?')[0].endsWith('.txt')) { const t = atob((await res.text()).trim()); b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); } else b = new Uint8Array(await res.arrayBuffer());
-  if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); const jl = new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl))); for (const m of Object.values(M)) { m.view = b.subarray(4 + jl + m.v, 4 + jl + m.v + (m.n + 7 >> 3)); m.mirror = b.subarray(4 + jl + m.m, 4 + jl + m.m + (m.n + 7 >> 3)); } SIGHT.meshes = M;
+  if (SIGHT.all) return; const b = await fetchBytes(url);
+  const jl = new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl))); for (const m of Object.values(M)) { m.view = b.subarray(4 + jl + m.v, 4 + jl + m.v + (m.n + 7 >> 3)); m.mirror = b.subarray(4 + jl + m.m, 4 + jl + m.m + (m.n + 7 >> 3)); } SIGHT.meshes = M;
 }
 
 /** which ('view' | 'mirror') triangles of this mesh are ever seen: one bit each; null: nothing is known, keep them all */

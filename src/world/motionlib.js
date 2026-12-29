@@ -1,7 +1,7 @@
 // The clip library: recorded human motion, cleaned and staged by tools/motion, one compressed file (public/motion.pack).
 // A clip is a list of poses on the people's own bones (turns + the hips' place, 30 a second), when which foot stands, the moments
 // that matter (marks: hit, release, peak ...), the shapes the hands take and a few face curves. See tools/motion/README.md.
-import { gunzipSync } from 'fflate';
+import { fetchBytes } from '../engine/bytes.js';
 
 export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'shL', 'elL', 'handL', 'clavR', 'shR', 'elR', 'handR', 'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR'];
 export const NB = 19;
@@ -76,9 +76,9 @@ export class Clip {
 
 export class MotionLibrary {
   constructor() { this.clips = {}; this.aka = {}; }
-  static async load(url = 'motion.pack') { const r = await fetch(url); if (!r.ok) throw new Error('could not load ' + url); let b; if (url.split('?')[0].endsWith('.txt')) { const s = atob((await r.text()).trim()); b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); } else b = new Uint8Array(await r.arrayBuffer()); return new MotionLibrary().parse(b); }
+  static async load(url = 'motion.pack') { const b = await fetchBytes(url); return new MotionLibrary().parse(b); }
   parse(b) {
-    if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); const jl = b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24), J = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl)));
+    const jl = b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24), J = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl)));
     for (const [k, m] of Object.entries(J.clips)) { const c = this.clips[k] = new Clip(k, m, b, 4 + jl); for (const a of m.aka || []) this.aka[a] = c; } return this;
   }
   has(name) { return !!(this.clips[name] || this.aka[name]); }

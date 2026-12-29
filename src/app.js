@@ -49,6 +49,17 @@ export class App {
     let t = performance.now(), k = 0;
     for (;;) { const r = steps.next(); if (r.done) { this.progress(b); return r.value; } k++; if (performance.now() - t > 90) { this.progress(a + (b - a) * Math.min(1, k / n)); await nextFrame(); t = performance.now(); } }
   }
+  /** the shaders of everything that stands so far: handed to the graphics chip's own translator now, which works on them beside us while the next place is built */
+  shaders() {
+    if (this.params.has('sim') || !this.gfx.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    const r = this.gfx.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.gfx.rtScene); try { r.compile(this.scene, this.camera); this.gfx.compile(); } catch (e) { console.warn('shaders: ' + e.message); } r.setRenderTarget(was);
+  }
+  /** ... and here it is waited for them: the first picture asked for before they are done would stop everything until they are, one after the other */
+  async translated() {
+    this.shaders(); const t = performance.now(), P = this.gfx.renderer.info.programs || []; if (!this.gfx.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    for (let n = P.length; performance.now() - t < 8000;) { const left = P.filter((p) => !p.isReady()).length; if (!left) break; this.progress(0.7 + 0.08 * (1 - left / n)); await nextFrame(); }
+    this.diary?.mark('shaders');
+  }
   /** the loading screen goes: its picture is the title's own, so it only comes to life */
   opened() { const b = document.getElementById('boot'); if (!b || b.dataset.off) return; b.dataset.off = 1; if (this.params.has('shot')) { b.style.display = 'none'; return; } b.classList.add('off'); setTimeout(() => { b.style.display = 'none'; }, 700); }
 
@@ -103,7 +114,7 @@ export class App {
       Object.assign(this.gfx.look, M.grade);
       if (this.debug) console.log('SET ' + JSON.stringify(this.kitchen.stats));
     }
-    await nextFrame();
+    this.shaders(); await nextFrame();
 
     this.particles = new Particles(800);
     this.particles.scale = this.quality.particleScale;
@@ -115,7 +126,7 @@ export class App {
     if (!P.has('nogame')) {
       // the other places, one after the other; then the game itself, which takes them as they stand
       const at = { app: this, scene }; this.early = {};
-      if (!P.has('oldgame')) { this.early.storeroom = await this.slices(storeroomSteps(), 0.36, 0.4, 7); this.early.dining = await this.slices(diningSteps(at, {}), 0.4, 0.52, 13); this.early.alley = await this.slices(alleySteps(at), 0.52, 0.63, 8); }
+      if (!P.has('oldgame')) { this.early.storeroom = await this.slices(storeroomSteps(), 0.36, 0.4, 7); this.early.dining = await this.slices(diningSteps(at, {}), 0.4, 0.52, 13); this.shaders(); this.early.alley = await this.slices(alleySteps(at), 0.52, 0.63, 8); }
       await nextFrame(); this.game = new Game(this); this.early = null; Rows.spare.clear();
     }
     // everybody and everything that moves shows in the floors' mirror (the sets say for themselves which of their parts do)
@@ -214,7 +225,7 @@ export class App {
     // the title is playable only once the opening's sounds are decoded (or the audio's own timeout ran out: then silent until
     // they are in, never the old synthesis)
     const g0 = this.game, playable = g0 && !['shot', 'sim', 'clip', 'cam', 'mouse', 'human', 'sculpt'].some((k) => P.has(k));
-    if (playable) { this.title(); if (!P.has('cold')) await this.ready(); this.diary?.mark('drawn'); }
+    if (playable) { await this.translated(); this.title(); if (!P.has('cold')) await this.ready(); this.diary?.mark('drawn'); }
     if (playable && this.audio?.whenReady) {
       let on = true; const bar = () => { if (on) { this.progress(0.96 + 0.04 * this.audio.gateFrac()); setTimeout(bar, 100); } }; bar();
       await this.audio.whenReady(); on = false; this.progress(1);

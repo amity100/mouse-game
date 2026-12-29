@@ -120,6 +120,7 @@ let SEED = 1;
  */
 /** everybody there is (who wants to know where the faces are: src/game/game.js) */
 export const HUMANS = [];
+const BODY = new THREE.Sphere(new THREE.Vector3(0, 13, 0), 40);      // (a body, roughly: only for the order things are drawn in. three would measure it point by point, every bone of it)
 export class Human {
   constructor(models, o = {}) {
     this.turn = HUMANS.push(this);
@@ -157,7 +158,7 @@ export class Human {
     { const P = (n) => B[n].userData.restPos || B[n].position, A = this.ap[0][0].userData.restPos, len = -this.ap[0][1].userData.restPos.y, L = Math.abs(P('kneeL').y), hd = -P('hipL').y; if (len < L + hd + A.y - 0.2) this.drape = { L, h: A.y + hd, w: A.z + 0.45, x: Math.abs(P('hipL').x), r: 0.37 * L, len }; }      // (an apron hinged at its string: _follow)
 
     // ---- one mesh per level, filled when it is first wanted
-    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
+    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = BODY; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
     const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
     this.levels.forEach((l, k) => { if (k < 2) shadeOf(l.mesh, () => { const n = self.levels[k + 1]; return n.head ? n.mesh.geometry : null; }); });
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;

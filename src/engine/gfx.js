@@ -362,6 +362,13 @@ export class Gfx {
     return 'failed';
   }
 
+  /** the shaders of the picture's finish, handed to the chip's translator (App.shaders) */
+  compile() {
+    const all = new THREE.Scene(), last = new THREE.Scene(), one = (m) => { const o = new THREE.Mesh(this.tri.geometry, m); o.frustumCulled = false; return o; };
+    for (const m of [this.mPre, this.mDown, this.mUp, this.mCopy, this.mDof, this.mSmooth]) all.add(one(m)); last.add(one(this.mFinal));
+    this.renderer.setRenderTarget(this.rtDof); this.renderer.compile(all, this.fsCam); this.renderer.setRenderTarget(null); this.renderer.compile(last, this.fsCam);
+  }
+
   _draw(mat, target) {
     this.tri.material = mat;
     this.renderer.setRenderTarget(target);
