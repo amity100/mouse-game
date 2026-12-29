@@ -26,6 +26,7 @@ import { buildCrowd, fist } from '../world/crowd.js';
 import { Trolley, BoardThrow, CounterFall, CounterCrate, PinRoll, ChairFall, PanicCook, speak } from './storypart2.js';
 import { Human } from '../world/human.js';
 import { buildChaos, inView, sideRng } from './chaos.js';
+import { Actor } from '../film/actor.js';
 const { C } = PR;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mesh = (fn) => { const b = new FacetBuilder(); fn(b); const m = b.mesh(VFACET); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -1169,8 +1170,21 @@ export function buildStory(game) {
 
   // ================================================================== per frame
   const camP = game.app.camera.position, near = (o, r) => (o.x - camP.x) ** 2 + (o.z - camP.z) ** 2 < r * r;      // (horizontal distance to the lens)
+  // THE APPRENTICE, talking across the cauldron with the man who stirs it: the first face at the end of the aisle that is not in the steam (the owner: "a little more human
+  // presence" before the table). He stands before the pass, well off the way round the corner; sees the rat come, starts, points it out - and is gone once nobody looks at him
+  const boy = new Actor(game, game.cast.cookF(), { voice: 'cook', seed: 17 }), BOY = { x: -88.5, z: 10.6, t: 0, seen: 0, chat: 0 };
+  const boyUpdate = (g, c, dt) => {
+    if (!boy.on) { if (c !== opening && (c !== tutorial || c.s > 12)) return; BOY.t = BOY.seen = 0; BOY.chat = 0.4; boy.enter(BOY.x, BOY.z, Math.atan2(-109.4 - BOY.x, 1.5 - BOY.z), 'idle_hips'); }
+    if (g.state === 'title' || (c !== tutorial && c !== opening && !inView(g, BOY.x, BOY.z, 9))) { boy.leave(); return; }
+    const m = boy.m, r = mouse.root.position, d = Math.hypot(r.x - BOY.x, r.z - BOY.z); BOY.t += dt;
+    if (!BOY.seen) { if ((BOY.chat -= dt) < 0) { BOY.chat = 2.6; m.play('argue_a2', { mask: 'upper', key: 'g', at: 2.0, fade: 0.3 }); boy.h.feel('talk', 1, 0.15); } if (d < 66) { BOY.seen = 1; m.hush('g', 0.25); boy.h.moods.length = 0; boy.h.feel('curious', 1, 0.15); boy.look(r, 1, { body: 0.35 }); m.turnTo(Math.atan2(r.x - BOY.x, r.z - BOY.z), { speed: 4.2 }); } }
+    else if (BOY.seen === 1 && d < 50) { BOY.seen = 2; BOY.t = 0; boy.h.feel('surprise', 1, 0.06); m.play('startle_back_b', { fade: 0.1, travel: 0.25, then: 'idle_a' }); }
+    else if (BOY.seen === 2 && BOY.t > 0.85) { BOY.seen = 3; boy.h.feel({ surprise: 0.6, talk: 1 }, 1, 0.15); m.play('argue_b1', { mask: 'upper', key: 'g', at: 0.45, fade: 0.25 }); }
+    boy.update(dt);
+  };
   const update = (g, dt) => {
     const c = g.clip, play = g.state === 'play' || g.state === 'fail';
+    boyUpdate(g, c, dt);
     if (g.state !== 'play' && LS.shown) hand(g, null);      // (a hit: the hand goes with the picture - it is back on the next run)
     broom.root.visible = g.state !== 'title' && !broom.lapHide;      // (the poster stays as it was: the broom is not in it. The opening starts with it behind the lens)
     if (g.state !== 'title' && c !== opening) { if (wedge.visible) wedge.visible = false; if (!mouse.cheeseVisible && !mouse.noCheese) mouse.cheeseVisible = true; }      // (the cheese he found is his from then on: whatever way the opening was left - a tap, a restart, a tool jumping clips)
