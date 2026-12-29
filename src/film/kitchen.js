@@ -238,7 +238,7 @@ export function buildKitchenFilm(game, X) {
   const CLAW = { at: V(), q: new THREE.Quaternion(), on: false, f: V(), n: V(), x: V(), sh: V(), m: new THREE.Matrix4() };
   const claw = (on) => {
     if (on === CLAW.on) return; CLAW.on = on; const m = chef.m; if (!on) { m.handTo('L', null, {}); m.shape('L', null); m.lean(0, 0); return; }
-    m.handTo('L', CLAW.at, { w: 1, rate: 4.2, q: CLAW.q, elbow: [4.4, -4.2, 3] }); m.shape('L', 'open'); m.lean(0.5, 0); chef.h.feel?.('rage', 1, 0.12);
+    m.handTo('L', CLAW.at, { w: 1, rate: 4.2, q: CLAW.q, elbow: [4.4, -4.2, 3] }); m.shape('L', 'open'); m.lean(0.85, 0); chef.h.feel?.({ rage: 1, scream: 0.95 }, 1, 0.1);
   };
   const clawAt = (t) => {
     const { at, q, f, n, x, sh, m } = CLAW; chef.m.shoulder('L', sh); f.copy(rat).sub(sh); f.y = 0; f.normalize(); const sn = 0.5 * Math.sin(t * 13);
