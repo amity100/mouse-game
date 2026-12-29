@@ -303,7 +303,7 @@ export function buildDining(game, X = {}) {
   // over at him, across the other two - and then the bread and the mop. A table seven feet across is seen from the far end of the
   // hall, rocks, and comes down a good half second before he gets there: he swerves round its rim, and it lies there beside him.
   const sV0 = S_T1 + 28, VFLY = [1.05], VHY = [8], VTA = 0.3, VAH = 7;      // (the plates are up and OVER THEIR OWN LANES by a third of their flight, their faces to him, and come down the lane with their shadow under them)
-  const VTH = [{ w: 0, a: A.stC, hand: V(), q: new THREE.Quaternion(), line: 'ECCOLO LÌ!', role: 'handAB', at: [5, 13.5] }];      // who throws the load
+  const VTH = [{ w: 0, a: A.stC, hand: V(), q: new THREE.Quaternion(), line: 'ECCOLO LÌ!', role: 'handAB', at: [1, 17.5] }];      // who throws the load
   const VFREE = () => (RUN.vm ? [0] : [-1]);      // the lane it leaves free (never the right one: that is where the first table sends him)
   const _pq0 = new THREE.Quaternion(), _pe = new THREE.Euler();
   /** a thrower's load on his palm: one on the other, as the hand turns */
@@ -506,7 +506,7 @@ export function buildDining(game, X = {}) {
   const CHASE = { ...LOW, dist: 16, height: 10.5, lookY: 3.6, fovH: CAM.fovH + 6 };      // (v73: one steady picture from the last load to the door - the bread, then the mop: nothing swings round while he has something to read)
   const uproar = new RunClip(game, { name: 'uproar', path: PATH, speed: SP_U, s0: S_T1, s1: S_END, hazards: [...VO, ...TB, DK, MP], noArrow: true,
     camKeys: [{ s: S_T1 + 1, ...PANIC, dist: 17, height: 13, lookY: 8 }, { s: S_T1 + 7, ...PANIC, yaw: PI - 0.55, dist: 18, height: 13, lookY: 8.4 }, { s: S_T1 + UCUT, ...PANIC, yaw: PI - 1.3, dist: 17, height: 12.5, lookY: 8 },      // (far enough back that he stays in the picture under the faces; it stands still as he turns off past it - swung round with him it went through the next table)
-      { s: S_T1 + UCUT + 0.05, ...CRASH }, { s: TB[0].sHit + 2, ...CRASH }, { s: TB[0].sHit + 11, ...CRASH, dist: 17, height: 27, lookY: 0.6 }, { s: TB[1].sHit - 5, ...CRASH, dist: 17, height: 27, lookY: 0.6 }, { s: TB[1].sHit + 6, ...CRASH, yaw: 0 }, { s: sDK - 8, ...CHASE }, { s: S_END, ...CHASE }],
+      { s: S_T1 + UCUT + 0.05, ...CRASH }, { s: TB[0].sHit + 2, ...CRASH }, { s: TB[0].sHit + 11, ...CRASH, dist: 14, height: 31, lookY: 0.4 }, { s: TB[1].sHit - 5, ...CRASH, dist: 14, height: 31, lookY: 0.4 }, { s: TB[1].sHit + 6, ...CRASH, yaw: 0 }, { s: sDK - 8, ...CHASE }, { s: S_END, ...CHASE }],
     onEnter(g, c) {
       enterRun('uproar').call(this, g, c);
       // (v71) the crash's staircase starts where HE is as it begins: out on a side lane, the first volley leaves him that lane (the plates
