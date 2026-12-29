@@ -14,7 +14,7 @@ export const mirrored = (o, on = true) => { o.traverse((q) => { if (q.isMesh || 
 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const FLOOR = {
-  uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 },      // uMirLod: log2(mirror height / 512)
+  uMir: { value: blank }, uMirOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMirK: { value: 1 }, uMirLod: { value: 0 }, uMirVP: { value: new THREE.Matrix4() },      // uMirVP: the lens the mirror was last drawn for (a phone draws it for every second picture: a point of the floor finds its own place in it). uMirLod: log2(mirror height / 512)
   uF10: { value: new THREE.Vector4(0.3, 2.4, 0.08, 0.7) },          // what is dark in the mirror sinks into the clay (x), its lights burn (y); from ... to
   uLamp: { value: new THREE.Vector3(1.2, 0.9, 2.5) },          // how much brighter a lamp is in the mirror than in the picture, and what counts as one
   uF11: { value: new THREE.Vector4(0.7, 0.32, 0.8, 0.9) },          // a warm lamp's streak: pale in its middle, fire orange where it runs out (how much); how soon a lamp's light fills the grains
@@ -52,7 +52,7 @@ export class Mirror {
     this.mat.uniforms.tSrc.value = this.rt.texture; this.mat.uniforms.px.value.set(1 / ww, 1 / hh); FLOOR.uMir.value = this.out.texture; FLOOR.uMirLod.value = Math.log2(hh / 512);
   }
   render(scene, camera) {
-    this.y = FLOOR.planeY; const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05 && camera.matrixWorld.elements[13] < this.y + 60; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) return;
+    this.y = FLOOR.planeY; const ok = this.on && this.rt && camera.matrixWorld.elements[13] > this.y + 0.05 && camera.matrixWorld.elements[13] < this.y + 60; FLOOR.uMirOn.value = ok ? 1 : 0; if (!ok) { this.fresh = false; return; } if (this._again(camera)) return;
     const c = this.cam, e = camera.matrixWorld.elements, m = this._m.elements, Y = this.y * 2, r = this.r;
     // the camera under the floor: x axis turned round, so that it stays a proper camera (the picture comes out mirrored left to right: the shader reads it so)
     m[0] = -e[0]; m[1] = e[1]; m[2] = -e[2]; m[3] = 0; m[4] = e[4]; m[5] = -e[5]; m[6] = e[6]; m[7] = 0; m[8] = e[8]; m[9] = -e[9]; m[10] = e[10]; m[11] = 0; m[12] = e[12]; m[13] = Y - e[13]; m[14] = e[14]; m[15] = 1;
@@ -60,6 +60,12 @@ export class Mirror {
     if (camera.view?.enabled) { c.projectionMatrix.elements[8] *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
     const au = r.shadowMap.autoUpdate, bg = scene.background; r.shadowMap.autoUpdate = false; FLOOR.uMirOn.value = 0; FLOOR.uGold.value = 0; LF.uPass.value = 1;
     r.setRenderTarget(this.rt); r.render(scene, c); LF.uPass.value = 0; r.setRenderTarget(this.out); r.render(this.qs, this.qc); r.shadowMap.autoUpdate = au; scene.background = bg; FLOOR.uMirOn.value = 1;
+  }
+  /** may this picture live with the mirror of the last one? (half: a phone; never after a cut or a fast turn, never twice running) */
+  _again(camera) {
+    const a = camera.matrixWorld.elements, b = this.last || (this.last = new Float64Array(17)), f = camera.projectionMatrix.elements[5], near = this.fresh && this.half && (a[12] - b[12]) ** 2 + (a[13] - b[13]) ** 2 + (a[14] - b[14]) ** 2 < 4 && a[8] * b[8] + a[9] * b[9] + a[10] * b[10] > 0.9985 && Math.abs(f / b[16] - 1) < 0.03;
+    if (near) { this.fresh = false; return true; }
+    this.fresh = true; for (let i = 0; i < 16; i++) b[i] = a[i]; b[16] = f; FLOOR.uMirVP.value.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix); return false;
   }
 }
 
@@ -141,7 +147,7 @@ export function makeFloor(o) {
       .replace('#include <common>', `#include <common>
 varying vec3 vW; ${slab ? 'flat varying vec4 vCe; flat varying vec4 vRn; varying float vD;' : ''}${mos ? 'uniform sampler2D uPat;' : ''} ${GLSL_DEC} ${GLSL_CURVE}
 uniform vec2 uTile; uniform vec2 uOrg; uniform vec3 uPal[4]; uniform vec3 uJoint; uniform float uDeep; uniform float uVary; uniform float uTilt; uniform float uPolish; uniform float uWet; uniform sampler2D uRnd; uniform sampler2D uNoi;
-uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform vec2 uRes; uniform vec4 uF1; uniform vec4 uF2; uniform vec4 uF3; uniform vec2 uF4; uniform vec4 uF5; uniform vec4 uF6; uniform vec4 uF7; uniform vec4 uF10; uniform vec4 uF11; uniform float uGold; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4; uniform vec4 uL5; uniform vec4 uL6; uniform vec4 uF8; uniform vec3 uF9; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT; uniform float uBend;
+uniform sampler2D uLm; uniform vec4 uLmR; uniform float uLmOn; uniform vec3 uSetGain; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirG; uniform mat4 uMirVP; uniform vec4 uF1; uniform vec4 uF2; uniform vec4 uF3; uniform vec2 uF4; uniform vec4 uF5; uniform vec4 uF6; uniform vec4 uF7; uniform vec4 uF10; uniform vec4 uF11; uniform float uGold; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4; uniform vec4 uL5; uniform vec4 uL6; uniform vec4 uF8; uniform vec3 uF9; uniform float uMirK; uniform float uMirLod; uniform highp sampler2DArray uPa; uniform highp sampler2DArray uPb; uniform float uPOn; uniform float uRel; uniform float uPT; uniform float uBend;
 vec3 fN; vec3 fM; vec2 fW; float jM; float fGl; float fWet; float fRim; vec2 fCr; vec4 fNo;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_FRAG_PARS}`)
       .replace('#include <color_fragment>', `{
@@ -195,7 +201,7 @@ vec3 fN; vec3 fM; vec2 fW; float jM; float fGl; float fWet; float fRim; vec2 fCr
   float up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y; vec3 fl = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec2 dn = (normalize((viewMatrix * vec4(fM.x, 1.0, fM.y, 0.0)).xyz) - fl).xy + (viewMatrix * vec4(fW.x, 0.0, fW.y, 0.0)).xy * ${sett || slab || mos ? '1.0' : 'uF5.x'}; float cs = clamp(dot(fl, vd), 0.0, 1.0);
   float F = (0.1 + 0.9 * pow(1.0 - cs, 2.7)) * fGl;
   if (uMirOn > 0.5) {
-    vec2 uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
+    vec4 mq = uMirVP * vec4(vW, 1.0); vec2 uv = mq.xy / mq.w * 0.5 + 0.5; uv.x = 1.0 - uv.x; vec2 mo = vec2(-dn.x, dn.y) * 0.62; ${sett ? 'mo.x *= 0.45; mo /= 1.0 + length(mo) * 7.0;' : ''} uv += mo; float rough = 1.0 - clamp(fGl, 0.0, 1.0) * 0.75;
     float gn = 0.5, sp = ${sett || slab || mos ? '0.012 + 0.075 * rough' : 'uF7.x + uF7.y * rough'}, lod = uMirLod + ${sett || slab || mos ? '0.6' : 'uF5.y'} + 2.0 * rough; vec3 a = vec3(0.0);
     for (int i = -2; i <= 2; i++) { float t = float(i) * 0.5, w = 1.0 - t * t * 0.8; a += textureLod(uMir, uv + vec2(0.0, t * sp), lod).rgb * w; } a /= 3.0;          // (already drawn out into streaks: Mirror) longer where the tile is duller
     { float lb = dot(a, vec3(0.3, 0.5, 0.2)); a *= ${sett || slab || mos ? 'mix(0.26, 1.45, smoothstep(0.12, 0.85, lb))' : 'mix(uF10.x, uF10.y, smoothstep(uF10.z, uF10.w, lb))'}; }          // the mirror's darks sink into the clay, its lights burn

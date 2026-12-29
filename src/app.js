@@ -192,7 +192,7 @@ export class App {
   /** everything the run will show is drawn once now, so that no room makes the game stop when it opens; then the device is measured (engine/warm.js, engine/quality.js) */
   async ready() {
     this.warmed = await warm({ gfx: this.gfx, scene: this.scene, camera: this.camera, people: HUMANS, fine: this.quality.tier !== 'low', grades: ['golden', 'candle', 'moon'] }, (p) => this.progress(0.7 + 0.26 * p)).catch((e) => { console.warn('warm: ' + (e.stack || e)); return null; });
-    this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.diary?.curious && this.quality.touch) { this.quality.profile(this); this.diary.curious = false; } if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
+    this.lights.update(this.focus, 0); this.quality.measure(this.scene, this.camera); if (this.params.has('profile')) this.quality.profile(this); if (this.debug) console.log('WARM ' + JSON.stringify(this.warmed) + ' BENCH ' + JSON.stringify(this.quality.bench || null));
   }
   async start() {
     await this.init();

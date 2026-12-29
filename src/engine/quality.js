@@ -39,7 +39,7 @@ export class Quality {
   /** the window in which pictures are counted begins anew */
   reset() { const w = this.win || (this.win = {}); w.n = w.late = w.own = 0; w.t = w.c = 0; }
   /** how sharp the floor's mirror is (0: no mirror, the painted room is reflected instead). On a phone it is measured against the window, not against the picture: it is a blurred streak, whatever the picture's size */
-  mirror() { const m = this.gfx.mirror; if (!m) return; m.on = this.s.mirror > 0; if (m.on) { m.scale = this.touch ? Math.min(0.42, this.s.mirror / this.s.maxPR) : this.s.mirror; if (this.gfx.w) { m.setSize(this.gfx.w, this.gfx.h); this.gfx.scale(this.gfx.k); } } }
+  mirror() { const m = this.gfx.mirror; if (!m) return; m.on = this.s.mirror > 0; m.half = !!this.touch; if (m.on) { m.scale = this.touch ? Math.min(0.42, this.s.mirror / this.s.maxPR) : this.s.mirror; if (this.gfx.w) { m.setSize(this.gfx.w, this.gfx.h); this.gfx.scale(this.gfx.k); } } }
   get shadowSize() { return this.s.shadow; }
   get particleScale() { return this.s.particles; }
   resize() {

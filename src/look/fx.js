@@ -161,15 +161,15 @@ export function waterFilm() {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(0, 1 + j, 1 + i); for (let q = 0; q < 2; q++) { const a = 1 + q * n + i, b = 1 + q * n + j; I.push(a, b, a + n, b, b + n, a + n); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uMir: FLOOR.uMir, uMirOn: FLOOR.uMirOn, uMirLod: FLOOR.uMirLod, uRes: FLOOR.uRes, uT: { value: 0 } },
+    uniforms: { uMir: FLOOR.uMir, uMirOn: FLOOR.uMirOn, uMirLod: FLOOR.uMirLod, uMirVP: FLOOR.uMirVP, uT: { value: 0 } },
     vertexShader: /* glsl */`varying vec3 vW; varying vec3 vC; varying float vR; void main(){ vR = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vC = modelMatrix[3].xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`uniform sampler2D uMir; uniform float uMirOn; uniform float uMirLod; uniform float uT; uniform vec2 uRes; varying vec3 vW; varying vec3 vC; varying float vR; ${NOISE}
+    fragmentShader: /* glsl */`uniform sampler2D uMir; uniform float uMirOn; uniform float uMirLod; uniform float uT; uniform mat4 uMirVP; varying vec3 vW; varying vec3 vC; varying float vR; ${NOISE}
 void main(){
   vec2 p = vW.xz - vC.xz; float r = length(p); vec2 d = p / max(r, 1e-3); float an = atan(p.y, p.x), wob = 0.5 * sin(an * 5.0) + 0.3 * sin(an * 9.0 + 2.0), calm = exp(-uT * 0.5);
   float a1 = (r + wob * 0.3) * 2.1 - uT * 9.0, a2 = (r - wob * 0.25) * 3.9 - uT * 12.0;          // the rings, and small slow waves across them
   vec2 g = d * (cos(a1) * 0.7 + cos(a2) * 0.45) * (0.2 + 0.8 * calm) + vec2(cos(vW.x * 1.9 + uT * 2.3 + vW.z * 0.7), cos(vW.z * 2.2 - uT * 1.9 + vW.x * 0.9)) * 0.24;
   vec3 V = normalize(cameraPosition - vW), N = normalize(vec3(-g.x * 0.17, 1.0, -g.y * 0.17)); float F = 0.06 + 0.94 * pow(1.0 - clamp(dot(V, N), 0.0, 1.0), 2.6);
-  vec2 q = (viewMatrix * vec4(g.x, 0.0, g.y, 0.0)).xy, uv = gl_FragCoord.xy / uRes; uv.x = 1.0 - uv.x; uv += vec2(-q.x, q.y) * 0.03;
+  vec2 q = (viewMatrix * vec4(g.x, 0.0, g.y, 0.0)).xy, uv = (uMirVP * vec4(vW, 1.0)).xy / (uMirVP * vec4(vW, 1.0)).w * 0.5 + 0.5; uv.x = 1.0 - uv.x; uv += vec2(-q.x, q.y) * 0.03;
   vec4 m = uMirOn > 0.5 ? textureLod(uMir, uv, uMirLod + 1.0) : vec4(0.2, 0.17, 0.24, 0.0);
   vec3 a = (m.rgb * 2.0 + vec3(1.0, 0.62, 0.3) * m.a * 1.6 + vec3(0.10, 0.085, 0.13)) * F; a = a / (1.0 + max(a.r, a.b) * 0.8);
   float crest = smoothstep(0.75, 1.15, (cos(a1 + 1.4) * 0.7 + cos(a2 + 1.2) * 0.45) * (0.35 + 0.65 * calm)); a += vec3(0.30, 0.24, 0.30) * crest * (0.25 + F);

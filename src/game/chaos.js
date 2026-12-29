@@ -587,10 +587,11 @@ export function buildChaos(game, X) {
   const DN = buildDining(game, { speed: SP, cam: CAM, sideRng });      // DINING HOOK (2/5): the section after the storeroom's gap
   const AL = buildAlley(game, { speed: SP, cam: CAM });      // ALLEY HOOK (2/4): out of the back door, up the scaffold, over the roofs
   const clips = [table, fling1, ...(KF ? KF.clips : []), ...(LAP ? [LAP.clip] : []), ...(CF ? CF.clips : [traffic]), ...SR.clips, ...DN.clips, ...AL.clips];      // LAP HOOK (5/6)
+  const later = new Set([...SR.clips, ...DN.clips, ...AL.clips]);      // (past the kitchen he has other parts: storeroom, alley)
   const lensThings = TH.filter((th) => th.mesh);      // (the cook's Smash has no prop of its own: his pin is his)
   const update = (g, dt) => {
     const c = g.clip;
-    chefPerform(g, dt);
+    if (!later.has(c)) chefPerform(g, dt);
     if (c === table || c === X.runA) screamSlow(g);
     // a thrown thing he has run past must not swell in front of the lens
     if (c === table) for (const th of lensThings) if (th.mesh.visible && th.locked && th.landed && th.mesh.position.x < mouse.root.position.x - 0.5) th.mesh.visible = false;
