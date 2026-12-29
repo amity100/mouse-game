@@ -686,7 +686,30 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
   };
   const CBL = SET.meshes.cable ? (() => { SET.meshes.cable.userData.keep = true; const pos = SET.meshes.cable.geometry.attributes.position, a = U.cab.a, b = U.cab.b, d = [b[0] - a[0], b[2] - a[2]], l2 = d[0] * d[0] + d[1] * d[1]; return { pos, y0: Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i)), t: Float32Array.from({ length: pos.count }, (_, i) => ((pos.getX(i) - OX - a[0]) * d[0] + (pos.getZ(i) - OZ - a[2]) * d[1]) / l2), on: false }; })() : null;
   const cableFx = () => { if (!CBL) return; const live = WHIP.T < 1.2 && WHIP.T > -0.7 && chef.mode === 'wall'; if (!live && !CBL.on) return; for (let i = 0; i < CBL.pos.count; i++) CBL.pos.setY(i, CBL.y0[i] + (live ? whipY(CBL.t[i]) : 0)); CBL.pos.needsUpdate = true; CBL.on = live; };
-  const HZ2 = [cat(at('eave1', -9)), hop('cab0'), whip(sW, 'ECCOTI!'), low(at('seam', -6))];
+  // THE LOOSE BOARD. The builders left a board lying over a stub of scaffold pipe on their deck, a paint pot on its low end. The man comes
+  // over the rail and down with his whole weight on the high end - and the low one, with the rat just on it, flies up. Over it.
+  const board = (s) => {
+    const h = mk({ type: 'al_board', kind: 'low', lanes: [-1, 0, 1], tele: 1.1, coilAt: 0.3, zone: [1.0, 1.0], fail: 'trip', sHit: s, h: 1.2, noTrail: true, lead: 90, linger: 40 });
+    const A0 = [16.9, 142.7], A1 = [31.6, 150.1], LEN = Math.hypot(A1[0] - A0[0], A1[1] - A0[1]), PV = 1.35, TILT = Math.asin(PV / (LEN / 2)), DY = Y2 + 0.62;
+    const G = new THREE.Group(), T = new THREE.Group(), WD = { color: 0xb98a55, color2: 0xd6ac74, rough: 0.8, tone: 0.16, mat: 'wood' };
+    G.position.set(OX + (A0[0] + A1[0]) / 2, OY + DY, OZ + (A0[1] + A1[1]) / 2); G.rotation.y = Math.atan2(-(A1[1] - A0[1]), A1[0] - A0[0]); root.add(G); G.add(T); T.position.y = PV;
+    T.add(thing((b) => { b.fadd(FP.tbox(LEN, 0.34, 2.5, 0, 0.02), { pos: [0, 0.17, 0], ...WD, jit: 0.03 }); for (const q of [-1, 1]) { b.fadd(FP.box(0.5, 0.42, 2.62), { pos: [q * (LEN / 2 - 0.5), 0.17, 0], color: 0x6a6a74, color2: 0x8a8a94, metal: 0.6, rough: 0.5, tone: 0.16 }); for (const z of [-0.8, 0.8]) b.fadd(FP.cyl(0.12, 0.12, 0.1, 6), { pos: [q * (LEN / 2 - 1.3), 0.37, z], color: 0x4a4a52, metal: 0.6, rough: 0.5 }); } }));
+    G.add(thing((b) => { b.fadd(FP.cyl(0.62, 0.62, 4.2, 9), { pos: [0, 0.62, 0], rot: [PI / 2, 0, 0], color: 0x55555f, color2: 0x7a7a86, metal: 0.6, rough: 0.45, tone: 0.16 }); }));
+    const pot = hold(thing((b) => { b.fadd(FP.cyl(0.92, 0.8, 1.5, 9), { pos: [0, 0.75, 0], color: 0xb7b2a6, color2: 0xd4cfc2, metal: 0.4, rough: 0.5, tone: 0.16 }); b.fadd(FP.cyl(0.8, 0.8, 0.12, 9), { pos: [0, 1.46, 0], color: 0xc8402c, rough: 0.5, tone: 0.1 }); b.fadd(FP.tbox(0.4, 0.3, 0.2, 0, 0), { pos: [0.72, 1.1, 0.3], color: 0xc8402c, rough: 0.5 }); b.fadd(FP.torus(0.92, 0.05, 4, 10, PI), { pos: [0, 1.4, 0], rot: [0.9, 0, 0], color: 0x6a6a70, metal: 0.7, rough: 0.4 }); }));
+    pot.scale.setScalar(0.86); const PX = LEN / 2 - 0.95, PZ = 0.5, ang = (u) => u <= 0 ? -TILT : -TILT + 2 * TILT * Math.min(1, u / 0.07) + (u > 0.07 ? 0.24 * Math.exp(-5 * (u - 0.07)) * Math.sin((u - 0.07) * 24) : 0);      // (the high end down in a moment; the other one whips on, and settles)
+    h.anim = (tti, dt, g) => {
+      const u = -tti; T.rotation.z = ang(u); pot.visible = true;
+      if (u <= 0) { G.updateMatrixWorld(true); pot.position.set(PX, 0.36, PZ).applyMatrix4(T.matrixWorld); pot.rotation.set(0, 0.6, 0); }
+      else {      // (up in a high arc over the parapet and down on the roof, well to the side of the way; it hops once and rolls over)
+        const p0 = G.localToWorld(_v.set(PX * Math.cos(TILT), 2 * PV + 0.3, PZ)), fl = OY + Y2 + 0.05, U1 = 1.42, w = Math.min(u, U1), v = clamp((u - U1) / 0.4), q = Math.min(1, u / 2.4);
+        pot.position.set(p0.x + 17 * w + 3 * v, u < U1 ? Math.max(fl, p0.y + 35 * u - ((p0.y - fl) / U1 + 35) / U1 * u * u) : fl + 1.6 * Math.sin(PI * v) + 0.7 * v, p0.z - 6.5 * w - 1.2 * v); pot.rotation.set(0.5 * Math.sin(PI * v), 0.6 + 2 * q, -9 * w - (PI / 2 + 4 * PI - 9 * U1) * v);
+        if (u > U1 && !h.clank) { h.clank = true; au()?.sfx('clang', 0.7); }
+      }
+      if (u > 0 && !h.went) { h.went = true; au()?.sfx('thunk', 1.3); au()?.sfx('swish', 1.2); dir.shake?.(0.42); g.fx.dust(OX + 17.5, OY + DY, OZ + 143, 14, 6, 0.8, [0.85, 0.78, 0.7]); const e = G.localToWorld(_w.set(PX, 0.6, 0)); g.fx.dust(e.x, e.y, e.z, 7, 4, 0.5, [0.85, 0.78, 0.7]); }
+    };
+    h.onReset = () => { h.went = h.clank = false; T.rotation.z = -TILT; pot.visible = true; }; return h;
+  };
+  const HZ2 = [cat(at('eave1', -9)), hop('cab0'), whip(sW, 'ECCOTI!'), hop('tube0'), board(sV0 + 0.86 * (sV1 - sV0)), low(at('seam', -6))];
 
   // THE SLOT. He must take off from the plank: the later, the further (his whole run-up is in it); too soon and he comes down in the
   // slot; off the end without a jump and he is over nothing. NEED: the carry to B's terrace (and a little more); a jump made more than
@@ -888,7 +911,8 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
       { s: at('cab0', 34), ...CABLE }, { s: at('cab1', -3), ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1 - 0.02, ...CABLE, dist: 14, height: 12, yaw: -2.4 }, { s: CUT1, ...FRONT }, { s: at('deck', 3), ...FRONT, yaw: -2.6 },
       { s: at('deck', 10), ...FRONT, yaw: -2.85, height: 14, lookY: 13 }, { s: CUT2, ...FRONT, yaw: -2.95, height: 14, lookY: 14 }, { s: at('gate', 3), ...SIDE, yaw: SIDE.yaw - PI / 2, height: 13, lookY: 8 }, { s: at('gate', 7), ...SIDE, yaw: lerp(SIDE.yaw - PI / 2, -0.7, 0.5), height: 15, ahead: 5 }, { s: at('gate', 11), ...SIDE, yaw: -0.7, ahead: 7 }, { s: at('seam', -6), ...SIDE, yaw: -0.7, ahead: 7 }, { s: m.seam, ...SIDE }],      // (the same lens in the world round the roof's corner: no cut)
     onCam(g, c, cam) { const p = c._ps ?? c.s; if ((p < CUT1 && c.s >= CUT1) || (p < CUTC && c.s >= CUTC)) g.director.cut(); c._ps = c.s;      // (cuts, not a whip round him)
-      if (app.camera.aspect < 1 && c.s >= CUT1) { const k = 1 - smooth((c.s - CUT2) / 9); cam.lookY -= 7.5 * k; cam.dist += 3 * k; cam.lookY += ROOFY * smooth((c.s - CUT2 - 5) / 9) + 4.6 * smooth((c.s - CUT2 + 1) / 5) * (1 - smooth((c.s - CUT2 - 11) / 9)); } },      // (an upright picture is tall: aimed lower here, at the rat and the man coming over the rail behind him, not at the sky)
+      if (app.camera.aspect < 1 && c.s >= CUT1) { const k = 1 - smooth((c.s - CUT2) / 9); const V = smooth((c.s - m.deck + 4) / 7) * (1 - smooth((c.s - sV1 - 0.5) / 7));      // (the man in the air over the rail: the lens goes back and up for all of him)
+        cam.lookY -= 7.5 * k * (1 - V); cam.dist += 3 * k + 9 * V; cam.lookY += 4 * V; cam.yaw += -0.32 * V; cam.ahead += -5 * V; cam.lookY += ROOFY * smooth((c.s - CUT2 - 5) / 9) + 4.6 * smooth((c.s - CUT2 + 1) / 5) * (1 - smooth((c.s - CUT2 - 11) / 9)); } },      // (an upright picture is tall: aimed lower here, at the rat and the man coming over the rail behind him, not at the sky)
     onUpdate(g, c, dt) { SCR.t += dt; wallLens(c); },
     onEnter(g, c) {      // (a retry a couple of seconds before what got him: where the chef would be by then)
       CL.on = false; CL.vault = -1;

@@ -379,7 +379,8 @@ export class Gfx {
     const r = this.renderer;
     this.time += dt;
     r.info.reset(); const auto = scene.matrixWorldAutoUpdate, mirror = () => { this.mirror?.render(scene, camera); }, main = () => { r.setRenderTarget(this.rtScene); r.render(scene, camera); };          // (the floors' mirror: src/look/floor.js)
-    if (auto) { place(scene); scene.matrixWorldAutoUpdate = false; flat(r, scene, camera, mirror, main); scene.matrixWorldAutoUpdate = true; } else { mirror(); main(); }
+    if (auto) { if (camera.parent === null) camera.updateMatrixWorld(); place(scene); scene.matrixWorldAutoUpdate = false;      // (the lens where it is NOW: who is in the picture is asked before three gets to it - at a cut the last picture's lens would answer)
+      flat(r, scene, camera, mirror, main); scene.matrixWorldAutoUpdate = true; } else { mirror(); main(); }
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
 
     let bloomTex = this.blank;

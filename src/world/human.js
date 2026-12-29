@@ -220,7 +220,7 @@ export class Human {
       if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.all || LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
       if (k === 0 && !this.levels[0].head) k = 1; if (show && main) { if (k === 0) LENS.count++; if (k < 2) LENS.mids++; }
     }
-    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show && !(this.away && this.gone && !LENS.cut)) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
+    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
     // the floor's mirror gets the next coarser model
     for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
     // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here)
