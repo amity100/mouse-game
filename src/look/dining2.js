@@ -499,6 +499,17 @@ export function* diningSteps(game, X = {}) {
     props.lemonTrees = [{ x: GAP.x - 19, z: Z0 + 5, r: 4.4 }];
     bake.push({ p: [GAP.x + 2, 6, Z0 + 12], c: warm, k: 0.7, rad: 14 });
   }
+  // --- what an evening leaves at the feet of the tables: each by the skirt it fell from, well beside his way, and where nobody steps (tools/lab/w/spots.cjs). Hardly any cheese: that is what he picks up
+  { const w = rng(4127), n = (k) => (w() - 0.5) * 2 * k, at = (k, x, z, s, o = {}) => (o.b || sm).put(k, { pos: [x, o.y || 0, z], rot: [o.rx || 0, o.ry ?? w() * 6.28, o.rz || 0], scale: s, seed: x * 3 + z, ...(o.leaves ? { leaves: fo } : {}) });
+    const leafs = (x, z, m) => { for (let i = 0; i < m; i++) at('sprig', x + n(1.4), z + n(1.4), 0.55 + 0.25 * w(), { y: 0.05, b: fo }); }, bits = (x, z, m, r, c) => crumbs(sm, x, 0.02, z, m, r, w, c);
+    at('grapes', 31.2, 336.6, 0.82, { y: 0.02, leaves: true }); at('olives', 30.2, 339.0, 0.8); leafs(31.8, 338.4, 1);                                   // F1: the fruit bowl
+    at('loaf', 46.6, 349.4, 0.85); bits(46.0, 350.6, 22, 1.5, 0xe0b878); at('napkin', 47.2, 347.0, 0.9);                                             // A1: the bread
+    at('lemon', 31.4, 354.2, 1.15, { rz: 0.4 }); at('lemon', 30.0, 352.4, 1.05, { rz: 1.2 }); leafs(31.4, 352.6, 1);                               // F1 / F2: lemons off the fish
+    cheeseWedge(sm, 46.8, 0.01, 364.2, 2.5, 3.4, 2.5, 2.0); at('olives', 47.6, 366.2, 0.8); bits(45.8, 365.4, 18, 1.3); leafs(46.0, 362.4, 1);      // A1: the cheese plate
+    at('napkin', 31.0, 372.8, 0.95); at('lemon', 30.6, 375.2, 1.0, { rz: 0.9 }); leafs(31.6, 374.4, 1);                                               // F2: a napkin off a lap
+    at('green', 20.0, 397.8, 0.9, { y: 0.72, rx: PI / 2, ry: 1.1 }); at('olives', 21.8, 396.6, 0.85);                                                // N3: a bottle that rolled
+    at('grapes', 24.6, 410.4, 0.78, { y: 0.02, leaves: true }); at('lemon', 26.0, 411.8, 1.0, { rz: 0.8 }); leafs(23.6, 411.2, 1);                    // S0
+    at('baguette', 8.6, 396.9, 0.75, { y: 0.4, ry: 0.5 }); bits(8.8, 398.3, 18, 1.4, 0xe0b878); }                                                    // N3: the end of a loaf
   // a sideboard by the north wall, west of the service door (seen when the lens looks back)
   { const x = -30, z = Z0 + 3.5; fu[0].put('dresser', { pos: [x, 0, z], scale: [20 / 17, 1.01, 1.05], seed: 14 }); plates(sm, x - 6, 10, z, 8, 1.9); plates(sm, x - 2, 10, z + 0.3, 4, 1.9); bottleAt(sm, x + 1.4, 10, z - 0.6, 0); bottleAt(sm, x + 2.6, 10, z + 0.5, 1); candleAt(x + 6, 10, z, 3); OCC.push([x, z, 9]); props.sideboard = { x, z, w: 20, d: 6 }; }
 
@@ -566,7 +577,7 @@ export function* diningSteps(game, X = {}) {
     chair: (x, z, h) => dynOf((b) => chair(b, x, z, h, true), x, z, h, { cast: true, name: 'd2chair' }),
     /** a round table as one object (its cloths and top; origin at its foot) */
     table: (t) => dynOf((b) => { clothOn(b, t.x, t.z, t.rot || 0, 0);          // (its four legs are the cloth model's)
-      b.add(GEO.cyl(T.R, T.R, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
+      b.add(GEO.cyl(T.R * 0.92, T.R * 0.92, 0.5, 14), { pos: [t.x, T.TABLE_H - 0.3, t.z], c: WOOD_D, r: 0.8, tone: 0.15 });
       { // a checked cloth over it, laid askew: it lies in soft creases, its four corners hang down over the edge in a fold; small checks as they are woven, a pale hem all round
         const N = 24, w = 0.6, y0 = T.TABLE_H + 0.36, R1 = T.R + 0.05, ca = Math.cos(0.42), sa = Math.sin(0.42), at = (i, j) => {
           const p = (i - N / 2) * w, r = (j - N / 2) * w, u = p * ca - r * sa, v = p * sa + r * ca, q = Math.hypot(u, v), o = Math.max(0, q - R1), k = q > 1e-4 ? (Math.min(q, R1) + o * 0.2) / q : 1, in_ = 1 - Math.min(1, o * 2);
