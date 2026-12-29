@@ -123,7 +123,7 @@ LANT.push([DOOR.uc - DOOR.hw - 6, 30, HALL.z1, 0, -1], [DOOR.uc + DOOR.hw + 6, 3
 export const GOLD = {
   ...MOOD, name: 'hall-evening', night: false, hour: 'blue', bg: 0x12102a,
   sun: [-0.8, 0.55, 0.22], haze: null,          // (the moon's own direction, the one its light was baked with: the kitchen's low sun is not the hall's)
-  fog: [0x3a2745, 0.0015], rayCol: lin(0xa49ae6), rayK: 0.15, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.0,
+  fog: [0x34306a, 0.0024], rayCol: lin(0xa49ae6), rayK: 0.15, flowerGlow: 0.18, leafGlow: 0.1, skyGain: 1.4,
   grade: { ...MOOD.grade, exposure: 1.42, contrast: 1.15, bloom: 0.42, threshold: 1.4, vig: 0.5, shadowTint: [0.94, 0.95, 1.08], highTint: [1.05, 1.0, 0.93], lift: [0.012, 0.009, 0.026], lut: 'candle' },
 };
 GOLD.fogCorr = GOLD.fog; GOLD.keyCorr = [GOLD.keyCol, GOLD.keyK]; GOLD.hemiCorr = GOLD.hemi; GOLD.ambCorr = GOLD.amb;
@@ -504,7 +504,7 @@ export function* diningSteps(game, X = {}) {
 
   yield;
   // ------------------------------------------------------------------ the haze: a few large faint warm glows in the air down the hall
-  for (const [x, y, z, s, k] of [[AISLE - 6, 34, 400, 70, 0.03], [AISLE - 10, 30, 490, 80, 0.035], [AISLE, 26, 340, 50, 0.022]]) rays.glow([x, y, z], s, lin(0xffb070), k);
+  for (const [x, y, z, s, k, c] of [[AISLE - 6, 34, 400, 70, 0.02, 0xff9a78], [AISLE - 10, 34, 505, 90, 0.035, 0x7a6cff], [AISLE, 26, 340, 50, 0.02, 0xffb070]]) rays.glow([x, y, z], s, lin(c), k);      // (warm near by; the far end is the night's)
 
   yield;
   // ------------------------------------------------------------------ bake + assemble
