@@ -339,7 +339,7 @@ export function* alleySteps(game) {
     }
     // the gutter and the fascia under the eave, the ridge tiles, the gables
     F.box(sm, (U0 + U1) / 2, yAt(ov) - 0.4, ov + 0.7, U1 - U0, 1.3, 1.4, GALV, 0.3);
-    F.box(sh, (U0 + U1) / 2, H - 0.2, ov / 2, U1 - U0, 1.6, ov, { c: 0x3a2a24, r: 0.9, tone: 0.1 });
+    F.box(sh, (U0 + U1) / 2, H - 2.3, ov / 2, U1 - U0, 1.6, ov, { c: 0x3a2a24, r: 0.9, tone: 0.1 });
     far.add(GEO.cyl(1.1, 1.1, U1 - U0, 6), { pos: m((U0 + U1) / 2, yAt(dTop) + 0.6, dTop), rot: F.side === 'L' || F.side === 'R' ? [PI / 2, 0, 0] : [0, 0, PI / 2], c: 0x8a3f2a, r: 0.75, tone: 0.16 });
     for (const u of [U0, U1]) far.tri(m(u, H, 0.1), m(u, yAt(dTop), dTop), m(u, H, dTop), { c: 0x9a8070, r: 0.95, tone: 0.08, mat: 'plaster', face: m(u + (u === U0 ? -50 : 50), H, dTop / 2) });
     return { yAt };
@@ -569,9 +569,10 @@ export function* alleySteps(game) {
       const b = U.cab.b; for (let k = 0; k < 3; k++) sm.add(GEO.torus(0.75, 0.22, 4, 8), { pos: [b[0] + 0.3, b[1] - 0.5 - k * 0.55, b[2]], rot: [PI / 2, 0, 0], c: 0xd2601a, r: 0.5 });
       sm.add(GEO.box(1.4, 2.2, 1.4), { pos: [b[0] + 0.3, b[1] - 3.3, b[2]], c: 0x2a2a2a }); }
   }
+  { const x = A.xR - 1.6, y = 142.6, q = [[62, 11], [85, 10.2], [108, 11.4]].map(([z, h]) => poleOn(y, x, z, h)); bulbs(q[0], q[1], 1.6, 8); bulbs(q[1], q[2], 1.5, 8); for (const z of [68, 80, 92, 104]) bake.push({ p: [x + 3, y + 7.6, z], c: lampC, k: 0.75, rad: 15 }); }      // (somebody's little lights over the edge of the tiles: his way along the roof)
   lantern(R1, -60, 42, 5.5, 1.5); lantern(R1, 30, 88, 5, 1.0); lantern(R1, 60.5, 63, 5, 0.95); lantern(R1, 95.5, 116, 5, 0.95);          // (two on his way up: at the first pipes and at the last)
   tileRoof(R1, -100, 110, 142, 48, 20, 7, 7); chimney(-72, 154, -40, 15, true); chimney(-80, 156, 60, 13); aerial(-60, 158, 10, 18); dish(-44, 150, -10, 1.8, 4.2); dish(-52, 152, 86, 2.4, 3.4);
-  bougie(R1, 85, 139, 3, 420, 13, 30, 3, 1.05); bougie(R1, 61, 112, 2.6, 260, 6.5, 38, 2.6, 0.95); bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);
+  bougie(R1, 85, 134.5, 2.4, 420, 13, 30, 3, 1.05); bougie(R1, 61, 112, 2.6, 260, 6.5, 38, 2.6, 0.95); bougie(R1, 36, 138, 3, 420, 12, 40, 3, 1.0); bougie(R1, -46, 104, 3, 260, 9, 26, 3, 0.95);
   // R2: ochre-rose; balconies, laundry, a lamp under a balcony
   front(R2, 110, 219, 152, { pal: ROSE, seed: 71, stone: 13, cols: [128, 158, 190], G: 46, st: 46,
     wins: (i, j) => (j >= 1 ? { kind: rd() < 0.6 ? 'lit' : 'dark', shut: 'open', bal: rd() < 0.7, pots: 3 } : { kind: 'dark', shut: 'closed', sill: true }) });
