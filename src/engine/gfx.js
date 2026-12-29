@@ -51,6 +51,30 @@ void main(){
   o = vec4(c * k, 1.0);
 }`;
 
+// RELIEF: how bright it is round about each place, as the eye sees it (0..1): a tiny picture, made in two steps. The last pass sets every thing off against it (light side lighter, shade side deeper),
+// as the painted pictures do (art/targets: a quarter more contrast within a thing than a camera gives)
+const EYE = 'float eye(vec3 c){ float l = dot(min(max(c, vec3(0.0)), vec3(48.0)), vec3(0.3, 0.55, 0.15)); return sqrt(l / (1.0 + l)); }';
+const FRAG_ROUND = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform vec2 texel, uS, uPx; uniform float exposure;
+in vec2 vUv; out vec4 o;
+bool okv(vec3 c){ return all(lessThan(abs(c), vec3(1.0e3))); }
+${EYE}
+void main(){
+  vec2 hi = uS - uPx * 0.5; float a = 0.0;
+  for (int i = 0; i < 16; i++) { vec2 k = (vec2(float(i & 3), float(i >> 2)) - 1.5) * 0.25; vec3 c = texture(tSrc, min((vUv + texel * k) * uS, hi)).rgb; a += okv(c) ? min(eye(c * exposure), 0.8) : 0.3; }
+  o = vec4(vec3(a / 16.0), 1.0);
+}`;
+const FRAG_SOFT = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform vec2 texel;
+in vec2 vUv; out vec4 o;
+void main(){
+  float a = 0.0, w = 0.0;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 k = vec2(float(x), float(y)) * 1.5; float q = exp(-dot(k, k) * 0.13); a += texture(tSrc, vUv + texel * k).r * q; w += q; }
+  o = vec4(vec3(a / w), 1.0);
+}`;
+
 const FRAG_DOWN = /* glsl */`
 precision highp float;
 uniform sampler2D tSrc; uniform vec2 texel;
@@ -84,7 +108,8 @@ uniform vec2 res; uniform float time;
 uniform float bloom, exposure, vig, grain, sat, contrast, ca, focus, flash, speed, veil;
 uniform vec2 edge;   // a close shave: a quick light at the left / right edge of the frame
 uniform float hueK; uniform vec3 shadowTint, highTint, flashColor, lift;
-uniform highp sampler3D tLut; uniform float lutK, halo;
+uniform highp sampler3D tLut; uniform float lutK, halo; uniform sampler2D tRound; uniform float relief;
+${EYE}
 uniform vec3 iris; // center.xy (uv), radius (in screen heights); radius > 2 = off
 uniform vec2 uS, uPx; uniform float aa;      // uS: how much of tScene holds the picture (the resolution follows the device's speed); uPx: one pixel of it; aa: it is drawn smaller than the screen
 in vec2 vUv; out vec4 o;
@@ -146,6 +171,7 @@ void main(){
   { vec3 gl = texture(tBloom, uv).rgb * bloom; col = col / (1.0 + veil * max(gl.r - gl.b, 0.0) * vec3(1.0, 1.6, 6.0)) + gl;
     if (halo > 0.0) hk = halo * smoothstep(0.12, 0.6, dot(gl, vec3(0.2126, 0.7152, 0.0722)) / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)) * smoothstep(0.1, 0.4, (gl.r - gl.b) / max(gl.r, 1e-4)); }          // (a warm glow over the blue of the night: added alone it turns lavender; so it also takes the blue away. hk: ... and where a lamp's halo runs out into the sky the colour table gives its brightness only, not its hue: it would paint that grey violet, a ring round every bulb)
   col *= exposure;
+  if (relief > 0.0) { float e = eye(col), t = clamp((e + 0.05) / (texture(tRound, uv).r + 0.05), 0.5, 1.7); col *= pow(t, relief * (1.0 - smoothstep(0.72, 0.9, e))); }
   vec2 vd = d * vec2(mix(1.0, asp, 0.5), 1.0);
   float r2 = dot(vd, vd);
   col *= mix(1.0, smoothstep(0.62, 0.05, r2), vig);
@@ -274,6 +300,7 @@ export class Gfx {
     this.mPre = pass(FRAG_PREFILTER, { tSrc: { value: null }, texel: { value: new THREE.Vector2() }, uS, uPx, threshold: { value: 1.0 }, knee: { value: 0.6 } });
     this.mDown = pass(FRAG_DOWN, { tSrc: { value: null }, texel: { value: new THREE.Vector2() } });
     this.mUp = pass(FRAG_UP, { tSrc: { value: null }, tAdd: { value: null }, texel: { value: new THREE.Vector2() }, spread: { value: 1.0 } });
+    this.mRound = pass(FRAG_ROUND, { tSrc: { value: null }, texel: { value: new THREE.Vector2() }, uS, uPx, exposure: { value: 1 } }); this.mSoft = pass(FRAG_SOFT, { tSrc: { value: null }, texel: { value: new THREE.Vector2() } });
     this.mCopy = pass(FRAG_COPY, { tSrc: { value: null } });
     this.mDof = pass(FRAG_DOF, { tScene: { value: null }, tDepth: { value: null }, uS, uPx, texel: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 420 }, focus: { value: 8 }, range: { value: 10 }, radius: { value: 7 }, farScale: { value: 1 } });
     const uN = this.uN = { value: new THREE.Vector2(1, 1) }; this.mSmooth = pass(FRAG_SMOOTH, { tScene: { value: null }, uN, exposure: { value: 1 } });
@@ -283,10 +310,10 @@ export class Gfx {
       sat: { value: 1.08 }, contrast: { value: 1.06 }, ca: { value: 0 }, focus: { value: 0 }, flash: { value: 0 }, speed: { value: 0 }, edge: { value: new THREE.Vector2() },
       hueK: { value: 0.5 }, shadowTint: { value: new THREE.Color(0.96, 1.0, 1.06) }, highTint: { value: new THREE.Color(1.04, 1.0, 0.95) },
       flashColor: { value: new THREE.Color(1, 1, 1) }, lift: { value: new THREE.Color(0, 0, 0) },
-      iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, uS, uPx, uN, aa: { value: 0 }, enc: { value: 0 }, tLut: { value: lut('golden') }, lutK: { value: 1 }, halo: { value: 0 },
+      iris: { value: new THREE.Vector3(0.5, 0.5, 9) }, uS, uPx, uN, aa: { value: 0 }, enc: { value: 0 }, tLut: { value: lut('golden') }, lutK: { value: 1 }, halo: { value: 0 }, tRound: { value: null }, relief: { value: 0 },
     });
     // the "look" the game animates every frame
-    this.look = { bloom: 0.4, exposure: 0.94, vig: 0.62, grain: 0.028, sat: 1.12, contrast: 1.11, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
+    this.look = { bloom: 0.4, relief: 0.6, exposure: 0.94, vig: 0.62, grain: 0.028, sat: 1.12, contrast: 1.11, ca: 0.0, focus: 0.0, flash: 0.0, threshold: 1.25, dof: 0, dofFocus: 8, dofRange: 10 };
     this.iris = { x: 0.5, y: 0.5, r: 9 };
 
     this.levels = 4;
@@ -334,6 +361,7 @@ export class Gfx {
     this.rtScene.depthTexture = new THREE.DepthTexture(w, h); this.rtScene.depthTexture.type = THREE.UnsignedIntType;
     const f = this.cfg.soft ? Math.min(0.5, this.cfg.soft / w) : 0.5, sw = Math.round(w * f), sh = Math.round(h * f);
     this.rtDof?.dispose(); this.rtDof = mk(sw, sh, 0, false);
+    this.rtRound?.forEach((t) => t.dispose()); this.rtRound = [0, 1].map(() => { const n = Math.min(w, h) / 48; return new THREE.WebGLRenderTarget(Math.round(w / n), Math.round(h / n), { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); });
     this.rtDown = []; this.rtUp = [];
     if (this.cfg.bloom) {
       let ww = sw * 2, hh = sh * 2;
@@ -365,7 +393,7 @@ export class Gfx {
   /** the shaders of the picture's finish, handed to the chip's translator (App.shaders) */
   compile() {
     const all = new THREE.Scene(), last = new THREE.Scene(), one = (m) => { const o = new THREE.Mesh(this.tri.geometry, m); o.frustumCulled = false; return o; };
-    for (const m of [this.mPre, this.mDown, this.mUp, this.mCopy, this.mDof, this.mSmooth]) all.add(one(m)); last.add(one(this.mFinal));
+    for (const m of [this.mPre, this.mDown, this.mUp, this.mCopy, this.mDof, this.mSmooth, this.mRound, this.mSoft]) all.add(one(m)); last.add(one(this.mFinal));
     this.renderer.setRenderTarget(this.rtDof); this.renderer.compile(all, this.fsCam); this.renderer.setRenderTarget(null); this.renderer.compile(last, this.fsCam);
   }
 
@@ -406,6 +434,8 @@ export class Gfx {
       bloomTex = src.texture;
     }
     const u = this.mFinal.uniforms, L = this.look;
+    u.relief.value = L.relief ?? 0; if (u.relief.value > 0) { const [a, b] = this.rtRound, q = this.mRound.uniforms, m = this.mSoft.uniforms; q.tSrc.value = this.rtScene.texture; q.exposure.value = L.exposure; q.texel.value.set(1 / a.width, 1 / a.height); this._draw(this.mRound, a);
+      m.tSrc.value = a.texture; m.texel.value.set(1 / a.width, 1 / a.height); this._draw(this.mSoft, b); u.tRound.value = b.texture; } else u.tRound.value = this.blank;
     // depth of field (cinematic shots only)
     if (L.dof > 0.01 && this.rtScene.depthTexture) {
       const d = this.mDof.uniforms;
