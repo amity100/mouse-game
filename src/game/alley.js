@@ -21,6 +21,7 @@
 // the roof at SEAM, the same point going the same way.
 // The set itself (its mood, lights, sky) goes in and out from update() only: it runs after the dining's update has handed its own
 // mood back, so ours is the last word.
+import { blind } from '../engine/flat.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
@@ -741,6 +742,7 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
 
   // ================================================================== the rats on B's terrace (the real rat, many times over)
   const rats = [];
+  for (const o of app.kitchen?.root.children || []) if (o.material?.isShaderMaterial) blind(o, 'alley climb climb2 leap cheer' + (/flames|steam/.test(o.name) ? ' storeroom gap' : ''));      // (the kitchen's steam, flames and beams: far behind now)
   for (let i = 0; i < 9; i++) {
     const r = new Mouse(app.models, { tier: 'low' }); r.addTo(scene);      // (the coarse model: there are nine of them, and never close)
     r.root.visible = false; r.tail.visible = false;
@@ -761,7 +763,7 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
   let plain = false;
   const showRats = (v) => {
     v = v && (game.clip === leap || game.clip === cheer || app.camera.position.distanceToSquared(rats[8].home) < 80 * 80);
-    if (v && !plain) { plain = true; for (const r of rats) for (const q of [r.root, r.tail]) q.traverse((o) => { o.layers.disable(MIRROR_LAYER); o.castShadow = false; }); }      // (nine small figures on a dark terrace: once in the picture is enough for a phone)
+    if (v && !plain) { plain = true; for (const r of rats) for (const q of [r.root, r.tail]) q.traverse((o) => { o.layers.disable(MIRROR_LAYER); o.castShadow = false; o.userData.of = r; }); }      // (nine small figures on a dark terrace: once in the picture is enough for a phone)
     for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
   const cheerRats = (dt, k, t) => {
     showRats(on); if (!rats[0].root.visible) return;

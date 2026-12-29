@@ -1,5 +1,6 @@
 // The film runner: plays the level's clips in order (interactive "run" clips and scripted "cine" clips),
 // owns the hero, the player input, pickups, slow-motion, failing and check-pointing.
+import { SPARE } from '../engine/flat.js';
 import * as THREE from 'three';
 import { HUMANS, LENS } from '../world/human.js';
 import { Mouse } from '../world/mouse.js';
@@ -283,7 +284,7 @@ export class CineClip {
 export class Game {
   constructor(app) {
     this.app = app; this.scene = app.scene; this.ui = app.uiLayer; this.audio = app.audio || null; this.ui.faces = (W, H) => this.faces(W, H);
-    this.fx = new Fx(app.particles);
+    this.fx = new Fx(app.particles); { const g = this; Object.defineProperty(SPARE, 'clip', { configurable: true, get: () => g.clip?.name }); }
     this.people = []; this.cast = makeCast(app.models, this.people);
     const tier = app.quality.tier; this.lodDist = tier === 'high' ? 44 : tier === 'med' ? 34 : 24; this.shadowDist = tier === 'low' ? 30 : 42; [LENS.hi, LENS.mid, LENS.most, LENS.some] = tier === 'high' ? [21, 50, 6, 12] : tier === 'med' ? [16, 42, 5, 9] : [11, 32, 3, 7];      // (how near people keep their finest models)
     this.director = new Director(app);

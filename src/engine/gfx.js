@@ -2,7 +2,7 @@
 //   scene (HDR, MSAA) -> bloom pyramid -> grade / filmic tone map / vignette / grain / iris -> screen
 import * as THREE from 'three';
 import { lut } from './grade.js';
-import { flat, shades } from './flat.js';
+import { flat, shades, unseen } from './flat.js';
 
 /** how many pixels high the picture is that is drawn now (it follows the device's speed) */
 export const PICTURE = { value: 1200 };
@@ -242,7 +242,7 @@ const EVERY = THREE.Object3D.prototype.updateMatrixWorld;
 /** Where everything is, once a picture and only for what can be seen. (three does it before every pass, and for the hidden people of all the other scenes too: thirty skeletons, twice.)
  *  Whoever has a way of his own (people: their small bones follow the big ones) is asked with `shown`. */
 export function place(o, own = true) {
-  if (!o.visible) return; if (own && o.updateMatrixWorld !== EVERY) { o.updateMatrixWorld(true, true); return; }
+  if (!o.visible || unseen(o)) return; if (own && o.updateMatrixWorld !== EVERY) { o.updateMatrixWorld(true, true); return; }
   if (o.matrixAutoUpdate) o.updateMatrix(); if (o.matrixWorldAutoUpdate) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); } o.matrixWorldNeedsUpdate = false;
   const c = o.children; for (let i = 0; i < c.length; i++) place(c[i]);
 }

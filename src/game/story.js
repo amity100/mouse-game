@@ -9,6 +9,7 @@
 //   4. THE BOWL: at the east end he heaves a bowl of vegetables over him; the rat is flung off the north edge onto the tiles,
 //      shakes his head and runs on round the end of the table towards the service door, where a trolley is coming in.
 // Built on the engine (game.js clips, player, director, hazards). The old level stays behind ?oldgame=1.
+import { blind } from '../engine/flat.js';
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path, hopProfile } from './path.js';
@@ -416,7 +417,7 @@ export function buildStory(game) {
     });
     bowl.add(m);
   }
-  bowl.rotation.order = 'YXZ'; bowl.position.copy(BOWL0); scene.add(bowl);
+  bowl.rotation.order = 'YXZ'; bowl.position.copy(BOWL0); scene.add(blind(bowl, 'cake escape'));
   // the vegetables that rain out of it (a handful of loose ones, on the same clock)
   const VEG = []; for (let i = 0; i < 9; i++) { const m = mesh((b) => (i % 3 === 1 ? PR.pepper(b, 0, 0, 0, 1.7, i % 2 ? C.pepperG : C.pepperR) : PR.tomato(b, 0, 0, 0, 1.5))); m.visible = false; scene.add(m); VEG.push({ m, a: i * 2.1, r: 0.6 + (i % 4) * 0.5, up: 3 + (i % 3) * 1.6 }); }
 

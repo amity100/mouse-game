@@ -4,6 +4,7 @@
 // is about, and goes back to his work when it has gone.
 //      work -> fright (the first sight of it) -> watch (his eyes never leave it) -> back (to his place) -> work
 // Nobody stands on (or within 7 units of) the hero's routes. A scene of the film takes some of them over (film/actor.js: h._film); given back, they are put down at their work again.
+import { blind } from '../engine/flat.js';
 import * as THREE from 'three';
 import { Builder, FacetBuilder, G, VPBR } from '../engine/pbr.js';
 import { VFACET, F } from './facetprops.js';
@@ -68,7 +69,7 @@ export function buildCrowd(game) {
     const x = S.mop.x + 6.5, z = S.mop.z + 10.5;      // (v65: a step south - the porter's pail stands just past it, by the way; his basket behind)
     { const cs = new FacetBuilder(); cs.put('caution', { pos: [x, 0, z], rot: [0, 0.5, 0], seed: 3 }); const m = cs.mesh(VFACET); m.castShadow = true; scene.add(m); }
   }
-  const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; setMesh.userData.dry = true; scene.add(setMesh);          // (dry: not in the floor's mirror - all of it stands up on the counters)
+  const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; setMesh.userData.dry = true; scene.add(blind(setMesh, 'sled ghost cake escape'));          // (dry: not in the floor's mirror - all of it stands up on the counters)
 
   // ------------------------------------------------------------------ one of them
   const hand = () => ({ at: V(), q: null, Q: Q(), el: null, w: 0, shape: null, had: false });
@@ -78,7 +79,7 @@ export function buildCrowd(game) {
    * put(w): his things as they are when he is at work, scared(w) }
    */
   const man = (who, role, x, z, yaw, o = {}) => {
-    const h = cast[who](); h.root.position.set(x, 0, z); h.root.rotation.y = yaw; scene.add(h.root);
+    const h = cast[who](); h.root.position.set(x, 0, z); h.root.rotation.y = yaw; scene.add(h.root); if (role === 'pastry' || role === 'fry') blind(h.root, 'cake escape');
     const baseLod = h.setLod.bind(h); h.farLod = true; h.setLod = (lo) => baseLod(lo || h.farLod);      // background people drop to the light meshes sooner than the principals
     const w = { h, role, spot: { x, z, yaw }, home: yaw, seed: list.length * 7 + 3, t: Math.random() * 20, T: 0, k: 1, phase: 'work', said: false, last: 99, cryT: 0, sw: 0, n: 0, d: 999, to: 0, i: 0, alarm: 30, lines: SHOUTS, voice: 'cook', film: true, L: hand(), R: hand(), start: 'startle_back_b', room: 0.25, rest: 'idle_a', acts: [], m: null, ...o };
     w.update = (dt, g) => live(w, dt, g); w.mover = () => body(w); list.push(w); return w;      // (lead: a chapter of the story that has him for itself says where his hands go - story.js, the mop man at the climb)

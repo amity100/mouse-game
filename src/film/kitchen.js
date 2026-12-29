@@ -4,6 +4,7 @@
 //   THE CHASE  back along the stoves, filmed from the front: the chef right behind him
 //   THE RACKS  the pan he throws after him brings the hanging racks down, one after another, over the way
 //   then the corner and the traffic's first frame, as before (chaos.js: PX).
+import { blind } from '../engine/flat.js';
 import * as THREE from 'three';
 import { RunClip, CineClip } from '../game/game.js';
 import { Path } from '../game/path.js';
@@ -291,20 +292,20 @@ export function buildKitchenFilm(game, X) {
   RX.forEach(([x, lat, name, sc], i) => {
     const s = cx(x), hx = x + 2.6, load = [['ladle', -3.4], ['garlic', -1.6], ['ladle', 3.5]].map(([k, lx]) => ({ x: lx, build: FP.hung[k]() }));
     const G = new THREE.Group(), fr = mesh((b) => FP.rack(b, { load })), chL = mesh((b) => FP.chain(b, 4.2, 16)), chR = mesh((b) => FP.chain(b, 4.2, 16));
-    G.position.set(hx, RK.y, RK.z); chL.position.set(-4.3, 0, 0); chR.position.set(4.3, 0, 0); const piv = new THREE.Group(); piv.add(fr); G.add(piv, chL, chR); scene.add(G); things.push(G);
+    G.position.set(hx, RK.y, RK.z); chL.position.set(-4.3, 0, 0); chR.position.set(4.3, 0, 0); const piv = new THREE.Group(); piv.add(fr); G.add(piv, chL, chR); scene.add(blind(G, 'ghost cake escape')); things.push(G);
     const R = { i, x: hx, G, piv, fr, chL, chR, t: -1 }; RK.list.push(R);
     // (its big piece hangs in the middle of it, by its handle)
     const K0 = { pan: 1.7, potS: 1.45, pot: 2.0, saucepan: 1.35 }[name] * sc, hangY = RK.y - 4.35 - K0 - 2.6;
     const h = new Falling(game, PC, { s, lat, name, scale: sc, y: hangY, always: true, land: 0.42, drift: V((RK.z - AN) * PC.at(s, {}).rz - lat, 0, hx - x), q0: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, H2)), whole: true, id: 'rack' + i,
       wind: (tti) => { const k = win(tti, 0.2, 1.7, 0.4, 0.2); return { x: 0.22 * k * Math.sin(tti * 11 + i), z: 0.16 * k * Math.sin(tti * 8.3) }; }, onGo: () => { R.t = 0; au()?.sfx('clang', 0.8); au()?.sfx('cratecreak', 0.6); } });
-    chase.hazards.push(h); hazards.push(h); R.h = h;
+    blind(h.hang, 'ghost cake escape'); chase.hazards.push(h); hazards.push(h); R.h = h;
   });
   // --- and the last of them, the one that hangs across the way at the end of the range, comes down whole: over it
   const BAR = { x: 58, y: RK.y - 4.2, land: 0.8 }, BAR_T = Math.sqrt((2 * (BAR.y - 0.2)) / GRAV), barM = mesh((b) => { b.push([0, 4.2, 0], [0, 0, 0]); FP.rack(b, { long: 9.6, wide: 2.3 }); b.pop(); for (const [x, r, h, ry, c] of [[-3.4, 1.15, 1.35, 0.5, C.copper], [-0.7, 1.3, 1.6, 2.4, C.copper], [2.2, 1.05, 1.2, 3.6, 0xa9a39a], [4.0, 0.8, 1.0, 1.0, C.copper]]) PR.saucepan(b, x, 0.12, 0.1 * Math.sin(x * 3), { r, h, ry, color: c }); }), barY = (tti) => { const t = BAR.land + BAR_T - tti; if (t < 0) return BAR.y; if (t < BAR_T) return BAR.y - 0.5 * GRAV * t * t; const b = t - BAR_T; return 0.2 + (b < 0.26 ? 0.5 * GRAV * b * (0.26 - b) : 0); };
   const bar = new Solid(game, PC, { s: cx(BAR.x), id: 'bar', still: false, always: true, how: 'trip', mesh: barM, boxes: (tti) => { const y = barY(tti); return [{ x0: -5, x1: 5, y0: y - 0.2, y1: y + 1.5, z0: -1.2, z1: 1.2 }]; },
     move(tti) { const y = barY(tti), t = BAR.land + BAR_T - tti, f = t > 0 ? smooth(t / 0.3) : 0; barM.position.y = y; barM.rotation.set(0, 0.1 * f, t > 0 && t < BAR_T ? 0.12 * Math.sin(t * 9) : 0.05 * Math.sin(t * 40) * Math.exp(-Math.max(0, t - BAR_T) * 9) * (t > 0 ? 1 : 0)); barCh.visible = t < 0.02; if (t > BAR_T && !this.rang) { this.rang = true; const p = this.root.position; au()?.sfx('clang', 1.4); au()?.sfx('trayDrop', 0.8); game.fx.sparks(p.x, 0.3, p.z, 20); game.fx.dust(p.x, 0, p.z, 8, 6, 0.8); dir.impact(0.3, -1, 0.2); } },
     restore() { this.rang = false; barM.position.y = BAR.y; barM.rotation.set(0, 0, 0); barCh.visible = true; } });
-  const barCh = new THREE.Group(); { const c1 = mesh((b) => FP.chain(b, 4.2, 16)), c2 = mesh((b) => FP.chain(b, 4.2, 16)); c1.position.set(0, RK.y, -4.7); c2.position.set(0, RK.y, 4.7); barCh.add(c1, c2); barCh.position.set(BAR.x, 0, AN); scene.add(barCh); } bar.restore(); chase.hazards.push(bar); hazards.push(bar);
+  const barCh = new THREE.Group(); { const c1 = mesh((b) => FP.chain(b, 4.2, 16)), c2 = mesh((b) => FP.chain(b, 4.2, 16)); c1.position.set(0, RK.y, -4.7); c2.position.set(0, RK.y, 4.7); barCh.add(c1, c2); barCh.position.set(BAR.x, 0, AN); scene.add(blind(barCh, 'ghost cake escape')); blind(bar.root, 'ghost cake escape'); } bar.restore(); chase.hazards.push(bar); hazards.push(bar);
   const rackMove = (dt) => { for (const R of RK.list) { if (R.shake > 0) R.shake = Math.max(0, R.shake - dt * 1.6);
     if (R.t < 0) { const h = R.h, tti = h.active ? (h.sHit - chase.s) / SP : 9, k = win(tti, 0.2, 1.7, 0.4, 0.2) + 3 * (R.shake || 0); R.piv.rotation.set(0.05 * k * Math.sin(tti * 9), 0, 0.03 * k * Math.sin(tti * 12)); R.piv.position.set(0, 0, 0); continue; }
     // (its west chain has gone: it swings down on the other one, and hangs there)
