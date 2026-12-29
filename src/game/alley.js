@@ -21,6 +21,7 @@
 // the roof at SEAM, the same point going the same way.
 // The set itself (its mood, lights, sky) goes in and out from update() only: it runs after the dining's update has handed its own
 // mood back, so ours is the last word.
+import { MIRROR_LAYER } from '../look/floor.js';
 import * as THREE from 'three';
 import { RunClip, CineClip } from './game.js';
 import { Path } from './path.js';
@@ -734,7 +735,11 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
     mouse.root.position.set(OX + LEDGE.x, OY + LEDGE.y, OZ + LEDGE.z); mouse.root.rotation.set(0, PI - 0.55, 0); mouse.noCheese = true; mouse.cheeseVisible = false; mouse.setState('taunt', 0.05); g.groundY = OY + LEDGE.y; g.mparams.runRate = 0;
   };
   // (they are there once the lens has come far enough up the roofs to see them)
-  const showRats = (v) => { v = v && app.camera.position.z > OZ + 104; for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
+  let plain = false;
+  const showRats = (v) => {
+    v = v && (game.clip === leap || game.clip === cheer || app.camera.position.distanceToSquared(rats[8].home) < 80 * 80);
+    if (v && !plain) { plain = true; for (const r of rats) for (const q of [r.root, r.tail]) q.traverse((o) => { o.layers.disable(MIRROR_LAYER); o.castShadow = false; }); }      // (nine small figures on a dark terrace: once in the picture is enough for a phone)
+    for (const r of rats) { r.root.visible = v; r.tail.visible = v; } };
   const cheerRats = (dt, k, t) => {
     showRats(on); if (!rats[0].root.visible) return;
     const mp = mouse.root.position;
@@ -851,7 +856,7 @@ tail.add(thing((b) => { let x = 0, z = 0, a = 2.6; for (let i = 0; i < 19; i++) 
   const FRONT = { ...CK, dist: 27, height: 12, lookY: 9.5, ahead: -10, yaw: -2.6, fovH: CK.fovH + 8 };
   const SIDE = { ...CK, dist: 24, height: 12, lookY: 3, ahead: 2, yaw: -1.15, fovH: CK.fovH + 4 };      // (from the side away from the chef, square on: the rat near, the man behind him and beyond - whole, not a leg across the lens)
   const ROOFY = 4.2;      // (over the roofs an upright picture looks higher: the rat low in it, over him the lamps, the town and the moon, not a yard of dark tiles under him)
-  const CUTC = at('cab0', 2), CUT1 = m.tube0, CUT2 = at('gate', -2);
+  const CUTC = at('cab0', -11), CUT1 = m.tube0, CUT2 = at('gate', -2);
   // (v59) out on the cable: aimed between the rat and the man through his whip
   const LN = { aim: 0.4, dn: 6 }, _ln = new THREE.Vector3();
   const wallLens = (c) => {
