@@ -279,9 +279,10 @@ export function buildDiners(game, anchors, { DINE, root }) {
   for (const t of anchors.tables) {
     const seats = t.seats.filter((s) => s.who === 'd' && !s.actor && free(s)), first = hash(t.x, t.z) < 0.5, word = Math.floor(hash(t.z, t.x) * seats.length);
     const gone = t.long ? null : (x, y, z) => y < 10.5 && Math.hypot(x - t.x, z - t.z) < 6.7 + 0.06 * (10.5 - y);      // (under a table with a cloth to the floor)
+    // (v30: and where the lens is in the baby's eyes, L.10 and L.11, for the same reason)
     // (the last chair of the long table, where the lens leaves from under it, is a man's: a skirt's lap would hang right before the lens)
     seats.forEach((s, i) => {
-      const [h, c] = s.id === 'L.16' ? get(MEN, 2) : (i % 2 === 0) === first ? get(WOMEN, iw++ % WOMEN.length) : get(MEN, im++ % MEN.length), r = hash(s.x * 1.7, s.z * 0.9), r2 = hash(s.z * 2.3, s.x), seat = { ...s, edge: t.long ? Math.abs(s.x - t.x) - t.r : Math.hypot(s.x - t.x, s.z - t.z) - t.r };
+      const [h, c] = s.id === 'L.16' ? get(MEN, 2) : s.id === 'L.10' ? get(MEN, 0) : s.id === 'L.11' ? get(MEN, 1) : (i % 2 === 0) === first ? get(WOMEN, iw++ % WOMEN.length) : get(MEN, im++ % MEN.length), r = hash(s.x * 1.7, s.z * 0.9), r2 = hash(s.z * 2.3, s.x), seat = { ...s, edge: t.long ? Math.abs(s.x - t.x) - t.r : Math.hypot(s.x - t.x, s.z - t.z) - t.r };
       const others = t.seats.filter((o) => o !== s && (o.actor || seats.includes(o)) && (!t.long || Math.abs(o.z - s.z) < 14)), boss = seats[word], to = others.length ? (s !== boss && others.includes(boss) && r2 < 0.8 ? boss : others[Math.floor(r2 * 0.999 * others.length)]) : null, p = new Place(h, seat, DINE);
       let act = c.does[Math.floor(r * 0.999 * c.does.length)]; if (s === boss && act !== 'laugh') act = 'talk'; if (!to) act = r < 0.4 ? 'eat' : r < 0.7 ? 'chin' : 'drink'; if (act === 'look' && !to) act = 'chin';
       const face = act === 'look' ? p.w((r2 < 0.5 ? 1 : -1) * 16, 15, 4) : to ? V(to.x + Math.sin(to.heading) * 0.8, 18.6, to.z + Math.cos(to.heading) * 0.8) : p.w(3, 13, 14), q = p.l(face), glass = t.long ? (s.x > t.x ? 1 : -1) : -1; p.turn = Math.sign(q.x) || 1;

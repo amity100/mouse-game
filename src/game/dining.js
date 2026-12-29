@@ -34,7 +34,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const PI = Math.PI, _f = {}, _g = {}, _v = V(), _v2 = V();
 
 export function buildDining(game, X = {}) {
-  const app = game.app, scene = game.scene, mouse = game.mouse, dir = game.director, models = app.models, SP = X.speed ?? 17, CAM = X.cam, SP_B = 9.2;      // (v39: under the table a little slower - she is after him for longer)
+  const app = game.app, scene = game.scene, mouse = game.mouse, dir = game.director, models = app.models, SP = X.speed ?? 17, CAM = X.cam, SP_B = 10.5;      // (v39: under the table a little slower - she is after him for longer)
   const sideRng = X.sideRng || ((g, salt) => mulberry32(salt * 7919 + 1));
   const SET = game.app.early?.dining || buildDiningSet(game, {}), AN = SET.anchors, LT = PLAN.long, camP = app.camera.position;
   const PATH = new Path(ROUTE), sAt = (x, z) => PATH.nearest(x, z);
@@ -231,13 +231,56 @@ export function buildDining(game, X = {}) {
     onLock() { this.spot = W(this.sHit, this.lanes[0] * L.lane); },
     anim() { this.cols.clear(); if (BB.haz === this && BB.slapT > 0) this.cols.add(BB.slapP.x, 0.5, BB.slapP.z, BB.slapP.x, 0.5, BB.slapP.z, 0.85); } });
   const sG1 = sAt(LT.x, LT.z0 + 5.5);
-  const GR = [mkGrab('grab1', sG1, { first: true }), mkGrab('grab2', S_T0 + 13), mkGrab('grab3', S_T0 + 26.5), mkGrab('grab4', S_T0 + 40)];
+  const GR = [mkGrab('grab1', sG1, { first: true }), mkGrab('grab2', S_T0 + 12.5)];
+  // (v30) THE LEGS UNDER THE TABLE. In the middle of the chase the lens is where SHE is: her eyes, his tail in front of them, her own two
+  // hands reaching after him - and the way ahead of him between the guests' shoes. Somebody stretches a leg out there: a lady's, with
+  // its red shoe, over two of the lanes (round it, or over it); a long man's, right across (over it).
+  const P0 = S_T0 + 17, P1 = S_T0 + 57.5;      // (from here to here we are in her eyes)
+  const legMesh = (lady) => fmesh((b) => {      // (the heel on the tiles, the toe up: the way anyone stretches a leg out in front of him. Its toe's side towards -x, the leg back along +x to a knee that is lost in the dark under the table's edge)
+    const SK = lady ? { color: 0xdca27e, color2: 0xf0c09c, rough: 0.55, tone: 0.1 } : { color: 0x4c4352, color2: 0x62576a, rough: 0.9, tone: 0.12, mat: 'cloth' }, SH = lady ? { color: 0xb81828, color2: 0xe04048, rough: 0.26, tone: 0.08 } : { color: 0x5a2f1a, color2: 0x82492a, rough: 0.28, tone: 0.12 }, SO = { color: 0x1a100c, rough: 0.8 };
+    const k = lady ? 0.84 : 1, X = 1.0, Y = 0.5 * k, A = lady ? -0.62 : -0.98, ca = Math.cos(A), sa = Math.sin(A), q = (x, y) => [X + (x * ca - y * sa) * k, Y + (x * sa + y * ca) * k, 0], S3 = (a) => a.map((v) => v * k);      // (the shoe's own frame: its heel at 0, its toe at -x, turned up round the heel)
+    b.fadd(FP.ico(1, 2), { pos: q(-1.75, 0.25), scale: S3([1.3, lady ? 0.46 : 0.62, lady ? 0.62 : 0.84]), rot: [0, 0, A], ...SH }); b.fadd(FP.ico(1, 2), { pos: q(-0.1, 0.55), scale: S3([1.0, 0.85, lady ? 0.6 : 0.78]), rot: [0, 0, A], ...SH });
+    if (lady) { b.fadd(FP.cyl(0.3, 0.13, 1.25, 7), { pos: q(0.45, -0.55), rot: [0, 0, A], ...SH }); b.fadd(FP.ico(1, 1), { pos: q(-0.95, 0.75), scale: S3([1.0, 0.42, 0.5]), rot: [0, 0, A - 0.35], ...SK }); }
+    else { b.fadd(FP.tbox(2.7, 0.2, 1.5, 0.1, 0.1), { pos: q(-1.75, -0.32), rot: [0, 0, A], ...SO }); b.fadd(FP.tbox(1.1, 0.55, 1.4, 0, 0), { pos: q(0.1, -0.35), rot: [0, 0, A], ...SO }); for (const x of [-0.75, -1.1, -1.45]) b.fadd(FP.tbox(0.12, 0.1, 0.85, 0, 0), { pos: q(x, 0.98 + x * 0.12), rot: [0, 0, A], color: 0x2a1610, rough: 0.8 }); }
+    const L0 = 12, tilt = 0.19, at = (d) => [X + 0.35 + d * Math.cos(tilt), 1.15 * k + d * Math.sin(tilt), 0];
+    if (lady) for (const [d0, d1, r0, r1] of [[-0.2, 1.4, 0.44, 0.42], [1.4, 3.4, 0.42, 0.66], [3.4, 5.6, 0.66, 0.9], [5.6, 8, 0.9, 0.84], [8, L0, 0.84, 0.96]]) b.fadd(FP.cyl(r1, r0, (d1 - d0) * 1.02, 12), { pos: at((d0 + d1) / 2), rot: [0, 0, tilt - PI / 2], ...SK });
+    else { b.fadd(FP.cyl(0.62, 0.6, 1.7, 9), { pos: at(0.5), rot: [0, 0, tilt - PI / 2], color: 0x9a1c2c, color2: 0xc03a44, rough: 0.9 }); b.fadd(FP.cyl(1.16, 1.2, 0.5, 11), { pos: at(1.5), rot: [0, 0, tilt - PI / 2], color: 0x3a323f, rough: 0.9 });      // (a red sock, the turned-up trouser, its folds)
+      for (const [d0, d1, r0, r1, w] of [[1.6, 3.2, 1.06, 1.2, 0.03], [3.2, 4.4, 1.24, 1.1, -0.04], [4.4, 6.8, 1.14, 1.3, 0.02], [6.8, 8.2, 1.36, 1.22, -0.03], [8.2, L0, 1.26, 1.5, 0]]) b.fadd(FP.cyl(r1, r0, (d1 - d0) * 1.03, 11), { pos: at((d0 + d1) / 2), rot: [w, 0, tilt - PI / 2 + w], ...SK }); }
+  }, { shadow: true });
+  const mkLeg = (id, sHit, o) => {
+    const m = legMesh(o.lady); m.visible = false; m.frustumCulled = false; G.add(m);
+    const h = new Contact(game, { type: 'leg', id, sHit, kind: o.kind, aim: 'fixed', lanes: o.lanes, tele: 1.15, lockAt: 1.15, coilAt: 0.3, zone: [1.9, 1.7], fail: 'trip', h: 1.0, m, sd: o.sd, toe: o.toe,
+      onReset() { this.out = 0; m.visible = false; },
+      anim(tti, dt) {
+        this.cols.clear(); m.visible = tti < 3.2 && tti > -2; if (!m.visible) return; const f = PATH.at(this.sHit, _g), u = clamp((1.75 - tti) / 0.5), k = u >= 1 ? 1 + 0.03 * Math.exp(-7 * (1.25 - tti)) * Math.sin((1.25 - tti) * 24) : ease.inOutQuad(u), idle = 0.25 * Math.sin((game.playTime ?? 0) * 6) * (1 - u);      // (the toe taps at the edge of the way; then the whole leg comes out, heel sliding on the tiles)
+        const lat = lerp(o.sd * 6.6, o.toe, k), yaw = f.heading, dirX = f.rx * o.sd, dirZ = f.rz * o.sd; m.position.set(f.x + f.rx * lat, Math.max(0, idle), f.z + f.rz * lat); m.rotation.set(0, Math.atan2(-dirZ, dirX), 0);
+        if (u >= 1 && !this.out) { this.out = 1; sfx('thud', 0.5); game.fx.dust(m.position.x, 0, m.position.z, 3, 2, 0.35); }
+        if (u > 0.6) for (const [a, y] of [[0.3, 0.75], [3.4, 1.0]]) this.cols.add(m.position.x + dirX * a, y, m.position.z + dirZ * a, m.position.x + dirX * (a + 3.6), y + 0.35, m.position.z + dirZ * (a + 3.6), 0.6);
+      } }); return h;
+  };
+  // her own two hands before the lens, on all fours: one on the tiles while the other goes out after his tail and comes down with a slap
+  const babyHand = (sd) => fmesh((b) => {      // (the wrist at the origin, the fingers along +z, the palm down)
+    const SK = { color: 0xf0a987, color2: 0xffc6a6, rough: 0.6, tone: 0.07 };
+    b.fadd(FP.ico(1, 2), { pos: [0, 0.32, 0.85], scale: [0.72, 0.38, 0.78], ...SK });
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.36, l = [0.52, 0.62, 0.58, 0.46][sd > 0 ? i : 3 - i], a = (i - 1.5) * 0.16; b.fadd(FP.ico(1, 2), { pos: [x + Math.sin(a) * 0.3, 0.27, 1.55], scale: [0.2, 0.2, 0.42], rot: [0.1, a, 0], ...SK }); b.fadd(FP.ico(1, 2), { pos: [x + Math.sin(a) * l * 1.3, 0.19, 1.6 + l * 0.8], scale: [0.18, 0.17, 0.34], rot: [0.3, a, 0], ...SK }); }
+    b.fadd(FP.ico(1, 2), { pos: [-sd * 0.78, 0.24, 0.95], scale: [0.21, 0.2, 0.46], rot: [0.1, -sd * 0.75, 0], ...SK });
+    b.fadd(FP.ico(1, 2), { pos: [0, 0.62, -0.75], scale: [0.62, 0.6, 1.0], rot: [0.45, 0, 0], ...SK }); b.fadd(FP.ico(1, 2), { pos: [0, 1.35, -2.0], scale: [0.78, 0.74, 1.15], rot: [0.5, 0, 0], ...SK });
+  }, { shadow: true });
+  const BH = [-1, 1].map((sd) => { const m = babyHand(sd); m.visible = false; m.frustumCulled = false; G.add(m); return { m, sd, down: true, lat: 0 }; });
+  const handsFrame = (on, S, lat) => {      // (S: where he is; lat: where the lens is, across)
+    for (const H of BH) {
+      H.m.visible = on; if (!on) continue; const p = ((S / 9.5 + (H.sd > 0 ? 0.5 : 0)) % 1 + 1) % 1, air = p < 0.45, u = clamp(p / 0.45), s = S - (air ? lerp(9.2, 4.3, ease.inOutQuad(u)) : lerp(4.3, 9.2, (p - 0.45) / 0.55)), f = PATH.at(s, _g), l = lat + H.sd * (air ? lerp(3.7, 1.95, smooth(u * 1.1)) : lerp(1.95, 3.7, ((p - 0.45) / 0.55) ** 3));      // (down: it stays on its tile while she goes over it)
+      H.m.position.set(f.x + f.rx * l, air ? 1.05 * Math.sin(PI * u) : 0, f.z + f.rz * l); H.m.rotation.set(air ? -0.55 * Math.sin(PI * Math.min(1, u * 1.15)) : 0, f.heading + H.sd * -0.12, 0, 'YXZ');
+      if (!air && !H.down) { sfx('slap', 0.35); game.fx.dust(H.m.position.x, 0, H.m.position.z + 1, 2, 1.5, 0.25); } H.down = !air;
+    }
+  };
+  const LG = [mkLeg('leg1', S_T0 + 31.5, { lady: true, kind: 'lane', lanes: [-1, 0], sd: -1, toe: 0.1 }), mkLeg('leg2', S_T0 + 42.5, { lady: false, kind: 'lane', lanes: [0, 1], sd: 1, toe: -0.1 }), mkLeg('leg3', S_T0 + 54, { lady: false, kind: 'low', lanes: [-1, 0, 1], sd: -1, toe: 2.9 })];
   // (v39) THE POUNCE, her last try: up on her knees with both arms flung wide, and down on her tummy right behind him. (v43, the
   // owner: he gets out of it DOWN - the arrow points down) her arms are flung out ahead of her at the height of his head and her
   // hands come together on him: a clap. Flat on his belly it closes over his back; running tall (or jumping) it closes on him -
   // in any lane: her hands go where he is. Only the hands count (her chest comes down behind him)
   const POUNCE_PRE = 0.42;      // (v77: she lunges after him with her arms out over him this long before they come down)
-  const PN = new Contact(game, { type: 'pounce', id: 'pounce', sHit: S_T0 + 54.5, kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, marker: false, zone: [2.4, 2.4], fail: 'squash',
+  const PN = new Contact(game, { type: 'pounce', id: 'pounce', sHit: S_T0 + 66.5, kind: 'high', lanes: [-1, 0, 1], aim: 'fixed', tele: 1.3, marker: false, zone: [2.4, 2.4], fail: 'squash',
     onReset() { this.told = this.fired = false; },
     anim(tti, dt, g) {
       if (g.player.sliding && tti > 0 && tti < 1.4) g.player.hold = true;      // (down early: he stays down till it is over him)
@@ -324,7 +367,7 @@ export function buildDining(game, X = {}) {
   function place() {
     for (const f of FT) f.fix(); CH.fix();
   }
-  const hazards = [...FT, CANE, CH, BALL, ...GR, PN, ...VO, ...TB, DK, MP];
+  const hazards = [...FT, CANE, CH, BALL, GR[0], GR[1], ...LG, PN, ...VO, ...TB, DK, MP];
 
   /** (v71) the crash's staircase for this run: each volley's two lanes, and where each of its pieces comes down */
   function vplan() {
@@ -340,7 +383,7 @@ export function buildDining(game, X = {}) {
   function plan() {
     const j = RUN.jit;
     FT[0].sHit = FT[0].sBase + j[0] * 0.5; FT[1].sHit = FT[1].sBase + j[1] * 0.5; for (const w of WK) w.key = '';
-    GR[1].sHit = GR[1].sBase + j[3] * 0.8; GR[2].sHit = GR[2].sBase + j[4] * 0.8; GR[3].sHit = GR[3].sBase + j[5] * 0.8; PN.sHit = PN.sBase + j[7] * 0.6;
+    GR[1].sHit = GR[1].sBase + j[3] * 0.8; PN.sHit = PN.sBase + j[7] * 0.6;
     vplan(); place();
   }
 
@@ -450,7 +493,8 @@ export function buildDining(game, X = {}) {
     camKeys: [{ s: S_F1, ...OVER }, { s: S_F1 + 7, ...OVER, dist: 12 }, { s: S_F1 + 12, ...OVER, dist: 12 }, { s: S_F1 + 22, ...ROWS }, { s: BALL.sBase + 3, ...ROWS }, { s: sIn - 9, ...LOW }, { s: sIn - 4, ...CAM, lookY: 2.6, height: 7.2, dist: 14.5 }, { s: S_T0 - 9, ...CAM, lookY: 2.4, height: 6.2, dist: 11 }, { s: S_T0, ...CAM, lookY: 2.2, height: 5.8, dist: 14, fovH: CAM.fovH + 8 }] });
   // under the table the lens runs AHEAD of him, low, looking back: he comes at us down the tunnel of shoes, and she after him
   const REV = { ...CAM, yaw: PI, dist: 17, height: 4.6, ahead: 9, lookY: 1.9, fovH: 37, follow: 0.6, followY: 0, lag: 9 };      // (followY 0: when he jumps the pounce the lens stays where it is, under the boards)
-  const baby = new RunClip(game, { name: 'baby', path: PATH, speed: SP_B, s0: S_T0, s1: S_T1, hazards: [GR[1], GR[2], GR[3], PN], camKeys: [{ s: S_T0, ...REV }, { s: S_T1 - 8, ...REV }, { s: S_T1, ...REV, dist: 15, height: 6.5 }],
+  const EYES = { ...CAM, dist: 11.5, height: 5.8, ahead: 7, lookY: 2.0, fovH: 47, follow: 0.42, followY: 0.2, lag: 9 };      // (in her eyes: over her own hands, down the tunnel of shoes ahead of him)
+  const baby = new RunClip(game, { name: 'baby', path: PATH, speed: SP_B, s0: S_T0, s1: S_T1, hazards: [GR[1], ...LG, PN], camKeys: [{ s: S_T0, ...REV }, { s: P0, ...REV }, { s: P0 + 0.05, ...EYES }, { s: P1, ...EYES }, { s: P1 + 0.05, ...REV }, { s: S_T1 - 6, ...REV }, { s: S_T1, ...REV, dist: 15, height: 6.5 }],
     onEnter(g, c) { enterRun('baby').call(this, g, c); turnBaby(c.s); dir.cut(); } });
   // (v40) THE PANIC SHOT: as he comes out from under the long table the lens is still ahead of him, looking back - it rises to the faces
   // of the people at the table's end (on their feet, arms up, TOPO! TOPO!) with him running out under them; then it cuts to behind him.
@@ -500,7 +544,7 @@ export function buildDining(game, X = {}) {
       }
     } else {
       const gap = rat.z - r.position.z; let want = 7.6;
-      if (hz) {
+      if (hz && !LG.includes(hz)) {
         if (hz === PN) {      // the pounce: she closes right up behind him, rears up, and throws herself flat where he is
           if (tti <= 1.25 && !hz.told) { hz.told = true; sfx('babySqueal', 1); }
           if (tti <= 1.25) want = lerp(7.6, 3.0, smooth((1.25 - tti) / 0.7));
@@ -518,7 +562,7 @@ export function buildDining(game, X = {}) {
       ba.speed = done && !out2 ? 0 : out2 ? (S > S_T1 + 30 ? 8 : 0) : clamp(c.speed + 6.5 * (gap - want), 1.5, 26);
       if (out2 && r.position.z > LT.z1 + 4 && !F.sat) { F.sat = true; ba.mode = 'idle'; ba.giggle(3.2); }
       _car.set(lerp(LT.x, rat.x, 0.85), 0, Math.max(rat.z, r.position.z + 6) + 6); target = _car;
-      if (hz && hz !== PN && hz.fired && hz.spot && tti > -0.12) target = hz.spot;
+      if (hz && hz !== PN && !LG.includes(hz) && hz.fired && hz.spot && tti > -0.12) target = hz.spot;
     }
     ba.update(dt, target);
     for (const e of ba.events) {
@@ -648,6 +692,7 @@ export function buildDining(game, X = {}) {
       if (U > 0.5 && !F.pan2b && c === uproar) { F.pan2b = true; bub2(A.pan2, 'TOPO! TOPO!'); }
       if (U > 2 && !F.pan1) { F.pan1 = true; sfx('chairScrape', 0.8); au()?.voice('cook', 'UN TOPO IN SALA!', 1.4, headOf(A.pan1)); }
     }
+    { const eyes = c === baby && S > P0 + 0.05 && S < P1 + 0.05; if (c === baby && F.eyes !== undefined && eyes !== F.eyes) dir.cut(); F.eyes = eyes; for (const o of A.baby.h.root.children) { if (eyes && o.visible) { o.visible = false; o._eyes = true; } else if (!eyes && o._eyes) { o.visible = true; o._eyes = false; } } { const q = rat; handsFrame(eyes, S, ratLat(q.x, q.z)[1] * 0.42); } }      // (nobody sees herself)
     if (c === uproar) { const after = U > UCUT + 0.05; if (after !== F.cutB) { F.cutB = after; dir.cut(); } }
     if (A.stA.on) uproarFrame(g, c, dt, S, TT); else for (const m of [clothM, mopM, mopH]) if (m.visible) m.visible = false;
   };
@@ -670,7 +715,7 @@ export function buildDining(game, X = {}) {
     });
     A.stB.act.clock(TT, dt, { look: lookRat });
     // ---- THE CLOTH: up in their fists, shaken open a good second and a half before he is there, held taut - and let go as he goes under it
-    { const tti = tOf(DK), f = PATH.at(DK.sHit, _f), m = clothM, up = smooth((2.75 - tti) / 0.45), fall = clamp((-0.06 - tti) / 0.26), O = clamp((1.95 - tti) / 0.3), ho = Math.max(0, 1.95 - tti);
+    { const tti = tOf(DK), f = PATH.at(DK.sHit, _f), m = clothM, up = smooth((2.75 - tti) / 0.45), fall = clamp((-0.03 - tti) / 0.2), O = clamp((1.95 - tti) / 0.3), ho = Math.max(0, 1.95 - tti);
       CLO.open = O * (1 - fall); const top = lerp(8.6, CLY, up) - (CLY - 0.5) * fall * fall, wind = 0.05 * Math.sin(ho * 5.2);
       m.visible = A.stA.on && tti > -3; m.position.set(f.x, top, f.z); m.rotation.order = 'YXZ'; m.rotation.set(0.34 * Math.exp(-3.4 * ho) * Math.sin(ho * 11) * (O > 0 ? 1 : 0) + wind + 1.45 * fall, f.heading, 0); m.scale.set(1, 0.22 + 0.78 * O * (1 + 0.1 * Math.exp(-5 * ho) * Math.sin(ho * 20)), 1 + 0.6 * (1 - O));
       if (c === uproar && tti < 1.95 && tti > 1.2) once('cloth', () => { sfx('swish', 1.5); say(A.stA, 'handA', 'PRENDILO!', 1.5); }); if (fall >= 1) once('clothD', () => game.fx.dust(f.x, 0, f.z, 5, 5, 0.5));
