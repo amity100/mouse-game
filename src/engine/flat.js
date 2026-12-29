@@ -11,10 +11,25 @@ export const PIC = { n: 0 }; let pics = 0;
 /** a skeleton is worked out and sent once a picture, however many passes it is drawn in (three.js: once for every pass) */
 export function once(sk) { const up = sk.update; let pic = 0; sk.update = function () { if (PIC.n && pic === PIC.n) return; pic = PIC.n; up.call(this); }; return sk; }
 
+/** IN THE SHADOWS A COARSER MODEL DOES: a person or the rat throws the shade of its next level of detail. three.js asks a thing for its shape by name in every pass; while the shadows are
+ *  drawn (`SHADE.on`) such a mesh answers with the other one (`cheap()`: the mesh whose shape it borrows, or null; both hang on the same skeleton) */
+export const SHADE = { on: false, own: typeof location !== 'undefined' && /[?&]ownshade/.test(location.search) };
+export function shadeOf(mesh, cheap) { let g = mesh.geometry; Object.defineProperty(mesh, 'geometry', { configurable: true, enumerable: true, get() { if (SHADE.on && !SHADE.own) { const c = cheap(); if (c) return c; } return g; }, set(v) { g = v; } }); return mesh; }
+export function shades(renderer) { const S = renderer.shadowMap, draw = S.render; S.render = function (...a) { SHADE.on = true; try { draw.apply(this, a); } finally { SHADE.on = false; } }; }
+// Most points of a body hang on one bone or two: the bones that have no say in a point are not looked up (four reads from the table of bones each).
+THREE.ShaderChunk.skinbase_vertex = /* glsl */`
+#ifdef USE_SKINNING
+	mat4 boneMatX = getBoneMatrix( skinIndex.x ), boneMatY = mat4( 0.0 ), boneMatZ = mat4( 0.0 ), boneMatW = mat4( 0.0 );
+	if ( skinWeight.y > 0.0 ) boneMatY = getBoneMatrix( skinIndex.y );
+	if ( skinWeight.z > 0.0 ) boneMatZ = getBoneMatrix( skinIndex.z );
+	if ( skinWeight.w > 0.0 ) boneMatW = getBoneMatrix( skinIndex.w );
+#endif
+`;
+
 const VIEW = [], MIRROR = [], KIDS = [], DARK = [], NONE = [], MIR = 1 << 3 /* MIRROR_LAYER, floor.js */, NOOP = () => {};
 /** how high above the mirroring floor (units) a loose thing's foot may be to show in it; how small (its size by its distance); from what height on a thing at rest throws no shadow; how far away people show in the mirror */
 export const SPARE = { on: true, low: 8, small: 0.03, high: 14.5, folk: 90, rest: 12 };
-if (typeof window !== 'undefined') window.__SPARE = SPARE;
+if (typeof window !== 'undefined') { window.__SPARE = SPARE; window.__SHADE = SHADE; }
 let ex = 0, ey = 0, ez = 0, light = null, half = 0; const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), C = new THREE.Vector3(), B = new Float64Array(3) /* its foot's height, its distance squared, its size squared */;
 
 /** where a loose thing is: its foot, its distance from the lens, its size */

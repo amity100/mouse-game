@@ -2,7 +2,7 @@
 //   scene (HDR, MSAA) -> bloom pyramid -> grade / filmic tone map / vignette / grain / iris -> screen
 import * as THREE from 'three';
 import { lut } from './grade.js';
-import { flat } from './flat.js';
+import { flat, shades } from './flat.js';
 
 /** how many pixels high the picture is that is drawn now (it follows the device's speed) */
 export const PICTURE = { value: 1200 };
@@ -258,7 +258,7 @@ export class Gfx {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap; shades(r);
     r.info.autoReset = false; if (!/[?&](debug|shot)/.test(location.search)) r.debug.checkShaderErrors = false;      // (asking for a shader's messages makes the page wait for it)
     this.floatOK = r.capabilities.isWebGL2 && (r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'));
     this.maxSamples = r.capabilities.maxSamples || 0;

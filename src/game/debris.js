@@ -211,7 +211,8 @@ export class Debris {
   update(dt) { this.acc = Math.min(this.acc + dt, 0.12); while (this.acc >= H) { this.acc -= H; this._step(); } this.draw(); }
   draw() {
     for (const n in this.pool) this.pool[n].i = 0;
-    for (const b of this.bodies) { const P = b.P; if (P.i >= P.n) continue; _m.compose(_p.copy(b.p), b.q, _s.setScalar(b.scale)); P.mesh.setMatrixAt(P.i, _m); P.mesh.setColorAt(P.i, b.tint ? _col.set(b.tint) : _col.setRGB(1, 1, 1)); P.i++; }
+    const C = this.game.app?.camera, e = C?.matrixWorld.elements;          // (what lies behind the lens, or so far off that it is a speck, is not drawn: in none of the passes)
+    for (const b of this.bodies) { const P = b.P; if (P.i >= P.n) continue; if (e) { const dx = b.p.x - e[12], dy = b.p.y - e[13], dz = b.p.z - e[14], R = P.R * b.scale; if (dx * e[8] + dy * e[9] + dz * e[10] > R + 9 || dx * dx + dy * dy + dz * dz > R * R * 14400) continue; } _m.compose(_p.copy(b.p), b.q, _s.setScalar(b.scale)); P.mesh.setMatrixAt(P.i, _m); P.mesh.setColorAt(P.i, b.tint ? _col.set(b.tint) : _col.setRGB(1, 1, 1)); P.i++; }
     for (const n in this.pool) { const P = this.pool[n]; P.mesh.count = P.i; P.mesh.visible = P.i > 0; if (P.i) { P.mesh.instanceMatrix.needsUpdate = true; if (P.mesh.instanceColor) P.mesh.instanceColor.needsUpdate = true; } }
   }
 }

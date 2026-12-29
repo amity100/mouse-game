@@ -8,7 +8,7 @@ import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
 import { assemble, forget, legsOf, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import { place } from '../engine/gfx.js';
-import { once } from '../engine/flat.js';
+import { once, shadeOf } from '../engine/flat.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
@@ -159,6 +159,7 @@ export class Human {
     // ---- one mesh per level, filled when it is first wanted
     this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
     const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
+    this.levels.forEach((l, k) => { if (k < 2) shadeOf(l.mesh, () => { const n = self.levels[k + 1]; return n.head ? n.mesh.geometry : null; }); });
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
 
     // ---- the eyes: glossy caps; the shader paints iris and pupil where the person is looking

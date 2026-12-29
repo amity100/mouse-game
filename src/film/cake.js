@@ -22,7 +22,7 @@ const hash = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x
 /** soapy water let go on the floor: a low wave of foam running out in a ring, and the foam it leaves behind */
 class Suds {
   constructor(game, at) {
-    this.game = game; this.at = at; const b = new FacetBuilder(); P.foamLump(b, 0, 0, 0, 0.62); const N = this.N = 96;
+    this.game = game; this.at = at; const b = new FacetBuilder(); b.put('foamS', {}); const N = this.N = 96;
     this.im = new THREE.InstancedMesh(b.build(), VFACET_MANY, N); this.im.castShadow = false; this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.setColorAt(0, new THREE.Color(1, 1, 1)); this.im.userData.dry = true; this.im.visible = false; game.scene.add(this.im);
     this.water = waterFilm(); this.water.visible = false; this.water.position.set(at.x, 0.05, at.z); game.scene.add(this.water);          // the film of water under it
     this.k = []; for (let i = 0; i < N; i++) { const rim = i < 62, a = rim ? ((i % 31) / 31) * TAU + (i < 31 ? 0 : 0.1) + 0.05 * (hash(i) - 0.5) : hash(i * 3) * TAU; this.k.push({ rim, a, f: rim ? (i < 31 ? 1 : 0.9 + 0.05 * hash(i)) : 0.2 + 0.68 * Math.sqrt(hash(i * 7 + 1)), s: rim ? 0.95 + 0.5 * hash(i + 9) : 0.4 + 0.75 * hash(i + 5), y: hash(i * 11) * TAU }); }

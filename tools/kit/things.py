@@ -650,6 +650,18 @@ def foam():
             if j != i: hid |= np.linalg.norm(v - [X, Y, Z], axis=1) < R * .97
         hid |= v[:, 1] < -.12; k = ~hid[f].all(1); o.append((v, f[k]))
     return [P(join(o), 'plain', 0x8a98e6, 0xffffff, tone=.0, soft=.04, hue=.3, r=.18, ao=.7, tag='smooth')]
+@thing('foamS')
+def foamS():
+    """the same suds for where a hundred heaps lie together (a third of the triangles): one round heap and six bubbles on it"""
+    rs = np.random.default_rng(95); B = [(0, .06, 0, .56)]
+    for i in range(6): a = i * 1.047 + .3; z = .15 + .45 * (i % 2); q = np.sqrt(1 - z * z); B.append((np.cos(a) * q * .56, .04 + .56 * z, np.sin(a) * q * .56, rs.uniform(.2, .3)))
+    o = []
+    for i, (x, y, z, r) in enumerate(B):
+        v, f = icoball(r, (x, y, z), 1 if i == 0 else 0, turn=i * 1.1); hid = np.zeros(len(v), bool)
+        for j, (X, Y, Z, R) in enumerate(B):
+            if j != i: hid |= np.linalg.norm(v - [X, Y, Z], axis=1) < R * .97
+        hid |= v[:, 1] < -.12; k = ~hid[f].all(1); o.append((v, f[k]))
+    return [P(join(o), 'plain', 0x8a98e6, 0xffffff, tone=.0, soft=.04, hue=.3, r=.18, ao=.7, tag='smooth')]
 @thing('ham')
 def ham(): v, f = ball(1, (1, 1, 1), 30); t = v[:, 1]; k = np.interp(t, [-1, -.4, .3, .75, 1], [1, 1.25, .95, .52, .5]); v = np.stack([v[:, 0] * 1.5 * k, t * 3.4 - 4.2, v[:, 2] * 1.2 * k], -1); m = cut((v, f), 180, .05, .9, 78); q = m[0][m[1]]; col = mix(0xa84a30, 0x6a2c1c, noise(q.reshape(-1, 3), .9, 3).reshape(-1, 3) * .5 + .5); col = col + (lin(0xe8c89a) - col) * ss(.2, .6, noise(q.reshape(-1, 3), .7, 8).reshape(-1, 3))[..., None]; return [P(m, 'skin', 0xffffff, tone=.1, r=.4, col=col), P(join([tube([(0, 0, 0), (0, -1.1, 0)], .08, 4), tube([(np.sin(a) * .8, -1.35, np.cos(a) * .66) for a in np.linspace(0, TAU, 11)], .1, 4, close=False)]), 'sack', 0xd0b480, r=.9, ao=0)]
 

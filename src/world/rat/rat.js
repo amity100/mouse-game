@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { Spring, clamp, lerp, smooth, ss, noise1, mulberry32, TAU } from '../../engine/util.js';
 import { makeFacetMaterial, facetAttr } from '../../engine/charmat.js';
 import { makeEyeMaterial, aimEye } from '../../engine/eyes.js';
-import { once } from '../../engine/flat.js';
+import { once, shadeOf } from '../../engine/flat.js';
+import { MIRROR_LAYER } from '../../look/floor.js';
 import { POSE_KEYS, makePose, copyPose, stand, BACK } from './pose.js';
 import { FACE_KEYS, FACES, wear } from './face.js';
 import { Gait } from './gait.js';
@@ -41,7 +42,7 @@ export class Mouse {
     BACK.hip = this.HIP.y; { const v = BACK.v, a = B.loin.position, b = B.spine.position, c = B.chest.position, sh = at(B.shL), ch = at(B.chest); v[0] = a.y; v[1] = a.z; v[2] = b.y; v[3] = b.z; v[4] = c.y; v[5] = c.z; v[6] = sh.y - ch.y; v[7] = sh.z - ch.z; BACK.sh = sh.y; BACK.neck[0] = B.neck.position.y; BACK.neck[1] = B.neck.position.z; BACK.nz0 = ch.z + B.neck.position.z - this.HIP.z; }
     const uni = this.uni = ratUniforms(); this.facetMat = makeRatMaterial(uni);
     const shade = sits(new THREE.MeshDepthMaterial(), uni), skin = (model) => { const m = new THREE.SkinnedMesh(facetAttr(model.geometry(), model), this.facetMat); m.customDepthMaterial = shade; m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; pivot.add(m); return m; };
-    this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo';
+    this.lodHi = skin(hi); this.lodLo = skin(lo); this.lodHi.name = 'rat'; this.lodLo.name = 'rat.lo'; shadeOf(this.lodHi, () => this.lodLo.geometry);
     // the tail hangs from the root, not from the squashed and stretched body: its links are moved by the chain, in his size
     this.tailRoot = N(root); this.tailRoot.add(B.tail0); this.tb = []; for (let i = 0; i < X.tail.n; i++) this.tb.push(B['tail' + i]);
     this.chain = new Tail(X.tail.n, X.tail.len, X.tail.r0, X.tail.r1); this.scarf = new Scarf(makeRatMaterial(uni, { side: THREE.DoubleSide, cloth: true }), X.cloth);
@@ -83,7 +84,7 @@ export class Mouse {
     };
     sits(gm, uni); root.traverse((o) => { if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 2); }); this.scarf.mesh.renderOrder = 2;
     for (const o of [this.lodHi, this.lodLo]) { const t = new THREE.SkinnedMesh(o.geometry, gm); t.bind(this.skeleton, new THREE.Matrix4()); o.add(t); this.ghosts.push(t); } { const t = new THREE.Mesh(this.scarf.mesh.geometry, gm); this.scarf.mesh.add(t); this.ghosts.push(t); }
-    for (const t of this.ghosts) { t.frustumCulled = false; t.renderOrder = 1; t.visible = false; }
+    for (const t of this.ghosts) { t.frustumCulled = false; t.renderOrder = 1; t.visible = false; if (t.parent === this.lodLo) t.layers = this.lodLo.layers; }      // (seen where its body is seen)
     STATES.idle(this.pose, this, 0, 0, NONE); for (let i = 0; i < NK; i++) this.last[i] = this.pose[POSE_KEYS[i]]; this.apply(0);
   }
   /** the lowest points of paw and foot, from the mesh itself */
@@ -99,7 +100,7 @@ export class Mouse {
   set phase(a) { const u = a / TAU + 0.6; this.gait.u = u - Math.floor(u); }
   addTo(scene) { scene.add(this.root); scene.add(this.tail); }
   /** close-ups get the dense mesh. In the chase he has it too (3,000 triangles among 400,000, and his face is on screen for seconds), except on weak phones; small extras always get the light one */
-  setDetail(hi) { hi = hi || (this.tier !== 'low' && this.root.scale.x > 1.3); if (hi === this.detail) return; this.detail = hi; this.lodHi.visible = hi; this.lodLo.visible = !hi; }
+  setDetail(hi) { hi = hi || (this.tier !== 'low' && this.root.scale.x > 1.3); if (hi === this.detail) return; this.detail = hi; this.lodHi.visible = hi; this.lodLo.visible = true; this.lodHi.layers.mask = 1; this.lodLo.layers.mask = hi ? 1 << MIRROR_LAYER : 1 | 1 << MIRROR_LAYER; }          // (in the floor's mirror: always the coarser one)
   /** as new: the same calls after this give the same film again, frame by frame */
   renew(seed) {
     if (seed !== undefined) this.seed = seed * 13.7; this.rng = mulberry32(Math.round(this.seed / 13.7)); this.time = 0; this.first = true; this.vs = this.vxs = this.vxs1 = 0; this.lbI = -1; this.lookK = this.flinchK = this.flinchDir = 0; this.lookW = this.lookOn = 0; this.scrab = this.brk = 0; this.dartT = 9; this.dartD = 0; this.blinkT = 1.3; this.blink = 0; this.dartEye = 0.8; this.ex = this.ey = this.ex1 = this.ey1 = this.pup = this.breathe = 0; this.twitch[0] = 2.1; this.twitch[1] = 3.4; this.tw[0] = this.tw[1] = 0; this.left = 9; this.vy1 = 0; this.off.fill(0); this.offV.fill(0); this.pv.fill(0); this.cutNow = this.corr = false;
