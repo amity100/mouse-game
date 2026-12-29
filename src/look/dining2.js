@@ -102,12 +102,12 @@ const TABLES = [
   { id: 'M2', x: 27, z: 443, a: [0.0, 1.6, 3.15, 4.7], who: ['d', '', 'd', 'd'] },
   { id: 'M3', x: 26, z: 474, a: [0.6, 2.2, 3.75, 5.3], who: ['d', 'd', 'd', ''] },
   // the way back east (z 508) and then slantwise through the tables to the front door: the uproar
-  { id: 'DN', x: 17, z: 491.5, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
+  { id: 'DN', x: 20, z: 491.5, a: [4.21, 1.45], who: ['a.sit', 'a.sit'], dyn: true },      // (v41) THE TABLE THAT GOES OVER: beside the z 508 leg, ahead of him - it tips across the line of sight, seen in profile
   { id: 'S2', x: -18, z: 521.5, a: [0.0, 5.1], who: ['d', 'd'] },
   { id: 'R1', x: 38, z: 504, a: [1.35, 2.85], who: ['d', 'd'] },                         // THE TABLE THAT GOES OVER (v36): dead ahead of him all the way along the z 508 leg, so the lens is on it when it goes
-  { id: 'R3', x: 7.6, z: 528.7, a: [3.9, 5.6], who: ['d', 'd'] },
+  { id: 'R3', x: 10.4, z: 536, a: [], who: [], dyn: true },      // (v30) THE SECOND TABLE THAT GOES OVER: on his right as he makes for the door - the man behind it heaves it at him
   { id: 'L2', x: 47.5, z: 533.4, a: [1.2, 2.6], who: ['d', 'd'] },
-  { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5, 3.9], who: ['d', 'd', ''] },
+  { id: 'R2', x: 18.5, z: 551.2, a: [PI, 4.5], who: ['d', 'd'] },
   { id: 'W4', x: -34, z: 540, a: [1.6, 3.15, 4.7], who: ['d', 'd', 'd'] },
   { id: 'W5', x: -8, z: 550, a: [PI, 1.5, 4.7], who: ['d', 'd', 'd'] },
 ];
@@ -581,6 +581,11 @@ export function* diningSteps(game, X = {}) {
     plate: (x, y, z, k = 0) => dynOf((b) => { plateAt(b, x, y, z, k); b.put('underdish', { pos: [x, y, z], seed: x }); }, x, z, 0, { y, name: 'd2plate' }),
     glass: (x, y, z, wine = true) => dynOf((b) => glass(b, x, y, z, wine), x, z, 0, { y, name: 'd2glass' }),
     bottle: (x, y, z, k = 0) => dynOf((b) => bottleAt(b, x, y, z, k), x, z, 0, { y, name: 'd2bottle' }),
+    /** a table cloth held out by its top edge: 2W wide, H deep, its origin in the middle of that edge (x across, hanging down); a broad crimson band along its hem */
+    cloth: (x, y, z, W, H) => dynOf((b) => {
+      const NX = 22, NY = 9, at = (i, j) => { const u = i / NX * 2 - 1, v = j / NY, f = v * (0.35 + 0.65 * (1 - u * u)); return [x + u * W, y - 1.1 * (1 - u * u) * (1 - 0.55 * v) - v * H, z + f * (0.62 * Math.sin(u * 13 + 0.6) + 0.3 * Math.sin(u * 29 + v * 2)) + 0.9 * f * (1 - u * u)]; };
+      for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) b.quad(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j), { c: j >= NY - 2 ? 0xb01c2c : j === NY - 3 ? 0xe8d2ba : j === NY - 4 ? 0xb01c2c : 0xe8d2ba, r: 0.88, tone: 0.06, mat: 'cloth', edge: 0, face: [x, y - H / 2, z - 1e4] });
+    }, x, z, 0, { y, ds: true, cast: true, name: 'd2cloth' }),
     vase: (x, y, z) => dynOf((b) => flowers(b, x, y, z, 0.9), x, z, 0, { y, ds: true, name: 'd2vase' }),
     cutlery: (x, y, z, a = 0) => dynOf((b) => { b.push([x, y, z], [0, a, 0]); b.add(GEO.box(0.22, 0.08, 2.6), { pos: [0, 0.05, 0], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1, mat: 'iron' }); b.add(GEO.box(0.5, 0.08, 0.9), { pos: [0, 0.05, 1.5], c: 0xd0d4dc, m: 0.9, r: 0.25, tone: 0.1 }); b.pop(); }, x, z, 0, { y, name: 'd2fork' }),
     tray: (x, y, z) => dynOf((b) => { b.put('tray', { pos: [x, y, z], seed: 8 }); }, x, z, 0, { y, name: 'd2tray' }),
