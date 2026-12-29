@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { FLOOR } from '../look/floor.js';
 import { L } from '../world/layout.js';
+import { zoneOf } from '../look/sight.js';
 
 /** the number of the picture that is being drawn; 0: none */
 export const PIC = { n: 0 }; let pics = 0;
@@ -29,7 +30,7 @@ THREE.ShaderChunk.skinbase_vertex = /* glsl */`
 
 const VIEW = [], MIRROR = [], KIDS = [], DARK = [], NONE = [], MIR = 1 << 3 /* MIRROR_LAYER, floor.js */, NOOP = () => {};
 /** how high above the mirroring floor (units) a loose thing's foot may be to show in it; how small (its size by its distance); from what height on a thing at rest throws no shadow; how far away people show in the mirror */
-export const SPARE = { on: true, edge: true, runs: true, gate: true, gaze: true, blind: true, clip: '', low: 8, small: 0.03, high: 14.5, folk: 90, rest: 12 };
+export const SPARE = { on: true, edge: true, runs: true, parts: true, gate: true, gaze: true, blind: true, clip: '', low: 8, small: 0.03, high: 14.5, folk: 90, rest: 12 };
 if (typeof window !== 'undefined') { window.__SPARE = SPARE; SPARE.view = VIEW; window.__SHADE = SHADE; }
 let ex = 0, ey = 0, ez = 0, light = null, half = 0; const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), C = new THREE.Vector3(), B = new Float64Array(6) /* its foot's height, its distance squared, its size squared, its middle */;
 
@@ -57,27 +58,30 @@ function measure(o) {
 /** ONE DRAW FOR NEIGHBOURS: the pieces of a set's mesh (src/look/proxy.js, chunks) lie one behind the other in the same buffers. Those the lens sees are drawn in runs - one call for all that follow each other,
  *  a small piece in between that is not seen drawn along - because on a phone every call costs our side of the picture more than some hundred triangles cost the chip */
 const ALONG = 1500 * 3;
-function runs(o, cs) {
-  const R = o.userData.runs ||= new Map(), n = cs.length; let a = -1, b = -1;
+function runs(o, cs, into = VIEW, looks = seen) {
+  // (each part of the game has its own, shorter list of a mesh's triangles: what no lens sees there is not in it - proxy.js, sight.js)
+  const z = o.userData.parts && SPARE.parts ? zoneOf(SPARE.clip) : -1, own = z < 0 ? null : o.userData.parts[z]; if (own?.none) return;
+  const R = o.userData.runs ||= new Map(), n = cs.length, at = (i) => (own ? own.at[i] : cs[i].geometry.drawRange.start), len = (i) => (own ? own.n[i] : cs[i].geometry.drawRange.count); let a = -1, b = -1;
   const out = () => {
-    if (a < 0) return; const key = a * 64 + b; let m = R.get(key);
+    if (a < 0) return; const key = ((own ? z + 1 : 0) * 64 + a) * 64 + b; let m = R.get(key);
     if (!m) {
-      if (a === b) m = cs[a]; else {
-        const f = cs[a].geometry, l = cs[b].geometry, q = new THREE.BufferGeometry(); for (const k in f.attributes) q.setAttribute(k, f.attributes[k]); q.setDrawRange(f.drawRange.start, l.drawRange.start + l.drawRange.count - f.drawRange.start);
+      if (a === b && !own) m = cs[a]; else {
+        const f = cs[a].geometry, q = new THREE.BufferGeometry(); for (const k in f.attributes) q.setAttribute(k, f.attributes[k]); if (own) q.setIndex(own.ix); q.setDrawRange(at(a), at(b) + len(b) - at(a));
         q.boundingBox = new THREE.Box3(); for (let i = a; i <= b; i++) q.boundingBox.union(cs[i].geometry.boundingBox); q.boundingSphere = q.boundingBox.getBoundingSphere(new THREE.Sphere());
         m = new THREE.Mesh(q, cs[a].material); m.name = o.name + '.' + a + '-' + b; m.receiveShadow = cs[a].receiveShadow; m.renderOrder = cs[a].renderOrder; m.layers.mask = cs[a].layers.mask; m.userData.set = cs[a].userData.set; m.matrixWorld = cs[a].matrixWorld; m.frustumCulled = false;
       }
       R.set(key, m);
     }
-    VIEW.push(m); a = -1;
+    into.push(m); a = -1;
   };
   for (let i = 0; i < n; i++) {
-    const c = cs[i]; if (!seen(c)) continue;
-    if (a >= 0 && c.geometry.drawRange.start - cs[b].geometry.drawRange.start - cs[b].geometry.drawRange.count > ALONG) out();
+    if (!len(i) || !looks(cs[i])) continue;
+    if (a >= 0 && at(i) - at(b) - len(b) > ALONG) out();
     if (a < 0) a = i; b = i;
   }
   out();
 }
+const shown = (c) => c.visible;      // (the pieces of what stands in the mirror: whoever made them says which are there)
 function seen(c) { if (!c.visible) return false; const q = c.geometry.boundingSphere, m = c.matrixWorld.elements, p = q.center, x = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], y = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], z = m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]; for (let k = 0; k < 20; k += 4) if (EDGE[k] * x + EDGE[k + 1] * y + EDGE[k + 2] * z + EDGE[k + 3] < -q.radius) return false;
   if (D.on) { const b = c.geometry.boundingBox; if (b.max.z < D.z - 0.5) for (let k = 0; k < 16; k += 4) if (GATE[k] * (GATE[k] > 0 ? b.max.x : b.min.x) + GATE[k + 1] * (GATE[k + 1] > 0 ? b.max.y : b.min.y) + GATE[k + 2] * (GATE[k + 2] > 0 ? b.max.z : b.min.z) + GATE[k + 3] < 0) return false; }
   return true; }
@@ -110,6 +114,7 @@ function walk(o) {
     if (see) VIEW.push(o); if (mir) MIRROR.push(o); if (dark) DARK.push(o); if (n && (see || mir)) KIDS.push(o, c);
   } else if (o.isLight) { if (o.layers.mask & 1) VIEW.push(o); if (o.layers.mask & MIR) MIRROR.push(o); if (o.castShadow && o.isDirectionalLight && light !== o) square(o); if (n) KIDS.push(o, c); }
   const cs = SPARE.runs && o.userData.chunks; if (cs && !cs[0].castShadow && cs[0].layers.mask === 1) { runs(o, cs); for (let i = 0; i < n; i++) if (!cs.includes(c[i])) walk(c[i]); return; }
+  if (cs && cs[0].layers.mask === MIR) { runs(o, cs, MIRROR, shown); return; }
   for (let i = 0; i < n; i++) walk(c[i]);
 }
 

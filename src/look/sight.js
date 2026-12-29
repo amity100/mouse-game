@@ -4,14 +4,21 @@
 import { Box3, Sphere } from 'three';
 import { fetchBytes } from '../engine/bytes.js';
 
+/** THE PARTS OF THE GAME: each of the three places is seen in three stretches, and in each only what shows in that stretch is drawn */
+export const ZONES = [['', 'opening', 'tutorial', 'kitchen', 'table', 'bowl'], ['sled', 'ghost', 'chase'], ['traffic', 'cake', 'escape', 'storeroom', 'gap'], ['emerge', 'feet'], ['chairs', 'baby'], ['uproar', 'out'], ['alley', 'climb'], ['climb2'], ['leap', 'cheer']];
+const OF = {}; ZONES.forEach((l, i) => { for (const c of l) OF[c] = i; });
+/** which of them a scene belongs to (-1: none of them, everything is drawn) */
+export const zoneOf = (clip) => OF[clip || ''] ?? -1;
+if (typeof window !== 'undefined') window.__zone = { n: ZONES.length, of: zoneOf };
+
 export const SIGHT = { all: typeof location !== 'undefined' && /[?&](see=all|oven=)/.test(location.search), meshes: null };
 
 export async function loadSight(url) {
   if (SIGHT.all) return; const b = await fetchBytes(url);
-  const jl = new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl))); for (const m of Object.values(M)) { m.view = b.subarray(4 + jl + m.v, 4 + jl + m.v + (m.n + 7 >> 3)); m.mirror = b.subarray(4 + jl + m.m, 4 + jl + m.m + (m.n + 7 >> 3)); } SIGHT.meshes = M;
+  const jl = new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl))); for (const m of Object.values(M)) { m.view = b.subarray(4 + jl + m.v, 4 + jl + m.v + (m.n + 7 >> 3)); m.mirror = b.subarray(4 + jl + m.m, 4 + jl + m.m + (m.n + 7 >> 3)); for (const k in m.z) if (m.z[k] >= 0) m.z[k] = b.subarray(4 + jl + m.z[k], 4 + jl + m.z[k] + (m.n + 7 >> 3)); } SIGHT.meshes = M;
 }
 
-/** which ('view' | 'mirror') triangles of this mesh are ever seen: one bit each; null: nothing is known, keep them all */
+/** which ('view' | 'mirror') triangles of this mesh are ever seen: one bit each; null: nothing is known, keep them all; 'z': { part of the game: bits | -1, all of 'view' } */
 export function eyes(mesh, which) {
   const m = SIGHT.meshes?.[mesh.userData.set + ':' + mesh.name]; if (!m) return null; const P = mesh.geometry.attributes.position, A = P.array, n = P.count / 3; if (n !== m.n) { console.warn('sight: ' + mesh.name + ' has changed (' + n + ' / ' + m.n + ')'); return null; }
   let x = 0, y = 0, z = 0; for (let i = 0; i < A.length; i += 9) { x += A[i]; y += A[i + 1]; z += A[i + 2]; } if (Math.abs(x / n - m.c[0]) + Math.abs(y / n - m.c[1]) + Math.abs(z / n - m.c[2]) > 0.02) { console.warn('sight: ' + mesh.name + ' has moved'); return null; }

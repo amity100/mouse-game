@@ -69,7 +69,7 @@ export function buildCrowd(game) {
     const x = S.mop.x + 6.5, z = S.mop.z + 10.5;      // (v65: a step south - the porter's pail stands just past it, by the way; his basket behind)
     { const cs = new FacetBuilder(); cs.put('caution', { pos: [x, 0, z], rot: [0, 0.5, 0], seed: 3 }); const m = cs.mesh(VFACET); m.castShadow = true; scene.add(m); }
   }
-  const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; setMesh.userData.dry = true; scene.add(blind(setMesh, 'sled ghost cake escape'));          // (dry: not in the floor's mirror - all of it stands up on the counters)
+  const setMesh = set.mesh(VPBR); setMesh.castShadow = true; setMesh.receiveShadow = true; setMesh.userData.dry = true; scene.add(blind(setMesh, 'ghost cake escape'));          // (dry: not in the floor's mirror - all of it stands up on the counters)
 
   // ------------------------------------------------------------------ one of them
   const hand = () => ({ at: V(), q: null, Q: Q(), el: null, w: 0, shape: null, had: false });

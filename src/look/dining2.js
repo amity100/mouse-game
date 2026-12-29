@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { FB, GEO, rng, sstep, hash, makeFacetMaterial, SET, WET, oven, ovenWin, OVEN as BAKE } from './facet.js';
 import { makeFloor, floorStandIn, mirrored } from './floor.js';
-import { thrifty } from './proxy.js';
+import { thrifty, fuse } from './proxy.js';
 import { useProbes } from '../engine/lightfield.js';
 import { blocks, backing, inArch, arch, facing, crumbs, IRON, STONE, MASON, WOOD, WOOD_D } from './room.js';
 import { bougainvillea, vine, leaf, cheeseWedge, plates, lantern, crate, ROOM } from './things.js';
@@ -518,14 +518,14 @@ export function* diningSteps(game, X = {}) {
   };
   if (BAKE.raw) { const fb = new FB(6); floorStandIn(fb, FT); floorStandIn(fb, FA); fb.mesh(mat, null, { name: 'floorStandIn', set: S1, kind: 'floor' }); }
   const furn = fu.map((b, i) => b.mesh(mat, shade, { name: 'd2furniture' + i, set: S1 })), tabl = tb.map((b, i) => b.mesh(matDS, shade, { name: 'd2tables' + i, set: S1, kind: 'leaf' }));
-  for (const m of [...Object.values(meshes), ...furn, ...tabl]) root.add(m);
-  meshes.furniture = furn; meshes.tables = tabl;
-  // the banded meshes are culled by their own tight boxes (a band runs right across the hall: its bounding sphere would reach far behind the lens)
-  const banded = [...furn, ...tabl].map((m) => { m.geometry.computeBoundingBox(); m.frustumCulled = false; return { m, box: m.geometry.boundingBox.clone().expandByScalar(12) }; });
+  for (const m of Object.values(meshes)) root.add(m);
   const stats = { shell: meshes.shell.geometry.attributes.position.count / 3, floor: meshes.floor.geometry.attributes.position.count / 3, furniture: furn.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0), tables: tabl.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0),
     small: meshes.small.geometry.attributes.position.count / 3, foliage: meshes.foliage.geometry.attributes.position.count / 3, cloth: meshes.cloth.geometry.attributes.position.count / 3 };
   stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
-  if (!BAKE.raw) { const cuts = { x: [20], z: [352, 420, 490] }; thrifty(meshes.shell, { cuts, cell: 3 }); thrifty(meshes.small, { cuts, cell: 2 }); thrifty(meshes.foliage, { cuts, cell: 0 }); thrifty(meshes.cloth, { cell: 0 }); for (const m of furn) thrifty(m, { cell: 1.7 }); for (const m of tabl) thrifty(m, { cell: 2.2 }); }
+  if (!BAKE.raw) { const cuts = { x: [20], z: [352, 420, 490] }; thrifty(meshes.shell, { cuts, cell: 3 }); thrifty(meshes.small, { cuts, cell: 2 }); thrifty(meshes.foliage, { cuts, cell: 0 }); thrifty(meshes.cloth, { cell: 0 }); }
+  // the furniture and the tables: band after band down the hall, one mesh each, culled piece by piece with their own tight boxes (a band runs right across the hall: its bounding sphere would reach far behind the lens)
+  const bands = BAKE.raw ? [...furn, ...tabl] : [fuse(furn, { name: 'd2furniture', cell: 1.7 }), fuse(tabl, { name: 'd2tables', cell: 2.2 })]; for (const m of bands) root.add(m); meshes.furniture = BAKE.raw ? furn : [bands[0]]; meshes.tables = BAKE.raw ? tabl : [bands[1]];
+  const banded = bands.flatMap((m) => [...(m.userData.chunks || [m]), ...(m.userData.low?.userData.chunks || [])]).map((m) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.frustumCulled = false; return { m, box: m.geometry.boundingBox.clone().expandByScalar(12) }; });
   // the evening through the windows and the door: the kitchen's own painting (fx.js backdropTex, golden-hour variant) behind the east
   // wall, beyond the terrace, and high behind the west wall
   const skyM = backdrops(M, [
@@ -652,7 +652,7 @@ export function* diningSteps(game, X = {}) {
   let tier = app.quality?.tier || 'high';
   const setLodTier = (t) => {
     tier = t;
-    for (const m of furn) m.castShadow = t === 'high' && !app.quality?.touch;      // (the tables and chairs stand on their baked shade: on a phone the second pass of 30 to 60k triangles is for shadows nobody misses)
+    for (const m of meshes.furniture) for (const c of m.userData.chunks || [m]) c.castShadow = t === 'high' && !app.quality?.touch;      // (the tables and chairs stand on their baked shade: on a phone the second pass of 30 to 60k triangles is for shadows nobody misses)
     people?.setLodTier(t);
   };
   setLodTier(tier);
