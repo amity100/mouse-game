@@ -28,10 +28,12 @@ THREE.ShaderChunk.skinbase_vertex = /* glsl */`
 
 const VIEW = [], MIRROR = [], KIDS = [], DARK = [], NONE = [], MIR = 1 << 3 /* MIRROR_LAYER, floor.js */, NOOP = () => {};
 /** how high above the mirroring floor (units) a loose thing's foot may be to show in it; how small (its size by its distance); from what height on a thing at rest throws no shadow; how far away people show in the mirror */
-export const SPARE = { on: true, low: 8, small: 0.03, high: 14.5, folk: 90, rest: 12 };
+export const SPARE = { on: true, edge: true, low: 8, small: 0.03, high: 14.5, folk: 90, rest: 12 };
 if (typeof window !== 'undefined') { window.__SPARE = SPARE; window.__SHADE = SHADE; }
 let ex = 0, ey = 0, ez = 0, light = null, half = 0; const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), C = new THREE.Vector3(), B = new Float64Array(3) /* its foot's height, its distance squared, its size squared */;
 
+/** the edges of the picture: left, right, bottom, top, and the lens itself (planes, inwards) */
+const EDGE = new Float64Array(20), SIDES = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1]], _P = new THREE.Matrix4();
 /** where a loose thing is: its foot, its distance from the lens, its size */
 function measure(o) {
   const g = o.geometry, e = o.matrixWorld.elements; if (!g.boundingBox) { if (!g.attributes.position?.array) return false; g.computeBoundingBox(); }
@@ -50,7 +52,7 @@ function walk(o) {
     const m = o.layers.mask; let see = (m & 1) > 0, mir = (m & MIR) > 0, dark = false;
     if (o.isInstancedMesh) { if (o.count === 0) see = mir = false; else if (o.userData.dry) mir = false; }
     else if (SPARE.on && (see || mir)) {
-      if (o.isSkinnedMesh) { if (o.userData.level !== undefined) { const e = o.matrixWorld.elements; if (mir && (e[12] - ex) ** 2 + (e[14] - ez) ** 2 > SPARE.folk ** 2) mir = false; if (see && o.castShadow && outside(o)) dark = true; } }
+      if (o.isSkinnedMesh) { if (o.userData.level !== undefined) { const e = o.matrixWorld.elements, h = o.userData.body; if (h && SPARE.edge) { if (h.asked !== PIC.n) { h.asked = PIC.n; h.away = h.outside(EDGE); h.gone = h.outside(EDGE, FLOOR.planeY); } if (h.gone) mir = false; } else if (h) h.away = false; if (mir && (e[12] - ex) ** 2 + (e[14] - ez) ** 2 > SPARE.folk ** 2) mir = false; if (see && o.castShadow && outside(o)) dark = true; if (see && h?.away && (dark || !o.castShadow)) see = false; } }
       else if (o.userData.loose === undefined) o.userData.loose = o.isMesh && !o.userData.set && !o.userData.floor && !o.userData.mirrorOnly && !o.material.transparent && !o.material.isShaderMaterial && o.frustumCulled;
       if (o.userData.loose && measure(o)) {
         if (mir && (o.userData.dry || B[0] > FLOOR.planeY + SPARE.low || B[2] < SPARE.small * SPARE.small * B[1])) mir = false;
@@ -65,6 +67,7 @@ function walk(o) {
 /** draws a picture: `mirror()` and `main()` do the two passes, each finds the scene holding only what it is to draw. (All places have been worked out before: gfx.js, place) */
 export function flat(renderer, scene, camera, mirror, main) {
   const e = camera.matrixWorld.elements, kids = scene.children, hook = scene.onBeforeRender; ex = e[12]; ey = e[13]; ez = e[14]; if (light) square(light);
+  _P.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); { const m = _P.elements; for (let k = 0; k < 5; k++) { const r = SIDES[k], s = r[1], a = m[3] + s * m[r[0]], b = m[7] + s * m[r[0] + 4], c = m[11] + s * m[r[0] + 8], d = m[15] + s * m[r[0] + 12], l = 1 / Math.hypot(a, b, c); EDGE[k * 4] = a * l; EDGE[k * 4 + 1] = b * l; EDGE[k * 4 + 2] = c * l; EDGE[k * 4 + 3] = d * l; } }
   PIC.n = ++pics; VIEW.length = MIRROR.length = KIDS.length = DARK.length = 0;
   try {
     hook.call(scene, renderer, scene, camera, null); scene.onBeforeRender = NOOP;          // (people pick their models for this lens: src/world/human.js)

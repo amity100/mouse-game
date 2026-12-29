@@ -8,7 +8,7 @@ import { makeEyeMaterial, eyePair, aimEyes } from '../engine/eyes.js';
 import { assemble, forget, legsOf, lit, pose as poseHead, SHAPES } from '../engine/people.js';
 import { MIRROR_LAYER } from '../look/floor.js';
 import { place } from '../engine/gfx.js';
-import { once, shadeOf } from '../engine/flat.js';
+import { once, shadeOf, SHADE } from '../engine/flat.js';
 import { Spring, clamp, lerp, smooth, noise1 } from '../engine/util.js';
 
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
@@ -120,7 +120,9 @@ let SEED = 1;
  */
 /** everybody there is (who wants to know where the faces are: src/game/game.js) */
 export const HUMANS = [];
-const BODY = new THREE.Sphere(new THREE.Vector3(0, 13, 0), 40);      // (a body, roughly: only for the order things are drawn in. three would measure it point by point, every bone of it)
+const BODY = new THREE.Sphere(new THREE.Vector3(0, 15, 0), 27), NOBODY = new THREE.Sphere(new THREE.Vector3(0, -1e6, 0), 0);      // (the room a body takes, however it bends and reaches. three would measure it point by point)
+/** how far a body reaches round each of its joints (the head with its hat, the skirt about the knees); whoever is wholly outside a picture is not drawn there (engine/flat.js). tools/lab/w/culled.cjs goes through the game and looks whether anybody is missing */
+const REACH = [['head', 6, 1.5], ['head', 6, 8], ['chest', 5.5, 0], ['hips', 5.5, 0], ['elL', 3.6, 0], ['elR', 3.6, 0], ['handL', 5.2, 0], ['handR', 5.2, 0], ['kneeL', 5, 0], ['kneeR', 5, 0], ['ankleL', 4.6, 0], ['ankleR', 4.6, 0]];      // (joint, how far round it, from how high above it)
 export class Human {
   constructor(models, o = {}) {
     this.turn = HUMANS.push(this);
@@ -158,7 +160,8 @@ export class Human {
     { const P = (n) => B[n].userData.restPos || B[n].position, A = this.ap[0][0].userData.restPos, len = -this.ap[0][1].userData.restPos.y, L = Math.abs(P('kneeL').y), hd = -P('hipL').y; if (len < L + hd + A.y - 0.2) this.drape = { L, h: A.y + hd, w: A.z + 0.45, x: Math.abs(P('hipL').x), r: 0.37 * L, len }; }      // (an apron hinged at its string: _follow)
 
     // ---- one mesh per level, filled when it is first wanted
-    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = BODY; m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
+    this.levels = [0, 1, 2].map((k) => { const m = new THREE.SkinnedMesh(EMPTY, material(opt.bounce, opt.star)); m.name = 'person' + k; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = true; m.userData.body = this; this.away = false; Object.defineProperty(m, 'boundingSphere', { configurable: true, get: () => (this.away && !SHADE.on ? NOBODY : BODY), set() {} });      // (out of the picture he still throws his shadow into it)
+      m.castShadow = m.receiveShadow = true; m.visible = false; m.userData.level = k; skinGroup.add(m); return { mesh: m, head: null, w: null }; });
     const self = this; this.meshes = { get hi() { return [(self.levels[0].head ? self.levels[0] : self._build(1)).mesh]; }, get lo() { return [self._build(2).mesh]; } };
     this.levels.forEach((l, k) => { if (k < 2) shadeOf(l.mesh, () => { const n = self.levels[k + 1]; return n.head ? n.mesh.geometry : null; }); });
     this.bodyMeshes = this.levels.map((l) => l.mesh); this.shadows = true; this.force = null; this.lod = false; this.now = -1;
@@ -203,6 +206,12 @@ export class Human {
   _level() {
     let t = this.root; while (t.parent) t = t.parent; if (t.isScene) { watch(t); WAIT.add(this); if (this.now >= 0) return; } this._pick(false);
   }
+  /** is all of him on the far side of one edge of the picture? P: its planes (nx, ny, nz, d, ...), inwards; floor: seen in a mirror lying at that height */
+  outside(P, floor) {
+    const J = this._reach11 ||= REACH.map(([n, r, up]) => [this.B[n].matrixWorld.elements, r, up]), k = this.opt.scale * 1.05;
+    for (let p = 0; p < P.length; p += 4) { let all = true; for (let i = 0; i < J.length && all; i++) { const e = J[i][0], u = J[i][2], h = e[13] + e[5] * u, y = floor === undefined ? h : 2 * floor - h; if (P[p] * (e[12] + e[4] * u) + P[p + 1] * y + P[p + 2] * (e[14] + e[6] * u) + P[p + 3] > -J[i][1] * k) all = false; } if (all) return true; }
+    return false;
+  }
   _pick(main) {
     let k = this.force; const e = this.root.matrixWorld.elements, s = this.opt.scale, show = this.skin.visible;
     if (k === null) {
@@ -211,7 +220,7 @@ export class Human {
       if (!this.levels[0].head && !this.lod && size < h0 * 1.6 && (LENS.all || LENS.building !== LENS.frame || (LENS.cut && size < h0))) { LENS.building = LENS.frame; this._build(0); }      // (built a little ahead, one a frame: nobody notices)
       if (k === 0 && !this.levels[0].head) k = 1; if (show && main) { if (k === 0) LENS.count++; if (k < 2) LENS.mids++; }
     }
-    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
+    this._build(k); const mk = Math.min(2, k + 1); if (k !== this.now) { this.now = k; this._build(mk); } if (show && !(this.away && this.gone && !LENS.cut)) for (let i = k; i <= mk && i < 2; i++) this._morph(this.levels[i], i !== k);
     // the floor's mirror gets the next coarser model
     for (let i = 0; i < 3; i++) { const m = this.levels[i].mesh; m.visible = i === k || i === mk; m.layers.mask = i === k ? (k === mk ? ONLY_VIEW | ONLY_MIRROR : ONLY_VIEW) : ONLY_MIRROR; m.castShadow = this.shadows && i === k; }
     // (places are worked out before the models are picked, and only for what is seen then: eyes that open in this very picture are put into the head here)
