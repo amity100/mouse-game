@@ -4,12 +4,12 @@ import { rng } from './facet.js';
 
 const PI = Math.PI;
 /** flour on the tiles: a hundred specks, thick in the middle, thin at the edge */
-export function flour(b, w, d, n, seed) {
+export function flour(b, w, d, n, seed, { c = 0xf4e8d8, k: size = 1 } = {}) {
   const R = rng(seed);
   for (let i = 0; i < n; i++) {
-    const a = R() * PI * 2, q = Math.pow(R(), 0.72), x = Math.cos(a) * q * w, z = Math.sin(a) * q * d, s = (0.34 * (1 - q) + 0.07) * (0.6 + 0.9 * R()), m = 4 + ((R() * 3) | 0), ph = R() * 6, pts = [];
+    const a = R() * PI * 2, q = Math.pow(R(), 0.72), x = Math.cos(a) * q * w, z = Math.sin(a) * q * d, s = size * (0.34 * (1 - q) + 0.07) * (0.6 + 0.9 * R()), m = 4 + ((R() * 3) | 0), ph = R() * 6, pts = [];
     for (let k = 0; k < m; k++) { const t = ph - k / m * PI * 2, r = s * (0.65 + 0.7 * R()); pts.push([x + Math.cos(t) * r * 1.3, 0.035 + 0.012 * (i % 3), z + Math.sin(t) * r]); }
-    b.poly(pts, { c: 0xf4e8d8, r: 0.95, tone: 0.1, mat: 'plain', face: null, edges: 0 });
+    b.poly(pts, { c, r: 0.95, tone: 0.1, mat: 'plain', face: null, edges: 0 });
   }
 }
 const put = (b, n, x, y, z, s = 1, ry = 0, o = {}) => b.put(n, { pos: [x, y, z], rot: [o.rx || 0, ry, o.rz || 0], scale: s, leaves: o.fo, ...(o.metal ? { metal: o.metal } : {}), ...(n === 'leaf' ? { c: 0x3f8a2c, vary: 0.25 } : {}) });          // (the single leaf takes any colour: without one it is white)
