@@ -505,6 +505,8 @@ export function buildDining(game, X = {}) {
   const CRASH = { ...CAM, dist: 18, height: 14, lookY: 1.4, fovH: CAM.fovH + 9, yaw: -0.14 };
   const CHASE = { ...LOW, dist: 16, height: 10.5, lookY: 3.6, fovH: CAM.fovH + 6 };      // (v73: one steady picture from the last load to the door - the bread, then the mop: nothing swings round while he has something to read)
   const uproar = new RunClip(game, { name: 'uproar', path: PATH, speed: SP_U, s0: S_T1, s1: S_END, hazards: [...VO, ...TB, DK, MP], noArrow: true,
+    // (a wide window's low lens went right through the first table as it lay there: here it goes over it, as the upright one does)
+    onCam(g, c, cam) { if (g.app.camera.aspect <= 1) return; const k = smooth((c.s - TB[0].sHit - 1) / 7) * (1 - smooth((c.s - TB[0].sHit - 22) / 9)); cam.lift = k; cam.height += 9 * k; },
     camKeys: [{ s: S_T1 + 1, ...PANIC, dist: 17, height: 13, lookY: 8 }, { s: S_T1 + 7, ...PANIC, yaw: PI - 0.55, dist: 18, height: 13, lookY: 8.4 }, { s: S_T1 + UCUT, ...PANIC, yaw: PI - 1.3, dist: 17, height: 12.5, lookY: 8 },      // (far enough back that he stays in the picture under the faces; it stands still as he turns off past it - swung round with him it went through the next table)
       { s: S_T1 + UCUT + 0.05, ...CRASH }, { s: TB[0].sHit + 2, ...CRASH }, { s: TB[0].sHit + 11, ...CRASH, dist: 14, height: 31, lookY: 0.4 }, { s: TB[1].sHit - 5, ...CRASH, dist: 14, height: 31, lookY: 0.4 }, { s: TB[1].sHit + 6, ...CRASH, yaw: 0 }, { s: sDK - 8, ...CHASE }, { s: S_END, ...CHASE }],
     onEnter(g, c) {
