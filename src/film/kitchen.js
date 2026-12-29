@@ -234,12 +234,23 @@ export function buildKitchenFilm(game, X) {
   // --- the men at the range and at the table, along whose backs all this comes: they are moved where the lens will not run into them while nobody looks, and get out of the way as he comes
   const beside = [of('chop', { seed: 40 }), of('sauce', { seed: 43, keep: true }), of('fry', { seed: 46 }), of('expo', { seed: 49 })]; folk.push(...beside);
   const [rosa, beppe, longCook, redCook] = beside, tail = [[rosa, -62, -39, 28, -4.3], [beppe, -65.5, -34, 34, 3.6]], ends = [[longCook, 77.2, -73.4, -1.05], [redCook, 75.0, -69.8, -1.2]];
+  // (before he throws, his free hand goes out for the rat, wide open, right into the picture, the pan far behind him: art/targets/p3)
+  const CLAW = { at: V(), q: new THREE.Quaternion(), on: false, f: V(), n: V(), x: V(), sh: V(), m: new THREE.Matrix4() };
+  const claw = (on) => {
+    if (on === CLAW.on) return; CLAW.on = on; const m = chef.m; if (!on) { m.handTo('L', null, {}); m.shape('L', null); m.lean(0, 0); return; }
+    m.handTo('L', CLAW.at, { w: 1, rate: 4.2, q: CLAW.q, elbow: [4.4, -4.2, 3] }); m.shape('L', 'open'); m.lean(0.5, 0); chef.h.feel?.('rage', 1, 0.12);
+  };
+  const clawAt = (t) => {
+    const { at, q, f, n, x, sh, m } = CLAW; chef.m.shoulder('L', sh); f.copy(rat).sub(sh); f.y = 0; f.normalize(); const sn = 0.5 * Math.sin(t * 13);
+    at.copy(sh).addScaledVector(f, 7.4 + sn).add(x.set(f.z, 0, -f.x).multiplyScalar(2.3)).setY(sh.y - 4.6 + 0.4 * Math.sin(t * 9)); n.copy(f).multiplyScalar(0.72); n.y = -0.7; f.multiplyScalar(0.72); f.y = 0.7; f.addScaledVector(x, 0.12); n.addScaledVector(f, -n.dot(f)).normalize(); f.negate(); x.crossVectors(f, n); q.setFromRotationMatrix(m.makeBasis(x, f, n));
+  };
   const runCast = (g, c, dt) => {
     if (c === ghost) return; const s = c.s, sp = SP; if (!chef.on && s < 90) { chef.enter(PC.at(Math.max(0, s - 14), _g).x, _g.z, _g.heading, 'idle_a'); panIn(); }
     // (from the front we see his face, however deep he bends: he never takes his eyes off the rat - art/targets/p3)
     if (chef.on) chef.stare(s < TURN.a + 4 ? _st.copy(g.app.camera.position).sub(rat).multiplyScalar(0.55).add(rat).setY(5.5) : null, { max: 0.5, chest: 0, rate: 9 });
     if (chef.on) { chef.look(rat); const next = c.hazards.find((h) => h.actor === chef && !h.passed) || (run4.passed ? null : run4); if (!run4.b && !TH4.b) chef.pursue(PC, s, next ? 13 : 16, dt, { lat: pl.tx * 0.8, base: sp, style: 'chase_low', max: 38, rest: s > run3.sHit ? 0.08 : 0.26 });      // (after the third blow he comes on, round the table's corner into the aisle: there he throws, where everybody sees him)
     else if (TH4.b?.hit && s > TH4.s + 6) chef.pursue(PC, s, 20, dt, { base: sp, style: 'run_a', rest: 0.5 }); if (s > 150) chef.leave(); }
+    { const tti = (TH4.s - s) / sp, on = chef.on && !run4.passed && tti < 1.42 && tti > 0.62; claw(on); if (chef.on && tti < 1.5 && tti > 0.2) clawAt(s / sp); }
     // (everybody who hears it comes running: round the table's corner, after the chef)
     tail.forEach(([a, x, z, gap, lat], i) => { if (!a.on && s > 57 + 3 * i && s < 100) { a.enter(x, z, Math.PI - 0.2, 'run_a'); a.h.feel?.(i ? 'rage' : 'surprise', 1, 0.1); a.say(i ? 'PRENDETELO!' : 'UN TOPO!', { key: 'tail', quiet: i > 0 }); } if (!a.on) return; a.look(rat); a.pursue(PC, s, gap, dt, { lat, base: sp, style: i ? 'jog_a' : 'run_a', max: 34, from: s - gap - 6 }); if (s > 130) a.leave(); });
     // (and at the end of the range two of them see everything that hangs there come down, one after the other, towards them)
